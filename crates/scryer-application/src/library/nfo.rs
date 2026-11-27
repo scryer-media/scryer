@@ -1486,6 +1486,7 @@ mod tests {
 
     fn make_episode() -> Episode {
         Episode {
+            layout: None,
             id: "e1".into(),
             title_id: "t1".into(),
             collection_id: None,
@@ -2645,6 +2646,7 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
     fn render_episode_minimal_emits_no_empty_elements() {
         let title = bare_title(MediaFacet::Series);
         let episode = Episode {
+            layout: None,
             id: "e1".into(),
             title_id: "t1".into(),
             collection_id: None,

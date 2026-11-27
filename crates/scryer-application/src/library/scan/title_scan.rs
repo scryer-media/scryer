@@ -3830,6 +3830,7 @@ mod tests {
 
     fn numeric_series_episode(season: &str, episode: &str) -> Episode {
         Episode {
+            layout: None,
             id: format!("episode-{season}-{episode}"),
             title_id: "title-13".into(),
             collection_id: None,

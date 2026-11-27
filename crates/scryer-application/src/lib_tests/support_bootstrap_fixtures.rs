@@ -2436,6 +2436,7 @@ pub(super) async fn seed_anime_season_wanted_for_acquisition(
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),

@@ -4529,6 +4529,7 @@ mod tests {
         for id in ["episode-a", "episode-b", "unselected"] {
             shows
                 .create_episode(Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: "selected".into(),
                     collection_id: None,
@@ -4846,6 +4847,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: title.id.clone(),
                     collection_id: None,
@@ -4983,6 +4985,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: owner.clone(),
                     collection_id: None,
@@ -6076,6 +6079,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode_one = Episode {
+            layout: None,
             id: "episode-live-query-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -6100,6 +6104,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode_two = Episode {
+            layout: None,
             id: "episode-live-query-2".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -6291,6 +6296,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: format!("episode-review-held-{number}"),
                     title_id: title.id.clone(),
                     collection_id: Some(collection.id.clone()),
@@ -6422,6 +6428,7 @@ mod tests {
         let mut episode_ids = Vec::new();
         for number in ["1", "2"] {
             let episode = Episode {
+                layout: None,
                 id: format!("episode-conditional-promotion-{number}"),
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),
@@ -6635,6 +6642,7 @@ mod tests {
         let mut episode_ids = Vec::new();
         for number in 1..=6 {
             let episode = Episode {
+                layout: None,
                 id: format!("episode-emberfall-multi-{number}"),
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),
@@ -6823,6 +6831,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode = Episode {
+            layout: None,
             id: "episode-staged-upgrade-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -6975,6 +6984,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: id.to_string(),
                     title_id: title.id.clone(),
                     collection_id: Some(collection.id.clone()),
@@ -7265,6 +7275,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: format!("episode-relink-{number}"),
                     title_id: title.id.clone(),
                     collection_id: Some(collection.id.clone()),
@@ -7439,6 +7450,7 @@ mod tests {
 
     fn synthetic_episode(title_id: &str, collection_id: &str, id: &str, number: u32) -> Episode {
         Episode {
+            layout: None,
             id: id.to_string(),
             title_id: title_id.to_string(),
             collection_id: Some(collection_id.to_string()),
@@ -7968,6 +7980,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode = Episode {
+            layout: None,
             id: "episode-missing-scope".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8342,6 +8355,7 @@ mod tests {
             .expect("collection should insert");
 
         let monitored_episode_one = Episode {
+            layout: None,
             id: "episode-cutoff-summary-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8366,6 +8380,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let monitored_episode_two = Episode {
+            layout: None,
             id: "episode-cutoff-summary-2".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8390,6 +8405,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let unmonitored_episode_three = Episode {
+            layout: None,
             id: "episode-cutoff-summary-3".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8529,6 +8545,7 @@ mod tests {
             .await
             .expect("collection should insert");
         let episode = |id: &str, number: &str, monitored: bool| Episode {
+            layout: None,
             id: id.to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8910,6 +8927,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode_one = Episode {
+            layout: None,
             id: "episode-episode-scope-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8934,6 +8952,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode_two = Episode {
+            layout: None,
             id: "episode-episode-scope-2".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8958,6 +8977,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode_three = Episode {
+            layout: None,
             id: "episode-episode-scope-3".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -9808,6 +9828,7 @@ mod tests {
         for id in episode_ids {
             shows
                 .create_episode(Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: title.id.clone(),
                     collection_id: None,

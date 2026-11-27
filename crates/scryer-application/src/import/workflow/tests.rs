@@ -2196,6 +2196,7 @@ mod series_movie_naming_tests {
         air_date: Option<&str>,
     ) -> Episode {
         Episode {
+            layout: None,
             id: id.into(),
             title_id: "title-1".into(),
             collection_id: None,

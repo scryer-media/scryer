@@ -483,6 +483,7 @@ async fn movie_title_file_only_deletion_retains_title_and_metadata_records() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: fixture.title.id.clone(),
             collection_id: Some(movie_collection.id.clone()),

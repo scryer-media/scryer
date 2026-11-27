@@ -140,6 +140,10 @@ pub struct TitleOptionsPatch {
     /// (`auto`/`official`/`alternate`/`dvd`). `Some(None)` clears it back to
     /// the `auto` default.
     pub release_numbering: Option<Option<String>>,
+    /// How this title's episodes are laid out in the library
+    /// (`official`/`community`). `Some(None)` clears it back to the
+    /// `official` default.
+    pub library_numbering: Option<Option<String>>,
     /// Explicit season/series-movie picks for the `advanced` monitor type.
     /// `Some(None)` clears the stored selection.
     pub monitor_selection: Option<Option<MonitorSelection>>,
@@ -953,6 +957,14 @@ pub struct DiscoveryFacetRecord {
 pub struct EpisodeImageUrlUpdate {
     pub episode_id: String,
     pub image_url: Option<String>,
+}
+
+/// One episode's library layout as [`ShowRepository::apply_episode_layouts`]
+/// writes it; `None` clears it back to the official numbers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLayoutWrite {
+    pub episode_id: String,
+    pub layout: Option<scryer_domain::EpisodeLayout>,
 }
 
 /// One write of a batch handed to [`ShowRepository::apply_episode_writes`].
@@ -4602,6 +4614,28 @@ pub trait ShowRepository: Send + Sync {
         &self,
         _title_id: &str,
         _bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    /// The layout seasons `title_id` froze for its `numbering` layout
+    /// entries. Defaulted like the bridge: a store that keeps none reports
+    /// none.
+    async fn list_layout_season_assignments(
+        &self,
+        _title_id: &str,
+        _numbering: &str,
+    ) -> AppResult<Vec<scryer_domain::LayoutSeasonAssignment>> {
+        Ok(Vec::new())
+    }
+    /// Freeze `new_assignments` for `title_id`'s `numbering` layout (an entry
+    /// already frozen keeps its number) and write each episode layout in
+    /// `layouts`, all in one transaction. Callers pass only what changed.
+    async fn apply_episode_layouts(
+        &self,
+        _title_id: &str,
+        _numbering: &str,
+        _new_assignments: &[scryer_domain::LayoutSeasonAssignment],
+        _layouts: &[EpisodeLayoutWrite],
     ) -> AppResult<()> {
         Ok(())
     }

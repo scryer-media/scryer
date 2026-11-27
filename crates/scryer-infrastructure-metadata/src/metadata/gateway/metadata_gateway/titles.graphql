@@ -170,6 +170,8 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
           absolute_start
           contiguous_absolute_start
           episode_count
+          season_number
+          display_title
         }
       }
       anime_movies {

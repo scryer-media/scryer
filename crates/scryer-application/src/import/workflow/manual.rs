@@ -5246,6 +5246,7 @@ mod manual_preview_suggestion_tests {
 
     fn episode_for_label(absolute_number: Option<&str>) -> scryer_domain::Episode {
         scryer_domain::Episode {
+            layout: None,
             id: "episode-19".to_string(),
             title_id: "title-1".to_string(),
             collection_id: Some("season-1".to_string()),

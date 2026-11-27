@@ -517,6 +517,7 @@ async fn seed_series_episode_with_duration(
         .expect("create collection");
 
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),
@@ -641,6 +642,7 @@ async fn seed_series_episode_in_collection(
     duration_seconds: Option<i64>,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection_id.to_string()),

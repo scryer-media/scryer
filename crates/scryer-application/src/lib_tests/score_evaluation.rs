@@ -200,6 +200,7 @@ async fn score_evaluation_episode_selection_validates_before_acceptance() {
         .catalog
         .shows
         .create_episode(scryer_domain::Episode {
+            layout: None,
             id: "selected-episode".into(),
             title_id,
             collection_id: None,

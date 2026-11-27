@@ -1696,6 +1696,7 @@ fn media_file_recorded_from_analysis(
 
 fn test_series_episode() -> Episode {
     Episode {
+        layout: None,
         id: "episode-1".to_string(),
         title_id: "title-1".to_string(),
         collection_id: None,

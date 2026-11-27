@@ -806,6 +806,8 @@ impl AppUseCase {
         }
         let previous_release_numbering =
             scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let previous_library_numbering =
+            scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
         let mut tags = tags.map(|tags| crate::helpers::normalize_tags(&tags));
         if let Some(tags) = tags.as_mut() {
             self.canonicalize_title_quality_profile_tags(tags).await?;
@@ -830,12 +832,26 @@ impl AppUseCase {
             .await?;
         // The stored numbering bridge was built for the old setting; bring it
         // in line now rather than at some later hydration.
-        if title.facet != MediaFacet::Movie
-            && scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
-                != previous_release_numbering
-        {
+        let release_numbering = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let release_numbering_changed =
+            title.facet != MediaFacet::Movie && release_numbering != previous_release_numbering;
+        if release_numbering_changed {
             self.reconcile_numbering_bridge_after_setting_change(&title)
                 .await;
+        }
+        // The layout columns follow Library numbering the same way. A
+        // release numbering change above already queued a hydration unless
+        // it pinned `official`, and that hydration writes the layout too.
+        if title.facet != MediaFacet::Movie
+            && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+                != previous_library_numbering
+        {
+            self.reconcile_library_layout_after_setting_change(
+                &title,
+                release_numbering_changed
+                    && release_numbering != scryer_domain::ReleaseNumbering::Official,
+            )
+            .await;
         }
 
         self.emit_title_updated_activity(actor, &title).await;

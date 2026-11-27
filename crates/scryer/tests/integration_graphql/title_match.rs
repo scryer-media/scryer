@@ -216,6 +216,7 @@ fn graphql_fix_title_match_series_rebuilds_and_relinks_library() {
             let old_episode = ctx
                 .shows
                 .create_episode(Episode {
+                    layout: None,
                     id: Id::new().0,
                     title_id: title.id.clone(),
                     collection_id: Some(old_collection.id.clone()),

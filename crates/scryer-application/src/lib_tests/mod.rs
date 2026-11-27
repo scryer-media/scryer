@@ -42,6 +42,7 @@ mod interactive_release_search;
 mod job_run_terminal_write;
 mod landed_bar_memo;
 mod libraries;
+mod library_layout;
 mod library_scan;
 mod lifecycle_action_sequences;
 mod lifecycle_claims;

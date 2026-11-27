@@ -1266,6 +1266,7 @@ fn release_numbering_admits_only_the_bridge_its_setting_names() {
 
 fn scale_episode(id: &str, raw: Option<&str>, contiguous: Option<i32>) -> Episode {
     Episode {
+        layout: None,
         id: id.to_string(),
         title_id: "title-1".to_string(),
         collection_id: None,
@@ -1509,4 +1510,178 @@ fn legacy_download_failure_event_defaults_the_separate_reason_code() {
         serde_json::from_value::<crate::DownloadFailedEventData>(json).unwrap(),
         event
     );
+}
+
+fn layout_entry(
+    anidb_id: Option<i64>,
+    season_number: Option<i32>,
+    display_title: Option<&str>,
+    tvdb_season: i32,
+    tvdb_start: i32,
+    tvdb_end: i32,
+) -> AnimeCommunitySeason {
+    AnimeCommunitySeason {
+        index: 1,
+        anidb_id,
+        ranges: vec![AnimeCommunitySeasonRange {
+            community_episode_start: 1,
+            community_episode_end: Some(tvdb_end - tvdb_start + 1),
+            tvdb_season,
+            tvdb_episode_start: tvdb_start,
+            tvdb_episode_end: Some(tvdb_end),
+        }],
+        season_number,
+        display_title: display_title.map(str::to_string),
+        ..AnimeCommunitySeason::default()
+    }
+}
+
+fn layout_bridge(seasons: Vec<AnimeCommunitySeason>) -> AnimeNumberingBridge {
+    AnimeNumberingBridge {
+        generated_on: "2026-01-01".into(),
+        seasons,
+        ..AnimeNumberingBridge::default()
+    }
+}
+
+fn layout_episodes(
+    rows: &[(&'static str, &'static str, &'static str)],
+) -> Vec<CommunityLayoutEpisode<'static>> {
+    rows.iter()
+        .map(|(id, season, episode)| CommunityLayoutEpisode {
+            id,
+            season_number: Some(season),
+            episode_number: Some(episode),
+        })
+        .collect()
+}
+
+fn planned(plan: &CommunityLayoutPlan, id: &str) -> Option<(i32, i32, Option<String>)> {
+    plan.layouts[id].as_ref().map(|layout| {
+        (
+            layout.season_number,
+            layout.episode_number,
+            layout.season_name.clone(),
+        )
+    })
+}
+
+#[test]
+fn library_numbering_reads_its_tag_and_defaults_to_official() {
+    assert_eq!(
+        LibraryNumbering::from_title_tags(&[]),
+        LibraryNumbering::Official
+    );
+    assert_eq!(
+        LibraryNumbering::from_title_tags(&["scryer:library-numbering:community".into()]),
+        LibraryNumbering::Community
+    );
+    // A value a later release adds reads as Official rather than failing.
+    assert_eq!(
+        LibraryNumbering::from_title_tags(&["scryer:library-numbering:dvd".into()]),
+        LibraryNumbering::Official
+    );
+}
+
+#[test]
+fn community_layout_splits_a_long_season_into_numbered_cours() {
+    let bridge = layout_bridge(vec![
+        layout_entry(Some(9001), None, None, 1, 1, 12),
+        layout_entry(
+            Some(9002),
+            Some(2),
+            Some(" Fixture Saga Part 2 "),
+            1,
+            13,
+            24,
+        ),
+    ]);
+    let episodes = layout_episodes(&[
+        ("e1", "1", "1"),
+        ("e13", "1", "13"),
+        ("e24", "1", "24"),
+        ("e25", "1", "25"),
+        ("sp1", "0", "1"),
+    ]);
+    assert!(bridge.has_community_layout());
+
+    let plan = plan_community_layout(Some(&bridge), &episodes, &[]);
+
+    assert_eq!(
+        plan.new_assignments,
+        vec![LayoutSeasonAssignment {
+            entry_key: "anidb:9002".into(),
+            season_number: 2,
+        }]
+    );
+    // The un-numbered entry stays on official numbers.
+    assert_eq!(planned(&plan, "e1"), None);
+    assert_eq!(
+        planned(&plan, "e13"),
+        Some((2, 1, Some("Fixture Saga Part 2".into())))
+    );
+    assert_eq!(
+        planned(&plan, "e24"),
+        Some((2, 12, Some("Fixture Saga Part 2".into())))
+    );
+    // Episodes no range covers, and specials, stay null.
+    assert_eq!(planned(&plan, "e25"), None);
+    assert_eq!(planned(&plan, "sp1"), None);
+}
+
+#[test]
+fn a_frozen_season_number_wins_over_what_smg_serves_now() {
+    let frozen = vec![LayoutSeasonAssignment {
+        entry_key: "anidb:9002".into(),
+        season_number: 3,
+    }];
+    let episodes = layout_episodes(&[("e13", "1", "13")]);
+
+    let renumbered = layout_bridge(vec![layout_entry(Some(9002), Some(2), None, 1, 13, 24)]);
+    let plan = plan_community_layout(Some(&renumbered), &episodes, &frozen);
+    assert!(plan.new_assignments.is_empty());
+    assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
+
+    let withdrawn = layout_bridge(vec![layout_entry(Some(9002), None, None, 1, 13, 24)]);
+    let plan = plan_community_layout(Some(&withdrawn), &episodes, &frozen);
+    assert!(plan.new_assignments.is_empty());
+    assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
+}
+
+#[test]
+fn an_entry_whose_number_is_already_frozen_stays_official() {
+    let frozen = vec![LayoutSeasonAssignment {
+        entry_key: "anidb:9002".into(),
+        season_number: 2,
+    }];
+    let bridge = layout_bridge(vec![
+        layout_entry(Some(9002), Some(2), None, 1, 13, 24),
+        layout_entry(Some(9003), Some(2), None, 2, 1, 12),
+    ]);
+    let episodes = layout_episodes(&[("e13", "1", "13"), ("s2e1", "2", "1")]);
+
+    let plan = plan_community_layout(Some(&bridge), &episodes, &frozen);
+
+    assert!(plan.new_assignments.is_empty());
+    assert_eq!(planned(&plan, "e13"), Some((2, 1, None)));
+    assert_eq!(planned(&plan, "s2e1"), None);
+}
+
+#[test]
+fn entries_without_an_id_and_tvdb_order_bridges_lay_nothing_out() {
+    let episodes = layout_episodes(&[("e13", "1", "13")]);
+
+    let keyless = layout_bridge(vec![layout_entry(None, Some(2), None, 1, 13, 24)]);
+    let plan = plan_community_layout(Some(&keyless), &episodes, &[]);
+    assert!(plan.new_assignments.is_empty());
+    assert_eq!(planned(&plan, "e13"), None);
+
+    let mut alternate = layout_bridge(vec![layout_entry(Some(9002), Some(2), None, 1, 13, 24)]);
+    alternate.source = NumberingBridgeSource::TvdbAlternate;
+    let plan = plan_community_layout(Some(&alternate), &episodes, &[]);
+    assert!(plan.new_assignments.is_empty());
+    assert_eq!(planned(&plan, "e13"), None);
+
+    let plan = plan_community_layout(None, &episodes, &[]);
+    assert_eq!(planned(&plan, "e13"), None);
 }

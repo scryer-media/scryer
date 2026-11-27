@@ -3059,6 +3059,7 @@ pub(crate) mod tests {
                 .iter()
                 .enumerate()
                 .map(|(index, date)| Episode {
+                    layout: None,
                     id: format!("episode-{index}"),
                     title_id: "title-1".into(),
                     collection_id: Some("season-1".into()),

@@ -1399,6 +1399,7 @@ mod tests {
         episode_type: EpisodeType,
     ) -> Episode {
         Episode {
+            layout: None,
             id: id.to_string(),
             title_id: "title-1".to_string(),
             collection_id: Some(collection_id.to_string()),

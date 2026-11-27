@@ -1815,6 +1815,7 @@ mod tests {
 
     fn episode(id: &str, season: &str, number: &str) -> Episode {
         Episode {
+            layout: None,
             id: id.into(),
             title_id: "title-1".into(),
             collection_id: None,
@@ -1994,6 +1995,8 @@ mod tests {
         for (offset, length) in [14, 12, 10, 24].iter().enumerate() {
             let index = i32::try_from(offset).expect("small index") + 1;
             seasons.push(scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index,
                 anidb_id: None,
                 anilist_id: None,
@@ -2200,6 +2203,8 @@ mod tests {
     ) -> scryer_domain::AnimeNumberingBridge {
         let season = |index: i32, start: i32, length: i32, raw_start: i32, open: bool| {
             scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index,
                 anidb_id: None,
                 anilist_id: None,
@@ -3124,6 +3129,8 @@ mod tests {
             .map(|(offset, titles)| {
                 let index = i32::try_from(offset).expect("small index") + 1;
                 scryer_domain::AnimeCommunitySeason {
+                    season_number: None,
+                    display_title: None,
                     index,
                     anidb_id: None,
                     anilist_id: None,

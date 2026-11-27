@@ -1180,6 +1180,232 @@ impl ReleaseNumbering {
     }
 }
 
+/// How a title's episodes are laid out in the library: which season and
+/// episode numbers the catalog shows and sorts by, beside the official ones.
+///
+/// Independent of [`ReleaseNumbering`], which only governs how release names
+/// are read. Stored as the reserved `scryer:library-numbering:` entry in
+/// `Title::tags`; `Official` (the absence of the tag) keeps every episode on
+/// the catalog's official numbers. Further orders become new values of this
+/// enum and of the tag, with no change to the storage.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LibraryNumbering {
+    /// The catalog's official numbering; no layout numbers are written.
+    #[default]
+    Official,
+    /// The community (AniDB) order SMG serves for anime: a split TVDB season
+    /// becomes the consecutive seasons the community gives it.
+    Community,
+}
+
+/// Reserved `Title::tags` entry carrying [`LibraryNumbering`].
+pub const LIBRARY_NUMBERING_TAG_PREFIX: &str = "scryer:library-numbering:";
+
+/// Reserved `Title::tags` entry hydration writes when the community bridge SMG
+/// serves for the title numbers at least one entry, so a community layout
+/// exists. Hydration removes it when the bridge stops numbering any entry.
+/// It is read from the hydration result, never from the stored bridge row,
+/// which follows [`ReleaseNumbering`].
+pub const COMMUNITY_LAYOUT_TAG_PREFIX: &str = "scryer:community-layout:";
+
+/// The only value [`COMMUNITY_LAYOUT_TAG_PREFIX`] carries.
+pub const COMMUNITY_LAYOUT_AVAILABLE: &str = "available";
+
+impl LibraryNumbering {
+    /// The setting a title's tag bag carries; `Official` when it carries none.
+    #[must_use]
+    pub fn from_title_tags(tags: &[String]) -> Self {
+        tags.iter()
+            .find_map(|tag| tag.strip_prefix(LIBRARY_NUMBERING_TAG_PREFIX))
+            .map_or(Self::Official, Self::from_str_or_default)
+    }
+
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Official => "official",
+            Self::Community => "community",
+        }
+    }
+
+    /// Parse a stored tag value; anything unrecognised is `Official`.
+    #[must_use]
+    pub fn from_str_or_default(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "community" => Self::Community,
+            _ => Self::Official,
+        }
+    }
+}
+
+/// Whether a title's tag bag says SMG serves a community layout for it.
+#[must_use]
+pub fn title_has_community_layout(tags: &[String]) -> bool {
+    tags.iter().any(|tag| {
+        tag.strip_prefix(COMMUNITY_LAYOUT_TAG_PREFIX)
+            .is_some_and(|value| value == COMMUNITY_LAYOUT_AVAILABLE)
+    })
+}
+
+/// Where an episode sits in the title's chosen library layout, when that
+/// differs from the official numbering. Materialized on the episode row; an
+/// episode without one is laid out under its official numbers.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpisodeLayout {
+    pub season_number: i32,
+    pub episode_number: i32,
+    /// The layout season's own name (the community entry's title), when known.
+    pub season_name: Option<String>,
+}
+
+/// The layout season number a title froze for one community entry the first
+/// time it was materialized. Later hydrations reuse it, so an upstream change
+/// never renumbers a season the instance already laid out.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LayoutSeasonAssignment {
+    /// The entry's stable key: `anidb:<id>`, else `anilist:<id>`, else
+    /// `mal:<id>`.
+    pub entry_key: String,
+    pub season_number: i32,
+}
+
+impl AnimeCommunitySeason {
+    /// The key a layout assignment is frozen under: AniDB first, then AniList,
+    /// then MAL. `None` for an entry carrying none of them.
+    #[must_use]
+    pub fn layout_entry_key(&self) -> Option<String> {
+        if let Some(id) = self.anidb_id {
+            return Some(format!("anidb:{id}"));
+        }
+        if let Some(id) = self.anilist_id {
+            return Some(format!("anilist:{id}"));
+        }
+        self.mal_id.map(|id| format!("mal:{id}"))
+    }
+}
+
+impl AnimeNumberingBridge {
+    /// Whether SMG numbered at least one entry, which is what makes a
+    /// community layout exist for the title.
+    #[must_use]
+    pub fn has_community_layout(&self) -> bool {
+        self.seasons
+            .iter()
+            .any(|season| season.season_number.is_some())
+    }
+}
+
+/// One episode as the community layout planner reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommunityLayoutEpisode<'a> {
+    pub id: &'a str,
+    pub season_number: Option<&'a str>,
+    pub episode_number: Option<&'a str>,
+}
+
+/// What [`plan_community_layout`] decided for a title.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CommunityLayoutPlan {
+    /// Entries numbered for the first time, to freeze.
+    pub new_assignments: Vec<LayoutSeasonAssignment>,
+    /// The layout of every planned episode, keyed by episode id; `None` means
+    /// the episode stays on its official numbers.
+    pub layouts: std::collections::HashMap<String, Option<EpisodeLayout>>,
+}
+
+/// Lay a title's episodes out in the community order `bridge` serves.
+///
+/// An entry already frozen in `frozen` keeps that season, whatever SMG serves
+/// for it now, so a later change upstream never renumbers it. Otherwise only
+/// entries SMG gives a `season_number` are laid out, under SMG's number,
+/// frozen from now on, unless another entry already froze that number, in
+/// which case the entry stays on official numbers until the conflict is
+/// resolved. An entry without an AniDB, AniList or MAL id cannot be frozen and
+/// stays on official numbers too.
+///
+/// Every episode gets an entry in [`CommunityLayoutPlan::layouts`]: the layout
+/// of the first numbered entry covering its official (season, episode), or
+/// `None` for a special (season 0), an unparsable number, or an episode no
+/// numbered entry covers.
+#[must_use]
+pub fn plan_community_layout(
+    bridge: Option<&AnimeNumberingBridge>,
+    episodes: &[CommunityLayoutEpisode<'_>],
+    frozen: &[LayoutSeasonAssignment],
+) -> CommunityLayoutPlan {
+    let frozen_by_key: std::collections::HashMap<&str, i32> = frozen
+        .iter()
+        .map(|assignment| (assignment.entry_key.as_str(), assignment.season_number))
+        .collect();
+    let mut taken_numbers: std::collections::HashSet<i32> = frozen
+        .iter()
+        .map(|assignment| assignment.season_number)
+        .collect();
+    let mut new_assignments = Vec::new();
+    // (entry, layout season) for every entry that is laid out.
+    let mut numbered: Vec<(&AnimeCommunitySeason, i32)> = Vec::new();
+    if let Some(bridge) = bridge.filter(|bridge| !bridge.source.is_tvdb_alternate_order()) {
+        for entry in &bridge.seasons {
+            let Some(key) = entry.layout_entry_key() else {
+                continue;
+            };
+            // A frozen entry keeps its season even when SMG now numbers it
+            // differently or not at all: the folder already exists.
+            if let Some(&number) = frozen_by_key.get(key.as_str()) {
+                numbered.push((entry, number));
+                continue;
+            }
+            let Some(served) = entry.season_number else {
+                continue;
+            };
+            if served <= 0 || !taken_numbers.insert(served) {
+                continue;
+            }
+            new_assignments.push(LayoutSeasonAssignment {
+                entry_key: key,
+                season_number: served,
+            });
+            numbered.push((entry, served));
+        }
+    }
+    let layouts = episodes
+        .iter()
+        .map(|episode| {
+            let official = episode
+                .season_number
+                .and_then(|value| value.trim().parse::<i32>().ok())
+                .zip(
+                    episode
+                        .episode_number
+                        .and_then(|value| value.trim().parse::<i32>().ok()),
+                )
+                .filter(|(season, _)| *season > 0);
+            let layout = official.and_then(|(season, number)| {
+                numbered.iter().find_map(|(entry, layout_season)| {
+                    entry
+                        .community_for_tvdb_episode(season, number)
+                        .map(|community_episode| EpisodeLayout {
+                            season_number: *layout_season,
+                            episode_number: community_episode,
+                            season_name: entry
+                                .display_title
+                                .as_deref()
+                                .map(str::trim)
+                                .filter(|name| !name.is_empty())
+                                .map(str::to_string),
+                        })
+                })
+            });
+            (episode.id.to_string(), layout)
+        })
+        .collect();
+    CommunityLayoutPlan {
+        new_assignments,
+        layouts,
+    }
+}
+
 /// How an alternate numbering of a series relates to the TVDB official order
 /// the catalog uses.
 ///
@@ -1349,6 +1575,15 @@ pub struct AnimeCommunitySeason {
     pub contiguous_absolute_start: Option<i32>,
     /// Closed episode count; `None` when the source range is open-ended.
     pub episode_count: Option<i32>,
+    /// The season a community-order library files this entry under, as SMG
+    /// serves it. Set only on entries of a TVDB season the community splits
+    /// into consecutive seasons; `None` means the entry follows TVDB season
+    /// and episode numbers. Scryer never derives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub season_number: Option<i32>,
+    /// The entry's one canonical name for folder and UI use, as SMG serves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_title: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -1589,6 +1824,8 @@ pub fn numbering_bridge_from_episode_orders(
             .then(|| i32::try_from(rows.len()).ok())
             .flatten();
         seasons.push(AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index,
             anidb_id: None,
             anilist_id: None,
@@ -1954,6 +2191,12 @@ pub struct Episode {
     pub image_url: Option<String>,
     pub monitored: bool,
     pub created_at: DateTime<Utc>,
+    /// Where the title's library layout places this episode, when its Library
+    /// numbering differs from the official numbers; `None` lays it out under
+    /// `season_number` and `episode_number`. Written only by hydration and the
+    /// library numbering setting, never by the ordinary episode writes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<EpisodeLayout>,
 }
 
 /// Which absolute numbering a title's releases are matched on.

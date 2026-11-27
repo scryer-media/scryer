@@ -82,6 +82,7 @@ fn base_series_movie_wanted_item() -> AcquisitionScopeState {
 
 fn base_episode() -> Episode {
     Episode {
+        layout: None,
         id: "episode-1".to_string(),
         title_id: "title-1".to_string(),
         collection_id: Some("season-1".to_string()),

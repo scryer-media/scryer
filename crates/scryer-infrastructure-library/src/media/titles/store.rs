@@ -3719,6 +3719,13 @@ impl TitleRepository for TitleStore {
                 crate::media::title_content_ratings::clear_title_content_ratings_tx(tx, &title.id)
                     .await?;
                 crate::media::title_awards::clear_title_awards_tx(tx, &title.id).await?;
+                // Frozen layout seasons belong to the old match's entries.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM title_library_layout_assignments WHERE title_id = {}",
+                    &[SqlArg::Text(title.id.clone())],
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -4769,6 +4776,13 @@ fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate)
         title.movie_release_dates = Some(movie_release_dates);
     }
     merge_title_external_ids(&mut title.external_ids, metadata.extra_external_ids);
+    for prefix in metadata
+        .removed_tag_prefixes
+        .iter()
+        .filter(|prefix| is_reserved_title_tag(prefix))
+    {
+        title.tags.retain(|tag| !tag.starts_with(prefix.as_str()));
+    }
     merge_title_tags(&mut title.tags, metadata.extra_tags);
     Ok(())
 }
@@ -7443,6 +7457,15 @@ fn apply_reused_title_options_patch(
             &mut title.tags,
             scryer_domain::RELEASE_NUMBERING_TAG_PREFIX,
             value.clone(),
+        );
+    }
+    if let Some(value) = &patch.library_numbering {
+        set_reused_title_option_tag(
+            &mut title.tags,
+            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
+            value
+                .clone()
+                .filter(|value| value != scryer_domain::LibraryNumbering::Official.as_str()),
         );
     }
     if let Some(value) = patch.use_season_folders {

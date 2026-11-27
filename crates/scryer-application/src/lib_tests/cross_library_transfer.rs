@@ -2137,6 +2137,7 @@ async fn seed_season(fixture: &TransferFixture, title: &Title, season: i32) -> C
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: scryer_domain::Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),

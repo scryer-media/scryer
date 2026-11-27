@@ -1621,6 +1621,184 @@ impl AppUseCase {
         });
     }
 
+    /// Lay out a title set to Library numbering = Community from the bridge
+    /// this hydration carried. The bridge comes from the hydration result,
+    /// single-title or bulk, and never from the stored bridge row, which
+    /// follows Release numbering. A title on the default does nothing here.
+    /// A failure is logged and left to the next hydration.
+    pub(crate) async fn write_library_layout_after_hydration(
+        &self,
+        title: &Title,
+        bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) {
+        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+            != scryer_domain::LibraryNumbering::Community
+        {
+            return;
+        }
+        if let Err(error) = self.write_community_layout(title, bridge).await {
+            warn!(
+                title_id = %title.id,
+                error = %error,
+                "failed to write the community library layout"
+            );
+        }
+    }
+
+    /// Bring the episode layout in line with a `library_numbering` setting the
+    /// operator just changed. Official clears every layout number at once.
+    /// Community writes them at once from the stored bridge when that is the
+    /// community bridge SMG numbered; otherwise a single-title hydration in
+    /// the background writes them, unless `hydration_queued` says the caller
+    /// already started one.
+    pub(crate) async fn reconcile_library_layout_after_setting_change(
+        &self,
+        title: &Title,
+        hydration_queued: bool,
+    ) {
+        use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
+        match LibraryNumbering::from_title_tags(&title.tags) {
+            LibraryNumbering::Official => {
+                if let Err(error) = self.clear_library_layout(title).await {
+                    warn!(
+                        title_id = %title.id,
+                        error = %error,
+                        "failed to clear the library layout after a library numbering change"
+                    );
+                }
+            }
+            LibraryNumbering::Community => {
+                let stored = match self
+                    .services
+                    .catalog
+                    .shows
+                    .get_anime_numbering_bridge(&title.id)
+                    .await
+                {
+                    Ok(stored) => stored.filter(|bridge| {
+                        bridge.source == NumberingBridgeSource::AnimeCommunity
+                            && bridge.has_community_layout()
+                    }),
+                    Err(error) => {
+                        warn!(
+                            title_id = %title.id,
+                            error = %error,
+                            "failed to read the numbering bridge after a library numbering change"
+                        );
+                        None
+                    }
+                };
+                if let Some(bridge) = stored {
+                    if let Err(error) = self.write_community_layout(title, Some(&bridge)).await {
+                        warn!(
+                            title_id = %title.id,
+                            error = %error,
+                            "failed to write the community library layout after a library numbering change"
+                        );
+                    }
+                    return;
+                }
+                if hydration_queued || series_title_ref(title).is_none() {
+                    return;
+                }
+                let app = self.clone();
+                let target = HydrationTarget {
+                    title: title.clone(),
+                    requested_tvdb_id: None,
+                    requested_movie_ref: None,
+                    sync_wanted_after_completion: false,
+                    source: HydrationSource::Interactive,
+                };
+                self.restore_coordinator().spawn_task(async move {
+                    let title_id = target.title.id.clone();
+                    if let Err(error) = app.hydrate_title_single_apq(target).await {
+                        warn!(
+                            title_id = %title_id,
+                            error = %error,
+                            "failed to hydrate after a library numbering change"
+                        );
+                    }
+                });
+            }
+        }
+    }
+
+    /// Write the community layout `bridge` gives the title's episodes,
+    /// freezing each entry's season the first time it is laid out. Only what
+    /// differs from the stored rows is written; an unchanged layout writes
+    /// nothing.
+    async fn write_community_layout(
+        &self,
+        title: &Title,
+        bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) -> AppResult<()> {
+        let numbering = scryer_domain::LibraryNumbering::Community.as_str();
+        let shows = &self.services.catalog.shows;
+        let episodes = shows.list_episodes_for_title(&title.id).await?;
+        let frozen = shows
+            .list_layout_season_assignments(&title.id, numbering)
+            .await?;
+        let planned = episodes
+            .iter()
+            .map(|episode| scryer_domain::CommunityLayoutEpisode {
+                id: &episode.id,
+                season_number: episode.season_number.as_deref(),
+                episode_number: episode.episode_number.as_deref(),
+            })
+            .collect::<Vec<_>>();
+        let mut plan = scryer_domain::plan_community_layout(bridge, &planned, &frozen);
+        let writes = episodes
+            .iter()
+            .filter_map(|episode| {
+                let layout = plan.layouts.remove(&episode.id).flatten();
+                (episode.layout != layout).then(|| crate::EpisodeLayoutWrite {
+                    episode_id: episode.id.clone(),
+                    layout,
+                })
+            })
+            .collect::<Vec<_>>();
+        if writes.is_empty() && plan.new_assignments.is_empty() {
+            return Ok(());
+        }
+        shows
+            .apply_episode_layouts(&title.id, numbering, &plan.new_assignments, &writes)
+            .await?;
+        debug!(
+            title_id = %title.id,
+            episodes_written = writes.len(),
+            seasons_frozen = plan.new_assignments.len(),
+            "wrote the community library layout"
+        );
+        Ok(())
+    }
+
+    /// Put every episode of the title back on its official numbers. Writes
+    /// only rows that carry a layout.
+    async fn clear_library_layout(&self, title: &Title) -> AppResult<()> {
+        let shows = &self.services.catalog.shows;
+        let writes = shows
+            .list_episodes_for_title(&title.id)
+            .await?
+            .into_iter()
+            .filter(|episode| episode.layout.is_some())
+            .map(|episode| crate::EpisodeLayoutWrite {
+                episode_id: episode.id,
+                layout: None,
+            })
+            .collect::<Vec<_>>();
+        if writes.is_empty() {
+            return Ok(());
+        }
+        shows
+            .apply_episode_layouts(
+                &title.id,
+                scryer_domain::LibraryNumbering::Community.as_str(),
+                &[],
+                &writes,
+            )
+            .await
+    }
+
     /// Apply a [`HydrationResult`] to a title: persist metadata, create
     /// seasons/episodes, and enrich with anime mapping data.
     async fn apply_hydration_result(
@@ -1672,6 +1850,26 @@ impl AppUseCase {
                 metadata_update
                     .extra_tags
                     .push(format!("scryer:anime-status:{}", primary.status));
+            }
+        }
+        // Whether a community layout exists is read off the bridge this
+        // hydration carried, so the Library numbering choice can be offered
+        // whatever Release numbering did to the stored bridge row.
+        if has_episodes {
+            if result
+                .anime_numbering_bridge
+                .as_ref()
+                .is_some_and(scryer_domain::AnimeNumberingBridge::has_community_layout)
+            {
+                metadata_update.extra_tags.push(format!(
+                    "{}{}",
+                    scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX,
+                    scryer_domain::COMMUNITY_LAYOUT_AVAILABLE
+                ));
+            } else if scryer_domain::title_has_community_layout(&title.tags) {
+                metadata_update
+                    .removed_tag_prefixes
+                    .push(scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX.to_string());
             }
         }
         let recommendation_external_ids =
@@ -1773,6 +1971,10 @@ impl AppUseCase {
             &result.episode_orders,
         )
         .await;
+        if has_episodes {
+            self.write_library_layout_after_hydration(&title, result.anime_numbering_bridge.as_ref())
+                .await;
+        }
 
         tracing::debug!(
             hydration_source = source.as_str(),

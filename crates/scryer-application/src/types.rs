@@ -165,6 +165,9 @@ pub struct TitleMetadataUpdate {
     pub extra_external_ids: Vec<ExternalId>,
     /// Additional tags to merge onto the title (e.g. MAL score, anime media type).
     pub extra_tags: Vec<String>,
+    /// Reserved `scryer:` tag prefixes whose entries hydration found no longer
+    /// hold, removed before `extra_tags` merge.
+    pub removed_tag_prefixes: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

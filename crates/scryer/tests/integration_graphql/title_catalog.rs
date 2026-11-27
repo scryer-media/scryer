@@ -2580,6 +2580,7 @@ async fn graphql_titles_exclude_tba_or_incomplete_metadata_episodes_from_progres
     let countable_episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),
@@ -2609,6 +2610,7 @@ async fn graphql_titles_exclude_tba_or_incomplete_metadata_episodes_from_progres
     let tba_episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),
@@ -2638,6 +2640,7 @@ async fn graphql_titles_exclude_tba_or_incomplete_metadata_episodes_from_progres
     let untitled_episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),
@@ -2667,6 +2670,7 @@ async fn graphql_titles_exclude_tba_or_incomplete_metadata_episodes_from_progres
     let undated_episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),

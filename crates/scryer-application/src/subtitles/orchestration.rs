@@ -3178,6 +3178,8 @@ mod tests {
                       tvdb_season: i32,
                       tvdb_start: i32,
                       tvdb_end: i32| scryer_domain::AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index,
             anidb_id: Some(anilist_id + 1000),
             anilist_id: Some(anilist_id),
@@ -3250,6 +3252,7 @@ mod tests {
     #[test]
     fn episode_external_ids_fall_back_to_the_tmdb_episode_id_without_a_tvdb_id() {
         let mut episode = scryer_domain::Episode {
+            layout: None,
             id: "episode-1".into(),
             title_id: "title-1".into(),
             collection_id: None,

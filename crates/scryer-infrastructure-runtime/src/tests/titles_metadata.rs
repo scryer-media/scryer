@@ -606,6 +606,7 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
             awards: None,
             extra_external_ids: vec![],
             extra_tags: vec![],
+            removed_tag_prefixes: vec![],
         },
     )
     .await
@@ -2321,6 +2322,7 @@ async fn media_file_aggregates_ignore_additional_files_but_listing_includes_them
         .expect("collection should insert");
 
     let episode_one = Episode {
+        layout: None,
         id: "primary-aggregate-s01e01".to_string(),
         title_id: series_title.id.clone(),
         collection_id: Some(collection.id.clone()),

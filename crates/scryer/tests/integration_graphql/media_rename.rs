@@ -429,6 +429,7 @@ async fn graphql_media_rename_preview_for_anime_uses_media_file_rows() {
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -586,6 +587,7 @@ async fn graphql_media_rename_preview_for_anime_uses_saved_anime_template() {
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),
@@ -882,6 +884,7 @@ async fn apply_media_rename_for_anime_updates_media_files_and_series_movie_speci
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),
@@ -1417,6 +1420,7 @@ async fn graphql_media_rename_preview_for_anime_tracked_destination_returns_erro
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -1915,6 +1919,7 @@ async fn apply_media_rename_for_anime_rolls_back_when_media_file_update_fails() 
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -2079,6 +2084,7 @@ async fn graphql_media_rename_preview_scopes_returned_items_without_changing_cou
         async move {
             ctx.shows
                 .create_episode(Episode {
+                    layout: None,
                     id: Id::new().0,
                     title_id,
                     collection_id: Some(collection_id),
@@ -2373,6 +2379,7 @@ async fn graphql_media_rename_preview_bulk_matches_per_title_previews() {
         let episode = ctx
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),

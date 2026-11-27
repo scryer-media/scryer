@@ -2708,6 +2708,7 @@ async fn create_series_scan_episode(
     label: &str,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),
@@ -2746,6 +2747,7 @@ async fn create_series_movie_special_episode(
     tvdb_id: &str,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),
