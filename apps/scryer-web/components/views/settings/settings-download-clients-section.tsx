@@ -222,9 +222,14 @@ function normalizeDownloadClientRoutingPriority(value: string): string {
 function supportsDownloadClientRoutingSeedingProfile(
   clientType: string,
 ): boolean {
-  return ["qbittorrent", "deluge", "transmission", "rtorrent"].includes(
-    clientType.trim().toLowerCase(),
-  );
+  return [
+    "qbittorrent",
+    "deluge",
+    "transmission",
+    "rtorrent",
+    "torbox",
+    "weaver",
+  ].includes(clientType.trim().toLowerCase());
 }
 
 function DownloadClientRoutingDisclosure({
