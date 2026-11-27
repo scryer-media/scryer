@@ -34,6 +34,19 @@ pub(crate) struct PlannedDownload {
     pub media_fallbacks: Vec<PluginHttpResource>,
 }
 
+impl PlannedDownload {
+    /// The same files under `output_dir`, each keeping its file name.
+    pub(crate) fn rebased(mut self, output_dir: PathBuf) -> Self {
+        for file in &mut self.files {
+            if let Some(name) = file.final_path.file_name() {
+                file.final_path = output_dir.join(name);
+            }
+        }
+        self.output_dir = output_dir;
+        self
+    }
+}
+
 /// One file the job will write.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PlannedFile {

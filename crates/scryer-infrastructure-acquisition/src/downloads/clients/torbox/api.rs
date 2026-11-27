@@ -160,6 +160,8 @@ pub enum TorboxErrorCode {
     BozoNzb,
     LinkOffline,
     VendorDisabled,
+    /// A create asked to add only a cached item, and TorBox has none.
+    DownloadNotCached,
     /// A code this client does not know, as TorBox sent it.
     Other(String),
 }
@@ -190,6 +192,7 @@ impl TorboxErrorCode {
             "BOZO_NZB" => Self::BozoNzb,
             "LINK_OFFLINE" => Self::LinkOffline,
             "VENDOR_DISABLED" => Self::VendorDisabled,
+            "DOWNLOAD_NOT_CACHED" => Self::DownloadNotCached,
             other => Self::Other(other.to_string()),
         }
     }
@@ -219,6 +222,7 @@ impl TorboxErrorCode {
             Self::BozoNzb => "BOZO_NZB",
             Self::LinkOffline => "LINK_OFFLINE",
             Self::VendorDisabled => "VENDOR_DISABLED",
+            Self::DownloadNotCached => "DOWNLOAD_NOT_CACHED",
             Self::Other(code) => code,
         }
     }
@@ -445,6 +449,7 @@ fn refusal_for_code(
         C::BozoNzb => refused(torbox_refusal::INVALID_NZB),
         C::DuplicateItem => refused(torbox_refusal::DUPLICATE_ITEM),
         C::LinkOffline => refused(torbox_refusal::LINK_OFFLINE),
+        C::DownloadNotCached => refused(torbox_refusal::NOT_CACHED),
         C::ItemNotFound => AppError::not_found_reason(torbox_refusal::ITEM_NOT_FOUND, message),
         // Both clear on their own: a slot frees up, or the cooldown passes.
         C::ActiveLimit => AppError::temporary_unavailable_reason(
@@ -719,7 +724,32 @@ pub struct TorboxListQuery {
     pub bypass_cache: bool,
     pub offset: Option<u32>,
     pub limit: Option<u32>,
+    /// TorBox's `files` flag; `Some(false)` leaves each item's file list
+    /// out of the answer. Sent only when set.
+    pub files: Option<bool>,
 }
+
+/// One `mylist` page: the items that could be read, and how many entries
+/// TorBox sent, readable or not, which is what paging counts.
+#[derive(Clone, Debug, Default)]
+pub struct TorboxListPage {
+    pub items: Vec<TorboxItem>,
+    pub raw_len: usize,
+}
+
+/// Every item of one kind, read page by page up to [`MAX_LIST_PAGES`].
+#[derive(Clone, Debug, Default)]
+pub struct TorboxListing {
+    pub items: Vec<TorboxItem>,
+    /// The last page allowed was full, so the account may hold more items
+    /// than were read.
+    pub truncated: bool,
+}
+
+/// Items asked for per page by [`TorboxApi::list_all`].
+pub const LIST_PAGE_SIZE: u32 = 1000;
+/// Pages [`TorboxApi::list_all`] reads at most.
+pub const MAX_LIST_PAGES: usize = 10;
 
 /// What a `requestdl` link should fetch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -912,7 +942,7 @@ impl TorboxApi {
         &self,
         kind: TorboxItemKind,
         query: TorboxListQuery,
-    ) -> Result<Vec<TorboxItem>, TorboxError> {
+    ) -> Result<TorboxListPage, TorboxError> {
         let operation = TorboxOperation::List(kind);
         let mut params = vec![("bypass_cache", bool_text(query.bypass_cache).to_string())];
         if let Some(offset) = query.offset {
@@ -921,38 +951,81 @@ impl TorboxApi {
         if let Some(limit) = query.limit {
             params.push(("limit", limit.to_string()));
         }
+        if let Some(files) = query.files {
+            params.push(("files", bool_text(files).to_string()));
+        }
         let request = self.authorized(self.http.get(self.url(kind.list_path())).query(&params));
         let answer = self.execute(operation, request).await?;
         match answer.data {
-            Value::Null => Ok(Vec::new()),
+            Value::Null => Ok(TorboxListPage::default()),
             // One unreadable item is skipped rather than failing the whole
             // read: a job whose item is missing from a list is confirmed by
             // a single-item read before anything is concluded about it.
-            Value::Array(items) => Ok(items
-                .into_iter()
-                .filter_map(|item| {
-                    let id = item.get("id").and_then(value_i64);
-                    match decode_value::<TorboxItem>(operation, answer.status, item) {
-                        Ok(item) => Some(item),
-                        Err(_) => {
-                            tracing::debug!(
-                                item_id = ?id,
-                                "skipping a TorBox list item that could not be read"
-                            );
-                            None
+            Value::Array(items) => {
+                let raw_len = items.len();
+                let items = items
+                    .into_iter()
+                    .filter_map(|item| {
+                        let id = item.get("id").and_then(value_i64);
+                        match decode_value::<TorboxItem>(operation, answer.status, item) {
+                            Ok(item) => Some(item),
+                            Err(_) => {
+                                tracing::debug!(
+                                    item_id = ?id,
+                                    "skipping a TorBox list item that could not be read"
+                                );
+                                None
+                            }
                         }
-                    }
-                })
-                .collect()),
+                    })
+                    .collect();
+                Ok(TorboxListPage { items, raw_len })
+            }
             // A single object where a list was expected is read as a list
             // of one.
-            item @ Value::Object(_) => Ok(vec![decode_value(operation, answer.status, item)?]),
+            item @ Value::Object(_) => Ok(TorboxListPage {
+                items: vec![decode_value(operation, answer.status, item)?],
+                raw_len: 1,
+            }),
             _ => Err(TorboxError::Decode {
                 operation,
                 status: answer.status,
                 message: "the item list is neither a list nor an object".to_string(),
             }),
         }
+    }
+
+    /// Every item of one kind: pages of [`LIST_PAGE_SIZE`] until one comes
+    /// back short, at most [`MAX_LIST_PAGES`] of them. The first failed page
+    /// ends the read with its error.
+    pub async fn list_all(
+        &self,
+        kind: TorboxItemKind,
+        bypass_cache: bool,
+        files: bool,
+    ) -> Result<TorboxListing, TorboxError> {
+        let mut listing = TorboxListing::default();
+        let mut offset: u32 = 0;
+        for _ in 0..MAX_LIST_PAGES {
+            let page = self
+                .list(
+                    kind,
+                    TorboxListQuery {
+                        bypass_cache,
+                        offset: Some(offset),
+                        limit: Some(LIST_PAGE_SIZE),
+                        files: Some(files),
+                    },
+                )
+                .await?;
+            listing.items.extend(page.items);
+            if page.raw_len < LIST_PAGE_SIZE as usize {
+                return Ok(listing);
+            }
+            offset = offset.saturating_add(u32::try_from(page.raw_len).unwrap_or(u32::MAX));
+        }
+        listing.truncated = true;
+        Ok(listing)
     }
 
     /// `GET /{kind}/mylist?id=`: one item, or `None` when TorBox holds no
@@ -1102,6 +1175,11 @@ impl TorboxApi {
             }) if add_only_if_cached && (200..300).contains(&status) => {
                 return Err(TorboxError::NotCached { operation });
             }
+            // TorBox's own code for the decline, whatever was asked.
+            Err(TorboxError::Refused {
+                code: Some(TorboxErrorCode::DownloadNotCached),
+                ..
+            }) => return Err(TorboxError::NotCached { operation }),
             Err(error) => return Err(error),
         };
         let data = answer.data.as_object();

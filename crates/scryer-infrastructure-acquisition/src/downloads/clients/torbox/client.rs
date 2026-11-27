@@ -24,7 +24,6 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::disk::Disk;
 use scryer_application::{
     AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientObservation, DownloadGrabResult, ResolvedDownloadArtifact, torbox_refusal,
@@ -39,9 +38,9 @@ use tokio_util::task::TaskTracker;
 use tracing::{debug, info, warn};
 
 use super::api::{
-    TorboxApi, TorboxCreated, TorboxDownloadTarget, TorboxError, TorboxItem, TorboxItemKind,
-    TorboxListQuery, TorboxSeedPreference, TorboxTorrentCreate, TorboxTorrentSource,
-    TorboxUsenetCreate, TorboxUsenetSource,
+    LIST_PAGE_SIZE, MAX_LIST_PAGES, TorboxApi, TorboxCreated, TorboxDownloadTarget, TorboxError,
+    TorboxItem, TorboxItemKind, TorboxListQuery, TorboxSeedPreference, TorboxTorrentCreate,
+    TorboxTorrentSource, TorboxUsenetCreate, TorboxUsenetSource,
 };
 use super::budget::{TorboxBudgetLane, TorboxHourlyBudget, TorboxReservation};
 use super::fetch::{self, FetchRefusal};
@@ -51,7 +50,7 @@ use crate::downloads::clients::http::owned::{
     CONNECTIONS_PER_LINK, HttpClientSettings, HttpEngine, HttpJob, HttpJobState, LinkOutcome,
     LinkRequest, LinkSource, LinkedJobRequest, LiveSnapshot, MAX_RETAINED_FINISHED_JOBS,
     ResolvedLink, check_download_dir, completed_download_for, egress_for, egress_key,
-    queue_item_for,
+    queue_item_for, unused_job_folder,
 };
 use crate::downloads::clients::{
     MAX_NZB_BYTES, parse_download_client_config_json, read_config_bool, read_config_string,
@@ -70,6 +69,14 @@ const SUBMIT_GRACE: chrono::Duration = chrono::Duration::minutes(2);
 /// Single-item reads one poll makes at most for jobs the list did not
 /// show. The rest are read on later ticks, in turn.
 pub(crate) const MAX_ITEM_READS_PER_TICK: usize = 4;
+/// Deletes of removed jobs' items one poll sends at most. The rest go on
+/// later ticks, in turn.
+pub(crate) const MAX_DELETES_PER_TICK: usize = 4;
+/// Times in a row a finished job's fetch may fail to start for a reason no
+/// error names before the job is failed. Failures that name a passing
+/// condition (an unreachable directory, a full or stopping engine) are not
+/// counted.
+pub(crate) const MAX_FETCH_START_ATTEMPTS: u32 = 20;
 
 /// The parsed `torbox` client configuration.
 #[derive(Clone, PartialEq, Eq)]
@@ -296,6 +303,13 @@ struct RuntimeState {
     /// Where the next poll starts among the jobs that need a single-item
     /// read, so every one is read in turn.
     read_cursor: usize,
+    /// Where the next poll starts among the removed jobs whose item is still
+    /// to be deleted.
+    delete_cursor: usize,
+    /// Fetch starts that failed in a row with no reason, per waiting job, in
+    /// this process. A job's count goes when its fetch starts or it leaves
+    /// [`TorboxJobPhase::Remote`].
+    fetch_start_failures: HashMap<String, u32>,
 }
 
 impl RuntimeState {
@@ -481,6 +495,18 @@ impl TorboxRuntime {
         self.parked.subscribe()
     }
 
+    /// Fetch starts that failed in a row with no reason for one job.
+    #[cfg(test)]
+    pub(crate) async fn fetch_start_failures(&self, id: &str) -> u32 {
+        self.state
+            .lock()
+            .await
+            .fetch_start_failures
+            .get(id)
+            .copied()
+            .unwrap_or_default()
+    }
+
     #[cfg(test)]
     pub(crate) async fn records(&self) -> Vec<TorboxJobRecord> {
         self.state.lock().await.records.clone()
@@ -515,15 +541,26 @@ impl TorboxRuntime {
                     .lock()
                     .unwrap_or_else(|p| p.into_inner())
                     .clone();
-                let carried = match carry_from {
+                let carried_ids = match carry_from {
                     Some(from) => {
                         let previous = TorboxRecordStore::for_client(&from, &self.client_id)
                             .load()
                             .await?;
                         carry_records(&mut records, previous)
                     }
-                    None => 0,
+                    None => HashSet::new(),
                 };
+                let carried = carried_ids.len();
+                if carried > 0 {
+                    let refetched = self.refetch_carried(&mut records, &carried_ids).await?;
+                    if refetched > 0 {
+                        info!(
+                            client_id = self.client_id.as_str(),
+                            refetched,
+                            "TorBox jobs whose fetch stayed in the old download directory are fetched again"
+                        );
+                    }
+                }
                 self.state.lock().await.records = records;
                 if carried > 0 {
                     self.persist().await?;
@@ -542,6 +579,57 @@ impl TorboxRuntime {
         self.engine.ensure_started().await?;
         self.start_poller();
         Ok(())
+    }
+
+    /// Send each carried job that was fetching back to TorBox's side when
+    /// this directory's engine holds no job for it, so the poller fetches its
+    /// files again here. Its fetch stayed with the old directory's engine,
+    /// which is left as it is: no file there and none of its records is
+    /// touched. Jobs that never moved are not looked at. Returns how many
+    /// went back.
+    async fn refetch_carried(
+        self: &Arc<Self>,
+        records: &mut [TorboxJobRecord],
+        carried_ids: &HashSet<String>,
+    ) -> AppResult<usize> {
+        let fetching: HashSet<String> = records
+            .iter()
+            .filter(|record| {
+                record.phase == TorboxJobPhase::Fetching && carried_ids.contains(&record.id)
+            })
+            .filter_map(|record| record.engine_job_id.clone())
+            .collect();
+        let held: HashSet<String> = if fetching.is_empty() {
+            HashSet::new()
+        } else {
+            self.engine.ensure_started().await?;
+            self.engine
+                .jobs_where(|job| fetching.contains(&job.id))
+                .await?
+                .into_iter()
+                .map(|(job, _)| job.id)
+                .collect()
+        };
+        let now = Utc::now();
+        let mut refetched = 0;
+        for record in records.iter_mut() {
+            if record.phase != TorboxJobPhase::Fetching || !carried_ids.contains(&record.id) {
+                continue;
+            }
+            if record
+                .engine_job_id
+                .as_ref()
+                .is_some_and(|id| held.contains(id))
+            {
+                continue;
+            }
+            record.phase = TorboxJobPhase::Remote;
+            record.engine_job_id = None;
+            record.job_folder = None;
+            record.updated_at = now;
+            refetched += 1;
+        }
+        Ok(refetched)
     }
 
     fn start_poller(self: &Arc<Self>) {
@@ -673,13 +761,22 @@ impl TorboxRuntime {
     /// cannot be read, holds back only the jobs it concerns.
     pub(crate) async fn poll_once(self: &Arc<Self>) -> AppResult<()> {
         self.ensure_loaded().await?;
-        self.delete_cancelled().await;
+        let deletes_left = self.delete_cancelled(MAX_DELETES_PER_TICK).await;
+        // Each family to list, and whether a lost create waits on it: such a
+        // job is matched by name or hash anywhere in the account, so its
+        // family is read in full rather than one page.
         let kinds = {
             let state = self.state.lock().await;
-            let mut kinds: Vec<TorboxItemKind> = Vec::new();
+            let mut kinds: Vec<(TorboxItemKind, bool)> = Vec::new();
             for record in &state.records {
-                if state.waits_on_torbox(record) && !kinds.contains(&record.kind) {
-                    kinds.push(record.kind);
+                if !state.waits_on_torbox(record) {
+                    continue;
+                }
+                let lost_create = record.phase == TorboxJobPhase::Submitting
+                    && !state.in_flight.contains(&record.id);
+                match kinds.iter_mut().find(|(kind, _)| *kind == record.kind) {
+                    Some((_, full)) => *full |= lost_create,
+                    None => kinds.push((record.kind, lost_create)),
                 }
             }
             kinds
@@ -689,12 +786,19 @@ impl TorboxRuntime {
         }
         let api = self.api();
         let mut listed: HashMap<TorboxItemKind, Vec<TorboxItem>> = HashMap::new();
-        for kind in kinds {
-            let query = TorboxListQuery {
-                bypass_cache: true,
-                ..TorboxListQuery::default()
+        for (kind, full) in kinds {
+            let read = if full {
+                api.list_all(kind, true, true)
+                    .await
+                    .map(|listing| listing.items)
+            } else {
+                let query = TorboxListQuery {
+                    bypass_cache: true,
+                    ..TorboxListQuery::default()
+                };
+                api.list(kind, query).await.map(|page| page.items)
             };
-            match api.list(kind, query).await {
+            match read {
                 Ok(items) => {
                     listed.insert(kind, items);
                 }
@@ -788,6 +892,7 @@ impl TorboxRuntime {
                 in_flight,
                 seeding_ended,
                 privacy_checked,
+                fetch_start_failures,
                 ..
             } = &mut *state;
             let claimed: HashSet<(TorboxItemKind, i64)> = records
@@ -909,12 +1014,22 @@ impl TorboxRuntime {
             if !abandoned.is_empty() {
                 records.retain(|record| !abandoned.contains(&record.id));
             }
+            if !fetch_start_failures.is_empty() {
+                let remote: HashSet<&str> = records
+                    .iter()
+                    .filter(|record| record.phase == TorboxJobPhase::Remote)
+                    .map(|record| record.id.as_str())
+                    .collect();
+                fetch_start_failures.retain(|id, _| remote.contains(id.as_str()));
+            }
         }
         if changed {
             self.persist().await?;
         }
         // A removed job whose lost create was just found: delete its item.
-        self.delete_cancelled().await;
+        if deletes_left > 0 {
+            self.delete_cancelled(deletes_left).await;
+        }
         for (record_id, item) in ready {
             if let Err(error) = self.start_fetch(&record_id, &item).await {
                 warn!(
@@ -923,35 +1038,88 @@ impl TorboxRuntime {
                     error = %error,
                     "the fetch could not start; it is tried again on the next poll"
                 );
+                if error.reason().is_none() {
+                    self.note_fetch_start_failure(&record_id, &error).await?;
+                }
             }
         }
         Ok(())
     }
 
+    /// Count a fetch start that failed with no reason, and fail the job once
+    /// [`MAX_FETCH_START_ATTEMPTS`] have failed in a row.
+    pub(crate) async fn note_fetch_start_failure(
+        &self,
+        record_id: &str,
+        error: &AppError,
+    ) -> AppResult<()> {
+        let failures = {
+            let mut state = self.state.lock().await;
+            let failures = state
+                .fetch_start_failures
+                .entry(record_id.to_string())
+                .or_insert(0);
+            *failures += 1;
+            *failures
+        };
+        if failures < MAX_FETCH_START_ATTEMPTS {
+            return Ok(());
+        }
+        self.state
+            .lock()
+            .await
+            .fetch_start_failures
+            .remove(record_id);
+        self.fail_record(
+            record_id,
+            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE,
+            format!(
+                "the files could not be fetched into the download directory after {MAX_FETCH_START_ATTEMPTS} attempts: {error}"
+            ),
+        )
+        .await
+    }
+
     /// Delete the TorBox items of jobs removed while their create was in
     /// flight, now that their ids are known, and forget each job whose item
-    /// is gone. A delete that fails keeps its job for the next poll.
-    async fn delete_cancelled(&self) {
+    /// is gone. At most `limit` deletes are sent, taking turns across calls;
+    /// a rate limit ends the round. A delete that fails keeps its job for a
+    /// later poll. Returns how many of `limit` are left, none after a rate
+    /// limit.
+    async fn delete_cancelled(&self, limit: usize) -> usize {
         let pending: Vec<(String, TorboxItemKind, i64)> = {
-            let state = self.state.lock().await;
-            state
+            let mut state = self.state.lock().await;
+            let waiting: Vec<(String, TorboxItemKind, i64)> = state
                 .records
                 .iter()
                 .filter(|record| state.awaits_delete(record))
                 .filter_map(|record| Some((record.id.clone(), record.kind, record.torbox_id?)))
-                .collect()
+                .collect();
+            if waiting.len() <= limit {
+                waiting
+            } else {
+                let start = state.delete_cursor % waiting.len();
+                state.delete_cursor = (start + limit) % waiting.len();
+                waiting
+                    .iter()
+                    .cycle()
+                    .skip(start)
+                    .take(limit)
+                    .cloned()
+                    .collect()
+            }
         };
         if pending.is_empty() {
-            return;
+            return limit;
         }
+        let mut left = limit.saturating_sub(pending.len());
         let api = self.api();
         let mut deleted: Vec<String> = Vec::new();
         for (record_id, kind, torbox_id) in pending {
-            match api.delete(kind, torbox_id).await {
+            match delete_or_confirm_gone(&api, kind, torbox_id).await {
                 Ok(()) => deleted.push(record_id),
-                Err(error) if error.is_item_not_found() => deleted.push(record_id),
                 Err(error) => {
-                    self.note_rate_limit(&error);
+                    let limited = self.note_rate_limit(&error);
                     warn!(
                         client_id = self.client_id.as_str(),
                         item_id = record_id.as_str(),
@@ -959,11 +1127,15 @@ impl TorboxRuntime {
                         error = %error,
                         "the TorBox item of a removed download could not be deleted yet"
                     );
+                    if limited {
+                        left = 0;
+                        break;
+                    }
                 }
             }
         }
         if deleted.is_empty() {
-            return;
+            return left;
         }
         {
             let mut state = self.state.lock().await;
@@ -979,6 +1151,7 @@ impl TorboxRuntime {
                 "removed TorBox downloads could not be dropped from the records yet"
             );
         }
+        left
     }
 
     /// Plan a finished item's files as an engine job. The job folder is
@@ -1040,6 +1213,9 @@ impl TorboxRuntime {
                             error = %error,
                             "the fetch could not start yet; it is tried again on the next poll"
                         );
+                        if fetch_start_failure_counts(&error) {
+                            return self.note_fetch_start_failure(record_id, &error).await;
+                        }
                         return Ok(());
                     }
                     Err(error) => {
@@ -1051,6 +1227,11 @@ impl TorboxRuntime {
                 }
             }
         };
+        self.state
+            .lock()
+            .await
+            .fetch_start_failures
+            .remove(record_id);
         let now = Utc::now();
         self.update_record(record_id, |record| {
             record.engine_job_id = Some(engine_job_id.clone());
@@ -1094,25 +1275,7 @@ impl TorboxRuntime {
         // Nothing in hand says whether one exists: each candidate is probed
         // once, which is one probe per job when the fetch starts plus one per
         // name already taken on disk. An existing entry is left untouched.
-        loop {
-            let folder = fetch::unique_job_folder(&base, &taken);
-            let path = self.download_dir.join(&folder);
-            match Disk::process().uncached(&path).await.exists() {
-                Some(true) => {
-                    taken.insert(folder.to_lowercase());
-                }
-                Some(false) => return Ok(folder),
-                None => {
-                    return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE,
-                        format!(
-                            "the job folder {} could not be checked: it could not be read",
-                            path.display()
-                        ),
-                    ));
-                }
-            }
-        }
+        unused_job_folder(&self.download_dir, &base, taken).await
     }
 
     async fn record(&self, id: &str) -> Option<TorboxJobRecord> {
@@ -1193,12 +1356,24 @@ pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>) {
 /// Add a predecessor's records to the ones already at this location. The
 /// predecessor's copy of a job wins; a job only this location knows is
 /// kept. Returns how many records came from the predecessor.
-fn carry_records(records: &mut Vec<TorboxJobRecord>, previous: Vec<TorboxJobRecord>) -> usize {
-    let carried = previous.len();
+fn carry_records(
+    records: &mut Vec<TorboxJobRecord>,
+    previous: Vec<TorboxJobRecord>,
+) -> HashSet<String> {
+    let mut carried = HashSet::with_capacity(previous.len());
+    let mut position: HashMap<String, usize> = records
+        .iter()
+        .enumerate()
+        .map(|(index, record)| (record.id.clone(), index))
+        .collect();
     for record in previous {
-        match records.iter_mut().find(|existing| existing.id == record.id) {
-            Some(existing) => *existing = record,
-            None => records.push(record),
+        carried.insert(record.id.clone());
+        match position.get(&record.id) {
+            Some(&index) => records[index] = record,
+            None => {
+                position.insert(record.id.clone(), records.len());
+                records.push(record);
+            }
         }
     }
     carried
@@ -1253,6 +1428,43 @@ fn match_submission<'a>(
 /// TorBox and the fetch is tried again on a later tick: the engine is full
 /// or shutting down, the download directory cannot be reached, or the
 /// refusal names no permanent reason.
+/// An engine refusal that names no condition that passes by itself: no
+/// reason, and not a full or stopping engine.
+pub(crate) fn fetch_start_failure_counts(error: &AppError) -> bool {
+    error.reason().is_none()
+        && !error.is_retryable_download_submit_failure()
+        && !matches!(error, AppError::TemporaryUnavailable { .. })
+}
+
+/// Delete one item, or confirm it is gone. TorBox answers a second delete of
+/// an item with a server fault rather than `ITEM_NOT_FOUND`, so after a
+/// server fault one fresh read decides: no item means the delete is done.
+/// Anything else returns the delete's own error.
+async fn delete_or_confirm_gone(
+    api: &TorboxApi,
+    kind: TorboxItemKind,
+    id: i64,
+) -> Result<(), TorboxError> {
+    let error = match api.delete(kind, id).await {
+        Ok(()) => return Ok(()),
+        Err(error) if error.is_item_not_found() => return Ok(()),
+        Err(error) => error,
+    };
+    let server_fault = match &error {
+        TorboxError::Refused {
+            code: Some(code), ..
+        } => code.is_server_fault(),
+        TorboxError::Refused {
+            code: None, status, ..
+        } => *status >= 500,
+        _ => false,
+    };
+    if server_fault && matches!(api.item(kind, id, true).await, Ok(None)) {
+        return Ok(());
+    }
+    Err(error)
+}
+
 pub(crate) fn engine_refusal_is_transient(error: &AppError) -> bool {
     if error.is_retryable_download_submit_failure()
         || matches!(error, AppError::TemporaryUnavailable { .. })
@@ -1511,17 +1723,12 @@ impl TorboxDownloadClient {
         // TorBox already has and no job of this client holds is refused, and
         // no item listed here is ever adopted or deleted for this job.
         let api = runtime.api();
-        let before = match api
-            .list(
-                kind,
-                TorboxListQuery {
-                    bypass_cache: true,
-                    ..TorboxListQuery::default()
-                },
-            )
-            .await
-        {
-            Ok(items) => items,
+        let before = match api.list_all(kind, true, false).await {
+            Ok(listing) if listing.truncated => {
+                release(&mut reservation);
+                return Err(account_too_large_refusal());
+            }
+            Ok(listing) => listing.items,
             Err(error) => {
                 runtime.note_rate_limit(&error);
                 release(&mut reservation);
@@ -1688,7 +1895,7 @@ impl TorboxDownloadClient {
         if cancelled {
             // Removed while the create was in flight: delete what this
             // create made. A delete that fails keeps the job for the poller.
-            runtime.delete_cancelled().await;
+            runtime.delete_cancelled(MAX_DELETES_PER_TICK).await;
             runtime.wake.notify_one();
             return Err(removed_while_sending());
         }
@@ -1713,19 +1920,8 @@ impl TorboxDownloadClient {
     /// Look for the item a create whose answer was lost made.
     async fn reconcile(&self, record_id: &str) -> Option<i64> {
         let record = self.runtime.record(record_id).await?;
-        let items = match self
-            .runtime
-            .api()
-            .list(
-                record.kind,
-                TorboxListQuery {
-                    bypass_cache: true,
-                    ..TorboxListQuery::default()
-                },
-            )
-            .await
-        {
-            Ok(items) => items,
+        let items = match self.runtime.api().list_all(record.kind, true, false).await {
+            Ok(listing) => listing.items,
             Err(error) => {
                 self.runtime.note_rate_limit(&error);
                 return None;
@@ -1798,6 +1994,16 @@ fn held_ids(state: &RuntimeState, kind: TorboxItemKind, except: Option<&str>) ->
         .filter(|record| record.kind == kind && Some(record.id.as_str()) != except)
         .filter_map(|record| record.torbox_id)
         .collect()
+}
+
+fn account_too_large_refusal() -> AppError {
+    AppError::validation_refused(
+        torbox_refusal::ACCOUNT_TOO_LARGE,
+        format!(
+            "the TorBox account holds more than {} items of this kind, more than Scryer reads to check a new download against; remove some items in TorBox",
+            MAX_LIST_PAGES * LIST_PAGE_SIZE as usize
+        ),
+    )
 }
 
 fn duplicate_item_refusal() -> AppError {
@@ -2281,11 +2487,9 @@ impl DownloadClient for TorboxDownloadClient {
             return Ok(());
         }
         if let Some(torbox_id) = record.torbox_id {
-            match self.runtime.api().delete(record.kind, torbox_id).await {
-                Ok(()) => {}
-                Err(error) if error.is_item_not_found() => {}
-                Err(error) => return Err(error.into_app_error()),
-            }
+            delete_or_confirm_gone(&self.runtime.api(), record.kind, torbox_id)
+                .await
+                .map_err(TorboxError::into_app_error)?;
         }
         if let Some(engine_id) = record.engine_job_id.as_deref() {
             match self.runtime.engine.remove(engine_id, false).await {
@@ -2318,12 +2522,9 @@ impl DownloadClient for TorboxDownloadClient {
     }
 
     async fn test_connection(&self) -> AppResult<String> {
-        let user = self
-            .runtime
-            .api()
-            .user_me()
-            .await
-            .map_err(TorboxError::into_app_error)?;
+        let api = self.runtime.api();
+        let user = api.user_me().await.map_err(TorboxError::into_app_error)?;
+        check_account_lists(&api).await?;
         check_download_dir(&self.runtime.download_dir).await?;
         self.runtime.engine.check_writable().await?;
         Ok(match user.plan {
@@ -2346,16 +2547,34 @@ impl TorboxDownloadClient {
 }
 
 /// The connection test for a configuration that may not be saved yet: the
-/// token is accepted and the download directory is usable.
+/// token is accepted, the account may list its items, and the download
+/// directory is usable.
 pub(crate) async fn test_unsaved_config(
     config_json: &str,
     http_client: reqwest::Client,
 ) -> AppResult<()> {
     let settings = TorboxSettings::from_config_json(config_json)?;
+    test_unsaved_config_with(config_json, TorboxApi::new(http_client, settings.token())).await
+}
+
+/// [`test_unsaved_config`] against a given API client.
+pub(crate) async fn test_unsaved_config_with(config_json: &str, api: TorboxApi) -> AppResult<()> {
     crate::downloads::clients::http::owned::test_http_download_dir(config_json).await?;
-    TorboxApi::new(http_client, settings.token())
-        .user_me()
-        .await
-        .map(|_| ())
-        .map_err(TorboxError::into_app_error)
+    api.user_me().await.map_err(TorboxError::into_app_error)?;
+    check_account_lists(&api).await
+}
+
+/// One item of the account's torrent list: an account whose plan lapsed
+/// still answers `user/me`, and is refused here.
+async fn check_account_lists(api: &TorboxApi) -> AppResult<()> {
+    api.list(
+        TorboxItemKind::Torrent,
+        TorboxListQuery {
+            limit: Some(1),
+            ..TorboxListQuery::default()
+        },
+    )
+    .await
+    .map(|_| ())
+    .map_err(TorboxError::into_app_error)
 }
