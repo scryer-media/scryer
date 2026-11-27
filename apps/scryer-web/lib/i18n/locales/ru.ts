@@ -1787,6 +1787,9 @@ const ru: LocaleDictionary = {
   "title.contextTitleList": "Список материалов",
   "title.contextListDisclosure": "Список",
   "title.showTitleList": "Показать список",
+  "title.sortBy": "Сортировка",
+  "title.sortAscending": "По возрастанию",
+  "title.sortDescending": "По убыванию",
   "title.hideTitleList": "Скрыть список",
   "title.contextEmptyTitle": "Материал не выбран",
   "title.contextEmptyBody": "Нет данных для предварительного просмотра.",
@@ -1868,8 +1871,8 @@ const ru: LocaleDictionary = {
   "title.table.runtime": "Продолжительность",
   "title.table.avgRuntime": "Средняя продолжительность",
   "title.table.episodeProgressTooltip": "{{owned}} / {{total}} эпизодов",
-  "title.table.episodeProgressTooltipWithTotal":
-    "{{owned}} / {{total}} эпизодов (отслеживается: {{monitored}})",
+  "title.table.episodeProgressExpectedTooltip":
+    "{{onDisk}} / {{expected}} эпизодов (всего: {{total}})",
   "title.table.status": "Статус",
   "title.table.root": "Корневая папка",
   "title.table.popularity": "Популярность",
@@ -6469,6 +6472,8 @@ const ru: LocaleDictionary = {
   "indexerSearch.skipReason.queryBudget": "Превышен лимит запросов",
   "indexerSearch.skipReason.queryBudgetUntil":
     "Превышен лимит запросов до {{time}}",
+  "indexerSearch.skipReason.queryBudgetRetryAfter":
+    "Превышен лимит запросов, повторный запрос через {{seconds}} с",
   "indexerSearch.queryBudget.partlySearched":
     "Опрошен частично: лимит запросов остановил оставшиеся запросы. Результаты отправленных запросов сохранены.",
   "indexerSearch.health.retryFailed": "Повторить неудачные",
@@ -11700,6 +11705,9 @@ const ru: LocaleDictionary = {
   "dashboard.storageFree": "Свободно: {{size}}",
   "dashboard.storageUnavailable": "Данные об использовании недоступны",
   "dashboard.storageUsage": "{{used}}/{{total}} ТБ",
+  "dashboard.storageLibrarySize": "{{size}} в этой библиотеке",
+  "dashboard.storageLibraryUsageHint":
+    "Библиотека занимает {{library}} ТБ; на томе занято {{used}} ТБ",
   "dashboard.storageLegend": "В норме · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "МАЛО",
   "dashboard.tagCrit": "КРИТ",
@@ -12761,6 +12769,10 @@ const ru: LocaleDictionary = {
   "history.titleMoved": "Перемещён",
   "history.seedingStarted": "Сидирование",
   "history.seedingCompleted": "Сидирование завершено",
+  "history.subtitleDownloaded": "Субтитры загружены",
+  "history.subtitleFailed": "Ошибка субтитров",
+  "history.subtitleDeleted": "Субтитры удалены",
+  "history.subtitleBlocklisted": "Субтитры заблокированы",
   "indexerErrors.title": "История ошибок индексаторов",
   "indexerErrors.scopedTitle": "{{indexer}} — история ошибок",
   "indexerErrors.history": "История ошибок",

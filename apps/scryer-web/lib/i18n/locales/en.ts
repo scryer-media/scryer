@@ -4918,6 +4918,9 @@ const en: LocaleDictionary = {
   "dashboard.storageFree": "{{size}} free",
   "dashboard.storageUnavailable": "Usage unavailable",
   "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageLibrarySize": "{{size}} in this library",
+  "dashboard.storageLibraryUsageHint":
+    "This library holds {{library}} TB; {{used}} TB of the volume is in use",
   "dashboard.storageLegend": "OK · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "LOW",
   "dashboard.tagCrit": "CRIT",
@@ -6651,6 +6654,9 @@ const en: LocaleDictionary = {
   "title.contextTitleList": "Title list",
   "title.contextListDisclosure": "List",
   "title.showTitleList": "Show list",
+  "title.sortBy": "Sort by",
+  "title.sortAscending": "Ascending",
+  "title.sortDescending": "Descending",
   "title.hideTitleList": "Hide list",
   "title.contextForYouTitle": "Discover",
   "title.contextForYouTop": "Top",
@@ -6696,8 +6702,8 @@ const en: LocaleDictionary = {
   "title.table.runtime": "Runtime",
   "title.table.avgRuntime": "Avg runtime",
   "title.table.episodeProgressTooltip": "{{owned}} / {{total}} episodes",
-  "title.table.episodeProgressTooltipWithTotal":
-    "{{owned}} / {{total}} episodes ({{monitored}} monitored)",
+  "title.table.episodeProgressExpectedTooltip":
+    "{{onDisk}} / {{expected}} episodes (total: {{total}})",
   "title.table.status": "Status",
   "title.table.root": "Root",
   "title.table.popularity": "Popularity",
@@ -9603,6 +9609,10 @@ const en: LocaleDictionary = {
   "history.rematched": "Rematched",
   "history.seedingStarted": "Seeding",
   "history.seedingCompleted": "Seeding done",
+  "history.subtitleDownloaded": "Subtitle downloaded",
+  "history.subtitleFailed": "Subtitle failed",
+  "history.subtitleDeleted": "Subtitle deleted",
+  "history.subtitleBlocklisted": "Subtitle blocklisted",
   "history.downloadIgnored": "Ignored",
   "history.downloadMissing": "Not visible in client",
   "history.facet": "Facet",
@@ -11960,6 +11970,8 @@ const en: LocaleDictionary = {
   "indexerSearch.skipReason.queryBudget": "Over its query budget",
   "indexerSearch.skipReason.queryBudgetUntil":
     "Over its query budget until {{time}}",
+  "indexerSearch.skipReason.queryBudgetRetryAfter":
+    "Over its query budget, can be asked again in {{seconds}} s",
   "indexerSearch.queryBudget.partlySearched":
     "Searched in part: its query budget stopped the remaining requests. Results from the requests it sent are kept.",
   "indexerSearch.caps.fresh": "Capabilities from cached snapshot",

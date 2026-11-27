@@ -1951,6 +1951,9 @@ const cs: LocaleDictionary = {
   "title.contextTitleList": "Seznam titulů",
   "title.contextListDisclosure": "Seznam",
   "title.showTitleList": "Zobrazit seznam",
+  "title.sortBy": "Řadit podle",
+  "title.sortAscending": "Vzestupně",
+  "title.sortDescending": "Sestupně",
   "title.hideTitleList": "Skrýt seznam",
   "title.contextForYouTitle": "Objevovat",
   "title.contextForYouTop": "Nejlepší",
@@ -1996,8 +1999,8 @@ const cs: LocaleDictionary = {
   "title.table.runtime": "Délka",
   "title.table.avgRuntime": "Prům. délka",
   "title.table.episodeProgressTooltip": "Epizody: {{owned}} / {{total}}",
-  "title.table.episodeProgressTooltipWithTotal":
-    "Epizody: {{owned}} / {{total}} (sledováno: {{monitored}})",
+  "title.table.episodeProgressExpectedTooltip":
+    "Epizody: {{onDisk}} / {{expected}} (celkem: {{total}})",
   "title.table.status": "Stav",
   "title.table.root": "Kořen",
   "title.table.popularity": "Popularita",
@@ -2106,6 +2109,10 @@ const cs: LocaleDictionary = {
     "Selhalo indexerů: {{count}} ({{names}})",
   "title.contextReleaseSearchIndexerSkipped":
     "Vynecháno indexerů: {{count}} ({{names}})",
+  "title.contextReleaseSearchIndexerPartlySearched":
+    "Částečně prohledáno indexerů kvůli limitu dotazů: {{count}} ({{names}})",
+  "title.contextReleaseSearchIndexerRetryAfter":
+    "{{name}}: znovu za {{seconds}} s",
   "title.noReleasesFound": "Pro {{name}} nebyla nalezena žádná vydání.",
   "title.searchNeedsDownloadClientTitle":
     "Vyhledávání vyžaduje klienta pro stahování",
@@ -4644,6 +4651,10 @@ const cs: LocaleDictionary = {
   "history.rematched": "Přiřazeno znovu",
   "history.seedingStarted": "Seedování",
   "history.seedingCompleted": "Seedování dokončeno",
+  "history.subtitleDownloaded": "Titulky staženy",
+  "history.subtitleFailed": "Titulky selhaly",
+  "history.subtitleDeleted": "Titulky smazány",
+  "history.subtitleBlocklisted": "Titulky na černé listině",
   "history.downloadIgnored": "Ignorováno",
   "history.facet": "Oblast",
   "history.actions": "Akce",
@@ -6886,6 +6897,13 @@ const cs: LocaleDictionary = {
   "indexerSearch.skipReason.backedOff": "V ústupu po nedávných selháních",
   "indexerSearch.skipReason.backedOffUntil": "V ústupu do {{time}}",
   "indexerSearch.skipReason.noTextSearch": "Nepodporuje textové vyhledávání",
+  "indexerSearch.skipReason.queryBudget": "Překročen limit dotazů",
+  "indexerSearch.skipReason.queryBudgetUntil":
+    "Překročen limit dotazů do {{time}}",
+  "indexerSearch.skipReason.queryBudgetRetryAfter":
+    "Překročen limit dotazů, znovu za {{seconds}} s",
+  "indexerSearch.queryBudget.partlySearched":
+    "Prohledáno částečně: limit dotazů zastavil zbývající požadavky. Výsledky odeslaných požadavků zůstávají.",
   "indexerSearch.refine.title": "Upřesnit",
   "indexerSearch.refine.reset": "Obnovit výchozí",
   "indexerSearch.facet.protocol": "Protokol",
