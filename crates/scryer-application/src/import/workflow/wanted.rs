@@ -101,6 +101,23 @@ async fn execute_resolved_episode_import(
     // replaced by this pass.
     placed_files: &DownloadPlacedFiles,
 ) -> AppResult<EpisodeImportOutcome> {
+    // One file for several episodes is named the way rename names a file
+    // linked to all of them, so a rename right after the import changes
+    // nothing. A single-episode file keeps the caller's tokens.
+    let span_collections =
+        crate::library::rename::multi_episode_rename_collections(app, target_episodes).await?;
+    let span =
+        crate::library::rename::multi_episode_rename_tokens(target_episodes, &span_collections);
+    let span = span.as_ref();
+    let rename_episode_number = span
+        .and_then(|span| span.episode.as_deref())
+        .unwrap_or(rename_episode_number);
+    let rename_absolute_number = span
+        .and_then(|span| span.absolute_episode.as_deref())
+        .or(rename_absolute_number);
+    let rename_episode_title = span
+        .and_then(|span| span.episode_title.as_deref())
+        .or(rename_episode_title);
     // A Community title names and places the file by the library layout when
     // every target episode has one; matching above still used the official
     // numbers.

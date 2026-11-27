@@ -19,6 +19,7 @@ use serde_json::Value as JsonValue;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
@@ -1119,7 +1120,8 @@ const EPISODE_PROGRESS_COUNTS: &str = "COUNT(*) AS episode_records_total,
 /// add up. `owner_id` is `owner`, the column the caller groups on.
 ///
 /// The aired-through day is the statement's first bind. An episode is aired
-/// when its air date's day is on or before it. A file counts when it is a live
+/// when it has a full air date whose day is on or before it; a year or a
+/// month alone has not aired. A file counts when it is a live
 /// primary file not awaiting review; it is asked as EXISTS, so an episode with
 /// several files is still one row. `countable` leaves out unnamed, TBA and
 /// undated placeholder episodes, and whatever `countable_prefix` adds.
@@ -1133,9 +1135,7 @@ fn episode_progress_rows_sql(
     format!(
         "SELECT {owner} AS owner_id,
                 CASE WHEN {monitored} THEN 1 ELSE 0 END AS monitored,
-                CASE WHEN trim(COALESCE(e.air_date, '')) <> ''
-                      AND substr(trim(e.air_date), 1, 10) <= {{}}
-                     THEN 1 ELSE 0 END AS aired,
+                CASE WHEN {aired} THEN 1 ELSE 0 END AS aired,
                 CASE WHEN EXISTS (
                      SELECT 1
                        FROM file_episode_map fem
@@ -1153,6 +1153,7 @@ fn episode_progress_rows_sql(
            {join}
           WHERE {scope}",
         monitored = bool_column_is_true(dialect, "e.monitored"),
+        aired = episode_aired_by_sql("e", "{}"),
         live_file = live_media_file_predicate(dialect, "mf"),
     )
 }
@@ -1496,6 +1497,25 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn title_has_media_files(&self, title_id: &str) -> AppResult<bool> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT 1 AS present
+             FROM media_files mf
+             WHERE mf.title_id = {{}}
+               AND {}
+             LIMIT 1",
+            live_media_file_predicate(dialect, "mf")
+        );
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?
+        .is_some())
+    }
+
     async fn list_primary_file_cutoffs_for_title(
         &self,
         title_id: &str,
@@ -1504,7 +1524,7 @@ impl MediaFileRepository for MediaFileStore {
         let sql = format!(
             "SELECT mf.id, mf.file_path, mf.original_file_path, mf.scene_name,
                     mf.grabbed_release_title, fem.episode_id, {} AS series_movie_link_ids_json,
-                    mf.quality_id, mf.created_at
+                    mf.quality_id, mf.resolution, mf.created_at
              FROM media_files mf
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
              WHERE mf.title_id = {{}} AND {}
@@ -1534,6 +1554,7 @@ impl MediaFileRepository for MediaFileStore {
                     "media_files.series_movie_link_ids_json",
                 ),
                 quality_label: row.opt_text("quality_id")?,
+                resolution: row.opt_text("resolution")?,
                 created_at: row.timestamp_text("created_at")?,
             })
         })
@@ -4979,6 +5000,7 @@ mod tests {
                     file_path: path.into(),
                     role,
                     quality_label: Some("1080p".into()),
+                    resolution: Some("720p".into()),
                     scoring_log: Some("large unused scoring payload".repeat(4096)),
                     ..Default::default()
                 })
@@ -5017,6 +5039,12 @@ mod tests {
         expected.sort_by(|a, b| (&a.id, &a.episode_id).cmp(&(&b.id, &b.episode_id)));
         compact.sort_by(|a, b| (&a.id, &a.episode_id).cmp(&(&b.id, &b.episode_id)));
         assert_eq!(compact, expected);
+        assert!(
+            compact
+                .iter()
+                .all(|row| row.resolution.as_deref() == Some("720p")),
+            "the compact read carries the scanned resolution"
+        );
         assert_eq!(
             compact.len(),
             2,
@@ -6109,6 +6137,65 @@ mod tests {
         assert_eq!(written.mark.as_deref(), Some("placed-mark"));
     }
 
+    /// The existence read answers what the full listing implies: no file,
+    /// only a recycled file, and a live file beside a recycled one.
+    #[tokio::test]
+    async fn title_media_file_existence_matches_the_live_listing() {
+        async fn agrees(media_files: &MediaFileStore, title_id: &str, label: &str) -> bool {
+            let listed = !media_files
+                .list_media_files_for_title(title_id)
+                .await
+                .expect("listing")
+                .is_empty();
+            let exists = media_files
+                .title_has_media_files(title_id)
+                .await
+                .expect("existence read");
+            assert_eq!(exists, listed, "{label}");
+            exists
+        }
+
+        let db = std::env::temp_dir().join(format!(
+            "scryer_media_file_exists_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let media_files = media_file_store(&services);
+        let title = make_test_series_title("title-file-exists");
+        titles
+            .create(title.clone())
+            .await
+            .expect("title should insert");
+
+        assert!(!agrees(&media_files, &title.id, "no files").await);
+        media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/library/Sample/.scryer-recycle/20260404_000000_deadbeef/Sample.mkv"
+                    .to_string(),
+                size_bytes: 10,
+                ..Default::default()
+            })
+            .await
+            .expect("recycled file should insert");
+        assert!(!agrees(&media_files, &title.id, "only a recycled file").await);
+        media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/library/Sample/Sample.mkv".to_string(),
+                size_bytes: 10,
+                ..Default::default()
+            })
+            .await
+            .expect("live file should insert");
+        assert!(agrees(&media_files, &title.id, "a live file").await);
+
+        let _ = std::fs::remove_file(db);
+    }
+
     #[tokio::test]
     async fn recycled_media_files_are_excluded_from_live_title_queries() {
         let db = std::env::temp_dir().join(format!(
@@ -6393,7 +6480,7 @@ mod tests {
         }
 
         // (id, title, collection, air date, monitored, has a file)
-        let episodes: [(&str, &Title, &Collection, Option<&str>, bool, bool); 13] = [
+        let episodes: [(&str, &Title, &Collection, Option<&str>, bool, bool); 15] = [
             (
                 "progress-e1",
                 &title,
@@ -6491,6 +6578,23 @@ mod tests {
                 false,
                 false,
             ),
+            // Only a year or a month is known: not aired yet.
+            (
+                "progress-q3",
+                &quiet,
+                &quiet_season,
+                Some("2026"),
+                true,
+                false,
+            ),
+            (
+                "progress-q4",
+                &quiet,
+                &quiet_season,
+                Some("2026-04"),
+                true,
+                false,
+            ),
         ];
         for (index, (id, owner, collection, air_date, monitored, has_file)) in
             episodes.into_iter().enumerate()
@@ -6574,11 +6678,12 @@ mod tests {
         );
 
         // Nothing has aired monitored and nothing is on disk: nothing is
-        // expected, which shows as complete.
+        // expected, which shows as complete. A year or a month alone does not
+        // count as aired, even though it sorts before the day.
         let quiet_summary = &by_title[&quiet.id];
         assert_eq!(quiet_summary.episodes_expected, 0);
         assert_eq!(quiet_summary.episodes_on_disk, 0);
-        assert_eq!(quiet_summary.episode_records_total, 2);
+        assert_eq!(quiet_summary.episode_records_total, 4);
 
         // A day later e8 has aired too.
         let tomorrow = media_files
@@ -6617,7 +6722,7 @@ mod tests {
         );
         let quiet_season_summary = &by_collection[&quiet_season.id];
         assert_eq!(quiet_season_summary.episodes_expected, 0);
-        assert_eq!(quiet_season_summary.episode_records_total, 2);
+        assert_eq!(quiet_season_summary.episode_records_total, 4);
     }
 
     /// A scope whose Primary file awaits review keeps that file for search

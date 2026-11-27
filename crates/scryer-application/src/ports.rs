@@ -214,6 +214,14 @@ pub struct SeriesMovieExternalIdLookupMatch {
     pub lookup_index: usize,
 }
 
+/// A series-movie link whose movie carries one of the TMDB ids asked about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeriesMovieTmdbMatch {
+    pub series_movie_link_id: String,
+    pub series_title_id: String,
+    pub tmdb_id: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogOwnedTitleRecord {
     pub id: String,
@@ -4480,6 +4488,16 @@ pub trait ShowRepository: Send + Sync {
         library_ids: &[String],
         lookups: &[TitleExternalIdLookup],
     ) -> AppResult<Vec<SeriesMovieExternalIdLookupMatch>>;
+    /// The series-movie links, in every library, whose movie has one of
+    /// `tmdb_ids`. The default holds no links; SQL stores override it with a
+    /// read served by the movie TMDB id index.
+    async fn list_series_movie_links_by_movie_tmdb_ids(
+        &self,
+        tmdb_ids: &[String],
+    ) -> AppResult<Vec<SeriesMovieTmdbMatch>> {
+        let _ = tmdb_ids;
+        Ok(Vec::new())
+    }
     async fn get_series_movie_link_by_id(
         &self,
         link_id: &str,
@@ -10387,6 +10405,14 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
 
+    /// Whether the title owns any live media file, the files
+    /// [`Self::list_media_files_for_title`] would list. SQL stores answer
+    /// with one indexed existence read; the default supports in-memory
+    /// repositories.
+    async fn title_has_media_files(&self, title_id: &str) -> AppResult<bool> {
+        Ok(!self.list_media_files_for_title(title_id).await?.is_empty())
+    }
+
     /// Compact ownership/cutoff facts for live primary links. SQL stores select
     /// only these columns; the default supports in-memory repositories.
     async fn list_primary_file_cutoffs_for_title(
@@ -11092,6 +11118,20 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn delete_acquisition_scope_states_for_episode(&self, episode_id: &str) -> AppResult<()>;
+
+    /// [`Self::delete_acquisition_scope_states_for_episode`] for every episode
+    /// in `episode_ids`. The default issues one call per episode and stops at
+    /// the first failure; SQL stores delete the rows in one transaction.
+    async fn delete_acquisition_scope_states_for_episodes(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<()> {
+        for episode_id in episode_ids {
+            self.delete_acquisition_scope_states_for_episode(episode_id)
+                .await?;
+        }
+        Ok(())
+    }
 
     async fn insert_release_decision(&self, decision: &ReleaseDecision) -> AppResult<String>;
 

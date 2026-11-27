@@ -8675,8 +8675,13 @@ async fn manual_import_assigns_one_file_to_every_mapped_episode() {
         .list_media_files_for_title(&title.id)
         .await
         .expect("list media files");
+    // The store lists the file once per linked episode; it is one file.
     assert_eq!(
-        media_files.len(),
+        media_files
+            .iter()
+            .map(|file| file.id.as_str())
+            .collect::<HashSet<_>>()
+            .len(),
         1,
         "one file must land once, not once per episode: {media_files:?}"
     );
@@ -8734,6 +8739,261 @@ async fn manual_import_assigns_one_file_to_every_mapped_episode() {
         vec![episode.id.clone(), second_episode.id.clone()],
         "history and media-server refresh read every mapped episode from the event"
     );
+}
+
+/// Manually import one file for the fixture's first `episode_count` episodes
+/// of season 1, and return the library file name it landed under together
+/// with the rename preview for the title taken right after.
+async fn manual_import_one_file_for_episodes(
+    episode_count: u32,
+) -> (String, crate::RenamePlan, String) {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        ..
+    } = fail_closed_pack_fixture().await;
+    // The default series template names no episode title; this one does, so
+    // the joined titles of a multi-episode file are part of the name.
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            rename_template: Some(
+                "{title} - S{season:2}E{episode:2}{?episode_title: - {episode_title}} - {quality}.{ext}"
+                    .to_string(),
+            ),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("series rename template should update");
+    let mut episode_ids = vec![episode.id.clone()];
+    for number in 2..=episode_count {
+        let sibling = create_pack_episode_in_fixture_season(&app, &user, &title.id, number).await;
+        episode_ids.push(sibling.id);
+    }
+
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let release_title = "Fail.Closed.Pack.Joined.1080p.WEB-DL";
+    let source_file = write_pack_video(source_dir.path(), &format!("{release_title}.mkv"));
+    let item_id = format!("manual-import-one-file-{episode_count}-episodes");
+    let completed =
+        series_pack_completed_download(&item_id, &title.id, release_title, source_dir.path());
+
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &user,
+        &item_id,
+        &title.id,
+        Some(&completed),
+        vec![ManualImportFileMapping {
+            disc_selection: None,
+            file_path: source_file.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: episode_ids.clone(),
+            series_movie_link_id: None,
+        }],
+        Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
+    )
+    .await
+    .expect("execute manual import");
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].success, "{results:?}");
+    assert_eq!(results[0].episode_ids, episode_ids, "{results:?}");
+
+    let media_files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    // One file, listed once per linked episode.
+    assert_eq!(media_files.len(), episode_ids.len(), "{media_files:?}");
+    assert!(
+        media_files.iter().all(|file| file.id == media_files[0].id),
+        "{media_files:?}"
+    );
+    let mut linked = media_files
+        .iter()
+        .filter_map(|file| file.episode_id.clone())
+        .collect::<Vec<_>>();
+    linked.sort();
+    let mut expected = episode_ids.clone();
+    expected.sort();
+    assert_eq!(linked, expected, "{media_files:?}");
+    let file_name = Path::new(&media_files[0].file_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("library file name")
+        .to_string();
+    let preview = app
+        .preview_rename_for_title(&user, &title.id, MediaFacet::Series)
+        .await
+        .expect("preview episode rename");
+    (file_name, preview, media_files[0].id.clone())
+}
+
+/// The preview item of the imported file proposes no change.
+fn assert_rename_proposes_nothing(preview: &crate::RenamePlan, media_file_id: &str) {
+    let items = preview
+        .items
+        .iter()
+        .filter(|item| item.media_file_id.as_deref() == Some(media_file_id))
+        .collect::<Vec<_>>();
+    assert_eq!(items.len(), 1, "{preview:?}");
+    assert_eq!(
+        items[0].write_action,
+        crate::RenameWriteAction::Noop,
+        "{preview:?}"
+    );
+}
+
+#[tokio::test]
+async fn manual_import_names_a_two_episode_file_with_the_rename_range() {
+    let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(2).await;
+
+    assert_eq!(
+        file_name, "Fail Closed Pack - S01E01-02 - Pilot + Season 1 Episode 2 - 1080p.mkv",
+        "{file_name}"
+    );
+    assert_rename_proposes_nothing(&preview, &media_file_id);
+}
+
+#[tokio::test]
+async fn manual_import_names_a_three_episode_file_with_the_rename_range() {
+    let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(3).await;
+
+    assert_eq!(
+        file_name,
+        "Fail Closed Pack - S01E01-02-03 - Pilot + Season 1 Episode 2 + Season 1 Episode 3 - 1080p.mkv",
+        "{file_name}"
+    );
+    assert_rename_proposes_nothing(&preview, &media_file_id);
+}
+
+#[tokio::test]
+async fn manual_import_names_a_single_episode_file_from_that_episode_alone() {
+    let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(1).await;
+
+    assert_eq!(
+        file_name, "Fail Closed Pack - S01E01 - Pilot - 1080p.mkv",
+        "{file_name}"
+    );
+    assert_rename_proposes_nothing(&preview, &media_file_id);
+}
+
+#[tokio::test]
+async fn manual_import_orders_a_file_spanning_collections_the_way_rename_does() {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        ..
+    } = fail_closed_pack_fixture().await;
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            rename_template: Some(
+                "{title} - S{season:2}E{episode:2}{?episode_title: - {episode_title}} - {quality}.{ext}"
+                    .to_string(),
+            ),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("series rename template should update");
+    // The second episode sits in an arc told before the fixture's season, so
+    // rename lists its title first although its episode number is higher.
+    let earlier_arc = app
+        .services
+        .catalog
+        .shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            collection_type: CollectionType::Arc,
+            collection_index: "90".to_string(),
+            label: Some("Earlier Arc".to_string()),
+            ordered_path: None,
+            narrative_order: Some("0".to_string()),
+            first_episode_number: Some("2".to_string()),
+            last_episode_number: Some("2".to_string()),
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("create earlier arc");
+    let arc_episode = app
+        .create_episode(
+            &user,
+            title.id.clone(),
+            Some(earlier_arc.id),
+            "standard".into(),
+            Some("2".into()),
+            Some("1".into()),
+            Some("S01E02".into()),
+            Some("Arc Opener".into()),
+            None,
+            Some(1_500),
+            false,
+            false,
+        )
+        .await
+        .expect("create arc episode");
+    let episode_ids = vec![episode.id.clone(), arc_episode.id.clone()];
+
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let release_title = "Fail.Closed.Pack.Arc.1080p.WEB-DL";
+    let source_file = write_pack_video(source_dir.path(), &format!("{release_title}.mkv"));
+    let item_id = "manual-import-one-file-across-collections";
+    let completed =
+        series_pack_completed_download(item_id, &title.id, release_title, source_dir.path());
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &user,
+        item_id,
+        &title.id,
+        Some(&completed),
+        vec![ManualImportFileMapping {
+            disc_selection: None,
+            file_path: source_file.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: episode_ids.clone(),
+            series_movie_link_id: None,
+        }],
+        Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
+    )
+    .await
+    .expect("execute manual import");
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].success, "{results:?}");
+
+    let media_files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    let file_name = Path::new(&media_files[0].file_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("library file name")
+        .to_string();
+    assert_eq!(
+        file_name, "Fail Closed Pack - S01E01-02 - Arc Opener + Pilot - 1080p.mkv",
+        "{file_name}"
+    );
+    let preview = app
+        .preview_rename_for_title(&user, &title.id, MediaFacet::Series)
+        .await
+        .expect("preview episode rename");
+    assert_rename_proposes_nothing(&preview, &media_files[0].id);
 }
 
 #[tokio::test]

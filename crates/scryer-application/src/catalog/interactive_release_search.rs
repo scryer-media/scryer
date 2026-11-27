@@ -21,8 +21,8 @@ pub use raw::{
 };
 
 use super::release_search::{
-    IncompleteIndexerReason, QualityProfileLookup, compare_release_search_results,
-    dedupe_cross_indexer_release_results, incomplete_indexer_reason,
+    QualityProfileLookup, compare_release_search_results, dedupe_cross_indexer_release_results,
+    incomplete_indexer_reason,
 };
 use crate::acquisition::submission::{GrabTrigger, record_direct_grab_outcome};
 use crate::acquisition_release_search::ResolvedReleaseSearchSubject;
@@ -33,7 +33,7 @@ use scryer_logging::{ActorContext, LogContext, ResourceContext, WorkflowContext,
 use std::sync::Arc;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
-use tracing::{Instrument, info};
+use tracing::{Instrument, debug, info};
 
 /// Overall deadline for a job; stragglers past this are marked failed.
 const INTERACTIVE_RELEASE_SEARCH_DEADLINE: std::time::Duration =
@@ -915,6 +915,11 @@ impl AppUseCase {
                 indexers = context.dispatch.len(),
                 "starting interactive release search"
             );
+            debug!(
+                job_id = context.job_id.as_str(),
+                search_text = logged_query,
+                "starting interactive release search"
+            );
         });
         let app = self.clone();
         self.restore_coordinator().spawn_task(
@@ -1032,14 +1037,15 @@ impl AppUseCase {
             } else {
                 outcome.and_then(incomplete_indexer_reason)
             };
-            let partly_searched = incomplete
-                .as_ref()
-                .is_some_and(IncompleteIndexerReason::is_partly_searched);
+            let answered_short = incomplete.as_ref().is_some_and(|reason| {
+                reason.is_partly_searched()
+                    || (source.delivered > 0 && reason.answered_when_rows_delivered())
+            });
             view.status = if source.pending {
                 InteractiveReleaseSearchIndexerStatus::Searching
             } else if skip.is_some() {
                 InteractiveReleaseSearchIndexerStatus::Skipped
-            } else if source.stopped && !partly_searched {
+            } else if source.stopped && !answered_short {
                 InteractiveReleaseSearchIndexerStatus::Failed
             } else {
                 InteractiveReleaseSearchIndexerStatus::Completed
@@ -1314,6 +1320,8 @@ impl AppUseCase {
                         .await;
                     }
                     Ok((batch, failure_reason, None, unroutable)) => {
+                        let delivered_rows =
+                            !batch.is_empty() || unroutable.values().any(|count| *count > 0);
                         self.merge_interactive_indexer_batch(
                             &job_id,
                             &indexer_id,
@@ -1342,10 +1350,18 @@ impl AppUseCase {
                                 )
                                 .await;
                             }
-                            // Searched in part: the merged results stay and
+                            // Searched in part, or stopped short at a rate
+                            // limit or the provider's result limit after
+                            // delivering rows: the merged results stay and
                             // the indexer reads as answered, with the reason
-                            // and the delay beside it.
-                            Some(reason) if reason.is_partly_searched() => {
+                            // and the delay beside it. What it delivered
+                            // decides this, not which of its queries' reasons
+                            // was kept.
+                            Some(reason)
+                                if reason.is_partly_searched()
+                                    || (delivered_rows
+                                        && reason.answered_when_rows_delivered()) =>
+                            {
                                 self.set_interactive_indexer_status(
                                     &job_id,
                                     &indexer_id,

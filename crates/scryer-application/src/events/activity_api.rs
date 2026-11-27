@@ -249,18 +249,28 @@ async fn prefetch_event_title_libraries(
     Ok(())
 }
 
-async fn actor_can_view_titleless_operational_event(
-    app: &AppUseCase,
-    actor: &User,
-) -> AppResult<bool> {
-    app.has_app_permission(actor, AppPermission::ManageSystemSettings)
-        .await
-}
-
 async fn require_actor_view_library(app: &AppUseCase, actor: &User) -> AppResult<()> {
     if app
         .has_any_library_permission(actor, scryer_domain::LibraryPermission::View)
         .await?
+    {
+        Ok(())
+    } else {
+        Err(AppError::unauthorized_reason(
+            crate::error_reasons::events::LIBRARY_ACCESS_DENIED,
+            "You do not have access to this library".to_string(),
+        ))
+    }
+}
+
+/// Entry to the activity feed and its live signals: `View` or `Resolve
+/// Imports` on some library. Rows stay scoped by [`EventVisibility`], so the
+/// wider entry shows a member nothing from a library they hold no grant on.
+async fn require_actor_activity_feed(app: &AppUseCase, actor: &User) -> AppResult<()> {
+    if app
+        .library_permission_context(actor, None)
+        .await?
+        .has_any_library_with_any(&[LibraryPermission::View, LibraryPermission::ResolveImports])
     {
         Ok(())
     } else {
@@ -326,26 +336,53 @@ fn catalog_refresh_signal(activity: ActivityEvent) -> ActivityEvent {
     }
 }
 
-/// Library ids an actor may read events for: `view` for catalog-level events,
-/// `privileged` for everything that describes acquisition or files.
+/// The import lifecycle a `Resolve Imports` holder acts on: an import was
+/// asked for, finished, or was refused. A title event of one of these kinds is
+/// readable in a library where the actor resolves imports, on top of every
+/// library they hold privileged access to.
+fn title_event_is_import_lifecycle(payload: &DomainEventPayload) -> bool {
+    matches!(
+        payload,
+        DomainEventPayload::ImportRequested(_)
+            | DomainEventPayload::ImportCompleted(_)
+            | DomainEventPayload::ImportRejected(_)
+    )
+}
+
+/// What an actor may read in the event log, read once per request: library
+/// ids for catalog-level events (`view`), for acquisition and file events
+/// (`privileged`), and for import lifecycle events (`imports`, the privileged
+/// libraries plus those where the actor resolves imports), and the app
+/// permissions that open titleless events.
 struct EventVisibility {
     view: HashSet<String>,
     privileged: HashSet<String>,
+    imports: HashSet<String>,
+    titleless_operational: bool,
+    manage_lists: bool,
 }
 
 impl EventVisibility {
     async fn load(app: &AppUseCase, actor: &User) -> AppResult<Self> {
+        let context = app.library_permission_context(actor, None).await?;
+        let privileged: HashSet<String> = app
+            .privileged_library_ids(actor, None)
+            .await?
+            .into_iter()
+            .collect();
+        let mut imports = privileged.clone();
+        imports.extend(context.library_ids(LibraryPermission::ResolveImports));
+        let authorization = app.authorization_for_actor(actor).await?;
         Ok(Self {
-            view: app
-                .authorized_library_ids(actor, None, scryer_domain::LibraryPermission::View)
-                .await?
+            view: context
+                .library_ids(LibraryPermission::View)
                 .into_iter()
                 .collect(),
-            privileged: app
-                .privileged_library_ids(actor, None)
-                .await?
-                .into_iter()
-                .collect(),
+            privileged,
+            imports,
+            titleless_operational: authorization
+                .has_app_permission(AppPermission::ManageSystemSettings),
+            manage_lists: authorization.has_app_permission(AppPermission::ManageLists),
         })
     }
 }
@@ -364,6 +401,8 @@ async fn event_allowed(
     if event.title_id.is_some() {
         let library_ids = if title_event_is_catalog_level(&event.payload) {
             &visibility.view
+        } else if title_event_is_import_lifecycle(&event.payload) {
+            &visibility.imports
         } else {
             &visibility.privileged
         };
@@ -395,10 +434,7 @@ async fn event_allowed(
                 .resource_type
                 .starts_with(crate::lists::public::LIST_CONFIGURATION_RESOURCE_PREFIX) =>
         {
-            Ok(app
-                .has_app_permission(actor, AppPermission::ManageLists)
-                .await?
-                || actor_can_view_titleless_operational_event(app, actor).await?)
+            Ok(visibility.manage_lists || visibility.titleless_operational)
         }
         DomainEventPayload::MediaRequestSubmitted(data) => {
             Ok(allowed_library_ids.contains(&data.library_id))
@@ -432,7 +468,7 @@ async fn event_allowed(
             )
             .await
         }
-        _ => actor_can_view_titleless_operational_event(app, actor).await,
+        _ => Ok(visibility.titleless_operational),
     }
 }
 
@@ -1621,7 +1657,7 @@ impl AppUseCase {
             )
             .await?;
         } else {
-            require_actor_view_library(self, actor).await?;
+            require_actor_activity_feed(self, actor).await?;
         }
         let offset = offset.max(0) as usize;
         let limit = limit.max(1) as usize;
@@ -1668,7 +1704,7 @@ impl AppUseCase {
         limit: i64,
         offset: i64,
     ) -> AppResult<Vec<ActivityEvent>> {
-        require_actor_view_library(self, actor).await?;
+        require_actor_activity_feed(self, actor).await?;
         let offset = offset.max(0) as usize;
         let limit = limit.max(1) as usize;
         let user_facing_event_types = user_facing_domain_event_types();
@@ -1715,7 +1751,7 @@ impl AppUseCase {
         filter: &DomainEventFilter,
         source_page_budget: Option<usize>,
     ) -> AppResult<DomainEventFeedPage> {
-        require_actor_view_library(self, actor).await?;
+        require_actor_activity_feed(self, actor).await?;
         let target_len = if filter.limit == 0 {
             100
         } else {
@@ -1828,7 +1864,7 @@ impl AppUseCase {
     /// The current tail of the event log; subscriptions start from here so a
     /// fresh client only sees events that happen after it connected.
     pub async fn latest_domain_event_sequence(&self, actor: &User) -> AppResult<i64> {
-        require_actor_view_library(self, actor).await?;
+        require_actor_activity_feed(self, actor).await?;
         self.services.events.domain_events.latest_sequence().await
     }
 
@@ -1838,7 +1874,7 @@ impl AppUseCase {
         after_sequence: i64,
         limit: usize,
     ) -> AppResult<Vec<(i64, ActivityEvent)>> {
-        require_actor_view_library(self, actor).await?;
+        require_actor_activity_feed(self, actor).await?;
         let target_len = limit.clamp(1, 500);
         let visibility = EventVisibility::load(self, actor).await?;
         let mut title_library_cache = HashMap::new();
@@ -1902,7 +1938,7 @@ impl AppUseCase {
         &self,
         actor: &User,
     ) -> AppResult<broadcast::Receiver<ActivityEvent>> {
-        require_actor_view_library(self, actor).await?;
+        require_actor_activity_feed(self, actor).await?;
         let (tx, rx) = broadcast::channel(128);
         let app = self.clone();
         let actor = actor.clone();
@@ -1951,7 +1987,7 @@ impl AppUseCase {
         &self,
         actor: &User,
     ) -> AppResult<broadcast::Receiver<i64>> {
-        require_actor_view_library(self, actor).await?;
+        require_actor_activity_feed(self, actor).await?;
         Ok(self.runtime.events.domain_event_broadcast.subscribe())
     }
 
@@ -1959,7 +1995,7 @@ impl AppUseCase {
         &self,
         actor: &User,
     ) -> AppResult<broadcast::Receiver<()>> {
-        require_actor_view_library(self, actor).await?;
+        require_actor_activity_feed(self, actor).await?;
         Ok(self.runtime.events.import_history_broadcast.subscribe())
     }
 

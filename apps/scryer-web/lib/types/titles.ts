@@ -206,6 +206,18 @@ export type MovieAvailabilityRecord = {
   minimumAvailability: string;
 };
 
+/** One film tracked twice: as a series movie of a show and as a movie title. */
+export type SameFilmPairing = {
+  tmdbId: string;
+  seriesMovieLinkId: string;
+  seriesTitleId: string;
+  seriesTitleName: string;
+  seriesTitleFacet: Facet;
+  movieTitleId: string | null;
+  movieTitleName: string | null;
+  movieTitleFacet: Facet | null;
+};
+
 export type TitleRecord = {
   id: string;
   name: string;
@@ -223,6 +235,7 @@ export type TitleRecord = {
   slug?: string | null;
   imdbId?: string | null;
   externalIds?: ExternalId[] | null;
+  sameFilmElsewhere?: SameFilmPairing[];
   qualityTier?: string | null;
   currentQualityTier?: string | null;
   sizeBytes?: number | null;
@@ -412,6 +425,7 @@ export type LibrarySettingsRecord = {
   useSeasonFoldersOverride: boolean | null;
   useSeasonFolders: boolean;
   defaultMonitorTypeOverride?: string | null;
+  defaultTitleTags?: string[] | null;
   qualityProfileIdOverride: string | null;
   qualityProfileId: string;
   requestQualityProfileIdsOverride: string[] | null;
@@ -455,6 +469,7 @@ export type LibrarySettingsRecord = {
 
 export type LibrarySettingsDraft = {
   defaultMonitorType?: string | null;
+  defaultTitleTags?: string[] | null;
   searchLanguages?: string[] | null;
   requiredAudioLanguages: string[] | null;
   preferredAudioLanguages: string[] | null;
