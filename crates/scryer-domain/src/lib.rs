@@ -1262,12 +1262,41 @@ pub struct EpisodeLayout {
 /// The layout season number a title froze for one community entry the first
 /// time it was materialized. Later hydrations reuse it, so an upstream change
 /// never renumbers a season the instance already laid out.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LayoutSeasonAssignment {
-    /// The entry's stable key: `anidb:<id>`, else `anilist:<id>`, else
-    /// `mal:<id>`.
+    /// The entry's preferred key when it was last laid out: `anidb:<id>`,
+    /// else `anilist:<id>`, else `mal:<id>`.
     pub entry_key: String,
     pub season_number: i32,
+    /// Every id the entry has carried, so the row still matches it after
+    /// SMG adds or drops one of them.
+    pub anidb_id: Option<i64>,
+    pub anilist_id: Option<i64>,
+    pub mal_id: Option<i64>,
+}
+
+impl LayoutSeasonAssignment {
+    /// Whether this frozen row belongs to `entry`: the same preferred key, or
+    /// any AniDB, AniList or MAL id the two share.
+    #[must_use]
+    pub fn matches_entry(&self, entry: &AnimeCommunitySeason) -> bool {
+        let shares =
+            |stored: Option<i64>, current: Option<i64>| stored.is_some() && stored == current;
+        entry.layout_entry_keys().contains(&self.entry_key)
+            || shares(self.anidb_id, entry.anidb_id)
+            || shares(self.anilist_id, entry.anilist_id)
+            || shares(self.mal_id, entry.mal_id)
+    }
+}
+
+/// A frozen row whose key or ids follow the entry's current ids, rewritten in
+/// the same transaction as the layout it keeps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutSeasonRekey {
+    /// The key the row is stored under now.
+    pub previous_entry_key: String,
+    /// The row as it is stored from now on; the season number never changes.
+    pub assignment: LayoutSeasonAssignment,
 }
 
 impl AnimeCommunitySeason {
@@ -1275,13 +1304,20 @@ impl AnimeCommunitySeason {
     /// then MAL. `None` for an entry carrying none of them.
     #[must_use]
     pub fn layout_entry_key(&self) -> Option<String> {
-        if let Some(id) = self.anidb_id {
-            return Some(format!("anidb:{id}"));
-        }
-        if let Some(id) = self.anilist_id {
-            return Some(format!("anilist:{id}"));
-        }
-        self.mal_id.map(|id| format!("mal:{id}"))
+        self.layout_entry_keys().into_iter().next()
+    }
+
+    /// Every key the entry can be matched under, preferred first.
+    #[must_use]
+    pub fn layout_entry_keys(&self) -> Vec<String> {
+        [
+            self.anidb_id.map(|id| format!("anidb:{id}")),
+            self.anilist_id.map(|id| format!("anilist:{id}")),
+            self.mal_id.map(|id| format!("mal:{id}")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
@@ -1309,20 +1345,28 @@ pub struct CommunityLayoutEpisode<'a> {
 pub struct CommunityLayoutPlan {
     /// Entries numbered for the first time, to freeze.
     pub new_assignments: Vec<LayoutSeasonAssignment>,
+    /// Frozen rows to store under the entry's current key and ids.
+    pub rekeyed: Vec<LayoutSeasonRekey>,
     /// The layout of every planned episode, keyed by episode id; `None` means
     /// the episode stays on its official numbers.
     pub layouts: std::collections::HashMap<String, Option<EpisodeLayout>>,
+    /// The entry key each laid-out episode's season is frozen under, keyed by
+    /// episode id, so a store that loses a freeze to a concurrent one can put
+    /// that entry's episodes back on official numbers.
+    pub episode_entry_keys: std::collections::HashMap<String, String>,
 }
 
 /// Lay a title's episodes out in the community order `bridge` serves.
 ///
 /// An entry already frozen in `frozen` keeps that season, whatever SMG serves
-/// for it now, so a later change upstream never renumbers it. Otherwise only
-/// entries SMG gives a `season_number` are laid out, under SMG's number,
-/// frozen from now on, unless another entry already froze that number, in
-/// which case the entry stays on official numbers until the conflict is
-/// resolved. An entry without an AniDB, AniList or MAL id cannot be frozen and
-/// stays on official numbers too.
+/// for it now, so a later change upstream never renumbers it. A frozen row
+/// matches the entry on its preferred key first, then on any AniDB, AniList
+/// or MAL id the two share, and is re-keyed to the entry's current ids.
+/// Otherwise only entries SMG gives a `season_number` are laid out, under
+/// SMG's number, frozen from now on, unless another entry already froze that
+/// number, in which case the entry stays on official numbers until the
+/// conflict is resolved. An entry without an AniDB, AniList or MAL id cannot
+/// be frozen and stays on official numbers too.
 ///
 /// Every episode gets an entry in [`CommunityLayoutPlan::layouts`]: the layout
 /// of the first numbered entry covering its official (season, episode), or
@@ -1334,41 +1378,97 @@ pub fn plan_community_layout(
     episodes: &[CommunityLayoutEpisode<'_>],
     frozen: &[LayoutSeasonAssignment],
 ) -> CommunityLayoutPlan {
-    let frozen_by_key: std::collections::HashMap<&str, i32> = frozen
-        .iter()
-        .map(|assignment| (assignment.entry_key.as_str(), assignment.season_number))
-        .collect();
     let mut taken_numbers: std::collections::HashSet<i32> = frozen
         .iter()
         .map(|assignment| assignment.season_number)
         .collect();
+    let mut stored_keys: std::collections::HashSet<String> = frozen
+        .iter()
+        .map(|assignment| assignment.entry_key.clone())
+        .collect();
+    let mut claimed = vec![false; frozen.len()];
     let mut new_assignments = Vec::new();
-    // (entry, layout season) for every entry that is laid out.
-    let mut numbered: Vec<(&AnimeCommunitySeason, i32)> = Vec::new();
-    if let Some(bridge) = bridge.filter(|bridge| !bridge.source.is_tvdb_alternate_order()) {
-        for entry in &bridge.seasons {
-            let Some(key) = entry.layout_entry_key() else {
-                continue;
-            };
-            // A frozen entry keeps its season even when SMG now numbers it
-            // differently or not at all: the folder already exists.
-            if let Some(&number) = frozen_by_key.get(key.as_str()) {
-                numbered.push((entry, number));
-                continue;
-            }
-            let Some(served) = entry.season_number else {
-                continue;
-            };
-            if served <= 0 || !taken_numbers.insert(served) {
-                continue;
-            }
-            new_assignments.push(LayoutSeasonAssignment {
-                entry_key: key,
-                season_number: served,
-            });
-            numbered.push((entry, served));
+    let mut rekeyed = Vec::new();
+    // (entry, layout season, frozen key) for every entry that is laid out.
+    let mut numbered: Vec<(&AnimeCommunitySeason, i32, String)> = Vec::new();
+    let entries: Vec<(&AnimeCommunitySeason, String)> = bridge
+        .filter(|bridge| !bridge.source.is_tvdb_alternate_order())
+        .map(|bridge| {
+            bridge
+                .seasons
+                .iter()
+                .filter_map(|entry| entry.layout_entry_key().map(|key| (entry, key)))
+                .collect()
+        })
+        .unwrap_or_default();
+    // Exact keys first, so a looser id match never takes another entry's row.
+    let mut matched: Vec<Option<usize>> = entries
+        .iter()
+        .map(|(_, key)| {
+            let index = frozen
+                .iter()
+                .enumerate()
+                .position(|(index, row)| !claimed[index] && row.entry_key == *key)?;
+            claimed[index] = true;
+            Some(index)
+        })
+        .collect();
+    for ((entry, _), slot) in entries.iter().zip(matched.iter_mut()) {
+        if slot.is_none()
+            && let Some(index) = frozen
+                .iter()
+                .enumerate()
+                .position(|(index, row)| !claimed[index] && row.matches_entry(entry))
+        {
+            claimed[index] = true;
+            *slot = Some(index);
         }
     }
+    for ((entry, key), slot) in entries.iter().zip(matched) {
+        // A frozen entry keeps its season even when SMG now numbers it
+        // differently or not at all: the folder already exists.
+        if let Some(index) = slot {
+            let row = &frozen[index];
+            let next_key = if row.entry_key == *key || stored_keys.contains(key) {
+                row.entry_key.clone()
+            } else {
+                key.clone()
+            };
+            let next = LayoutSeasonAssignment {
+                entry_key: next_key.clone(),
+                season_number: row.season_number,
+                anidb_id: entry.anidb_id.or(row.anidb_id),
+                anilist_id: entry.anilist_id.or(row.anilist_id),
+                mal_id: entry.mal_id.or(row.mal_id),
+            };
+            if next != *row {
+                stored_keys.remove(&row.entry_key);
+                stored_keys.insert(next_key.clone());
+                rekeyed.push(LayoutSeasonRekey {
+                    previous_entry_key: row.entry_key.clone(),
+                    assignment: next,
+                });
+            }
+            numbered.push((entry, row.season_number, next_key));
+            continue;
+        }
+        let Some(served) = entry.season_number else {
+            continue;
+        };
+        if served <= 0 || stored_keys.contains(key) || !taken_numbers.insert(served) {
+            continue;
+        }
+        stored_keys.insert(key.clone());
+        new_assignments.push(LayoutSeasonAssignment {
+            entry_key: key.clone(),
+            season_number: served,
+            anidb_id: entry.anidb_id,
+            anilist_id: entry.anilist_id,
+            mal_id: entry.mal_id,
+        });
+        numbered.push((entry, served, key.clone()));
+    }
+    let mut episode_entry_keys = std::collections::HashMap::new();
     let layouts = episodes
         .iter()
         .map(|episode| {
@@ -1382,18 +1482,21 @@ pub fn plan_community_layout(
                 )
                 .filter(|(season, _)| *season > 0);
             let layout = official.and_then(|(season, number)| {
-                numbered.iter().find_map(|(entry, layout_season)| {
+                numbered.iter().find_map(|(entry, layout_season, key)| {
                     entry
                         .community_for_tvdb_episode(season, number)
-                        .map(|community_episode| EpisodeLayout {
-                            season_number: *layout_season,
-                            episode_number: community_episode,
-                            season_name: entry
-                                .display_title
-                                .as_deref()
-                                .map(str::trim)
-                                .filter(|name| !name.is_empty())
-                                .map(str::to_string),
+                        .map(|community_episode| {
+                            episode_entry_keys.insert(episode.id.to_string(), key.clone());
+                            EpisodeLayout {
+                                season_number: *layout_season,
+                                episode_number: community_episode,
+                                season_name: entry
+                                    .display_title
+                                    .as_deref()
+                                    .map(str::trim)
+                                    .filter(|name| !name.is_empty())
+                                    .map(str::to_string),
+                            }
                         })
                 })
             });
@@ -1402,7 +1505,9 @@ pub fn plan_community_layout(
         .collect();
     CommunityLayoutPlan {
         new_assignments,
+        rekeyed,
         layouts,
+        episode_entry_keys,
     }
 }
 

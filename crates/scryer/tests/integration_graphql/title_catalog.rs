@@ -6381,3 +6381,78 @@ async fn graphql_added_movie_inherits_default_availability_and_reads_it_back() {
     assert_no_errors(&read_back);
     assert_eq!(read_back["data"]["title"]["minAvailability"], "announced");
 }
+
+#[tokio::test]
+async fn graphql_library_numbering_is_set_cleared_and_refused_for_movies() {
+    let ctx = TestContext::new().await;
+    let add = r#"mutation($input: AddTitleInput!) {
+        addTitle(input: $input) { title { id tags libraryNumbering } }
+    }"#;
+    let added = gql(
+        &ctx,
+        add,
+        json!({
+            "input": {
+                "name": "Layout numbering series",
+                "facet": "SERIES",
+                "monitored": true,
+                "tags": [],
+                "externalIds": [{ "source": "tvdb", "value": "layout-numbering-series" }],
+                "options": { "libraryNumbering": "COMMUNITY" }
+            }
+        }),
+    )
+    .await;
+    assert_no_errors(&added);
+    let title = &added["data"]["addTitle"]["title"];
+    assert_eq!(title["libraryNumbering"], "COMMUNITY");
+    assert!(
+        title["tags"]
+            .as_array()
+            .expect("tags array")
+            .iter()
+            .any(|tag| tag == "scryer:library-numbering:community")
+    );
+
+    let update = r#"mutation($input: UpdateTitleInput!) {
+        updateTitle(input: $input) { tags libraryNumbering }
+    }"#;
+    let cleared = gql(
+        &ctx,
+        update,
+        json!({ "input": { "titleId": title["id"], "options": { "libraryNumbering": null } } }),
+    )
+    .await;
+    assert_no_errors(&cleared);
+    let cleared = &cleared["data"]["updateTitle"];
+    assert!(cleared["libraryNumbering"].is_null());
+    assert!(
+        !cleared["tags"]
+            .as_array()
+            .expect("tags array")
+            .iter()
+            .any(|tag| tag
+                .as_str()
+                .is_some_and(|tag| tag.starts_with("scryer:library-numbering:")))
+    );
+
+    let movie = gql(
+        &ctx,
+        add,
+        json!({
+            "input": {
+                "name": "Layout numbering movie",
+                "facet": "MOVIE",
+                "monitored": true,
+                "tags": [],
+                "externalIds": [{ "source": "tmdb", "value": "layout-numbering-movie" }],
+                "options": { "libraryNumbering": "COMMUNITY" }
+            }
+        }),
+    )
+    .await;
+    assert_eq!(
+        movie["errors"][0]["extensions"]["reason"], "INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED",
+        "a movie must refuse library numbering: {movie}"
+    );
+}

@@ -243,24 +243,45 @@ test("a split season groups by layout season with the official number kept", () 
     episode("e13", "13", [2, 1, "Fixture Saga Part 2"]),
     episode("e12", "12", [1, 12, null]),
     episode("e14", "14", [2, 2, "Fixture Saga Part 2"]),
-    episode("e99", "99"),
   ];
   const ordered = [...episodes].sort(compareEpisodesNewestFirst);
 
   assert.deepEqual(
     ordered.map((item) => item.id),
-    ["e14", "e13", "e12", "e1", "e99"],
+    ["e14", "e13", "e12", "e1"],
   );
   assert.deepEqual(
     [...layoutSeasonHeadings(ordered, seasonT)],
     [
       ["e14", "Season 2: Fixture Saga Part 2"],
       ["e12", "Season 1"],
-      ["e99", "seriesOverview.layoutSeasonOther"],
     ],
   );
   assert.deepEqual(episodeDisplayNumber(episodes[1]), {
     shown: "1",
     official: "S01E13",
   });
+});
+
+test("a newly aired episode not mapped yet still sorts first", () => {
+  const episodes = [
+    episode("e13", "13", [2, 1, "Fixture Saga Part 2"]),
+    episode("e15", "15"),
+    episode("e14", "14", [2, 2, "Fixture Saga Part 2"]),
+    episode("e12", "12", [1, 12, null]),
+  ];
+  const ordered = [...episodes].sort(compareEpisodesNewestFirst);
+
+  assert.deepEqual(
+    ordered.map((item) => item.id),
+    ["e15", "e14", "e13", "e12"],
+  );
+  assert.deepEqual(
+    [...layoutSeasonHeadings(ordered, seasonT)],
+    [
+      ["e15", "seriesOverview.layoutSeasonOther"],
+      ["e14", "Season 2: Fixture Saga Part 2"],
+      ["e12", "Season 1"],
+    ],
+  );
 });

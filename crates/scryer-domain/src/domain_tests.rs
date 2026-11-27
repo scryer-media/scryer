@@ -1612,6 +1612,8 @@ fn community_layout_splits_a_long_season_into_numbered_cours() {
         vec![LayoutSeasonAssignment {
             entry_key: "anidb:9002".into(),
             season_number: 2,
+            anidb_id: Some(9002),
+            ..LayoutSeasonAssignment::default()
         }]
     );
     // The un-numbered entry stays on official numbers.
@@ -1634,6 +1636,8 @@ fn a_frozen_season_number_wins_over_what_smg_serves_now() {
     let frozen = vec![LayoutSeasonAssignment {
         entry_key: "anidb:9002".into(),
         season_number: 3,
+        anidb_id: Some(9002),
+        ..LayoutSeasonAssignment::default()
     }];
     let episodes = layout_episodes(&[("e13", "1", "13")]);
 
@@ -1653,6 +1657,8 @@ fn an_entry_whose_number_is_already_frozen_stays_official() {
     let frozen = vec![LayoutSeasonAssignment {
         entry_key: "anidb:9002".into(),
         season_number: 2,
+        anidb_id: Some(9002),
+        ..LayoutSeasonAssignment::default()
     }];
     let bridge = layout_bridge(vec![
         layout_entry(Some(9002), Some(2), None, 1, 13, 24),
@@ -1684,4 +1690,109 @@ fn entries_without_an_id_and_tvdb_order_bridges_lay_nothing_out() {
 
     let plan = plan_community_layout(None, &episodes, &[]);
     assert_eq!(planned(&plan, "e13"), None);
+}
+
+#[test]
+fn a_frozen_entry_that_gains_an_anidb_id_keeps_its_season_under_the_new_key() {
+    let frozen = vec![LayoutSeasonAssignment {
+        entry_key: "anilist:7002".into(),
+        season_number: 3,
+        anilist_id: Some(7002),
+        ..LayoutSeasonAssignment::default()
+    }];
+    let mut entry = layout_entry(Some(9002), Some(2), None, 1, 13, 24);
+    entry.anilist_id = Some(7002);
+    let bridge = layout_bridge(vec![entry]);
+    let episodes = layout_episodes(&[("e13", "1", "13")]);
+
+    let plan = plan_community_layout(Some(&bridge), &episodes, &frozen);
+
+    assert!(plan.new_assignments.is_empty());
+    assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
+    assert_eq!(
+        plan.rekeyed,
+        vec![LayoutSeasonRekey {
+            previous_entry_key: "anilist:7002".into(),
+            assignment: LayoutSeasonAssignment {
+                entry_key: "anidb:9002".into(),
+                season_number: 3,
+                anidb_id: Some(9002),
+                anilist_id: Some(7002),
+                mal_id: None,
+            },
+        }]
+    );
+    assert_eq!(plan.episode_entry_keys["e13"], "anidb:9002");
+
+    // Once re-keyed, the same bridge plans nothing more.
+    let stored = vec![plan.rekeyed[0].assignment.clone()];
+    let again = plan_community_layout(Some(&bridge), &episodes, &stored);
+    assert!(again.rekeyed.is_empty() && again.new_assignments.is_empty());
+    assert_eq!(planned(&again, "e13"), Some((3, 1, None)));
+}
+
+#[test]
+fn a_frozen_entry_that_loses_its_anidb_id_keeps_its_season() {
+    let frozen = vec![LayoutSeasonAssignment {
+        entry_key: "anidb:9002".into(),
+        season_number: 3,
+        anidb_id: Some(9002),
+        anilist_id: Some(7002),
+        mal_id: None,
+    }];
+    let mut entry = layout_entry(None, Some(2), None, 1, 13, 24);
+    entry.anilist_id = Some(7002);
+    let bridge = layout_bridge(vec![entry]);
+    let episodes = layout_episodes(&[("e13", "1", "13")]);
+
+    let plan = plan_community_layout(Some(&bridge), &episodes, &frozen);
+
+    assert!(plan.new_assignments.is_empty());
+    assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
+    // The row follows the entry's preferred key and remembers the AniDB id,
+    // so the entry still matches if SMG serves that id again.
+    assert_eq!(
+        plan.rekeyed,
+        vec![LayoutSeasonRekey {
+            previous_entry_key: "anidb:9002".into(),
+            assignment: LayoutSeasonAssignment {
+                entry_key: "anilist:7002".into(),
+                season_number: 3,
+                anidb_id: Some(9002),
+                anilist_id: Some(7002),
+                mal_id: None,
+            },
+        }]
+    );
+}
+
+#[test]
+fn an_exact_key_match_is_never_taken_by_a_looser_id_match() {
+    // Two frozen entries; the first bridge entry shares an AniList id with
+    // the second row, but the second bridge entry owns that row by key.
+    let frozen = vec![
+        LayoutSeasonAssignment {
+            entry_key: "anidb:9002".into(),
+            season_number: 2,
+            anidb_id: Some(9002),
+            ..LayoutSeasonAssignment::default()
+        },
+        LayoutSeasonAssignment {
+            entry_key: "anidb:9003".into(),
+            season_number: 3,
+            anidb_id: Some(9003),
+            anilist_id: Some(7003),
+            mal_id: None,
+        },
+    ];
+    let mut first = layout_entry(Some(9002), Some(2), None, 1, 1, 12);
+    first.anilist_id = Some(7003);
+    let second = layout_entry(Some(9003), Some(3), None, 1, 13, 24);
+    let bridge = layout_bridge(vec![first, second]);
+    let episodes = layout_episodes(&[("e1", "1", "1"), ("e13", "1", "13")]);
+
+    let plan = plan_community_layout(Some(&bridge), &episodes, &frozen);
+
+    assert_eq!(planned(&plan, "e1"), Some((2, 1, None)));
+    assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
 }

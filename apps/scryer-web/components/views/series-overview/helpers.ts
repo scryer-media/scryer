@@ -150,26 +150,20 @@ export function hasEpisodeLayout(episode: CollectionEpisode) {
 }
 
 /**
- * Orders a season's episodes newest first. Episodes with a library layout sort
- * by their layout position ahead of those without one, which keep their
- * official order. Without any layout this is the official order alone.
+ * Orders a season's episodes newest first, by their official number. A
+ * community layout splits an official season into consecutive runs, so this
+ * is also newest first by layout, and an episode aired after the last laid-out
+ * one (not mapped yet) still comes first. Layout numbers only break ties.
  */
 export function compareEpisodesNewestFirst(
   left: CollectionEpisode,
   right: CollectionEpisode,
 ) {
-  const leftLaidOut = hasEpisodeLayout(left);
-  const rightLaidOut = hasEpisodeLayout(right);
-  if (leftLaidOut && rightLaidOut) {
-    return (
-      (right.layoutSeasonNumber ?? 0) - (left.layoutSeasonNumber ?? 0) ||
-      (right.layoutEpisodeNumber ?? 0) - (left.layoutEpisodeNumber ?? 0)
-    );
-  }
-  if (leftLaidOut !== rightLaidOut) {
-    return leftLaidOut ? -1 : 1;
-  }
-  return episodeSortValue(right) - episodeSortValue(left);
+  return (
+    episodeSortValue(right) - episodeSortValue(left) ||
+    (right.layoutSeasonNumber ?? 0) - (left.layoutSeasonNumber ?? 0) ||
+    (right.layoutEpisodeNumber ?? 0) - (left.layoutEpisodeNumber ?? 0)
+  );
 }
 
 /**

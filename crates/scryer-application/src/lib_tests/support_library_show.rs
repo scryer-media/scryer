@@ -723,24 +723,44 @@ impl ShowRepository for MockShowRepo {
         &self,
         title_id: &str,
         numbering: &str,
+        rekeyed: &[scryer_domain::LayoutSeasonRekey],
         new_assignments: &[scryer_domain::LayoutSeasonAssignment],
         layouts: &[crate::EpisodeLayoutWrite],
     ) -> AppResult<()> {
-        if new_assignments.is_empty() && layouts.is_empty() {
+        if rekeyed.is_empty() && new_assignments.is_empty() && layouts.is_empty() {
             return Ok(());
         }
         self.layout_writes
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut lost = HashSet::new();
         {
             let mut assignments = self.layout_assignments.lock().await;
             let frozen = assignments
                 .entry((title_id.to_string(), numbering.to_string()))
                 .or_default();
-            for assignment in new_assignments {
-                if !frozen
-                    .iter()
-                    .any(|existing| existing.entry_key == assignment.entry_key)
+            for rekey in rekeyed {
+                if let Some(row) = frozen
+                    .iter_mut()
+                    .find(|row| row.entry_key == rekey.previous_entry_key)
                 {
+                    *row = rekey.assignment.clone();
+                }
+            }
+            for assignment in new_assignments {
+                // Like the stores' unique keys: one row per entry and one
+                // entry per season number.
+                if frozen.iter().any(|existing| {
+                    existing.entry_key == assignment.entry_key
+                        && existing.season_number == assignment.season_number
+                }) {
+                    continue;
+                }
+                if frozen.iter().any(|existing| {
+                    existing.entry_key == assignment.entry_key
+                        || existing.season_number == assignment.season_number
+                }) {
+                    lost.insert(assignment.entry_key.clone());
+                } else {
                     frozen.push(assignment.clone());
                 }
             }
@@ -751,7 +771,15 @@ impl ShowRepository for MockShowRepo {
                 .iter_mut()
                 .find(|episode| episode.title_id == title_id && episode.id == write.episode_id)
             {
-                episode.layout = write.layout.clone();
+                episode.layout = if write
+                    .entry_key
+                    .as_ref()
+                    .is_some_and(|key| lost.contains(key))
+                {
+                    None
+                } else {
+                    write.layout.clone()
+                };
             }
         }
         Ok(())

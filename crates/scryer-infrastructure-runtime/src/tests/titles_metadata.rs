@@ -3690,3 +3690,113 @@ async fn hydrated_title_metadata_replaces_title_awards() {
 
     let _ = std::fs::remove_file(db);
 }
+
+#[tokio::test]
+async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
+    let (services, db) = temp_services("scryer_title_library_numbering_clear").await;
+    let catalog = title_store(&services);
+    let shows = show_store(&services);
+    let mut title = make_test_title("title-layout-clear", None);
+    title.facet = MediaFacet::Anime;
+    title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Anime);
+    title.tags = vec!["scryer:library-numbering:community".to_string()];
+    TitleRepository::create(&catalog, title.clone())
+        .await
+        .expect("title should insert");
+    let episode = Episode {
+        layout: None,
+        id: "layout-clear-s01e13".to_string(),
+        title_id: title.id.clone(),
+        collection_id: None,
+        episode_type: scryer_domain::EpisodeType::Standard,
+        episode_number: Some("13".to_string()),
+        season_number: Some("1".to_string()),
+        episode_label: None,
+        title: Some("Fixture Episode 13".to_string()),
+        air_date: None,
+        duration_seconds: None,
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: None,
+        tmdb_id: None,
+        image_url: None,
+        monitored: true,
+        created_at: Utc::now(),
+    };
+    ShowRepository::create_episode(&shows, episode.clone())
+        .await
+        .expect("episode should insert");
+    let frozen = scryer_domain::LayoutSeasonAssignment {
+        entry_key: "anidb:63002".to_string(),
+        season_number: 2,
+        anidb_id: Some(63_002),
+        ..Default::default()
+    };
+    ShowRepository::apply_episode_layouts(
+        &shows,
+        &title.id,
+        "community",
+        &[],
+        std::slice::from_ref(&frozen),
+        &[scryer_application::EpisodeLayoutWrite {
+            episode_id: episode.id.clone(),
+            layout: Some(scryer_domain::EpisodeLayout {
+                season_number: 2,
+                episode_number: 1,
+                season_name: Some("Fixture Cour".to_string()),
+            }),
+            entry_key: Some(frozen.entry_key.clone()),
+        }],
+    )
+    .await
+    .expect("layout should write");
+
+    let layout_of =
+        |episodes: Vec<Episode>| episodes.into_iter().map(|e| e.layout).collect::<Vec<_>>();
+    // A save that keeps Community leaves the layout alone.
+    TitleRepository::update_metadata(
+        &catalog,
+        &title.id,
+        Some("Fixture Cour Show".to_string()),
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect("rename should save");
+    assert!(
+        layout_of(
+            ShowRepository::list_episodes_for_title(&shows, &title.id)
+                .await
+                .unwrap()
+        )[0]
+        .is_some()
+    );
+
+    TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(vec![]), None)
+        .await
+        .expect("official should save");
+
+    assert_eq!(
+        layout_of(
+            ShowRepository::list_episodes_for_title(&shows, &title.id)
+                .await
+                .unwrap()
+        ),
+        vec![None]
+    );
+    assert_eq!(
+        ShowRepository::list_layout_season_assignments(&shows, &title.id, "community")
+            .await
+            .expect("assignments should list"),
+        vec![frozen],
+        "the frozen season stays for a later switch back"
+    );
+
+    let _ = std::fs::remove_file(db);
+}

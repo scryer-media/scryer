@@ -819,12 +819,25 @@ impl AppUseCase {
             self.require_registered_title_tags(tags).await?;
         }
 
+        // A save that changes Library numbering waits for any layout write in
+        // flight, so no layout planned under the old setting lands after it.
+        let layout_writes = match tags.as_deref() {
+            Some(tags)
+                if title.facet != MediaFacet::Movie
+                    && scryer_domain::LibraryNumbering::from_title_tags(tags)
+                        != previous_library_numbering =>
+            {
+                Some(library_layout_write_lock().lock().await)
+            }
+            _ => None,
+        };
         let title = self
             .services
             .catalog
             .titles
             .update_metadata(id, name, facet, tags, resolved_root_folder_id)
             .await?;
+        drop(layout_writes);
         // See `apply_title_metadata_update`.
         self.invalidate_monitored_title_matcher().await;
 

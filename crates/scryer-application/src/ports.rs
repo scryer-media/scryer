@@ -965,6 +965,10 @@ pub struct EpisodeImageUrlUpdate {
 pub struct EpisodeLayoutWrite {
     pub episode_id: String,
     pub layout: Option<scryer_domain::EpisodeLayout>,
+    /// The entry key the layout's season is frozen under. When that entry's
+    /// freeze loses to another entry already holding the season number, the
+    /// store writes the episode back to official numbers instead.
+    pub entry_key: Option<String>,
 }
 
 /// One write of a batch handed to [`ShowRepository::apply_episode_writes`].
@@ -4638,13 +4642,17 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Vec<scryer_domain::LayoutSeasonAssignment>> {
         Ok(Vec::new())
     }
-    /// Freeze `new_assignments` for `title_id`'s `numbering` layout (an entry
-    /// already frozen keeps its number) and write each episode layout in
-    /// `layouts`, all in one transaction. Callers pass only what changed.
+    /// Re-key `rekeyed` frozen rows, freeze `new_assignments` for
+    /// `title_id`'s `numbering` layout, and write each episode layout in
+    /// `layouts`, all in one transaction. An entry already frozen keeps its
+    /// number, and an entry offered a season number another entry already
+    /// holds is not frozen: the episodes of that entry are written back to
+    /// official numbers. Callers pass only what changed.
     async fn apply_episode_layouts(
         &self,
         _title_id: &str,
         _numbering: &str,
+        _rekeyed: &[scryer_domain::LayoutSeasonRekey],
         _new_assignments: &[scryer_domain::LayoutSeasonAssignment],
         _layouts: &[EpisodeLayoutWrite],
     ) -> AppResult<()> {

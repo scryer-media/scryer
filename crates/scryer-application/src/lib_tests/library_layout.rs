@@ -72,6 +72,13 @@ fn split_bridge(second_season: Option<i32>) -> scryer_domain::AnimeNumberingBrid
 }
 
 async fn layout_fixture(tags: Vec<String>) -> (AppUseCase, Arc<MockShowRepo>, Title) {
+    let (app, shows, title, _) = layout_fixture_with_user(tags).await;
+    (app, shows, title)
+}
+
+async fn layout_fixture_with_user(
+    tags: Vec<String>,
+) -> (AppUseCase, Arc<MockShowRepo>, Title, User) {
     let (app, user) = bootstrap();
     let shows = Arc::new(MockShowRepo::default());
     let app = app.with_test_overrides(|services| services.with_shows(shows.clone()));
@@ -91,7 +98,7 @@ async fn layout_fixture(tags: Vec<String>) -> (AppUseCase, Arc<MockShowRepo>, Ti
     let episodes = [1, 12, 13, 24].map(official_episode);
     app.create_series_seasons_and_episodes(&title, &long_season(), &episodes, &[], &[])
         .await;
-    (app, shows, title)
+    (app, shows, title, user)
 }
 
 async fn layouts(shows: &MockShowRepo) -> Vec<(String, Option<(i32, i32, Option<String>)>)> {
@@ -160,6 +167,8 @@ async fn community_numbering_lays_out_numbered_cours_once() {
         vec![scryer_domain::LayoutSeasonAssignment {
             entry_key: "anidb:61002".into(),
             season_number: 2,
+            anidb_id: Some(61_002),
+            ..Default::default()
         }]
     );
     assert_eq!(shows.layout_writes.load(Ordering::SeqCst), 1);
@@ -186,14 +195,60 @@ async fn a_frozen_season_survives_smg_renumbering_the_entry() {
 }
 
 #[tokio::test]
-async fn switching_back_to_official_clears_the_layout_and_keeps_the_freeze() {
+async fn a_hydration_planned_before_a_switch_to_official_writes_nothing() {
+    let (app, shows, title, user) = layout_fixture_with_user(vec![COMMUNITY_TAG.into()]).await;
+    app.write_library_layout_after_hydration(&title, Some(&split_bridge(Some(2))))
+        .await;
+    let writes_before = shows.layout_writes.load(Ordering::SeqCst);
+
+    let mut official_tags = title.tags.clone();
+    official_tags.retain(|tag| tag != COMMUNITY_TAG);
+    app.update_title_metadata(&user, &title.id, None, None, Some(official_tags))
+        .await
+        .expect("switch to official");
+    // A hydration that read the title while it was still on Community.
+    app.write_library_layout_after_hydration(&title, Some(&split_bridge(Some(2))))
+        .await;
+
+    assert_eq!(shows.layout_writes.load(Ordering::SeqCst), writes_before);
+    assert_eq!(
+        shows.layout_assignments.lock().await[&(title.id.clone(), "community".into())].len(),
+        1,
+        "a later switch back must reuse the frozen season"
+    );
+}
+
+#[tokio::test]
+async fn without_a_community_bridge_the_frozen_layout_stays() {
     let (app, shows, title) = layout_fixture(vec![COMMUNITY_TAG.into()]).await;
     app.write_library_layout_after_hydration(&title, Some(&split_bridge(Some(2))))
         .await;
 
-    let mut official = title.clone();
-    official.tags.retain(|tag| tag != COMMUNITY_TAG);
-    app.reconcile_library_layout_after_setting_change(&official, false)
+    app.write_library_layout_after_hydration(&title, None).await;
+    // SMG stops numbering the entry: the frozen season still lays it out.
+    app.write_library_layout_after_hydration(&title, Some(&split_bridge(None)))
+        .await;
+
+    let rows = layouts(&shows).await;
+    assert_eq!(rows[2], ("13".into(), part_two(1)));
+    assert_eq!(rows[3], ("24".into(), part_two(12)));
+    assert_eq!(shows.layout_writes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_season_number_lost_to_another_entry_leaves_its_episodes_official() {
+    let (app, shows, title) = layout_fixture(vec![COMMUNITY_TAG.into()]).await;
+    // Another writer froze season 2 for a different entry first.
+    shows.layout_assignments.lock().await.insert(
+        (title.id.clone(), "community".into()),
+        vec![scryer_domain::LayoutSeasonAssignment {
+            entry_key: "anidb:69999".into(),
+            season_number: 2,
+            ..Default::default()
+        }],
+    );
+
+    app.write_library_layout_after_hydration(&title, Some(&split_bridge(Some(2))))
         .await;
 
     assert!(
@@ -202,17 +257,6 @@ async fn switching_back_to_official_clears_the_layout_and_keeps_the_freeze() {
             .iter()
             .all(|(_, layout)| layout.is_none())
     );
-    assert_eq!(shows.layout_writes.load(Ordering::SeqCst), 2);
-    assert_eq!(
-        shows.layout_assignments.lock().await[&(title.id.clone(), "community".into())].len(),
-        1,
-        "a later switch back must reuse the frozen season"
-    );
-
-    // Already official: nothing left to clear, nothing written.
-    app.reconcile_library_layout_after_setting_change(&official, false)
-        .await;
-    assert_eq!(shows.layout_writes.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]

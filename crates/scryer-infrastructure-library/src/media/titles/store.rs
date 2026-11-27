@@ -347,12 +347,20 @@ impl TitleStore {
                         &requested_root_folder_id,
                     )
                     .await?;
+                    let previous_tags = title.tags.clone();
                     apply_reused_title_options_patch(
                         &mut title,
                         &options_patch,
                         &requested_root_folder_id,
                     );
                     persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                    clear_layout_on_leaving_community_tx(
+                        tx,
+                        &title.id,
+                        &previous_tags,
+                        &title.tags,
+                    )
+                    .await?;
                     let title = load_title_tx_or_not_found(tx, &title.id, true).await?;
                     Ok(CreateTitleOutcome {
                         title,
@@ -1281,8 +1289,11 @@ impl TitleRepository for TitleStore {
                 // that rewrote a `scryer:` entry between the two must not be
                 // clobbered by a tag save, and vice versa.
                 let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
+                let previous_tags = title.tags.clone();
                 apply_user_tag_patch(&mut title.tags, &add, &remove)?;
                 persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                clear_layout_on_leaving_community_tx(tx, &title.id, &previous_tags, &title.tags)
+                    .await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
         })
@@ -3599,6 +3610,7 @@ impl TitleRepository for TitleStore {
                     }
                     title.facet = facet;
                 }
+                let previous_tags = title.tags.clone();
                 if let Some(tags) = tags {
                     title.tags = tags;
                 }
@@ -3606,6 +3618,8 @@ impl TitleRepository for TitleStore {
                     title.root_folder_id = root_folder_id;
                 }
                 persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                clear_layout_on_leaving_community_tx(tx, &title.id, &previous_tags, &title.tags)
+                    .await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -7121,8 +7135,11 @@ pub(crate) async fn create_or_get_title_tx(
             &title.root_folder_id,
         )
         .await?;
+        let previous_tags = existing.tags.clone();
         apply_reused_title_options_patch(&mut existing, options_patch, &title.root_folder_id);
         persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
+        clear_layout_on_leaving_community_tx(tx, &existing.id, &previous_tags, &existing.tags)
+            .await?;
         return Ok(CreateTitleOutcome {
             title: load_title_tx_or_not_found(tx, &existing.id, true).await?,
             reused_existing: true,
@@ -7579,6 +7596,36 @@ fn apply_reused_title_options_patch(
     if patch.root_folder_id.is_some() {
         title.root_folder_id = requested_root_folder_id.to_string();
     }
+}
+
+/// Put every episode of a title that just left Community library numbering
+/// back on its official numbers, in the transaction that saved the setting,
+/// so a title is never stored on another numbering with layout numbers left
+/// behind. A write that does not change the numbering issues nothing. The
+/// frozen season numbers stay, so switching back lays the same seasons out.
+async fn clear_layout_on_leaving_community_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    previous_tags: &[String],
+    tags: &[String],
+) -> AppResult<()> {
+    use scryer_domain::LibraryNumbering;
+    if LibraryNumbering::from_title_tags(previous_tags) != LibraryNumbering::Community
+        || LibraryNumbering::from_title_tags(tags) == LibraryNumbering::Community
+    {
+        return Ok(());
+    }
+    tx.execute(
+        "UPDATE episodes \
+            SET layout_season_number = NULL, layout_episode_number = NULL, \
+                layout_season_name = NULL \
+          WHERE title_id = {} \
+            AND (layout_season_number IS NOT NULL OR layout_episode_number IS NOT NULL \
+                 OR layout_season_name IS NOT NULL)",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    Ok(())
 }
 
 async fn persist_title_tx(

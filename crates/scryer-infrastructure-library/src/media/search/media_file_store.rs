@@ -6518,6 +6518,7 @@ mod tests {
                 tmdb_id: None,
                 image_url: None,
                 monitored,
+                layout: None,
                 created_at: Utc::now(),
             };
             ShowRepository::create_episode(&shows, episode)
