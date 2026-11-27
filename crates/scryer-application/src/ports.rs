@@ -218,6 +218,45 @@ pub struct SeriesMovieTmdbMatch {
     pub tmdb_id: String,
 }
 
+/// A series movie that shares one file with a movie title of the same film
+/// through a hard link, as recorded on the series movie.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilmFileLink {
+    pub series_movie_link_id: String,
+    pub series_title_id: String,
+    pub movie_title_id: String,
+    pub state: FilmFileLinkState,
+    /// Why a broken pair stopped following, as a reason code.
+    pub reason: Option<String>,
+    pub linked_at: Option<String>,
+}
+
+/// Whether a film file link still follows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FilmFileLinkState {
+    /// Both sides hold the same bytes, or the first import will link them.
+    Linked,
+    /// The pair stopped following; each side keeps the file it holds.
+    Broken,
+}
+
+impl FilmFileLinkState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Linked => "linked",
+            Self::Broken => "broken",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "linked" => Some(Self::Linked),
+            "broken" => Some(Self::Broken),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogOwnedTitleRecord {
     pub id: String,
@@ -4486,6 +4525,33 @@ pub trait ShowRepository: Send + Sync {
         &self,
         link_id: &str,
     ) -> AppResult<Option<scryer_domain::SeriesMovieLink>>;
+    /// The film file links that involve any of `title_ids`, as the series or
+    /// as the movie title. The default holds none.
+    async fn list_film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<FilmFileLink>> {
+        let _ = title_ids;
+        Ok(Vec::new())
+    }
+    /// Record `link` on its series movie, replacing any link it had.
+    async fn set_film_file_link(&self, link: &FilmFileLink) -> AppResult<()> {
+        let _ = link;
+        Err(AppError::Repository(
+            "film file links are not stored by this repository".into(),
+        ))
+    }
+    /// Clear the film file link of each series movie in
+    /// `series_movie_link_ids`, and every link to a movie title in
+    /// `movie_title_ids`.
+    async fn clear_film_file_links(
+        &self,
+        series_movie_link_ids: &[String],
+        movie_title_ids: &[String],
+    ) -> AppResult<()> {
+        let _ = (series_movie_link_ids, movie_title_ids);
+        Ok(())
+    }
     async fn list_movie_entity_credits(
         &self,
         movie_entity_id: &str,

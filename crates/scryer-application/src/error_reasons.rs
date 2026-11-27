@@ -6645,6 +6645,71 @@ pub mod arr_custom_formats {
     }
 }
 
+/// Reasons for the hard link between a series movie and the movie title of the
+/// same film.
+pub mod film_link {
+    /// The movie title is not the film this series movie names.
+    pub const NOT_SAME_FILM: &str = "FILM_LINK_NOT_SAME_FILM";
+    /// The movie title or the series movie is already paired with another film entry.
+    pub const ALREADY_PAIRED: &str = "FILM_LINK_ALREADY_PAIRED";
+    /// Both sides hold their own, different file, so there is nothing to link without replacing one.
+    pub const BOTH_SIDES_HAVE_FILES: &str = "FILM_LINK_BOTH_SIDES_HAVE_FILES";
+    /// A side holds more than one file for the film, so the file to share is not clear.
+    pub const AMBIGUOUS_FILES: &str = "FILM_LINK_AMBIGUOUS_FILES";
+    /// The two titles live on different volumes, where a hard link cannot be made.
+    pub const CROSS_VOLUME: &str = "FILM_LINK_CROSS_VOLUME";
+    /// The filesystem holding the titles has no hard links.
+    pub const NOT_SUPPORTED: &str = "FILM_LINK_NOT_SUPPORTED";
+    /// A hard link was made but did not read back as the same file, and was removed.
+    pub const UNVERIFIABLE: &str = "FILM_LINK_UNVERIFIABLE";
+    /// Another file already holds the name the link would take.
+    pub const DESTINATION_OCCUPIED: &str = "FILM_LINK_DESTINATION_OCCUPIED";
+    /// The hard link could not be placed.
+    pub const PLACEMENT_FAILED: &str = "FILM_LINK_PLACEMENT_FAILED";
+    /// The link was placed on disk but its file record could not be written.
+    pub const RECORD_FAILED: &str = "FILM_LINK_RECORD_FAILED";
+    /// The other title's profile did not take the new file, so it kept its own.
+    pub const OTHER_SIDE_DECLINED: &str = "FILM_LINK_OTHER_SIDE_DECLINED";
+    /// The other title's facet is turned off, so its file was left as it was.
+    pub const FACET_DISABLED: &str = "FILM_LINK_FACET_DISABLED";
+    /// One title was moved to another volume, so the two no longer share a file.
+    pub const MOVED_ACROSS_VOLUMES: &str = "FILM_LINK_MOVED_ACROSS_VOLUMES";
+    /// The two names no longer hold the same file.
+    pub const NOT_SHARED: &str = "FILM_LINK_NOT_SHARED";
+    /// Deleting a linked file or title with its files needs a choice of which names go.
+    pub const DELETE_CHOICE_REQUIRED: &str = "FILM_LINK_DELETE_CHOICE_REQUIRED";
+    /// Deleting both names needs the delete permission on the other title too.
+    pub const DELETE_OTHER_PERMISSION_DENIED: &str = "FILM_LINK_DELETE_OTHER_PERMISSION_DENIED";
+    /// The first removal was done, but the other title's file was kept.
+    pub const SECOND_DELETE_FAILED: &str = "FILM_LINK_SECOND_DELETE_FAILED";
+    /// Every reason owned by this policy area.
+    pub const ALL: &[&str] = &[
+        NOT_SAME_FILM,
+        ALREADY_PAIRED,
+        BOTH_SIDES_HAVE_FILES,
+        AMBIGUOUS_FILES,
+        CROSS_VOLUME,
+        NOT_SUPPORTED,
+        UNVERIFIABLE,
+        DESTINATION_OCCUPIED,
+        PLACEMENT_FAILED,
+        RECORD_FAILED,
+        OTHER_SIDE_DECLINED,
+        FACET_DISABLED,
+        MOVED_ACROSS_VOLUMES,
+        NOT_SHARED,
+        DELETE_CHOICE_REQUIRED,
+        DELETE_OTHER_PERMISSION_DENIED,
+        SECOND_DELETE_FAILED,
+    ];
+
+    /// The other title of a pair a refusal or partial result is about.
+    pub const OTHER_TITLE_ID_FACT: &str = "otherTitleId";
+
+    /// Every refusal fact key this area publishes.
+    pub const ALL_FACTS: &[&str] = &[OTHER_TITLE_ID_FACT];
+}
+
 pub mod maintainerr_import {
     /// A Maintainerr export is larger than the import accepts.
     pub const JSON_TOO_LARGE: &str = "MAINTAINERR_IMPORT_JSON_TOO_LARGE";
@@ -6751,6 +6816,7 @@ mod tests {
             ("MEDIA_", media::ALL),
             ("ARR_CUSTOM_FORMAT_", arr_custom_formats::ALL),
             ("MAINTAINERR_IMPORT_", maintainerr_import::ALL),
+            ("FILM_LINK_", film_link::ALL),
             ("DOWNLOAD_ORIGIN_", download_origin::ALL),
         ];
         let mut distinct = std::collections::BTreeSet::new();
