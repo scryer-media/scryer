@@ -179,16 +179,18 @@ impl LifecycleDeclaredActions {
 /// Only work that can disturb what is being watched waits for playback:
 /// deleting or moving it, changing its quality profile, or a search that can
 /// grab an upgrade and replace the file being played. Monitoring waits only
-/// when the subject already has files, since monitoring something on disk
-/// can start an upgrade of it; monitoring something not yet fetched does not
-/// touch what is playing. Unmonitoring, tags, subtitles and notifications
-/// never wait for playback.
+/// when it would newly monitor the episode being played, since that can
+/// start an upgrade of it; monitoring any other episode, or one already
+/// monitored, does not touch what is playing, so the next episodes can
+/// download while the first is watched. Unmonitoring, tags, subtitles and
+/// notifications never wait for playback.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LifecyclePlaybackHoldClass {
     /// A playing session holds it.
     Held,
-    /// A playing session holds it when the subject already has files.
-    HeldWhenSubjectHasFiles,
+    /// A playing session holds it when it would newly monitor the episode
+    /// being played (see `monitor_disturbs_playback`).
+    HeldWhenItMonitorsThePlayingEpisode,
     /// Playback never holds it.
     NotHeld,
 }
@@ -208,7 +210,7 @@ pub const fn playback_hold_class(head: LifecycleActionHead) -> LifecyclePlayback
         | Head::SetQualityProfile
         | Head::Search => Class::Held,
         Head::Monitor | Head::MonitorSeason | Head::MonitorEpisode => {
-            Class::HeldWhenSubjectHasFiles
+            Class::HeldWhenItMonitorsThePlayingEpisode
         }
         Head::Unmonitor
         | Head::UnmonitorSeason
@@ -244,18 +246,21 @@ pub const fn step_head(kind: LifecycleActionStepKind) -> LifecycleActionHead {
 }
 
 /// Whether a session playing the title holds `sequence`: it does when any
-/// of its steps is held. `subject_has_files` is whether the subject already
-/// has files, which decides a monitor.
+/// of its steps is held. `monitor_disturbs_playback` is whether monitoring
+/// the subject would newly monitor the episode being played, which decides
+/// a monitor.
 pub fn playback_holds_sequence(
     sequence: &LifecycleActionSequence,
-    subject_has_files: bool,
+    monitor_disturbs_playback: bool,
 ) -> bool {
     sequence
         .steps
         .iter()
         .any(|step| match playback_hold_class(step_head(step.kind)) {
             LifecyclePlaybackHoldClass::Held => true,
-            LifecyclePlaybackHoldClass::HeldWhenSubjectHasFiles => subject_has_files,
+            LifecyclePlaybackHoldClass::HeldWhenItMonitorsThePlayingEpisode => {
+                monitor_disturbs_playback
+            }
             LifecyclePlaybackHoldClass::NotHeld => false,
         })
 }
@@ -486,7 +491,7 @@ mod tests {
                 | Head::SetQualityProfile
                 | Head::Search => Class::Held,
                 Head::Monitor | Head::MonitorSeason | Head::MonitorEpisode => {
-                    Class::HeldWhenSubjectHasFiles
+                    Class::HeldWhenItMonitorsThePlayingEpisode
                 }
                 _ => Class::NotHeld,
             };

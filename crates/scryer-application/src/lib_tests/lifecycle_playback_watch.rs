@@ -234,6 +234,12 @@ impl WatcherFixture {
     /// A rule with `rego_source`, armed live, with every gate open and the
     /// connection freshly swept.
     async fn live_rule(&self, rego_source: &str) -> String {
+        self.live_rule_acknowledging(rego_source, None).await
+    }
+
+    /// `live_rule` for a rule that deletes, which acknowledges the
+    /// candidate count it is armed over.
+    async fn live_rule_acknowledging(&self, rego_source: &str, ack: Option<i64>) -> String {
         let created = self
             .app
             .create_lifecycle_rule_set(
@@ -258,13 +264,13 @@ impl WatcherFixture {
             None,
         )
         .await;
-        super::lifecycle_rules::open_lifecycle_gates(&self.app, true, false).await;
+        super::lifecycle_rules::open_lifecycle_gates(&self.app, true, ack.is_some()).await;
         super::lifecycle_rules::arm_rule(
             &self.app,
             &self.user,
             &rule_id,
             LifecycleRuleState::Enabled,
-            None,
+            ack,
         )
         .await;
         record_sweep(&self.signals, CONNECTION_ID, Some(Utc::now())).await;
@@ -618,10 +624,16 @@ async fn a_closed_gate_stays_closed_with_live_reach_present() {
     );
 }
 
-/// Playback holds a monitor only where the subject already has files: a
-/// season with an episode file stays held while the show plays.
-#[tokio::test]
-async fn monitoring_a_season_with_files_is_held_while_the_show_plays() {
+/// Season 2's monitoring through one evaluation and one action pass while
+/// `playing` plays, with a file on S2E1. `s2e1_monitored` sets S2E1's own
+/// flag with season 2 left unmonitored. Returns the pass's held count,
+/// whether season 2 is monitored after, and season 2's candidate reason.
+async fn season_two_under_playback(
+    rego_source: &str,
+    destructive: bool,
+    s2e1_monitored: bool,
+    playing: PlayingMedia,
+) -> (usize, bool, Option<String>) {
     let fixture = watcher_app();
     let show = fixture.seed_show().await;
     let file_id = fixture
@@ -646,32 +658,150 @@ async fn monitoring_a_season_with_files_is_held_while_the_show_plays() {
         .link_file_to_episode(&file_id, &show.season_two_episode)
         .await
         .expect("link file");
+    if s2e1_monitored {
+        // Straight to the store: monitoring through the app would monitor
+        // season 2 as well.
+        fixture
+            .app
+            .services
+            .catalog
+            .shows
+            .update_episode(
+                &show.season_two_episode,
+                crate::contracts::EpisodeUpdate {
+                    monitored: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("monitor S2E1");
+    }
     // Reads no watch fact, so only the playback hold stands between the
-    // match and the monitor.
-    fixture.live_rule(SEASON_TWO_ONLY).await;
-    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+    // match and the action.
+    // A delete rule acknowledges the empty candidate list it has before
+    // its first evaluation.
+    let rule_id = fixture
+        .live_rule_acknowledging(rego_source, destructive.then_some(0))
+        .await;
+    fixture.play(vec![playing]);
     fixture
         .app
         .run_lifecycle_rule_evaluation_job()
         .await
         .expect("evaluation pass");
+    if destructive {
+        // Deletes run only once the candidates found are acknowledged.
+        let live = fixture
+            .evaluation
+            .all_candidates()
+            .await
+            .iter()
+            .filter(|candidate| !candidate.state.is_terminal())
+            .count();
+        super::lifecycle_rules::arm_rule(
+            &fixture.app,
+            &fixture.user,
+            &rule_id,
+            LifecycleRuleState::Enabled,
+            Some(i64::try_from(live).expect("candidate count")),
+        )
+        .await;
+    }
     let report = fixture
         .app
         .run_every_rule_action_pass_for_tests()
         .await
         .expect("handler pass");
-    assert_eq!(report.held, 1, "{report:?}");
-    assert!(!fixture.season_monitored(&show.season_two).await);
-    let candidates = fixture.evaluation.all_candidates().await;
-    let candidate = candidates
-        .iter()
+    let reason = fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
         .find(|candidate| candidate.subject_id == show.season_two)
-        .unwrap_or_else(|| panic!("a season 2 candidate: {candidates:?}"));
-    assert_eq!(
-        candidate.state_reason,
-        execution_reason::PLAYBACK_HOLD,
-        "{candidate:?}"
-    );
+        .map(|candidate| candidate.state_reason);
+    (
+        report.held,
+        fixture.season_monitored(&show.season_two).await,
+        reason,
+    )
+}
+
+/// The episode playing is already monitored, so monitoring its season
+/// newly monitors only the episodes after it: it runs at once.
+#[tokio::test]
+async fn monitoring_the_season_of_a_monitored_playing_episode_runs() {
+    let (held, monitored, reason) = season_two_under_playback(
+        SEASON_TWO_ONLY,
+        false,
+        true,
+        episode_session(2, 1, REQUESTER_ACCOUNT),
+    )
+    .await;
+    assert_eq!(held, 0, "{reason:?}");
+    assert!(monitored, "{reason:?}");
+}
+
+/// The episode playing is not monitored and has a file: monitoring its
+/// season would newly monitor it, which can start an upgrade of what plays.
+#[tokio::test]
+async fn monitoring_the_season_of_an_unmonitored_playing_episode_is_held() {
+    let (held, monitored, reason) = season_two_under_playback(
+        SEASON_TWO_ONLY,
+        false,
+        false,
+        episode_session(2, 1, REQUESTER_ACCOUNT),
+    )
+    .await;
+    assert_eq!(held, 1);
+    assert!(!monitored);
+    assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
+}
+
+/// An episode of another season playing does not hold the monitor, though
+/// season 2 has a file.
+#[tokio::test]
+async fn monitoring_a_season_while_another_season_plays_runs() {
+    let (held, monitored, reason) = season_two_under_playback(
+        SEASON_TWO_ONLY,
+        false,
+        false,
+        episode_session(1, 8, REQUESTER_ACCOUNT),
+    )
+    .await;
+    assert_eq!(held, 0, "{reason:?}");
+    assert!(monitored, "{reason:?}");
+}
+
+/// A session on the show that cannot be placed on an episode holds a
+/// monitor of a subject with files, as before.
+#[tokio::test]
+async fn an_unplaced_session_holds_a_monitor_of_a_season_with_files() {
+    let mut unplaced = episode_session(1, 8, REQUESTER_ACCOUNT);
+    if let PlayingMedia::Video { item, .. } = &mut unplaced {
+        item.season_number = None;
+        item.episode_number = None;
+    }
+    let (held, monitored, reason) =
+        season_two_under_playback(SEASON_TWO_ONLY, false, false, unplaced).await;
+    assert_eq!(held, 1);
+    assert!(!monitored);
+    assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
+}
+
+/// Deletes stay held title-wide: deleting season 2's files waits while an
+/// episode of season 1 plays.
+#[tokio::test]
+async fn a_delete_is_held_while_a_different_episode_plays() {
+    let (held, _, reason) = season_two_under_playback(
+        "package rules\nimport rego.v1\n\n\
+         delete_season_files if input.subject.season_number == 2\n",
+        true,
+        false,
+        episode_session(1, 8, REQUESTER_ACCOUNT),
+    )
+    .await;
+    assert_eq!(held, 1, "{reason:?}");
+    assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
 }
 
 /// A title of a facet turned off for the instance is not evaluated, however
