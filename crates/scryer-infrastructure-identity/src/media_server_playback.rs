@@ -24,6 +24,7 @@
 //!
 //! Nothing here writes anything: no store, no cache, no migration.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -60,18 +61,98 @@ const PLAYBACK_RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
 /// no selected server, so there is no session endpoint to ask.
 const PLEX_SERVICE_HOST: &str = "plex.tv";
 
+/// The plex.tv account endpoint that names a token's owner.
+const PLEX_ACCOUNT_URL: &str = "https://plex.tv/users/account.json";
+
+/// The account id Plex sessions give the server's owner: the server's own
+/// local account, never the owner's plex.tv id.
+const PLEX_LOCAL_OWNER_ACCOUNT: &str = "1";
+
 pub struct HttpMediaServerPlaybackProbe {
     connections: Arc<dyn MediaServerConnectionRepository>,
     client: reqwest::Client,
+    plex_account_url: Url,
+    /// Each Plex connection's owner plex.tv id, by connection id and token,
+    /// read once the first time an owner session is seen. Kept in memory
+    /// only: a changed token reads it again.
+    plex_owners: tokio::sync::Mutex<HashMap<(String, String), String>>,
 }
 
 impl HttpMediaServerPlaybackProbe {
     pub fn new(connections: Arc<dyn MediaServerConnectionRepository>) -> Self {
+        Self::with_plex_account_url(
+            connections,
+            Url::parse(PLEX_ACCOUNT_URL).expect("valid Plex account URL"),
+        )
+    }
+
+    fn with_plex_account_url(
+        connections: Arc<dyn MediaServerConnectionRepository>,
+        plex_account_url: Url,
+    ) -> Self {
         Self {
             connections,
             client: generic_reqwest_client(),
+            plex_account_url,
+            plex_owners: tokio::sync::Mutex::new(HashMap::new()),
         }
     }
+
+    /// Reads a Plex owner's sessions back under their plex.tv id, the id
+    /// their linked account uses. The owner is looked up at most once per
+    /// connection and token; when it cannot be, those sessions name no
+    /// account.
+    async fn attribute_plex_owner(
+        &self,
+        connection: &MediaServerConnection,
+        status: &mut PlaybackProbeStatus,
+    ) {
+        let PlaybackProbeStatus::Playing(sessions) = status else {
+            return;
+        };
+        let owner_sessions = sessions
+            .iter_mut()
+            .filter_map(|media| match media {
+                PlayingMedia::Video { account_id, .. }
+                    if account_id.as_deref() == Some(PLEX_LOCAL_OWNER_ACCOUNT) =>
+                {
+                    Some(account_id)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        if owner_sessions.is_empty() {
+            return;
+        }
+        let token = connection.api_key.as_deref().map(str::trim).unwrap_or("");
+        let key = (connection.id.clone(), token.to_string());
+        let owner = {
+            let mut owners = self.plex_owners.lock().await;
+            match owners.get(&key) {
+                Some(owner) => Some(owner.clone()),
+                None => {
+                    let read = plex_owner_id(&self.client, &self.plex_account_url, token).await;
+                    if let Some(owner) = &read {
+                        owners.retain(|(connection_id, _), _| connection_id != &connection.id);
+                        owners.insert(key, owner.clone());
+                    }
+                    read
+                }
+            }
+        };
+        for account_id in owner_sessions {
+            *account_id = owner.clone();
+        }
+    }
+}
+
+/// The plex.tv id of `token`'s owner, or `None` when plex.tv does not say.
+async fn plex_owner_id(client: &reqwest::Client, url: &Url, token: &str) -> Option<String> {
+    let request = client.get(url.clone()).header("X-Plex-Token", token);
+    let body = fetch_json(request).await.ok()?;
+    body.get("user")
+        .and_then(|user| user.get("id"))
+        .and_then(scalar_text)
 }
 
 #[async_trait]
@@ -88,11 +169,15 @@ impl MediaServerPlaybackProbe for HttpMediaServerPlaybackProbe {
 
         let mut activity = Vec::with_capacity(enabled.len());
         for connection in &enabled {
+            let mut status = probe_connection(&self.client, connection).await;
+            if connection.provider == MediaServerProvider::Plex {
+                self.attribute_plex_owner(connection, &mut status).await;
+            }
             activity.push(ConnectionPlaybackActivity {
                 connection_id: connection.id.clone(),
                 provider: connection.provider.clone(),
                 path_mappings: connection.path_mappings.clone(),
-                status: probe_connection(&self.client, connection).await,
+                status,
             });
         }
 
@@ -189,11 +274,21 @@ fn plex_sessions_status(body: &Value) -> PlaybackProbeStatus {
 }
 
 /// One Plex session's item: a movie or episode by `ratingKey`,
-/// `grandparentRatingKey`, `Guid` and `Media.Part.file`; a music track as
-/// audio; anything else by its rating key and files.
+/// `grandparentRatingKey`, `Guid` and `Media.Part.file`, played by the
+/// session's `User.id`; a music track as audio; anything else by its rating
+/// key and files.
+///
+/// `User.id` is the server's account id, as history gives it: the plex.tv id
+/// of a shared or home user, and the local account `1` for the server's
+/// owner. [`HttpMediaServerPlaybackProbe`] reads the owner's back as their
+/// plex.tv id.
 fn plex_playing_media(entry: &Value) -> PlayingMedia {
     if let Some(item) = normalize_plex_item(entry) {
-        return PlayingMedia::Video(blank_play_state(item));
+        let account_id = entry
+            .get("User")
+            .and_then(|user| user.get("id"))
+            .and_then(scalar_text);
+        return PlayingMedia::video_by(blank_play_state(item), account_id);
     }
     if entry.get("type").and_then(Value::as_str) == Some("track") {
         return PlayingMedia::Audio;
@@ -254,9 +349,14 @@ fn sessions_status(body: &Value) -> PlaybackProbeStatus {
     };
     let playing = sessions
         .iter()
-        .filter_map(|session| session.get("NowPlayingItem"))
-        .filter(|item| !item.is_null())
-        .map(jellyfin_playing_media)
+        .filter_map(|session| {
+            let item = session
+                .get("NowPlayingItem")
+                .filter(|item| !item.is_null())?;
+            // The session, not its item, names the user playing it.
+            let account_id = session.get("UserId").and_then(scalar_text);
+            Some(jellyfin_playing_media(item, account_id))
+        })
         .collect::<Vec<_>>();
     if playing.is_empty() {
         PlaybackProbeStatus::Idle
@@ -268,9 +368,9 @@ fn sessions_status(body: &Value) -> PlaybackProbeStatus {
 /// One `NowPlayingItem`: a movie or episode by `Id`, `SeriesId`,
 /// `ProviderIds`, the episode numbers and `Path`; an audio item as audio;
 /// anything else by its id and path.
-fn jellyfin_playing_media(item: &Value) -> PlayingMedia {
+fn jellyfin_playing_media(item: &Value, account_id: Option<String>) -> PlayingMedia {
     if let Some(normalized) = normalize_jellyfin_item(item) {
-        return PlayingMedia::Video(blank_play_state(normalized));
+        return PlayingMedia::video_by(blank_play_state(normalized), account_id);
     }
     let audio = ["MediaType", "Type"].into_iter().any(|key| {
         item.get(key)
@@ -985,7 +1085,7 @@ mod tests {
         // The shape Jellyfin 10.x gives a `NowPlayingItem` for an episode.
         let status = sessions_status(&json!([
             {"Id": "idle-client"},
-            {"Id": "watching", "NowPlayingItem": {
+            {"Id": "watching", "UserId": "jf-user-1", "NowPlayingItem": {
                 "Id": "ep-1",
                 "Type": "Episode",
                 "MediaType": "Video",
@@ -1000,9 +1100,10 @@ mod tests {
         let PlaybackProbeStatus::Playing(sessions) = status else {
             panic!("expected one playing session, got {status:?}");
         };
-        let [PlayingMedia::Video(item)] = sessions.as_slice() else {
+        let [PlayingMedia::Video { item, account_id }] = sessions.as_slice() else {
             panic!("expected a video session, got {sessions:?}");
         };
+        assert_eq!(account_id.as_deref(), Some("jf-user-1"));
         assert_eq!(item.provider_item_id, "ep-1");
         assert_eq!(item.kind, scryer_domain::MediaServerSignalKind::Episode);
         assert_eq!(item.series_provider_item_id.as_deref(), Some("series-1"));
@@ -1022,9 +1123,11 @@ mod tests {
         let PlaybackProbeStatus::Playing(sessions) = status else {
             panic!("expected playing");
         };
-        let [PlayingMedia::Video(item)] = sessions.as_slice() else {
+        let [PlayingMedia::Video { item, account_id }] = sessions.as_slice() else {
             panic!("expected a video session, got {sessions:?}");
         };
+        // A session that names no user carries no account.
+        assert_eq!(account_id, &None);
         assert_eq!(
             item.external_ids.get("tmdb").map(String::as_str),
             Some("13595")
@@ -1071,6 +1174,7 @@ mod tests {
                     "parentIndex": 3,
                     "index": 4,
                     "title": "Episode Four",
+                    "User": {"id": "5551234", "title": "shared-user"},
                     "Guid": [{"id": "tvdb://777"}],
                     "Media": [{"Part": [{"file": "/data/tv/Show/S03E04.mkv"}]}]
                 },
@@ -1080,9 +1184,14 @@ mod tests {
         let PlaybackProbeStatus::Playing(sessions) = status else {
             panic!("expected playing");
         };
-        let [PlayingMedia::Video(item), PlayingMedia::Audio] = sessions.as_slice() else {
+        let [
+            PlayingMedia::Video { item, account_id },
+            PlayingMedia::Audio,
+        ] = sessions.as_slice()
+        else {
             panic!("expected an episode and a track, got {sessions:?}");
         };
+        assert_eq!(account_id.as_deref(), Some("5551234"));
         assert_eq!(item.provider_item_id, "101");
         assert_eq!(item.series_provider_item_id.as_deref(), Some("100"));
         assert_eq!(
@@ -1105,7 +1214,7 @@ mod tests {
             panic!("expected playing");
         };
         assert_eq!(sessions.len(), 2);
-        assert!(matches!(sessions[0], PlayingMedia::Video(_)));
+        assert!(matches!(sessions[0], PlayingMedia::Video { .. }));
         assert!(matches!(
             sessions[1],
             PlayingMedia::Other {
@@ -1202,6 +1311,95 @@ mod tests {
         // Identity is preserved so the fold can name the connection it held on.
         assert_eq!(snapshot.connections[2].connection_id, "emby");
         assert_eq!(snapshot.connections[2].provider, MediaServerProvider::Emby);
+    }
+
+    #[tokio::test]
+    async fn a_plex_owner_session_is_read_under_the_owner_plex_tv_id_once() {
+        let server = MockServer::start().await;
+        let owner_entry = json!({"type": "movie", "ratingKey": "5", "title": "A",
+            "User": {"id": "1", "title": "owner"}});
+        let shared_entry = json!({"type": "movie", "ratingKey": "6", "title": "B",
+            "User": {"id": "777", "title": "friend"}});
+        Mock::given(method("GET"))
+            .and(path("/status/sessions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"size": 2, "Metadata": [owner_entry, shared_entry]}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/users/account.json"))
+            .and(header("x-plex-token", "plex-token"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"user": {"id": 424242, "uuid": "abc"}})),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        let probe = HttpMediaServerPlaybackProbe::with_plex_account_url(
+            Arc::new(StubConnections::new(vec![connection(
+                "plex",
+                MediaServerProvider::Plex,
+                &server.uri(),
+                Some("plex-token"),
+            )])),
+            Url::parse(&format!("{}/users/account.json", server.uri())).expect("url"),
+        );
+
+        for _ in 0..2 {
+            let snapshot = probe.active_playback().await.expect("probe");
+            let PlaybackProbeStatus::Playing(sessions) = &snapshot.connections[0].status else {
+                panic!("expected playing");
+            };
+            let accounts = sessions
+                .iter()
+                .map(|media| match media {
+                    PlayingMedia::Video { account_id, .. } => account_id.clone(),
+                    other => panic!("expected video, got {other:?}"),
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                accounts,
+                vec![Some("424242".to_string()), Some("777".to_string())]
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_plex_owner_session_names_no_account_when_plex_tv_does_not_answer() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/status/sessions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"size": 1, "Metadata": [
+                    {"type": "movie", "ratingKey": "5", "title": "A", "User": {"id": "1"}}
+                ]}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/users/account.json"))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&server)
+            .await;
+        let probe = HttpMediaServerPlaybackProbe::with_plex_account_url(
+            Arc::new(StubConnections::new(vec![connection(
+                "plex",
+                MediaServerProvider::Plex,
+                &server.uri(),
+                Some("plex-token"),
+            )])),
+            Url::parse(&format!("{}/users/account.json", server.uri())).expect("url"),
+        );
+
+        let snapshot = probe.active_playback().await.expect("probe");
+        // The session still holds; it just cannot be read as anyone's reach.
+        assert!(matches!(
+            &snapshot.connections[0].status,
+            PlaybackProbeStatus::Playing(sessions)
+                if matches!(sessions.as_slice(), [PlayingMedia::Video { account_id: None, .. }])
+        ));
     }
 
     #[tokio::test]

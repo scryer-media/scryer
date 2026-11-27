@@ -14,6 +14,7 @@
 //! they get held instead.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{
@@ -463,6 +464,15 @@ pub struct LifecycleWatchContext {
     /// Whether an enabled Plex connection is part of the picture: its
     /// accounts' favourites cannot be read.
     pub plex_connected: bool,
+    /// The Scryer users behind each account a read link reaches, on every
+    /// enabled connection, keyed by connection and the server's account id.
+    /// Live sessions are attributed through it.
+    pub linked_accounts: HashMap<(String, String), BTreeSet<String>>,
+    /// How far each linked user is seen playing each series right now, by
+    /// title and user. Set only once the watch gate has passed. It counts
+    /// toward how far a user has got and when they last watched, never
+    /// toward how many episodes they watched.
+    pub live_reach: Arc<super::live_reach::LiveReachByTitle>,
 }
 
 impl LifecycleWatchContext {
@@ -1771,6 +1781,7 @@ pub(crate) fn build_subject_input_with_episode_watch(
         if !matches!(title.facet, MediaFacet::Movie) {
             watch_progress_observations(
                 evaluation_time,
+                &title.id,
                 &subject.episodes,
                 people,
                 watch,
@@ -2104,6 +2115,9 @@ struct UserProgress<'a> {
     last: Option<(DateTime<Utc>, EpisodePlace)>,
     /// A played row with no time: the most recent play is then not known.
     untimed: bool,
+    /// The furthest episode the user is seen playing now. It counts toward
+    /// how far they have got, never toward what they watched.
+    live: Option<EpisodePlace>,
 }
 
 impl UserProgress<'_> {
@@ -2115,11 +2129,18 @@ impl UserProgress<'_> {
     }
 
     fn furthest_in(&self, season: i64, places: &HashMap<&str, EpisodePlace>) -> Option<i64> {
-        self.watched
-            .get(&season)?
-            .iter()
+        let played = self
+            .watched
+            .get(&season)
+            .into_iter()
+            .flatten()
             .filter_map(|id| places.get(id).map(|place| place.1))
-            .max()
+            .max();
+        let live = self
+            .live
+            .filter(|place| place.0 == season)
+            .map(|place| place.1);
+        played.max(live)
     }
 
     fn last_place(&self) -> Option<(DateTime<Utc>, EpisodePlace)> {
@@ -2165,8 +2186,15 @@ fn observed_requesters<'a>(
 /// its own season and nothing else. `by_episode`
 /// is the title's plays, grouped once for all of its subjects, so the work
 /// here is linear in the subject's own episodes and their plays.
+///
+/// An episode a linked user is playing now (the context's live reach for
+/// `title_id`) counts toward how far they have got and when they last
+/// watched, at the time it was seen playing, whatever its air date. It never
+/// counts as a watched episode, so no watched count, aired count or share
+/// moves with it, and it is read only once the watch gate has passed.
 fn watch_progress_observations(
     evaluation_time: DateTime<Utc>,
+    title_id: &str,
     episodes: &[scryer_domain::Episode],
     people: LifecycleTitlePeople<'_>,
     watch: LifecycleTitleWatch<'_>,
@@ -2231,6 +2259,20 @@ fn watch_progress_observations(
                 Some(at) => user.last = user.last.max(Some((at, place))),
                 None => user.untimed = true,
             }
+        }
+    }
+    if let Some(live) = watch.context.live_reach.get(title_id) {
+        // Only an episode of this subject counts, placed as the catalog
+        // places it.
+        let subject_places: HashSet<EpisodePlace> = places.values().copied().collect();
+        for (user_id, point) in live {
+            if !subject_places.contains(&point.place) {
+                continue;
+            }
+            let user = users.entry(user_id.as_str()).or_default();
+            user.furthest = user.furthest.max(Some(point.place));
+            user.live = user.live.max(Some(point.place));
+            user.last = user.last.max(Some((point.seen_at, point.place)));
         }
     }
 

@@ -6894,6 +6894,14 @@ pub async fn start_background_acquisition_poller(
             run_discovery_sync_worker(app, token).await;
         });
     }
+    {
+        let app = app.clone();
+        let token = token.child_token();
+        tokio::spawn(async move {
+            crate::lifecycle_rules::playback_watch::run_lifecycle_playback_watcher(app, token)
+                .await;
+        });
+    }
 
     // A process that died mid-grab left intents no client confirmed. They
     // predate this process, so they are released now rather than a poll

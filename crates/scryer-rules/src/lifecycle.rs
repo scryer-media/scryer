@@ -472,7 +472,9 @@ pub struct LifecycleFactsDoc {
     /// plays. On the title they cover the whole show; on a season or an
     /// episode, that subject's own episodes. Specials are left out, as is an
     /// episode with no season or episode number. A played episode counts
-    /// toward how far someone has got whatever its air date says; air dates
+    /// toward how far someone has got whatever its air date says, and so
+    /// does an episode a linked user is playing now, which also counts as
+    /// their most recent play but never as watched; air dates
     /// only decide the aired counts, which are null for a season with an
     /// episode whose airing cannot be told. Unknown while the watch picture
     /// is incomplete or a played row has no user. Absent (`not_a_series`)
@@ -484,8 +486,8 @@ pub struct LifecycleFactsDoc {
     /// unknown when a requester cannot be observed, like
     /// `watched_by_any_requester`.
     pub season_progress: Observation<Vec<LifecycleSeasonProgressDoc>>,
-    /// The highest season and episode any requester has played. A rewatch
-    /// of an earlier episode never lowers it.
+    /// The highest season and episode any requester has played or is
+    /// playing now. A rewatch of an earlier episode never lowers it.
     pub requester_furthest_season_number: Observation<i64>,
     pub requester_furthest_episode_number: Observation<i64>,
     /// The share of that season's aired episodes the requester at that
@@ -493,11 +495,13 @@ pub struct LifecycleFactsDoc {
     /// (`episode_air_date_unresolved`) when that season's aired count is
     /// null.
     pub requester_furthest_season_progress_percent: Observation<f64>,
-    /// The episode of a requester's most recent play. Unknown when one of
-    /// their plays carries no time, as `last_watched_at` is.
+    /// The episode of a requester's most recent play, an episode playing
+    /// now included. Unknown when one of their plays carries no time, as
+    /// `last_watched_at` is.
     pub requester_last_watched_season_number: Observation<i64>,
     pub requester_last_watched_episode_number: Observation<i64>,
-    /// One entry per linked user who played an episode in scope, by user id.
+    /// One entry per linked user who played, or is playing, an episode in
+    /// scope, by user id.
     pub watch_progress_by_user: Observation<Vec<LifecycleWatchProgressDoc>>,
 }
 
@@ -511,8 +515,9 @@ pub struct LifecycleSeasonProgressDoc {
     /// The most aired episodes of the season one requester has played; null
     /// for a title no request created, or when the aired count is null.
     pub requester_watched_episode_count: Option<i64>,
-    /// The highest episode of the season one requester has played, aired or
-    /// not; null when none has, or no request created the title.
+    /// The highest episode of the season one requester has played or is
+    /// playing now, aired or not; null when none has, or no request created
+    /// the title.
     pub requester_furthest_episode_number: Option<i64>,
     /// Aired episodes of the season any linked user has played; null when
     /// the aired count is null.
@@ -526,9 +531,11 @@ pub struct LifecycleWatchProgressDoc {
     pub username: String,
     pub is_requester: bool,
     pub watched_episode_count: i64,
+    /// The furthest episode the user has played or is playing now.
     pub furthest_season_number: i64,
     pub furthest_episode_number: i64,
-    /// The episode of the user's most recent play, and its time (RFC3339).
+    /// The episode of the user's most recent play, and its time (RFC3339);
+    /// an episode playing now counts, at the time it was last seen playing.
     /// All three are null when one of the user's plays carries no time.
     pub last_watched_season_number: Option<i64>,
     pub last_watched_episode_number: Option<i64>,

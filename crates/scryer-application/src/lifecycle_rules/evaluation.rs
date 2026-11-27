@@ -897,6 +897,15 @@ impl AppUseCase {
 
 // ── The evaluator ───────────────────────────────────────────────────────────
 
+/// Which titles one evaluation of a rule walks.
+#[derive(Clone, Copy)]
+pub(crate) enum LifecycleEvaluationScope<'a> {
+    /// Every title in the rule's libraries; subjects not seen leave scope.
+    Library,
+    /// Only these titles; nothing else is touched.
+    Titles(&'a [Title]),
+}
+
 impl AppUseCase {
     /// Job body for [`JobKey::LifecycleRuleEvaluation`].
     ///
@@ -1026,6 +1035,7 @@ impl AppUseCase {
                     evaluation_time,
                     &libraries,
                     &mut batch_cache,
+                    LifecycleEvaluationScope::Library,
                 )
                 .await
             {
@@ -1053,6 +1063,48 @@ impl AppUseCase {
         Ok(report)
     }
 
+    /// Evaluate one rule for only `titles`, the titles some live reach moved
+    /// on. The caller holds the rule's claim. Every gate of a full pass
+    /// applies; titles outside the rule's libraries are left out, and no
+    /// other title's candidate is touched, so nothing is canceled as out of
+    /// scope.
+    pub(crate) async fn evaluate_lifecycle_rule_for_titles(
+        &self,
+        rule_set_id: &str,
+        titles: &[Title],
+    ) -> AppResult<LifecycleEvaluationReport> {
+        let mut report = LifecycleEvaluationReport::default();
+        if titles.is_empty() || !self.load_lifecycle_gates().await?.evaluation_enabled {
+            return Ok(report);
+        }
+        report.gate_enabled = true;
+        let rule_set = self.require_lifecycle_rule_set(rule_set_id).await?;
+        report.rules_considered = 1;
+        if !rule_set.evaluates() {
+            return Ok(report);
+        }
+        let libraries = self.lifecycle_library_refs().await?;
+        let mut batch_cache = LifecycleEvaluationBatchCache::default();
+        let counts = self
+            .evaluate_one_lifecycle_rule(
+                &rule_set,
+                Utc::now(),
+                &libraries,
+                &mut batch_cache,
+                LifecycleEvaluationScope::Titles(titles),
+            )
+            .await?;
+        report.rules_evaluated = 1;
+        report.titles_evaluated = counts.evaluated;
+        report.candidates_created = counts.created;
+        report.candidates_matched = counts.matched;
+        report.candidates_canceled = counts.canceled;
+        report.candidates_superseded = counts.superseded;
+        report.candidates_excluded = counts.excluded;
+        report.candidates_held = counts.held;
+        Ok(report)
+    }
+
     /// Evaluate one rule set, recording a run row around the work.
     ///
     /// The run row is inserted before evaluation begins so an interrupted pass
@@ -1063,6 +1115,7 @@ impl AppUseCase {
         evaluation_time: DateTime<Utc>,
         libraries: &HashMap<String, LifecycleLibraryRef>,
         batch_cache: &mut LifecycleEvaluationBatchCache,
+        scope: LifecycleEvaluationScope<'_>,
     ) -> AppResult<RuleCounts> {
         let detail = self
             .load_lifecycle_rule_detail(rule_set.clone())
@@ -1107,7 +1160,7 @@ impl AppUseCase {
             .await?;
 
         let outcome = self
-            .reconcile_lifecycle_rule(&detail, evaluation_time, libraries, batch_cache)
+            .reconcile_lifecycle_rule(&detail, evaluation_time, libraries, batch_cache, scope)
             .await;
 
         let finished_at = Utc::now();
@@ -1158,6 +1211,7 @@ impl AppUseCase {
         evaluation_time: DateTime<Utc>,
         libraries: &HashMap<String, LifecycleLibraryRef>,
         batch_cache: &mut LifecycleEvaluationBatchCache,
+        scope: LifecycleEvaluationScope<'_>,
     ) -> AppResult<RuleCounts> {
         let rule_set = &detail.rule_set;
         let engine = LifecycleRulesEngine::build(&[LifecyclePolicy {
@@ -1223,18 +1277,39 @@ impl AppUseCase {
         // Read once per rule pass for every candidate's started delete.
         let mut started_reads = super::action_execution::StartedDeleteReads::default();
         let mut after_id = None;
+        // A targeted run walks only its titles in the rule's libraries.
+        let mut targeted = match scope {
+            LifecycleEvaluationScope::Library => None,
+            LifecycleEvaluationScope::Titles(titles) => Some(
+                titles
+                    .iter()
+                    .filter(|title| {
+                        rule_set.library_ids.is_empty()
+                            || rule_set.library_ids.contains(&title.library_id)
+                    })
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            ),
+        };
         loop {
-            // The rule's libraries filter in the page read (none means all).
-            let selected = self
-                .services
-                .catalog
-                .titles
-                .list_page_after_id_in_libraries(
-                    after_id.clone(),
-                    &rule_set.library_ids,
-                    LIFECYCLE_EVALUATION_TITLE_CHUNK,
-                )
-                .await?;
+            let selected = match targeted.as_mut() {
+                Some(titles) => {
+                    let take = titles.len().min(LIFECYCLE_EVALUATION_TITLE_CHUNK);
+                    titles.drain(..take).collect::<Vec<_>>()
+                }
+                // The rule's libraries filter in the page read (none means all).
+                None => {
+                    self.services
+                        .catalog
+                        .titles
+                        .list_page_after_id_in_libraries(
+                            after_id.clone(),
+                            &rule_set.library_ids,
+                            LIFECYCLE_EVALUATION_TITLE_CHUNK,
+                        )
+                        .await?
+                }
+            };
             if selected.is_empty() {
                 break;
             }
@@ -1580,13 +1655,16 @@ impl AppUseCase {
             }
         }
 
-        self.cancel_out_of_scope_lifecycle_candidates(
-            &rule_set.id,
-            &in_scope,
-            evaluation_time,
-            &mut counts,
-        )
-        .await?;
+        // Only a walk of the whole scope knows which subjects left it.
+        if matches!(scope, LifecycleEvaluationScope::Library) {
+            self.cancel_out_of_scope_lifecycle_candidates(
+                &rule_set.id,
+                &in_scope,
+                evaluation_time,
+                &mut counts,
+            )
+            .await?;
+        }
 
         Ok(counts)
     }
@@ -2485,6 +2563,8 @@ impl AppUseCase {
                     unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
                 ),
                 plex_connected,
+                linked_accounts: HashMap::new(),
+                live_reach: Default::default(),
             });
         }
 
@@ -2516,6 +2596,8 @@ impl AppUseCase {
                     unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
                 ),
                 plex_connected,
+                linked_accounts: HashMap::new(),
+                live_reach: Default::default(),
             });
         }
         // The stored `enabled` is the connection's state *as of that sweep*, so
@@ -2553,6 +2635,8 @@ impl AppUseCase {
                     unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
                 ),
                 plex_connected,
+                linked_accounts: HashMap::new(),
+                live_reach: Default::default(),
             });
         }
         let now = Utc::now();
@@ -2575,6 +2659,8 @@ impl AppUseCase {
                     unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
                 ),
                 plex_connected,
+                linked_accounts: HashMap::new(),
+                live_reach: Default::default(),
             });
         }
 
@@ -2610,6 +2696,7 @@ impl AppUseCase {
         let mut unswept_user_ids = HashSet::new();
         let mut favorite_user_ids = HashSet::new();
         let mut favorite_accounts: HashMap<(String, String), BTreeSet<String>> = HashMap::new();
+        let mut linked_accounts: HashMap<(String, String), BTreeSet<String>> = HashMap::new();
         for connection in &connections {
             let Some(provider) = connection.provider.external_account_provider() else {
                 continue;
@@ -2634,6 +2721,12 @@ impl AppUseCase {
                                 account.user_id.clone(),
                             ))
                         });
+                if let Some(external_user_id) = read_account {
+                    linked_accounts
+                        .entry((connection.id.clone(), external_user_id.to_string()))
+                        .or_default()
+                        .insert(account.user_id.clone());
+                }
                 match read_account {
                     None => {
                         unswept_user_ids.insert(account.user_id.clone());
@@ -2696,6 +2789,8 @@ impl AppUseCase {
                 favorite_unread_user_ids,
                 audience_favorites,
                 plex_connected,
+                linked_accounts,
+                live_reach: Default::default(),
             });
         }
 
@@ -2703,7 +2798,6 @@ impl AppUseCase {
             freshness: WatchSignalFreshness::Fresh,
             linked_user_ids,
             unswept_user_ids,
-            enabled_connection_ids,
             audience,
             favorite_connection_ids,
             favorite_user_ids,
@@ -2711,6 +2805,14 @@ impl AppUseCase {
             favorite_unread_user_ids,
             audience_favorites,
             plex_connected,
+            live_reach: Arc::new(
+                self.runtime
+                    .integrations
+                    .lifecycle_live_reach
+                    .snapshot(&enabled_connection_ids, now),
+            ),
+            linked_accounts,
+            enabled_connection_ids,
         })
     }
 

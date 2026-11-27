@@ -2451,6 +2451,11 @@ pub struct AppRuntimeIntegrationState {
     pub(crate) navigation_badge_facts: NavigationBadgeFactsCache,
     /// The lifecycle executor's playback picture, kept for one pass.
     pub(crate) lifecycle_playback: crate::lifecycle_rules::LifecyclePlaybackCache,
+    /// How far linked users are seen playing each series now. In memory only.
+    pub(crate) lifecycle_live_reach: crate::lifecycle_rules::live_reach::LifecycleLiveReach,
+    /// The enabled rules that read watch progress, for the playback watcher.
+    pub(crate) lifecycle_progress_rules:
+        crate::lifecycle_rules::playback_watch::LifecycleProgressRuleCache,
 }
 
 /// The unfiltered facts behind the navigation badges.
@@ -2736,6 +2741,8 @@ impl AppRuntimeState {
                 managed_caps_unanswered: Arc::default(),
                 navigation_badge_facts: NavigationBadgeFactsCache::default(),
                 lifecycle_playback: Default::default(),
+                lifecycle_live_reach: Default::default(),
+                lifecycle_progress_rules: Default::default(),
             },
         }
     }

@@ -431,6 +431,10 @@ impl AppUseCase {
         }
         // A new rule starts disabled, so the scheduler has nothing to add
         // until it is enabled.
+        self.runtime
+            .integrations
+            .lifecycle_progress_rules
+            .invalidate();
 
         Ok(Some(LifecycleRuleSetDetail {
             action_refusal: action_refusal_for(&rule_set, &prepared.declared),
@@ -586,6 +590,11 @@ impl AppUseCase {
             rule_set.disarm_after_edit();
         }
         rule_set.updated_at = now;
+        // The new source may read watch progress, or stop reading it.
+        self.runtime
+            .integrations
+            .lifecycle_progress_rules
+            .invalidate();
         Ok(LifecycleRuleSetDetail {
             action_refusal: action_refusal_for(&rule_set, &prepared.declared),
             rule_set,
@@ -732,6 +741,12 @@ impl AppUseCase {
     /// name or state changed. A failed reload is retried by the scheduler,
     /// so it never fails the edit that caused it.
     pub(crate) async fn reload_lifecycle_rule_schedule(&self) {
+        // The playback watcher's answer to which enabled rules read watch
+        // progress follows the same changes.
+        self.runtime
+            .integrations
+            .lifecycle_progress_rules
+            .invalidate();
         if let Err(error) = self.reload_custom_job_schedule().await {
             tracing::warn!(error = %error, "lifecycle rule schedule reload failed; the scheduler retries it");
         }

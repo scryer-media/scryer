@@ -1,0 +1,605 @@
+//! The playback watcher: a rule that reads watch progress acts on the episode
+//! a linked user is playing now, before any sweep has read a play.
+//!
+//! Every test drives explicit watcher ticks against a probe whose sessions it
+//! chooses, and asserts what the rule did to the show.
+
+use super::*;
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use crate::lib_tests::lifecycle_evaluation::InMemoryLifecycleEvaluationRepo;
+use crate::lib_tests::lifecycle_rules::InMemoryLifecycleRuleRepo;
+use crate::lib_tests::lifecycle_watch_facts::{link, record_sweep, request_for};
+use crate::lib_tests::media_server_signals::{
+    CONNECTION_ID, InMemorySignalRepo, StubExternalAccounts, StubSignalConnections,
+    jellyfin_connection,
+};
+use crate::lifecycle_rules::live_reach::LiveReachSighting;
+use crate::lifecycle_rules::{LifecycleRuleDraft, execution_reason};
+use crate::ports::{
+    ConnectionPlaybackActivity, MediaServerPlaybackProbe, PlaybackActivitySnapshot,
+    PlaybackProbeStatus, PlayingMedia, ProviderPlayedItem,
+};
+use scryer_domain::{LifecycleRuleState, MediaServerProvider, MediaServerSignalKind};
+
+/// The shipped rolling-seasons template, as the web editor saves it.
+const ROLLING_SEASONS: &str = "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tprevious_season_nearly_done\n\tnot requester_finished_this_season\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n\nrequester_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.requester_watched_episode_count >= cur.aired_episode_count\n}\n";
+
+/// Tags the show once the friend has reached S1E8, read from the per-user
+/// progress rows.
+const FRIEND_REACHED_SOURCE: &str = "\n\
+     add_tags := [\"friend-reached-s1e8\"] if {\n\
+     \tsome row in input.facts.watch_progress_by_user\n\
+     \trow.user_id == \"user-friend\"\n\
+     \trow.furthest_season_number == 1\n\
+     \trow.furthest_episode_number == 8\n\
+     \trow.watched_episode_count == 0\n\
+     }\n";
+
+/// Monitors season 2 whatever anyone watched.
+const SEASON_TWO_ONLY: &str = "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tinput.subject.season_number == 2\n}\n";
+
+/// Reads no progress fact: the watcher has nothing to do for it.
+const MONITORED_ONLY: &str = "package rules\nimport rego.v1\n\nunmonitor if {\n\tinput.facts.monitored\n\t\"never\" in input.facts.tags\n}\n";
+
+const REQUESTER: &str = "user-requester";
+const REQUESTER_ACCOUNT: &str = "jf-requester";
+const FRIEND: &str = "user-friend";
+const FRIEND_ACCOUNT: &str = "jf-friend";
+const STRANGER_ACCOUNT: &str = "jf-stranger";
+const TVDB: &str = "7350001";
+
+/// A probe reporting the sessions the test sets on the one connection, and
+/// counting how often it was asked.
+struct SessionProbe {
+    sessions: Arc<std::sync::Mutex<Vec<PlayingMedia>>>,
+    probes: Arc<AtomicUsize>,
+}
+
+#[async_trait]
+impl MediaServerPlaybackProbe for SessionProbe {
+    async fn active_playback(&self) -> AppResult<PlaybackActivitySnapshot> {
+        self.probes.fetch_add(1, Ordering::SeqCst);
+        let sessions = self.sessions.lock().expect("sessions").clone();
+        Ok(PlaybackActivitySnapshot {
+            connections: vec![ConnectionPlaybackActivity {
+                connection_id: CONNECTION_ID.to_string(),
+                provider: MediaServerProvider::Jellyfin,
+                path_mappings: Vec::new(),
+                status: if sessions.is_empty() {
+                    PlaybackProbeStatus::Idle
+                } else {
+                    PlaybackProbeStatus::Playing(sessions)
+                },
+            }],
+            observed_at: Utc::now(),
+        })
+    }
+}
+
+struct WatcherFixture {
+    app: AppUseCase,
+    user: User,
+    signals: Arc<InMemorySignalRepo>,
+    evaluation: Arc<InMemoryLifecycleEvaluationRepo>,
+    media_requests: Arc<MockMediaRequestRepo>,
+    sessions: Arc<std::sync::Mutex<Vec<PlayingMedia>>>,
+    probes: Arc<AtomicUsize>,
+}
+
+/// A show with a ten-episode first season and an unmonitored second season,
+/// all aired.
+struct Show {
+    title: Title,
+    season_two: String,
+    season_two_episode: String,
+}
+
+fn watcher_app() -> WatcherFixture {
+    let (app, user) = bootstrap();
+    let links = vec![
+        link(REQUESTER, CONNECTION_ID, REQUESTER_ACCOUNT),
+        link(FRIEND, CONNECTION_ID, FRIEND_ACCOUNT),
+    ];
+    let signals = Arc::new(InMemorySignalRepo::swept(&links));
+    let evaluation = Arc::new(InMemoryLifecycleEvaluationRepo::default());
+    let media_requests = Arc::new(MockMediaRequestRepo::default());
+    let sessions = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let probes = Arc::new(AtomicUsize::new(0));
+    let job_runs = Arc::new(RecordingJobRunRepo::with_lifecycle_action_job_receipts(
+        evaluation.action_job_receipts.clone(),
+    ));
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_lifecycle_rule_set_store(Arc::new(InMemoryLifecycleRuleRepo::default()))
+            .with_lifecycle_evaluation_store(evaluation.clone())
+            .with_media_files(Arc::new(MockMediaFileRepo::default()))
+            .with_media_requests(media_requests.clone())
+            .with_job_runs(job_runs.clone())
+            .with_media_server_connection_store(Arc::new(StubSignalConnections {
+                connections: vec![jellyfin_connection(true)],
+                fail_list: false,
+                ..Default::default()
+            }))
+            .with_external_account_store(Arc::new(StubExternalAccounts { accounts: links }))
+            .with_media_server_signal_store(signals.clone())
+            .with_media_server_playback_probe(Arc::new(SessionProbe {
+                sessions: sessions.clone(),
+                probes: probes.clone(),
+            }))
+    });
+    WatcherFixture {
+        app,
+        user,
+        signals,
+        evaluation,
+        media_requests,
+        sessions,
+        probes,
+    }
+}
+
+/// An episode session of the show, played by `account`.
+fn episode_session(season: i64, episode: i64, account: &str) -> PlayingMedia {
+    PlayingMedia::video_by(
+        ProviderPlayedItem {
+            provider_item_id: format!("jf-episode-{season}-{episode}"),
+            kind: MediaServerSignalKind::Episode,
+            series_external_ids: BTreeMap::from([("tvdb".to_string(), TVDB.to_string())]),
+            series_provider_item_id: Some("jf-series".to_string()),
+            season_number: Some(season),
+            episode_number: Some(episode),
+            ..ProviderPlayedItem::default()
+        },
+        Some(account.to_string()),
+    )
+}
+
+impl WatcherFixture {
+    async fn seed_show(&self) -> Show {
+        let title = self
+            .app
+            .add_title(
+                &self.user,
+                NewTitle {
+                    name: "Synthetic Rolling Show".to_string(),
+                    facet: MediaFacet::Series,
+                    monitored: true,
+                    external_ids: vec![ExternalId::new("tvdb".to_string(), TVDB.to_string())],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title");
+        let mut season_two = None;
+        let mut season_two_episode = None;
+        for season_number in 1..=2 {
+            let season = self
+                .app
+                .create_collection(
+                    &self.user,
+                    title.id.clone(),
+                    "season".into(),
+                    season_number.to_string(),
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .await
+                .expect("season");
+            for number in 1..=10 {
+                let episode = self
+                    .app
+                    .create_episode(
+                        &self.user,
+                        title.id.clone(),
+                        Some(season.id.clone()),
+                        "standard".into(),
+                        Some(number.to_string()),
+                        Some(season_number.to_string()),
+                        None,
+                        Some(format!("Episode {season_number}-{number}")),
+                        Some("2020-01-01".into()),
+                        None,
+                        false,
+                        false,
+                    )
+                    .await
+                    .expect("episode");
+                if season_number == 2 && number == 1 {
+                    season_two_episode = Some(episode.id);
+                }
+            }
+            if season_number == 2 {
+                self.app
+                    .set_collection_monitored(&self.user, &season.id, false)
+                    .await
+                    .expect("unmonitor season 2");
+                season_two = Some(season.id);
+            }
+        }
+        let mut request = request_for(&title.id, REQUESTER);
+        request.facet = MediaFacet::Series;
+        self.media_requests.requests.lock().await.push(request);
+        Show {
+            title,
+            season_two: season_two.expect("season 2"),
+            season_two_episode: season_two_episode.expect("season 2 episode"),
+        }
+    }
+
+    /// A rule with `rego_source`, armed live, with every gate open and the
+    /// connection freshly swept.
+    async fn live_rule(&self, rego_source: &str) -> String {
+        let created = self
+            .app
+            .create_lifecycle_rule_set(
+                &self.user,
+                LifecycleRuleDraft {
+                    max_titles_per_run: Some(100),
+                    name: "Rolling seasons".to_string(),
+                    description: String::new(),
+                    rego_source: rego_source.to_string(),
+                    grace_days: 0,
+                    library_ids: Vec::new(),
+                },
+            )
+            .await
+            .expect("create rule set");
+        let rule_id = created.rule_set.id;
+        super::lifecycle_rules::set_rule_state(
+            &self.app,
+            &self.user,
+            &rule_id,
+            LifecycleRuleState::DryRun,
+            None,
+        )
+        .await;
+        super::lifecycle_rules::open_lifecycle_gates(&self.app, true, false).await;
+        super::lifecycle_rules::arm_rule(
+            &self.app,
+            &self.user,
+            &rule_id,
+            LifecycleRuleState::Enabled,
+            None,
+        )
+        .await;
+        record_sweep(&self.signals, CONNECTION_ID, Some(Utc::now())).await;
+        rule_id
+    }
+
+    fn play(&self, sessions: Vec<PlayingMedia>) {
+        *self.sessions.lock().expect("sessions") = sessions;
+    }
+
+    /// One watcher tick, with the probe asked afresh.
+    async fn tick(&self) -> crate::lifecycle_rules::playback_watch::LifecyclePlaybackWatchTick {
+        self.app
+            .runtime
+            .integrations
+            .lifecycle_playback
+            .clear()
+            .await;
+        self.app.run_lifecycle_playback_watch_tick().await
+    }
+
+    async fn season_monitored(&self, season_id: &str) -> bool {
+        self.app
+            .services
+            .catalog
+            .shows
+            .get_collection_by_id(season_id)
+            .await
+            .expect("read season")
+            .expect("season exists")
+            .monitored
+    }
+
+    async fn title_tags(&self, title_id: &str) -> Vec<String> {
+        self.app
+            .get_title(&self.user, title_id)
+            .await
+            .expect("read title")
+            .expect("title exists")
+            .tags
+    }
+}
+
+/// The requester is on S1E8 of a ten-episode first season, and no sweep has
+/// read a single play: one tick monitors season 2 while the episode plays.
+/// The candidate goes through execution, whose rebuilt input reads the same
+/// live reach.
+#[tokio::test]
+async fn a_requester_playing_s1e8_gets_season_two_monitored_in_one_tick() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+
+    let tick = fixture.tick().await;
+    assert_eq!(tick.progress_rules, 1, "{tick:?}");
+    assert!(tick.probed, "{tick:?}");
+    assert_eq!(tick.sightings, 1, "{tick:?}");
+    assert_eq!(tick.titles_advanced, 1, "{tick:?}");
+    assert_eq!(tick.titles_evaluated, 1, "{tick:?}");
+    assert_eq!(tick.rules_evaluated, 1, "{tick:?}");
+
+    assert!(
+        fixture.season_monitored(&show.season_two).await,
+        "season 2 is monitored while S1E8 still plays"
+    );
+    let candidates = fixture.evaluation.all_candidates().await;
+    let candidate = candidates
+        .iter()
+        .find(|candidate| candidate.subject_id == show.season_two)
+        .unwrap_or_else(|| panic!("a season 2 candidate: {candidates:?}"));
+    assert_eq!(
+        candidate.state,
+        scryer_domain::LifecycleCandidateState::Succeeded,
+        "{candidate:?}"
+    );
+}
+
+/// S1E7 of ten is short of the template's 80 per cent: nothing is monitored.
+#[tokio::test]
+async fn a_requester_playing_s1e7_changes_nothing() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 7, REQUESTER_ACCOUNT)]);
+
+    let tick = fixture.tick().await;
+    assert_eq!(tick.titles_evaluated, 1, "{tick:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    assert!(
+        fixture
+            .evaluation
+            .all_candidates()
+            .await
+            .iter()
+            .all(|candidate| candidate.subject_id != show.season_two)
+    );
+}
+
+/// A linked user who did not request the show moves their own progress row
+/// and nothing a requester fact reads.
+#[tokio::test]
+async fn a_non_requester_moves_their_own_row_and_no_requester_fact() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture
+        .app
+        .create_title_tag_definition(&fixture.user, "friend-reached-s1e8", None)
+        .await
+        .expect("define title tag");
+    // A progress row names its user, so the friend is a Scryer user.
+    let mut friend = User::new_admin("friend");
+    friend.id = FRIEND.to_string();
+    fixture
+        .app
+        .services
+        .identity
+        .users
+        .create(friend)
+        .await
+        .expect("create the friend");
+    fixture
+        .live_rule(&format!("{ROLLING_SEASONS}{FRIEND_REACHED_SOURCE}"))
+        .await;
+    fixture.play(vec![episode_session(1, 8, FRIEND_ACCOUNT)]);
+
+    let tick = fixture.tick().await;
+    assert_eq!(tick.sightings, 1, "{tick:?}");
+    assert_eq!(tick.titles_evaluated, 1, "{tick:?}");
+    assert!(
+        !fixture.season_monitored(&show.season_two).await,
+        "the requester has not reached anything"
+    );
+    assert!(
+        fixture
+            .title_tags(&show.title.id)
+            .await
+            .contains(&"friend-reached-s1e8".to_string()),
+        "the friend's own row reads S1E8 with nothing watched: {:?}",
+        fixture.evaluation.all_candidates().await
+    );
+}
+
+/// An account no Scryer user is linked to is not anyone's progress.
+#[tokio::test]
+async fn an_unlinked_account_is_ignored() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 9, STRANGER_ACCOUNT)]);
+
+    let tick = fixture.tick().await;
+    assert!(tick.probed, "{tick:?}");
+    assert_eq!(tick.sightings, 0, "{tick:?}");
+    assert_eq!(tick.titles_advanced, 0, "{tick:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    assert!(fixture.evaluation.all_runs().await.is_empty());
+}
+
+/// The same session seen again is no move further: the second tick
+/// evaluates nothing and writes nothing.
+#[tokio::test]
+async fn a_second_tick_on_the_same_session_writes_nothing() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 7, REQUESTER_ACCOUNT)]);
+    fixture.tick().await;
+    let runs = fixture.evaluation.all_runs().await;
+    let candidates = fixture.evaluation.all_candidates().await;
+    let action_runs = fixture.evaluation.all_action_runs().await;
+    assert_eq!(runs.len(), 1, "the first tick evaluated: {runs:?}");
+
+    let tick = fixture.tick().await;
+    assert!(tick.probed, "{tick:?}");
+    assert_eq!(tick.sightings, 1, "{tick:?}");
+    assert_eq!(tick.titles_advanced, 0, "{tick:?}");
+    assert_eq!(tick.rules_evaluated, 0, "{tick:?}");
+    assert_eq!(fixture.evaluation.all_runs().await, runs);
+    assert_eq!(fixture.evaluation.all_candidates().await, candidates);
+    assert_eq!(fixture.evaluation.all_action_runs().await, action_runs);
+    assert!(!fixture.season_monitored(&show.season_two).await);
+}
+
+/// With no enabled rule reading a progress fact, a tick asks no server.
+#[tokio::test]
+async fn no_progress_rule_means_no_probe() {
+    let fixture = watcher_app();
+    fixture.seed_show().await;
+    fixture.live_rule(MONITORED_ONLY).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+
+    let tick = fixture.tick().await;
+    assert_eq!(tick.progress_rules, 0, "{tick:?}");
+    assert!(!tick.probed, "{tick:?}");
+    assert_eq!(fixture.probes.load(Ordering::SeqCst), 0);
+    assert!(fixture.evaluation.all_runs().await.is_empty());
+}
+
+/// A closed watch gate stays closed with live reach present: the connection
+/// has never completed a sweep, so nothing about the audience is known and
+/// a live sighting does not make it known.
+#[tokio::test]
+async fn a_closed_gate_stays_closed_with_live_reach_present() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(ROLLING_SEASONS).await;
+    record_sweep(&fixture.signals, CONNECTION_ID, None).await;
+    fixture.play(vec![episode_session(1, 9, REQUESTER_ACCOUNT)]);
+
+    let tick = fixture.tick().await;
+    assert_eq!(tick.sightings, 0, "a closed gate links no one: {tick:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+
+    // Live reach kept from before the gate closed is not read either.
+    fixture
+        .app
+        .runtime
+        .integrations
+        .lifecycle_live_reach
+        .record(
+            &[LiveReachSighting {
+                connection_id: CONNECTION_ID.to_string(),
+                title_id: show.title.id.clone(),
+                user_id: REQUESTER.to_string(),
+                place: (1, 9),
+            }],
+            Utc::now(),
+        );
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    assert!(
+        fixture
+            .evaluation
+            .all_candidates()
+            .await
+            .iter()
+            .all(|candidate| candidate.subject_id != show.season_two)
+    );
+}
+
+/// Playback holds a monitor only where the subject already has files: a
+/// season with an episode file stays held while the show plays.
+#[tokio::test]
+async fn monitoring_a_season_with_files_is_held_while_the_show_plays() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let file_id = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: show.title.id.clone(),
+            file_path: "/media/rolling/Season 02/S02E01.mkv".to_string(),
+            size_bytes: 5,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("insert media file");
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .link_file_to_episode(&file_id, &show.season_two_episode)
+        .await
+        .expect("link file");
+    // Reads no watch fact, so only the playback hold stands between the
+    // match and the monitor.
+    fixture.live_rule(SEASON_TWO_ONLY).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    let report = fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+    assert_eq!(report.held, 1, "{report:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    let candidates = fixture.evaluation.all_candidates().await;
+    let candidate = candidates
+        .iter()
+        .find(|candidate| candidate.subject_id == show.season_two)
+        .unwrap_or_else(|| panic!("a season 2 candidate: {candidates:?}"));
+    assert_eq!(
+        candidate.state_reason,
+        execution_reason::PLAYBACK_HOLD,
+        "{candidate:?}"
+    );
+}
+
+/// A title of a facet turned off for the instance is not evaluated, however
+/// far someone got.
+#[tokio::test]
+async fn a_disabled_facets_title_is_not_evaluated() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(ROLLING_SEASONS).await;
+    fixture
+        .app
+        .services
+        .config
+        .settings
+        .upsert_global_settings_json(
+            crate::SETTINGS_SCOPE_SYSTEM,
+            &[(
+                crate::DISABLED_FACETS_KEY.to_string(),
+                "[\"series\"]".to_string(),
+            )],
+            crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("disable series");
+    fixture.play(vec![episode_session(1, 9, REQUESTER_ACCOUNT)]);
+
+    let tick = fixture.tick().await;
+    assert_eq!(tick.titles_advanced, 1, "{tick:?}");
+    assert_eq!(tick.titles_evaluated, 0, "{tick:?}");
+    assert_eq!(tick.rules_evaluated, 0, "{tick:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    assert!(fixture.evaluation.all_runs().await.is_empty());
+}

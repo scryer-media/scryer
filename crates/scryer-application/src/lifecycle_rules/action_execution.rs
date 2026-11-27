@@ -2285,11 +2285,18 @@ impl AppUseCase {
             }
         }
 
-        // (4) A session playing this title holds every action kind on it. A
-        // server that could not be asked holds destructive work only, and a
-        // session no title could be matched to holds nothing.
+        // (4) A session playing this title holds the destructive and
+        // interruptive work on it; a monitor only when the subject already
+        // has files (see `playback_hold_class`). A server that could not be
+        // asked holds destructive work only, and a session no title could be
+        // matched to holds nothing.
+        let subject_has_files = !subject.files.is_empty()
+            || subject.episode_file_count > 0
+            || subject.episode_file_count_unresolved
+            || subject.ambiguous_files;
+        let held_while_playing = super::playback_holds_sequence(sequence, subject_has_files);
         let playback = self
-            .lifecycle_playback_hold_for_title(&title.id, high_risk)
+            .lifecycle_playback_hold_for_action(&title.id, held_while_playing, high_risk)
             .await;
         if let Some(code) = playback.reason_code() {
             info!(

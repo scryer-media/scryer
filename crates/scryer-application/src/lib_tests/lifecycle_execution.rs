@@ -108,6 +108,21 @@ pub(super) fn unmonitor_draft(rego_source: &str) -> LifecycleRuleDraft {
     }
 }
 
+/// Monitors an unmonitored title. Playback holds it once the title has files,
+/// as [`ExecutionFixture::watching`] gives it, and not before.
+fn monitor_draft() -> LifecycleRuleDraft {
+    LifecycleRuleDraft {
+        max_titles_per_run: Some(100),
+        name: "Monitor again".to_string(),
+        description: String::new(),
+        rego_source:
+            "package rules\nimport rego.v1\n\nmonitor if {\n\tnot input.facts.monitored\n}\n"
+                .to_string(),
+        grace_days: 0,
+        library_ids: Vec::new(),
+    }
+}
+
 fn delete_draft() -> LifecycleRuleDraft {
     LifecycleRuleDraft {
         max_titles_per_run: Some(100),
@@ -158,7 +173,7 @@ impl ExecutionFixture {
             .await
             .expect("insert media file");
         *self.playback.lock().expect("playback status") =
-            PlaybackProbeStatus::Playing(vec![PlayingMedia::Video(ProviderPlayedItem {
+            PlaybackProbeStatus::Playing(vec![PlayingMedia::video(ProviderPlayedItem {
                 provider_item_id: format!("jf-{}", title.id),
                 kind: MediaServerSignalKind::Movie,
                 name: Some(title.name.clone()),
@@ -1492,14 +1507,12 @@ async fn arming_any_rule_requires_system_settings_authority() {
 #[tokio::test]
 async fn playback_of_a_title_holds_its_due_action() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
-    let rule_id = fixture
-        .observed_rule(unmonitor_draft(MONITORED_SOURCE))
-        .await;
+    let rule_id = fixture.observed_rule(monitor_draft()).await;
     fixture.open_gates(true, false).await;
     fixture
         .arm(&rule_id, LifecycleRuleState::Enabled, None)
         .await;
-    let title = seed_title(&fixture.app, &fixture.user, "Being Watched", true).await;
+    let title = seed_title(&fixture.app, &fixture.user, "Being Watched", false).await;
     fixture.watching(&title).await;
     fixture.evaluate().await;
 
@@ -1513,7 +1526,7 @@ async fn playback_of_a_title_holds_its_due_action() {
         .await
         .expect("read title")
         .expect("title exists");
-    assert!(stored.monitored, "a held action must not mutate the title");
+    assert!(!stored.monitored, "a held action must not mutate the title");
 
     let candidates = fixture.evaluation.all_candidates().await;
     assert_eq!(candidates[0].state, LifecycleCandidateState::Blocked);
@@ -1531,6 +1544,57 @@ async fn playback_of_a_title_holds_its_due_action() {
     );
 }
 
+/// Playback holds only destructive or interruptive work. While a title with
+/// files plays, an unmonitor goes ahead, and a delete of the same title is
+/// held exactly as before.
+#[tokio::test]
+async fn playback_holds_a_delete_and_lets_an_unmonitor_through() {
+    let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
+    let unmonitor = fixture
+        .observed_rule(unmonitor_draft(MONITORED_SOURCE))
+        .await;
+    fixture.open_gates(true, false).await;
+    fixture
+        .arm(&unmonitor, LifecycleRuleState::Enabled, None)
+        .await;
+    let title = seed_title(&fixture.app, &fixture.user, "Playing On", true).await;
+    fixture.watching(&title).await;
+    fixture.evaluate().await;
+    let report = fixture.handle().await;
+    assert_eq!(report.held, 0, "{report:?}");
+    assert_eq!(report.executed, 1, "{report:?}");
+    let stored = fixture
+        .app
+        .get_title(&fixture.user, &title.id)
+        .await
+        .expect("read title")
+        .expect("title exists");
+    assert!(!stored.monitored, "an unmonitor is not held by playback");
+
+    let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
+    let delete = fixture.observed_rule(delete_draft()).await;
+    fixture.open_gates(true, true).await;
+    let title = seed_title(&fixture.app, &fixture.user, "Playing On", true).await;
+    fixture.watching(&title).await;
+    fixture.evaluate().await;
+    fixture
+        .arm(&delete, LifecycleRuleState::Enabled, Some(1))
+        .await;
+    let report = fixture.handle().await;
+    assert_eq!(report.held, 1, "{report:?}");
+    assert!(
+        fixture
+            .app
+            .get_title(&fixture.user, &title.id)
+            .await
+            .expect("read title")
+            .is_some(),
+        "a delete of a playing title is held"
+    );
+    let candidate = fixture.only_candidate().await;
+    assert_eq!(candidate.state_reason, execution_reason::PLAYBACK_HOLD);
+}
+
 /// A session that cannot be matched to any Scryer title, such as a stream
 /// with no item id, ids or file.
 fn unattributable_session() -> PlaybackProbeStatus {
@@ -1544,15 +1608,13 @@ fn unattributable_session() -> PlaybackProbeStatus {
 #[tokio::test]
 async fn a_session_on_one_title_leaves_another_titles_action_free() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
-    let rule_id = fixture
-        .observed_rule(unmonitor_draft(MONITORED_SOURCE))
-        .await;
+    let rule_id = fixture.observed_rule(monitor_draft()).await;
     fixture.open_gates(true, false).await;
     fixture
         .arm(&rule_id, LifecycleRuleState::Enabled, None)
         .await;
-    let watched = seed_title(&fixture.app, &fixture.user, "Alder Quay", true).await;
-    let idle = seed_title(&fixture.app, &fixture.user, "Birch Hollow", true).await;
+    let watched = seed_title(&fixture.app, &fixture.user, "Alder Quay", false).await;
+    let idle = seed_title(&fixture.app, &fixture.user, "Birch Hollow", false).await;
     fixture.watching(&watched).await;
     fixture.evaluate().await;
 
@@ -1571,8 +1633,8 @@ async fn a_session_on_one_title_leaves_another_titles_action_free() {
                 .monitored
         }
     };
-    assert!(monitored(&watched).await, "the playing title is held");
-    assert!(!monitored(&idle).await, "the other title is acted on");
+    assert!(!monitored(&watched).await, "the playing title is held");
+    assert!(monitored(&idle).await, "the other title is acted on");
 
     let candidates = fixture.evaluation.all_candidates().await;
     let held = candidates
@@ -1640,14 +1702,12 @@ async fn an_unmatched_session_holds_no_destructive_work() {
 #[tokio::test]
 async fn a_second_pass_under_the_same_safety_hold_writes_nothing() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
-    let rule_id = fixture
-        .observed_rule(unmonitor_draft(MONITORED_SOURCE))
-        .await;
+    let rule_id = fixture.observed_rule(monitor_draft()).await;
     fixture.open_gates(true, false).await;
     fixture
         .arm(&rule_id, LifecycleRuleState::Enabled, None)
         .await;
-    let title = seed_title(&fixture.app, &fixture.user, "Lantern Cove", true).await;
+    let title = seed_title(&fixture.app, &fixture.user, "Lantern Cove", false).await;
     fixture.watching(&title).await;
     fixture.evaluate().await;
 
@@ -1894,14 +1954,12 @@ async fn an_undecidable_subject_blocks_at_execution() {
 #[tokio::test]
 async fn a_held_candidate_waits_for_the_next_evaluation_then_is_examined_again() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
-    let rule_id = fixture
-        .observed_rule(unmonitor_draft(MONITORED_SOURCE))
-        .await;
+    let rule_id = fixture.observed_rule(monitor_draft()).await;
     fixture.open_gates(true, false).await;
     fixture
         .arm(&rule_id, LifecycleRuleState::Enabled, None)
         .await;
-    let title = seed_title(&fixture.app, &fixture.user, "Later", true).await;
+    let title = seed_title(&fixture.app, &fixture.user, "Later", false).await;
     fixture.watching(&title).await;
     fixture.evaluate().await;
     // The evaluation began before anything the passes below write.
@@ -1937,7 +1995,7 @@ async fn a_held_candidate_waits_for_the_next_evaluation_then_is_examined_again()
         .await
         .expect("read title")
         .expect("title exists");
-    assert!(stored.monitored);
+    assert!(!stored.monitored);
 }
 
 // ── A title an operation owns is out of reach (FR-084) ──────────────────────
