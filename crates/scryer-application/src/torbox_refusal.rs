@@ -62,6 +62,9 @@ pub const ACTION_UNSUPPORTED: &str = "TORBOX_ACTION_UNSUPPORTED";
 pub const JOB_NOT_FOUND: &str = "TORBOX_JOB_NOT_FOUND";
 /// The client configuration has no API token.
 pub const TOKEN_REQUIRED: &str = "TORBOX_TOKEN_REQUIRED";
+/// The account holds more items than Scryer reads to check a new download
+/// against, so the download is not sent.
+pub const ACCOUNT_TOO_LARGE: &str = "TORBOX_ACCOUNT_TOO_LARGE";
 
 /// Every reason a TorBox refusal can name. Clients key translations on these,
 /// so adding, renaming, or removing one must be deliberate.
@@ -92,6 +95,7 @@ pub const ALL: &[&str] = &[
     ACTION_UNSUPPORTED,
     JOB_NOT_FOUND,
     TOKEN_REQUIRED,
+    ACCOUNT_TOO_LARGE,
 ];
 
 #[cfg(test)]

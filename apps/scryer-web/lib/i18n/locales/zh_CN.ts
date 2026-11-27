@@ -140,6 +140,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.TORBOX_ACTION_UNSUPPORTED": "TorBox 不支持对此下载执行此操作。",
   "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 客户端没有该下载。",
   "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 客户端没有 API 令牌。",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox 账户中的项目多于 Scryer 检查新下载时读取的数量。请在 TorBox 中删除一些项目。",
   "settings.publicUrlTitle": "公共 URL",
   "settings.publicUrlHelp":
     "用户和服务访问 Scryer 所用的地址，例如 https://scryer.example.com。账户关联和 OAuth 会立即使用更改；通行密钥在 Scryer 重启后才使用。",

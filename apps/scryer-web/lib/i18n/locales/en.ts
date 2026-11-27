@@ -4560,6 +4560,8 @@ const en: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND":
     "This TorBox client has no such download.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "The TorBox client has no API token.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "The TorBox account holds more items than Scryer checks a new download against. Remove some items in TorBox.",
   "settings.publicUrlTitle": "Public URL",
   "settings.publicUrlHelp":
     "The address people and services use to reach Scryer, such as https://scryer.example.com. Account linking and OAuth use a change immediately; passkeys use it after Scryer restarts.",

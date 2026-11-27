@@ -177,6 +177,8 @@ const cs: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND":
     "Tento klient TorBox takové stahování nemá.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "Klient TorBox nemá API token.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "Účet TorBox obsahuje více položek, než Scryer u nového stahování kontroluje. Odstraňte některé položky v TorBoxu.",
   "settings.publicUrlTitle": "Veřejná URL",
   "settings.publicUrlHelp":
     "Adresa, na které lidé a služby dosáhnou Scryeru, například https://scryer.example.com. Propojování účtů a OAuth používají změnu okamžitě, přístupové klíče (passkey) ji použijí až po restartu Scryeru.",

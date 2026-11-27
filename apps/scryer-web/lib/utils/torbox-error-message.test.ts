@@ -10,6 +10,7 @@ import {
 
 // Mirrors `ALL` in crates/scryer-application/src/torbox_refusal.rs.
 const SERVER_TORBOX_REASONS = [
+  "TORBOX_ACCOUNT_TOO_LARGE",
   "TORBOX_ACTION_UNSUPPORTED",
   "TORBOX_ACTIVE_LIMIT",
   "TORBOX_COOLDOWN_LIMIT",

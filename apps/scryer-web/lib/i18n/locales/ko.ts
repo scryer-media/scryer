@@ -168,6 +168,8 @@ const ko: LocaleDictionary = {
     "이 TorBox 클라이언트에는 그런 다운로드가 없습니다.",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "TorBox 클라이언트에 API 토큰이 없습니다.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox 계정의 항목 수가 Scryer가 새 다운로드를 확인할 때 읽는 한도를 넘습니다. TorBox에서 항목을 일부 삭제하세요.",
   "settings.publicUrlTitle": "공개 URL",
   "settings.publicUrlHelp":
     "사용자와 서비스가 Scryer에 접속할 때 쓰는 주소입니다(예: https://scryer.example.com). 계정 연결과 OAuth에는 변경 사항이 즉시 적용되고, 패스키에는 Scryer를 다시 시작한 후 적용됩니다.",

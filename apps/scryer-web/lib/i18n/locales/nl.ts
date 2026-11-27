@@ -157,6 +157,8 @@ const nl: LocaleDictionary = {
     "Deze TorBox-client heeft zo'n download niet.",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "De TorBox-client heeft geen API-token.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "Het TorBox-account bevat meer items dan Scryer controleert voor een nieuwe download. Verwijder enkele items in TorBox.",
   "settings.publicUrlTitle": "Openbare URL",
   "settings.publicUrlHelp":
     "Het adres waarmee mensen en diensten Scryer bereiken, zoals https://scryer.example.com. Accountkoppeling en OAuth gebruiken een wijziging meteen; passkeys pas nadat Scryer opnieuw is gestart.",

@@ -173,6 +173,8 @@ const ja: LocaleDictionary = {
     "この TorBox クライアントにそのダウンロードはありません。",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "TorBox クライアントに API トークンがありません。",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox アカウントの項目数が、Scryer が新しいダウンロードの確認で読み込む上限を超えています。TorBox で項目をいくつか削除してください。",
   "settings.publicUrlTitle": "公開 URL",
   "settings.publicUrlHelp":
     "ユーザーやサービスが Scryer にアクセスするアドレスです（例: https://scryer.example.com）。アカウント連携と OAuth には変更がすぐに反映され、パスキーには Scryer の再起動後に反映されます。",

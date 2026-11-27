@@ -169,6 +169,8 @@ const pt_BR: LocaleDictionary = {
     "Este cliente TorBox não tem esse download.",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "O cliente TorBox não tem token de API.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "A conta do TorBox tem mais itens do que o Scryer verifica para um novo download. Remova alguns itens no TorBox.",
   "settings.publicUrlTitle": "URL pública",
   "settings.publicUrlHelp":
     "O endereço que pessoas e serviços usam para acessar o Scryer, como https://scryer.example.com. A vinculação de contas e o OAuth aplicam uma alteração imediatamente; as passkeys, depois que o Scryer reinicia.",

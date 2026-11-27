@@ -125,6 +125,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.TORBOX_ACTION_UNSUPPORTED": "TorBox 不支援對此下載執行此操作。",
   "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 用戶端沒有該下載。",
   "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 用戶端沒有 API 權杖。",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox 帳戶中的項目多於 Scryer 檢查新下載時讀取的數量。請在 TorBox 中刪除一些項目。",
   "settings.publicUrlTitle": "公開 URL",
   "settings.publicUrlHelp":
     "用戶及服務存取 Scryer 所用的地址，例如 https://scryer.example.com。帳戶連結及 OAuth 會即時使用變更；密鑰要在 Scryer 重新啟動後才使用。",

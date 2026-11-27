@@ -174,6 +174,8 @@ const ru: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND":
     "У этого клиента TorBox нет такой загрузки.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "У клиента TorBox нет API-токена.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "В аккаунте TorBox больше элементов, чем Scryer проверяет для новой загрузки. Удалите часть элементов в TorBox.",
   "settings.publicUrlTitle": "Публичный URL",
   "settings.publicUrlHelp":
     "Адрес, по которому люди и сервисы обращаются к Scryer, например https://scryer.example.com. Привязка аккаунтов и OAuth применяют изменение сразу, а ключи доступа — после перезапуска Scryer.",
