@@ -78,6 +78,7 @@ pub fn request_action_head_value(head: RequestActionHead) -> RequestActionHeadVa
         RequestActionHead::SetQualityProfile => RequestActionHeadValue::SetQualityProfile,
         RequestActionHead::SetLeaseDays => RequestActionHeadValue::SetLeaseDays,
         RequestActionHead::SetMonitor => RequestActionHeadValue::SetMonitor,
+        RequestActionHead::SetMonitorSeasons => RequestActionHeadValue::SetMonitorSeasons,
         RequestActionHead::SetRequiredAudioLanguages => {
             RequestActionHeadValue::SetRequiredAudioLanguages
         }
@@ -169,6 +170,11 @@ pub fn from_request_declared_actions(
             .map(to_graphql_int)
             .collect(),
         monitors: declared.monitors,
+        monitor_seasons: declared
+            .monitor_seasons
+            .into_iter()
+            .map(to_graphql_int)
+            .collect(),
         required_audio_languages: declared.required_audio_languages,
         preferred_audio_languages: declared.preferred_audio_languages,
         add_tags: declared.add_tags,
@@ -226,6 +232,16 @@ fn shaped_text_list(shaped: &scryer_application::ShapedValue) -> Option<RequestS
     }
 }
 
+fn shaped_number_list(shaped: &scryer_application::ShapedValue) -> Option<RequestShapedNumberList> {
+    match &shaped.value {
+        RequestHeadValue::Numbers(value) => Some(RequestShapedNumberList {
+            value: value.iter().copied().map(to_graphql_int).collect(),
+            rule_set_name: shaped.rule_set_name.clone(),
+        }),
+        _ => None,
+    }
+}
+
 /// Project arbitrated shaping, or `None` when the rules changed nothing.
 ///
 /// `with_notifications` is false on every requester surface: a notification
@@ -239,6 +255,7 @@ pub fn from_arbitrated_shaping(
         quality_profile: value(RequestActionHead::SetQualityProfile).and_then(shaped_text),
         lease_days: value(RequestActionHead::SetLeaseDays).and_then(shaped_number),
         monitor: value(RequestActionHead::SetMonitor).and_then(shaped_text),
+        monitor_seasons: value(RequestActionHead::SetMonitorSeasons).and_then(shaped_number_list),
         required_audio_languages: value(RequestActionHead::SetRequiredAudioLanguages)
             .and_then(shaped_text_list),
         preferred_audio_languages: value(RequestActionHead::SetPreferredAudioLanguages)

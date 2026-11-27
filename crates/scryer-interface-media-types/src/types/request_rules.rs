@@ -71,6 +71,8 @@ pub enum RequestActionHeadValue {
     SetLeaseDays,
     /// Approve with this monitoring policy.
     SetMonitor,
+    /// Approve monitoring only these season numbers.
+    SetMonitorSeasons,
     /// Approve with these required audio languages.
     SetRequiredAudioLanguages,
     /// Approve with these preferred audio languages, in order.
@@ -151,6 +153,8 @@ pub struct RequestDeclaredActions {
     pub lease_days: Vec<i32>,
     /// Monitoring policies `set_monitor` can set.
     pub monitors: Vec<String>,
+    /// Season numbers `set_monitor_seasons` can pick.
+    pub monitor_seasons: Vec<i32>,
     /// Audio language codes `set_required_audio_languages` can set.
     pub required_audio_languages: Vec<String>,
     /// Audio language codes `set_preferred_audio_languages` can set.
@@ -191,6 +195,16 @@ pub struct RequestShapedTextList {
     pub rule_set_name: String,
 }
 
+/// One list of numbers and the rule set that set it.
+#[derive(SimpleObject, Clone, Debug, PartialEq, Eq)]
+pub struct RequestShapedNumberList {
+    /// The value.
+    pub value: Vec<i32>,
+    /// Name of the rule set that set it, as it was when the request was
+    /// evaluated.
+    pub rule_set_name: String,
+}
+
 /// What an approval of a request is changed to by its rules.
 ///
 /// Applied on an automatic approval, offered to the approver on manual review,
@@ -205,6 +219,8 @@ pub struct RequestShaping {
     pub lease_days: Option<RequestShapedNumber>,
     /// Monitoring policy.
     pub monitor: Option<RequestShapedText>,
+    /// Season numbers to monitor, sorted; the approval monitors only these.
+    pub monitor_seasons: Option<RequestShapedNumberList>,
     /// Required audio language codes.
     pub required_audio_languages: Option<RequestShapedTextList>,
     /// Preferred audio language codes, in order.

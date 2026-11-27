@@ -15,8 +15,8 @@ use scryer_domain::{
     AppPermission, ExternalId, Id, MediaFacet, RequestRuleRevision, RequestRuleSet, User,
 };
 use scryer_rules::diagnostic_codes::{
-    RULE_AUDIO_LANGUAGE_UNKNOWN, RULE_MONITOR_UNSUPPORTED, RULE_QUALITY_PROFILE_AMBIGUOUS,
-    RULE_QUALITY_PROFILE_UNKNOWN,
+    RULE_AUDIO_LANGUAGE_UNKNOWN, RULE_MONITOR_SEASONS_UNSUPPORTED, RULE_MONITOR_UNSUPPORTED,
+    RULE_QUALITY_PROFILE_AMBIGUOUS, RULE_QUALITY_PROFILE_UNKNOWN,
 };
 use scryer_rules::policy::{MAX_TAGS, TagProblem, tag_problem};
 use scryer_rules::request::{
@@ -848,8 +848,26 @@ impl AppUseCase {
         }
 
         let monitors = scan.literals(RequestActionHead::SetMonitor);
+        let seasons = scan.numbers(RequestActionHead::SetMonitorSeasons);
+        let facets = if monitors.is_empty() && seasons.is_empty() {
+            Vec::new()
+        } else {
+            self.request_rule_scope_facets(library_ids).await?
+        };
+        if let Some(first) = seasons.first()
+            && !facets
+                .iter()
+                .any(|facet| !matches!(facet, MediaFacet::Movie))
+        {
+            diagnostics.push(ValidationDiagnostic {
+                code: RULE_MONITOR_SEASONS_UNSUPPORTED,
+                message: "no library this rule applies to has seasons; set_monitor_seasons only applies to series and anime".to_string(),
+                line: Some(first.line),
+                column: Some(first.column),
+                path: Some(RequestActionHead::SetMonitorSeasons.rule_name().to_string()),
+            });
+        }
         if !monitors.is_empty() {
-            let facets = self.request_rule_scope_facets(library_ids).await?;
             for literal in monitors {
                 if !facets
                     .iter()
@@ -990,9 +1008,10 @@ pub(crate) fn quality_profiles_named<'a>(
 /// the facet does not accept it. The accepted values are the monitoring
 /// choices a library of that facet may hold as its default, so a movie takes
 /// only `monitored` or `unmonitored` and a series or anime takes only the
-/// episode choices. A rule never selects seasons or movies, so `advanced` is
-/// refused for every facet. A requester's own pick is checked elsewhere and
-/// is not narrowed by this.
+/// episode choices. `advanced` is refused for every facet: a rule picks
+/// seasons only through `set_monitor_seasons`, which carries the selection
+/// `advanced` needs. A requester's own pick is checked elsewhere and is not
+/// narrowed by this.
 pub(crate) fn shaping_monitor_for_facet(facet: &MediaFacet, monitor: &str) -> Option<String> {
     let normalized =
         crate::media_requests::normalize_requested_monitor_type(facet, Some(monitor.to_string()))

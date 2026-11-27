@@ -120,6 +120,9 @@ pub struct ResolvedShaping {
     pub lease_days: Option<Option<i64>>,
     /// The normalized monitor type.
     pub monitor_type: Option<String>,
+    /// The seasons to monitor, sorted and without repeats. An approval writes
+    /// them as an `advanced` selection in place of the requester's own pick.
+    pub monitor_seasons: Option<Vec<i32>>,
     pub required_audio_languages: Option<Vec<String>>,
     pub preferred_audio_languages: Option<Vec<String>>,
 }
@@ -477,6 +480,15 @@ impl AppUseCase {
                         None => false,
                     }
                 }
+                (RequestActionHead::SetMonitorSeasons, RequestHeadValue::Numbers(seasons)) => {
+                    match shaped_monitor_seasons(draft, &seasons) {
+                        Some(seasons) => {
+                            resolved.monitor_seasons = Some(seasons);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 (RequestActionHead::SetRequiredAudioLanguages, RequestHeadValue::List(list)) => {
                     match crate::settings::runtime::validated_preference_languages(
                         "required audio language",
@@ -668,6 +680,26 @@ pub(crate) fn shaped_monitor_type(draft: &RequestDraft, monitor: &str) -> Option
         return None;
     }
     crate::request_rules::service::shaping_monitor_for_facet(&draft.facet, monitor)
+}
+
+/// The seasons a rule's `set_monitor_seasons` value gives this draft, or
+/// `None` when it cannot apply: a movie has no seasons, and a list movie's
+/// approval must keep the movie it selected. Season numbers the title does
+/// not have are kept; monitoring simply never matches them.
+pub(crate) fn shaped_monitor_seasons(draft: &RequestDraft, seasons: &[i64]) -> Option<Vec<i32>> {
+    if matches!(draft.facet, scryer_domain::MediaFacet::Movie)
+        || (draft.origin.subscription_id().is_some()
+            && draft.identity_fingerprint.starts_with("list-movie:"))
+    {
+        return None;
+    }
+    let mut seasons = seasons
+        .iter()
+        .map(|season| i32::try_from(*season).ok().filter(|season| *season >= 0))
+        .collect::<Option<Vec<i32>>>()?;
+    seasons.sort_unstable();
+    seasons.dedup();
+    (!seasons.is_empty()).then_some(seasons)
 }
 
 /// Reasons, narrowed to what a requester may see. Pre-flight returns exactly

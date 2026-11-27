@@ -11084,6 +11084,8 @@ const en: LocaleDictionary = {
     "set_lease_days := 30 — approve with this lease. 0 keeps the title forever; otherwise 1 to 3650 days.",
   "settings.refReqOutputSetMonitor":
     'set_monitor := "FUTURE_EPISODES" — approve with this monitoring: MONITORED or UNMONITORED for movies; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES or NONE for series and anime.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — approve monitoring only these seasons, for series and anime. It replaces the requested monitoring and cannot be combined with set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] and set_preferred_audio_languages := ["jpn", "eng"] — replace the requested audio language lists.',
   "settings.refReqOutputNotify": 'notify := "…" — send this notification.',
@@ -11117,6 +11119,7 @@ const en: LocaleDictionary = {
     "{{head}}: rules set different values, so a person decides",
   "requests.shapingSuggested": "Suggested by rule {{rule}}",
   "requests.shapingLeaseDays": "{{count}} days",
+  "requests.shapingSeasons": "Seasons {{seasons}}",
   "requests.fallbackShapingConflict":
     "Rules set different values for the same thing, so a person decides.",
   "requests.fallbackShapingInvalid":
@@ -13718,6 +13721,9 @@ const en: LocaleDictionary = {
   "ruleOutput.request.set_lease_days": "Lease",
   "ruleOutput.request.set_lease_days.placeholder": "Days, or 0 to keep forever",
   "ruleOutput.request.set_monitor": "Monitoring",
+  "ruleOutput.request.set_monitor_seasons": "Monitored seasons",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Season numbers, separated by commas",
   "ruleOutput.request.set_required_audio_languages": "Required audio languages",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferred audio languages",

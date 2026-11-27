@@ -1,9 +1,10 @@
 //! Heads a request rule declares in its own source.
 //!
-//! The three votes decide a request: `approve`, `deny` and `manual`. Five
+//! The three votes decide a request: `approve`, `deny` and `manual`. Six
 //! shaping heads change what an approval writes, each replacing what the
 //! requester asked for: `set_quality_profile`, `set_lease_days` (`0` keeps the
-//! title forever), `set_monitor`, `set_required_audio_languages` and
+//! title forever), `set_monitor`, `set_monitor_seasons` (the seasons of a
+//! series or anime to monitor), `set_required_audio_languages` and
 //! `set_preferred_audio_languages`. `add_tags` tags the created title and
 //! `notify` sends a notification. `reasons` carries stable codes. Any other
 //! rule name is an author helper and means nothing to the host.
@@ -49,6 +50,10 @@ pub const MAX_AUDIO_LANGUAGE_LEN: usize = 32;
 pub const AUDIO_LANGUAGE_PATTERN: &str = "[A-Za-z_-]+";
 /// The longest notification text a rule may write, in bytes.
 pub const MAX_NOTIFY_LEN: usize = 500;
+/// The most seasons `set_monitor_seasons` may list.
+pub const MAX_MONITOR_SEASONS: usize = 1000;
+/// The highest season number `set_monitor_seasons` may list.
+pub const MAX_MONITOR_SEASON_NUMBER: i64 = i32::MAX as i64;
 
 /// The rule family the builder schema describes.
 pub const REQUEST_RULE_FAMILY: &str = "request";
@@ -69,6 +74,7 @@ pub enum RequestActionHead {
     SetQualityProfile,
     SetLeaseDays,
     SetMonitor,
+    SetMonitorSeasons,
     SetRequiredAudioLanguages,
     SetPreferredAudioLanguages,
     AddTags,
@@ -202,7 +208,10 @@ const fn valued(
     RequestHeadSpec {
         role,
         value_kind,
-        template: if matches!(value_kind, RequestValueKind::TextList) {
+        template: if matches!(
+            value_kind,
+            RequestValueKind::TextList | RequestValueKind::NumberList
+        ) {
             LIST_TEMPLATE
         } else {
             VALUE_TEMPLATE
@@ -238,7 +247,7 @@ const fn audio_languages(
 /// Every head a request rule may define, in the order the wrapper projects
 /// them and the builder lists them. Entry `i` describes the head whose
 /// discriminant is `i`; `reasons` is last.
-pub const REQUEST_HEADS: [RequestHeadSpec; 11] = [
+pub const REQUEST_HEADS: [RequestHeadSpec; 12] = [
     vote("APPROVE", "approve", RequestActionHead::Approve),
     vote("DENY", "deny", RequestActionHead::Deny),
     vote("MANUAL", "manual", RequestActionHead::Manual),
@@ -270,6 +279,7 @@ pub const REQUEST_HEADS: [RequestHeadSpec; 11] = [
     },
     RequestHeadSpec {
         options: Some("monitorTypes"),
+        conflicts_with: Some(&["SET_MONITOR_SEASONS"]),
         ..valued(
             "SET_MONITOR",
             "set_monitor",
@@ -277,6 +287,23 @@ pub const REQUEST_HEADS: [RequestHeadSpec; 11] = [
             RequestHeadRole::Shaping,
             RequestValueKind::Choice,
             &["futureEpisodes"],
+        )
+    },
+    // Monitors exactly the listed seasons of a series or anime, as a
+    // requester's own advanced pick does. It replaces the monitor type, so
+    // it is never chosen with `set_monitor`.
+    RequestHeadSpec {
+        min: Some(0),
+        max: Some(MAX_MONITOR_SEASON_NUMBER),
+        max_items: Some(MAX_MONITOR_SEASONS),
+        conflicts_with: Some(&["SET_MONITOR"]),
+        ..valued(
+            "SET_MONITOR_SEASONS",
+            "set_monitor_seasons",
+            RequestActionHead::SetMonitorSeasons,
+            RequestHeadRole::Shaping,
+            RequestValueKind::NumberList,
+            &["1"],
         )
     },
     audio_languages(
@@ -358,7 +385,7 @@ impl RequestHeadSpec {
     /// template repeated per item when [`RequestHeadSpec::per_item`] is set.
     pub fn fill_template(&self, helper: &str, items: &[&str]) -> String {
         let literal = |item: &str| match self.value_kind {
-            RequestValueKind::Number => item.to_string(),
+            RequestValueKind::Number | RequestValueKind::NumberList => item.to_string(),
             _ => serde_json::Value::String(item.to_string()).to_string(),
         };
         let literals: Vec<String> = items.iter().map(|item| literal(item)).collect();
@@ -441,6 +468,9 @@ pub enum RequestHeadValue {
     Number(i64),
     Text(String),
     List(Vec<String>),
+    /// Whole numbers, sorted and without repeats. Never empty, so it never
+    /// reads back as an empty [`RequestHeadValue::List`].
+    Numbers(Vec<i64>),
 }
 
 /// The shaping values one rule, or the arbitration of several, set.
@@ -452,6 +482,9 @@ pub struct RequestShaping {
     /// `0` keeps the title forever; otherwise 1 to [`MAX_LEASE_DAYS`].
     pub lease_days: Option<i64>,
     pub monitor: Option<String>,
+    /// The seasons to monitor, sorted and without repeats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monitor_seasons: Option<Vec<i64>>,
     pub required_audio_languages: Option<Vec<String>>,
     pub preferred_audio_languages: Option<Vec<String>>,
 }
@@ -470,6 +503,9 @@ impl RequestShaping {
             }
             RequestActionHead::SetLeaseDays => self.lease_days.map(RequestHeadValue::Number),
             RequestActionHead::SetMonitor => self.monitor.clone().map(RequestHeadValue::Text),
+            RequestActionHead::SetMonitorSeasons => {
+                self.monitor_seasons.clone().map(RequestHeadValue::Numbers)
+            }
             RequestActionHead::SetRequiredAudioLanguages => self
                 .required_audio_languages
                 .clone()
@@ -510,6 +546,12 @@ impl RequestShaping {
                 }
             }
             RequestActionHead::SetMonitor => self.monitor = text(value),
+            RequestActionHead::SetMonitorSeasons => {
+                self.monitor_seasons = match value {
+                    Some(RequestHeadValue::Numbers(seasons)) => Some(seasons),
+                    _ => None,
+                }
+            }
             RequestActionHead::SetRequiredAudioLanguages => {
                 self.required_audio_languages = list(value)
             }
@@ -615,6 +657,25 @@ fn decode_head(spec: &RequestHeadSpec, value: &Value) -> Result<Option<RequestHe
             }
             Ok(Some(RequestHeadValue::List(list)))
         }
+        RequestValueKind::NumberList => {
+            let items = value
+                .as_array()
+                .map_err(|_| format!("'{name}' must be an array of whole numbers"))?;
+            check_number_list_len(spec, items.len())?;
+            let mut numbers: Vec<i64> = Vec::with_capacity(items.len());
+            for item in items.iter() {
+                let number = item
+                    .as_number()
+                    .ok()
+                    .and_then(|number| number.as_i64())
+                    .ok_or_else(|| format!("'{name}' must contain only whole numbers"))?;
+                check_number(spec, number)?;
+                numbers.push(number);
+            }
+            numbers.sort_unstable();
+            numbers.dedup();
+            Ok(Some(RequestHeadValue::Numbers(numbers)))
+        }
     }
 }
 
@@ -652,6 +713,15 @@ fn check_list_len(spec: &RequestHeadSpec, len: usize) -> Result<(), String> {
         )),
         _ => Ok(()),
     }
+}
+
+/// A number list is never empty: it names what to keep, so an empty one
+/// would be a selection of nothing.
+fn check_number_list_len(spec: &RequestHeadSpec, len: usize) -> Result<(), String> {
+    if len == 0 {
+        return Err(format!("'{}' must list at least one entry", spec.rule_name));
+    }
+    check_list_len(spec, len)
 }
 
 fn check_item(spec: &RequestHeadSpec, item: &str) -> Result<(), String> {
@@ -837,6 +907,8 @@ pub struct RequestDeclaredActions {
     pub quality_profiles: Vec<String>,
     pub lease_days: Vec<i64>,
     pub monitors: Vec<String>,
+    /// Every season any `set_monitor_seasons` list names, in source order.
+    pub monitor_seasons: Vec<i64>,
     pub required_audio_languages: Vec<String>,
     pub preferred_audio_languages: Vec<String>,
     pub add_tags: Vec<String>,
@@ -859,6 +931,9 @@ impl RequestDeclaredActions {
             RequestActionHead::SetQualityProfile => DeclaredSlot::Texts(&mut self.quality_profiles),
             RequestActionHead::SetLeaseDays => DeclaredSlot::Numbers(&mut self.lease_days),
             RequestActionHead::SetMonitor => DeclaredSlot::Texts(&mut self.monitors),
+            RequestActionHead::SetMonitorSeasons => {
+                DeclaredSlot::Numbers(&mut self.monitor_seasons)
+            }
             RequestActionHead::SetRequiredAudioLanguages => {
                 DeclaredSlot::Texts(&mut self.required_audio_languages)
             }
@@ -894,6 +969,7 @@ fn not_literal(spec: &RequestHeadSpec, at: (usize, usize)) -> RuleScanIssue {
     let expected = match spec.value_kind {
         RequestValueKind::Number => "a whole number literal",
         RequestValueKind::TextList => "an array of string literals",
+        RequestValueKind::NumberList => "an array of whole number literals",
         RequestValueKind::Text | RequestValueKind::Choice | RequestValueKind::Flag => {
             "a string literal"
         }
@@ -1008,6 +1084,7 @@ fn scan_value_rule(
                 scan_text_value(scan, head, value);
             }
             RequestValueKind::TextList => scan_list_value(scan, head, value),
+            RequestValueKind::NumberList => scan_number_list_value(scan, head, value),
             RequestValueKind::Flag => {}
         }
     }
@@ -1094,6 +1171,59 @@ fn scan_list_value(scan: &mut RequestActionScan, head: RequestActionHead, value:
                     column: at.1,
                 }),
             Err(message) => scan.errors.push(invalid(spec, message, at)),
+        }
+    }
+}
+
+fn scan_number_list_value(scan: &mut RequestActionScan, head: RequestActionHead, value: &Expr) {
+    let spec = head.spec();
+    let Expr::Array { items, .. } = value else {
+        scan.errors.push(not_literal(spec, source_position(value)));
+        return;
+    };
+    if items
+        .iter()
+        .any(|item| !matches!(&**item, Expr::Number { .. }))
+    {
+        scan.errors.push(not_literal(spec, source_position(value)));
+        return;
+    }
+    if let Err(message) = check_number_list_len(spec, items.len()) {
+        scan.errors.push(issue(
+            diagnostic_codes::RULE_MONITOR_SEASONS_INVALID,
+            spec.rule_name,
+            message,
+            source_position(value),
+        ));
+        return;
+    }
+    for item in items {
+        let Expr::Number { value: number, .. } = &**item else {
+            continue;
+        };
+        let at = source_position(item);
+        let checked = number
+            .as_number()
+            .ok()
+            .and_then(|number| number.as_i64())
+            .ok_or_else(|| format!("'{}' must contain only whole numbers", spec.rule_name))
+            .and_then(|number| check_number(spec, number).map(|()| number));
+        match checked {
+            Ok(number) => scan
+                .number_literals
+                .entry(head)
+                .or_default()
+                .push(RuleNumberLiteral {
+                    value: number,
+                    line: at.0,
+                    column: at.1,
+                }),
+            Err(message) => scan.errors.push(issue(
+                diagnostic_codes::RULE_MONITOR_SEASONS_INVALID,
+                spec.rule_name,
+                message,
+                at,
+            )),
         }
     }
 }

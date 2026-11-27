@@ -1263,20 +1263,34 @@ impl AppUseCase {
         // the same validators an approver's override goes through. Without one
         // the requester's own pick is what the approval grants.
         let shaping = &provenance.shaping;
+        // Seasons a rule picked are an `advanced` selection that replaces the
+        // requester's own monitoring pick. Arbitration never lets them stand
+        // beside a shaped monitor type.
+        let shaped_selection = shaping
+            .monitor_seasons
+            .clone()
+            .map(|seasons| MonitorSelection {
+                seasons,
+                series_movies: Vec::new(),
+            });
         let approved_monitor_type = self
             .approved_monitor_type_or_library_default(
                 &request,
-                shaping
-                    .monitor_type
-                    .clone()
-                    .or_else(|| request.requested_monitor_type.clone()),
+                if shaped_selection.is_some() {
+                    Some(MONITOR_TYPE_ADVANCED.to_string())
+                } else {
+                    shaping
+                        .monitor_type
+                        .clone()
+                        .or_else(|| request.requested_monitor_type.clone())
+                },
             )
             .await?;
         // A shaped monitor type is never `advanced`, so the requester's season
-        // or movie picks only survive when the rules left monitoring alone.
+        // or movie picks survive only when the rules left monitoring alone.
         let approved_monitor_selection = normalize_requested_monitor_selection(
             approved_monitor_type.as_deref(),
-            request.requested_monitor_selection.clone(),
+            shaped_selection.or_else(|| request.requested_monitor_selection.clone()),
         )?;
         let approved_lease_days = match shaping.lease_days {
             Some(days) => crate::request_rules::validate_lease_days(days)?,

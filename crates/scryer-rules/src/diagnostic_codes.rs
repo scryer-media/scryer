@@ -60,6 +60,12 @@ pub const RULE_QUALITY_PROFILE_UNKNOWN: &str = "RULE_QUALITY_PROFILE_UNKNOWN";
 pub const RULE_QUALITY_PROFILE_AMBIGUOUS: &str = "RULE_QUALITY_PROFILE_AMBIGUOUS";
 /// `set_monitor` names a monitor type no library the rule applies to accepts.
 pub const RULE_MONITOR_UNSUPPORTED: &str = "RULE_MONITOR_UNSUPPORTED";
+/// `set_monitor_seasons` lists no season, more than the limit, or a season
+/// number that is negative, not whole, or out of range.
+pub const RULE_MONITOR_SEASONS_INVALID: &str = "RULE_MONITOR_SEASONS_INVALID";
+/// `set_monitor_seasons` is written in a rule that applies only to libraries
+/// with no seasons, such as movie libraries.
+pub const RULE_MONITOR_SEASONS_UNSUPPORTED: &str = "RULE_MONITOR_SEASONS_UNSUPPORTED";
 /// An audio language head names a language Scryer does not know.
 pub const RULE_AUDIO_LANGUAGE_UNKNOWN: &str = "RULE_AUDIO_LANGUAGE_UNKNOWN";
 /// A lifecycle action head reads a level of the input it does not act on: a
@@ -74,6 +80,8 @@ pub const ALL: &[&str] = &[
     RULE_QUALITY_PROFILE_UNKNOWN,
     RULE_QUALITY_PROFILE_AMBIGUOUS,
     RULE_MONITOR_UNSUPPORTED,
+    RULE_MONITOR_SEASONS_INVALID,
+    RULE_MONITOR_SEASONS_UNSUPPORTED,
     RULE_AUDIO_LANGUAGE_UNKNOWN,
     RULE_WITH_TARGET_NOT_ALLOWED,
     RULE_ACTION_VALUE_NOT_LITERAL,

@@ -944,6 +944,13 @@ export function RequestsView({
       setApprovalMonitorType(prefill.monitorType as RequestMonitorType);
       setApprovalMonitorSelection(EMPTY_MONITOR_SELECTION);
     }
+    if (prefill.monitorSeasons) {
+      setApprovalMonitorType("ADVANCED");
+      setApprovalMonitorSelection({
+        seasonNumbers: prefill.monitorSeasons,
+        seriesMovies: [],
+      });
+    }
     if (prefill.lease) {
       if (prefill.lease.forever) setApprovalLeaseChoice("forever");
       else if (
@@ -1824,6 +1831,12 @@ export function RequestsView({
               onLoadingChange={setApprovalSelectionLoading}
               disabled={actionRequestId !== null}
               idPrefix="approve-media-request"
+            />
+          ) : null}
+          {approvalRequest && approvalAdvancedSelected ? (
+            <ShapingSuggestedMarker
+              suggested={approvalSuggested}
+              head="SET_MONITOR_SEASONS"
             />
           ) : null}
           {approvalRequest ? (

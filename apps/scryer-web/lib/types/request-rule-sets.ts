@@ -37,6 +37,8 @@ export type RequestDeclaredActions = {
   /// `0` is forever.
   leaseDays: number[];
   monitors: string[];
+  /// Season numbers `set_monitor_seasons` can pick.
+  monitorSeasons: number[];
   requiredAudioLanguages: string[];
   preferredAudioLanguages: string[];
   addTags: string[];
@@ -59,6 +61,8 @@ export type RequestShaping = {
   /// `0` is forever.
   leaseDays: RequestShapedValue<number> | null;
   monitor: RequestShapedValue<string> | null;
+  /// Season numbers, sorted; an approval monitors only these.
+  monitorSeasons: RequestShapedValue<number[]> | null;
   requiredAudioLanguages: RequestShapedValue<string[]> | null;
   preferredAudioLanguages: RequestShapedValue<string[]> | null;
   /// Not selected on the requester's pre-flight.

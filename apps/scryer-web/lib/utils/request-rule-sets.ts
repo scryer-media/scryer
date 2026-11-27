@@ -95,6 +95,7 @@ export type RequestActionValueFormat = {
   /// `0` is forever.
   leaseDays: (days: number) => string;
   monitor: (value: string) => string;
+  seasons: (numbers: number[]) => string;
   languages: (codes: string[]) => string;
 };
 
@@ -112,6 +113,10 @@ export function requestDeclaredActionEntries(
     SET_QUALITY_PROFILE: declared.qualityProfiles,
     SET_LEASE_DAYS: declared.leaseDays.map(format.leaseDays),
     SET_MONITOR: declared.monitors.map(format.monitor),
+    SET_MONITOR_SEASONS:
+      declared.monitorSeasons.length > 0
+        ? [format.seasons(declared.monitorSeasons)]
+        : [],
     SET_REQUIRED_AUDIO_LANGUAGES: languages(declared.requiredAudioLanguages),
     SET_PREFERRED_AUDIO_LANGUAGES: languages(declared.preferredAudioLanguages),
     ADD_TAGS: declared.addTags,
@@ -155,6 +160,7 @@ export function requestShapingEntries(
   push("SET_QUALITY_PROFILE", shaping.qualityProfile, (value: string) => value);
   push("SET_LEASE_DAYS", shaping.leaseDays, format.leaseDays);
   push("SET_MONITOR", shaping.monitor, format.monitor);
+  push("SET_MONITOR_SEASONS", shaping.monitorSeasons, format.seasons);
   push(
     "SET_REQUIRED_AUDIO_LANGUAGES",
     shaping.requiredAudioLanguages,
@@ -184,6 +190,9 @@ export function requestShapingConflicts(
 export type RequestApprovalPrefill = {
   qualityProfileId?: string;
   monitorType?: string;
+  /// Seasons a rule picked; the form then monitors only these, as an
+  /// advanced selection.
+  monitorSeasons?: number[];
   /// `forever` for a lease of 0 days.
   lease?: { forever: true } | { forever: false; days: number };
   requiredAudioLanguages?: string[];
@@ -226,6 +235,11 @@ export function requestApprovalPrefill(
   ) {
     prefill.monitorType = shaping.monitor.value;
     prefill.suggested.SET_MONITOR = shaping.monitor.ruleSetName ?? "";
+  }
+  if (shaping.monitorSeasons && facet !== "MOVIE") {
+    prefill.monitorSeasons = [...shaping.monitorSeasons.value];
+    prefill.suggested.SET_MONITOR_SEASONS =
+      shaping.monitorSeasons.ruleSetName ?? "";
   }
   if (shaping.leaseDays) {
     const days = shaping.leaseDays.value;

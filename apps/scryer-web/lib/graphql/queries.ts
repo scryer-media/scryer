@@ -4506,6 +4506,7 @@ export const REQUEST_DECLARED_ACTIONS_FIELDS = `
       qualityProfiles
       leaseDays
       monitors
+      monitorSeasons
       requiredAudioLanguages
       preferredAudioLanguages
       addTags
@@ -4529,6 +4530,7 @@ export const REQUEST_SHAPING_FIELDS = `
       qualityProfile { value ruleSetName }
       leaseDays { value ruleSetName }
       monitor { value ruleSetName }
+      monitorSeasons { value ruleSetName }
       requiredAudioLanguages { value ruleSetName }
       preferredAudioLanguages { value ruleSetName }
       notifications { value ruleSetName }
@@ -4618,6 +4620,7 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
       qualityProfile { value }
       leaseDays { value }
       monitor { value }
+      monitorSeasons { value }
       requiredAudioLanguages { value }
       preferredAudioLanguages { value }
       conflicts

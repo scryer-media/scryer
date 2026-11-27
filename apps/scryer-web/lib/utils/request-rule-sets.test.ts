@@ -49,6 +49,7 @@ test("requester mentioned only in a comment or another field does not", () => {
 const FORMAT = {
   leaseDays: (days: number) => (days === 0 ? "forever" : `${days}d`),
   monitor: (value: string) => `monitor:${value}`,
+  seasons: (numbers: number[]) => `seasons:${numbers.join("+")}`,
   languages: (codes: string[]) => codes.join("+"),
 };
 
@@ -57,6 +58,7 @@ function shaping(overrides: Partial<RequestShaping> = {}): RequestShaping {
     qualityProfile: null,
     leaseDays: null,
     monitor: null,
+    monitorSeasons: null,
     requiredAudioLanguages: null,
     preferredAudioLanguages: null,
     notifications: [],
@@ -72,6 +74,7 @@ test("declared request heads carry the values the API lists for them, each head 
         "APPROVE",
         "SET_LEASE_DAYS",
         "SET_MONITOR",
+        "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
         "ADD_TAGS",
         "APPROVE",
@@ -80,6 +83,7 @@ test("declared request heads carry the values the API lists for them, each head 
       qualityProfiles: [],
       leaseDays: [0, 30],
       monitors: ["FUTURE_EPISODES"],
+      monitorSeasons: [1, 2],
       requiredAudioLanguages: ["eng", "jpn"],
       preferredAudioLanguages: [],
       addTags: ["sample-tag"],
@@ -91,6 +95,7 @@ test("declared request heads carry the values the API lists for them, each head 
     { head: "APPROVE", values: [] },
     { head: "SET_LEASE_DAYS", values: ["forever", "30d"] },
     { head: "SET_MONITOR", values: ["monitor:FUTURE_EPISODES"] },
+    { head: "SET_MONITOR_SEASONS", values: ["seasons:1+2"] },
     { head: "SET_REQUIRED_AUDIO_LANGUAGES", values: ["eng+jpn"] },
     { head: "ADD_TAGS", values: ["sample-tag"] },
     // A head the API has no value field for yet is listed bare.
@@ -103,6 +108,7 @@ test("shaping lists each shaped value with the rule that set it, and conflicts o
   const value = shaping({
     qualityProfile: { value: "Sample Profile", ruleSetName: "Sample rule" },
     leaseDays: { value: 0 },
+    monitorSeasons: { value: [1], ruleSetName: "Season rule" },
     requiredAudioLanguages: { value: ["eng"], ruleSetName: "Sample rule" },
     notifications: [{ value: "Sample notice", ruleSetName: "Other rule" }],
     conflicts: ["SET_MONITOR", "SET_MONITOR", "SET_PREFERRED_AUDIO_LANGUAGES"],
@@ -114,6 +120,11 @@ test("shaping lists each shaped value with the rule that set it, and conflicts o
       ruleSetName: "Sample rule",
     },
     { head: "SET_LEASE_DAYS", value: "forever", ruleSetName: null },
+    {
+      head: "SET_MONITOR_SEASONS",
+      value: "seasons:1",
+      ruleSetName: "Season rule",
+    },
     {
       head: "SET_REQUIRED_AUDIO_LANGUAGES",
       value: "eng",
@@ -168,6 +179,22 @@ test("a request held for review prefills the approver's form and marks each sugg
       SET_REQUIRED_AUDIO_LANGUAGES: "Language rule",
       SET_PREFERRED_AUDIO_LANGUAGES: "",
     },
+  });
+});
+
+test("a rule's seasons prefill an advanced selection, but never on a movie", () => {
+  const decision = {
+    effectiveOutcome: "MANUAL_REVIEW",
+    shaping: shaping({
+      monitorSeasons: { value: [1, 3], ruleSetName: "Season rule" },
+    }),
+  };
+  assert.deepEqual(requestApprovalPrefill(decision, "SERIES", PROFILES), {
+    monitorSeasons: [1, 3],
+    suggested: { SET_MONITOR_SEASONS: "Season rule" },
+  });
+  assert.deepEqual(requestApprovalPrefill(decision, "MOVIE", PROFILES), {
+    suggested: {},
   });
 });
 

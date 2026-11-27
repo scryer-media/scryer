@@ -147,6 +147,7 @@ export type RuleBuilderOutputValueSpec =
   | ({ kind: "text" } & RuleBuilderTextConstraints)
   | ({ kind: "choice"; options: string } & RuleBuilderTextConstraints)
   | { kind: "number"; min: number; max: number }
+  | { kind: "number_list"; min: number; max: number; maxItems?: number }
   | ({
       kind: "text_list";
       options?: string;
@@ -252,7 +253,7 @@ export type RuleBuilderBaseSchema = Omit<
 /// The value kinds the server describes an output with. A kind this build
 /// does not know is left out of the builder.
 export type RuleBuilderServedValueKind =
-  "FLAG" | "TEXT" | "CHOICE" | "NUMBER" | "TEXT_LIST";
+  "FLAG" | "TEXT" | "CHOICE" | "NUMBER" | "TEXT_LIST" | "NUMBER_LIST";
 
 /// One output as the `ruleBuilderSchema` query describes it.
 export type RuleBuilderOutputDescriptor = {
@@ -330,6 +331,15 @@ function servedValue(
         kind: "number",
         min: descriptor.min ?? Number.MIN_SAFE_INTEGER,
         max: descriptor.max ?? Number.MAX_SAFE_INTEGER,
+      };
+    case "NUMBER_LIST":
+      return {
+        kind: "number_list",
+        min: descriptor.min ?? Number.MIN_SAFE_INTEGER,
+        max: descriptor.max ?? Number.MAX_SAFE_INTEGER,
+        ...(descriptor.maxItems != null
+          ? { maxItems: descriptor.maxItems }
+          : {}),
       };
     case "TEXT_LIST":
       return {
@@ -884,6 +894,7 @@ export function initialRuleBuilderOutputValue(
     case "flag":
       return true;
     case "text_list":
+    case "number_list":
       return [];
     case "structured":
       return Object.fromEntries(
@@ -1259,6 +1270,29 @@ function outputBlocks(
         ],
       };
     }
+    case "number_list": {
+      // Typed as comma-separated text, so each item keeps its spacing.
+      const items = (Array.isArray(value) ? value : []).map((item) =>
+        item.trim(),
+      );
+      if (items.length === 0) return { problem: "BUILDER_VALUE_REQUIRED" };
+      if (spec.maxItems !== undefined && items.length > spec.maxItems)
+        return { problem: "BUILDER_VALUE_TOO_MANY" };
+      for (const item of items) {
+        const problem = wholeProblem(item, spec.min, spec.max);
+        if (problem) return { problem };
+      }
+      if (new Set(items.map(Number)).size !== items.length)
+        return { problem: "BUILDER_VALUE_DUPLICATE" };
+      return {
+        blocks: [
+          fill(output.template, {
+            ...base,
+            items: items.map((item) => String(Number(item))).join(", "),
+          }),
+        ],
+      };
+    }
     case "structured": {
       const parts =
         typeof value === "object" && value !== null && !Array.isArray(value)
@@ -1603,6 +1637,7 @@ function parseOutputValue(
     case "flag":
       return value === true ? true : null;
     case "text_list":
+    case "number_list":
       return isStringList(value) ? [...value] : null;
     case "structured": {
       if (!isRecord(value)) return null;

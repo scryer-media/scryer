@@ -1600,12 +1600,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Rule-picked seasons add RequestShapedNumberList: OBJECT 580->581,
+    // public types 1066->1067.
+    assert!(public_type_names.contains(&"RequestShapedNumberList"));
     assert_eq!(
         public_types.len(),
-        1066,
+        1067,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 580);
+    assert_eq!(kind_count("OBJECT"), 581);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

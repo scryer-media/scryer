@@ -5685,6 +5685,8 @@ const ru: LocaleDictionary = {
     "set_lease_days := 30 — одобрить с этим сроком хранения. 0 — хранить вечно; иначе от 1 до 3650 дней.",
   "settings.refReqOutputSetMonitor":
     'set_monitor := "FUTURE_EPISODES" — одобрить с этим отслеживанием: MONITORED или UNMONITORED для фильмов; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES или NONE для сериалов и аниме.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — одобрить с отслеживанием только этих сезонов, для сериалов и аниме. Заменяет запрошенное отслеживание и не сочетается с set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] и set_preferred_audio_languages := ["jpn", "eng"] — заменяют запрошенные списки языков аудио.',
   "settings.refReqOutputNotify": 'notify := "…" — отправить это уведомление.',
@@ -5714,6 +5716,7 @@ const ru: LocaleDictionary = {
     "{{head}}: правила задали разные значения, решает человек",
   "requests.shapingSuggested": "Предложено правилом {{rule}}",
   "requests.shapingLeaseDays": "Дней: {{count}}",
+  "requests.shapingSeasons": "Сезоны {{seasons}}",
   "requests.fallbackShapingConflict":
     "Правила задали разные значения одного и того же, поэтому решает человек.",
   "requests.fallbackShapingInvalid":
@@ -14576,6 +14579,9 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.set_lease_days.placeholder":
     "Дни, или 0, чтобы хранить вечно",
   "ruleOutput.request.set_monitor": "Отслеживание",
+  "ruleOutput.request.set_monitor_seasons": "Отслеживаемые сезоны",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Номера сезонов через запятую",
   "ruleOutput.request.set_required_audio_languages": "Обязательные языки аудио",
   "ruleOutput.request.set_preferred_audio_languages":
     "Предпочитаемые языки аудио",
