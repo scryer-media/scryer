@@ -2456,6 +2456,9 @@ pub struct AppRuntimeIntegrationState {
     /// The enabled rules that read watch progress, for the playback watcher.
     pub(crate) lifecycle_progress_rules:
         crate::lifecycle_rules::playback_watch::LifecycleProgressRuleCache,
+    /// The rule and title evaluations the playback watcher still owes.
+    pub(crate) lifecycle_playback_pending:
+        crate::lifecycle_rules::playback_watch::LifecyclePlaybackPending,
 }
 
 /// The unfiltered facts behind the navigation badges.
@@ -2743,6 +2746,7 @@ impl AppRuntimeState {
                 lifecycle_playback: Default::default(),
                 lifecycle_live_reach: Default::default(),
                 lifecycle_progress_rules: Default::default(),
+                lifecycle_playback_pending: Default::default(),
             },
         }
     }

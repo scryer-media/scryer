@@ -99,6 +99,14 @@ impl LifecycleLiveReach {
         entries.retain(|_, by_connection| !by_connection.is_empty());
     }
 
+    /// The titles anyone has live reach in, as of `now`, over every
+    /// connection.
+    pub(crate) fn titles_with_reach(&self, now: DateTime<Utc>) -> HashSet<String> {
+        let mut entries = self.entries.lock().expect("live reach lock");
+        expire(&mut entries, now);
+        entries.keys().map(|(title, _)| title.clone()).collect()
+    }
+
     /// Each title's furthest point per user, over `connection_ids`, as of
     /// `now`.
     pub(crate) fn snapshot(

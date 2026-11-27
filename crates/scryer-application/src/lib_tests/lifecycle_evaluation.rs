@@ -75,6 +75,9 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     /// When set to a subject id, recording a continuing match for that
     /// subject's candidate fails, as a lost database write would.
     pub(super) fail_record_match_for_subject: std::sync::Mutex<Option<String>>,
+    /// When set, the next evaluation run fails to start, failing that
+    /// rule's evaluation.
+    pub(super) fail_next_run_start: AtomicBool,
     candidates: Mutex<Vec<LifecycleCandidate>>,
     exclusions: Mutex<Vec<LifecycleRuleExclusion>>,
     runs: Mutex<Vec<LifecycleEvaluationRun>>,
@@ -1431,6 +1434,12 @@ impl LifecycleExclusionRepository for InMemoryLifecycleEvaluationRepo {
 #[async_trait]
 impl LifecycleEvaluationRunRepository for InMemoryLifecycleEvaluationRepo {
     async fn start_evaluation_run(&self, run: &LifecycleEvaluationRun) -> AppResult<()> {
+        if self
+            .fail_next_run_start
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("evaluation run unavailable".into()));
+        }
         self.runs.lock().await.push(run.clone());
         Ok(())
     }

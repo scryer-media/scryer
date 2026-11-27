@@ -449,6 +449,109 @@ async fn a_second_tick_on_the_same_session_writes_nothing() {
     assert!(!fixture.season_monitored(&show.season_two).await);
 }
 
+/// The pairs the watcher still owes, by rule.
+fn owed(fixture: &WatcherFixture) -> BTreeMap<String, std::collections::BTreeSet<String>> {
+    fixture
+        .app
+        .runtime
+        .integrations
+        .lifecycle_playback_pending
+        .owed()
+}
+
+/// A rule another run holds is not evaluated by the tick, and the advance
+/// is not lost: the next tick, with the same session still playing and so
+/// no new advance, evaluates the title and monitors season 2.
+#[tokio::test]
+async fn an_advance_seen_while_the_rule_runs_is_evaluated_next_tick() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+
+    let claim = fixture
+        .app
+        .claim_lifecycle_rule_run(&rule_id)
+        .expect("claim the rule");
+    let held = fixture.tick().await;
+    assert_eq!(held.titles_advanced, 1, "{held:?}");
+    assert_eq!(held.rules_evaluated, 0, "{held:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    assert_eq!(
+        owed(&fixture).get(&rule_id).map(|titles| titles.len()),
+        Some(1)
+    );
+    drop(claim);
+
+    let next = fixture.tick().await;
+    assert_eq!(next.titles_advanced, 0, "same session: {next:?}");
+    assert_eq!(next.titles_pending, 1, "{next:?}");
+    assert_eq!(next.rules_evaluated, 1, "{next:?}");
+    assert!(fixture.season_monitored(&show.season_two).await);
+    assert!(owed(&fixture).is_empty());
+
+    let quiet = fixture.tick().await;
+    assert_eq!(quiet.titles_pending, 0, "{quiet:?}");
+    assert_eq!(quiet.rules_evaluated, 0, "{quiet:?}");
+}
+
+/// A failed evaluation keeps the title owed; the next tick evaluates it.
+#[tokio::test]
+async fn a_failed_evaluation_is_tried_again_next_tick() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+
+    fixture
+        .evaluation
+        .fail_next_run_start
+        .store(true, Ordering::SeqCst);
+    let failed = fixture.tick().await;
+    assert_eq!(failed.titles_advanced, 1, "{failed:?}");
+    assert_eq!(failed.rules_evaluated, 0, "{failed:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    assert!(owed(&fixture).contains_key(&rule_id));
+
+    let next = fixture.tick().await;
+    assert_eq!(next.titles_advanced, 0, "same session: {next:?}");
+    assert_eq!(next.rules_evaluated, 1, "{next:?}");
+    assert!(fixture.season_monitored(&show.season_two).await);
+    assert!(owed(&fixture).is_empty());
+}
+
+/// Work owed to a rule is dropped once the rule is disabled, and the tick
+/// then asks no server.
+#[tokio::test]
+async fn owed_work_is_dropped_when_its_rule_is_disabled() {
+    let fixture = watcher_app();
+    fixture.seed_show().await;
+    let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+    let claim = fixture
+        .app
+        .claim_lifecycle_rule_run(&rule_id)
+        .expect("claim the rule");
+    fixture.tick().await;
+    drop(claim);
+    assert!(owed(&fixture).contains_key(&rule_id));
+
+    super::lifecycle_rules::set_rule_state(
+        &fixture.app,
+        &fixture.user,
+        &rule_id,
+        LifecycleRuleState::Disabled,
+        None,
+    )
+    .await;
+    let probes = fixture.probes.load(Ordering::SeqCst);
+    let tick = fixture.tick().await;
+    assert_eq!(tick.progress_rules, 0, "{tick:?}");
+    assert!(!tick.probed, "{tick:?}");
+    assert_eq!(fixture.probes.load(Ordering::SeqCst), probes);
+    assert!(owed(&fixture).is_empty());
+}
+
 /// With no enabled rule reading a progress fact, a tick asks no server.
 #[tokio::test]
 async fn no_progress_rule_means_no_probe() {

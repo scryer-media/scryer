@@ -146,13 +146,15 @@ impl HttpMediaServerPlaybackProbe {
     }
 }
 
-/// The plex.tv id of `token`'s owner, or `None` when plex.tv does not say.
+/// The plex.tv id of `token`'s owner, or `None` when plex.tv does not say:
+/// `id`, else `uuid`, as the account link records it.
 async fn plex_owner_id(client: &reqwest::Client, url: &Url, token: &str) -> Option<String> {
     let request = client.get(url.clone()).header("X-Plex-Token", token);
     let body = fetch_json(request).await.ok()?;
-    body.get("user")
-        .and_then(|user| user.get("id"))
-        .and_then(scalar_text)
+    let user = body.get("user")?;
+    ["id", "uuid"]
+        .into_iter()
+        .find_map(|key| user.get(key).and_then(scalar_text))
 }
 
 #[async_trait]
@@ -1381,6 +1383,48 @@ mod tests {
         Mock::given(method("GET"))
             .and(path("/users/account.json"))
             .respond_with(ResponseTemplate::new(503))
+            // A failed lookup is not kept: the next probe asks again.
+            .expect(2)
+            .mount(&server)
+            .await;
+        let probe = HttpMediaServerPlaybackProbe::with_plex_account_url(
+            Arc::new(StubConnections::new(vec![connection(
+                "plex",
+                MediaServerProvider::Plex,
+                &server.uri(),
+                Some("plex-token"),
+            )])),
+            Url::parse(&format!("{}/users/account.json", server.uri())).expect("url"),
+        );
+
+        for _ in 0..2 {
+            let snapshot = probe.active_playback().await.expect("probe");
+            // The session still holds; it just cannot be read as anyone's reach.
+            assert!(matches!(
+                &snapshot.connections[0].status,
+                PlaybackProbeStatus::Playing(sessions)
+                    if matches!(sessions.as_slice(), [PlayingMedia::Video { account_id: None, .. }])
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_plex_owner_with_only_a_uuid_is_read_under_it() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/status/sessions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"size": 1, "Metadata": [
+                    {"type": "movie", "ratingKey": "5", "title": "A", "User": {"id": "1"}}
+                ]}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/users/account.json"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"user": {"uuid": "owner-uuid"}})),
+            )
             .mount(&server)
             .await;
         let probe = HttpMediaServerPlaybackProbe::with_plex_account_url(
@@ -1394,11 +1438,13 @@ mod tests {
         );
 
         let snapshot = probe.active_playback().await.expect("probe");
-        // The session still holds; it just cannot be read as anyone's reach.
         assert!(matches!(
             &snapshot.connections[0].status,
             PlaybackProbeStatus::Playing(sessions)
-                if matches!(sessions.as_slice(), [PlayingMedia::Video { account_id: None, .. }])
+                if matches!(
+                    sessions.as_slice(),
+                    [PlayingMedia::Video { account_id: Some(id), .. }] if id == "owner-uuid"
+                )
         ));
     }
 
