@@ -350,7 +350,11 @@ pub(crate) fn parse_library_filename_with_index(
                 &owned_lookup
             }
         };
-        if let Some(episodes) = resolve_layout_episodes(&episode_identity, lookup) {
+        if let Some(episodes) = resolve_layout_episodes(
+            &episode_identity,
+            lookup,
+            scryer_domain::library_layout_applied(&title.tags),
+        ) {
             return LibraryFilenameParse {
                 query_evidence: query_build.evidence,
                 parsed_release: fallback,
@@ -923,6 +927,11 @@ struct EpisodeLookup {
     by_layout: HashMap<(u32, u32), Episode>,
     /// Keys of `by_layout` that more than one catalog episode claims.
     ambiguous_layout_episodes: HashSet<(u32, u32)>,
+    /// Episode ids by official season and episode, kept only beside a
+    /// layout: a name the layout and the official numbers both claim, for
+    /// different episodes, is read as official until the files are known to
+    /// follow the layout. A pair several episodes claim keeps all of them.
+    by_official_pair: HashMap<(u32, u32), Vec<String>>,
 }
 
 impl EpisodeLookup {
@@ -1027,6 +1036,17 @@ fn build_episode_lookup(collections: &[Collection], episodes: &[Episode]) -> Epi
                 .entry(collection_index.clone())
                 .or_default()
                 .push(episode.clone());
+        }
+    }
+    if !lookup.by_layout.is_empty() {
+        for episode in episodes {
+            if let Some(pair) = scryer_domain::official_episode_pair(episode) {
+                lookup
+                    .by_official_pair
+                    .entry(pair)
+                    .or_default()
+                    .push(episode.id.clone());
+            }
         }
     }
 
@@ -1461,9 +1481,14 @@ fn synthesize_release_metadata(
 /// The episodes a parsed single- or multi-episode name holds under the
 /// library layout, when every number it names is a laid-out episode of that
 /// season. Packs, specials and absolute-only names never match here.
+///
+/// Until `layout_applied`, the files may still carry official numbers, so a
+/// number the official numbering gives to a different episode is not read
+/// by the layout.
 fn resolve_layout_episodes(
     identity: &crate::ParsedEpisodeMetadata,
     lookup: &EpisodeLookup,
+    layout_applied: bool,
 ) -> Option<Vec<Episode>> {
     if lookup.by_layout.is_empty()
         || identity.episode_numbers.is_empty()
@@ -1484,10 +1509,18 @@ fn resolve_layout_episodes(
         .map(|number| {
             let key = (season, *number);
             if lookup.ambiguous_layout_episodes.contains(&key) {
-                None
-            } else {
-                lookup.by_layout.get(&key).cloned()
+                return None;
             }
+            let episode = lookup.by_layout.get(&key)?;
+            if !layout_applied
+                && lookup
+                    .by_official_pair
+                    .get(&key)
+                    .is_some_and(|official| official.iter().any(|id| *id != episode.id))
+            {
+                return None;
+            }
+            Some(episode.clone())
         })
         .collect()
 }
@@ -3919,7 +3952,10 @@ mod tests {
 
     #[test]
     fn a_laid_out_file_name_matches_its_episode_before_any_translation() {
-        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let title = layout_fixture_title(&[
+            "scryer:library-numbering:community",
+            scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG,
+        ]);
         let episodes = cour_split_episodes(true);
 
         let parse = layout_scan(&title, &episodes, "Lantern Harbor - S02E01.mkv");
@@ -3936,6 +3972,28 @@ mod tests {
         // episode by its official number.
         let late = layout_scan(&title, &episodes, "Lantern Harbor - S01E25.mkv");
         assert_eq!(target_ids(&late), vec!["ep-25".to_string()]);
+
+        // A pair that names the same episode both ways resolves either way.
+        let same = layout_scan(&title, &episodes, "Lantern Harbor - S01E01.mkv");
+        assert_eq!(target_ids(&same), vec!["ep-1".to_string()]);
+    }
+
+    #[test]
+    fn before_a_rename_a_pair_naming_another_official_episode_reads_as_official() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let episodes = cour_split_episodes(true);
+
+        // S02E01 is the cour's 13th episode under the layout but the official
+        // S02E01 by number; until the files are renamed it is the official one.
+        let colliding = layout_scan(&title, &episodes, "Lantern Harbor - S02E01.mkv");
+        assert_eq!(target_ids(&colliding), vec!["ep-s2e1".to_string()]);
+
+        // A pair the two numberings agree on, or that only the layout names,
+        // still reads by the layout.
+        let same = layout_scan(&title, &episodes, "Lantern Harbor - S01E01.mkv");
+        assert_eq!(target_ids(&same), vec!["ep-1".to_string()]);
+        let layout_only = layout_scan(&title, &episodes, "Lantern Harbor - S02E02.mkv");
+        assert_eq!(target_ids(&layout_only), vec!["ep-14".to_string()]);
     }
 
     #[test]

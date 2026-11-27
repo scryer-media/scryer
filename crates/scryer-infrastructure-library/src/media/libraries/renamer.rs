@@ -454,6 +454,7 @@ mod tests {
             title_folders: Vec::new(),
             folder_repairs: Vec::new(),
             naming_context: Vec::new(),
+            layout_checks: Vec::new(),
         };
 
         let results = FileSystemLibraryRenamer::new()
@@ -514,6 +515,7 @@ mod tests {
             title_folders: Vec::new(),
             folder_repairs: Vec::new(),
             naming_context: Vec::new(),
+            layout_checks: Vec::new(),
         }
     }
 

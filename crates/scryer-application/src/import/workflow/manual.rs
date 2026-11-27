@@ -1458,7 +1458,10 @@ async fn preview_manual_import(
     let layout_episodes = if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
         == scryer_domain::LibraryNumbering::Community
     {
-        manual_import_layout_index(available_episodes)
+        manual_import_layout_index(
+            available_episodes,
+            scryer_domain::library_layout_applied(&title.tags),
+        )
     } else {
         HashMap::new()
     };
@@ -1982,9 +1985,13 @@ fn manual_import_absolute_match_label(episode: &scryer_domain::Episode, matched:
 }
 
 /// Laid-out episodes by their layout season and episode. A pair two episodes
-/// claim is left out, so it never suggests either.
+/// claim is left out, so it never suggests either. Until `layout_applied`, a
+/// pair the official numbering gives to a different episode is left out too:
+/// a file may still carry its official numbers, so it goes through the usual
+/// translation and ambiguity handling instead.
 fn manual_import_layout_index(
     episodes: &[scryer_domain::Episode],
+    layout_applied: bool,
 ) -> HashMap<(u32, u32), &scryer_domain::Episode> {
     let mut index = HashMap::new();
     let mut ambiguous = HashSet::new();
@@ -2007,6 +2014,17 @@ fn manual_import_layout_index(
     }
     for key in ambiguous {
         index.remove(&key);
+    }
+    if !layout_applied && !index.is_empty() {
+        for episode in episodes {
+            if let Some(pair) = scryer_domain::official_episode_pair(episode)
+                && index
+                    .get(&pair)
+                    .is_some_and(|laid_out| laid_out.id != episode.id)
+            {
+                index.remove(&pair);
+            }
+        }
     }
     index
 }

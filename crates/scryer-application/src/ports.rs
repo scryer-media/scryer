@@ -2036,6 +2036,15 @@ pub trait TitleRepository: Send + Sync {
         Err(title_tag_registry_unsupported())
     }
 
+    /// Record that a title's files now follow its current library layout,
+    /// by adding [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]. Writes nothing
+    /// when the tag is already there or the title no longer follows Community
+    /// numbering. Returns whether the title carries the tag afterwards.
+    async fn set_library_layout_applied(&self, title_id: &str) -> AppResult<bool> {
+        let _ = title_id;
+        Ok(false)
+    }
+
     async fn list_without_external_ids(
         &self,
         facet: Option<MediaFacet>,

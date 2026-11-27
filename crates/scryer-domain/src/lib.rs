@@ -1235,6 +1235,38 @@ impl LibraryNumbering {
     }
 }
 
+/// Reserved `Title::tags` entry saying the title's files follow its current
+/// library layout: a rename applied every layout move cleanly, or the title
+/// had no episode files when it switched to Community. Any change to an
+/// episode's layout numbers removes it, so while it is absent a name on disk
+/// may still carry the official numbers.
+pub const LIBRARY_LAYOUT_APPLIED_TAG: &str = "scryer:library-layout:applied";
+
+/// Whether a title's files are known to follow its current library layout.
+#[must_use]
+pub fn library_layout_applied(tags: &[String]) -> bool {
+    tags.iter().any(|tag| tag == LIBRARY_LAYOUT_APPLIED_TAG)
+}
+
+/// An episode's official season and episode numbers, when both are positive
+/// whole numbers.
+#[must_use]
+pub fn official_episode_pair(episode: &Episode) -> Option<(u32, u32)> {
+    let season = episode
+        .season_number
+        .as_deref()?
+        .trim()
+        .parse::<u32>()
+        .ok()?;
+    let number = episode
+        .episode_number
+        .as_deref()?
+        .trim()
+        .parse::<u32>()
+        .ok()?;
+    (season > 0 && number > 0).then_some((season, number))
+}
+
 /// Whether a title's tag bag says SMG serves a community layout for it.
 #[must_use]
 pub fn title_has_community_layout(tags: &[String]) -> bool {

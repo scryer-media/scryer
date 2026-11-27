@@ -354,14 +354,14 @@ impl TitleStore {
                         &options_patch,
                         &requested_root_folder_id,
                     );
-                    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
-                    clear_layout_on_leaving_community_tx(
+                    reconcile_library_numbering_change_tx(
                         tx,
                         &title.id,
                         &previous_tags,
-                        &title.tags,
+                        &mut title.tags,
                     )
                     .await?;
+                    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
                     let title = load_title_tx_or_not_found(tx, &title.id, true).await?;
                     Ok(CreateTitleOutcome {
                         title,
@@ -1292,11 +1292,25 @@ impl TitleRepository for TitleStore {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
                 let previous_tags = title.tags.clone();
                 apply_user_tag_patch(&mut title.tags, &add, &remove)?;
+                reconcile_library_numbering_change_tx(
+                    tx,
+                    &title.id,
+                    &previous_tags,
+                    &mut title.tags,
+                )
+                .await?;
                 persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
-                clear_layout_on_leaving_community_tx(tx, &title.id, &previous_tags, &title.tags)
-                    .await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
+        })
+        .await
+    }
+
+    async fn set_library_layout_applied(&self, title_id: &str) -> AppResult<bool> {
+        let title_id = title_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "set_library_layout_applied", move |tx| {
+            let title_id = title_id.clone();
+            Box::pin(async move { set_library_layout_applied_tx(tx, &title_id, true).await })
         })
         .await
     }
@@ -3618,9 +3632,9 @@ impl TitleRepository for TitleStore {
                 if let Some(root_folder_id) = root_folder_id {
                     title.root_folder_id = root_folder_id;
                 }
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
-                clear_layout_on_leaving_community_tx(tx, &title.id, &previous_tags, &title.tags)
+                reconcile_library_numbering_change_tx(tx, &title.id, &previous_tags, &mut title.tags)
                     .await?;
+                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -7135,9 +7149,9 @@ pub(crate) async fn create_or_get_title_tx(
         .await?;
         let previous_tags = existing.tags.clone();
         apply_reused_title_options_patch(&mut existing, options_patch, &title.root_folder_id);
-        persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
-        clear_layout_on_leaving_community_tx(tx, &existing.id, &previous_tags, &existing.tags)
+        reconcile_library_numbering_change_tx(tx, &existing.id, &previous_tags, &mut existing.tags)
             .await?;
+        persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
         return Ok(CreateTitleOutcome {
             title: load_title_tx_or_not_found(tx, &existing.id, true).await?,
             reused_existing: true,
@@ -7596,21 +7610,80 @@ fn apply_reused_title_options_patch(
     }
 }
 
-/// Put every episode of a title that just left Community library numbering
-/// back on its official numbers, in the transaction that saved the setting,
-/// so a title is never stored on another numbering with layout numbers left
-/// behind. A write that does not change the numbering issues nothing. The
-/// frozen season numbers stay, so switching back lays the same seasons out.
-async fn clear_layout_on_leaving_community_tx(
+/// Add or remove one title's [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]
+/// inside `tx`, writing the title only when the tag changes. The tag is only
+/// added while the title follows Community numbering. Returns whether the
+/// title now carries it.
+pub(crate) async fn set_library_layout_applied_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    applied: bool,
+) -> AppResult<bool> {
+    let Some(mut title) =
+        load_title_tx_with_mode(tx, title_id, true, PersistedTitleReadMode::Canonical).await?
+    else {
+        return Ok(false);
+    };
+    let present = scryer_domain::library_layout_applied(&title.tags);
+    if applied == present {
+        return Ok(present);
+    }
+    if applied {
+        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+            != scryer_domain::LibraryNumbering::Community
+        {
+            return Ok(false);
+        }
+        title
+            .tags
+            .push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+    } else {
+        title
+            .tags
+            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+    }
+    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+    Ok(applied)
+}
+
+/// Keep a title's library layout in step with a library numbering change, in
+/// the transaction that saves it, before the title is written. A write that
+/// does not change the numbering issues nothing.
+///
+/// Any change of numbering moves every laid-out episode's numbers, so the
+/// files no longer follow the layout and the applied tag is removed. A switch
+/// to Community while the title has no files at all leaves nothing to rename,
+/// so the tag is set. Leaving Community puts every episode back on its
+/// official numbers, so a title is never stored on another numbering with
+/// layout numbers left behind. The frozen season numbers stay, so switching
+/// back lays the same seasons out.
+async fn reconcile_library_numbering_change_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     previous_tags: &[String],
-    tags: &[String],
+    tags: &mut Vec<String>,
 ) -> AppResult<()> {
     use scryer_domain::LibraryNumbering;
-    if LibraryNumbering::from_title_tags(previous_tags) != LibraryNumbering::Community
-        || LibraryNumbering::from_title_tags(tags) == LibraryNumbering::Community
-    {
+    let previous = LibraryNumbering::from_title_tags(previous_tags);
+    let next = LibraryNumbering::from_title_tags(tags);
+    if previous == next {
+        return Ok(());
+    }
+    tags.retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+    if next == LibraryNumbering::Community {
+        let has_files = SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?
+        .is_some();
+        if !has_files {
+            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+        }
+        return Ok(());
+    }
+    if previous != LibraryNumbering::Community {
         return Ok(());
     }
     tx.execute(

@@ -119,16 +119,20 @@ pub fn from_title_projected(
         extract_tag_string(&title.tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX)
             .as_deref()
             .and_then(ReleaseNumberingValue::from_app_str);
-    let (library_numbering, community_layout_available) = if title.facet == MediaFacet::Movie {
-        (None, false)
-    } else {
-        (
-            extract_tag_string(&title.tags, scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX)
-                .as_deref()
-                .and_then(LibraryNumberingValue::from_app_str),
-            scryer_domain::title_has_community_layout(&title.tags),
-        )
-    };
+    let (library_numbering, community_layout_available, library_layout_applied) =
+        if title.facet == MediaFacet::Movie {
+            (None, false, false)
+        } else {
+            (
+                extract_tag_string(&title.tags, scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX)
+                    .as_deref()
+                    .and_then(LibraryNumberingValue::from_app_str),
+                scryer_domain::title_has_community_layout(&title.tags),
+                scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+                    == scryer_domain::LibraryNumbering::Community
+                    && scryer_domain::library_layout_applied(&title.tags),
+            )
+        };
     let poster_upstream = title.poster_source_url.as_deref().or(title
         .poster_url
         .as_deref()
@@ -234,6 +238,7 @@ pub fn from_title_projected(
         release_numbering,
         library_numbering,
         community_layout_available,
+        library_layout_applied,
     }
 }
 

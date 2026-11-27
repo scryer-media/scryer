@@ -749,6 +749,14 @@ impl ShowRepository for ShowStore {
                         }
                     }
                 }
+                // A file whose episode moves to other layout numbers no longer
+                // follows the layout, so the title is no longer known to.
+                if layout_pair_changes_for_filed_episodes_tx(tx, &title_id, &layouts).await? {
+                    crate::media::titles::store::set_library_layout_applied_tx(
+                        tx, &title_id, false,
+                    )
+                    .await?;
+                }
                 write_episode_layouts_tx(tx, &title_id, &layouts).await
             })
         })
@@ -2784,6 +2792,61 @@ async fn rekey_layout_assignments_tx(
     Ok(())
 }
 
+/// Whether any of `layouts` gives an episode that has a file other layout
+/// numbers than it holds now. Only episodes with a file are read; a season
+/// name change alone moves no file.
+async fn layout_pair_changes_for_filed_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    layouts: &[scryer_application::EpisodeLayoutWrite],
+) -> AppResult<bool> {
+    let next = layouts
+        .iter()
+        .map(|write| {
+            (
+                write.episode_id.as_str(),
+                write.layout.as_ref().map(|layout| {
+                    (
+                        i64::from(layout.season_number),
+                        i64::from(layout.episode_number),
+                    )
+                }),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    for chunk in layouts.chunks(EPISODE_LAYOUT_CHUNK) {
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        let mut args = Vec::with_capacity(chunk.len() + 1);
+        args.push(SqlArg::Text(title_id.to_string()));
+        args.extend(
+            chunk
+                .iter()
+                .map(|write| SqlArg::Text(write.episode_id.clone())),
+        );
+        let sql = format!(
+            "SELECT e.id, e.layout_season_number, e.layout_episode_number \
+             FROM episodes e \
+             WHERE e.title_id = {{}} AND e.id IN ({placeholders}) \
+               AND EXISTS (SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id)"
+        );
+        let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+        for row in &rows {
+            let id = row.text("id")?;
+            let current = match (
+                row.opt_i64("layout_season_number")?,
+                row.opt_i64("layout_episode_number")?,
+            ) {
+                (Some(season), Some(episode)) => Some((season, episode)),
+                _ => None,
+            };
+            if next.get(id.as_str()).is_some_and(|next| *next != current) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// One statement per chunk: every column is a `CASE id` over the chunk's rows.
 async fn write_episode_layouts_tx(
     tx: &mut SqlTx<'_>,
@@ -3983,6 +4046,16 @@ mod collection_ordered_path_tests {
         .execute(pool)
         .await
         .expect("create layout season index");
+        // A layout write reads which episodes have files.
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS file_episode_map (
+                file_id TEXT NOT NULL, episode_id TEXT NOT NULL,
+                PRIMARY KEY (file_id, episode_id)
+            )",
+        )
+        .execute(pool)
+        .await
+        .expect("create file episode map table");
     }
 
     fn layout(

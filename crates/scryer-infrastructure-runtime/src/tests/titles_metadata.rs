@@ -3800,3 +3800,149 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
 
     let _ = std::fs::remove_file(db);
 }
+
+#[tokio::test]
+async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() {
+    let (services, db) = temp_services("scryer_title_library_layout_applied").await;
+    let catalog = title_store(&services);
+    let shows = show_store(&services);
+    let media_files = media_file_store(&services);
+    let mut title = make_test_title("title-layout-applied", None);
+    title.facet = MediaFacet::Anime;
+    title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Anime);
+    TitleRepository::create(&catalog, title.clone())
+        .await
+        .expect("title should insert");
+    let episode = Episode {
+        layout: None,
+        id: "layout-applied-s01e13".to_string(),
+        title_id: title.id.clone(),
+        collection_id: None,
+        episode_type: scryer_domain::EpisodeType::Standard,
+        episode_number: Some("13".to_string()),
+        season_number: Some("1".to_string()),
+        episode_label: None,
+        title: Some("Fixture Episode 13".to_string()),
+        air_date: None,
+        duration_seconds: None,
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: None,
+        tmdb_id: None,
+        image_url: None,
+        monitored: true,
+        created_at: Utc::now(),
+    };
+    ShowRepository::create_episode(&shows, episode.clone())
+        .await
+        .expect("episode should insert");
+    let applied = || async {
+        let tags = TitleRepository::get_by_id(&catalog, &title.id)
+            .await
+            .expect("title should load")
+            .expect("title exists")
+            .tags;
+        scryer_domain::library_layout_applied(&tags)
+    };
+    let community = || Some(vec!["scryer:library-numbering:community".to_string()]);
+    let frozen = scryer_domain::LayoutSeasonAssignment {
+        entry_key: "anidb:63003".to_string(),
+        season_number: 2,
+        anidb_id: Some(63_003),
+        ..Default::default()
+    };
+    let lay_out = |episode_number: i32| {
+        let shows = &shows;
+        let title_id = title.id.clone();
+        let episode_id = episode.id.clone();
+        let frozen = frozen.clone();
+        async move {
+            ShowRepository::apply_episode_layouts(
+                shows,
+                &title_id,
+                "community",
+                &[],
+                std::slice::from_ref(&frozen),
+                &[scryer_application::EpisodeLayoutWrite {
+                    episode_id,
+                    layout: Some(scryer_domain::EpisodeLayout {
+                        season_number: 2,
+                        episode_number,
+                        season_name: None,
+                    }),
+                    entry_key: Some(frozen.entry_key.clone()),
+                }],
+            )
+            .await
+            .expect("layout should write");
+        }
+    };
+
+    // A switch to Community with no episode files has nothing to rename.
+    TitleRepository::update_metadata(&catalog, &title.id, None, None, community(), None)
+        .await
+        .expect("community should save");
+    assert!(applied().await);
+
+    // A layout write that only touches episodes without files keeps it.
+    lay_out(1).await;
+    assert!(applied().await);
+
+    let file_id = media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/library/Fixture Show/Season 01/Fixture Show - S01E13.mkv".to_string(),
+            size_bytes: 4_096,
+            ..Default::default()
+        })
+        .await
+        .expect("media file should insert");
+    media_files
+        .link_file_to_episode(&file_id, &episode.id)
+        .await
+        .expect("file should link");
+
+    // A changed layout pair for an episode with a file clears it.
+    lay_out(2).await;
+    assert!(!applied().await);
+
+    assert!(
+        TitleRepository::set_library_layout_applied(&catalog, &title.id)
+            .await
+            .expect("tag should set")
+    );
+    assert!(applied().await);
+    // Writing the same layout again changes nothing.
+    lay_out(2).await;
+    assert!(applied().await);
+    assert!(
+        TitleRepository::set_library_layout_applied(&catalog, &title.id)
+            .await
+            .expect("second set is a no-op"),
+        "an applied title stays applied"
+    );
+
+    // Leaving Community drops it, and coming back with files on disk does not
+    // set it again.
+    TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(vec![]), None)
+        .await
+        .expect("official should save");
+    assert!(!applied().await);
+    assert!(
+        !TitleRepository::set_library_layout_applied(&catalog, &title.id)
+            .await
+            .expect("set on an official title"),
+        "only a Community title carries the tag"
+    );
+    TitleRepository::update_metadata(&catalog, &title.id, None, None, community(), None)
+        .await
+        .expect("community should save again");
+    assert!(!applied().await);
+
+    let _ = std::fs::remove_file(db);
+}

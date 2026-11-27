@@ -63,6 +63,107 @@ pub const SIGNAL_SYNC_PROVIDERS: [MediaServerProvider; 3] = [
     MediaServerProvider::Plex,
 ];
 
+/// Index `episodes` by the season and episode their signals carry; see
+/// `signal_episode_index`.
+fn build_signal_episode_index(
+    episodes: Vec<scryer_domain::Episode>,
+    community_titles: &HashMap<String, bool>,
+) -> (EpisodeNumberIndex, EpisodeExternalIdIndex) {
+    let mut index = EpisodeNumberIndex::new();
+    let mut by_external_id = EpisodeExternalIdIndex::new();
+    // Until a Community title's files are known to follow its layout, a
+    // layout pair the official numbering gives to a different episode
+    // still means that official episode, so the laid-out one is indexed
+    // under its official numbers instead.
+    let official_pairs = {
+        let mut pairs = HashMap::<(&str, i64, i64), Vec<&str>>::new();
+        for episode in &episodes {
+            if community_titles.get(&episode.title_id) != Some(&false) {
+                continue;
+            }
+            if let Some((season, number)) = official_signal_pair(episode) {
+                pairs
+                    .entry((episode.title_id.as_str(), season, number))
+                    .or_default()
+                    .push(episode.id.as_str());
+            }
+        }
+        pairs
+    };
+    let layout_collisions = episodes
+        .iter()
+        .filter(|episode| community_titles.get(&episode.title_id) == Some(&false))
+        .filter_map(|episode| {
+            let layout = episode.layout.as_ref()?;
+            official_pairs
+                .get(&(
+                    episode.title_id.as_str(),
+                    i64::from(layout.season_number),
+                    i64::from(layout.episode_number),
+                ))?
+                .iter()
+                .any(|id| *id != episode.id)
+                .then(|| episode.id.clone())
+        })
+        .collect::<HashSet<_>>();
+    drop(official_pairs);
+    {
+        for episode in episodes {
+            let title_id = &episode.title_id;
+            if community_titles.contains_key(title_id) {
+                for (source, value) in [
+                    ("tvdb", episode.tvdb_id.as_deref()),
+                    ("tmdb", episode.tmdb_id.as_deref()),
+                ] {
+                    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+                        continue;
+                    };
+                    by_external_id
+                        .entry((title_id.clone(), source.to_string(), value.to_string()))
+                        .or_default()
+                        .push(episode.id.clone());
+                }
+                if let Some(layout) = episode.layout.as_ref()
+                    && !layout_collisions.contains(&episode.id)
+                {
+                    index
+                        .entry((
+                            title_id.clone(),
+                            i64::from(layout.season_number),
+                            i64::from(layout.episode_number),
+                        ))
+                        .or_default()
+                        .push(episode.id.clone());
+                    continue;
+                }
+            }
+            let Some((season, number)) = official_signal_pair(&episode) else {
+                continue;
+            };
+            index
+                .entry((title_id.clone(), season, number))
+                .or_default()
+                .push(episode.id.clone());
+        }
+    }
+    (index, by_external_id)
+}
+
+/// An episode's official season and episode as the signal index keys them.
+/// Scryer stores both numbers as text; anything that does not parse as an
+/// integer has none.
+fn official_signal_pair(episode: &scryer_domain::Episode) -> Option<(i64, i64)> {
+    let season = episode
+        .season_number
+        .as_deref()
+        .and_then(|value| value.trim().parse::<i64>().ok())?;
+    let number = episode
+        .episode_number
+        .as_deref()
+        .and_then(|value| value.trim().parse::<i64>().ok())?;
+    Some((season, number))
+}
+
 /// One connection's sweep state as an operator reads it: the stored row plus
 /// whether its last clean sweep still counts for the watch gate.
 #[derive(Clone, Debug)]
@@ -830,11 +931,12 @@ impl AppUseCase {
     }
 
     /// [`Self::signal_title_index`], with the matched titles whose Library
-    /// numbering is Community beside it.
+    /// numbering is Community beside it, each with whether its files are
+    /// known to follow the layout.
     async fn signal_title_index_with_numbering(
         &self,
         items: &[ProviderPlayedItem],
-    ) -> AppResult<(TitleExternalIdIndex, HashSet<String>)> {
+    ) -> AppResult<(TitleExternalIdIndex, HashMap<String, bool>)> {
         let mut seen = HashSet::new();
         let mut lookups: Vec<TitleExternalIdLookup> = Vec::new();
         for item in items {
@@ -864,7 +966,7 @@ impl AppUseCase {
         }
 
         if lookups.is_empty() {
-            return Ok((TitleExternalIdIndex::new(), HashSet::new()));
+            return Ok((TitleExternalIdIndex::new(), HashMap::new()));
         }
 
         let matches = self
@@ -875,7 +977,7 @@ impl AppUseCase {
             .await?;
 
         let mut index = TitleExternalIdIndex::new();
-        let mut community_titles = HashSet::new();
+        let mut community_titles = HashMap::new();
         for matched in matches {
             let Some(lookup) = lookups.get(matched.lookup_index) else {
                 continue;
@@ -883,7 +985,10 @@ impl AppUseCase {
             if scryer_domain::LibraryNumbering::from_title_tags(&matched.title.tags)
                 == scryer_domain::LibraryNumbering::Community
             {
-                community_titles.insert(matched.title.id.clone());
+                community_titles.insert(
+                    matched.title.id.clone(),
+                    scryer_domain::library_layout_applied(&matched.title.tags),
+                );
             }
             index
                 .entry((lookup.source.clone(), lookup.external_id.clone()))
@@ -905,12 +1010,10 @@ impl AppUseCase {
     async fn signal_episode_index(
         &self,
         title_ids: &[String],
-        community_titles: &HashSet<String>,
+        community_titles: &HashMap<String, bool>,
     ) -> AppResult<(EpisodeNumberIndex, EpisodeExternalIdIndex)> {
-        let mut index = EpisodeNumberIndex::new();
-        let mut by_external_id = EpisodeExternalIdIndex::new();
         if title_ids.is_empty() {
-            return Ok((index, by_external_id));
+            return Ok((EpisodeNumberIndex::new(), EpisodeExternalIdIndex::new()));
         }
         let episodes = self
             .services
@@ -918,56 +1021,7 @@ impl AppUseCase {
             .shows
             .list_episodes_for_titles(title_ids)
             .await?;
-        {
-            for episode in episodes {
-                let title_id = &episode.title_id;
-                if community_titles.contains(title_id) {
-                    for (source, value) in [
-                        ("tvdb", episode.tvdb_id.as_deref()),
-                        ("tmdb", episode.tmdb_id.as_deref()),
-                    ] {
-                        let Some(value) = value.map(str::trim).filter(|value| !value.is_empty())
-                        else {
-                            continue;
-                        };
-                        by_external_id
-                            .entry((title_id.clone(), source.to_string(), value.to_string()))
-                            .or_default()
-                            .push(episode.id.clone());
-                    }
-                    if let Some(layout) = episode.layout.as_ref() {
-                        index
-                            .entry((
-                                title_id.clone(),
-                                i64::from(layout.season_number),
-                                i64::from(layout.episode_number),
-                            ))
-                            .or_default()
-                            .push(episode.id.clone());
-                        continue;
-                    }
-                }
-                let Some(season) = episode
-                    .season_number
-                    .as_deref()
-                    .and_then(|value| value.trim().parse::<i64>().ok())
-                else {
-                    continue;
-                };
-                let Some(number) = episode
-                    .episode_number
-                    .as_deref()
-                    .and_then(|value| value.trim().parse::<i64>().ok())
-                else {
-                    continue;
-                };
-                index
-                    .entry((title_id.clone(), season, number))
-                    .or_default()
-                    .push(episode.id.clone());
-            }
-        }
-        Ok((index, by_external_id))
+        Ok(build_signal_episode_index(episodes, community_titles))
     }
 
     /// Write the per-connection state row, logging rather than failing if the
@@ -1022,4 +1076,88 @@ pub fn log_signal_sync_report(report: &MediaServerSignalSyncReport) {
         signals_unmapped = report.signals_unmapped,
         "media-server signal sync finished"
     );
+}
+
+#[cfg(test)]
+mod signal_episode_index_tests {
+    use super::*;
+
+    fn episode(
+        id: &str,
+        season: &str,
+        number: &str,
+        layout: Option<(i32, i32)>,
+    ) -> scryer_domain::Episode {
+        scryer_domain::Episode {
+            layout: layout.map(
+                |(season_number, episode_number)| scryer_domain::EpisodeLayout {
+                    season_number,
+                    episode_number,
+                    season_name: None,
+                },
+            ),
+            id: id.into(),
+            title_id: "title-lantern-harbor".into(),
+            collection_id: None,
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some(number.into()),
+            season_number: Some(season.into()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: chrono::Utc::now(),
+        }
+    }
+
+    /// Lantern Harbor: official S01E13 is laid out as S02E01, while the
+    /// official S02E01 is another episode.
+    fn lantern_harbor() -> Vec<scryer_domain::Episode> {
+        vec![
+            episode("ep-1", "1", "1", Some((1, 1))),
+            episode("ep-13", "1", "13", Some((2, 1))),
+            episode("ep-14", "1", "14", Some((2, 2))),
+            episode("ep-s2e1", "2", "1", None),
+        ]
+    }
+
+    fn at(index: &EpisodeNumberIndex, season: i64, number: i64) -> Vec<String> {
+        index
+            .get(&("title-lantern-harbor".to_string(), season, number))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn before_a_rename_a_colliding_layout_pair_signals_the_official_episode() {
+        let community = HashMap::from([("title-lantern-harbor".to_string(), false)]);
+        let (index, _) = build_signal_episode_index(lantern_harbor(), &community);
+        assert_eq!(at(&index, 2, 1), vec!["ep-s2e1".to_string()]);
+        assert_eq!(at(&index, 1, 13), vec!["ep-13".to_string()]);
+        assert_eq!(at(&index, 1, 1), vec!["ep-1".to_string()]);
+        assert_eq!(at(&index, 2, 2), vec!["ep-14".to_string()]);
+    }
+
+    #[test]
+    fn after_a_rename_the_layout_pair_signals_the_laid_out_episode() {
+        let community = HashMap::from([("title-lantern-harbor".to_string(), true)]);
+        let (index, _) = build_signal_episode_index(lantern_harbor(), &community);
+        assert_eq!(
+            at(&index, 2, 1),
+            vec!["ep-13".to_string(), "ep-s2e1".to_string()]
+        );
+        assert!(at(&index, 1, 13).is_empty());
+        assert_eq!(at(&index, 1, 1), vec!["ep-1".to_string()]);
+    }
 }

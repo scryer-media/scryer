@@ -186,6 +186,84 @@ pub struct RenamePlan {
     pub folder_repairs: Vec<RenamePlanTitleFolder>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub naming_context: Vec<RenameNamingContext>,
+    /// The Community titles of the plan whose files are not yet known to
+    /// follow their layout. Never serialized and never part of the
+    /// fingerprint: it only decides, once the plan is applied, which titles
+    /// now follow their layout.
+    #[serde(skip)]
+    pub layout_checks: Vec<RenameLayoutCheck>,
+}
+
+/// What a plan was built from for one Community title, so applying it can
+/// tell whether the title's files now follow its layout.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RenameLayoutCheck {
+    pub title_id: String,
+    /// Every episode of the title with the layout it had, by episode id.
+    pub layouts: Vec<(String, Option<scryer_domain::EpisodeLayout>)>,
+    /// The current paths of the title's files that hold a laid-out episode.
+    pub layout_file_paths: HashSet<String>,
+}
+
+impl RenameLayoutCheck {
+    fn from_episodes(title_id: &str, episodes: &[Episode], media_files: &[TitleMediaFile]) -> Self {
+        let mut layouts = episodes
+            .iter()
+            .map(|episode| (episode.id.clone(), episode.layout.clone()))
+            .collect::<Vec<_>>();
+        layouts.sort_by(|left, right| left.0.cmp(&right.0));
+        let laid_out = episodes
+            .iter()
+            .filter(|episode| episode.layout.is_some())
+            .map(|episode| episode.id.as_str())
+            .collect::<HashSet<_>>();
+        let layout_file_paths = media_files
+            .iter()
+            .filter(|file| {
+                file.episode_id
+                    .as_deref()
+                    .is_some_and(|episode_id| laid_out.contains(episode_id))
+            })
+            .map(|file| file.file_path.clone())
+            .collect();
+        Self {
+            title_id: title_id.to_string(),
+            layouts,
+            layout_file_paths,
+        }
+    }
+
+    /// Whether every file holding a laid-out episode now sits where the
+    /// layout puts it: moved there by this apply, or already there.
+    fn files_follow_layout(&self, results: &[RenameApplyItemResult]) -> bool {
+        let mut settled = HashSet::new();
+        for result in results {
+            if !self.layout_file_paths.contains(&result.current_path) {
+                continue;
+            }
+            let in_place = result.status == RenameApplyStatus::Applied
+                || (result.write_action == RenameWriteAction::Noop
+                    && result.status != RenameApplyStatus::Failed);
+            if !in_place {
+                return false;
+            }
+            settled.insert(result.current_path.as_str());
+        }
+        settled.len() == self.layout_file_paths.len()
+    }
+
+    fn layouts_unchanged(&self, episodes: &[Episode]) -> bool {
+        let mut current = episodes
+            .iter()
+            .map(|episode| (episode.id.as_str(), episode.layout.as_ref()))
+            .collect::<Vec<_>>();
+        current.sort_by(|left, right| left.0.cmp(right.0));
+        current.len() == self.layouts.len()
+            && current
+                .iter()
+                .zip(&self.layouts)
+                .all(|(current, planned)| current.0 == planned.0 && current.1 == planned.1.as_ref())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -849,7 +927,57 @@ impl AppUseCase {
             ));
         }
 
-        self.apply_rename_plan(actor, preview).await
+        let layout_checks = preview.layout_checks.clone();
+        let result = self.apply_rename_plan(actor, preview).await?;
+        self.record_layouts_applied(&layout_checks, &result.items)
+            .await;
+        Ok(result)
+    }
+
+    /// Tag each Community title whose files this apply left following its
+    /// layout: every file holding a laid-out episode moved or already sat in
+    /// place, and no episode's layout changed since the plan was built. The
+    /// layout check and the tag write hold the layout write lock, so a layout
+    /// written meanwhile either shows up in the check or clears the tag after
+    /// it. Reads the episodes once per such title; touches no file.
+    async fn record_layouts_applied(
+        &self,
+        checks: &[RenameLayoutCheck],
+        results: &[RenameApplyItemResult],
+    ) {
+        for check in checks {
+            if !check.files_follow_layout(results) {
+                continue;
+            }
+            let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
+                .lock()
+                .await;
+            let episodes = match self
+                .services
+                .catalog
+                .shows
+                .list_episodes_for_title(&check.title_id)
+                .await
+            {
+                Ok(episodes) => episodes,
+                Err(error) => {
+                    warn!(title_id = %check.title_id, %error, "could not re-read the layout after a rename");
+                    continue;
+                }
+            };
+            if !check.layouts_unchanged(&episodes) {
+                continue;
+            }
+            if let Err(error) = self
+                .services
+                .catalog
+                .titles
+                .set_library_layout_applied(&check.title_id)
+                .await
+            {
+                warn!(title_id = %check.title_id, %error, "could not record that the files follow the layout");
+            }
+        }
     }
 
     /// Give one media file the name its current episode links render, the way
@@ -2577,6 +2705,7 @@ impl AppUseCase {
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
+        let mut layout_checks = Vec::new();
         for title in titles {
             let effective_language = effective_languages
                 .get(&title.id)
@@ -2588,6 +2717,7 @@ impl AppUseCase {
                     effective_language,
                     &settings,
                     &mut planning,
+                    &mut layout_checks,
                 )
                 .await?;
             // A movie whose folder move would strand an Additional is blocked
@@ -2633,6 +2763,7 @@ impl AppUseCase {
         );
         plan.title_folders = title_folders;
         plan.folder_repairs = folder_repairs;
+        plan.layout_checks = layout_checks;
         // First title wins for a repeated id, as a linear search would.
         let mut titles_by_id = HashMap::with_capacity(titles.len());
         for title in titles {
@@ -2771,6 +2902,7 @@ impl AppUseCase {
         effective_language: &str,
         settings: &RenamePlanSettings,
         planning: &mut RenamePlanningState,
+        layout_checks: &mut Vec<RenameLayoutCheck>,
     ) -> AppResult<(Vec<RenamePlanItem>, Option<RenamePlanTitleFolder>)> {
         let mut title = title.clone();
         if title
@@ -2853,6 +2985,13 @@ impl AppUseCase {
         } else {
             HashMap::new()
         };
+        if community && !scryer_domain::library_layout_applied(&title.tags) {
+            layout_checks.push(RenameLayoutCheck::from_episodes(
+                &title.id,
+                &episodes,
+                &media_files,
+            ));
+        }
 
         // Item building stats every source file and probes every destination,
         // so it runs on the blocking pool instead of stalling a runtime worker
@@ -6408,6 +6547,7 @@ pub(crate) fn build_rename_plan_from_items(
         title_folders: Vec::new(),
         folder_repairs: Vec::new(),
         naming_context: Vec::new(),
+        layout_checks: Vec::new(),
     }
 }
 
