@@ -2,6 +2,7 @@ import { Check, Download, X } from "lucide-react";
 import { DownloadClientConfigField } from "@/components/common/download-client-config-field";
 import { DownloadClientRemotePathMappingsField } from "@/components/common/download-client-remote-path-mappings-field";
 import { PluginVisualLabel } from "@/components/common/plugin-visual";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   SetupBackButton,
@@ -32,15 +33,18 @@ import {
   buildWeaverApiKeyUrl,
   downloadClientConfigFieldValue,
   FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS,
+  isBetaDownloadClientType,
 } from "@/lib/utils/download-clients";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import * as React from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 function DownloadClientTypeOptionContent({
+  t,
   typeValue,
   label,
 }: {
+  t: (key: string) => string;
   typeValue: string;
   label: string;
 }) {
@@ -48,7 +52,18 @@ function DownloadClientTypeOptionContent({
     <PluginVisualLabel
       providerType={typeValue}
       pluginType="download_client"
-      label={label}
+      label={
+        isBetaDownloadClientType(typeValue) ? (
+          <span className="inline-flex items-center gap-2">
+            {label}
+            <Badge tone="warning" className="text-[11px]">
+              {t("settings.pluginBeta")}
+            </Badge>
+          </span>
+        ) : (
+          label
+        )
+      }
     />
   );
 }
@@ -163,6 +178,7 @@ export function SetupDownloadClientView({
             <SelectTrigger id="setup-download-client-type" className="w-full">
               <SelectValue aria-label={selectedDownloadClientLabel}>
                 <DownloadClientTypeOptionContent
+                  t={t}
                   typeValue={draft.clientType}
                   label={selectedDownloadClientLabel}
                 />
@@ -176,6 +192,7 @@ export function SetupDownloadClientView({
                   textValue={option.label}
                 >
                   <DownloadClientTypeOptionContent
+                    t={t}
                     typeValue={option.value}
                     label={option.label}
                   />

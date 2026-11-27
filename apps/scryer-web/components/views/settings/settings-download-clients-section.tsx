@@ -17,6 +17,7 @@ import {
 } from "@/components/common/plugin-visual";
 import { InfoHelp } from "@/components/common/info-help";
 import { ProxyAssignmentSelect } from "@/components/common/proxy-assignment-select";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -40,6 +41,7 @@ import {
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
   isBuiltInDownloadClientConfigField,
+  isBetaDownloadClientType,
   isHostlessDownloadClientType,
 } from "@/lib/utils/download-clients";
 import { DEFAULT_PORT_FOR_CLIENT_TYPE } from "@/lib/constants/download-clients";
@@ -551,11 +553,23 @@ function DownloadClientTypeOptionContent({
   label: string;
   className?: string;
 }) {
+  const t = useTranslate();
   return (
     <PluginVisualLabel
       providerType={typeValue}
       pluginType="download_client"
-      label={label}
+      label={
+        isBetaDownloadClientType(typeValue) ? (
+          <span className="inline-flex items-center gap-2">
+            {label}
+            <Badge tone="warning" className="text-[11px]">
+              {t("settings.pluginBeta")}
+            </Badge>
+          </span>
+        ) : (
+          label
+        )
+      }
       className={className}
     />
   );

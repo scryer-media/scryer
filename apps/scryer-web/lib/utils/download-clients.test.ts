@@ -9,6 +9,7 @@ import {
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
   isFileBackedDownloadClientConfigField,
+  isBetaDownloadClientType,
   isHostlessDownloadClientType,
   normalizeDownloadClientDraft,
 } from "./download-clients.ts";
@@ -151,7 +152,11 @@ test("a cleared saved descriptor text field is sent as an empty string and shows
       }),
       fields,
       new Set(),
-      { category: "synthetic-saved", directory: "/synthetic/saved", limit: "3" },
+      {
+        category: "synthetic-saved",
+        directory: "/synthetic/saved",
+        limit: "3",
+      },
     ),
   );
 
@@ -425,6 +430,8 @@ test("TorBox is offered with a token, a download folder and the downloader limit
   );
   assert.ok(option, "torbox is a built-in type");
   assert.ok(isHostlessDownloadClientType("TorBox"));
+  assert.ok(isBetaDownloadClientType("TorBox"));
+  assert.ok(!isBetaDownloadClientType("weaver"));
   assert.equal(
     downloadClientConnectionTestBlocker(
       draft({ clientType: "torbox", host: "", port: "" }),
