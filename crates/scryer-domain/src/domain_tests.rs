@@ -1645,11 +1645,74 @@ fn a_frozen_season_number_wins_over_what_smg_serves_now() {
     let plan = plan_community_layout(Some(&renumbered), &episodes, &frozen);
     assert!(plan.new_assignments.is_empty());
     assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
+    // The difference is reported, never applied.
+    assert_eq!(
+        plan.drift,
+        vec![LayoutSeasonDrift {
+            entry_key: "anidb:9002".into(),
+            frozen_season_number: 3,
+            served_season_number: 2,
+        }]
+    );
 
     let withdrawn = layout_bridge(vec![layout_entry(Some(9002), None, None, 1, 13, 24)]);
     let plan = plan_community_layout(Some(&withdrawn), &episodes, &frozen);
     assert!(plan.new_assignments.is_empty());
     assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
+    // SMG serving no number is not a different number.
+    assert!(plan.drift.is_empty());
+
+    let agreeing = layout_bridge(vec![layout_entry(Some(9002), Some(3), None, 1, 13, 24)]);
+    let plan = plan_community_layout(Some(&agreeing), &episodes, &frozen);
+    assert!(plan.drift.is_empty());
+}
+
+fn laid_out_episode(id: &str, layout: Option<(i32, i32, Option<&str>)>) -> Episode {
+    Episode {
+        layout: layout.map(
+            |(season_number, episode_number, season_name)| EpisodeLayout {
+                season_number,
+                episode_number,
+                season_name: season_name.map(str::to_string),
+            },
+        ),
+        season_number: Some("1".into()),
+        episode_number: Some("13".into()),
+        ..scale_episode(id, None, None)
+    }
+}
+
+#[test]
+fn layout_placement_needs_community_and_one_laid_out_season() {
+    let first = laid_out_episode("e13", Some((2, 1, Some("Second Cour"))));
+    let second = laid_out_episode("e14", Some((2, 2, Some("Second Cour"))));
+    let other_season = laid_out_episode("e25", Some((3, 1, None)));
+    let official = laid_out_episode("e26", None);
+
+    assert_eq!(
+        layout_placement(LibraryNumbering::Community, &[&first, &second]),
+        Some(LayoutPlacement {
+            season_number: 2,
+            episode_numbers: vec![1, 2],
+            season_name: Some("Second Cour"),
+        })
+    );
+    // Official numbering never places by the layout, even with one stored.
+    assert_eq!(
+        layout_placement(LibraryNumbering::Official, &[&first]),
+        None
+    );
+    // A file mixing seasons, or laid-out and official episodes, keeps the
+    // official numbers so its name never mixes the two.
+    assert_eq!(
+        layout_placement(LibraryNumbering::Community, &[&first, &other_season]),
+        None
+    );
+    assert_eq!(
+        layout_placement(LibraryNumbering::Community, &[&first, &official]),
+        None
+    );
+    assert_eq!(layout_placement(LibraryNumbering::Community, &[]), None);
 }
 
 #[test]

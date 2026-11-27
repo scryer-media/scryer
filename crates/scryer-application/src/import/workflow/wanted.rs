@@ -101,6 +101,24 @@ async fn execute_resolved_episode_import(
     // replaced by this pass.
     placed_files: &DownloadPlacedFiles,
 ) -> AppResult<EpisodeImportOutcome> {
+    // A Community title names and places the file by the library layout when
+    // every target episode has one; matching above still used the official
+    // numbers.
+    let layout_targets = target_episodes.iter().collect::<Vec<_>>();
+    let layout = scryer_domain::layout_placement(
+        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        &layout_targets,
+    );
+    let layout_episode_token = layout
+        .as_ref()
+        .map(crate::library::rename::layout_episode_token);
+    let rename_season = layout
+        .as_ref()
+        .map_or(rename_season, |placement| placement.season_number);
+    let rename_episode_number = layout_episode_token
+        .as_deref()
+        .unwrap_or(rename_episode_number);
+    let rename_season_name = layout.as_ref().and_then(|placement| placement.season_name);
     let use_season_folders = app.resolve_use_season_folders(title).await?;
     let source_size = import_source_size(source_video).await?;
     let target_episode_ids = target_episodes
@@ -205,7 +223,7 @@ async fn execute_resolved_episode_import(
             rename_episode_number,
             rename_absolute_number,
             rename_episode_title,
-            effective_quality_label.as_deref(),
+            effective_quality_label.as_deref(), rename_season_name,
         );
         // Same guard as the movie additional path: a retried import of a
         // source this title already holds as an additional copy must resolve
@@ -426,7 +444,7 @@ async fn execute_resolved_episode_import(
         rename_episode_number,
         rename_absolute_number,
         rename_episode_title,
-        precheck_quality_label.as_deref(),
+        precheck_quality_label.as_deref(), rename_season_name,
     );
 
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
@@ -656,7 +674,7 @@ async fn execute_resolved_episode_import(
         rename_episode_number,
         rename_absolute_number,
         rename_episode_title,
-        effective_quality_label.as_deref(),
+        effective_quality_label.as_deref(), rename_season_name,
     );
     let manual_replacement = matches!(
         runtime_sample_mode,

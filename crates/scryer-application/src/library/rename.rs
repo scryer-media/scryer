@@ -131,7 +131,24 @@ pub struct RenamePlanItem {
     /// still round-trips.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub companion_of: Option<String>,
+    /// Set when the item is skipped because its destination is where another
+    /// episode's file of the same title sits: the episodes of each file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_collision: Option<RenameEpisodeCollision>,
 }
+
+/// The two files of a destination collision between episodes of one title.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RenameEpisodeCollision {
+    /// The episodes of the file that was to move.
+    pub episode_ids: Vec<String>,
+    /// The episodes of the file already at the destination.
+    pub occupant_episode_ids: Vec<String>,
+}
+
+/// Reason code of an item skipped because another episode's file of the same
+/// title sits at its destination.
+pub const RENAME_COLLISION_WITH_OTHER_EPISODE: &str = "collision_with_other_episode";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenamePlan {
@@ -4268,6 +4285,7 @@ fn insert_title_order_tokens(
 pub(crate) fn render_episode_folder_name(
     title: &Title,
     season: u32,
+    season_name: Option<&str>,
     season_template: &str,
     specials_template: &str,
 ) -> String {
@@ -4278,6 +4296,10 @@ pub(crate) fn render_episode_folder_name(
     };
     let mut tokens = build_title_folder_tokens(title, title.year);
     tokens.insert("season".to_string(), season.to_string());
+    tokens.insert(
+        "season_name".to_string(),
+        season_name.unwrap_or_default().to_string(),
+    );
     let rendered = render_title_folder_template_components(template, &tokens);
     if rendered.is_empty() {
         render_title_folder_template(default_template, &tokens)
@@ -4370,6 +4392,7 @@ fn episode_parent_path_for_renamed_file(
     media_root: &str,
     folder_template: &str,
     season: Option<u32>,
+    season_name: Option<&str>,
     season_folder_template: &str,
     specials_folder_template: &str,
 ) -> PathBuf {
@@ -4388,6 +4411,7 @@ fn episode_parent_path_for_renamed_file(
     desired_root.join(render_episode_folder_name(
         title,
         season,
+        season_name,
         season_folder_template,
         specials_folder_template,
     ))
@@ -4452,6 +4476,9 @@ struct ResolvedSeriesRenameMetadata {
     episode: String,
     absolute_episode: String,
     episode_title: String,
+    /// The layout season's name, when the file sits in a community layout
+    /// season that has one; empty otherwise.
+    season_name: String,
 }
 
 #[derive(Clone)]
@@ -4541,6 +4568,7 @@ fn rename_plan_item(
         source_size_bytes,
         source_mtime_unix_ms,
         companion_of: None,
+        episode_collision: None,
     }
 }
 
@@ -4938,6 +4966,7 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "episode"
             | "episode_title"
             | "absolute_episode"
+            | "season_name"
     ) || TITLE_EXTERNAL_ID_TOKENS
         .iter()
         .any(|(token_name, _)| *token_name == token)
@@ -4970,7 +4999,12 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             MediaFacet::Movie => token == "edition",
             MediaFacet::Series | MediaFacet::Anime => matches!(
                 token,
-                "season" | "season_order" | "episode" | "episode_title" | "absolute_episode"
+                "season"
+                    | "season_order"
+                    | "episode"
+                    | "episode_title"
+                    | "absolute_episode"
+                    | "season_name"
             ),
         }
 }
@@ -4990,7 +5024,7 @@ fn is_supported_title_folder_token(token: &str) -> bool {
 }
 
 fn is_supported_season_folder_token(token: &str) -> bool {
-    token == "season" || is_supported_title_folder_token(token)
+    matches!(token, "season" | "season_name") || is_supported_title_folder_token(token)
 }
 
 fn insert_title_external_id_tokens(tokens: &mut BTreeMap<String, String>, title: &Title) {
@@ -5405,6 +5439,8 @@ pub(crate) struct SeriesRenameNumbering<'a> {
     pub(crate) episode: &'a str,
     pub(crate) absolute_episode: &'a str,
     pub(crate) episode_title: &'a str,
+    /// The layout season's name; empty for a file under official numbers.
+    pub(crate) season_name: &'a str,
 }
 
 pub(crate) fn insert_series_rename_tokens(
@@ -5425,6 +5461,7 @@ pub(crate) fn insert_series_rename_tokens(
         "episode_title".to_string(),
         numbering.episode_title.to_string(),
     );
+    tokens.insert("season_name".to_string(), numbering.season_name.to_string());
 }
 
 fn resolve_rendered_rename_filename(
@@ -5565,7 +5602,20 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
             .then_with(|| left.file.id.cmp(&right.file.id))
     });
 
-    grouped_files
+    // Under the community layout a file's destination can be where another
+    // episode's file sits today; that file's episodes are recorded beside the
+    // skip so the collision can be shown.
+    let guard_episode_collisions = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        == scryer_domain::LibraryNumbering::Community
+        && episodes_by_id
+            .values()
+            .any(|episode| episode.layout.is_some());
+    let source_episode_ids = grouped_files
+        .iter()
+        .map(|source| source.episode_ids.clone())
+        .collect::<Vec<_>>();
+
+    let mut items = grouped_files
         .into_iter()
         .map(|source| {
             build_series_media_file_rename_plan_item(
@@ -5584,7 +5634,47 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
                 planning,
             )
         })
-        .collect()
+        .collect::<Vec<_>>();
+    if guard_episode_collisions {
+        mark_episode_destination_collisions(&mut items, &source_episode_ids);
+    }
+    items
+}
+
+/// Skip each move whose destination is the current path of another file in
+/// the same title's plan. The disk never overwrites, so such a move could
+/// only fail at apply; the occupant moving away first is left to a later
+/// rename, once the destination is free.
+fn mark_episode_destination_collisions(items: &mut [RenamePlanItem], episode_ids: &[Vec<String>]) {
+    let current_paths = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| (rename_planning_path_key(&item.current_path), index))
+        .collect::<HashMap<_, _>>();
+    for index in 0..items.len() {
+        let item = &items[index];
+        if item.write_action != RenameWriteAction::Move {
+            continue;
+        }
+        let Some(proposed) = item.proposed_path.as_deref() else {
+            continue;
+        };
+        let Some(&occupant) = current_paths.get(&rename_planning_path_key(proposed)) else {
+            continue;
+        };
+        if occupant == index {
+            continue;
+        }
+        let collision = RenameEpisodeCollision {
+            episode_ids: episode_ids.get(index).cloned().unwrap_or_default(),
+            occupant_episode_ids: episode_ids.get(occupant).cloned().unwrap_or_default(),
+        };
+        let item = &mut items[index];
+        item.collision = true;
+        item.reason_code = RENAME_COLLISION_WITH_OTHER_EPISODE.to_string();
+        item.write_action = RenameWriteAction::Skip;
+        item.episode_collision = Some(collision);
+    }
 }
 
 fn group_title_media_files(media_files: Vec<TitleMediaFile>) -> Vec<GroupedTitleMediaFile> {
@@ -5664,6 +5754,7 @@ fn build_series_media_file_rename_plan_item(
         episodes_by_id,
         &source,
         &parsed,
+        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
     );
     let tokens = series_media_file_rename_tokens(
         title,
@@ -5697,6 +5788,7 @@ fn build_series_media_file_rename_plan_item(
         media_root,
         folder_template,
         rename_metadata.season.parse::<u32>().ok(),
+        Some(rename_metadata.season_name.as_str()).filter(|name| !name.is_empty()),
         season_folder_template,
         specials_folder_template,
     );
@@ -5725,6 +5817,7 @@ fn series_media_file_rename_tokens(
             episode: &rename_metadata.episode,
             absolute_episode: &rename_metadata.absolute_episode,
             episode_title: &rename_metadata.episode_title,
+            season_name: &rename_metadata.season_name,
         },
     );
     tokens
@@ -5736,9 +5829,36 @@ fn resolve_series_rename_metadata(
     episodes_by_id: &HashMap<String, Episode>,
     source: &GroupedTitleMediaFile,
     parsed: &ParsedReleaseMetadata,
+    numbering: scryer_domain::LibraryNumbering,
 ) -> ResolvedSeriesRenameMetadata {
     let linked_episodes =
         select_sorted_episodes(&source.episode_ids, episodes_by_id, collections_by_id);
+    if let Some(placement) = scryer_domain::layout_placement(numbering, &linked_episodes) {
+        // The layout season is the file's season and its order alike, so a
+        // template on either token places the file in the layout season.
+        let season = placement.season_number.to_string();
+        let episode = layout_episode_token(&placement);
+        return ResolvedSeriesRenameMetadata {
+            collection_id: None,
+            season_order: season.clone(),
+            absolute_episode: format_number_token(
+                collect_absolute_episode_numbers(&linked_episodes),
+                3,
+                true,
+            )
+            .or_else(|| {
+                parsed
+                    .episode
+                    .as_ref()
+                    .and_then(parsed_absolute_episode_token)
+            })
+            .unwrap_or_else(|| episode.clone()),
+            episode_title: join_episode_titles(&linked_episodes).unwrap_or_default(),
+            season_name: placement.season_name.unwrap_or_default().to_string(),
+            season,
+            episode,
+        };
+    }
     if let Some(primary_episode) = linked_episodes.first().copied() {
         let collection = primary_episode
             .collection_id
@@ -5774,6 +5894,7 @@ fn resolve_series_rename_metadata(
             .or_else(|| parsed_episode.and_then(parsed_absolute_episode_token))
             .unwrap_or_else(|| episode.clone()),
             episode_title: join_episode_titles(&linked_episodes).unwrap_or_default(),
+            season_name: String::new(),
             season,
             episode,
         };
@@ -5799,6 +5920,7 @@ fn resolve_series_rename_metadata(
             .and_then(parsed_absolute_episode_token)
             .unwrap_or_else(|| episode.clone()),
         episode_title: String::new(),
+        season_name: String::new(),
         season,
         episode,
     }
@@ -5856,6 +5978,12 @@ fn join_episode_titles(episodes: &[&Episode]) -> Option<String> {
     } else {
         Some(titles.join(" + "))
     }
+}
+
+/// The `{episode}` token of a file placed by the library layout: its layout
+/// episode numbers, rendered the way rename renders official ones.
+pub(crate) fn layout_episode_token(placement: &scryer_domain::LayoutPlacement<'_>) -> String {
+    format_number_token(placement.episode_numbers.clone(), 2, false).unwrap_or_default()
 }
 
 fn format_number_token(mut numbers: Vec<u32>, width: usize, pad_single: bool) -> Option<String> {

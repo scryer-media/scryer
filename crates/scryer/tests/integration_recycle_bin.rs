@@ -3079,3 +3079,198 @@ async fn default_recycle_bins_recycle_from_each_library_into_their_own_root() {
         recycle_from_root_and_expect_success(&ctx, root, name).await;
     }
 }
+
+fn layout_fixture_episode(
+    id: &str,
+    title_id: &str,
+    season: &str,
+    number: &str,
+) -> scryer_domain::Episode {
+    scryer_domain::Episode {
+        layout: None,
+        id: id.to_string(),
+        title_id: title_id.to_string(),
+        collection_id: None,
+        episode_type: scryer_domain::EpisodeType::Standard,
+        episode_number: Some(number.to_string()),
+        season_number: Some(season.to_string()),
+        episode_label: None,
+        title: Some(format!("Fixture Episode {number}")),
+        air_date: None,
+        duration_seconds: None,
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: None,
+        tmdb_id: None,
+        image_url: None,
+        monitored: true,
+        created_at: Utc::now(),
+    }
+}
+
+#[tokio::test]
+async fn a_laid_out_episode_restores_into_its_layout_season_folder() {
+    let ctx = TestContext::new().await;
+    seed_recycle_bin_setting_definition(&ctx).await;
+    let root = tempfile::tempdir().expect("library root");
+    let title_dir = root.path().join("Lantern Harbor (2031)");
+    let official_season = title_dir.join("Season 01");
+    std::fs::create_dir_all(&official_season).expect("create official season folder");
+    let library =
+        seed_library_with_facet(&ctx, "Layout Restore", root.path(), MediaFacet::Anime).await;
+    let title_id = "title-layout-restore";
+    seed_title_with_facet(
+        &ctx,
+        title_id,
+        &library,
+        Some(title_dir.to_string_lossy().to_string()),
+        MediaFacet::Anime,
+    )
+    .await;
+    TitleRepository::update_metadata(
+        &ctx.titles,
+        title_id,
+        None,
+        None,
+        Some(vec!["scryer:library-numbering:community".to_string()]),
+        None,
+    )
+    .await
+    .expect("set community numbering");
+
+    let episode = layout_fixture_episode("layout-restore-s01e13", title_id, "1", "13");
+    ShowRepository::create_episode(&ctx.shows, episode.clone())
+        .await
+        .expect("create episode");
+    let frozen = scryer_domain::LayoutSeasonAssignment {
+        entry_key: "anidb:73002".to_string(),
+        season_number: 2,
+        anidb_id: Some(73_002),
+        ..Default::default()
+    };
+    ShowRepository::apply_episode_layouts(
+        &ctx.shows,
+        title_id,
+        "community",
+        &[],
+        std::slice::from_ref(&frozen),
+        &[scryer_application::EpisodeLayoutWrite {
+            episode_id: episode.id.clone(),
+            layout: Some(scryer_domain::EpisodeLayout {
+                season_number: 2,
+                episode_number: 1,
+                season_name: None,
+            }),
+            entry_key: Some(frozen.entry_key.clone()),
+        }],
+    )
+    .await
+    .expect("lay the episode out");
+
+    let file_name = "Lantern.Harbor.S01E13.1080p.WEB-DL.mkv";
+    let original_path = official_season.join(file_name);
+    std::fs::write(&original_path, b"laid out episode").expect("write episode file");
+    let recycle_result = recycle_file(
+        &RecycleBinConfig {
+            enabled: true,
+            base_path: root.path().join(".scryer-recycle"),
+            retention_days: 7,
+            cleanup_enabled: true,
+            validation_error: None,
+            source_roots: vec![root.path().to_path_buf()],
+        },
+        &original_path,
+        RecycleManifest {
+            schema: None,
+            entry_id: None,
+            source_operation_id: None,
+            recycled_at: Utc::now().to_rfc3339(),
+            original_path: original_path.to_string_lossy().to_string(),
+            original_file_id: None,
+            size_bytes: 16,
+            title_id: Some(title_id.to_string()),
+            media_root: None,
+            reason: "user_deleted".to_string(),
+            status: None,
+            replacement_file_id: None,
+            replacement_path: None,
+            episode_ids: Some(vec![episode.id.clone()]),
+            media_row: None,
+        },
+        scryer_domain::VerificationDepth::Quick,
+    )
+    .await
+    .expect("recycle episode file")
+    .expect("file should be recycled");
+    let entry_id = recycle_result.entry_id;
+
+    let manager = persisted_manage_titles_actor(
+        &ctx,
+        "layout-restore-manager",
+        std::slice::from_ref(&library.id),
+    )
+    .await;
+    let preview = ctx
+        .app
+        .preview_restore_recycled_items(&manager, vec![entry_id.clone()])
+        .await
+        .expect("preview restore");
+    let destination = title_dir.join("Season 2").join(file_name);
+    assert_eq!(
+        preview.items[0].destination_path,
+        destination.to_string_lossy()
+    );
+    assert_eq!(
+        preview.items[0].original_path,
+        original_path.to_string_lossy()
+    );
+
+    let refused = ctx
+        .app
+        .start_restore_recycled_items_job(
+            &manager,
+            vec![entry_id.clone()],
+            scryer_application::RecycleRestoreConflictPolicy::ReplaceExisting,
+            &preview.fingerprint,
+        )
+        .await
+        .expect_err("replacing away from the original path is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(
+            scryer_application::error_reasons::jobs::RECYCLE_RESTORE_REPLACE_REQUIRES_ORIGINAL_PATH
+        )
+    );
+
+    let accepted = ctx
+        .app
+        .start_restore_recycled_items_job(
+            &manager,
+            vec![entry_id.clone()],
+            scryer_application::RecycleRestoreConflictPolicy::KeepBoth,
+            &preview.fingerprint,
+        )
+        .await
+        .expect("accept restore");
+    let terminal = wait_for_terminal_job(
+        &ctx,
+        &manager,
+        JobKey::RecycleBinRestore,
+        &accepted.job_run.id,
+    )
+    .await;
+    assert_eq!(terminal.status, JobRunStatus::Completed);
+    assert_eq!(
+        std::fs::read(&destination).expect("restored into the layout season"),
+        b"laid out episode"
+    );
+    assert!(
+        !original_path.exists(),
+        "the official season folder gets nothing back"
+    );
+}

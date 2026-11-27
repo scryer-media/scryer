@@ -478,6 +478,16 @@ pub(crate) fn render_episodes_nfo(
     let mut buf = Cursor::new(Vec::new());
     let mut w = Writer::new_with_indent(&mut buf, b' ', 2);
 
+    // A file the library layout places is numbered by the layout here too, so
+    // the media server shows the season and episode the file is named for.
+    // The episode's own provider id below still names the official episode.
+    let layout_episodes = episodes.iter().collect::<Vec<_>>();
+    let laid_out = scryer_domain::layout_placement(
+        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        &layout_episodes,
+    )
+    .is_some();
+
     write_xml_decl(&mut w);
     for episode in episodes {
         w.write_event(Event::Start(BytesStart::new("episodedetails")))
@@ -485,11 +495,19 @@ pub(crate) fn render_episodes_nfo(
 
         write_optional_non_empty_element(&mut w, "title", episode.title.as_deref());
         write_element(&mut w, "showtitle", &title.name);
-        if let Some(season) = episode.season_number.as_deref() {
-            write_element(&mut w, "season", season);
-        }
-        if let Some(episode_number) = episode.episode_number.as_deref() {
-            write_element(&mut w, "episode", episode_number);
+        match episode.layout.as_ref().filter(|_| laid_out) {
+            Some(layout) => {
+                write_element(&mut w, "season", &layout.season_number.to_string());
+                write_element(&mut w, "episode", &layout.episode_number.to_string());
+            }
+            None => {
+                if let Some(season) = episode.season_number.as_deref() {
+                    write_element(&mut w, "season", season);
+                }
+                if let Some(episode_number) = episode.episode_number.as_deref() {
+                    write_element(&mut w, "episode", episode_number);
+                }
+            }
         }
         write_optional_non_empty_element(&mut w, "aired", episode.air_date.as_deref());
         write_optional_non_empty_element(&mut w, "plot", episode.overview.as_deref());

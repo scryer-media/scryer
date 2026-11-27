@@ -18305,6 +18305,16 @@ type MediaRenamePlanItemPayload {
 	Source modification time as Unix milliseconds, or null when unavailable.
 	"""
 	sourceMtimeUnixMs: Long
+	"""
+	Episodes of this file, set when the item is skipped because another
+	episode's file of the same title sits at its destination.
+	"""
+	collisionEpisodeIds: [ID!]!
+	"""
+	Episodes of the file already at the destination, set with
+	`collisionEpisodeIds`.
+	"""
+	collisionOccupantEpisodeIds: [ID!]!
 }
 
 """
@@ -28474,6 +28484,12 @@ type RecycleRestorePreviewItemPayload {
 	Original path that would be restored.
 	"""
 	originalPath: String!
+	"""
+	Path the file is restored to. It differs from `originalPath` only for
+	an episode file of a title laid out by community seasons, which returns
+	to its layout season's folder.
+	"""
+	destinationPath: String!
 	"""
 	Whether the destination is currently occupied.
 	"""

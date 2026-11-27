@@ -1259,6 +1259,56 @@ pub struct EpisodeLayout {
     pub season_name: Option<String>,
 }
 
+/// Where a file's episodes sit on disk under the title's library layout.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutPlacement<'a> {
+    pub season_number: u32,
+    /// The layout episode numbers, in the order the episodes were given.
+    pub episode_numbers: Vec<u32>,
+    pub season_name: Option<&'a str>,
+}
+
+/// The layout placement of a file carrying `episodes`, or `None` when the file
+/// is placed under the official numbers.
+///
+/// Only a title whose Library numbering is Community has one, and only when
+/// every episode carries a layout in the same regular season. Any other file,
+/// including one that mixes laid-out and official episodes, keeps the official
+/// numbers, so its name never mixes the two.
+#[must_use]
+pub fn layout_placement<'a>(
+    numbering: LibraryNumbering,
+    episodes: &[&'a Episode],
+) -> Option<LayoutPlacement<'a>> {
+    if numbering != LibraryNumbering::Community || episodes.is_empty() {
+        return None;
+    }
+    let mut placement: Option<LayoutPlacement<'a>> = None;
+    for episode in episodes {
+        let layout = episode.layout.as_ref()?;
+        let season = u32::try_from(layout.season_number)
+            .ok()
+            .filter(|season| *season > 0)?;
+        let number = u32::try_from(layout.episode_number)
+            .ok()
+            .filter(|number| *number > 0)?;
+        match placement.as_mut() {
+            None => {
+                placement = Some(LayoutPlacement {
+                    season_number: season,
+                    episode_numbers: vec![number],
+                    season_name: layout.season_name.as_deref(),
+                });
+            }
+            Some(current) if current.season_number == season => {
+                current.episode_numbers.push(number);
+            }
+            Some(_) => return None,
+        }
+    }
+    placement
+}
+
 /// The layout season number a title froze for one community entry the first
 /// time it was materialized. Later hydrations reuse it, so an upstream change
 /// never renumbers a season the instance already laid out.
@@ -1354,6 +1404,17 @@ pub struct CommunityLayoutPlan {
     /// episode id, so a store that loses a freeze to a concurrent one can put
     /// that entry's episodes back on official numbers.
     pub episode_entry_keys: std::collections::HashMap<String, String>,
+    /// Frozen entries SMG now numbers with a different season. The frozen
+    /// season stays; these are reported so the difference can be seen.
+    pub drift: Vec<LayoutSeasonDrift>,
+}
+
+/// A frozen community season SMG now serves under another number.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutSeasonDrift {
+    pub entry_key: String,
+    pub frozen_season_number: i32,
+    pub served_season_number: i32,
 }
 
 /// Lay a title's episodes out in the community order `bridge` serves.
@@ -1389,6 +1450,7 @@ pub fn plan_community_layout(
     let mut claimed = vec![false; frozen.len()];
     let mut new_assignments = Vec::new();
     let mut rekeyed = Vec::new();
+    let mut drift = Vec::new();
     // (entry, layout season, frozen key) for every entry that is laid out.
     let mut numbered: Vec<(&AnimeCommunitySeason, i32, String)> = Vec::new();
     let entries: Vec<(&AnimeCommunitySeason, String)> = bridge
@@ -1447,6 +1509,15 @@ pub fn plan_community_layout(
                 rekeyed.push(LayoutSeasonRekey {
                     previous_entry_key: row.entry_key.clone(),
                     assignment: next,
+                });
+            }
+            if let Some(served) = entry.season_number.filter(|served| *served > 0)
+                && served != row.season_number
+            {
+                drift.push(LayoutSeasonDrift {
+                    entry_key: next_key.clone(),
+                    frozen_season_number: row.season_number,
+                    served_season_number: served,
                 });
             }
             numbered.push((entry, row.season_number, next_key));
@@ -1508,6 +1579,7 @@ pub fn plan_community_layout(
         rekeyed,
         layouts,
         episode_entry_keys,
+        drift,
     }
 }
 

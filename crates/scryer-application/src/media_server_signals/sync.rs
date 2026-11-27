@@ -44,8 +44,8 @@ use serde::Serialize;
 use tracing::{info, warn};
 
 use crate::media_server_signals::mapping::{
-    EpisodeNumberIndex, MappedSignalSubject, SIGNAL_EXTERNAL_ID_SOURCES, ScryerLibraryPaths,
-    TitleExternalIdIndex, is_foreign_item, resolve_subject,
+    EpisodeExternalIdIndex, EpisodeNumberIndex, MappedSignalSubject, SIGNAL_EXTERNAL_ID_SOURCES,
+    ScryerLibraryPaths, TitleExternalIdIndex, is_foreign_item, resolve_subject_with_episode_ids,
 };
 use crate::media_server_signals::reasons;
 use crate::ports::{
@@ -795,7 +795,7 @@ impl AppUseCase {
             return Ok((Vec::new(), TitleExternalIdIndex::new()));
         }
 
-        let titles = self.signal_title_index(items).await?;
+        let (titles, community_titles) = self.signal_title_index_with_numbering(items).await?;
 
         // Only series that resolved need their episodes loaded, and each one is
         // loaded once no matter how many of its episodes were watched.
@@ -807,11 +807,13 @@ impl AppUseCase {
         series_ids.sort();
         series_ids.dedup();
 
-        let episodes = self.signal_episode_index(&series_ids).await?;
+        let (episodes, episode_ids) = self
+            .signal_episode_index(&series_ids, &community_titles)
+            .await?;
 
         let subjects = items
             .iter()
-            .map(|item| resolve_subject(item, &titles, &episodes))
+            .map(|item| resolve_subject_with_episode_ids(item, &titles, &episodes, &episode_ids))
             .collect();
         Ok((subjects, titles))
     }
@@ -822,6 +824,17 @@ impl AppUseCase {
         &self,
         items: &[ProviderPlayedItem],
     ) -> AppResult<TitleExternalIdIndex> {
+        self.signal_title_index_with_numbering(items)
+            .await
+            .map(|(index, _)| index)
+    }
+
+    /// [`Self::signal_title_index`], with the matched titles whose Library
+    /// numbering is Community beside it.
+    async fn signal_title_index_with_numbering(
+        &self,
+        items: &[ProviderPlayedItem],
+    ) -> AppResult<(TitleExternalIdIndex, HashSet<String>)> {
         let mut seen = HashSet::new();
         let mut lookups: Vec<TitleExternalIdLookup> = Vec::new();
         for item in items {
@@ -851,7 +864,7 @@ impl AppUseCase {
         }
 
         if lookups.is_empty() {
-            return Ok(TitleExternalIdIndex::new());
+            return Ok((TitleExternalIdIndex::new(), HashSet::new()));
         }
 
         let matches = self
@@ -862,16 +875,22 @@ impl AppUseCase {
             .await?;
 
         let mut index = TitleExternalIdIndex::new();
+        let mut community_titles = HashSet::new();
         for matched in matches {
             let Some(lookup) = lookups.get(matched.lookup_index) else {
                 continue;
             };
+            if scryer_domain::LibraryNumbering::from_title_tags(&matched.title.tags)
+                == scryer_domain::LibraryNumbering::Community
+            {
+                community_titles.insert(matched.title.id.clone());
+            }
             index
                 .entry((lookup.source.clone(), lookup.external_id.clone()))
                 .or_default()
                 .push((matched.title.id.clone(), matched.title.facet.clone()));
         }
-        Ok(index)
+        Ok((index, community_titles))
     }
 
     /// Season/episode coordinates for the resolved series.
@@ -879,16 +898,55 @@ impl AppUseCase {
     /// Scryer stores both numbers as text; anything that does not parse as an
     /// integer is left out of the index rather than compared as a string, so a
     /// label like `"Special"` can never collide with episode 0.
-    async fn signal_episode_index(&self, title_ids: &[String]) -> AppResult<EpisodeNumberIndex> {
+    ///
+    /// A title in `community_titles` places each laid-out episode under its
+    /// layout season and episode instead, the numbers its files and NFOs
+    /// carry, and indexes its episodes by their own provider ids as well.
+    async fn signal_episode_index(
+        &self,
+        title_ids: &[String],
+        community_titles: &HashSet<String>,
+    ) -> AppResult<(EpisodeNumberIndex, EpisodeExternalIdIndex)> {
         let mut index = EpisodeNumberIndex::new();
-        for title_id in title_ids {
-            let episodes = self
-                .services
-                .catalog
-                .shows
-                .list_episodes_for_title(title_id)
-                .await?;
+        let mut by_external_id = EpisodeExternalIdIndex::new();
+        if title_ids.is_empty() {
+            return Ok((index, by_external_id));
+        }
+        let episodes = self
+            .services
+            .catalog
+            .shows
+            .list_episodes_for_titles(title_ids)
+            .await?;
+        {
             for episode in episodes {
+                let title_id = &episode.title_id;
+                if community_titles.contains(title_id) {
+                    for (source, value) in [
+                        ("tvdb", episode.tvdb_id.as_deref()),
+                        ("tmdb", episode.tmdb_id.as_deref()),
+                    ] {
+                        let Some(value) = value.map(str::trim).filter(|value| !value.is_empty())
+                        else {
+                            continue;
+                        };
+                        by_external_id
+                            .entry((title_id.clone(), source.to_string(), value.to_string()))
+                            .or_default()
+                            .push(episode.id.clone());
+                    }
+                    if let Some(layout) = episode.layout.as_ref() {
+                        index
+                            .entry((
+                                title_id.clone(),
+                                i64::from(layout.season_number),
+                                i64::from(layout.episode_number),
+                            ))
+                            .or_default()
+                            .push(episode.id.clone());
+                        continue;
+                    }
+                }
                 let Some(season) = episode
                     .season_number
                     .as_deref()
@@ -909,7 +967,7 @@ impl AppUseCase {
                     .push(episode.id.clone());
             }
         }
-        Ok(index)
+        Ok((index, by_external_id))
     }
 
     /// Write the per-connection state row, logging rather than failing if the

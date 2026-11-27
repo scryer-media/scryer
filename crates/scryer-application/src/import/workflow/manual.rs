@@ -1452,6 +1452,17 @@ async fn preview_manual_import(
         Vec::new()
     };
 
+    // A title laid out by community seasons names its files by the layout;
+    // index the laid-out episodes once so a file named that way is suggested
+    // directly.
+    let layout_episodes = if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        == scryer_domain::LibraryNumbering::Community
+    {
+        manual_import_layout_index(available_episodes)
+    } else {
+        HashMap::new()
+    };
+
     // For each file, parse and attempt auto-match
     let mut previews = Vec::new();
     for candidate in &video_files {
@@ -1480,14 +1491,22 @@ async fn preview_manual_import(
         // Translate community anime numbering into the catalog's own before the
         // suggestion lookups, so a file named in per-cour numbering points at
         // the episode the user actually has. Inert without a bridge.
+        let layout_match = parsed
+            .episode
+            .as_ref()
+            .and_then(|episode| manual_import_layout_match(episode, &layout_episodes));
         let literal_parsed = parsed.clone();
-        let mut numbering = crate::anime_numbering::translate_release_numbering(
-            anime_numbering_bridge.as_ref(),
-            title,
-            available_episodes,
-            &mut parsed,
-            file_reference_date(path),
-        );
+        let mut numbering = if layout_match.is_some() {
+            crate::anime_numbering::NumberingResolution::Unchanged
+        } else {
+            crate::anime_numbering::translate_release_numbering(
+                anime_numbering_bridge.as_ref(),
+                title,
+                available_episodes,
+                &mut parsed,
+                file_reference_date(path),
+            )
+        };
         // A community season index can collide with an official season. The
         // recorded grab disambiguates that collision when every literal member
         // is inside its scope and the community reading is wholly outside it.
@@ -1532,8 +1551,8 @@ async fn preview_manual_import(
         // name.
         let quality = release_evidence_quality_for_title(path, release_evidence, title);
 
-        let mut suggested_episode_id = None;
-        let mut suggested_episode_label = None;
+        let mut suggested_episode_id = layout_match.map(|episode| episode.id.clone());
+        let mut suggested_episode_label = layout_match.map(manual_import_episode_label);
         let mut parsed_season = None;
         let mut parsed_episodes = Vec::new();
 
@@ -1548,7 +1567,7 @@ async fn preview_manual_import(
             if let Some(ep_num) = ep_meta
                 .episode_numbers
                 .first()
-                .filter(|_| !numbering_ambiguous)
+                .filter(|_| !numbering_ambiguous && suggested_episode_id.is_none())
             {
                 let ep_str = ep_num.to_string();
                 if let Ok(Some(episode)) = app
@@ -1960,6 +1979,55 @@ fn manual_import_absolute_match_label(episode: &scryer_domain::Episode, matched:
         Some((numbering, title)) => format!("{numbering} (file {matched}) — {title}"),
         None => format!("{label} (file {matched})"),
     }
+}
+
+/// Laid-out episodes by their layout season and episode. A pair two episodes
+/// claim is left out, so it never suggests either.
+fn manual_import_layout_index(
+    episodes: &[scryer_domain::Episode],
+) -> HashMap<(u32, u32), &scryer_domain::Episode> {
+    let mut index = HashMap::new();
+    let mut ambiguous = HashSet::new();
+    for episode in episodes {
+        let Some(layout) = episode.layout.as_ref() else {
+            continue;
+        };
+        let (Ok(season), Ok(number)) = (
+            u32::try_from(layout.season_number),
+            u32::try_from(layout.episode_number),
+        ) else {
+            continue;
+        };
+        if season == 0 || number == 0 {
+            continue;
+        }
+        if index.insert((season, number), episode).is_some() {
+            ambiguous.insert((season, number));
+        }
+    }
+    for key in ambiguous {
+        index.remove(&key);
+    }
+    index
+}
+
+/// The laid-out episode a single-episode file name points at.
+fn manual_import_layout_match<'a>(
+    parsed: &crate::ParsedEpisodeMetadata,
+    index: &HashMap<(u32, u32), &'a scryer_domain::Episode>,
+) -> Option<&'a scryer_domain::Episode> {
+    if index.is_empty()
+        || parsed.full_season
+        || parsed.is_partial_season
+        || parsed.is_multi_season
+        || parsed.is_series_pack
+        || parsed.special_kind.is_some()
+    {
+        return None;
+    }
+    let season = parsed.season.filter(|season| *season > 0)?;
+    let number = *parsed.episode_numbers.first()?;
+    index.get(&(season, number)).copied()
 }
 
 fn manual_import_episode_label(episode: &scryer_domain::Episode) -> String {
@@ -3220,7 +3288,7 @@ async fn execute_manual_series_movie_import(
         full_folder_path,
         season_folder_template,
         specials_folder_template,
-        0,
+        0, None,
     )
     .join(rendered_filename);
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(

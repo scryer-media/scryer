@@ -1931,6 +1931,8 @@ const en: LocaleDictionary = {
     "Recycle restore jobs must be started from the recycle restore mutation.",
   "error.reason.JOB_RECYCLE_RESTORE_PREVIEW_STALE":
     "Recycle restore preview is stale; review the conflict choice again.",
+  "error.reason.JOB_RECYCLE_RESTORE_REPLACE_REQUIRES_ORIGINAL_PATH":
+    "This file returns to its title's current season folder, not where it was, so it can only be restored without replacing anything.",
   "error.reason.JOB_REGULAR_FILE_REQUIRED":
     "Refusing to replace the restore destination because it is not a regular file.",
   "error.reason.JOB_REPLACE_RECYCLE_BIN_UNAVAILABLE":
@@ -8533,7 +8535,7 @@ const en: LocaleDictionary = {
   "settings.libraryNumberingCommunity": "Community seasons",
   "settings.libraryNumberingSameAsOfficial": "Same as official for this series",
   "settings.libraryNumberingHelper":
-    "How this title's seasons are numbered in your library.",
+    "How this title's seasons are numbered in your library. Changing it never moves files; use Preview rename to move existing files to the new numbering.",
   "settings.monitorSpecialsLabel": "Monitor Specials & OVAs",
   "settings.monitorSpecialsDescription":
     "Automatically monitor special episodes and OVAs when adding anime",

@@ -3917,6 +3917,7 @@ impl SystemQueries {
                 .map(|item| RecycleRestorePreviewItemPayload {
                     id: ID::from(item.id),
                     original_path: item.original_path,
+                    destination_path: item.destination_path,
                     destination_occupied: item.destination_occupied,
                 })
                 .collect(),

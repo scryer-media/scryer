@@ -1778,6 +1778,16 @@ impl AppUseCase {
             })
             .collect::<Vec<_>>();
         let mut plan = scryer_domain::plan_community_layout(Some(bridge), &planned, &frozen);
+        for drift in &plan.drift {
+            // The frozen season stays; the folder already exists under it.
+            warn!(
+                title_id = %title.id,
+                entry_key = %drift.entry_key,
+                frozen_season = drift.frozen_season_number,
+                served_season = drift.served_season_number,
+                "a frozen community season differs from the season SMG now serves"
+            );
+        }
         let writes = episodes
             .iter()
             .filter_map(|episode| {

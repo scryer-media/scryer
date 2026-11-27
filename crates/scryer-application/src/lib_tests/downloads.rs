@@ -5658,6 +5658,7 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         None,
         episode.title.as_deref(),
         parsed.quality.as_deref(),
+        None,
     );
     tokio::fs::create_dir_all(dest_path.parent().expect("destination parent"))
         .await

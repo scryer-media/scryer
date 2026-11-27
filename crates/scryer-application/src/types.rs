@@ -317,6 +317,9 @@ pub struct RecycledItemHistory {
 pub struct RecycleRestorePreviewItem {
     pub id: String,
     pub original_path: String,
+    /// Where the restore puts the file. It differs from `original_path` only
+    /// for an episode file of a title laid out by community seasons.
+    pub destination_path: String,
     pub destination_occupied: bool,
 }
 

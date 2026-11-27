@@ -15,8 +15,8 @@ use std::collections::BTreeMap;
 
 use crate::media_server_signals::reasons;
 use crate::media_server_signals::{
-    EpisodeNumberIndex, ScryerLibraryPaths, TitleExternalIdIndex, resolve_episode, resolve_subject,
-    resolve_title,
+    EpisodeExternalIdIndex, EpisodeNumberIndex, ScryerLibraryPaths, TitleExternalIdIndex,
+    resolve_episode, resolve_subject, resolve_subject_with_episode_ids, resolve_title,
 };
 use crate::ports::{
     MediaServerConnectionRepository, MediaServerSignalReader, MediaServerSignalRepository,
@@ -182,6 +182,40 @@ fn an_episode_maps_through_its_series_plus_season_and_episode_numbers() {
 
     assert_eq!(subject.title_id.as_deref(), Some("title-series"));
     assert_eq!(subject.episode_id.as_deref(), Some("episode-25"));
+}
+
+#[test]
+fn an_episode_of_a_laid_out_title_maps_by_its_own_id_before_its_numbers() {
+    // The server may number a laid-out cour either way; the episode's own id
+    // names one episode whatever numbers it reports.
+    let titles = title_index(vec![("tvdb", "999", "title-anime", MediaFacet::Anime)]);
+    let laid_out = episode_index(vec![("title-anime", 2, 1, "episode-13")]);
+    let mut by_id = EpisodeExternalIdIndex::new();
+    by_id
+        .entry((
+            "title-anime".to_string(),
+            "tvdb".to_string(),
+            "tvdb-ep-13".to_string(),
+        ))
+        .or_default()
+        .push("episode-13".to_string());
+
+    let mut official_numbers = played_episode("jf-ep-13", "999", 1, 13);
+    official_numbers
+        .external_ids
+        .insert("tvdb".to_string(), "tvdb-ep-13".to_string());
+    let subject =
+        resolve_subject_with_episode_ids(&official_numbers, &titles, &laid_out, &by_id);
+    assert_eq!(subject.episode_id.as_deref(), Some("episode-13"));
+
+    // Without its own id, the layout numbers map it; the official numbers of
+    // a laid-out episode are not in the index, so they stay unmapped.
+    let layout_numbers = played_episode("jf-ep-13", "999", 2, 1);
+    let subject = resolve_subject_with_episode_ids(&layout_numbers, &titles, &laid_out, &by_id);
+    assert_eq!(subject.episode_id.as_deref(), Some("episode-13"));
+    let unmapped = played_episode("jf-ep-13", "999", 1, 13);
+    let subject = resolve_subject_with_episode_ids(&unmapped, &titles, &laid_out, &by_id);
+    assert!(!subject.is_mapped());
 }
 
 #[test]

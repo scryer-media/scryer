@@ -3305,18 +3305,33 @@ impl AppUseCase {
                 for episode_id in replaced_episode_ids.iter().flatten() {
                     role_normalization_episode_ids.insert(episode_id.clone());
                 }
-                let configured_folder_name =
-                    crate::library::workflow::scan_title_files::infer_target_season_number(
+                // A file the library layout places sits in its layout season's
+                // folder, so that is the folder the scan expects it in.
+                let layout_targets = target_episodes.iter().collect::<Vec<_>>();
+                let configured_folder_name = match scryer_domain::layout_placement(
+                    scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+                    &layout_targets,
+                ) {
+                    Some(placement) => Some(crate::render_episode_folder_name(
+                        &title,
+                        placement.season_number,
+                        placement.season_name,
+                        &import_paths.season_folder_template,
+                        &import_paths.specials_folder_template,
+                    )),
+                    None => crate::library::workflow::scan_title_files::infer_target_season_number(
                         &target_episodes,
                     )
                     .map(|season| {
                         crate::render_episode_folder_name(
                             &title,
                             season,
+                            None,
                             &import_paths.season_folder_template,
                             &import_paths.specials_folder_template,
                         )
-                    });
+                    }),
+                };
                 let layout_observation = classify_title_scan_layout(
                     &title_dir,
                     &source_path,

@@ -334,6 +334,37 @@ pub(crate) fn parse_library_filename_with_index(
 
     let mut fallback = parse_release_fallback(input, &raw_name, title_index);
     release_fallback_used = true;
+    // A title laid out by community seasons names its files by the layout, so
+    // a file whose season and episodes are all layout numbers is that file,
+    // before any reading of the numbers as official or community numbering.
+    if let Some(title) = input.title
+        && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+            == scryer_domain::LibraryNumbering::Community
+        && let Some(episode_identity) = fallback.episode.clone()
+    {
+        let owned_lookup;
+        let lookup = match title_index {
+            Some(title_index) => &title_index.prepared(input).episode_lookup,
+            None => {
+                owned_lookup = build_episode_lookup(input.collections, input.episodes);
+                &owned_lookup
+            }
+        };
+        if let Some(episodes) = resolve_layout_episodes(&episode_identity, lookup) {
+            return LibraryFilenameParse {
+                query_evidence: query_build.evidence,
+                parsed_release: fallback,
+                episode_identity: Some(episode_identity.clone()),
+                target: LibraryFilenameTarget::Episodes {
+                    episode_identity,
+                    episodes,
+                    exact: true,
+                },
+                strategy: LibraryFilenameParseStrategy::ReleaseParserFallback,
+                release_fallback_used,
+            };
+        }
+    }
     // A library file may be named in the community's per-cour numbering while
     // the catalog follows TVDB's official order. Translate before resolving so
     // the file lands on the episode it actually holds; without a bridge this
@@ -887,6 +918,11 @@ struct EpisodeLookup {
     ambiguous_collection_episodes: HashSet<(String, String)>,
     /// Keys of `by_absolute_number` that more than one catalog episode claims.
     ambiguous_absolute_numbers: HashSet<String>,
+    /// Episodes by their library layout season and episode. Only a title that
+    /// follows the community layout stores one.
+    by_layout: HashMap<(u32, u32), Episode>,
+    /// Keys of `by_layout` that more than one catalog episode claims.
+    ambiguous_layout_episodes: HashSet<(u32, u32)>,
 }
 
 impl EpisodeLookup {
@@ -896,6 +932,19 @@ impl EpisodeLookup {
                 if entry.get().id != episode.id {
                     self.ambiguous_collection_episodes
                         .insert(entry.key().clone());
+                }
+            }
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(episode.clone());
+            }
+        }
+    }
+
+    fn insert_layout_episode(&mut self, key: (u32, u32), episode: &Episode) {
+        match self.by_layout.entry(key) {
+            std::collections::hash_map::Entry::Occupied(entry) => {
+                if entry.get().id != episode.id {
+                    self.ambiguous_layout_episodes.insert(*entry.key());
                 }
             }
             std::collections::hash_map::Entry::Vacant(entry) => {
@@ -957,6 +1006,17 @@ fn build_episode_lookup(collections: &[Collection], episodes: &[Episode]) -> Epi
 
         if let Some(absolute_number) = scale.episode_absolute(episode) {
             lookup.insert_absolute_number(absolute_number.to_string(), episode);
+        }
+
+        if let Some(layout) = episode.layout.as_ref()
+            && let (Ok(season), Ok(number)) = (
+                u32::try_from(layout.season_number),
+                u32::try_from(layout.episode_number),
+            )
+            && season > 0
+            && number > 0
+        {
+            lookup.insert_layout_episode((season, number), episode);
         }
 
         if let Some(collection_id) = episode.collection_id.as_ref()
@@ -1396,6 +1456,40 @@ fn synthesize_release_metadata(
     }
     parsed.episode = episode_identity;
     parsed
+}
+
+/// The episodes a parsed single- or multi-episode name holds under the
+/// library layout, when every number it names is a laid-out episode of that
+/// season. Packs, specials and absolute-only names never match here.
+fn resolve_layout_episodes(
+    identity: &crate::ParsedEpisodeMetadata,
+    lookup: &EpisodeLookup,
+) -> Option<Vec<Episode>> {
+    if lookup.by_layout.is_empty()
+        || identity.episode_numbers.is_empty()
+        || identity.full_season
+        || identity.is_partial_season
+        || identity.is_multi_season
+        || identity.is_series_pack
+        || identity.is_season_extra
+        || identity.special_kind.is_some()
+        || identity.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
+    {
+        return None;
+    }
+    let season = identity.season.filter(|season| *season > 0)?;
+    identity
+        .episode_numbers
+        .iter()
+        .map(|number| {
+            let key = (season, *number);
+            if lookup.ambiguous_layout_episodes.contains(&key) {
+                None
+            } else {
+                lookup.by_layout.get(&key).cloned()
+            }
+        })
+        .collect()
 }
 
 /// The parse a stored episode stands for. It carries the episode's *raw*
@@ -2404,6 +2498,7 @@ mod tests {
             "51",
             absolute.as_deref(),
             resolved.title.as_deref(),
+            None,
             None,
         );
         let imported_name = imported
@@ -3601,5 +3696,304 @@ mod tests {
                 "{file_name}"
             );
         }
+    }
+
+    // Synthetic cour-split fixture: one official season of 25 episodes, laid
+    // out by community seasons as two cours of 12, with episode 25 not yet
+    // mapped by SMG (late-mapped), plus an official season 2 episode.
+    const LAYOUT_TEMPLATE: &str = "{title} - S{season:2}E{episode:2}.{ext}";
+    const LAYOUT_SEASON_FOLDER: &str = "Season {season:2}";
+
+    fn layout_fixture_title(tags: &[&str]) -> Title {
+        let mut title = title("Lantern Harbor", MediaFacet::Anime);
+        title.tags = tags.iter().map(|tag| (*tag).to_string()).collect();
+        title
+    }
+
+    fn cour_split_episodes(with_layout: bool) -> Vec<Episode> {
+        let mut episodes = (1..=25)
+            .map(|number| {
+                let mut episode = episode(&format!("ep-{number}"), "1", &number.to_string());
+                episode.tvdb_id = Some(format!("tvdb-ep-{number}"));
+                if with_layout && number <= 24 {
+                    let (season, name) = if number <= 12 {
+                        (1, "Lantern Harbor")
+                    } else {
+                        (2, "Lantern Harbor Second Tide")
+                    };
+                    episode.layout = Some(scryer_domain::EpisodeLayout {
+                        season_number: season,
+                        episode_number: (number - 1) % 12 + 1,
+                        season_name: Some(name.to_string()),
+                    });
+                }
+                episode
+            })
+            .collect::<Vec<_>>();
+        episodes.push(episode("ep-s2e1", "2", "1"));
+        episodes
+    }
+
+    fn layout_plan(
+        title: &Title,
+        episodes: &[Episode],
+        files: &[(&str, &str, &str)],
+        season_folder: &str,
+    ) -> Vec<crate::library_rename::RenamePlanItem> {
+        let media_files = files
+            .iter()
+            .map(|(id, episode_id, path)| crate::TitleMediaFile {
+                id: (*id).to_string(),
+                title_id: title.id.clone(),
+                episode_id: Some((*episode_id).to_string()),
+                file_path: (*path).to_string(),
+                ..Default::default()
+            })
+            .collect();
+        let mut planning = crate::library_rename::RenamePlanningState::default();
+        crate::library_rename::build_series_rename_plan_items_from_media_files(
+            title,
+            true,
+            Vec::new(),
+            episodes.to_vec(),
+            media_files,
+            "/library",
+            "{title}",
+            season_folder,
+            "Specials",
+            LAYOUT_TEMPLATE,
+            &crate::library_rename::RenameMissingMetadataPolicy::default(),
+            &mut planning,
+        )
+    }
+
+    fn layout_scan(title: &Title, episodes: &[Episode], file_name: &str) -> LibraryFilenameParse {
+        let path = format!("/library/Lantern Harbor/Season 02/{file_name}");
+        let input = LibraryFilenameParseInput {
+            path: Path::new(&path),
+            display_name: None,
+            library_root: Some(Path::new("/library")),
+            title: Some(title),
+            facet: Some(&title.facet),
+            collections: &[],
+            series_movie_links: &[],
+            episodes,
+            existing_record: None,
+            anime_numbering_bridge: None,
+            mode: LibraryFilenameParseMode::TitleScan,
+            fallback_policy: LibraryFilenameFallbackPolicy::WhenNeeded,
+        };
+        parse_library_filename(&input)
+    }
+
+    #[test]
+    fn community_layout_names_and_places_a_cour_by_its_layout_season() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let episodes = cour_split_episodes(true);
+        let items = layout_plan(
+            &title,
+            &episodes,
+            &[
+                (
+                    "file-13",
+                    "ep-13",
+                    "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E13.mkv",
+                ),
+                (
+                    "file-25",
+                    "ep-25",
+                    "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E25.mkv",
+                ),
+            ],
+            LAYOUT_SEASON_FOLDER,
+        );
+        let proposed = |current: &str| {
+            items
+                .iter()
+                .find(|item| item.current_path.ends_with(current))
+                .and_then(|item| item.proposed_path.clone())
+        };
+        assert_eq!(
+            proposed("S01E13.mkv").as_deref(),
+            Some("/library/Lantern Harbor/Season 02/Lantern Harbor - S02E01.mkv")
+        );
+        // The late-mapped episode has no layout, so it keeps its official place.
+        assert_eq!(
+            proposed("S01E25.mkv").as_deref(),
+            Some("/library/Lantern Harbor/Season 01/Lantern Harbor - S01E25.mkv")
+        );
+
+        // The season name is a season folder token.
+        let named = layout_plan(
+            &title,
+            &episodes,
+            &[(
+                "file-13",
+                "ep-13",
+                "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E13.mkv",
+            )],
+            "Season {season:2} - {season_name}",
+        );
+        assert_eq!(
+            named[0].proposed_path.as_deref(),
+            Some(
+                "/library/Lantern Harbor/Season 02 - Lantern Harbor Second Tide/Lantern Harbor - S02E01.mkv"
+            )
+        );
+
+        // An import of the same episode lands on the name rename gives it.
+        let targets = [&episodes[12]];
+        let placement = scryer_domain::layout_placement(
+            scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+            &targets,
+        )
+        .expect("the cour episode is laid out");
+        let token = crate::library::rename::layout_episode_token(&placement);
+        let parsed = crate::parse_release_metadata("Lantern Harbor - S01E13.mkv");
+        let imported = crate::import_workflow::episode_import_dest_path(
+            &title,
+            true,
+            &parsed,
+            None,
+            "mkv",
+            Path::new("/downloads/Lantern Harbor - S01E13.mkv"),
+            Path::new("/library/Lantern Harbor"),
+            true,
+            LAYOUT_TEMPLATE,
+            LAYOUT_SEASON_FOLDER,
+            "Specials",
+            placement.season_number,
+            &token,
+            None,
+            None,
+            None,
+            placement.season_name,
+        );
+        assert_eq!(
+            imported,
+            Path::new("/library/Lantern Harbor/Season 02/Lantern Harbor - S02E01.mkv")
+        );
+    }
+
+    #[test]
+    fn titles_without_a_usable_layout_rename_exactly_as_official() {
+        let files = [
+            (
+                "file-13",
+                "ep-13",
+                "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E13.mkv",
+            ),
+            (
+                "file-s2e1",
+                "ep-s2e1",
+                "/library/Lantern Harbor/Season 02/Lantern Harbor - S02E01.mkv",
+            ),
+        ];
+        let plan_json = |tags: &[&str], with_layout: bool| {
+            serde_json::to_string(&layout_plan(
+                &layout_fixture_title(tags),
+                &cour_split_episodes(with_layout),
+                &files,
+                LAYOUT_SEASON_FOLDER,
+            ))
+            .expect("plan serializes")
+        };
+        let baseline = plan_json(&[], false);
+        // A stored layout is inert without Community numbering, and Community
+        // numbering is inert without a stored layout.
+        assert_eq!(plan_json(&[], true), baseline);
+        assert_eq!(
+            plan_json(&["scryer:library-numbering:official"], true),
+            baseline
+        );
+        assert_eq!(
+            plan_json(&["scryer:library-numbering:community"], false),
+            baseline
+        );
+
+        let official = layout_fixture_title(&[]);
+        let episodes = cour_split_episodes(true);
+        let parse = layout_scan(&official, &episodes, "Lantern Harbor - S02E01.mkv");
+        assert_eq!(target_ids(&parse), vec!["ep-s2e1".to_string()]);
+    }
+
+    #[test]
+    fn a_laid_out_file_name_matches_its_episode_before_any_translation() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let episodes = cour_split_episodes(true);
+
+        let parse = layout_scan(&title, &episodes, "Lantern Harbor - S02E01.mkv");
+        assert_eq!(target_ids(&parse), vec!["ep-13".to_string()]);
+        assert!(parse.confident_episode_target().is_some());
+
+        let range = layout_scan(&title, &episodes, "Lantern Harbor - S02E01E02.mkv");
+        assert_eq!(
+            target_ids(&range),
+            vec!["ep-13".to_string(), "ep-14".to_string()]
+        );
+
+        // A name the layout does not cover is read as before: the late-mapped
+        // episode by its official number.
+        let late = layout_scan(&title, &episodes, "Lantern Harbor - S01E25.mkv");
+        assert_eq!(target_ids(&late), vec!["ep-25".to_string()]);
+    }
+
+    #[test]
+    fn a_move_onto_another_episodes_file_is_skipped_with_both_episodes() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let episodes = cour_split_episodes(true);
+        let items = layout_plan(
+            &title,
+            &episodes,
+            &[
+                (
+                    "file-13",
+                    "ep-13",
+                    "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E13.mkv",
+                ),
+                (
+                    "file-s2e1",
+                    "ep-s2e1",
+                    "/library/Lantern Harbor/Season 02/Lantern Harbor - S02E01.mkv",
+                ),
+            ],
+            LAYOUT_SEASON_FOLDER,
+        );
+        let moving = items
+            .iter()
+            .find(|item| item.current_path.ends_with("S01E13.mkv"))
+            .expect("the cour file is planned");
+        assert_eq!(
+            moving.write_action,
+            crate::library_rename::RenameWriteAction::Skip
+        );
+        assert!(moving.collision);
+        assert_eq!(
+            moving.reason_code,
+            crate::library::rename::RENAME_COLLISION_WITH_OTHER_EPISODE
+        );
+        assert_eq!(
+            moving.episode_collision,
+            Some(crate::library::rename::RenameEpisodeCollision {
+                episode_ids: vec!["ep-13".to_string()],
+                occupant_episode_ids: vec!["ep-s2e1".to_string()],
+            })
+        );
+    }
+
+    #[test]
+    fn a_laid_out_file_nfo_carries_the_layout_numbers_and_the_episode_id() {
+        let community = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let episodes = cour_split_episodes(true);
+        let context = crate::nfo::NfoContext::default();
+        let xml = crate::nfo::render_episodes_nfo(&community, &episodes[12..13], &context);
+        assert!(xml.contains("<season>2</season>"), "{xml}");
+        assert!(xml.contains("<episode>1</episode>"), "{xml}");
+        assert!(xml.contains("tvdb-ep-13"), "{xml}");
+
+        let official = layout_fixture_title(&[]);
+        let xml = crate::nfo::render_episodes_nfo(&official, &episodes[12..13], &context);
+        assert!(xml.contains("<season>1</season>"), "{xml}");
+        assert!(xml.contains("<episode>13</episode>"), "{xml}");
     }
 }

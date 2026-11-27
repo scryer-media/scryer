@@ -75,6 +75,12 @@ pub type TitleExternalIdIndex = HashMap<(String, String), Vec<(String, MediaFace
 /// the index rather than matching something by accident.
 pub type EpisodeNumberIndex = HashMap<(String, i64, i64), Vec<String>>;
 
+/// Episodes of the resolved series by their own provider id, keyed by
+/// `(title id, lowercase source, id)`. Only titles laid out by community
+/// seasons enter it: there the provider's season and episode may be either
+/// numbering, while the episode's own id names one episode either way.
+pub type EpisodeExternalIdIndex = HashMap<(String, String, String), Vec<String>>;
+
 /// Whether a facet may answer for this kind of observation.
 ///
 /// This is RFC rule 3's "and facet". Jellyfin will happily report a movie and a
@@ -240,6 +246,42 @@ pub fn resolve_episode(
     }
 }
 
+/// The Scryer episode this item's own provider ids name under `title_id`, or
+/// `None`. Sources are tried strongest first; one that names two episodes
+/// stops the resolution, as in [`resolve_title`].
+pub fn resolve_episode_by_external_id(
+    item: &ProviderPlayedItem,
+    title_id: &str,
+    index: &EpisodeExternalIdIndex,
+) -> Option<String> {
+    if index.is_empty() {
+        return None;
+    }
+    for source in SIGNAL_EXTERNAL_ID_SOURCES {
+        let Some(external_id) = item
+            .external_ids
+            .get(source)
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        match index
+            .get(&(
+                title_id.to_string(),
+                source.to_string(),
+                external_id.to_string(),
+            ))
+            .map(Vec::as_slice)
+        {
+            Some([only]) => return Some(only.clone()),
+            Some(_) => return None,
+            None => continue,
+        }
+    }
+    None
+}
+
 /// Full subject resolution for one item.
 ///
 /// An episode whose series resolves but whose episode does not comes back fully
@@ -248,6 +290,17 @@ pub fn resolve_subject(
     item: &ProviderPlayedItem,
     titles: &TitleExternalIdIndex,
     episodes: &EpisodeNumberIndex,
+) -> MappedSignalSubject {
+    resolve_subject_with_episode_ids(item, titles, episodes, &EpisodeExternalIdIndex::new())
+}
+
+/// [`resolve_subject`], trying the episode's own provider ids in
+/// `episode_ids` before its season and episode numbers.
+pub fn resolve_subject_with_episode_ids(
+    item: &ProviderPlayedItem,
+    titles: &TitleExternalIdIndex,
+    episodes: &EpisodeNumberIndex,
+    episode_ids: &EpisodeExternalIdIndex,
 ) -> MappedSignalSubject {
     let Some(title_id) = resolve_title(item, titles) else {
         return MappedSignalSubject::unmapped();
@@ -258,13 +311,17 @@ pub fn resolve_subject(
             title_id: Some(title_id),
             episode_id: None,
         },
-        MediaServerSignalKind::Episode => match resolve_episode(item, &title_id, episodes) {
-            Some(episode_id) => MappedSignalSubject {
-                title_id: Some(title_id),
-                episode_id: Some(episode_id),
-            },
-            None => MappedSignalSubject::unmapped(),
-        },
+        MediaServerSignalKind::Episode => {
+            match resolve_episode_by_external_id(item, &title_id, episode_ids)
+                .or_else(|| resolve_episode(item, &title_id, episodes))
+            {
+                Some(episode_id) => MappedSignalSubject {
+                    title_id: Some(title_id),
+                    episode_id: Some(episode_id),
+                },
+                None => MappedSignalSubject::unmapped(),
+            }
+        }
         // A series or season favourite belongs to the title itself; a season
         // keeps its number on the row, not an episode id.
         MediaServerSignalKind::Series | MediaServerSignalKind::Season => MappedSignalSubject {

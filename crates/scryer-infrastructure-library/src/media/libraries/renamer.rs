@@ -411,6 +411,7 @@ mod tests {
                 source_size_bytes: None,
                 source_mtime_unix_ms: None,
                 companion_of: None,
+                episode_collision: None,
             }
         };
         let plan = RenamePlan {

@@ -745,6 +745,19 @@ pub fn from_media_rename_plan(plan: RenamePlan) -> MediaRenamePlanPayload {
 }
 
 fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPayload {
+    let (collision_episode_ids, collision_occupant_episode_ids) = item
+        .episode_collision
+        .map(|collision| {
+            (
+                collision.episode_ids.into_iter().map(Into::into).collect(),
+                collision
+                    .occupant_episode_ids
+                    .into_iter()
+                    .map(Into::into)
+                    .collect(),
+            )
+        })
+        .unwrap_or_default();
     MediaRenamePlanItemPayload {
         collection_id: item.collection_id.map(Into::into),
         series_movie_link_ids: item
@@ -760,6 +773,8 @@ fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPaylo
         write_action: item.write_action.as_str().to_string(),
         source_size_bytes: item.source_size_bytes.map(Long::from_u64_saturating),
         source_mtime_unix_ms: item.source_mtime_unix_ms.map(Long::from),
+        collision_episode_ids,
+        collision_occupant_episode_ids,
     }
 }
 

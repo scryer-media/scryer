@@ -888,6 +888,12 @@ pub struct MediaRenamePlanItemPayload {
     pub source_size_bytes: Option<Long>,
     /// Source modification time as Unix milliseconds, or null when unavailable.
     pub source_mtime_unix_ms: Option<Long>,
+    /// Episodes of this file, set when the item is skipped because another
+    /// episode's file of the same title sits at its destination.
+    pub collision_episode_ids: Vec<ID>,
+    /// Episodes of the file already at the destination, set with
+    /// `collisionEpisodeIds`.
+    pub collision_occupant_episode_ids: Vec<ID>,
 }
 
 #[derive(SimpleObject, Clone)]
