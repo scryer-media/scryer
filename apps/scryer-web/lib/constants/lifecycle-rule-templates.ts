@@ -226,6 +226,16 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
     regoSource:
       'package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.lists_added_by_list == true\n\tis_number(input.facts.lists_days_on_list)\n\tinput.facts.lists_days_on_list > 90\n\tcount(input.facts.watched_by_user_ids) == 0\n}\n\nadd_tags := ["needs-review"] if rule_applies\n',
   },
+  {
+    id: "rolling-seasons",
+    name: "rolling_seasons",
+    titleKey: "settings.lifecycleTemplateRollingSeasonsTitle",
+    descriptionKey: "settings.lifecycleTemplateRollingSeasonsDescription",
+    graceDays: 0,
+    subjectFacets: ["show"],
+    regoSource:
+      "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n",
+  },
 ];
 
 const FACET_LABEL_KEYS: Record<LifecycleTemplateFacet, string> = {

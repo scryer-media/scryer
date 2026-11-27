@@ -18,7 +18,7 @@ const templateActionHeads = (source: string) =>
   templateRuleOutputs(source, DESCRIPTORS);
 
 test("the gallery ships every starter template exactly once", () => {
-  assert.equal(LIFECYCLE_RULE_TEMPLATES.length, 17);
+  assert.equal(LIFECYCLE_RULE_TEMPLATES.length, 18);
 
   const ids = LIFECYCLE_RULE_TEMPLATES.map((template) => template.id);
   assert.deepEqual([...new Set(ids)], ids);
@@ -129,6 +129,7 @@ test("each template keeps the action it was written for", () => {
     "keep-newest-two-downloaded-seasons": ["DELETE_SEASON_FILES"],
     "left-every-public-list": ["UNMONITOR"],
     "list-added-never-watched": ["ADD_TAGS"],
+    "rolling-seasons": ["MONITOR_SEASON"],
   });
 });
 

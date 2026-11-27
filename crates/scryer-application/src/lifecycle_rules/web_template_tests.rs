@@ -75,11 +75,15 @@ const WEB_TEMPLATES: &[(&str, &str)] = &[
         "list-added-never-watched",
         "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.lists_added_by_list == true\n\tis_number(input.facts.lists_days_on_list)\n\tinput.facts.lists_days_on_list > 90\n\tcount(input.facts.watched_by_user_ids) == 0\n}\n\nadd_tags := [\"needs-review\"] if rule_applies\n",
     ),
+    (
+        "rolling-seasons",
+        "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n",
+    ),
 ];
 
 #[test]
 fn every_web_template_saves_without_errors_or_warnings() {
-    assert_eq!(WEB_TEMPLATES.len(), 17);
+    assert_eq!(WEB_TEMPLATES.len(), 18);
     for (template, source) in WEB_TEMPLATES {
         let rule_id = format!("template_{}", template.replace('-', "_"));
         let rewritten = rewrite_package_declaration(source, &rule_id);

@@ -5568,6 +5568,10 @@ const ru: LocaleDictionary = {
     "Добавлено списком и ни разу не просмотрено",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "Добавляет тег needs-review к тайтлам, которые список добавил более 90 дней назад и которые никто не смотрел. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "Следующий сезон, когда запросивший досмотрел 80%",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "Включает мониторинг сезона, когда запросивший дошёл до 80% вышедших серий предыдущего сезона, например до 8-й серии из 10; это же запускает поиск. Запросите только первый сезон, и каждый следующий добавится по мере просмотра. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
   "settings.requestRules": "Правила запросов",
   "settings.noRequestRulesFound": "Правил запросов пока нет.",
   "settings.requestRuleLibraries": "Библиотеки",

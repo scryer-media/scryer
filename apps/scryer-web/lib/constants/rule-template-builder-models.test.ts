@@ -112,6 +112,8 @@ const FAMILIES: Family[] = [
       "four-k-purge",
       // The system-owned rule; its source is the one the server ships.
       "expired-request-leases",
+      // Reads the season before this one through `some prev in input.facts.season_progress`.
+      "rolling-seasons",
     ],
   }),
   family({

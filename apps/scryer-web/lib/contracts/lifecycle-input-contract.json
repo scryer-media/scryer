@@ -613,6 +613,41 @@
           "field": "favorited_by_any_requester",
           "type": "bool",
           "descKey": "settings.refLifecycleFactsFavoritedByAnyRequester"
+        },
+        {
+          "field": "season_progress",
+          "type": "object[]",
+          "descKey": "settings.refLifecycleFactsSeasonProgress"
+        },
+        {
+          "field": "requester_furthest_season_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonNumber"
+        },
+        {
+          "field": "requester_furthest_episode_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestEpisodeNumber"
+        },
+        {
+          "field": "requester_furthest_season_progress_percent",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent"
+        },
+        {
+          "field": "requester_last_watched_season_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber"
+        },
+        {
+          "field": "requester_last_watched_episode_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber"
+        },
+        {
+          "field": "watch_progress_by_user",
+          "type": "object[]",
+          "descKey": "settings.refLifecycleFactsWatchProgressByUser"
         }
       ]
     },
@@ -870,6 +905,88 @@
           "field": "play_count",
           "type": "number",
           "descKey": "settings.refLifecycleWatcherPlayCount"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleSectionSeasonProgress",
+      "path": "input.facts.season_progress[]",
+      "fields": [
+        {
+          "field": "season_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleSeasonProgressSeasonNumber"
+        },
+        {
+          "field": "aired_episode_count",
+          "type": "number",
+          "descKey": "settings.refLifecycleSeasonProgressAiredEpisodeCount"
+        },
+        {
+          "field": "requester_watched_episode_count",
+          "type": "number?",
+          "descKey": "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount"
+        },
+        {
+          "field": "requester_furthest_episode_number",
+          "type": "number?",
+          "descKey": "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber"
+        },
+        {
+          "field": "anyone_linked_watched_episode_count",
+          "type": "number",
+          "descKey": "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleSectionWatchProgressByUser",
+      "path": "input.facts.watch_progress_by_user[]",
+      "fields": [
+        {
+          "field": "user_id",
+          "type": "string",
+          "descKey": "settings.refLifecycleWatchProgressUserId"
+        },
+        {
+          "field": "username",
+          "type": "string",
+          "descKey": "settings.refLifecycleWatchProgressUsername"
+        },
+        {
+          "field": "is_requester",
+          "type": "bool",
+          "descKey": "settings.refLifecycleWatchProgressIsRequester"
+        },
+        {
+          "field": "watched_episode_count",
+          "type": "number",
+          "descKey": "settings.refLifecycleWatchProgressWatchedEpisodeCount"
+        },
+        {
+          "field": "furthest_season_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleWatchProgressFurthestSeasonNumber"
+        },
+        {
+          "field": "furthest_episode_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleWatchProgressFurthestEpisodeNumber"
+        },
+        {
+          "field": "last_watched_season_number",
+          "type": "number?",
+          "descKey": "settings.refLifecycleWatchProgressLastWatchedSeasonNumber"
+        },
+        {
+          "field": "last_watched_episode_number",
+          "type": "number?",
+          "descKey": "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber"
+        },
+        {
+          "field": "last_played_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleWatchProgressLastPlayedAt"
         }
       ]
     },
@@ -1336,6 +1453,41 @@
           "field": "favorited_by_any_requester",
           "type": "object",
           "descKey": "settings.refLifecycleFactsFavoritedByAnyRequester"
+        },
+        {
+          "field": "season_progress",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsSeasonProgress"
+        },
+        {
+          "field": "requester_furthest_season_number",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonNumber"
+        },
+        {
+          "field": "requester_furthest_episode_number",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestEpisodeNumber"
+        },
+        {
+          "field": "requester_furthest_season_progress_percent",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent"
+        },
+        {
+          "field": "requester_last_watched_season_number",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber"
+        },
+        {
+          "field": "requester_last_watched_episode_number",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber"
+        },
+        {
+          "field": "watch_progress_by_user",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsWatchProgressByUser"
         }
       ]
     },
@@ -3732,6 +3884,188 @@
       ]
     },
     {
+      "titleKey": "settings.refLifecycleFactsSeasonProgress",
+      "path": "input.observations.season_progress",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "object[]",
+          "descKey": "settings.refLifecycleFactsSeasonProgressValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleFactsRequesterFurthestSeasonNumber",
+      "path": "input.observations.requester_furthest_season_number",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleFactsRequesterFurthestEpisodeNumber",
+      "path": "input.observations.requester_furthest_episode_number",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent",
+      "path": "input.observations.requester_furthest_season_progress_percent",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber",
+      "path": "input.observations.requester_last_watched_season_number",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber",
+      "path": "input.observations.requester_last_watched_episode_number",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleFactsWatchProgressByUser",
+      "path": "input.observations.watch_progress_by_user",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "object[]",
+          "descKey": "settings.refLifecycleFactsWatchProgressByUserValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
       "titleKey": "settings.refLifecycleSectionObsSeriesMovies",
       "path": "input.observations.series_movies.value[]",
       "fields": [
@@ -3954,6 +4288,88 @@
           "field": "play_count",
           "type": "number",
           "descKey": "settings.refLifecycleWatcherPlayCount"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleSectionObsSeasonProgress",
+      "path": "input.observations.season_progress.value[]",
+      "fields": [
+        {
+          "field": "season_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleSeasonProgressSeasonNumber"
+        },
+        {
+          "field": "aired_episode_count",
+          "type": "number",
+          "descKey": "settings.refLifecycleSeasonProgressAiredEpisodeCount"
+        },
+        {
+          "field": "requester_watched_episode_count",
+          "type": "number?",
+          "descKey": "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount"
+        },
+        {
+          "field": "requester_furthest_episode_number",
+          "type": "number?",
+          "descKey": "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber"
+        },
+        {
+          "field": "anyone_linked_watched_episode_count",
+          "type": "number",
+          "descKey": "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleSectionObsWatchProgressByUser",
+      "path": "input.observations.watch_progress_by_user.value[]",
+      "fields": [
+        {
+          "field": "user_id",
+          "type": "string",
+          "descKey": "settings.refLifecycleWatchProgressUserId"
+        },
+        {
+          "field": "username",
+          "type": "string",
+          "descKey": "settings.refLifecycleWatchProgressUsername"
+        },
+        {
+          "field": "is_requester",
+          "type": "bool",
+          "descKey": "settings.refLifecycleWatchProgressIsRequester"
+        },
+        {
+          "field": "watched_episode_count",
+          "type": "number",
+          "descKey": "settings.refLifecycleWatchProgressWatchedEpisodeCount"
+        },
+        {
+          "field": "furthest_season_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleWatchProgressFurthestSeasonNumber"
+        },
+        {
+          "field": "furthest_episode_number",
+          "type": "number",
+          "descKey": "settings.refLifecycleWatchProgressFurthestEpisodeNumber"
+        },
+        {
+          "field": "last_watched_season_number",
+          "type": "number?",
+          "descKey": "settings.refLifecycleWatchProgressLastWatchedSeasonNumber"
+        },
+        {
+          "field": "last_watched_episode_number",
+          "type": "number?",
+          "descKey": "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber"
+        },
+        {
+          "field": "last_played_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleWatchProgressLastPlayedAt"
         }
       ]
     }
