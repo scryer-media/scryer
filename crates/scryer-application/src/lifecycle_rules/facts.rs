@@ -4856,7 +4856,7 @@ pub(crate) mod tests {
     }
 
     /// The shipped rolling-seasons rule.
-    const ROLLING_SEASONS: &str = "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tprevious_season_nearly_done\n\tnot requester_finished_this_season\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n\nrequester_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.requester_watched_episode_count >= cur.aired_episode_count\n}\n";
+    const ROLLING_SEASONS: &str = "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tprevious_season_nearly_done\n\tnot leave_this_season_alone\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tis_number(cur.requester_watched_episode_count)\n\tcur.requester_watched_episode_count >= cur.aired_episode_count\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tis_number(cur.requester_furthest_episode_number)\n}\n";
 
     fn rolling_seasons_engine() -> scryer_rules::lifecycle::LifecycleRulesEngine {
         scryer_rules::lifecycle::LifecycleRulesEngine::build(&[
@@ -4998,6 +4998,42 @@ pub(crate) mod tests {
         );
         assert!(
             rolling_seasons_decision(&engine, &title, &signals, 2, false)
+                .actions
+                .monitor
+        );
+    }
+
+    /// An undated placeholder in season 2 nulls its aired count, so whether
+    /// the requester finished it cannot be told. A season they already
+    /// started is left alone, so a fully watched, unmonitored season 2 does
+    /// not download again; one they have not started is still monitored.
+    #[test]
+    fn rolling_seasons_leaves_a_started_season_whose_aired_count_is_unknown() {
+        let engine = rolling_seasons_engine();
+        let mut episodes = aired_seasons(&[10, 10]);
+        episodes.extend(progress_episodes(&[(2, 11, None)]));
+        let title = progress_title_subject(episodes);
+
+        let mut finished = plays_through("alice", 1, 10);
+        finished.extend(plays_through("alice", 2, 10));
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &finished,
+        );
+        let season_two = &doc["facts"]["season_progress"][1];
+        assert_eq!(season_two["aired_episode_count"], serde_json::Value::Null);
+        assert_eq!(season_two["requester_furthest_episode_number"], 10);
+        assert!(
+            !rolling_seasons_decision(&engine, &title, &finished, 2, false)
+                .actions
+                .monitor
+        );
+
+        let started_only_season_one = plays_through("alice", 1, 8);
+        assert!(
+            rolling_seasons_decision(&engine, &title, &started_only_season_one, 2, false)
                 .actions
                 .monitor
         );
