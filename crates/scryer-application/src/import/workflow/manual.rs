@@ -3288,7 +3288,8 @@ async fn execute_manual_series_movie_import(
         full_folder_path,
         season_folder_template,
         specials_folder_template,
-        0, None,
+        0,
+        None,
     )
     .join(rendered_filename);
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(

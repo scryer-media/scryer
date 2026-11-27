@@ -204,8 +204,7 @@ fn an_episode_of_a_laid_out_title_maps_by_its_own_id_before_its_numbers() {
     official_numbers
         .external_ids
         .insert("tvdb".to_string(), "tvdb-ep-13".to_string());
-    let subject =
-        resolve_subject_with_episode_ids(&official_numbers, &titles, &laid_out, &by_id);
+    let subject = resolve_subject_with_episode_ids(&official_numbers, &titles, &laid_out, &by_id);
     assert_eq!(subject.episode_id.as_deref(), Some("episode-13"));
 
     // Without its own id, the layout numbers map it; the official numbers of

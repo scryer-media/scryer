@@ -270,13 +270,14 @@ pub use ports::{
     DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
     DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
     DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, EpisodeImageUrlUpdate,
-    EpisodeLayoutWrite, EpisodeWrite, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
-    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
-    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
-    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
-    SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
-    TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    EpisodeLayoutWrite, EpisodeWrite, LibraryGraphClusterRecord, LibraryGraphEdgeRecord,
+    LibraryGraphNodeRecord, LibraryGraphRunRecord, LibraryGraphSnapshotRecord,
+    MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
+    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncClient, SubtitleSyncJob,
+    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -501,10 +502,10 @@ pub use integration::workflow::{
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
-    LibraryRenamer, NullLibraryRenamer, RenameApplyItemResult, RenameApplyResult,
-    RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy, RenamePlan,
-    RenamePlanItem, RenamePlanTitleFolder, RenameWriteAction, build_rename_plan_fingerprint,
-    render_rename_template, sanitize_filesystem_component,
+    LibraryRenamer, NullLibraryRenamer, RENAME_COLLISION_WITH_OTHER_EPISODE, RenameApplyItemResult,
+    RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy,
+    RenamePlan, RenamePlanItem, RenamePlanTitleFolder, RenameWriteAction,
+    build_rename_plan_fingerprint, render_rename_template, sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
     effective_title_folder_path, normalize_season_folder_template_or_default,

@@ -3981,6 +3981,199 @@ mod tests {
         );
     }
 
+    /// Three files across seasons, each laid out onto the next one's official
+    /// place: the cour episode onto S02E01, S02E01 onto S03E01, and S03E01
+    /// onto S04E01 when `head_moves`, or nowhere when it is not laid out.
+    fn chain_fixture(
+        head_moves: bool,
+    ) -> (
+        Vec<Episode>,
+        Vec<(&'static str, &'static str, &'static str)>,
+    ) {
+        let laid_out = |id: &str, season: &str, number: &str, layout: Option<(i32, i32)>| {
+            let mut episode = episode(id, season, number);
+            episode.layout =
+                layout.map(
+                    |(season_number, episode_number)| scryer_domain::EpisodeLayout {
+                        season_number,
+                        episode_number,
+                        season_name: None,
+                    },
+                );
+            episode
+        };
+        let episodes = vec![
+            laid_out("ep-13", "1", "13", Some((2, 1))),
+            laid_out("ep-s2e1", "2", "1", Some((3, 1))),
+            laid_out("ep-s3e1", "3", "1", head_moves.then_some((4, 1))),
+        ];
+        let files = vec![
+            (
+                "file-13",
+                "ep-13",
+                "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E13.mkv",
+            ),
+            (
+                "file-s2e1",
+                "ep-s2e1",
+                "/library/Lantern Harbor/Season 02/Lantern Harbor - S02E01.mkv",
+            ),
+            (
+                "file-s3e1",
+                "ep-s3e1",
+                "/library/Lantern Harbor/Season 03/Lantern Harbor - S03E01.mkv",
+            ),
+        ];
+        (episodes, files)
+    }
+
+    #[test]
+    fn a_chain_of_moves_across_seasons_is_planned_occupant_first() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let (episodes, files) = chain_fixture(true);
+        let items = layout_plan(&title, &episodes, &files, LAYOUT_SEASON_FOLDER);
+
+        let order = items
+            .iter()
+            .map(|item| item.media_file_id.as_deref().unwrap_or_default())
+            .collect::<Vec<_>>();
+        assert_eq!(order, vec!["file-s3e1", "file-s2e1", "file-13"]);
+        assert!(items.iter().all(|item| {
+            item.write_action == crate::library_rename::RenameWriteAction::Move
+                && !item.collision
+                && item.episode_collision.is_none()
+        }));
+        assert_eq!(items[0].moves_after, None);
+        assert_eq!(
+            items[1].moves_after.as_deref(),
+            Some(files[2].2),
+            "S02E01 waits for S03E01 to leave"
+        );
+        assert_eq!(items[2].moves_after.as_deref(), Some(files[1].2));
+        assert_eq!(
+            items[0].proposed_path.as_deref(),
+            Some("/library/Lantern Harbor/Season 04/Lantern Harbor - S04E01.mkv")
+        );
+    }
+
+    #[test]
+    fn a_chain_whose_head_stays_skips_every_move_behind_it() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let (episodes, files) = chain_fixture(false);
+        let items = layout_plan(&title, &episodes, &files, LAYOUT_SEASON_FOLDER);
+        let by_file = |id: &str| {
+            items
+                .iter()
+                .find(|item| item.media_file_id.as_deref() == Some(id))
+                .expect("planned")
+        };
+
+        assert_eq!(
+            by_file("file-s3e1").write_action,
+            crate::library_rename::RenameWriteAction::Noop
+        );
+        for (file, episode, occupant) in [
+            ("file-s2e1", "ep-s2e1", "ep-s3e1"),
+            ("file-13", "ep-13", "ep-s2e1"),
+        ] {
+            let item = by_file(file);
+            assert_eq!(
+                item.write_action,
+                crate::library_rename::RenameWriteAction::Skip,
+                "{file}"
+            );
+            assert_eq!(
+                item.reason_code,
+                crate::library::rename::RENAME_COLLISION_WITH_OTHER_EPISODE
+            );
+            assert_eq!(item.moves_after, None);
+            assert_eq!(
+                item.episode_collision,
+                Some(crate::library::rename::RenameEpisodeCollision {
+                    episode_ids: vec![episode.to_string()],
+                    occupant_episode_ids: vec![occupant.to_string()],
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn two_files_laid_out_onto_each_other_are_both_skipped() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let mut first = episode("ep-13", "1", "13");
+        first.layout = Some(scryer_domain::EpisodeLayout {
+            season_number: 2,
+            episode_number: 1,
+            season_name: None,
+        });
+        let mut second = episode("ep-s2e1", "2", "1");
+        second.layout = Some(scryer_domain::EpisodeLayout {
+            season_number: 1,
+            episode_number: 13,
+            season_name: None,
+        });
+        let items = layout_plan(
+            &title,
+            &[first, second],
+            &[
+                (
+                    "file-13",
+                    "ep-13",
+                    "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E13.mkv",
+                ),
+                (
+                    "file-s2e1",
+                    "ep-s2e1",
+                    "/library/Lantern Harbor/Season 02/Lantern Harbor - S02E01.mkv",
+                ),
+            ],
+            LAYOUT_SEASON_FOLDER,
+        );
+
+        assert_eq!(items.len(), 2);
+        for item in &items {
+            assert_eq!(
+                item.write_action,
+                crate::library_rename::RenameWriteAction::Skip
+            );
+            assert_eq!(
+                item.reason_code,
+                crate::library::rename::RENAME_COLLISION_WITH_OTHER_EPISODE
+            );
+            assert_eq!(item.moves_after, None);
+            assert!(item.episode_collision.is_some());
+        }
+    }
+
+    #[test]
+    fn a_chain_fixture_without_community_numbering_plans_exactly_as_official() {
+        let (episodes, files) = chain_fixture(true);
+        let without_layout = episodes
+            .iter()
+            .cloned()
+            .map(|mut episode| {
+                episode.layout = None;
+                episode
+            })
+            .collect::<Vec<_>>();
+        let plan_json = |tags: &[&str], episodes: &[Episode]| {
+            serde_json::to_string(&layout_plan(
+                &layout_fixture_title(tags),
+                episodes,
+                &files,
+                LAYOUT_SEASON_FOLDER,
+            ))
+            .expect("plan serializes")
+        };
+        let baseline = plan_json(&[], &without_layout);
+        assert_eq!(plan_json(&[], &episodes), baseline);
+        assert_eq!(
+            plan_json(&["scryer:library-numbering:official"], &episodes),
+            baseline
+        );
+        assert!(!baseline.contains("moves_after"));
+    }
+
     #[test]
     fn a_laid_out_file_nfo_carries_the_layout_numbers_and_the_episode_id() {
         let community = layout_fixture_title(&["scryer:library-numbering:community"]);

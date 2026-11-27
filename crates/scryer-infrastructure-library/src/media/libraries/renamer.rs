@@ -128,6 +128,26 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                         continue;
                     };
 
+                    // A move whose destination is where another file of the
+                    // plan sat runs only once that file has moved away; the
+                    // plan lists the occupant first.
+                    if let Some(occupant) = item.moves_after.as_deref()
+                        && primary_outcomes.get(occupant) != Some(&RenameApplyStatus::Applied)
+                    {
+                        result.status = RenameApplyStatus::Skipped;
+                        result.reason_code =
+                            scryer_application::RENAME_COLLISION_WITH_OTHER_EPISODE.into();
+                        result.error_message = Some(
+                            "left in place because the file at its destination did not move"
+                                .to_string(),
+                        );
+                        if item.companion_of.is_none() {
+                            primary_outcomes.insert(&item.current_path, result.status.clone());
+                        }
+                        slots[index] = Some(result);
+                        continue;
+                    }
+
                     // Checked here rather than up front so the window between
                     // the check and the write stays as small as the filesystem
                     // allows, and so a file that cannot move does not cancel
@@ -412,6 +432,7 @@ mod tests {
                 source_mtime_unix_ms: None,
                 companion_of: None,
                 episode_collision: None,
+                moves_after: None,
             }
         };
         let plan = RenamePlan {
@@ -451,6 +472,127 @@ mod tests {
             std::fs::read(&movable_target).expect("the movable file still moved"),
             b"movable"
         );
+    }
+
+    fn chained_plan(
+        links: &[(&std::path::Path, &std::path::Path, Option<&std::path::Path>)],
+    ) -> RenamePlan {
+        let items = links
+            .iter()
+            .map(
+                |(current, proposed, moves_after)| scryer_application::RenamePlanItem {
+                    collection_id: None,
+                    media_file_id: None,
+                    series_movie_link_ids: Vec::new(),
+                    current_path: current.to_string_lossy().into_owned(),
+                    proposed_path: Some(proposed.to_string_lossy().into_owned()),
+                    normalized_filename: None,
+                    collision: false,
+                    reason_code: "rename_move".to_string(),
+                    write_action: RenameWriteAction::Move,
+                    source_size_bytes: None,
+                    source_mtime_unix_ms: None,
+                    companion_of: None,
+                    episode_collision: None,
+                    moves_after: moves_after.map(|path| path.to_string_lossy().into_owned()),
+                },
+            )
+            .collect::<Vec<_>>();
+        RenamePlan {
+            facet: scryer_domain::MediaFacet::Anime,
+            title_id: None,
+            template: String::new(),
+            collision_policy: scryer_application::RenameCollisionPolicy::Skip,
+            missing_metadata_policy: scryer_application::RenameMissingMetadataPolicy::FallbackTitle,
+            fingerprint: String::new(),
+            total: items.len(),
+            renamable: items.len(),
+            noop: 0,
+            conflicts: 0,
+            errors: 0,
+            items,
+            title_folders: Vec::new(),
+            folder_repairs: Vec::new(),
+            naming_context: Vec::new(),
+        }
+    }
+
+    /// Each file moves onto the path the previous link just left, in plan
+    /// order, so the whole chain lands in one apply.
+    #[tokio::test]
+    async fn apply_plan_moves_a_chain_once_each_occupant_has_left() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let season = |number: u32| dir.path().join(format!("Season {number}"));
+        for number in 1..=3 {
+            std::fs::create_dir_all(season(number)).expect("season folder");
+        }
+        let first = season(1).join("Lantern Harbor - S01E13.mkv");
+        let second = season(2).join("Lantern Harbor - S02E01.mkv");
+        let third = season(3).join("Lantern Harbor - S03E01.mkv");
+        let free = season(4).join("Lantern Harbor - S04E01.mkv");
+        std::fs::write(&first, b"first").expect("write");
+        std::fs::write(&second, b"second").expect("write");
+        std::fs::write(&third, b"third").expect("write");
+
+        let plan = chained_plan(&[
+            (&third, &free, None),
+            (&second, &third, Some(&third)),
+            (&first, &second, Some(&second)),
+        ]);
+        let results = FileSystemLibraryRenamer::new()
+            .apply_plan(&plan, &ImportFilePermissions::default())
+            .await
+            .expect("apply reports per-item outcomes");
+
+        assert!(
+            results
+                .iter()
+                .all(|result| result.status == RenameApplyStatus::Applied),
+            "{results:?}"
+        );
+        assert_eq!(std::fs::read(&free).expect("third moved"), b"third");
+        assert_eq!(std::fs::read(&third).expect("second moved"), b"second");
+        assert_eq!(std::fs::read(&second).expect("first moved"), b"first");
+        assert!(!first.exists());
+    }
+
+    /// When the head of a chain cannot move, nothing behind it runs: every
+    /// file stays where it was and nothing is overwritten.
+    #[tokio::test]
+    async fn apply_plan_leaves_a_chain_in_place_when_its_head_fails() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let first = dir.path().join("Lantern Harbor - S01E13.mkv");
+        let second = dir.path().join("Lantern Harbor - S02E01.mkv");
+        let third = dir.path().join("Lantern Harbor - S03E01.mkv");
+        let taken = dir.path().join("Lantern Harbor - S04E01.mkv");
+        std::fs::write(&first, b"first").expect("write");
+        std::fs::write(&second, b"second").expect("write");
+        std::fs::write(&third, b"third").expect("write");
+        std::fs::write(&taken, b"untracked").expect("write");
+
+        let plan = chained_plan(&[
+            (&third, &taken, None),
+            (&second, &third, Some(&third)),
+            (&first, &second, Some(&second)),
+        ]);
+        let results = FileSystemLibraryRenamer::new()
+            .apply_plan(&plan, &ImportFilePermissions::default())
+            .await
+            .expect("apply reports per-item outcomes");
+
+        assert_eq!(results[0].status, RenameApplyStatus::Failed);
+        assert_eq!(results[0].reason_code, "target_exists");
+        for result in &results[1..] {
+            assert_eq!(result.status, RenameApplyStatus::Skipped);
+            assert_eq!(
+                result.reason_code,
+                scryer_application::RENAME_COLLISION_WITH_OTHER_EPISODE
+            );
+        }
+        assert_eq!(std::fs::read(&taken).expect("intact"), b"untracked");
+        assert_eq!(std::fs::read(&third).expect("intact"), b"third");
+        assert_eq!(std::fs::read(&second).expect("intact"), b"second");
+        assert_eq!(std::fs::read(&first).expect("intact"), b"first");
     }
 
     #[cfg(not(windows))]

@@ -2346,7 +2346,8 @@ pub(crate) fn episodic_import_parent_path(
     if use_season_folders {
         let season_folder = crate::render_episode_folder_name(
             title,
-            season_num, season_name,
+            season_num,
+            season_name,
             season_folder_template,
             specials_folder_template,
         );
@@ -2434,7 +2435,8 @@ pub(crate) fn episode_import_dest_path(
             ep_num_str,
             absolute_number,
             episode_title,
-            quality_override, season_name,
+            quality_override,
+            season_name,
         );
         render_rename_template(rename_template, &tokens)
     } else {
@@ -2446,7 +2448,8 @@ pub(crate) fn episode_import_dest_path(
         title_folder_path,
         season_folder_template,
         specials_folder_template,
-        season_num, season_name,
+        season_num,
+        season_name,
     )
     .join(rendered)
 }

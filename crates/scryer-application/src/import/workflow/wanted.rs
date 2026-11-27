@@ -240,7 +240,8 @@ async fn execute_resolved_episode_import(
             rename_episode_number,
             rename_absolute_number,
             rename_episode_title,
-            effective_quality_label.as_deref(), rename_season_name,
+            effective_quality_label.as_deref(),
+            rename_season_name,
         );
         // Same guard as the movie additional path: a retried import of a
         // source this title already holds as an additional copy must resolve
@@ -461,7 +462,8 @@ async fn execute_resolved_episode_import(
         rename_episode_number,
         rename_absolute_number,
         rename_episode_title,
-        precheck_quality_label.as_deref(), rename_season_name,
+        precheck_quality_label.as_deref(),
+        rename_season_name,
     );
 
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
@@ -691,7 +693,8 @@ async fn execute_resolved_episode_import(
         rename_episode_number,
         rename_absolute_number,
         rename_episode_title,
-        effective_quality_label.as_deref(), rename_season_name,
+        effective_quality_label.as_deref(),
+        rename_season_name,
     );
     let manual_replacement = matches!(
         runtime_sample_mode,

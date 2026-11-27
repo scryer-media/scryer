@@ -1934,8 +1934,6 @@ const en: LocaleDictionary = {
     "Recycle restore jobs must be started from the recycle restore mutation.",
   "error.reason.JOB_RECYCLE_RESTORE_PREVIEW_STALE":
     "Recycle restore preview is stale; review the conflict choice again.",
-  "error.reason.JOB_RECYCLE_RESTORE_REPLACE_REQUIRES_ORIGINAL_PATH":
-    "This file returns to its title's current season folder, not where it was, so it can only be restored without replacing anything.",
   "error.reason.JOB_REGULAR_FILE_REQUIRED":
     "Refusing to replace the restore destination because it is not a regular file.",
   "error.reason.JOB_REPLACE_RECYCLE_BIN_UNAVAILABLE":

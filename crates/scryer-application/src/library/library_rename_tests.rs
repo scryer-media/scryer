@@ -1194,6 +1194,7 @@ fn fingerprint_deterministic() {
         source_mtime_unix_ms: Some(1000),
         companion_of: None,
         episode_collision: None,
+        moves_after: None,
     }];
     let fp1 = build_rename_plan_fingerprint(
         &items,

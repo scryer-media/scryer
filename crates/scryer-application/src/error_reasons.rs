@@ -5425,10 +5425,6 @@ pub mod jobs {
         "JOB_RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS";
     /// Recycle entry was not found.
     pub const RECYCLE_ENTRY_NOT_FOUND: &str = "JOB_RECYCLE_ENTRY_NOT_FOUND";
-    /// Replacing is refused for a restore that returns the file somewhere other
-    /// than its original path.
-    pub const RECYCLE_RESTORE_REPLACE_REQUIRES_ORIGINAL_PATH: &str =
-        "JOB_RECYCLE_RESTORE_REPLACE_REQUIRES_ORIGINAL_PATH";
     /// An operation is already running for this recycle bin entry.
     pub const RECYCLE_OPERATION_ALREADY_RUNNING: &str = "JOB_RECYCLE_OPERATION_ALREADY_RUNNING";
     /// You do not have access to this library.
@@ -5484,7 +5480,6 @@ pub mod jobs {
         RECYCLE_RESTORE_PREVIEW_STALE,
         RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS,
         RECYCLE_ENTRY_NOT_FOUND,
-        RECYCLE_RESTORE_REPLACE_REQUIRES_ORIGINAL_PATH,
         RECYCLE_OPERATION_ALREADY_RUNNING,
         LIBRARY_ACCESS_DENIED,
         PATH_OUTSIDE_LIBRARY_ROOT,

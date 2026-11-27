@@ -135,6 +135,12 @@ pub struct RenamePlanItem {
     /// episode's file of the same title sits: the episodes of each file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub episode_collision: Option<RenameEpisodeCollision>,
+    /// Set on a move whose destination is where another file of the same plan
+    /// sits today and that file moves elsewhere first: the occupant's
+    /// `current_path`. The plan lists the occupant earlier, and apply moves
+    /// this item only once the occupant has moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moves_after: Option<String>,
 }
 
 /// The two files of a destination collision between episodes of one title.
@@ -2837,6 +2843,17 @@ impl AppUseCase {
             }
         };
 
+        // The episodes of each file, for a move that waits on another file and
+        // has to be skipped once the plan settles. Only the community layout
+        // plans such moves.
+        let community = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+            == scryer_domain::LibraryNumbering::Community;
+        let chain_episode_ids = if community {
+            episode_ids_by_media_file(&media_files)
+        } else {
+            HashMap::new()
+        };
+
         // Item building stats every source file and probes every destination,
         // so it runs on the blocking pool instead of stalling a runtime worker
         // for the whole title.
@@ -2889,7 +2906,8 @@ impl AppUseCase {
         };
 
         let items = self.normalize_existing_rename_collisions(items).await?;
-        let items = self.refuse_cross_root_rename_items(&title, items).await?;
+        let mut items = self.refuse_cross_root_rename_items(&title, items).await?;
+        settle_chained_moves(&mut items, &chain_episode_ids);
         let items = self.plan_rename_companions(items, planning).await?;
         Ok((items, Some(title_folder)))
     }
@@ -3257,6 +3275,18 @@ impl AppUseCase {
             }
         }
 
+        // A move that waits on its occupant lands where the catalog tracks
+        // that occupant today; the occupant moves first, so it is no conflict.
+        let occupant_file_ids = items
+            .iter()
+            .filter_map(|item| item.moves_after.clone())
+            .collect::<HashSet<_>>();
+        let occupant_file_ids = items
+            .iter()
+            .filter(|item| occupant_file_ids.contains(&item.current_path))
+            .filter_map(|item| Some((item.current_path.clone(), item.media_file_id.clone()?)))
+            .collect::<HashMap<_, _>>();
+
         let mut out = Vec::with_capacity(items.len());
 
         for mut item in items {
@@ -3275,6 +3305,11 @@ impl AppUseCase {
 
             let tracked_media_conflict = tracked_media_file.as_ref().is_some_and(|media_file| {
                 item.media_file_id.as_deref() != Some(media_file.id.as_str())
+                    && item
+                        .moves_after
+                        .as_ref()
+                        .and_then(|occupant| occupant_file_ids.get(occupant))
+                        != Some(&media_file.id)
             });
             let tracked_collection_conflict =
                 tracked_collection.as_ref().is_some_and(|collection| {
@@ -4569,6 +4604,7 @@ fn rename_plan_item(
         source_mtime_unix_ms,
         companion_of: None,
         episode_collision: None,
+        moves_after: None,
     }
 }
 
@@ -5641,40 +5677,206 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
     items
 }
 
-/// Skip each move whose destination is the current path of another file in
-/// the same title's plan. The disk never overwrites, so such a move could
-/// only fail at apply; the occupant moving away first is left to a later
-/// rename, once the destination is free.
-fn mark_episode_destination_collisions(items: &mut [RenamePlanItem], episode_ids: &[Vec<String>]) {
+/// Resolve each move whose destination is the current path of another file in
+/// the same title's plan. When that occupant itself moves elsewhere, the move
+/// waits for it: it records the occupant in `moves_after`, and the plan is
+/// reordered so every occupant comes before the moves that wait on it. When
+/// the occupant stays, is skipped, or the moves form a cycle, the move is
+/// skipped with the episodes of both files. The disk never overwrites, so a
+/// destination still taken at apply fails on its own.
+fn mark_episode_destination_collisions(
+    items: &mut Vec<RenamePlanItem>,
+    episode_ids: &[Vec<String>],
+) {
     let current_paths = items
         .iter()
         .enumerate()
         .map(|(index, item)| (rename_planning_path_key(&item.current_path), index))
         .collect::<HashMap<_, _>>();
-    for index in 0..items.len() {
-        let item = &items[index];
-        if item.write_action != RenameWriteAction::Move {
-            continue;
-        }
-        let Some(proposed) = item.proposed_path.as_deref() else {
+    let occupants = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            if item.write_action != RenameWriteAction::Move {
+                return None;
+            }
+            let proposed = item.proposed_path.as_deref()?;
+            current_paths
+                .get(&rename_planning_path_key(proposed))
+                .copied()
+                .filter(|&occupant| occupant != index)
+        })
+        .collect::<Vec<_>>();
+    if occupants.iter().all(Option::is_none) {
+        return;
+    }
+
+    let moves = resolve_chained_moves(items, &occupants);
+    for (index, occupant) in occupants.iter().enumerate() {
+        let Some(occupant) = *occupant else {
             continue;
         };
-        let Some(&occupant) = current_paths.get(&rename_planning_path_key(proposed)) else {
-            continue;
-        };
-        if occupant == index {
+        if moves[index] {
+            items[index].moves_after = Some(items[occupant].current_path.clone());
             continue;
         }
         let collision = RenameEpisodeCollision {
             episode_ids: episode_ids.get(index).cloned().unwrap_or_default(),
             occupant_episode_ids: episode_ids.get(occupant).cloned().unwrap_or_default(),
         };
-        let item = &mut items[index];
-        item.collision = true;
-        item.reason_code = RENAME_COLLISION_WITH_OTHER_EPISODE.to_string();
-        item.write_action = RenameWriteAction::Skip;
-        item.episode_collision = Some(collision);
+        skip_for_episode_collision(&mut items[index], collision);
     }
+
+    order_occupants_first(items, &occupants);
+}
+
+fn skip_for_episode_collision(item: &mut RenamePlanItem, collision: RenameEpisodeCollision) {
+    item.collision = true;
+    item.reason_code = RENAME_COLLISION_WITH_OTHER_EPISODE.to_string();
+    item.write_action = RenameWriteAction::Skip;
+    item.episode_collision = Some(collision);
+    item.moves_after = None;
+}
+
+fn episode_ids_by_media_file(media_files: &[TitleMediaFile]) -> HashMap<String, Vec<String>> {
+    let mut episode_ids = HashMap::<String, Vec<String>>::new();
+    for file in media_files {
+        let ids = episode_ids.entry(file.id.clone()).or_default();
+        if let Some(episode_id) = file.episode_id.as_ref()
+            && !ids.contains(episode_id)
+        {
+            ids.push(episode_id.clone());
+        }
+    }
+    episode_ids
+}
+
+/// Re-check every move that waits on an occupant once the later planning
+/// steps have run: an occupant those steps refused no longer moves, so the
+/// moves waiting on it are skipped as a collision too. Occupants precede the
+/// moves that wait on them, so one forward pass settles whole chains.
+fn settle_chained_moves(
+    items: &mut [RenamePlanItem],
+    episode_ids_by_file: &HashMap<String, Vec<String>>,
+) {
+    if items.iter().all(|item| item.moves_after.is_none()) {
+        return;
+    }
+    let positions = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| (item.current_path.clone(), index))
+        .collect::<HashMap<_, _>>();
+    for index in 0..items.len() {
+        let Some(occupant_path) = items[index].moves_after.clone() else {
+            continue;
+        };
+        if items[index].write_action != RenameWriteAction::Move {
+            items[index].moves_after = None;
+            continue;
+        }
+        let occupant = positions.get(&occupant_path).copied();
+        if occupant.is_some_and(|occupant| {
+            occupant < index && items[occupant].write_action == RenameWriteAction::Move
+        }) {
+            continue;
+        }
+        let episodes_of = |item: Option<&RenamePlanItem>| {
+            item.and_then(|item| item.media_file_id.as_ref())
+                .and_then(|file_id| episode_ids_by_file.get(file_id))
+                .cloned()
+                .unwrap_or_default()
+        };
+        let collision = RenameEpisodeCollision {
+            episode_ids: episodes_of(Some(&items[index])),
+            occupant_episode_ids: episodes_of(occupant.map(|occupant| &items[occupant])),
+        };
+        skip_for_episode_collision(&mut items[index], collision);
+    }
+}
+
+/// Whether each item will move: a move with no occupant does, and a move
+/// whose occupant moves does too. An occupant that stays, and every member of
+/// a cycle, blocks the moves that wait on it. Each item is walked once.
+fn resolve_chained_moves(items: &[RenamePlanItem], occupants: &[Option<usize>]) -> Vec<bool> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum State {
+        Unknown,
+        Visiting,
+        Done(bool),
+    }
+    let mut states = vec![State::Unknown; items.len()];
+    let mut stack = Vec::new();
+    for start in 0..items.len() {
+        let mut current = start;
+        let outcome = loop {
+            match states[current] {
+                State::Done(outcome) => break outcome,
+                // Back at a move already on this walk: every move from there
+                // on is in the cycle and none of them can go first.
+                State::Visiting => break false,
+                State::Unknown => {}
+            }
+            if items[current].write_action != RenameWriteAction::Move {
+                states[current] = State::Done(false);
+                break false;
+            }
+            states[current] = State::Visiting;
+            stack.push(current);
+            match occupants[current] {
+                Some(occupant) => current = occupant,
+                None => break true,
+            }
+        };
+        // The last move on the walk is free when it has no occupant; every
+        // move before it follows the outcome of the one it waits on.
+        let mut next_outcome = outcome;
+        while let Some(index) = stack.pop() {
+            let outcome = if occupants[index].is_none() {
+                true
+            } else {
+                next_outcome
+            };
+            states[index] = State::Done(outcome);
+            next_outcome = outcome;
+        }
+    }
+    states
+        .into_iter()
+        .map(|state| matches!(state, State::Done(true)))
+        .collect()
+}
+
+/// Reorder the plan so each occupant comes before the move that waits on it,
+/// keeping every other item where it was relative to the rest.
+fn order_occupants_first(items: &mut Vec<RenamePlanItem>, occupants: &[Option<usize>]) {
+    let waits_on = |index: usize, items: &[RenamePlanItem]| {
+        items[index]
+            .moves_after
+            .is_some()
+            .then(|| occupants[index])
+            .flatten()
+    };
+    let mut emitted = vec![false; items.len()];
+    let mut order = Vec::with_capacity(items.len());
+    let mut chain = Vec::new();
+    for start in 0..items.len() {
+        let mut current = Some(start);
+        while let Some(index) = current {
+            if emitted[index] {
+                break;
+            }
+            emitted[index] = true;
+            chain.push(index);
+            current = waits_on(index, items);
+        }
+        order.extend(chain.drain(..).rev());
+    }
+    let mut slots = std::mem::take(items)
+        .into_iter()
+        .map(Some)
+        .collect::<Vec<_>>();
+    items.extend(order.into_iter().filter_map(|index| slots[index].take()));
 }
 
 fn group_title_media_files(media_files: Vec<TitleMediaFile>) -> Vec<GroupedTitleMediaFile> {

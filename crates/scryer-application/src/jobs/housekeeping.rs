@@ -183,21 +183,6 @@ fn recycle_library_root_paths(
         .collect()
 }
 
-/// Replacing is only offered at the file's original path: a restore planned
-/// somewhere else never replaces whatever sits there.
-fn ensure_replace_restores_original_path(context: &RestoreRecycledItemContext) -> AppResult<()> {
-    if context.restore_destination == context.manifest.original_path_buf() {
-        return Ok(());
-    }
-    Err(AppError::validation_refused(
-        crate::error_reasons::jobs::RECYCLE_RESTORE_REPLACE_REQUIRES_ORIGINAL_PATH,
-        format!(
-            "refusing to replace a file at {} because the restore returns the file somewhere other than its original path; restore it without replacing",
-            context.restore_destination.display()
-        ),
-    ))
-}
-
 fn recycle_restore_destination_is_under_library_roots(
     path: &Path,
     library_roots: &[PathBuf],
@@ -1961,7 +1946,6 @@ impl AppUseCase {
             let target = restore_target(&original_path).await?;
             let target_state = restore_target_fingerprint(target);
             if conflict_policy == crate::RecycleRestoreConflictPolicy::ReplaceExisting {
-                ensure_replace_restores_original_path(&context)?;
                 validate_replace_existing_restore_target(
                     &original_path,
                     target,
@@ -2515,7 +2499,6 @@ impl AppUseCase {
                 .await?
             }
             crate::RecycleRestoreConflictPolicy::ReplaceExisting => {
-                ensure_replace_restores_original_path(&context)?;
                 self.restore_recycled_item_replacing_existing(
                     &context,
                     &recycled_file,
