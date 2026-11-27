@@ -225,6 +225,13 @@ pub struct TitlePayload {
     /// Which episode numbering this title's releases are read in, or null when
     /// the title follows the default (`AUTO`).
     pub release_numbering: Option<ReleaseNumberingValue>,
+    /// How this title's episodes are laid out in the library, or null when
+    /// the title follows the default (`OFFICIAL`).
+    pub library_numbering: Option<LibraryNumberingValue>,
+    /// Whether SMG serves a community layout for this title, so
+    /// `libraryNumbering: COMMUNITY` lays any episode out differently. False
+    /// means the community layout is the same as the official one.
+    pub community_layout_available: bool,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -627,6 +634,15 @@ pub struct EpisodePayload {
     pub is_recap: bool,
     /// Absolute episode number, or null when unknown.
     pub absolute_number: Option<String>,
+    /// Season the title's library layout places this episode in, or null
+    /// when it is laid out under `seasonNumber`.
+    pub layout_season_number: Option<i32>,
+    /// Episode number inside `layoutSeasonNumber`, or null when the episode
+    /// is laid out under `episodeNumber`.
+    pub layout_episode_number: Option<i32>,
+    /// Name of the layout season, such as a community entry's title, or null
+    /// when unknown or when the episode has no layout.
+    pub layout_season_name: Option<String>,
     /// Proxied episode image URL, or null when no image source is available.
     pub image_url: Option<String>,
     /// Whether acquisition and monitoring are enabled for this episode.

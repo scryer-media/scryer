@@ -87,6 +87,7 @@ fn resolved_title_options(
         filler_policy,
         recap_policy,
         release_numbering,
+        library_numbering,
         monitor_selection,
         required_audio_languages,
         preferred_audio_languages,
@@ -141,6 +142,19 @@ fn resolved_title_options(
         return Err(validation_error(
             scryer_interface_core::refusal::INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED,
             "releaseNumbering is only valid for series and anime titles",
+        ));
+    }
+
+    // Library numbering lays episodes out, so a movie has none to choose.
+    let library_numbering = match library_numbering {
+        MaybeUndefined::Undefined => None,
+        MaybeUndefined::Null => Some(None),
+        MaybeUndefined::Value(value) => Some(Some(value.as_app_str().to_string())),
+    };
+    if *facet == MediaFacet::Movie && library_numbering.is_some() {
+        return Err(validation_error(
+            scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
+            "libraryNumbering is only valid for series and anime titles",
         ));
     }
 
@@ -232,6 +246,7 @@ fn resolved_title_options(
             MaybeUndefined::Value(value) => Some(Some(value.as_app_str().to_string())),
         },
         release_numbering,
+        library_numbering,
         monitor_selection,
         required_audio_languages: audio_languages.required_audio_languages,
         preferred_audio_languages: audio_languages.preferred_audio_languages,

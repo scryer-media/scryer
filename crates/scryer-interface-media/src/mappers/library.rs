@@ -119,6 +119,16 @@ pub fn from_title_projected(
         extract_tag_string(&title.tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX)
             .as_deref()
             .and_then(ReleaseNumberingValue::from_app_str);
+    let (library_numbering, community_layout_available) = if title.facet == MediaFacet::Movie {
+        (None, false)
+    } else {
+        (
+            extract_tag_string(&title.tags, scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX)
+                .as_deref()
+                .and_then(LibraryNumberingValue::from_app_str),
+            scryer_domain::title_has_community_layout(&title.tags),
+        )
+    };
     let poster_upstream = title.poster_source_url.as_deref().or(title
         .poster_url
         .as_deref()
@@ -222,6 +232,8 @@ pub fn from_title_projected(
         filler_policy,
         recap_policy,
         release_numbering,
+        library_numbering,
+        community_layout_available,
     }
 }
 
@@ -879,6 +891,9 @@ pub fn from_episode(app: &AppUseCase, episode: Episode) -> EpisodePayload {
         is_filler: episode.is_filler,
         is_recap: episode.is_recap,
         absolute_number: episode.absolute_number,
+        layout_season_number: episode.layout.as_ref().map(|layout| layout.season_number),
+        layout_episode_number: episode.layout.as_ref().map(|layout| layout.episode_number),
+        layout_season_name: episode.layout.and_then(|layout| layout.season_name),
         image_url,
         monitored: episode.monitored,
         created_at: episode.created_at,

@@ -19,6 +19,7 @@ pub(crate) struct ResolvedTitleOptionsInput {
     pub filler_policy: Option<Option<String>>,
     pub recap_policy: Option<Option<String>>,
     pub release_numbering: Option<Option<String>>,
+    pub library_numbering: Option<Option<String>>,
     pub monitor_selection: Option<Option<scryer_domain::MonitorSelection>>,
     /// Stored in the title's settings rather than on its row; validated.
     pub required_audio_languages: Option<Option<Vec<String>>>,
@@ -40,6 +41,7 @@ impl ResolvedTitleOptionsInput {
             filler_policy: self.filler_policy.clone(),
             recap_policy: self.recap_policy.clone(),
             release_numbering: self.release_numbering.clone(),
+            library_numbering: self.library_numbering.clone(),
             monitor_selection: self.monitor_selection.clone(),
             required_audio_languages: self.required_audio_languages.clone(),
             preferred_audio_languages: self.preferred_audio_languages.clone(),
@@ -128,6 +130,14 @@ pub(crate) fn apply_title_options(tags: &mut Vec<String>, options: ResolvedTitle
     }
     if let Some(value) = options.release_numbering {
         set_structured_tag(tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX, value);
+    }
+    if let Some(value) = options.library_numbering {
+        // `official` is the default; storing it would only add a tag.
+        set_structured_tag(
+            tags,
+            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
+            value.filter(|value| value != scryer_domain::LibraryNumbering::Official.as_str()),
+        );
     }
 
     if let Some(use_season_folders) = options.use_season_folders {

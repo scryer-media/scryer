@@ -1460,6 +1460,37 @@ impl ReleaseNumberingValue {
     }
 }
 
+/// How a title's episodes are laid out in the library.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum LibraryNumberingValue {
+    /// The catalog's official season and episode numbers.
+    Official,
+    /// The community (AniDB) order SMG serves: a TVDB season the community
+    /// splits becomes its consecutive seasons. Only titles whose
+    /// `communityLayoutAvailable` is true have such a layout; others keep
+    /// official numbers.
+    Community,
+}
+
+impl LibraryNumberingValue {
+    // Stored as the `scryer:library-numbering:` structured title tag.
+    pub fn as_app_str(self) -> &'static str {
+        match self {
+            Self::Official => "official",
+            Self::Community => "community",
+        }
+    }
+
+    pub fn from_app_str(value: &str) -> Option<Self> {
+        match value {
+            "official" => Some(Self::Official),
+            "community" => Some(Self::Community),
+            _ => None,
+        }
+    }
+}
+
 /// Policy for recap episodes or scenes.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]

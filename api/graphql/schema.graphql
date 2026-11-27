@@ -6774,6 +6774,21 @@ type EpisodePayload {
 	"""
 	absoluteNumber: String
 	"""
+	Season the title's library layout places this episode in, or null
+	when it is laid out under `seasonNumber`.
+	"""
+	layoutSeasonNumber: Int
+	"""
+	Episode number inside `layoutSeasonNumber`, or null when the episode
+	is laid out under `episodeNumber`.
+	"""
+	layoutEpisodeNumber: Int
+	"""
+	Name of the layout season, such as a community entry's title, or null
+	when unknown or when the episode has no layout.
+	"""
+	layoutSeasonName: String
+	"""
 	Proxied episode image URL, or null when no image source is available.
 	"""
 	imageUrl: String
@@ -11265,6 +11280,23 @@ type LibraryGraphNode {
 	Cluster the node belongs to, or -1 when it was not placed in a cluster.
 	"""
 	clusterId: Int!
+}
+
+"""
+How a title's episodes are laid out in the library.
+"""
+enum LibraryNumberingValue {
+	"""
+	The catalog's official season and episode numbers.
+	"""
+	OFFICIAL
+	"""
+	The community (AniDB) order SMG serves: a TVDB season the community
+	splits becomes its consecutive seasons. Only titles whose
+	`communityLayoutAvailable` is true have such a layout; others keep
+	official numbers.
+	"""
+	COMMUNITY
 }
 
 """
@@ -34261,6 +34293,10 @@ input TitleOptionsInput {
 	"""
 	releaseNumbering: ReleaseNumberingValue
 	"""
+	How this title's episodes are laid out in the library; omission preserves the current value, null clears it (back to `OFFICIAL`), and a value replaces it. Independent of `releaseNumbering`, which only governs how release names are read. Movies reject this field with `INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED`.
+	"""
+	libraryNumbering: LibraryNumberingValue
+	"""
 	Seasons and series movies to monitor under `ADVANCED`; omission preserves the current selection, null clears it, and a value replaces it. Required with `ADVANCED`, and rejected for movies.
 	"""
 	monitorSelection: MonitorSelectionInput
@@ -34439,6 +34475,17 @@ type TitlePayload {
 	the title follows the default (`AUTO`).
 	"""
 	releaseNumbering: ReleaseNumberingValue
+	"""
+	How this title's episodes are laid out in the library, or null when
+	the title follows the default (`OFFICIAL`).
+	"""
+	libraryNumbering: LibraryNumberingValue
+	"""
+	Whether SMG serves a community layout for this title, so
+	`libraryNumbering: COMMUNITY` lays any episode out differently. False
+	means the community layout is the same as the official one.
+	"""
+	communityLayoutAvailable: Boolean!
 	"""
 	Effective movie availability for the instance's configured market and delay.
 	"""
