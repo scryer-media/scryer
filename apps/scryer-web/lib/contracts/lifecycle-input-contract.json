@@ -919,7 +919,7 @@
         },
         {
           "field": "aired_episode_count",
-          "type": "number",
+          "type": "number?",
           "descKey": "settings.refLifecycleSeasonProgressAiredEpisodeCount"
         },
         {
@@ -934,7 +934,7 @@
         },
         {
           "field": "anyone_linked_watched_episode_count",
-          "type": "number",
+          "type": "number?",
           "descKey": "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount"
         }
       ]
@@ -4302,7 +4302,7 @@
         },
         {
           "field": "aired_episode_count",
-          "type": "number",
+          "type": "number?",
           "descKey": "settings.refLifecycleSeasonProgressAiredEpisodeCount"
         },
         {
@@ -4317,7 +4317,7 @@
         },
         {
           "field": "anyone_linked_watched_episode_count",
-          "type": "number",
+          "type": "number?",
           "descKey": "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount"
         }
       ]

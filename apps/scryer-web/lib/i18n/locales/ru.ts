@@ -5050,6 +5050,54 @@ const ru: LocaleDictionary = {
     "Есть ли у субъекта активная загрузка. Пока не собирается, поэтому всегда неизвестно.",
   "settings.refLifecycleFactsWatchedByUserIds":
     "Пользователи, которые смотрели субъект. Для сезона или всего сериала — только пользователи, посмотревшие каждую вышедшую в нём серию, включая серии с отсутствующими файлами. Будущие серии исключаются; неустановленные даты выхода или неполные сигналы дают unknown. Сезон или сериал без вышедших серий никогда не считается завершённым.",
+  "settings.refLifecycleFactsSeasonProgress":
+    "По одной записи на каждый сезон в области с тем, насколько далеко продвинулись зрители; спецвыпуски не учитываются",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumber":
+    "Сезон самой дальней серии, которую посмотрел один из запросивших тайтл",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
+    "Номер самой дальней серии, которую посмотрел один из запросивших тайтл, в пределах её сезона",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
+    "Доля вышедших серий этого самого дальнего сезона, которые посмотрел запросивший, от 0 до 100; неизвестна, если у сезона есть серия, выход которой нельзя установить",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
+    "Сезон серии, которую запросивший смотрел последней",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
+    "Номер серии, которую запросивший смотрел последней, в пределах её сезона",
+  "settings.refLifecycleFactsWatchProgressByUser":
+    "По одной записи на каждого привязанного пользователя, смотревшего серию в области, с тем, насколько далеко он продвинулся",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— По одной записи на сезон в input.facts.season_progress",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— По одной записи на сезон в input.observations.season_progress.value",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— По одной записи на зрителя в input.facts.watch_progress_by_user",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— По одной записи на зрителя в input.observations.watch_progress_by_user.value",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "Номер сезона",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "Вышедшие серии сезона; null, если у одной из его серий нельзя установить выход",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "Наибольшее число вышедших серий сезона, которые посмотрел один запросивший; null, если тайтл никто не запрашивал или число вышедших серий равно null",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "Самая дальняя серия сезона, которую посмотрел один запросивший, независимо от даты выхода; null, если таких нет",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "Вышедшие серии сезона, которые посмотрел любой привязанный пользователь; null, если число вышедших серий равно null",
+  "settings.refLifecycleWatchProgressUserId":
+    "Идентификатор пользователя Scryer",
+  "settings.refLifecycleWatchProgressUsername": "Имя пользователя Scryer",
+  "settings.refLifecycleWatchProgressIsRequester":
+    "Запрашивал ли пользователь тайтл",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "Серии в области, которые посмотрел пользователь, вышедшие или нет",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "Сезон самой дальней серии, которую посмотрел пользователь",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "Номер самой дальней серии, которую посмотрел пользователь, в пределах её сезона",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "Сезон последнего просмотра пользователя; null, если у одного из его просмотров нет времени",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "Номер серии последнего просмотра пользователя; null, если у одного из его просмотров нет времени",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "Когда пользователь в последний раз смотрел серию в области; null, если у одного из его просмотров нет времени",
   "settings.refLifecycleFactsLastWatchedAt":
     "Когда субъект в последний раз кто-либо смотрел",
   "settings.refLifecycleFactsWatchedByUsernames":
@@ -5117,6 +5165,20 @@ const ru: LocaleDictionary = {
     "Всегда unknown с причиной not_yet_collected: состояние загрузок пока не считывается, поэтому правило, которое читает это значение, откладывается",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
     "Идентификаторы всех, кто смотрел субъект, отсортированные и без повторов; пустой список означает, что не смотрел никто. Для сезона или сериала человек учитывается только после просмотра каждой вышедшей в нём серии, включая отсутствующие файлы. Будущие серии исключаются; отсутствующая история серий или неустановленные даты выхода дают unknown. Факты о просмотрах неизвестны, когда не подключён ни один медиасервер (no_media_server_connection), когда подключение ни разу не синхронизировалось начисто (signal_sync_never_succeeded), когда последняя чистая синхронизация старше 48 часов (signals_stale), когда ни у кого нет подтверждённой привязанной учётной записи медиасервера (no_linked_participants), когда привязанные учётные записи есть, но ни одна синхронизация их ещё не прочитала (participants_not_yet_swept), и когда просмотр невозможно связать с пользователем Scryer (signal_identity_missing).",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "По одной записи на каждый сезон в области, по номеру сезона. Просмотренная серия учитывается в том, насколько далеко продвинулся зритель, независимо от даты выхода; у сезона с серией, выход которой нельзя установить, число вышедших и просмотренных серий равно null. Показатели запросивших берутся по лучшему отдельному запросившему и равны null, если тайтл никто не запрашивал. Unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "Самые дальние сезон и серия, которые посмотрел любой запросивший; повторный просмотр более ранней серии никогда их не понижает. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "Номер самой дальней серии в сезоне requester_furthest_season_number, в пределах этого сезона. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "Вышедшие серии самого дальнего сезона, которые посмотрел дошедший до него запросивший, в процентах от вышедших серий сезона. Unknown с причиной episode_air_date_unresolved, если у этого сезона есть серия, выход которой нельзя установить. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "Сезон последнего просмотра запросившего. Unknown с причиной episode_play_time_missing, если у одного из его просмотров нет времени. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "Номер серии последнего просмотра запросившего, в пределах её сезона. Unknown с причиной episode_play_time_missing, если у одного из его просмотров нет времени. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "По одной записи на каждого привязанного пользователя, смотревшего серию в области, по идентификатору пользователя. Unknown с причиной user_not_found, если кого-то из них больше нет. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Имена пользователей из watched_by_user_ids в том же порядке; unknown, когда неизвестны эти идентификаторы, и unknown с причиной user_not_found, если хотя бы одной из этих учётных записей больше нет",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -5571,7 +5633,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleTemplateRollingSeasonsTitle":
     "Следующий сезон, когда запросивший досмотрел 80%",
   "settings.lifecycleTemplateRollingSeasonsDescription":
-    "Включает мониторинг сезона, когда запросивший дошёл до 80% вышедших серий предыдущего сезона, например до 8-й серии из 10; это же запускает поиск. Запросите только первый сезон, и каждый следующий добавится по мере просмотра. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+    "Включает мониторинг сезона, когда запросивший дошёл до 80% вышедших серий предыдущего сезона, например до 8-й серии из 10; это же запускает поиск. Запросите только первый сезон, и каждый следующий добавится по мере просмотра. Сезон, который запросивший уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
   "settings.requestRules": "Правила запросов",
   "settings.noRequestRulesFound": "Правил запросов пока нет.",
   "settings.requestRuleLibraries": "Библиотеки",

@@ -10540,7 +10540,7 @@ const en: LocaleDictionary = {
   "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
     "Number of the furthest episode one of the title's requesters has played, within its season",
   "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
-    "Share of that furthest season's aired episodes the requester has played, from 0 to 100",
+    "Share of that furthest season's aired episodes the requester has played, from 0 to 100; unknown when the season has an episode whose airing cannot be told",
   "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
     "Season of the episode a requester played most recently",
   "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
@@ -10579,19 +10579,19 @@ const en: LocaleDictionary = {
     "— One entry per watcher in input.observations.watch_progress_by_user.value",
   "settings.refLifecycleSeasonProgressSeasonNumber": "The season number",
   "settings.refLifecycleSeasonProgressAiredEpisodeCount":
-    "Episodes of the season that have aired",
+    "Episodes of the season that have aired; null when one of its episodes has an airing that cannot be told",
   "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
-    "The most aired episodes of the season one requester has played; null when nobody requested the title",
+    "The most aired episodes of the season one requester has played; null when nobody requested the title or the aired count is null",
   "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
-    "The highest episode of the season one requester has played; null when none has",
+    "The highest episode of the season one requester has played, whatever its air date; null when none has",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
-    "Aired episodes of the season any linked user has played",
+    "Aired episodes of the season any linked user has played; null when the aired count is null",
   "settings.refLifecycleWatchProgressUserId": "Id of the Scryer user",
   "settings.refLifecycleWatchProgressUsername": "Username of the Scryer user",
   "settings.refLifecycleWatchProgressIsRequester":
     "Whether the user requested the title",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
-    "Aired episodes in scope the user has played",
+    "Episodes in scope the user has played, aired or not",
   "settings.refLifecycleWatchProgressFurthestSeasonNumber":
     "Season of the furthest episode the user has played",
   "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
@@ -10721,19 +10721,19 @@ const en: LocaleDictionary = {
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "True when a requester marked the subject a favorite, counted as for favorited_by_user_ids; absent with reason title_not_requested when nobody requested it, unknown with reason requester_not_linked when a requester has no linked media server account, with reason favorites_member_not_read when a requester's favorites have no recent complete read, and with reason favorites_unsupported, favorite_member_unobservable or favorites_unreadable as for favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
-    "One entry per season in scope, by season number. The requester figures are the best single requester's, and null when nobody requested the title. Unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, while a played item has no linked user, or while an episode in scope has no air date; absent with reason not_a_series for a movie.",
+    "One entry per season in scope, by season number. A played episode counts toward how far a watcher reached whatever its air date says; a season with an episode whose airing cannot be told has null aired and watched counts. The requester figures are the best single requester's, and null when nobody requested the title. Unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
-    "The highest season and episode any requester has played; a rewatch of an earlier episode never lowers it. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, while a played item has no linked user, or while an episode in scope has no air date; absent with reason not_a_series for a movie.",
+    "The highest season and episode any requester has played; a rewatch of an earlier episode never lowers it. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
-    "The episode number of requester_furthest_season_number's furthest episode, within its season. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, while a played item has no linked user, or while an episode in scope has no air date; absent with reason not_a_series for a movie.",
+    "The episode number of requester_furthest_season_number's furthest episode, within its season. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
-    "The aired episodes of the furthest season that the requester there has played, as a percentage of the season's aired episodes. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, while a played item has no linked user, or while an episode in scope has no air date; absent with reason not_a_series for a movie.",
+    "The aired episodes of the furthest season that the requester there has played, as a percentage of the season's aired episodes. Unknown with reason episode_air_date_unresolved when that season has an episode whose airing cannot be told. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
-    "The season of a requester's most recent play. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, while a played item has no linked user, or while an episode in scope has no air date; absent with reason not_a_series for a movie.",
+    "The season of a requester's most recent play. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
-    "The episode number of a requester's most recent play, within its season. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, while a played item has no linked user, or while an episode in scope has no air date; absent with reason not_a_series for a movie.",
+    "The episode number of a requester's most recent play, within its season. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFactsWatchProgressByUserValue":
-    "One entry per linked user who played an episode in scope, by user id. Unknown with reason user_not_found when one of them no longer exists. Unknown while watch signals are incomplete or stale, while a played item has no linked user, or while an episode in scope has no air date; absent with reason not_a_series for a movie.",
+    "One entry per linked user who played an episode in scope, by user id. Unknown with reason user_not_found when one of them no longer exists. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFileAudioLanguages":
     "Audio languages present in the file",
   "settings.refLifecycleFileSubtitleLanguages":
@@ -10962,7 +10962,7 @@ const en: LocaleDictionary = {
   "settings.lifecycleTemplateRollingSeasonsTitle":
     "Next season once a requester is 80% through",
   "settings.lifecycleTemplateRollingSeasonsDescription":
-    "Monitors a season once a requester has reached 80% of the way through the previous season's aired episodes, such as episode 8 of 10, which also searches for it. Request only the first season and each later one follows as it is watched. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+    "Monitors a season once a requester has reached 80% of the way through the previous season's aired episodes, such as episode 8 of 10, which also searches for it. Request only the first season and each later one follows as it is watched. A season the requester has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
 
   // ── Request rules ───────────────────────────────────────────────────
   "settings.requestRules": "Request Rules",

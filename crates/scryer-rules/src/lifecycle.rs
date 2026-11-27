@@ -470,12 +470,13 @@ pub struct LifecycleFactsDoc {
     pub favorited_by_any_requester: Observation<bool>,
     /// How far through a show its watchers have got, from the linked users'
     /// plays. On the title they cover the whole show; on a season or an
-    /// episode, that subject's own episodes. Specials and episodes that have
-    /// not aired are left out, as is an episode with no season or episode
-    /// number. Behind the same gates as `watched_by_users`: unknown while the
-    /// watch picture is incomplete, while a played row has no user, or while
-    /// any episode in scope has no air date. Absent (`not_a_series`) for a
-    /// movie.
+    /// episode, that subject's own episodes. Specials are left out, as is an
+    /// episode with no season or episode number. A played episode counts
+    /// toward how far someone has got whatever its air date says; air dates
+    /// only decide the aired counts, which are null for a season with an
+    /// episode whose airing cannot be told. Unknown while the watch picture
+    /// is incomplete or a played row has no user. Absent (`not_a_series`)
+    /// for a movie.
     ///
     /// `season_progress` has one row per season in scope, by season number.
     /// Its requester figures are the best single requester's, not a union of
@@ -488,7 +489,9 @@ pub struct LifecycleFactsDoc {
     pub requester_furthest_season_number: Observation<i64>,
     pub requester_furthest_episode_number: Observation<i64>,
     /// The share of that season's aired episodes the requester at that
-    /// furthest point has played, from 0 to 100.
+    /// furthest point has played, from 0 to 100. Unknown
+    /// (`episode_air_date_unresolved`) when that season's aired count is
+    /// null.
     pub requester_furthest_season_progress_percent: Observation<f64>,
     /// The episode of a requester's most recent play. Unknown when one of
     /// their plays carries no time, as `last_watched_at` is.
@@ -502,15 +505,18 @@ pub struct LifecycleFactsDoc {
 #[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct LifecycleSeasonProgressDoc {
     pub season_number: i64,
-    pub aired_episode_count: i64,
+    /// Episodes of the season that have aired; null when one of its
+    /// episodes has an airing that cannot be told, as are the other counts.
+    pub aired_episode_count: Option<i64>,
     /// The most aired episodes of the season one requester has played; null
-    /// for a title no request created.
+    /// for a title no request created, or when the aired count is null.
     pub requester_watched_episode_count: Option<i64>,
-    /// The highest episode of the season one requester has played; null
-    /// when none has, or no request created the title.
+    /// The highest episode of the season one requester has played, aired or
+    /// not; null when none has, or no request created the title.
     pub requester_furthest_episode_number: Option<i64>,
-    /// Aired episodes of the season any linked user has played.
-    pub anyone_linked_watched_episode_count: i64,
+    /// Aired episodes of the season any linked user has played; null when
+    /// the aired count is null.
+    pub anyone_linked_watched_episode_count: Option<i64>,
 }
 
 /// One linked user's progress through a show, as a rule sees it.
