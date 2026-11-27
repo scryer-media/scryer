@@ -4132,6 +4132,8 @@ const en: LocaleDictionary = {
     "Season folders can only be set for series or anime.",
   "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
     "Release numbering can only be set for series or anime.",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "Library numbering can only be set for series or anime.",
   "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
     "Advanced monitoring can only be set for series or anime.",
   "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
@@ -7395,7 +7397,8 @@ const en: LocaleDictionary = {
   "settings.loginDisabled": "Login disabled",
   "settings.accountOrigin.scryer": "Scryer account",
   "settings.accountOrigin.mediaServerLogin": "Created by {{provider}} login",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Created by media server login",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Created by media server login",
   "settings.linkedMediaServer": "Linked to {{provider}}",
   "settings.enableLogin": "Enable login",
   "settings.disableLogin": "Disable login",
@@ -8314,6 +8317,8 @@ const en: LocaleDictionary = {
   "seasonSection.seasonSearchResults": "{{season}} search results",
   "seasonSection.noEpisodeRecords": "No episode records for this season.",
   "seriesOverview.selectColumn": "Select",
+  "seriesOverview.layoutSeasonOther": "Other episodes",
+  "seriesOverview.officialEpisodeNumber": "Official number: {{number}}",
   "seriesOverview.selectEpisodeForDelete": "Select {{name}}",
   "seriesOverview.selectSeasonForDelete": "Select all episodes in {{name}}",
   "seriesOverview.clearEpisodeSelection": "Clear selection",
@@ -8515,6 +8520,14 @@ const en: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Official order",
   "settings.releaseNumberingAlternate": "Alternate order",
   "settings.releaseNumberingDvd": "DVD order",
+  "settings.releaseNumberingHelper":
+    "How episode numbers in release names are read.",
+  "settings.libraryNumberingLabel": "Library numbering",
+  "settings.libraryNumberingOfficial": "Official seasons",
+  "settings.libraryNumberingCommunity": "Community seasons",
+  "settings.libraryNumberingSameAsOfficial": "Same as official for this series",
+  "settings.libraryNumberingHelper":
+    "How this title's seasons are numbered in your library.",
   "settings.monitorSpecialsLabel": "Monitor Specials & OVAs",
   "settings.monitorSpecialsDescription":
     "Automatically monitor special episodes and OVAs when adding anime",
@@ -9610,8 +9623,10 @@ const en: LocaleDictionary = {
   "history.placementRenamed": "Moved into place",
   "history.placementAlreadyPresent": "Already in the library",
   "history.linkFallbackFailed": "Copied because the hard link failed",
-  "history.linkFallbackNotPossible": "Copied because a hard link is not possible here",
-  "history.linkFallbackUnverifiable": "Copied because the hard link could not be verified",
+  "history.linkFallbackNotPossible":
+    "Copied because a hard link is not possible here",
+  "history.linkFallbackUnverifiable":
+    "Copied because the hard link could not be verified",
   "history.linkFallbackError": "error {{code}}",
 
   // Indexer error diagnostics

@@ -177,6 +177,8 @@ export type TitleDetail = {
   fillerPolicy?: string | null;
   recapPolicy?: string | null;
   releaseNumbering?: string | null;
+  libraryNumbering?: string | null;
+  communityLayoutAvailable?: boolean;
   effectiveFillerPolicy?: string | null;
   effectiveRecapPolicy?: string | null;
   renameEnabled?: boolean;
@@ -283,6 +285,10 @@ export type CollectionEpisode = {
   isFiller: boolean;
   isRecap: boolean;
   absoluteNumber: string | null;
+  /** Library layout position; set only when the title uses community numbering. */
+  layoutSeasonNumber?: number | null;
+  layoutEpisodeNumber?: number | null;
+  layoutSeasonName?: string | null;
   imageUrl?: string | null;
   monitored: boolean;
   playbackLinks?: import("@/components/common/watch-in-media-server-menu").MediaServerPlaybackLink[];

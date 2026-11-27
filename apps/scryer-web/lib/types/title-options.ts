@@ -12,6 +12,8 @@ export type TitleOptionUpdates = {
   fillerPolicy?: string | null;
   recapPolicy?: string | null;
   releaseNumbering?: string | null;
+  /** How the title's episodes are laid out in the library. */
+  libraryNumbering?: string | null;
   /** The title's own preferred audio ladder; null or an empty list inherits. */
   preferredAudioLanguages?: string[] | null;
 };

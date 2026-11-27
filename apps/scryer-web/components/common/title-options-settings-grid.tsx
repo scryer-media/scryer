@@ -70,6 +70,10 @@ export type InlineTitleSettingsTitle = {
   recapPolicy?: string | null;
   /** Which episode numbering this title's releases are read in. */
   releaseNumbering?: string | null;
+  /** How this title's episodes are laid out in the library. */
+  libraryNumbering?: string | null;
+  /** Whether the metadata offers a community season layout for this title. */
+  communityLayoutAvailable?: boolean;
   effectiveFillerPolicy?: string | null;
   effectiveRecapPolicy?: string | null;
 };
@@ -207,6 +211,12 @@ export function TitleOptionsSettingsGrid({
   const currentFillerPolicy = title.fillerPolicy?.trim() || INHERIT_VALUE;
   const currentRecapPolicy = title.recapPolicy?.trim() || INHERIT_VALUE;
   const currentReleaseNumbering = title.releaseNumbering?.trim() || "AUTO";
+  const currentLibraryNumbering = title.libraryNumbering?.trim() || "OFFICIAL";
+  // Community is offered only when the metadata numbers community seasons for
+  // this title. A title already set to it keeps the choice so it can be undone.
+  const communityLayoutOffered =
+    title.communityLayoutAvailable === true ||
+    currentLibraryNumbering === "COMMUNITY";
   // A movie with no threshold of its own follows the instance default, which
   // the availability projection reports; "released" is the built-in default.
   const currentMinAvailability =
@@ -655,7 +665,14 @@ export function TitleOptionsSettingsGrid({
             <SettingsRow
               icon={ListOrdered}
               label={t("settings.releaseNumberingLabel")}
-              effective={releaseNumberingLabel(currentReleaseNumbering)}
+              effective={
+                <div className="space-y-1">
+                  <div>{releaseNumberingLabel(currentReleaseNumbering)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {t("settings.releaseNumberingHelper")}
+                  </div>
+                </div>
+              }
             >
               <Select
                 value={currentReleaseNumbering}
@@ -683,6 +700,54 @@ export function TitleOptionsSettingsGrid({
                   <SelectItem value="DVD">
                     {t("settings.releaseNumberingDvd")}
                   </SelectItem>
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+          )}
+
+          {title.facet === "MOVIE" ? null : (
+            <SettingsRow
+              icon={Folders}
+              label={t("settings.libraryNumberingLabel")}
+              effective={
+                <div className="space-y-1">
+                  <div>
+                    {communityLayoutOffered
+                      ? currentLibraryNumbering === "COMMUNITY"
+                        ? t("settings.libraryNumberingCommunity")
+                        : t("settings.libraryNumberingOfficial")
+                      : t("settings.libraryNumberingSameAsOfficial")}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {t("settings.libraryNumberingHelper")}
+                  </div>
+                </div>
+              }
+            >
+              <Select
+                value={currentLibraryNumbering}
+                onValueChange={(value) =>
+                  void saveTitleOptions({ libraryNumbering: value })
+                }
+                disabled={saving || !communityLayoutOffered}
+              >
+                <SelectTrigger
+                  id={`${idPrefix}-library-numbering`}
+                  className="ml-auto h-9 w-[70%]"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="OFFICIAL">
+                    {communityLayoutOffered
+                      ? t("settings.libraryNumberingOfficial")
+                      : t("settings.libraryNumberingSameAsOfficial")}
+                  </SelectItem>
+                  {communityLayoutOffered ? (
+                    <SelectItem value="COMMUNITY">
+                      {t("settings.libraryNumberingCommunity")}
+                    </SelectItem>
+                  ) : null}
                 </SelectContent>
               </Select>
             </SettingsRow>

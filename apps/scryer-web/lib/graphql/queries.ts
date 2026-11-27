@@ -363,6 +363,9 @@ const SERIES_SIDE_PANEL_EPISODE_ROW_FIELDS = `
       isFiller
       isRecap
       absoluteNumber
+      layoutSeasonNumber
+      layoutEpisodeNumber
+      layoutSeasonName
       monitored
       mediaAvailability {
         state
@@ -723,6 +726,8 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     fillerPolicy
     recapPolicy
     releaseNumbering
+    libraryNumbering
+    communityLayoutAvailable
     effectiveFillerPolicy
     effectiveRecapPolicy
     renameEnabled
