@@ -15,6 +15,11 @@ export const HOSTLESS_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
   "torbox",
 ]);
 
+/// The hostless clients the setup wizard offers. The others are set up from
+/// settings.
+export const SETUP_WIZARD_HOSTLESS_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> =
+  new Set(["torbox"]);
+
 /// Built-in clients still in beta; the type picker marks them.
 export const BETA_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
   "torbox",

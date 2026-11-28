@@ -37,12 +37,11 @@ import {
 import {
   buildWeaverApiKeyUrl,
   buildUrlPreview,
-  FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS,
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
-  isBuiltInDownloadClientConfigField,
   isBetaDownloadClientType,
   isHostlessDownloadClientType,
+  localizedDownloadClientConfigFields,
 } from "@/lib/utils/download-clients";
 import { DEFAULT_PORT_FOR_CLIENT_TYPE } from "@/lib/constants/download-clients";
 import {
@@ -636,17 +635,11 @@ export function SettingsDownloadClientsSection({
     (configuredClientLabel || "Download client");
   const selectedConfigFields =
     selectedDownloadClientTypeOption?.configFields ?? [];
-  const dynamicConfigFields = selectedConfigFields
-    .filter((field) => !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key))
-    .map((field) =>
-      isBuiltInDownloadClientConfigField(normalizedClientType, field)
-        ? {
-            ...field,
-            label: t(field.label),
-            helpText: field.helpText ? t(field.helpText) : null,
-          }
-        : field,
-    );
+  const dynamicConfigFields = localizedDownloadClientConfigFields(
+    normalizedClientType,
+    selectedConfigFields,
+    t,
+  );
   const isHostless = isHostlessDownloadClientType(normalizedClientType);
   const selectedFieldKeys = new Set(
     selectedConfigFields.map((field) => field.key),
@@ -918,13 +911,18 @@ export function SettingsDownloadClientsSection({
                       </TableCell>
                       <TableCell>{client.name}</TableCell>
                       <TableCell className="text-center align-middle">
-                        <span className="inline-flex items-center justify-center">
+                        <span className="inline-flex items-center justify-center gap-2">
                           <PluginLogo
                             providerType={client.clientType}
                             pluginType="download_client"
                             className="h-5 w-5 rounded-[6px]"
                           />
                           <span className="sr-only">{client.clientType}</span>
+                          {isBetaDownloadClientType(client.clientType) ? (
+                            <Badge tone="warning" className="text-[11px]">
+                              {t("settings.pluginBeta")}
+                            </Badge>
+                          ) : null}
                         </span>
                       </TableCell>
                       <TableCell>{client.baseUrl || "—"}</TableCell>

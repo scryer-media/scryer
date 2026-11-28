@@ -37,6 +37,7 @@ import {
 } from "@/lib/utils/connection-feedback";
 import {
   buildDownloadClientConfigValues,
+  buildDownloadClientSaveFields,
   downloadClientConnectionTestBlocker,
   normalizeDownloadClientDraft,
   buildDownloadClientDraftFromRecord,
@@ -573,19 +574,15 @@ export function SettingsDownloadClientsContainer({
     // Parse on save: a URL pasted into the host box is taken apart into the
     // host, port, URL-base and SSL fields, and the form is put back with them
     // so the operator sees where their address went.
-    const draft = normalizeDownloadClientDraft(downloadClientDraft);
+    const { draft, ...saveFields } = buildDownloadClientSaveFields(
+      downloadClientDraft,
+      selectedDownloadClientConfigFields,
+      editingStoredSecretKeys,
+      editingSavedConfigValues,
+    );
     setDownloadClientDraft(draft);
     const payload = {
-      name: draft.name.trim(),
-      clientType: normalizeDownloadClientType(draft.clientType),
-      host: draft.host.trim(),
-      port: draft.port.trim(),
-      config: buildDownloadClientConfigValues(
-        draft,
-        selectedDownloadClientConfigFields,
-        editingStoredSecretKeys,
-        editingSavedConfigValues,
-      ),
+      ...saveFields,
       proxyConfigId: draft.proxyConfigId,
       isEnabled: draft.isEnabled,
     };

@@ -11,6 +11,7 @@ import {
   BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS,
   BUILT_IN_DOWNLOAD_CLIENT_TYPES,
   HOSTLESS_DOWNLOAD_CLIENT_TYPES,
+  SETUP_WIZARD_HOSTLESS_DOWNLOAD_CLIENT_TYPES,
   BETA_DOWNLOAD_CLIENT_TYPES,
   DEFAULT_DOWNLOAD_CLIENT_TYPE,
   DEFAULT_DOWNLOAD_CLIENT_DRAFT,
@@ -44,6 +45,20 @@ export function isBetaDownloadClientType(value: string): boolean {
   return BETA_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
 }
 
+/// The type options the setup wizard offers: every server client, and of the
+/// hostless ones only those it can set up.
+export function setupWizardDownloadClientTypeOptions(
+  options: DownloadClientTypeOption[],
+): DownloadClientTypeOption[] {
+  return options.filter(
+    (option) =>
+      !isHostlessDownloadClientType(option.value) ||
+      SETUP_WIZARD_HOSTLESS_DOWNLOAD_CLIENT_TYPES.has(
+        option.value.trim().toLowerCase(),
+      ),
+  );
+}
+
 /// Whether a field's label and help text are translation keys rather than
 /// text a plugin supplied.
 export function isBuiltInDownloadClientConfigField(
@@ -57,6 +72,65 @@ export function isBuiltInDownloadClientConfigField(
       (builtIn) => builtIn.key === field.key && builtIn.label === field.label,
     ) ?? false
   );
+}
+
+/// The fields a form renders for a type, beside its fixed address fields,
+/// with a built-in field's label and help text translated.
+export function localizedDownloadClientConfigFields(
+  clientType: string,
+  fields: ConfigFieldDef[],
+  t: (key: string) => string,
+): ConfigFieldDef[] {
+  return fields
+    .filter((field) => !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key))
+    .map((field) =>
+      isBuiltInDownloadClientConfigField(clientType, field)
+        ? {
+            ...field,
+            label: t(field.label),
+            helpText: field.helpText ? t(field.helpText) : null,
+          }
+        : field,
+    );
+}
+
+/// Whether a required field other than a checkbox is still blank in a new
+/// client's draft.
+export function hasMissingRequiredDownloadClientConfigValue(
+  draft: DownloadClientDraft,
+  fields: ConfigFieldDef[],
+): boolean {
+  return fields.some(
+    (field) =>
+      field.required &&
+      field.fieldType !== "BOOL" &&
+      !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key) &&
+      (draft.configValues[field.key] ?? "").trim().length === 0,
+  );
+}
+
+/// The name, type and config a save sends, from the draft as normalized on
+/// save. Settings and the setup wizard both build their inputs from this.
+export function buildDownloadClientSaveFields(
+  rawDraft: DownloadClientDraft,
+  fields: ConfigFieldDef[],
+  storedSecretKeys: ReadonlySet<string> = new Set(),
+  savedConfigValues: Readonly<Record<string, string>> = {},
+) {
+  const draft = normalizeDownloadClientDraft(rawDraft);
+  return {
+    draft,
+    name: draft.name.trim(),
+    clientType: normalizeDownloadClientType(draft.clientType),
+    host: draft.host.trim(),
+    port: draft.port.trim(),
+    config: buildDownloadClientConfigValues(
+      draft,
+      fields,
+      storedSecretKeys,
+      savedConfigValues,
+    ),
+  };
 }
 
 export function normalizeDownloadClientType(

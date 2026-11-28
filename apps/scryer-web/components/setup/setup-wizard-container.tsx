@@ -18,7 +18,7 @@ import {
 } from "@/lib/graphql/mutations";
 import {
   buildDownloadClientTypeOptions,
-  isHostlessDownloadClientType,
+  setupWizardDownloadClientTypeOptions,
 } from "@/lib/utils/download-clients";
 import { useDownloadClientSetup } from "@/lib/hooks/use-download-client-setup";
 import {
@@ -266,6 +266,7 @@ export function SetupWizardContainer({
     dcTestResult,
     dcSaving,
     dcSaved,
+    dcSavedName,
     dcError,
     handleDcDraftChange,
     testDownloadClient,
@@ -310,13 +311,13 @@ export function SetupWizardContainer({
       setDcLocalPathStyle(
         localPathStyleFromRuntimeValue(data?.runtimeInfo?.runtimePathStyle),
       );
-      // The wizard's form is a server address; hostless clients are set
-      // up from settings.
       setDcTypeOptions(
-        buildDownloadClientTypeOptions(
-          (data?.downloadClientProviderTypes as
-            ProviderTypeInfo[] | undefined) ?? [],
-        ).filter((option) => !isHostlessDownloadClientType(option.value)),
+        setupWizardDownloadClientTypeOptions(
+          buildDownloadClientTypeOptions(
+            (data?.downloadClientProviderTypes as
+              ProviderTypeInfo[] | undefined) ?? [],
+          ),
+        ),
       );
 
       if (data?.indexerProviderTypes?.length) {
@@ -333,8 +334,8 @@ export function SetupWizardContainer({
       }
     } catch {
       setDcTypeOptions(
-        buildDownloadClientTypeOptions([]).filter(
-          (option) => !isHostlessDownloadClientType(option.value),
+        setupWizardDownloadClientTypeOptions(
+          buildDownloadClientTypeOptions([]),
         ),
       );
       setIdxProviderOptions(FALLBACK_PROVIDER_OPTIONS);
@@ -753,7 +754,9 @@ export function SetupWizardContainer({
           moviesPaths={mediaRoots.movies.map((root) => root.path)}
           seriesPaths={mediaRoots.series.map((root) => root.path)}
           animePaths={mediaRoots.anime.map((root) => root.path)}
-          downloadClientName={dcDraft.name || dcDraft.clientType}
+          downloadClientName={
+            dcSavedName ?? (dcDraft.name || dcDraft.clientType)
+          }
           indexerName={idxName || idxProviderType}
           onFinish={finishSetup}
           onBack={() => goToStep(5)}
