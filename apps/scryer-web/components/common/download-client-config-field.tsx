@@ -69,11 +69,13 @@ export function DownloadClientConfigField({
       ariaLabel={t("providerConfig.about", { label: field.label })}
     />
   ) : null;
-  const requiredMarker = field.required ? (
-    <span aria-hidden="true" className="text-destructive">
-      *
-    </span>
-  ) : null;
+  // A stored secret may be left blank on edit, so it is not marked required.
+  const requiredMarker =
+    field.required && !hasStoredSecretValue ? (
+      <span aria-hidden="true" className="text-destructive">
+        *
+      </span>
+    ) : null;
 
   if (field.fieldType === "INFO") {
     // A note from the plugin, not a setting: it never takes or keeps a value.

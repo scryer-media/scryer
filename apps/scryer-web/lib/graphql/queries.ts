@@ -2869,6 +2869,11 @@ const downloadClientFieldSelection = `
     createdAt
     updatedAt`;
 
+// The settings form also needs which secrets are saved, so an edit can leave
+// a secret blank to keep it.
+const settingsDownloadClientFieldSelection = `${downloadClientFieldSelection}
+    storedSecretKeys`;
+
 const indexerFieldSelection = `
     id
     name
@@ -3101,7 +3106,7 @@ export const cutoffUnmetTitlesPageQuery = `query CutoffUnmetTitlesPage($facet: M
 }`;
 
 export const downloadClientsInitQuery = `query DownloadClientsInit {
-  downloadClientConfigs {${downloadClientFieldSelection}
+  downloadClientConfigs {${settingsDownloadClientFieldSelection}
   }
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
   }
@@ -3124,7 +3129,7 @@ export const libraryDownloadClientsQuery = `query LibraryDownloadClients {
  * callers that only need a name for an id.
  */
 export const settingsDownloadClientsQuery = `query SettingsDownloadClients {
-  downloadClientConfigs {${downloadClientFieldSelection}
+  downloadClientConfigs {${settingsDownloadClientFieldSelection}
   }
 }`;
 

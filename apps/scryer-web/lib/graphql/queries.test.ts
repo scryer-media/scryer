@@ -7,6 +7,7 @@ import {
   buildTitlesQuery,
   buildReactiveRefreshQuery,
   calendarEpisodesQuery,
+  downloadClientsInitQuery,
   downloadQueuePageQuery,
   downloadQueueSyncSubscription,
   episodeCollectionRefQuery,
@@ -18,6 +19,7 @@ import {
   pendingReleasesQuery,
   seriesCollectionEpisodesQuery,
   seriesSidePanelOverviewQuery,
+  settingsDownloadClientsQuery,
   TITLE_CAST_CREDIT_KINDS,
   TITLE_CAST_CREDIT_LIMIT,
   titleMoreLikeThisQuery,
@@ -38,6 +40,16 @@ test("API key list query includes lifecycle status fields", () => {
       true,
       `${field} is required for API-key status`,
     );
+  }
+});
+
+test("download client settings queries read which secrets are saved", () => {
+  // Without it an edit form treats a saved token as missing and requires it.
+  for (const query of [
+    downloadClientsInitQuery,
+    settingsDownloadClientsQuery,
+  ]) {
+    assert.equal(query.includes("storedSecretKeys"), true);
   }
 });
 
