@@ -2041,6 +2041,41 @@ impl CatalogQueries {
         Ok(from_media_rename_plan(plan))
     }
 
+    /// Preview the rename a Library numbering switch would apply, planned
+    /// against the layout that numbering would leave. Nothing is saved and no
+    /// files are changed; pass the returned fingerprint to
+    /// `switchLibraryNumbering`.
+    async fn library_numbering_switch_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title and the Library numbering to preview.")]
+        input: LibraryNumberingSwitchPreviewInput,
+    ) -> GqlResult<MediaRenamePlanPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let facet = input.facet.into_domain();
+        if facet == scryer_domain::MediaFacet::Movie {
+            return Err(to_gql_error(AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
+                "libraryNumbering is only valid for series and anime titles",
+            )));
+        }
+        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
+            input.library_numbering.as_app_str(),
+        );
+        let mut plan = app
+            .preview_library_numbering_switch(&actor, input.title_id.as_str(), facet, numbering)
+            .await
+            .map_err(to_gql_error)?;
+        let mut budget = input.max_items;
+        scope_rename_plan_items(
+            &mut plan,
+            input.renamable_only.unwrap_or(false),
+            &mut budget,
+        );
+        Ok(from_media_rename_plan(plan))
+    }
+
     /// Preview rename plans for several titles of one facet without changing files.
     async fn media_rename_preview_bulk(
         &self,
@@ -4123,6 +4158,7 @@ impl SystemQueries {
                 .map(|item| RecycleRestorePreviewItemPayload {
                     id: ID::from(item.id),
                     original_path: item.original_path,
+                    destination_path: item.destination_path,
                     destination_occupied: item.destination_occupied,
                     bad_file_entry_id: item.bad_file_entry_id.map(ID::from),
                 })

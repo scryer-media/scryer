@@ -77,6 +77,8 @@ pub(crate) struct LibraryDeletionTracker {
 mod scan_candidates;
 #[path = "scan/full.rs"]
 mod scan_full;
+#[path = "scan/layout_evidence.rs"]
+mod scan_layout_evidence;
 #[path = "scan/metadata_refresh.rs"]
 mod scan_metadata_refresh;
 #[path = "scan/pipeline.rs"]
@@ -168,6 +170,9 @@ pub(crate) struct LibraryScanTitleWork {
     scope: LibraryScanTitleWorkScope,
     mode: LibraryScanTitleWalkMode,
     created_in_scan: bool,
+    /// Whether a first scan of the title judges which Library numbering its
+    /// files were named in. Off only where the files' names are Scryer's own.
+    judge_library_layout: bool,
 }
 
 impl LibraryScanTitleWork {
@@ -346,6 +351,7 @@ fn merge_library_scan_title_work(
             existing.title = work.title;
             existing.mode = work.mode;
             existing.created_in_scan |= work.created_in_scan;
+            existing.judge_library_layout &= work.judge_library_layout;
             true
         }
         None => {

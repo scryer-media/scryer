@@ -97,10 +97,12 @@ Folders: `folderTemplate` `{title} ({year})`, `seasonFolderTemplate`
 Tokens: `title`, `title_with_year`, `title_without_year`, `title_with_article`,
 `title_first_character`, `year`, `quality`, `edition`, `source`,
 `dynamic_range`, `revision`, `is_3d`, `video_codec`, `audio_codec`,
-`audio_channels`, `group`, `ext`, `season`, `season_order`, `episode`,
-`episode_title`, `absolute_episode`, and `imdb_id`, `tmdb_id`, `tvdb_id`,
-`anidb_id`, `mal_id`, `anilist_id`. Some are facet-specific; server refuses a
-token the scope cannot use. Syntax: `{season:2}` zero-pads to 2 digits,
+`audio_channels`, `group`, `ext`, `season`, `season_order`, `season_name`,
+`episode`, `episode_title`, `absolute_episode`, and `imdb_id`, `tmdb_id`,
+`tvdb_id`, `anidb_id`, `mal_id`, `anilist_id`. `season_name` (series and
+anime, file and season folder templates) is the community season's title for
+a title whose Library numbering is Community, and empty otherwise. Some are
+facet-specific; server refuses a token the scope cannot use. Syntax: `{season:2}` zero-pads to 2 digits,
 `{?token:text}` emits `text` only when token has a value, `{token|truncate:N}`
 shortens, `{{` and `}}` are literal braces.
 

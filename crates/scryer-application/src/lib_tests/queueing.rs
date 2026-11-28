@@ -8092,6 +8092,7 @@ impl AnidbSelectionFixture {
 
     async fn episode(&self, episode_number: u32) -> Episode {
         let episode = Episode {
+            layout: None,
             id: Id::new().0,
             title_id: self.title.id.clone(),
             collection_id: Some("season-1".to_string()),

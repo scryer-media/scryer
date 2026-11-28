@@ -264,6 +264,7 @@ async fn graphql_scan_title_library_keeps_standard_episode_titles_with_special_i
     let episode_29 = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_four.id.clone()),
@@ -292,6 +293,7 @@ async fn graphql_scan_title_library_keeps_standard_episode_titles_with_special_i
     let episode_30 = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_four.id.clone()),
@@ -403,6 +405,7 @@ async fn graphql_scan_title_library_matches_numbered_special_episode_on_disk() {
     let special_episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(specials_collection.id.clone()),
@@ -487,6 +490,7 @@ async fn graphql_scan_title_library_matches_daily_episodes_by_air_date() {
     let (title, collection) =
         create_series_scan_title(&ctx, media_root.path(), "Harbor Report", vec![]).await;
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),

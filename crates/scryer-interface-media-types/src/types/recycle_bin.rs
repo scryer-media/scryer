@@ -103,6 +103,10 @@ pub struct RecycleRestorePreviewItemPayload {
     pub id: async_graphql::ID,
     /// Original path that would be restored.
     pub original_path: String,
+    /// Path the file is restored to. It differs from `originalPath` only for
+    /// an episode file of a title laid out by community seasons, which returns
+    /// to its layout season's folder.
+    pub destination_path: String,
     /// Whether the destination is currently occupied.
     pub destination_occupied: bool,
     /// The title blocklist entry this file was marked bad by. Restoring it

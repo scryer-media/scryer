@@ -546,6 +546,7 @@ async fn sqlite_show_queries_roundtrip() {
     .expect("insert recap series movie link");
 
     let episode = Episode {
+        layout: None,
         id: "episode-show-1".into(),
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),

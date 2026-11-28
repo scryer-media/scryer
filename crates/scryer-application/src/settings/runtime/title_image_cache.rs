@@ -519,6 +519,7 @@ mod title_image_cache_refresh_tests {
 
     fn test_episode() -> scryer_domain::Episode {
         scryer_domain::Episode {
+            layout: None,
             id: "episode-1".to_string(),
             title_id: "title-1".to_string(),
             collection_id: None,

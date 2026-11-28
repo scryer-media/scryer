@@ -2199,6 +2199,7 @@ mod series_movie_naming_tests {
         air_date: Option<&str>,
     ) -> Episode {
         Episode {
+            layout: None,
             id: id.into(),
             title_id: "title-1".into(),
             collection_id: None,
@@ -2377,5 +2378,79 @@ mod series_movie_naming_tests {
             ),
             "Quiet Harbor - Quiet Harbor: Graduation.mkv"
         );
+    }
+}
+
+#[cfg(test)]
+mod manual_import_layout_tests {
+    use super::manual_import_layout_index;
+    use chrono::Utc;
+    use scryer_domain::{Episode, EpisodeLayout, EpisodeType};
+
+    fn episode(id: &str, season: &str, number: &str, layout: Option<(i32, i32)>) -> Episode {
+        Episode {
+            layout: layout.map(|(season_number, episode_number)| EpisodeLayout {
+                season_number,
+                episode_number,
+                season_name: None,
+            }),
+            id: id.into(),
+            title_id: "title-1".into(),
+            collection_id: None,
+            episode_type: EpisodeType::Standard,
+            episode_number: Some(number.into()),
+            season_number: Some(season.into()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        }
+    }
+
+    /// Lantern Harbor: official S01E13 is laid out as S02E01, while the
+    /// official S02E01 is another episode.
+    fn lantern_harbor() -> Vec<Episode> {
+        vec![
+            episode("ep-1", "1", "1", Some((1, 1))),
+            episode("ep-13", "1", "13", Some((2, 1))),
+            episode("ep-14", "1", "14", Some((2, 2))),
+            episode("ep-s2e1", "2", "1", None),
+        ]
+    }
+
+    fn suggested(
+        index: &std::collections::HashMap<(u32, u32), &Episode>,
+        key: (u32, u32),
+    ) -> Option<String> {
+        index.get(&key).map(|episode| episode.id.clone())
+    }
+
+    #[test]
+    fn before_a_rename_the_colliding_layout_pair_is_not_suggested() {
+        let episodes = lantern_harbor();
+        let index = manual_import_layout_index(&episodes, false);
+        assert_eq!(suggested(&index, (2, 1)), None);
+        assert_eq!(suggested(&index, (1, 1)).as_deref(), Some("ep-1"));
+        assert_eq!(suggested(&index, (2, 2)).as_deref(), Some("ep-14"));
+    }
+
+    #[test]
+    fn after_a_rename_the_layout_pair_is_suggested() {
+        let episodes = lantern_harbor();
+        let index = manual_import_layout_index(&episodes, true);
+        assert_eq!(suggested(&index, (2, 1)).as_deref(), Some("ep-13"));
+        assert_eq!(suggested(&index, (1, 1)).as_deref(), Some("ep-1"));
     }
 }

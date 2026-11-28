@@ -326,6 +326,7 @@ async fn film_destination(
                 &season_folder_template,
                 &specials_folder_template,
                 0,
+                None,
             )
             .join(file_name);
             Ok((folder, destination))

@@ -38,6 +38,10 @@ mod folder_match;
 mod indexer_configs;
 #[path = "integration_graphql/library_graph.rs"]
 mod library_graph;
+#[path = "integration_graphql/library_layout_detection.rs"]
+mod library_layout_detection;
+#[path = "integration_graphql/library_numbering_switch.rs"]
+mod library_numbering_switch;
 #[path = "integration_graphql/library_scan.rs"]
 mod library_scan;
 #[path = "integration_graphql/location_conflicts.rs"]
@@ -2730,6 +2734,7 @@ async fn create_series_scan_episode(
     label: &str,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),
@@ -2768,6 +2773,7 @@ async fn create_series_movie_special_episode(
     tvdb_id: &str,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),

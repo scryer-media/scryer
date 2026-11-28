@@ -165,6 +165,9 @@ pub struct TitleMetadataUpdate {
     pub extra_external_ids: Vec<ExternalId>,
     /// Additional tags to merge onto the title (e.g. MAL score, anime media type).
     pub extra_tags: Vec<String>,
+    /// Reserved `scryer:` tag prefixes whose entries hydration found no longer
+    /// hold, removed before `extra_tags` merge.
+    pub removed_tag_prefixes: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -314,6 +317,9 @@ pub struct RecycledItemHistory {
 pub struct RecycleRestorePreviewItem {
     pub id: String,
     pub original_path: String,
+    /// Where the restore puts the file. It differs from `original_path` only
+    /// for an episode file of a title laid out by community seasons.
+    pub destination_path: String,
     pub destination_occupied: bool,
     /// The title bad-file entry the recycled file matches. Restoring it needs
     /// confirmation and clears the entry.

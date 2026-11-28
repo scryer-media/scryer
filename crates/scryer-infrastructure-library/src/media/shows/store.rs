@@ -49,7 +49,8 @@ const SERIES_MOVIE_LINK_COLUMNS: &str = "sml.id AS link_id, sml.series_title_id,
 
 const EPISODE_COLUMNS: &str = "id, title_id, collection_id, episode_type, episode_number, season_number, \
     episode_label, title, air_date, duration_seconds, has_multi_audio, has_subtitle, is_filler, is_recap, \
-    absolute_number, contiguous_absolute_number, overview, tvdb_id, tmdb_id, image_url, monitored, created_at";
+    absolute_number, contiguous_absolute_number, overview, tvdb_id, tmdb_id, image_url, monitored, created_at, \
+    layout_season_number, layout_episode_number, layout_season_name";
 
 const COLLECTION_INSERT_SQL: &str = "INSERT INTO collections (
     id, title_id, collection_type, collection_index, label, ordered_path, narrative_order,
@@ -709,6 +710,125 @@ impl ShowRepository for ShowStore {
                     changed += rows;
                 }
                 Ok(changed)
+            })
+        })
+        .await
+    }
+
+    async fn list_layout_season_assignments(
+        &self,
+        title_id: &str,
+        numbering: &str,
+    ) -> AppResult<Vec<scryer_domain::LayoutSeasonAssignment>> {
+        let rows = SqlRuntime::fetch_all(
+            SqlExec::Target(self.read_target()),
+            "SELECT entry_key, season_number, anidb_id, anilist_id, mal_id \
+             FROM title_library_layout_assignments \
+             WHERE title_id = {} AND numbering = {} ORDER BY entry_key",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(numbering.to_string()),
+            ],
+        )
+        .await?;
+        rows.iter().map(decode_layout_assignment_row).collect()
+    }
+
+    async fn apply_episode_layouts(
+        &self,
+        title_id: &str,
+        numbering: &str,
+        rekeyed: &[scryer_domain::LayoutSeasonRekey],
+        new_assignments: &[scryer_domain::LayoutSeasonAssignment],
+        layouts: &[scryer_application::EpisodeLayoutWrite],
+    ) -> AppResult<()> {
+        if rekeyed.is_empty() && new_assignments.is_empty() && layouts.is_empty() {
+            return Ok(());
+        }
+        let title_id = title_id.to_string();
+        let numbering = numbering.to_string();
+        let rekeyed = rekeyed.to_vec();
+        let new_assignments = new_assignments.to_vec();
+        let layouts = layouts.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "apply_episode_layouts", move |tx| {
+            let title_id = title_id.clone();
+            let numbering = numbering.clone();
+            let rekeyed = rekeyed.clone();
+            let new_assignments = new_assignments.clone();
+            let mut layouts = layouts.clone();
+            Box::pin(async move {
+                rekey_layout_assignments_tx(tx, &title_id, &numbering, &rekeyed).await?;
+                let now = Utc::now();
+                for chunk in new_assignments.chunks(LAYOUT_ASSIGNMENT_CHUNK) {
+                    let values = vec!["({}, {}, {}, {}, {}, {}, {}, {})"; chunk.len()].join(", ");
+                    let mut args = Vec::with_capacity(chunk.len() * 8);
+                    for assignment in chunk {
+                        args.push(SqlArg::Text(title_id.clone()));
+                        args.push(SqlArg::Text(numbering.clone()));
+                        args.push(SqlArg::Text(assignment.entry_key.clone()));
+                        args.push(SqlArg::I64(i64::from(assignment.season_number)));
+                        args.push(SqlArg::OptI64(assignment.anidb_id));
+                        args.push(SqlArg::OptI64(assignment.anilist_id));
+                        args.push(SqlArg::OptI64(assignment.mal_id));
+                        args.push(SqlArg::Timestamp(now));
+                    }
+                    // An entry frozen meanwhile keeps the number it has, and a
+                    // number another entry holds stays with that entry.
+                    let sql = format!(
+                        "INSERT INTO title_library_layout_assignments \
+                         (title_id, numbering, entry_key, season_number, \
+                          anidb_id, anilist_id, mal_id, created_at) \
+                         VALUES {values} \
+                         ON CONFLICT DO NOTHING"
+                    );
+                    tx.execute(&sql, &args).await?;
+                }
+                if !new_assignments.is_empty() {
+                    let stored = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT entry_key, season_number, anidb_id, anilist_id, mal_id \
+                         FROM title_library_layout_assignments \
+                         WHERE title_id = {} AND numbering = {}",
+                        &[
+                            SqlArg::Text(title_id.clone()),
+                            SqlArg::Text(numbering.clone()),
+                        ],
+                    )
+                    .await?
+                    .iter()
+                    .map(decode_layout_assignment_row)
+                    .collect::<AppResult<Vec<_>>>()?;
+                    let held = stored
+                        .iter()
+                        .map(|row| (row.entry_key.as_str(), row.season_number))
+                        .collect::<std::collections::HashSet<_>>();
+                    let lost = new_assignments
+                        .iter()
+                        .filter(|row| !held.contains(&(row.entry_key.as_str(), row.season_number)))
+                        .map(|row| row.entry_key.clone())
+                        .collect::<std::collections::HashSet<_>>();
+                    if !lost.is_empty() {
+                        for write in &mut layouts {
+                            if write
+                                .entry_key
+                                .as_ref()
+                                .is_some_and(|key| lost.contains(key))
+                            {
+                                write.layout = None;
+                                write.entry_key = None;
+                            }
+                        }
+                    }
+                }
+                // A file whose episode moves to other layout numbers no longer
+                // follows the layout, so the title is no longer known to.
+                if layout_pair_changes_for_filed_episodes_tx(tx, &title_id, &layouts).await? {
+                    crate::media::titles::store::set_library_layout_applied_tx(
+                        tx, &title_id, false,
+                    )
+                    .await?;
+                }
+                write_episode_layouts_tx(tx, &title_id, &layouts).await
             })
         })
         .await
@@ -1826,7 +1946,8 @@ async fn find_episode_by_title_and_numbers_query(
     let sql = "SELECT e.id, e.title_id, e.collection_id, e.episode_type, e.episode_number, \
                e.season_number, e.episode_label, e.title, e.air_date, e.duration_seconds, \
                e.has_multi_audio, e.has_subtitle, e.is_filler, e.is_recap, e.absolute_number, \
-               e.contiguous_absolute_number, e.overview, e.tvdb_id, e.tmdb_id, e.image_url, e.monitored, e.created_at \
+               e.contiguous_absolute_number, e.overview, e.tvdb_id, e.tmdb_id, e.image_url, e.monitored, e.created_at, \
+               e.layout_season_number, e.layout_episode_number, e.layout_season_name \
           FROM episodes e \
           INNER JOIN collections c ON c.id = e.collection_id \
          WHERE e.title_id = {} \
@@ -2734,7 +2855,205 @@ fn row_to_episode(row: &SqlRow) -> AppResult<Episode> {
         image_url: row.opt_text("image_url")?,
         monitored: row.bool("monitored")?,
         created_at: row.timestamp("created_at")?,
+        layout: decode_episode_layout(row)?,
     })
+}
+
+/// The episode's materialized layout. A row carries one only when both
+/// layout numbers are set; anything else lays it out under official numbers.
+fn decode_episode_layout(row: &SqlRow) -> AppResult<Option<scryer_domain::EpisodeLayout>> {
+    let season = row
+        .opt_i64("layout_season_number")?
+        .and_then(|number| i32::try_from(number).ok());
+    let episode = row
+        .opt_i64("layout_episode_number")?
+        .and_then(|number| i32::try_from(number).ok());
+    let (Some(season_number), Some(episode_number)) = (season, episode) else {
+        return Ok(None);
+    };
+    Ok(Some(scryer_domain::EpisodeLayout {
+        season_number,
+        episode_number,
+        season_name: row.opt_text("layout_season_name")?,
+    }))
+}
+
+/// Rows per layout `UPDATE`: each binds seven values, plus one for the title,
+/// so a chunk stays far below both engines' bind limits.
+const EPISODE_LAYOUT_CHUNK: usize = 500;
+
+/// Rows per assignment `INSERT` or re-key `UPDATE`: at most nine binds each,
+/// plus three, far below both engines' bind limits.
+const LAYOUT_ASSIGNMENT_CHUNK: usize = 500;
+
+fn decode_layout_assignment_row(row: &SqlRow) -> AppResult<scryer_domain::LayoutSeasonAssignment> {
+    let stored = row.i64("season_number")?;
+    let season_number = i32::try_from(stored).map_err(|_| {
+        AppError::Repository(format!(
+            "layout season number {stored} does not fit a season number"
+        ))
+    })?;
+    Ok(scryer_domain::LayoutSeasonAssignment {
+        entry_key: row.text("entry_key")?,
+        season_number,
+        anidb_id: row.opt_i64("anidb_id")?,
+        anilist_id: row.opt_i64("anilist_id")?,
+        mal_id: row.opt_i64("mal_id")?,
+    })
+}
+
+/// Store each re-keyed frozen row under its entry's current key and ids, in
+/// one statement per chunk. The season number never changes.
+async fn rekey_layout_assignments_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    numbering: &str,
+    rekeyed: &[scryer_domain::LayoutSeasonRekey],
+) -> AppResult<()> {
+    for chunk in rekeyed.chunks(LAYOUT_ASSIGNMENT_CHUNK) {
+        let mut args = Vec::with_capacity(chunk.len() * 9 + 2);
+        let mut case_for = |column: fn(&scryer_domain::LayoutSeasonAssignment) -> SqlArg| {
+            let mut sql = String::from("CASE entry_key");
+            for rekey in chunk {
+                sql.push_str(" WHEN {} THEN {}");
+                args.push(SqlArg::Text(rekey.previous_entry_key.clone()));
+                args.push(column(&rekey.assignment));
+            }
+            sql.push_str(" END");
+            sql
+        };
+        let key = case_for(|row| SqlArg::Text(row.entry_key.clone()));
+        let anidb = case_for(|row| SqlArg::OptI64(row.anidb_id));
+        let anilist = case_for(|row| SqlArg::OptI64(row.anilist_id));
+        let mal = case_for(|row| SqlArg::OptI64(row.mal_id));
+        args.push(SqlArg::Text(title_id.to_string()));
+        args.push(SqlArg::Text(numbering.to_string()));
+        args.extend(
+            chunk
+                .iter()
+                .map(|rekey| SqlArg::Text(rekey.previous_entry_key.clone())),
+        );
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        let sql = format!(
+            "UPDATE title_library_layout_assignments              SET entry_key = {key}, anidb_id = {anidb}, anilist_id = {anilist}, mal_id = {mal}              WHERE title_id = {{}} AND numbering = {{}} AND entry_key IN ({placeholders})"
+        );
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
+}
+
+/// Whether any of `layouts` gives an episode that has a file other layout
+/// numbers than it holds now. Only episodes with a file are read; a season
+/// name change alone moves no file.
+async fn layout_pair_changes_for_filed_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    layouts: &[scryer_application::EpisodeLayoutWrite],
+) -> AppResult<bool> {
+    let next = layouts
+        .iter()
+        .map(|write| {
+            (
+                write.episode_id.as_str(),
+                write.layout.as_ref().map(|layout| {
+                    (
+                        i64::from(layout.season_number),
+                        i64::from(layout.episode_number),
+                    )
+                }),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    for chunk in layouts.chunks(EPISODE_LAYOUT_CHUNK) {
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        let mut args = Vec::with_capacity(chunk.len() + 1);
+        args.push(SqlArg::Text(title_id.to_string()));
+        args.extend(
+            chunk
+                .iter()
+                .map(|write| SqlArg::Text(write.episode_id.clone())),
+        );
+        let sql = format!(
+            "SELECT e.id, e.layout_season_number, e.layout_episode_number \
+             FROM episodes e \
+             WHERE e.title_id = {{}} AND e.id IN ({placeholders}) \
+               AND EXISTS (SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id)"
+        );
+        let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+        for row in &rows {
+            let id = row.text("id")?;
+            let current = match (
+                row.opt_i64("layout_season_number")?,
+                row.opt_i64("layout_episode_number")?,
+            ) {
+                (Some(season), Some(episode)) => Some((season, episode)),
+                _ => None,
+            };
+            if next.get(id.as_str()).is_some_and(|next| *next != current) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// One statement per chunk: every column is a `CASE id` over the chunk's rows.
+async fn write_episode_layouts_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    layouts: &[scryer_application::EpisodeLayoutWrite],
+) -> AppResult<()> {
+    for chunk in layouts.chunks(EPISODE_LAYOUT_CHUNK) {
+        let mut args = Vec::with_capacity(chunk.len() * 7 + 1);
+        let mut case_for = |column: fn(&scryer_application::EpisodeLayoutWrite) -> SqlArg| {
+            let mut sql = String::from("CASE id");
+            for write in chunk {
+                sql.push_str(" WHEN {} THEN {}");
+                args.push(SqlArg::Text(write.episode_id.clone()));
+                args.push(column(write));
+            }
+            sql.push_str(" END");
+            sql
+        };
+        let season = case_for(|write| {
+            SqlArg::OptI64(
+                write
+                    .layout
+                    .as_ref()
+                    .map(|layout| i64::from(layout.season_number)),
+            )
+        });
+        let episode = case_for(|write| {
+            SqlArg::OptI64(
+                write
+                    .layout
+                    .as_ref()
+                    .map(|layout| i64::from(layout.episode_number)),
+            )
+        });
+        let name = case_for(|write| {
+            SqlArg::OptText(
+                write
+                    .layout
+                    .as_ref()
+                    .and_then(|layout| layout.season_name.clone()),
+            )
+        });
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        args.push(SqlArg::Text(title_id.to_string()));
+        args.extend(
+            chunk
+                .iter()
+                .map(|write| SqlArg::Text(write.episode_id.clone())),
+        );
+        let sql = format!(
+            "UPDATE episodes SET layout_season_number = {season}, \
+             layout_episode_number = {episode}, layout_season_name = {name} \
+             WHERE title_id = {{}} AND id IN ({placeholders})"
+        );
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
 }
 
 fn row_to_calendar_episode(row: &SqlRow) -> AppResult<CalendarEpisode> {
@@ -2976,6 +3295,8 @@ mod tests {
             corroborating_order: Some("alternate".to_string()),
             source: scryer_domain::NumberingBridgeSource::TvdbAlternate,
             seasons: vec![scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index: 1,
                 anidb_id: None,
                 anilist_id: None,
@@ -3274,7 +3595,8 @@ mod collection_ordered_path_tests {
                 is_filler INTEGER, is_recap INTEGER, absolute_number TEXT,
                 contiguous_absolute_number INTEGER, overview TEXT,
                 tvdb_id TEXT, tmdb_id TEXT, image_url TEXT, monitored INTEGER NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL, layout_season_number INTEGER,
+                layout_episode_number INTEGER, layout_season_name TEXT
             )",
         )
         .execute(&pool)
@@ -3452,7 +3774,8 @@ mod collection_ordered_path_tests {
                 is_filler INTEGER, is_recap INTEGER, absolute_number TEXT,
                 contiguous_absolute_number INTEGER, overview TEXT,
                 tvdb_id TEXT, tmdb_id TEXT, image_url TEXT, monitored INTEGER NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL, layout_season_number INTEGER,
+                layout_episode_number INTEGER, layout_season_name TEXT
             )",
         )
         .execute(&pool)
@@ -3799,7 +4122,8 @@ mod collection_ordered_path_tests {
                 is_filler INTEGER, is_recap INTEGER, absolute_number TEXT,
                 contiguous_absolute_number INTEGER, overview TEXT,
                 tvdb_id TEXT, tmdb_id TEXT, image_url TEXT, monitored INTEGER NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL, layout_season_number INTEGER,
+                layout_episode_number INTEGER, layout_season_name TEXT
             )",
         )
         .execute(&pool)
@@ -3840,6 +4164,7 @@ mod collection_ordered_path_tests {
             tmdb_id: None,
             image_url: None,
             monitored: true,
+            layout: None,
             created_at: chrono::DateTime::from_timestamp(1_767_225_600, 0)
                 .expect("fixture timestamp"),
         }
@@ -3850,6 +4175,311 @@ mod collection_ordered_path_tests {
             episode_id: episode_id.to_string(),
             update,
         }
+    }
+
+    async fn create_layout_assignments_table(pool: &sqlx::SqlitePool) {
+        sqlx::query(
+            "CREATE TABLE title_library_layout_assignments (
+                title_id TEXT NOT NULL, numbering TEXT NOT NULL, entry_key TEXT NOT NULL,
+                season_number INTEGER NOT NULL, anidb_id INTEGER, anilist_id INTEGER,
+                mal_id INTEGER, created_at TEXT NOT NULL,
+                PRIMARY KEY (title_id, numbering, entry_key)
+            )",
+        )
+        .execute(pool)
+        .await
+        .expect("create layout assignments table");
+        sqlx::query(
+            "CREATE UNIQUE INDEX title_library_layout_assignments_season
+                ON title_library_layout_assignments (title_id, numbering, season_number)",
+        )
+        .execute(pool)
+        .await
+        .expect("create layout season index");
+        // A layout write reads which episodes have files.
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS file_episode_map (
+                file_id TEXT NOT NULL, episode_id TEXT NOT NULL,
+                PRIMARY KEY (file_id, episode_id)
+            )",
+        )
+        .execute(pool)
+        .await
+        .expect("create file episode map table");
+    }
+
+    fn layout(
+        season: i32,
+        episode: i32,
+        name: Option<&str>,
+    ) -> Option<scryer_domain::EpisodeLayout> {
+        Some(scryer_domain::EpisodeLayout {
+            season_number: season,
+            episode_number: episode,
+            season_name: name.map(str::to_string),
+        })
+    }
+
+    async fn stored_layouts(
+        store: &ShowStore,
+    ) -> Vec<(String, Option<scryer_domain::EpisodeLayout>)> {
+        store
+            .list_episodes_for_title("title-a")
+            .await
+            .expect("list episodes")
+            .into_iter()
+            .map(|episode| (episode.id, episode.layout))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn episode_layouts_write_read_back_and_clear() {
+        let pool = episode_write_pool().await;
+        create_layout_assignments_table(&pool).await;
+        let store = sqlite_show_store(&pool);
+
+        // Rows written before any layout read back with none.
+        assert!(
+            stored_layouts(&store)
+                .await
+                .iter()
+                .all(|(_, layout)| layout.is_none())
+        );
+
+        let frozen = scryer_domain::LayoutSeasonAssignment {
+            entry_key: "anidb:61002".into(),
+            season_number: 2,
+            anidb_id: Some(61002),
+            anilist_id: Some(71002),
+            ..Default::default()
+        };
+        store
+            .apply_episode_layouts(
+                "title-a",
+                "community",
+                &[],
+                std::slice::from_ref(&frozen),
+                &[
+                    scryer_application::EpisodeLayoutWrite {
+                        episode_id: "stored-1".into(),
+                        layout: layout(2, 1, Some("Fixture Saga Part 2")),
+                        entry_key: Some("anidb:61002".into()),
+                    },
+                    scryer_application::EpisodeLayoutWrite {
+                        episode_id: "stored-3".into(),
+                        layout: layout(2, 3, None),
+                        entry_key: Some("anidb:61002".into()),
+                    },
+                ],
+            )
+            .await
+            .expect("write layouts");
+
+        assert_eq!(
+            stored_layouts(&store).await,
+            vec![
+                (
+                    "stored-1".to_string(),
+                    layout(2, 1, Some("Fixture Saga Part 2"))
+                ),
+                ("stored-2".to_string(), None),
+                ("stored-3".to_string(), layout(2, 3, None)),
+            ]
+        );
+        assert_eq!(
+            store
+                .list_layout_season_assignments("title-a", "community")
+                .await
+                .expect("list assignments"),
+            vec![frozen.clone()]
+        );
+
+        // A second freeze of the same entry keeps the first number.
+        store
+            .apply_episode_layouts(
+                "title-a",
+                "community",
+                &[],
+                &[scryer_domain::LayoutSeasonAssignment {
+                    entry_key: "anidb:61002".into(),
+                    season_number: 5,
+                    ..Default::default()
+                }],
+                &[scryer_application::EpisodeLayoutWrite {
+                    episode_id: "stored-1".into(),
+                    layout: None,
+                    entry_key: None,
+                }],
+            )
+            .await
+            .expect("clear one layout");
+        assert_eq!(
+            store
+                .list_layout_season_assignments("title-a", "community")
+                .await
+                .expect("list assignments"),
+            vec![frozen]
+        );
+        assert_eq!(
+            stored_layouts(&store).await[0],
+            ("stored-1".to_string(), None)
+        );
+        assert!(
+            store
+                .list_layout_season_assignments("title-a", "dvd")
+                .await
+                .expect("list another numbering")
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn an_empty_layout_write_touches_nothing() {
+        let pool = episode_write_pool().await;
+        create_layout_assignments_table(&pool).await;
+        let store = sqlite_show_store(&pool);
+        let changes_before = sqlite_total_changes(&pool).await;
+
+        store
+            .apply_episode_layouts("title-a", "community", &[], &[], &[])
+            .await
+            .expect("empty write");
+
+        assert_eq!(sqlite_total_changes(&pool).await, changes_before);
+    }
+
+    #[tokio::test]
+    async fn a_season_number_another_entry_holds_leaves_the_second_entry_unnumbered() {
+        let pool = episode_write_pool().await;
+        create_layout_assignments_table(&pool).await;
+        let store = sqlite_show_store(&pool);
+        let first = scryer_domain::LayoutSeasonAssignment {
+            entry_key: "anidb:61002".into(),
+            season_number: 2,
+            ..Default::default()
+        };
+        store
+            .apply_episode_layouts(
+                "title-a",
+                "community",
+                &[],
+                std::slice::from_ref(&first),
+                &[scryer_application::EpisodeLayoutWrite {
+                    episode_id: "stored-1".into(),
+                    layout: layout(2, 1, None),
+                    entry_key: Some("anidb:61002".into()),
+                }],
+            )
+            .await
+            .expect("first freeze");
+
+        // A writer that planned before the first freeze landed offers the
+        // same season to another entry.
+        store
+            .apply_episode_layouts(
+                "title-a",
+                "community",
+                &[],
+                &[scryer_domain::LayoutSeasonAssignment {
+                    entry_key: "anidb:61003".into(),
+                    season_number: 2,
+                    ..Default::default()
+                }],
+                &[scryer_application::EpisodeLayoutWrite {
+                    episode_id: "stored-2".into(),
+                    layout: layout(2, 1, None),
+                    entry_key: Some("anidb:61003".into()),
+                }],
+            )
+            .await
+            .expect("conflicting freeze");
+
+        assert_eq!(
+            store
+                .list_layout_season_assignments("title-a", "community")
+                .await
+                .expect("list assignments"),
+            vec![first]
+        );
+        assert_eq!(
+            stored_layouts(&store).await,
+            vec![
+                ("stored-1".to_string(), layout(2, 1, None)),
+                ("stored-2".to_string(), None),
+                ("stored-3".to_string(), None),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_rekeyed_freeze_keeps_its_season_under_the_new_key() {
+        let pool = episode_write_pool().await;
+        create_layout_assignments_table(&pool).await;
+        let store = sqlite_show_store(&pool);
+        let original = scryer_domain::LayoutSeasonAssignment {
+            entry_key: "anilist:71002".into(),
+            season_number: 2,
+            anilist_id: Some(71002),
+            ..Default::default()
+        };
+        store
+            .apply_episode_layouts(
+                "title-a",
+                "community",
+                &[],
+                std::slice::from_ref(&original),
+                &[],
+            )
+            .await
+            .expect("freeze");
+        let rekeyed = scryer_domain::LayoutSeasonAssignment {
+            entry_key: "anidb:61002".into(),
+            anidb_id: Some(61002),
+            ..original.clone()
+        };
+        store
+            .apply_episode_layouts(
+                "title-a",
+                "community",
+                &[scryer_domain::LayoutSeasonRekey {
+                    previous_entry_key: original.entry_key.clone(),
+                    assignment: rekeyed.clone(),
+                }],
+                &[],
+                &[],
+            )
+            .await
+            .expect("rekey");
+
+        assert_eq!(
+            store
+                .list_layout_season_assignments("title-a", "community")
+                .await
+                .expect("list assignments"),
+            vec![rekeyed]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_layout_season_number_past_i32_is_an_error() {
+        let pool = episode_write_pool().await;
+        create_layout_assignments_table(&pool).await;
+        let store = sqlite_show_store(&pool);
+        sqlx::query(
+            "INSERT INTO title_library_layout_assignments \
+             (title_id, numbering, entry_key, season_number, created_at) \
+             VALUES ('title-a', 'community', 'anidb:61002', 4294967296, '2026-01-01T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed oversized row");
+
+        assert!(
+            store
+                .list_layout_season_assignments("title-a", "community")
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test]

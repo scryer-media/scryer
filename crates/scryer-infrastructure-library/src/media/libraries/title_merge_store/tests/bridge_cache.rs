@@ -11,6 +11,8 @@ fn bridge(tag: &str) -> AnimeNumberingBridge {
     AnimeNumberingBridge {
         generated_on: tag.to_string(),
         seasons: vec![AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index: 1,
             anidb_id: None,
             anilist_id: None,

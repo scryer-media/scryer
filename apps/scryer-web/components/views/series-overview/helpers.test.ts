@@ -2,11 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type {
+  CollectionEpisode,
   MovieEntity,
   SeriesMovieLink,
   TitleCollection,
 } from "@/components/containers/series-overview-container";
-import { buildSeriesTimelineItems, seasonHeading } from "./helpers.ts";
+import {
+  buildSeriesTimelineItems,
+  compareEpisodesNewestFirst,
+  episodeDisplayNumber,
+  episodeSortValue,
+  layoutSeasonHeadings,
+  seasonHeading,
+} from "./helpers.ts";
 
 function collection(
   id: string,
@@ -171,4 +179,109 @@ test("buildSeriesTimelineItems renders movie-only timelines", () => {
   const items = buildSeriesTimelineItems([], [link("movie-only")]);
 
   assert.deepEqual(itemIds(items), ["movie-only"]);
+});
+
+function episode(
+  id: string,
+  episodeNumber: string,
+  layout?: [number, number, string | null],
+): CollectionEpisode {
+  return {
+    id,
+    titleId: "title-1",
+    collectionId: "season-1",
+    episodeType: "standard",
+    episodeNumber,
+    seasonNumber: "1",
+    episodeLabel: null,
+    title: `Fixture Episode ${episodeNumber}`,
+    airDate: null,
+    durationSeconds: null,
+    isFiller: false,
+    isRecap: false,
+    absoluteNumber: null,
+    monitored: true,
+    mediaAvailability: { state: "MISSING", primaryQualityLabel: null },
+    createdAt: "2026-01-01T00:00:00Z",
+    ...(layout
+      ? {
+          layoutSeasonNumber: layout[0],
+          layoutEpisodeNumber: layout[1],
+          layoutSeasonName: layout[2],
+        }
+      : {}),
+  };
+}
+
+const seasonT = (
+  key: string,
+  values?: Record<string, string | number | boolean | null | undefined>,
+) =>
+  key === "title.seasonNumber" ? `Season ${String(values?.number ?? "")}` : key;
+
+test("episodes without a layout keep the official newest-first order", () => {
+  const episodes = [episode("a", "2"), episode("b", "10"), episode("c", "1")];
+  const official = [...episodes].sort(
+    (left, right) => episodeSortValue(right) - episodeSortValue(left),
+  );
+  const ordered = [...episodes].sort(compareEpisodesNewestFirst);
+
+  assert.deepEqual(
+    ordered.map((item) => item.id),
+    official.map((item) => item.id),
+  );
+  assert.equal(layoutSeasonHeadings(ordered, seasonT).size, 0);
+  assert.deepEqual(episodeDisplayNumber(episodes[0]), {
+    shown: "2",
+    official: null,
+  });
+});
+
+test("a split season groups by layout season with the official number kept", () => {
+  const episodes = [
+    episode("e1", "1", [1, 1, null]),
+    episode("e13", "13", [2, 1, "Fixture Saga Part 2"]),
+    episode("e12", "12", [1, 12, null]),
+    episode("e14", "14", [2, 2, "Fixture Saga Part 2"]),
+  ];
+  const ordered = [...episodes].sort(compareEpisodesNewestFirst);
+
+  assert.deepEqual(
+    ordered.map((item) => item.id),
+    ["e14", "e13", "e12", "e1"],
+  );
+  assert.deepEqual(
+    [...layoutSeasonHeadings(ordered, seasonT)],
+    [
+      ["e14", "Season 2: Fixture Saga Part 2"],
+      ["e12", "Season 1"],
+    ],
+  );
+  assert.deepEqual(episodeDisplayNumber(episodes[1]), {
+    shown: "1",
+    official: "S01E13",
+  });
+});
+
+test("a newly aired episode not mapped yet still sorts first", () => {
+  const episodes = [
+    episode("e13", "13", [2, 1, "Fixture Saga Part 2"]),
+    episode("e15", "15"),
+    episode("e14", "14", [2, 2, "Fixture Saga Part 2"]),
+    episode("e12", "12", [1, 12, null]),
+  ];
+  const ordered = [...episodes].sort(compareEpisodesNewestFirst);
+
+  assert.deepEqual(
+    ordered.map((item) => item.id),
+    ["e15", "e14", "e13", "e12"],
+  );
+  assert.deepEqual(
+    [...layoutSeasonHeadings(ordered, seasonT)],
+    [
+      ["e15", "seriesOverview.layoutSeasonOther"],
+      ["e14", "Season 2: Fixture Saga Part 2"],
+      ["e12", "Season 1"],
+    ],
+  );
 });

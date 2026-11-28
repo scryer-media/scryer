@@ -3302,6 +3302,7 @@ async fn import_series_movie_download(
         &season_folder_template,
         &specials_folder_template,
         0,
+        None,
     )
     .join(&rendered_filename);
 

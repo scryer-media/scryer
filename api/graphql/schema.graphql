@@ -2097,6 +2097,20 @@ type ChangeTitleFolderPreviewPayload {
 }
 
 """
+Chooses the Library numbering a title's held first-scan files follow.
+"""
+input ChoosePendingImportLibraryNumberingInput {
+	"""
+	Pending-import item ID; its reason is `library_layout_choice_required`.
+	"""
+	pendingImportId: ID!
+	"""
+	The Library numbering the files were named in.
+	"""
+	libraryNumbering: LibraryNumberingValue!
+}
+
+"""
 Result of clearing the current user's external import secret draft.
 """
 type ClearExternalImportSetupSecretDraftPayload {
@@ -6886,6 +6900,21 @@ type EpisodePayload {
 	"""
 	absoluteNumber: String
 	"""
+	Season the title's library layout places this episode in, or null
+	when it is laid out under `seasonNumber`.
+	"""
+	layoutSeasonNumber: Int
+	"""
+	Episode number inside `layoutSeasonNumber`, or null when the episode
+	is laid out under `episodeNumber`.
+	"""
+	layoutEpisodeNumber: Int
+	"""
+	Name of the layout season, such as a community entry's title, or null
+	when unknown or when the episode has no layout.
+	"""
+	layoutSeasonName: String
+	"""
 	Proxied episode image URL, or null when no image source is available.
 	"""
 	imageUrl: String
@@ -11440,6 +11469,50 @@ type LibraryGraphNode {
 	Cluster the node belongs to, or -1 when it was not placed in a cluster.
 	"""
 	clusterId: Int!
+}
+
+"""
+A title and the Library numbering it would switch to, for previewing the
+rename that switch applies.
+"""
+input LibraryNumberingSwitchPreviewInput {
+	"""
+	Facet containing the title; series or anime.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Title whose numbering would change.
+	"""
+	titleId: ID!
+	"""
+	The Library numbering to preview.
+	"""
+	libraryNumbering: LibraryNumberingValue!
+	"""
+	Whether to return only the items counted by `renamable`; counts and fingerprint still describe the whole plan.
+	"""
+	renamableOnly: Boolean
+	"""
+	Maximum number of `items` returned; counts and fingerprint still describe the whole plan.
+	"""
+	maxItems: Int
+}
+
+"""
+How a title's episodes are laid out in the library.
+"""
+enum LibraryNumberingValue {
+	"""
+	The catalog's official season and episode numbers.
+	"""
+	OFFICIAL
+	"""
+	The community (AniDB) order SMG serves: a TVDB season the community
+	splits becomes its consecutive seasons. Only titles whose
+	`communityLayoutAvailable` is true have such a layout; others keep
+	official numbers.
+	"""
+	COMMUNITY
 }
 
 """
@@ -18836,6 +18909,16 @@ type MediaRenamePlanItemPayload {
 	Source modification time as Unix milliseconds, or null when unavailable.
 	"""
 	sourceMtimeUnixMs: Long
+	"""
+	Episodes of this file, set when the item is skipped because another
+	episode's file of the same title sits at its destination.
+	"""
+	collisionEpisodeIds: [ID!]!
+	"""
+	Episodes of the file already at the destination, set with
+	`collisionEpisodeIds`.
+	"""
+	collisionOccupantEpisodeIds: [ID!]!
 }
 
 """
@@ -22200,6 +22283,22 @@ type MutationRoot {
 		input: BindPendingImportInput!
 	): ResolvePendingImportPayload!
 	"""
+	Choose the Library numbering of a title whose first scan held its files
+	because they could follow either its official or its community
+	numbering (pending reason `library_layout_choice_required`). The
+	numbering is saved and the title's folder scanned, which links the
+	files under it; nothing on disk moves. Any other pending import is
+	refused with `LIBRARY_NUMBERING_CHOICE_NOT_PENDING`, and a choice that
+	would change the numbering of a title that has files by now with
+	`LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`.
+	"""
+	choosePendingImportLibraryNumbering(
+		"""
+		Pending-import identity and the Library numbering its files follow.
+		"""
+		input: ChoosePendingImportLibraryNumberingInput!
+	): ResolvePendingImportPayload!
+	"""
 	Mark a pending import ignored without importing its files.
 	"""
 	ignorePendingImport(
@@ -22232,6 +22331,22 @@ type MutationRoot {
 		"""
 		input: MediaRenameApplyInput!
 	): MediaRenameApplyPayload! @deprecated(reason: "use renameTitles, which runs the work as a job")
+	"""
+	Change a title's Library numbering and rename its files to it.
+	
+	The plan from `libraryNumberingSwitchPreview` is rebuilt and must match
+	`fingerprint` (`LIBRARY_RENAME_STALE_PLAN`); a plan with a file it cannot
+	move is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Both leave
+	the numbering unchanged. Otherwise the numbering is saved first and the
+	rename applied after it, so an error from the rename itself leaves the
+	new numbering saved. A title without files is saved with no rename.
+	"""
+	switchLibraryNumbering(
+		"""
+		Title, the Library numbering to save, and the preview fingerprint.
+		"""
+		input: SwitchLibraryNumberingInput!
+	): SwitchLibraryNumberingPayload!
 	"""
 	List catalogued episodes eligible for explicit mapping to this registered disc image.
 	"""
@@ -26889,6 +27004,18 @@ type QueryRoot {
 		input: MediaRenamePreviewInput!
 	): MediaRenamePlanPayload!
 	"""
+	Preview the rename a Library numbering switch would apply, planned
+	against the layout that numbering would leave. Nothing is saved and no
+	files are changed; pass the returned fingerprint to
+	`switchLibraryNumbering`.
+	"""
+	libraryNumberingSwitchPreview(
+		"""
+		Title and the Library numbering to preview.
+		"""
+		input: LibraryNumberingSwitchPreviewInput!
+	): MediaRenamePlanPayload!
+	"""
 	Preview rename plans for several titles of one facet without changing files.
 	"""
 	mediaRenamePreviewBulk(
@@ -29186,6 +29313,12 @@ type RecycleRestorePreviewItemPayload {
 	Original path that would be restored.
 	"""
 	originalPath: String!
+	"""
+	Path the file is restored to. It differs from `originalPath` only for
+	an episode file of a title laid out by community seasons, which returns
+	to its layout season's folder.
+	"""
+	destinationPath: String!
 	"""
 	Whether the destination is currently occupied.
 	"""
@@ -33820,6 +33953,44 @@ type SubtitleStreamDetailPayload {
 }
 
 """
+Change a title's Library numbering together with the rename that moves its
+files to it.
+"""
+input SwitchLibraryNumberingInput {
+	"""
+	Facet containing the title; series or anime.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Title whose numbering changes.
+	"""
+	titleId: ID!
+	"""
+	The Library numbering to save.
+	"""
+	libraryNumbering: LibraryNumberingValue!
+	"""
+	Fingerprint of the `libraryNumberingSwitchPreview` plan being applied.
+	Ignored for a title without files, which is saved with no rename.
+	"""
+	fingerprint: String!
+}
+
+"""
+The saved title and the rename that moved its files.
+"""
+type SwitchLibraryNumberingPayload {
+	"""
+	The title with its new Library numbering.
+	"""
+	title: TitlePayload!
+	"""
+	The rename that was applied; null for a title without files.
+	"""
+	rename: MediaRenameApplyPayload
+}
+
+"""
 Current service health and catalog counters.
 """
 type SystemHealthPayload {
@@ -35265,6 +35436,10 @@ input TitleOptionsInput {
 	"""
 	releaseNumbering: ReleaseNumberingValue
 	"""
+	How this title's episodes are laid out in the library; omission preserves the current value, null clears it (back to `OFFICIAL`), and a value replaces it. Independent of `releaseNumbering`, which only governs how release names are read. Movies reject this field with `INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED`.
+	"""
+	libraryNumbering: LibraryNumberingValue
+	"""
 	Seasons and series movies to monitor under `ADVANCED`; omission preserves the current selection, null clears it, and a value replaces it. Required with `ADVANCED`, and rejected for movies.
 	"""
 	monitorSelection: MonitorSelectionInput
@@ -35443,6 +35618,25 @@ type TitlePayload {
 	the title follows the default (`AUTO`).
 	"""
 	releaseNumbering: ReleaseNumberingValue
+	"""
+	How this title's episodes are laid out in the library, or null when
+	the title follows the default (`OFFICIAL`).
+	"""
+	libraryNumbering: LibraryNumberingValue
+	"""
+	Whether SMG serves a community layout for this title, so
+	`libraryNumbering: COMMUNITY` lays any episode out differently. False
+	means the community layout is the same as the official one.
+	"""
+	communityLayoutAvailable: Boolean!
+	"""
+	Whether this title's files are known to follow its library layout:
+	a rename put every laid-out file in place, the title had no files
+	when it switched to `COMMUNITY`, or its first scan found its files
+	already named that way. False while a rename is pending, and always
+	false for a title on `OFFICIAL` numbering.
+	"""
+	libraryLayoutApplied: Boolean!
 	"""
 	Effective movie availability for the instance's configured market and delay.
 	"""

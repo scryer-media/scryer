@@ -153,6 +153,9 @@ struct RecycleRootLibrary {
 struct RestoreRecycledItemContext {
     entry_dir: PathBuf,
     manifest: crate::recycle_bin::RecycleManifest,
+    /// Where the file goes back to; see
+    /// [`AppUseCase::recycle_restore_destination`].
+    restore_destination: PathBuf,
     /// The recycled payload's size from the regular-file check, when known.
     payload_size: Option<u64>,
     library_id: String,
@@ -1934,7 +1937,7 @@ impl AppUseCase {
         let mut identities = RestoreBadFileIdentities::new();
         for entry_id in entry_ids {
             let context = self.resolve_restore_recycled_item(actor, &entry_id).await?;
-            let original_path = context.manifest.original_path_buf();
+            let original_path = context.restore_destination.clone();
             let target_state = restore_target_fingerprint(restore_target(&original_path).await?);
             let bad_file_entry_id = self
                 .restore_bad_file_match(&context, &mut identities)
@@ -1948,6 +1951,7 @@ impl AppUseCase {
             items.push(crate::RecycleRestorePreviewItem {
                 id: entry_id,
                 original_path: context.manifest.original_path,
+                destination_path: crate::stored_paths::path_to_stored_string(&original_path),
                 destination_occupied: target_state != "missing",
                 bad_file_entry_id,
             });
@@ -1988,7 +1992,7 @@ impl AppUseCase {
             {
                 clear_entries.insert(entry_id.clone(), clear_entry);
             }
-            let original_path = context.manifest.original_path_buf();
+            let original_path = context.restore_destination.clone();
             let target = restore_target(&original_path).await?;
             let target_state = restore_target_fingerprint(target);
             if conflict_policy == crate::RecycleRestoreConflictPolicy::ReplaceExisting {
@@ -2040,7 +2044,7 @@ impl AppUseCase {
 
         for entry_id in &entry_ids {
             let context = self.resolve_restore_recycled_item(actor, entry_id).await?;
-            let current = restore_target(&context.manifest.original_path_buf()).await?;
+            let current = restore_target(&context.restore_destination).await?;
             let current_state = restore_target_fingerprint(current);
             if expected_target_states.get(entry_id) != Some(&current_state) {
                 return Err(AppError::validation_refused(
@@ -2441,6 +2445,83 @@ impl AppUseCase {
         Ok(Some(entry_id))
     }
 
+    /// Where a recycled file goes back to.
+    ///
+    /// An episode file of a title laid out by community seasons returns to its
+    /// layout season's folder under the title folder, keeping its name, when
+    /// it was recycled from a season folder of that title folder: the folder
+    /// it left may no longer be where that season sits. Every other file, and
+    /// any entry whose title, episodes or settings cannot be read, returns to
+    /// its original path.
+    async fn recycle_restore_destination(
+        &self,
+        manifest: &crate::recycle_bin::RecycleManifest,
+    ) -> PathBuf {
+        let original_path = manifest.original_path_buf();
+        let (Some(title_id), Some(episode_ids)) = (
+            manifest.title_id.as_deref(),
+            manifest
+                .episode_ids
+                .as_deref()
+                .filter(|episode_ids| !episode_ids.is_empty()),
+        ) else {
+            return original_path;
+        };
+        let Some(file_name) = original_path.file_name().map(ToOwned::to_owned) else {
+            return original_path;
+        };
+        let Ok(Some(title)) = self.services.catalog.titles.get_by_id(title_id).await else {
+            return original_path;
+        };
+        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
+        if numbering != scryer_domain::LibraryNumbering::Community {
+            return original_path;
+        }
+        let Ok(episodes) = self
+            .services
+            .catalog
+            .shows
+            .get_episodes_by_ids(episode_ids)
+            .await
+        else {
+            return original_path;
+        };
+        if episodes.len() != episode_ids.len()
+            || episodes.iter().any(|episode| episode.title_id != title.id)
+        {
+            return original_path;
+        }
+        let episode_refs = episodes.iter().collect::<Vec<_>>();
+        let Some(placement) = scryer_domain::layout_placement(numbering, &episode_refs) else {
+            return original_path;
+        };
+        if !matches!(self.resolve_use_season_folders(&title).await, Ok(true)) {
+            return original_path;
+        }
+        let Ok(paths) = crate::import_workflow::resolve_import_paths(self, &title).await else {
+            return original_path;
+        };
+        let title_folder = crate::library::rename::effective_title_folder_path(
+            &paths.media_root,
+            &title,
+            &paths.folder_template,
+            None,
+        );
+        if original_path.parent().and_then(Path::parent) != Some(title_folder.as_path()) {
+            return original_path;
+        }
+        crate::import_workflow::episodic_import_parent_path(
+            &title,
+            true,
+            &title_folder,
+            &paths.season_folder_template,
+            &paths.specials_folder_template,
+            placement.season_number,
+            placement.season_name,
+        )
+        .join(file_name)
+    }
+
     async fn resolve_restore_recycled_item(
         &self,
         actor: &scryer_domain::User,
@@ -2472,7 +2553,7 @@ impl AppUseCase {
                     scryer_domain::LibraryPermission::ManageTitles,
                 )
                 .await?;
-                let original_path = manifest.original_path_buf();
+                let original_path = self.recycle_restore_destination(&manifest).await;
                 let library_roots = recycle_library_root_paths(&library, &roots);
                 if !recycle_restore_destination_is_under_library_roots(
                     &original_path,
@@ -2502,6 +2583,7 @@ impl AppUseCase {
                 return Ok(RestoreRecycledItemContext {
                     entry_dir,
                     manifest,
+                    restore_destination: original_path,
                     payload_size,
                     library_id: library.id,
                     library_roots,
@@ -2547,7 +2629,7 @@ impl AppUseCase {
             }
             RestoreBadFileCheck::Checked { clear_entry } => clear_entry,
         };
-        let original_path = context.manifest.original_path_buf();
+        let original_path = context.restore_destination.clone();
         crate::folder_ownership::ensure_restore_ownership(
             self,
             context.manifest.title_id.as_deref(),
@@ -2682,7 +2764,7 @@ impl AppUseCase {
             }
         };
         if let Err(error) = self
-            .scan_title_library_with_discovered_files(
+            .scan_title_library_with_restored_files(
                 actor,
                 title.clone(),
                 vec![restored_library_file],
@@ -3004,7 +3086,7 @@ impl AppUseCase {
         for (index, entry_id) in entry_ids.iter().enumerate() {
             let result = async {
                 let context = self.resolve_restore_recycled_item(&actor, entry_id).await?;
-                let current = restore_target(&context.manifest.original_path_buf()).await?;
+                let current = restore_target(&context.restore_destination).await?;
                 let current_state = restore_target_fingerprint(current);
                 if expected_target_states.get(entry_id) != Some(&current_state) {
                     return Err(AppError::validation_refused(crate::error_reasons::jobs::RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION, "restore destination changed after confirmation; preview and retry this item"

@@ -749,6 +749,7 @@ async fn search_indexers_for_episode_sends_the_episode_and_season_requests_for_a
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season.id.clone()),
@@ -852,6 +853,7 @@ async fn search_indexers_for_episode_sends_absolute_episode_and_season_requests_
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season.id.clone()),

@@ -335,6 +335,7 @@ async fn scoped_anibridge_external_ids_round_trip_for_collections_and_episodes()
         .expect("collection should insert");
 
     let episode = Episode {
+        layout: None,
         id: "episode-s02e23".to_string(),
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),
@@ -1391,6 +1392,7 @@ async fn episode_tmdb_id_round_trips_and_legacy_rows_read_back_as_none() {
         .expect("title should insert");
 
     let episode = Episode {
+        layout: None,
         id: "episode-tmdb-s01e01".to_string(),
         title_id: title.id.clone(),
         collection_id: None,

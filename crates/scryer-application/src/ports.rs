@@ -140,6 +140,10 @@ pub struct TitleOptionsPatch {
     /// (`auto`/`official`/`alternate`/`dvd`). `Some(None)` clears it back to
     /// the `auto` default.
     pub release_numbering: Option<Option<String>>,
+    /// How this title's episodes are laid out in the library
+    /// (`official`/`community`). `Some(None)` clears it back to the
+    /// `official` default.
+    pub library_numbering: Option<Option<String>>,
     /// Explicit season/series-movie picks for the `advanced` monitor type.
     /// `Some(None)` clears the stored selection.
     pub monitor_selection: Option<Option<MonitorSelection>>,
@@ -1000,6 +1004,18 @@ pub struct DiscoveryFacetRecord {
 pub struct EpisodeImageUrlUpdate {
     pub episode_id: String,
     pub image_url: Option<String>,
+}
+
+/// One episode's library layout as [`ShowRepository::apply_episode_layouts`]
+/// writes it; `None` clears it back to the official numbers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLayoutWrite {
+    pub episode_id: String,
+    pub layout: Option<scryer_domain::EpisodeLayout>,
+    /// The entry key the layout's season is frozen under. When that entry's
+    /// freeze loses to another entry already holding the season number, the
+    /// store writes the episode back to official numbers instead.
+    pub entry_key: Option<String>,
 }
 
 /// One write of a batch handed to [`ShowRepository::apply_episode_writes`].
@@ -2059,6 +2075,15 @@ pub trait TitleRepository: Send + Sync {
         Err(title_tag_registry_unsupported())
     }
 
+    /// Record that a title's files now follow its current library layout,
+    /// by adding [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]. Writes nothing
+    /// when the tag is already there. Returns whether the title carries the
+    /// tag afterwards.
+    async fn set_library_layout_applied(&self, title_id: &str) -> AppResult<bool> {
+        let _ = title_id;
+        Ok(false)
+    }
+
     async fn list_without_external_ids(
         &self,
         facet: Option<MediaFacet>,
@@ -3074,6 +3099,10 @@ pub trait TitleRepository: Send + Sync {
         }
         Ok(())
     }
+    /// A write that changes the Library numbering of a title with files is
+    /// refused with `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`, decided in the
+    /// same transaction as the write; such a title changes it only through
+    /// [`Self::update_metadata_for_numbering_switch`].
     async fn update_metadata(
         &self,
         id: &str,
@@ -3082,6 +3111,20 @@ pub trait TitleRepository: Send + Sync {
         tags: Option<Vec<String>>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title>;
+    /// [`Self::update_metadata`] for the Library numbering switch, which
+    /// renames the title's files with it and so may change the numbering of
+    /// a title that has files.
+    async fn update_metadata_for_numbering_switch(
+        &self,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<String>,
+    ) -> AppResult<Title> {
+        self.update_metadata(id, name, facet, tags, root_folder_id)
+            .await
+    }
     async fn update_title_hydrated_metadata(
         &self,
         id: &str,
@@ -4702,6 +4745,32 @@ pub trait ShowRepository: Send + Sync {
         &self,
         _title_id: &str,
         _bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    /// The layout seasons `title_id` froze for its `numbering` layout
+    /// entries. Defaulted like the bridge: a store that keeps none reports
+    /// none.
+    async fn list_layout_season_assignments(
+        &self,
+        _title_id: &str,
+        _numbering: &str,
+    ) -> AppResult<Vec<scryer_domain::LayoutSeasonAssignment>> {
+        Ok(Vec::new())
+    }
+    /// Re-key `rekeyed` frozen rows, freeze `new_assignments` for
+    /// `title_id`'s `numbering` layout, and write each episode layout in
+    /// `layouts`, all in one transaction. An entry already frozen keeps its
+    /// number, and an entry offered a season number another entry already
+    /// holds is not frozen: the episodes of that entry are written back to
+    /// official numbers. Callers pass only what changed.
+    async fn apply_episode_layouts(
+        &self,
+        _title_id: &str,
+        _numbering: &str,
+        _rekeyed: &[scryer_domain::LayoutSeasonRekey],
+        _new_assignments: &[scryer_domain::LayoutSeasonAssignment],
+        _layouts: &[EpisodeLayoutWrite],
     ) -> AppResult<()> {
         Ok(())
     }
@@ -8800,6 +8869,17 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
     async fn delete_for_library(&self, library_id: &str) -> AppResult<u32>;
     /// Remove every row bound to `title_id`; the title they point at is gone.
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
+
+    /// Remove the pending rows bound to `title_id` whose reason is
+    /// `reason_code`, and return how many went. Only catalog rows; no file is
+    /// touched. Stores without the rows remove nothing.
+    async fn delete_pending_for_title_with_reason(
+        &self,
+        _title_id: &str,
+        _reason_code: &str,
+    ) -> AppResult<u32> {
+        Ok(0)
+    }
 
     /// Pending duplicate folders for one title, bounded independently of unrelated imports.
     async fn list_pending_folder_conflicts_for_title(

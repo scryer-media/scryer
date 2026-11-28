@@ -656,6 +656,7 @@ mod tests {
 
     fn official_episode(number: u32, absolute: Option<u32>) -> Episode {
         Episode {
+            layout: None,
             id: format!("ep-{number}"),
             title_id: "title-1".to_string(),
             collection_id: Some("season-1".to_string()),
@@ -687,6 +688,8 @@ mod tests {
         for (offset, length) in COUR_LENGTHS.iter().enumerate() {
             let index = i32::try_from(offset).expect("small index") + 1;
             seasons.push(scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index,
                 anidb_id: Some(90_000 + i64::from(index)),
                 anilist_id: None,
@@ -1078,6 +1081,8 @@ mod tests {
         tvdb_end: i32,
     ) -> scryer_domain::AnimeCommunitySeason {
         scryer_domain::AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index,
             anidb_id: None,
             anilist_id: None,

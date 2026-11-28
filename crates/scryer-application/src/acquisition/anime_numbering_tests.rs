@@ -68,6 +68,7 @@ fn title(name: &str) -> Title {
 
 fn episode(id: &str, season: u32, number: u32, absolute: Option<u32>, aired: &str) -> Episode {
     Episode {
+        layout: None,
         id: id.to_string(),
         title_id: "title-1".to_string(),
         collection_id: Some(format!("season-{season}")),
@@ -118,6 +119,8 @@ fn bridge() -> AnimeNumberingBridge {
     for (offset, length) in COUR_LENGTHS.iter().enumerate() {
         let index = i32::try_from(offset).expect("small index") + 1;
         seasons.push(AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index,
             anidb_id: Some(90_000 + i64::from(index)),
             anilist_id: None,
@@ -1746,6 +1749,8 @@ mod alternate_order {
             corroborating_order: Some("alternate".to_string()),
             source: scryer_domain::NumberingBridgeSource::TvdbAlternate,
             seasons: vec![AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index: 1,
                 anidb_id: None,
                 anilist_id: None,
@@ -1960,6 +1965,8 @@ fn three_cour_bridge(cour_titles: [&[&str]; 3]) -> AnimeNumberingBridge {
         .map(|(offset, titles)| {
             let index = i32::try_from(offset).expect("small index") + 1;
             AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index,
                 anidb_id: None,
                 anilist_id: None,
@@ -2271,6 +2278,8 @@ fn split_cour_catalog_and_bridge() -> (Vec<Episode>, AnimeNumberingBridge) {
         }
     }
     let cour = |index: i32, title: &str, tvdb_season: i32, tvdb_start: i32| AnimeCommunitySeason {
+        season_number: None,
+        display_title: None,
         index,
         anidb_id: None,
         anilist_id: None,
@@ -2494,6 +2503,8 @@ mod contested_community_index {
         episode_count: i32,
     ) -> AnimeCommunitySeason {
         AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index,
             anidb_id,
             anilist_id,

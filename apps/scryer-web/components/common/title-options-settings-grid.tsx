@@ -32,7 +32,16 @@ import {
 } from "@/lib/constants/audio-languages";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { setTitleRequiredAudioMutation } from "@/lib/graphql/mutations";
+import {
+  setTitleRequiredAudioMutation,
+  switchLibraryNumberingMutation,
+} from "@/lib/graphql/mutations";
+import { libraryNumberingSwitchPreviewQuery } from "@/lib/graphql/queries";
+import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  MediaRenamePlanPanel,
+  type MediaRenamePlan,
+} from "@/components/common/media-rename-plan-panel";
 import { METADATA_LANGUAGES, getLanguageLabel } from "@/lib/i18n";
 import { selectorId } from "@/lib/utils/dom-ids";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
@@ -70,6 +79,10 @@ export type InlineTitleSettingsTitle = {
   recapPolicy?: string | null;
   /** Which episode numbering this title's releases are read in. */
   releaseNumbering?: string | null;
+  /** How this title's episodes are laid out in the library. */
+  libraryNumbering?: string | null;
+  /** Whether the metadata offers a community season layout for this title. */
+  communityLayoutAvailable?: boolean;
   effectiveFillerPolicy?: string | null;
   effectiveRecapPolicy?: string | null;
 };
@@ -174,6 +187,13 @@ export function TitleOptionsSettingsGrid({
   const setGlobalStatus = useGlobalStatus();
   const [saving, setSaving] = React.useState(false);
   const [audioSaving, setAudioSaving] = React.useState(false);
+  // A Library numbering change waits here, as the rename that would move the
+  // title's files to it, until it is applied or cancelled.
+  const [numberingSwitch, setNumberingSwitch] = React.useState<{
+    numbering: string;
+    plan: MediaRenamePlan;
+  } | null>(null);
+  const [numberingBusy, setNumberingBusy] = React.useState(false);
   const requiredAudioLanguages = title.effectiveRequiredAudioLanguages ?? [];
   const preferredAudioLanguages = title.effectivePreferredAudioLanguages ?? [];
   const inheritsPreferredAudioLanguages =
@@ -207,6 +227,12 @@ export function TitleOptionsSettingsGrid({
   const currentFillerPolicy = title.fillerPolicy?.trim() || INHERIT_VALUE;
   const currentRecapPolicy = title.recapPolicy?.trim() || INHERIT_VALUE;
   const currentReleaseNumbering = title.releaseNumbering?.trim() || "AUTO";
+  const currentLibraryNumbering = title.libraryNumbering?.trim() || "OFFICIAL";
+  // Community is offered only when the metadata numbers community seasons for
+  // this title. A title already set to it keeps the choice so it can be undone.
+  const communityLayoutOffered =
+    title.communityLayoutAvailable === true ||
+    currentLibraryNumbering === "COMMUNITY";
   // A movie with no threshold of its own follows the instance default, which
   // the availability projection reports; "released" is the built-in default.
   const currentMinAvailability =
@@ -247,6 +273,97 @@ export function TitleOptionsSettingsGrid({
       setGlobalStatus(t("status.failedToUpdate"), { level: "ERROR" });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const applyNumberingSwitch = async (
+    numbering: string,
+    fingerprint: string,
+  ) => {
+    const { error } = await client
+      .mutation(switchLibraryNumberingMutation, {
+        input: {
+          facet: title.facet,
+          titleId: title.id,
+          libraryNumbering: numbering,
+          fingerprint,
+        },
+      })
+      .toPromise();
+    if (error) {
+      throw error;
+    }
+    setNumberingSwitch(null);
+    setGlobalStatus(t("settings.libraryNumberingSwitched"), {
+      level: "SUCCESS",
+    });
+    await onTitleChanged?.();
+  };
+
+  // The setting is saved only together with the rename that moves the
+  // title's files. A title without files has nothing to move, so its empty
+  // plan is applied straight away.
+  const handleLibraryNumberingChange = async (numbering: string) => {
+    if (numbering === currentLibraryNumbering) {
+      return;
+    }
+    setNumberingBusy(true);
+    try {
+      const { data, error } = await client
+        .query<{ libraryNumberingSwitchPreview: MediaRenamePlan }>(
+          libraryNumberingSwitchPreviewQuery,
+          {
+            input: {
+              facet: title.facet,
+              titleId: title.id,
+              libraryNumbering: numbering,
+            },
+          },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      if (error) {
+        throw error;
+      }
+      const plan = data?.libraryNumberingSwitchPreview;
+      if (!plan) {
+        throw new Error(t("status.apiError"));
+      }
+      if (plan.total === 0) {
+        await applyNumberingSwitch(numbering, plan.fingerprint);
+      } else {
+        setNumberingSwitch({ numbering, plan });
+      }
+    } catch (error: unknown) {
+      setGlobalStatus(
+        userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
+        { level: "ERROR" },
+      );
+    } finally {
+      setNumberingBusy(false);
+    }
+  };
+
+  const handleApplyNumberingSwitch = async () => {
+    if (!numberingSwitch) {
+      return;
+    }
+    setNumberingBusy(true);
+    try {
+      await applyNumberingSwitch(
+        numberingSwitch.numbering,
+        numberingSwitch.plan.fingerprint,
+      );
+    } catch (error: unknown) {
+      setGlobalStatus(
+        userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
+        { level: "ERROR" },
+      );
+      // A refused or partly applied switch may have changed the title.
+      setNumberingSwitch(null);
+      await onTitleChanged?.();
+    } finally {
+      setNumberingBusy(false);
     }
   };
 
@@ -655,7 +772,14 @@ export function TitleOptionsSettingsGrid({
             <SettingsRow
               icon={ListOrdered}
               label={t("settings.releaseNumberingLabel")}
-              effective={releaseNumberingLabel(currentReleaseNumbering)}
+              effective={
+                <div className="space-y-1">
+                  <div>{releaseNumberingLabel(currentReleaseNumbering)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {t("settings.releaseNumberingHelper")}
+                  </div>
+                </div>
+              }
             >
               <Select
                 value={currentReleaseNumbering}
@@ -687,6 +811,77 @@ export function TitleOptionsSettingsGrid({
               </Select>
             </SettingsRow>
           )}
+
+          {title.facet === "MOVIE" ? null : (
+            <SettingsRow
+              icon={Folders}
+              label={t("settings.libraryNumberingLabel")}
+              effective={
+                <div className="space-y-1">
+                  <div>
+                    {communityLayoutOffered
+                      ? currentLibraryNumbering === "COMMUNITY"
+                        ? t("settings.libraryNumberingCommunity")
+                        : t("settings.libraryNumberingOfficial")
+                      : t("settings.libraryNumberingSameAsOfficial")}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {t("settings.libraryNumberingHelper")}
+                  </div>
+                </div>
+              }
+            >
+              <Select
+                value={numberingSwitch?.numbering ?? currentLibraryNumbering}
+                onValueChange={(value) =>
+                  void handleLibraryNumberingChange(value)
+                }
+                disabled={
+                  saving ||
+                  numberingBusy ||
+                  numberingSwitch !== null ||
+                  !communityLayoutOffered
+                }
+              >
+                <SelectTrigger
+                  id={`${idPrefix}-library-numbering`}
+                  className="ml-auto h-9 w-[70%]"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="OFFICIAL">
+                    {communityLayoutOffered
+                      ? t("settings.libraryNumberingOfficial")
+                      : t("settings.libraryNumberingSameAsOfficial")}
+                  </SelectItem>
+                  {communityLayoutOffered ? (
+                    <SelectItem value="COMMUNITY">
+                      {t("settings.libraryNumberingCommunity")}
+                    </SelectItem>
+                  ) : null}
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+          )}
+
+          {numberingSwitch ? (
+            <tr className="border-b border-border/70 last:border-b-0">
+              <td colSpan={3} className="px-4 py-3 sm:px-5">
+                <p className="text-sm font-medium">
+                  {t("settings.libraryNumberingSwitchTitle")}
+                </p>
+                <MediaRenamePlanPanel
+                  plan={numberingSwitch.plan}
+                  applying={numberingBusy}
+                  applyDisabled={numberingBusy}
+                  onApply={() => void handleApplyNumberingSwitch()}
+                  onCancel={() => setNumberingSwitch(null)}
+                  applyButtonId={`${idPrefix}-library-numbering-switch-apply`}
+                />
+              </td>
+            </tr>
+          ) : null}
 
           {title.facet === "ANIME" ? (
             <>

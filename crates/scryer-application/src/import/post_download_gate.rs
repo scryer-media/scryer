@@ -3983,6 +3983,7 @@ mod tests {
             image_url: None,
             monitored: true,
             created_at: chrono::Utc::now(),
+            layout: None,
         }
     }
 

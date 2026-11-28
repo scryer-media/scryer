@@ -272,7 +272,7 @@ pub use ports::{
     DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
     DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
     DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, EpisodeImageUrlUpdate,
-    EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
+    EpisodeLayoutWrite, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
     LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
     LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
     MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
@@ -514,7 +514,8 @@ pub use integration::workflow::{
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
-    LibraryRenamer, NullLibraryRenamer, RenameApplyItemResult, RenameApplyResult,
+    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
+    RENAME_COLLISION_WITH_OTHER_EPISODE, RenameApplyItemResult, RenameApplyResult,
     RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy, RenamePlan,
     RenamePlanItem, RenamePlanTitleFolder, RenameWriteAction, build_rename_plan_fingerprint,
     render_rename_template, sanitize_filesystem_component,

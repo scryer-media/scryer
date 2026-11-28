@@ -1931,6 +1931,7 @@ fn build_episode_with_details(
     absolute_number: Option<&str>,
 ) -> Episode {
     Episode {
+        layout: None,
         id: id.to_string(),
         title_id: title_id.to_string(),
         collection_id: Some(collection_id.to_string()),

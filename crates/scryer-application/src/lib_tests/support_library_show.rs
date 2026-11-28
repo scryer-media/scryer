@@ -340,6 +340,11 @@ pub(super) struct MockShowRepo {
     pub(super) title_episode_external_id_reads: std::sync::atomic::AtomicUsize,
     pub(super) absolute_scale_reads: std::sync::atomic::AtomicUsize,
     pub(super) anime_bridge_reads: std::sync::atomic::AtomicUsize,
+    /// Frozen library layout seasons, by (title id, numbering).
+    pub(super) layout_assignments:
+        Mutex<HashMap<(String, String), Vec<scryer_domain::LayoutSeasonAssignment>>>,
+    /// How many library layout writes reached the store.
+    pub(super) layout_writes: std::sync::atomic::AtomicUsize,
 }
 
 #[async_trait]
@@ -777,6 +782,86 @@ impl ShowRepository for MockShowRepo {
         for episode in episodes.iter_mut() {
             if episode.title_id == title_id {
                 episode.collection_id = None;
+            }
+        }
+        Ok(())
+    }
+
+    async fn list_layout_season_assignments(
+        &self,
+        title_id: &str,
+        numbering: &str,
+    ) -> AppResult<Vec<scryer_domain::LayoutSeasonAssignment>> {
+        Ok(self
+            .layout_assignments
+            .lock()
+            .await
+            .get(&(title_id.to_string(), numbering.to_string()))
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    async fn apply_episode_layouts(
+        &self,
+        title_id: &str,
+        numbering: &str,
+        rekeyed: &[scryer_domain::LayoutSeasonRekey],
+        new_assignments: &[scryer_domain::LayoutSeasonAssignment],
+        layouts: &[crate::EpisodeLayoutWrite],
+    ) -> AppResult<()> {
+        if rekeyed.is_empty() && new_assignments.is_empty() && layouts.is_empty() {
+            return Ok(());
+        }
+        self.layout_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut lost = HashSet::new();
+        {
+            let mut assignments = self.layout_assignments.lock().await;
+            let frozen = assignments
+                .entry((title_id.to_string(), numbering.to_string()))
+                .or_default();
+            for rekey in rekeyed {
+                if let Some(row) = frozen
+                    .iter_mut()
+                    .find(|row| row.entry_key == rekey.previous_entry_key)
+                {
+                    *row = rekey.assignment.clone();
+                }
+            }
+            for assignment in new_assignments {
+                // Like the stores' unique keys: one row per entry and one
+                // entry per season number.
+                if frozen.iter().any(|existing| {
+                    existing.entry_key == assignment.entry_key
+                        && existing.season_number == assignment.season_number
+                }) {
+                    continue;
+                }
+                if frozen.iter().any(|existing| {
+                    existing.entry_key == assignment.entry_key
+                        || existing.season_number == assignment.season_number
+                }) {
+                    lost.insert(assignment.entry_key.clone());
+                } else {
+                    frozen.push(assignment.clone());
+                }
+            }
+        }
+        let mut episodes = self.episodes.lock().await;
+        for write in layouts {
+            if let Some(episode) = episodes
+                .iter_mut()
+                .find(|episode| episode.title_id == title_id && episode.id == write.episode_id)
+            {
+                episode.layout = if write
+                    .entry_key
+                    .as_ref()
+                    .is_some_and(|key| lost.contains(key))
+                {
+                    None
+                } else {
+                    write.layout.clone()
+                };
             }
         }
         Ok(())
