@@ -616,6 +616,13 @@ impl BlocklistRepository for TestLibraryStateStore {
         self.blocklist.list_for_title(title_id, limit).await
     }
 
+    async fn bad_file_paths(
+        &self,
+        entry_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, String>> {
+        self.blocklist.bad_file_paths(entry_ids).await
+    }
+
     async fn list_matching_for_title(
         &self,
         title_id: &str,

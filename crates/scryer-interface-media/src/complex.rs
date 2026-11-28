@@ -1836,6 +1836,57 @@ impl TitleMediaFilePayload {
 }
 
 #[ComplexObject]
+impl MediaIssuePayload {
+    /// Title of the reported file, or null when it is no longer available to the caller.
+    async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
+        let app = app_from_ctx(ctx)?;
+        if let Some(loaders) = loaders_from_ctx(ctx) {
+            let title = loaders.title.load_one(self.title_id.to_string()).await?;
+            return Ok(title.map(|title| from_title(&app, title)));
+        }
+        Box::pin(async move {
+            let actor = actor_from_ctx(ctx)?;
+            let title = app
+                .get_title(&actor, self.title_id.as_ref())
+                .await
+                .map_err(to_gql_error)?
+                .map(|title| from_title(&app, title));
+            Ok(title)
+        })
+        .await
+    }
+
+    /// Episodes of the reported file, in report order; an episode that is
+    /// gone or not visible to the caller is left out.
+    async fn affected_episodes(&self, ctx: &Context<'_>) -> GqlResult<Vec<EpisodePayload>> {
+        if self.affected_episode_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let app = app_from_ctx(ctx)?;
+        let ids: Vec<String> = self
+            .affected_episode_ids
+            .iter()
+            .map(|id| id.to_string())
+            .collect();
+        let mut episodes = match loaders_from_ctx(ctx) {
+            Some(loaders) => loaders.episode.load_many(ids.iter().cloned()).await?,
+            None => app
+                .get_episodes_by_ids(&actor_from_ctx(ctx)?, &ids)
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .map(|episode| (episode.id.clone(), episode))
+                .collect(),
+        };
+        Ok(ids
+            .iter()
+            .filter_map(|id| episodes.remove(id))
+            .map(|episode| from_episode(&app, episode))
+            .collect())
+    }
+}
+
+#[ComplexObject]
 impl WantedItemPayload {
     /// Title targeted by this wanted scope, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {

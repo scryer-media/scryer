@@ -1,3 +1,4 @@
+import type { HistoryEpisodeDisplay } from "../utils/history-episodes.ts";
 import type { DeletePreview } from "./delete-preview.ts";
 
 export type MediaIssueRemediation = "MARK_BAD" | "RECYCLE_AND_SEARCH";
@@ -30,9 +31,10 @@ export type MediaIssueExecutionStatus =
 
 export type MediaIssue = {
   id: string;
-  titleId: string;
-  mediaFileId: string;
-  affectedEpisodeIds: string[];
+  title: { name: string } | null;
+  /** The reported file's name without its folder. */
+  fileName: string | null;
+  affectedEpisodes: HistoryEpisodeDisplay[];
   reasonCode: string;
   remediation: MediaIssueRemediation;
   authorizedRemediation: MediaIssueRemediation | null;

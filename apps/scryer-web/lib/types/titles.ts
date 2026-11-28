@@ -199,6 +199,8 @@ export type TitleReleaseBlocklistEntry = {
   markedBadFile: boolean;
   /** The marked file's size in bytes, for a bad-file entry. */
   contentSizeBytes: number | null;
+  /** The marked file's name, for a bad-file entry whose report is kept. */
+  fileName: string | null;
 };
 
 export type MovieAvailabilityRecord = {

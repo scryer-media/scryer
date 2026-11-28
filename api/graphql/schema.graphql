@@ -18393,7 +18393,7 @@ enum MediaIssueExecutionStatusValue {
 }
 
 """
-A bad-media report and its review/execution state. Filesystem paths are not exposed.
+A bad-media report and its review/execution state. The reported file is named without its folder.
 """
 type MediaIssuePayload {
 	"""
@@ -18412,6 +18412,11 @@ type MediaIssuePayload {
 	ID of the reported file as recorded at submission.
 	"""
 	mediaFileId: ID!
+	"""
+	Name of the reported file as recorded at submission, without its
+	folder. Null in the answer to a submission.
+	"""
+	fileName: String
 	"""
 	ID of the user who submitted the report.
 	"""
@@ -18477,6 +18482,15 @@ type MediaIssuePayload {
 	When the report was last updated, in UTC.
 	"""
 	updatedAt: DateTime!
+	"""
+	Title of the reported file, or null when it is no longer available to the caller.
+	"""
+	title: TitlePayload
+	"""
+	Episodes of the reported file, in report order; an episode that is
+	gone or not visible to the caller is left out.
+	"""
+	affectedEpisodes: [EpisodePayload!]!
 }
 
 """
@@ -22484,7 +22498,7 @@ type MutationRoot {
 	): MediaIssuePayload!
 	"""
 	Explicitly confirm recycle-and-search for a pending media issue through
-	the existing preview/fingerprint/typed-confirmation deletion job.
+	the existing preview and fingerprint deletion job.
 	"""
 	approveMediaIssueRecycleSearch(
 		"""
@@ -22495,10 +22509,6 @@ type MutationRoot {
 		Preview fingerprint from the deletion preview.
 		"""
 		previewFingerprint: String!,
-		"""
-		Typed confirmation required by the preview.
-		"""
-		typedConfirmation: String,
 		"""
 		Recycle both names of a reported file hard-linked to its download copy. Required when the preview's `hardLinkReason` is set, and refused otherwise.
 		"""
@@ -35934,6 +35944,11 @@ type TitleReleaseBlocklistEntryPayload {
 	The marked file's size in bytes, for a bad-file entry.
 	"""
 	contentSizeBytes: Long
+	"""
+	The marked file's name without its folder, for a bad-file entry whose
+	report is still kept.
+	"""
+	fileName: String
 }
 
 """

@@ -166,6 +166,34 @@ pub(super) async fn marked_bad_file_ids(
     Ok(marked)
 }
 
+/// The reported file's stored path for each bad-file entry that still has a
+/// report. Reads through the partial index on `media_issues.blocklist_id`.
+pub(super) async fn bad_file_paths(
+    datastore: &StoreDatastore,
+    entry_ids: &[String],
+) -> AppResult<HashMap<String, String>> {
+    let mut paths = HashMap::new();
+    if entry_ids.is_empty() {
+        return Ok(paths);
+    }
+    let exec = datastore.read_exec();
+    let (entry_ids, per_statement) =
+        id_list_statements(entry_ids, 1, 0, max_binds(&exec), ID_CHUNK);
+    for chunk in entry_ids.chunks(per_statement) {
+        let sql = format!(
+            "SELECT blocklist_id, file_path_snapshot FROM media_issues
+              WHERE blocklist_id IN ({}) AND blocklist_id IS NOT NULL
+              ORDER BY created_at, id",
+            placeholders(chunk.len())
+        );
+        let args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+        for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
+            paths.insert(row.text("blocklist_id")?, row.text("file_path_snapshot")?);
+        }
+    }
+    Ok(paths)
+}
+
 fn identity_args(title_id: &str, identity: &BlocklistContentIdentity) -> Vec<SqlArg> {
     vec![
         SqlArg::Text(title_id.to_string()),

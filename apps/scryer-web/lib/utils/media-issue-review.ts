@@ -1,11 +1,6 @@
 import type { DeletePreview } from "../types/delete-preview.ts";
-import type {
-  MediaIssue,
-  MediaIssueReason,
-} from "../types/media-issues.ts";
+import type { MediaIssue, MediaIssueReason } from "../types/media-issues.ts";
 
-// The ordinary delete preview only asks for typed confirmation above its size
-// threshold. Recycle approvals always require the operator to type it.
 /** The preview's reason when the reported file's only other name is its
  * download copy: the confirm then recycles both names, or is cancelled. */
 export const MEDIA_ISSUE_HARD_LINKED_COPY_REASON =
@@ -36,7 +31,6 @@ export function mediaIssueRecycleOffered(issue: RecycleEligibility): boolean {
 export function mediaIssueRecycleApprovalVariables(
   issue: Pick<MediaIssue, "id"> & RecycleEligibility,
   preview: Pick<DeletePreview, "fingerprint" | "mediaCount"> | null,
-  typedConfirmation: string,
   canRecycle: boolean,
   hardLinkReason: string | null = null,
 ) {
@@ -51,15 +45,13 @@ export function mediaIssueRecycleApprovalVariables(
     // A reason this client does not know is never confirmed.
     (hardLinkReason !== null && !linkedPair) ||
     (linkedPair && preview.mediaCount !== 2) ||
-    !preview.fingerprint.trim() ||
-    typedConfirmation.trim() !== "DELETE"
+    !preview.fingerprint.trim()
   ) {
     return null;
   }
   return {
     issueId: issue.id,
     previewFingerprint: preview.fingerprint,
-    typedConfirmation: typedConfirmation.trim(),
     ...(linkedPair ? { recycleBothNames: true } : {}),
   };
 }

@@ -25,7 +25,6 @@ import {
   mediaIssueRecyclePreviewQuery,
   mediaIssueRecycleSettingsQuery,
   mediaIssuesQuery,
-  mediaIssueTitleQuery,
 } from "@/lib/graphql/queries";
 import {
   graphQlErrorExtension,
@@ -41,6 +40,7 @@ import type {
 } from "@/lib/types/media-issues";
 import type { LibraryRecord } from "@/lib/types/titles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
+import { formatHistoryEpisodeLabel } from "@/lib/utils/history-episodes";
 import { deleteErrorMessage } from "@/lib/utils/delete-error-message";
 import {
   MEDIA_ISSUE_HARD_LINKED_COPY_REASON,
@@ -84,6 +84,27 @@ const remediationKeys = {
 } as const satisfies Record<MediaIssueRemediation, string>;
 
 type ReviewAction = "approve" | "recycle" | "reject";
+
+const confirmationKeys = {
+  recycle: {
+    title: "mediaIssue.recycleTitle",
+    hint: "mediaIssue.recycleHint",
+    confirm: "mediaIssue.recycleAndSearch",
+  },
+  approve: {
+    title: "mediaIssue.markBadTitle",
+    hint: "mediaIssue.markBadHint",
+    confirm: "mediaFile.markBad",
+  },
+  reject: {
+    title: "mediaIssue.rejectTitle",
+    hint: "mediaIssue.rejectHint",
+    confirm: "mediaIssue.reject",
+  },
+} as const satisfies Record<
+  ReviewAction,
+  { title: string; hint: string; confirm: string }
+>;
 
 export function MediaIssueReview({
   libraries,
@@ -138,7 +159,6 @@ export function MediaIssueReview({
 
 function LibraryIssueReview({ libraryId }: { libraryId: string }) {
   const t = useTranslate();
-  const dateFormat = useUiDateTimeFormat();
   const [pendingOnly, setPendingOnly] = useState(true);
   const [page, setPage] = useState(0);
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
@@ -162,228 +182,186 @@ function LibraryIssueReview({ libraryId }: { libraryId: string }) {
 
   return (
     <div className="space-y-3">
-      <p className="max-w-lg text-sm text-muted-foreground">
-        {t("mediaIssue.unmarkHint")}
-      </p>
       <>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              className={selectClass}
-              aria-label={t("mediaIssue.reviewStatus")}
-              value={pendingOnly ? "pending" : "all"}
-              onChange={(event) => {
-                setPendingOnly(event.target.value === "pending");
-                setPage(0);
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            className={selectClass}
+            aria-label={t("mediaIssue.reviewStatus")}
+            value={pendingOnly ? "pending" : "all"}
+            onChange={(event) => {
+              setPendingOnly(event.target.value === "pending");
+              setPage(0);
+              setSelectedReportId(null);
+            }}
+          >
+            <option value="pending">{t("mediaIssue.pending")}</option>
+            <option value="all">{t("mediaIssue.allReports")}</option>
+          </select>
+          <RefreshButton busy={fetching} onClick={reload} />
+        </div>
+        {error ? (
+          <ReviewError
+            message={userFacingGraphQlErrorMessage(
+              error,
+              t("mediaIssue.reportsFailed"),
+              t,
+            )}
+          />
+        ) : null}
+        {fetching && issues.length === 0 ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("label.loading")}
+          </p>
+        ) : !error && issues.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t(pendingOnly ? "mediaIssue.noPending" : "mediaIssue.noReports")}
+          </p>
+        ) : null}
+        <ul className="divide-y divide-border rounded-md border border-border empty:hidden">
+          {issues.map((issue) => (
+            <IssueRow
+              key={issue.id}
+              issue={issue}
+              expanded={selectedReportId === issue.id}
+              onToggle={() =>
+                setSelectedReportId((current) =>
+                  current === issue.id ? null : issue.id,
+                )
+              }
+              onReviewed={() => {
+                if (pendingOnly && issues.length === 1 && page > 0) {
+                  setPage(page - 1);
+                } else {
+                  reload();
+                }
+              }}
+              onFailed={reload}
+            />
+          ))}
+        </ul>
+        {page > 0 || (data?.mediaIssues?.length ?? 0) > PAGE_SIZE ? (
+          <div className="flex justify-between gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={fetching || page === 0}
+              onClick={() => {
                 setSelectedReportId(null);
+                setPage(page - 1);
               }}
             >
-              <option value="pending">{t("mediaIssue.pending")}</option>
-              <option value="all">{t("mediaIssue.allReports")}</option>
-            </select>
-            <RefreshButton busy={fetching} onClick={reload} />
+              {t("mediaIssue.previousPage")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={
+                fetching || (data?.mediaIssues?.length ?? 0) <= PAGE_SIZE
+              }
+              onClick={() => {
+                setSelectedReportId(null);
+                setPage(page + 1);
+              }}
+            >
+              {t("mediaIssue.nextPage")}
+            </Button>
           </div>
-          {error ? (
-            <ReviewError
-              message={userFacingGraphQlErrorMessage(
-                error,
-                t("mediaIssue.reportsFailed"),
-                t,
-              )}
-            />
-          ) : null}
-          {fetching && issues.length === 0 ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("label.loading")}
-            </p>
-          ) : !error && issues.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t(pendingOnly ? "mediaIssue.noPending" : "mediaIssue.noReports")}
-            </p>
-          ) : null}
-          <ul className="divide-y divide-border rounded-md border border-border empty:hidden">
-            {issues.map((issue) => (
-              <li key={issue.id} className="p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold">
-                      {t(mediaIssueReasonKey(issue.reasonCode))}
-                      {" · "}
-                      {t(remediationKeys[issue.remediation])}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatUiDateTime(issue.createdAt, dateFormat)}
-                      {" · "}
-                      {t(reviewStatusKeys[issue.status])}
-                      {" · "}
-                      {t(executionKeys[issue.executionStatus])}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-expanded={selectedReportId === issue.id}
-                    onClick={() =>
-                      setSelectedReportId((current) =>
-                        current === issue.id ? null : issue.id,
-                      )
-                    }
-                  >
-                    {t(
-                      selectedReportId === issue.id
-                        ? "mediaIssue.hideReport"
-                        : "mediaIssue.viewReport",
-                    )}
-                  </Button>
-                </div>
-                {selectedReportId === issue.id ? (
-                  <ReportDetails
-                    issue={issue}
-                    onReviewed={() => {
-                      if (pendingOnly && issues.length === 1 && page > 0) {
-                        setPage(page - 1);
-                      } else {
-                        reload();
-                      }
-                    }}
-                    onFailed={reload}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {page > 0 || (data?.mediaIssues?.length ?? 0) > PAGE_SIZE ? (
-            <div className="flex justify-between gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={fetching || page === 0}
-                onClick={() => {
-                  setSelectedReportId(null);
-                  setPage(page - 1);
-                }}
-              >
-                {t("mediaIssue.previousPage")}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={
-                  fetching || (data?.mediaIssues?.length ?? 0) <= PAGE_SIZE
-                }
-                onClick={() => {
-                  setSelectedReportId(null);
-                  setPage(page + 1);
-                }}
-              >
-                {t("mediaIssue.nextPage")}
-              </Button>
-            </div>
-          ) : null}
+        ) : null}
       </>
     </div>
   );
 }
 
-function ReportDetails({
+/** A report with its actions: the file it names, then recycle, reject or read it. */
+function IssueRow({
   issue,
+  expanded,
+  onToggle,
   onReviewed,
   onFailed,
 }: {
   issue: MediaIssue;
+  expanded: boolean;
+  onToggle: () => void;
   onReviewed: () => void;
   onFailed: () => void;
 }) {
   const t = useTranslate();
+  const dateFormat = useUiDateTimeFormat();
   const [action, setAction] = useState<ReviewAction | null>(null);
-  const executionErrorKey = mediaIssueRefusalKey(issue.executionErrorCode);
   const pending = issue.status === "PENDING";
   // A report a rule marked bad, or one whose recycle failed, is approved
   // and can still be recycled.
   const recycleOffered = mediaIssueRecycleOffered(issue);
-  const [{ data }] = useQuery<{ title: { name: string } | null }>({
-    query: mediaIssueTitleQuery,
-    variables: { titleId: issue.titleId },
-  });
 
   return (
-    <div className="mt-3 space-y-3 border-l-2 border-[var(--scry-baccent)] pl-3">
-      <div className="space-y-1">
-        <p className="break-words text-sm font-semibold">
-          {data?.title?.name ?? t("mediaIssue.titleId", { id: issue.titleId })}
-        </p>
-        <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
-          <dt className="text-muted-foreground">{t("mediaIssue.file")}</dt>
-          <dd className="break-all font-mono">{issue.mediaFileId}</dd>
-          <dt className="text-muted-foreground">{t("mediaIssue.episodes")}</dt>
-          <dd>
-            {issue.affectedEpisodeIds.length > 0 ? (
-              <ul className="flex flex-wrap gap-1">
-                {issue.affectedEpisodeIds.map((id) => (
-                  <li
-                    key={id}
-                    className="break-all rounded bg-muted px-1.5 py-0.5 font-mono"
-                  >
-                    {id}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              t("mediaIssue.noEpisodeAssociations")
-            )}
-          </dd>
-          {issue.authorizedRemediation ? (
-            <>
-              <dt className="text-muted-foreground">
-                {t("mediaIssue.approvedAction")}
-              </dt>
-              <dd>{t(remediationKeys[issue.authorizedRemediation])}</dd>
-            </>
-          ) : null}
-          {issue.executionErrorCode ? (
-            <>
-              <dt className="text-muted-foreground">
-                {t("mediaIssue.executionError")}
-              </dt>
-              <dd className="break-all font-mono text-destructive">
-                {executionErrorKey
-                  ? t(executionErrorKey)
-                  : issue.executionErrorCode}
-              </dd>
-            </>
-          ) : null}
-        </dl>
-      </div>
-      {issue.details ? (
-        <p className="whitespace-pre-wrap break-words rounded bg-muted/60 p-2 text-sm">
-          {issue.details}
-        </p>
-      ) : null}
-      {pending || recycleOffered ? (
+    <li className="p-3" data-ui="media-issue-row">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-72 space-y-1">
+          <p className="break-words text-sm font-semibold">
+            {issue.fileName ?? issue.title?.name ?? t("label.unknown")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {issue.title?.name ? `${issue.title.name} · ` : null}
+            {t(mediaIssueReasonKey(issue.reasonCode))}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {formatUiDateTime(issue.createdAt, dateFormat)}
+            {" · "}
+            {t(reviewStatusKeys[issue.status])}
+            {issue.executionStatus === "NONE"
+              ? null
+              : ` · ${t(executionKeys[issue.executionStatus])}`}
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
-          {pending ? (
-            <Button size="sm" onClick={() => setAction("approve")}>
-              {t("mediaIssue.approveMarkOnly")}
-            </Button>
-          ) : null}
           {recycleOffered ? (
             <Button
               size="sm"
-              variant="outline"
+              data-ui="media-issue-recycle"
               onClick={() => setAction("recycle")}
             >
-              {t("mediaIssue.reviewRecycle")}
+              {t("mediaIssue.recycle")}
+            </Button>
+          ) : pending ? (
+            <Button
+              size="sm"
+              data-ui="media-issue-mark-bad"
+              onClick={() => setAction("approve")}
+            >
+              {t("mediaFile.markBad")}
             </Button>
           ) : null}
           {pending ? (
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
+              data-ui="media-issue-reject"
               onClick={() => setAction("reject")}
             >
               {t("mediaIssue.reject")}
             </Button>
           ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            data-ui="media-issue-view-report"
+            aria-expanded={expanded}
+            onClick={onToggle}
+          >
+            {t(expanded ? "mediaIssue.hideReport" : "mediaIssue.viewReport")}
+          </Button>
         </div>
+      </div>
+      {expanded ? (
+        <ReportDetails
+          issue={issue}
+          // The row offers the requested recycle; marking the file bad
+          // instead and keeping it is the less common choice.
+          onMarkBad={
+            pending && recycleOffered ? () => setAction("approve") : undefined
+          }
+        />
       ) : null}
       {action ? (
         <ReviewConfirmation
@@ -394,6 +372,74 @@ function ReportDetails({
           onReviewed={onReviewed}
           onFailed={onFailed}
         />
+      ) : null}
+    </li>
+  );
+}
+
+function ReportDetails({
+  issue,
+  onMarkBad,
+}: {
+  issue: MediaIssue;
+  onMarkBad?: () => void;
+}) {
+  const t = useTranslate();
+  const executionErrorKey = mediaIssueRefusalKey(issue.executionErrorCode);
+
+  return (
+    <div className="mt-3 space-y-3 border-l-2 border-[var(--scry-baccent)] pl-3">
+      <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
+        {issue.affectedEpisodes.length > 0 ? (
+          <>
+            <dt className="text-muted-foreground">
+              {t("mediaIssue.episodes")}
+            </dt>
+            <dd>
+              <ul>
+                {issue.affectedEpisodes.map((episode) => (
+                  <li key={episode.id} className="break-words">
+                    {formatHistoryEpisodeLabel(episode, episode.id, t)}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        ) : null}
+        <dt className="text-muted-foreground">
+          {t("mediaIssue.requestedAction")}
+        </dt>
+        <dd>{t(remediationKeys[issue.remediation])}</dd>
+        {issue.authorizedRemediation ? (
+          <>
+            <dt className="text-muted-foreground">
+              {t("mediaIssue.approvedAction")}
+            </dt>
+            <dd>{t(remediationKeys[issue.authorizedRemediation])}</dd>
+          </>
+        ) : null}
+        {issue.executionErrorCode ? (
+          <>
+            <dt className="text-muted-foreground">
+              {t("mediaIssue.executionError")}
+            </dt>
+            <dd className="break-all text-destructive">
+              {executionErrorKey
+                ? t(executionErrorKey)
+                : issue.executionErrorCode}
+            </dd>
+          </>
+        ) : null}
+      </dl>
+      {issue.details ? (
+        <p className="whitespace-pre-wrap break-words rounded bg-muted/60 p-2 text-sm">
+          {issue.details}
+        </p>
+      ) : null}
+      {onMarkBad ? (
+        <Button size="sm" variant="outline" onClick={onMarkBad}>
+          {t("mediaIssue.markBadKeepFile")}
+        </Button>
       ) : null}
     </div>
   );
@@ -415,7 +461,6 @@ function ReviewConfirmation({
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
-  const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const recycle = action === "recycle";
@@ -451,17 +496,10 @@ function ReviewConfirmation({
   const recycleVariables = mediaIssueRecycleApprovalVariables(
     issue,
     loading || error ? null : preview,
-    typed,
     canRecycle,
     hardLinkReason,
   );
-  const title = t(
-    action === "recycle"
-      ? "mediaIssue.approveRecycle"
-      : action === "approve"
-        ? "mediaIssue.approveMarkOnly"
-        : "mediaIssue.reject",
-  );
+  const { title, hint, confirm: confirmLabel } = confirmationKeys[action];
 
   async function confirm() {
     if (busy || !actionOpen || (recycle && !recycleVariables)) {
@@ -500,7 +538,6 @@ function ReviewConfirmation({
           ? t(key)
           : deleteErrorMessage(mutationError, t, t("status.apiError")),
       );
-      setTyped("");
     } finally {
       setBusy(false);
     }
@@ -509,21 +546,16 @@ function ReviewConfirmation({
   return (
     <ConfirmDialog
       open
-      title={title}
-      description={t(
-        action === "recycle"
-          ? "mediaIssue.approveRecycleHint"
-          : action === "approve"
-            ? "mediaIssue.approveMarkOnlyHint"
-            : "mediaIssue.rejectHint",
-      )}
+      title={t(title)}
+      description={t(hint)}
       cancelLabel={t("label.cancel")}
-      confirmLabel={linkedPair ? t("mediaIssue.recycleBothNames") : title}
+      confirmLabel={t(
+        linkedPair ? "mediaIssue.recycleBothNames" : confirmLabel,
+      )}
       confirmButtonVariant={action === "approve" ? "default" : "destructive"}
       isBusy={busy}
       confirmDisabled={
-        !actionOpen ||
-        (recycle && (!recycleVariables || failure !== null))
+        !actionOpen || (recycle && (!recycleVariables || failure !== null))
       }
       onConfirm={confirm}
       onCancel={() => {
@@ -534,6 +566,9 @@ function ReviewConfirmation({
       }}
     >
       <div className="space-y-3">
+        {issue.fileName && !recycle ? (
+          <p className="break-words text-sm font-medium">{issue.fileName}</p>
+        ) : null}
         {recycle && settingsLoading ? (
           <p role="status" className="text-sm text-muted-foreground">
             {t("label.loading")}
@@ -559,16 +594,6 @@ function ReviewConfirmation({
                 {t("mediaIssue.hardLinkedPair")}
               </p>
             ) : null}
-            {preview && !loading && !error ? (
-              <dl className="rounded-md border border-border bg-muted/50 p-3">
-                <dt className="text-xs text-muted-foreground">
-                  {t("mediaIssue.previewFingerprint")}
-                </dt>
-                <dd className="break-all font-mono text-xs">
-                  {preview.fingerprint}
-                </dd>
-              </dl>
-            ) : null}
             {preview &&
             !loading &&
             !error &&
@@ -576,19 +601,11 @@ function ReviewConfirmation({
               <ReviewError message={t("mediaIssue.unexpectedPreviewScope")} />
             ) : null}
             <DeletePreviewSummary
-              preview={
-                preview
-                  ? {
-                      ...preview,
-                      requiresTypedConfirmation: true,
-                      typedConfirmationPrompt: t("mediaIssue.typeConfirmation"),
-                    }
-                  : null
-              }
+              preview={preview}
               loading={loading || (!preview && !error)}
               error={error}
-              typedConfirmation={typed}
-              onTypedConfirmationChange={setTyped}
+              typedConfirmation=""
+              onTypedConfirmationChange={() => {}}
             />
           </>
         ) : null}

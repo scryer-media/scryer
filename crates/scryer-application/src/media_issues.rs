@@ -963,10 +963,10 @@ impl AppUseCase {
                 image_count: 0,
                 other_count: 0,
                 directory_count: 0,
-                requires_typed_confirmation: true,
-                typed_confirmation_prompt: Some(
-                    "Type DELETE to confirm recycling this file.".to_string(),
-                ),
+                // One reported file never needs a typed confirmation; that is
+                // for deletes of many files.
+                requires_typed_confirmation: false,
+                typed_confirmation_prompt: None,
                 target_label: preview.target_label,
                 sample_paths,
                 // A film file shared with a paired title has a second name
@@ -1094,7 +1094,6 @@ impl AppUseCase {
         actor: &User,
         issue_id: &str,
         preview_fingerprint: &str,
-        typed_confirmation: Option<&str>,
         recycle_both_names: bool,
     ) -> AppResult<MediaIssue> {
         let issue = self.load_media_issue(issue_id).await?;
@@ -1110,7 +1109,6 @@ impl AppUseCase {
         if !retry && !upgrade && issue.status != MediaIssueStatus::Pending {
             return Ok(issue);
         }
-        Self::require_media_issue_recycle_confirmation(typed_confirmation)?;
         require_linked_copy_choice(
             split_media_issue_recycle_fingerprint(preview_fingerprint).1,
             recycle_both_names,
@@ -1151,7 +1149,7 @@ impl AppUseCase {
             self.validate_delete_media_file(
                 &issue.media_file_id,
                 split_media_issue_recycle_fingerprint(preview_fingerprint).0,
-                typed_confirmation,
+                None,
             )
             .await?;
         }
@@ -1194,7 +1192,7 @@ impl AppUseCase {
         }
         let confirmation = crate::DeleteExecutionConfirmation {
             preview_fingerprint: preview_fingerprint.to_string(),
-            typed_confirmation: typed_confirmation.map(str::to_string),
+            typed_confirmation: None,
         };
         self.start_media_issue_recycle_job(actor, &issue, confirmation)
             .await?;
@@ -1265,9 +1263,7 @@ impl AppUseCase {
             };
             let confirmation = crate::DeleteExecutionConfirmation {
                 preview_fingerprint: intent.preview_fingerprint,
-                typed_confirmation: Some(
-                    crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE.to_owned(),
-                ),
+                typed_confirmation: None,
             };
             self.start_media_issue_recycle_job(&actor, &issue, confirmation)
                 .await?;
@@ -1344,7 +1340,6 @@ impl AppUseCase {
             return Err(unavailable());
         }
         let confirmation = confirmation.ok_or_else(unavailable)?;
-        Self::require_media_issue_recycle_confirmation(confirmation.typed_confirmation.as_deref())?;
         let actor = self
             .services
             .identity
@@ -1445,18 +1440,6 @@ impl AppUseCase {
             .blocklist_repo
             .set_media_issue_execution_status(issue_id, outcome, None)
             .await?;
-        Ok(())
-    }
-
-    fn require_media_issue_recycle_confirmation(typed: Option<&str>) -> AppResult<()> {
-        if typed.map(str::trim)
-            != Some(crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE)
-        {
-            return Err(AppError::validation_refused(
-                crate::delete_refusal::TYPED_CONFIRMATION_REQUIRED,
-                "type DELETE to confirm recycling the reviewed media file",
-            ));
-        }
         Ok(())
     }
 

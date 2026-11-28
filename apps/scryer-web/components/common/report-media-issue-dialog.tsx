@@ -32,7 +32,7 @@ export function ReportMediaIssueDialog({
   const setGlobalStatus = useGlobalStatus();
   const choiceId = useId();
   const [remediation, setRemediation] =
-    useState<MediaIssueRemediation>("MARK_BAD");
+    useState<MediaIssueRemediation>("RECYCLE_AND_SEARCH");
   const [reason, setReason] = useState<MediaIssueReason>("corrupted");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
@@ -119,14 +119,14 @@ export function ReportMediaIssueDialog({
           {(
             [
               [
-                "MARK_BAD",
-                "mediaFile.markBadOnly",
-                "mediaFile.markBadOnlyHint",
-              ],
-              [
                 "RECYCLE_AND_SEARCH",
                 "mediaFile.markBadRecycleSearch",
                 "mediaFile.markBadRecycleSearchHint",
+              ],
+              [
+                "MARK_BAD",
+                "mediaFile.markBadOnly",
+                "mediaFile.markBadOnlyHint",
               ],
             ] as const
           ).map(([value, label, hint]) => (

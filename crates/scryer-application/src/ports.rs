@@ -11845,6 +11845,15 @@ pub trait BlocklistRepository: Send + Sync {
         Ok(std::collections::HashSet::new())
     }
 
+    /// The stored path of the reported file behind each of these bad-file
+    /// entries, where a report is still kept.
+    async fn bad_file_paths(
+        &self,
+        _entry_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, String>> {
+        Ok(std::collections::HashMap::new())
+    }
+
     /// Delete one entry, clear the bad-file stamp from the files it marked
     /// and name the reports it confirmed, in one transaction.
     async fn remove_and_unmark(&self, _id: &str) -> AppResult<Vec<crate::UnmarkedMediaIssue>> {

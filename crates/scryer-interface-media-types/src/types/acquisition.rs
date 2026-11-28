@@ -23,6 +23,9 @@ pub struct TitleReleaseBlocklistEntryPayload {
     pub marked_bad_file: bool,
     /// The marked file's size in bytes, for a bad-file entry.
     pub content_size_bytes: Option<Long>,
+    /// The marked file's name without its folder, for a bad-file entry whose
+    /// report is still kept.
+    pub file_name: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]

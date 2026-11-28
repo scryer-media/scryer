@@ -3772,6 +3772,13 @@ impl BlocklistRepository for BlocklistStore {
         super::bad_file_store::marked_bad_file_ids(&self.datastore, file_ids).await
     }
 
+    async fn bad_file_paths(
+        &self,
+        entry_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, String>> {
+        super::bad_file_store::bad_file_paths(&self.datastore, entry_ids).await
+    }
+
     async fn find_content_block(
         &self,
         title_id: &str,

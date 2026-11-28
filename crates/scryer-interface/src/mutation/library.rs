@@ -926,20 +926,20 @@ impl LibraryMutations {
             )
             .await
             .map_err(to_gql_error)?;
-        crate::types::MediaIssuePayload::from_domain(issue)
+        // A reporter need not be allowed to see file names.
+        let mut payload = crate::types::MediaIssuePayload::from_domain(issue)?;
+        payload.file_name = None;
+        Ok(payload)
     }
 
     /// Explicitly confirm recycle-and-search for a pending media issue through
-    /// the existing preview/fingerprint/typed-confirmation deletion job.
+    /// the existing preview and fingerprint deletion job.
     async fn approve_media_issue_recycle_search(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "Pending media-issue identity.")] issue_id: ID,
         #[graphql(desc = "Preview fingerprint from the deletion preview.")]
         preview_fingerprint: String,
-        #[graphql(desc = "Typed confirmation required by the preview.")] typed_confirmation: Option<
-            String,
-        >,
         #[graphql(
             desc = "Recycle both names of a reported file hard-linked to its download copy. Required when the preview's `hardLinkReason` is set, and refused otherwise."
         )]
@@ -952,7 +952,6 @@ impl LibraryMutations {
                 &actor,
                 issue_id.as_ref(),
                 &preview_fingerprint,
-                typed_confirmation.as_deref(),
                 recycle_both_names.unwrap_or(false),
             )
             .await

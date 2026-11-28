@@ -18,28 +18,16 @@ const issue = {
 } as const;
 const preview = { fingerprint: "reviewed-fingerprint", mediaCount: 1 };
 
-test("recycle submits the preview fingerprint and explicit typed confirmation", () => {
-  assert.deepEqual(
-    mediaIssueRecycleApprovalVariables(issue, preview, " DELETE ", true),
-    {
-      issueId: issue.id,
-      previewFingerprint: preview.fingerprint,
-      typedConfirmation: "DELETE",
-    },
-  );
-  assert.equal(
-    mediaIssueRecycleApprovalVariables(issue, preview, "", true),
-    null,
-  );
-  assert.equal(
-    mediaIssueRecycleApprovalVariables(issue, null, "DELETE", true),
-    null,
-  );
+test("recycle submits the preview fingerprint", () => {
+  assert.deepEqual(mediaIssueRecycleApprovalVariables(issue, preview, true), {
+    issueId: issue.id,
+    previewFingerprint: preview.fingerprint,
+  });
+  assert.equal(mediaIssueRecycleApprovalVariables(issue, null, true), null);
   assert.equal(
     mediaIssueRecycleApprovalVariables(
       issue,
       { ...preview, fingerprint: "" },
-      "DELETE",
       true,
     ),
     null,
@@ -48,7 +36,6 @@ test("recycle submits the preview fingerprint and explicit typed confirmation", 
     mediaIssueRecycleApprovalVariables(
       issue,
       { ...preview, mediaCount: 2 },
-      "DELETE",
       true,
     )?.previewFingerprint,
     preview.fingerprint,
@@ -58,7 +45,6 @@ test("recycle submits the preview fingerprint and explicit typed confirmation", 
       mediaIssueRecycleApprovalVariables(
         issue,
         { ...preview, mediaCount },
-        "DELETE",
         true,
       ),
       null,
@@ -71,7 +57,6 @@ test("recycle cannot be escalated from mark-only or used when the bin is unavail
     mediaIssueRecycleApprovalVariables(
       { ...issue, remediation: "MARK_BAD" },
       preview,
-      "DELETE",
       true,
     ),
     null,
@@ -80,15 +65,11 @@ test("recycle cannot be escalated from mark-only or used when the bin is unavail
     mediaIssueRecycleApprovalVariables(
       { ...issue, status: "APPROVED" },
       preview,
-      "DELETE",
       true,
     ),
     null,
   );
-  assert.equal(
-    mediaIssueRecycleApprovalVariables(issue, preview, "DELETE", false),
-    null,
-  );
+  assert.equal(mediaIssueRecycleApprovalVariables(issue, preview, false), null);
 });
 
 test("recycle is offered for a rule-marked report and a failed recycle", () => {
@@ -108,11 +89,10 @@ test("recycle is offered for a rule-marked report and a failed recycle", () => {
   assert.equal(mediaIssueRecycleOffered(ruleMarked), true);
   assert.equal(mediaIssueRecycleOffered(failed), true);
   assert.deepEqual(
-    mediaIssueRecycleApprovalVariables(ruleMarked, preview, "DELETE", true),
+    mediaIssueRecycleApprovalVariables(ruleMarked, preview, true),
     {
       issueId: "report-1",
       previewFingerprint: "reviewed-fingerprint",
-      typedConfirmation: "DELETE",
     },
   );
   // The reporter asked only for a mark, or the recycle is already under way.
@@ -153,20 +133,18 @@ test("a hard-linked download copy is recycled only as an explicit pair", () => {
     mediaIssueRecycleApprovalVariables(
       issue,
       pair,
-      "DELETE",
       true,
       MEDIA_ISSUE_HARD_LINKED_COPY_REASON,
     ),
     {
       issueId: issue.id,
       previewFingerprint: pair.fingerprint,
-      typedConfirmation: "DELETE",
       recycleBothNames: true,
     },
   );
   assert.equal(
     "recycleBothNames" in
-      (mediaIssueRecycleApprovalVariables(issue, pair, "DELETE", true) ?? {}),
+      (mediaIssueRecycleApprovalVariables(issue, pair, true) ?? {}),
     false,
   );
   // The pair is the reported file and its one other name.
@@ -174,7 +152,6 @@ test("a hard-linked download copy is recycled only as an explicit pair", () => {
     mediaIssueRecycleApprovalVariables(
       issue,
       preview,
-      "DELETE",
       true,
       MEDIA_ISSUE_HARD_LINKED_COPY_REASON,
     ),
@@ -185,7 +162,6 @@ test("a hard-linked download copy is recycled only as an explicit pair", () => {
     mediaIssueRecycleApprovalVariables(
       issue,
       pair,
-      "DELETE",
       true,
       "MEDIA_SOMETHING_NEW",
     ),

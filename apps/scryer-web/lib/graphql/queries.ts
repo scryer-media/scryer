@@ -872,7 +872,8 @@ const TITLE_RELEASE_BLOCKLIST_FIELDS = `
     errorMessage
     attemptedAt
     markedBadFile
-    contentSizeBytes`;
+    contentSizeBytes
+    fileName`;
 
 const EXTERNAL_SUBTITLE_FIELDS = `
     id
@@ -4726,9 +4727,15 @@ export const requestRuleDecisionsQuery = `query RequestRuleDecisions($limit: Int
 export const mediaIssuesQuery = `query MediaIssues($libraryId: ID!, $status: MediaIssueStatusValue, $limit: Int, $offset: Int) {
   mediaIssues(libraryId: $libraryId, status: $status, limit: $limit, offset: $offset) {
     id
-    titleId
-    mediaFileId
-    affectedEpisodeIds
+    title { name }
+    fileName
+    affectedEpisodes {
+      id
+      seasonNumber
+      episodeNumber
+      episodeLabel
+      title
+    }
     reasonCode
     remediation
     authorizedRemediation
@@ -4744,12 +4751,6 @@ export const mediaIssueRecycleSettingsQuery = `query MediaIssueRecycleSettings {
   recycleBinSettings {
     enabled
     validationError
-  }
-}`;
-
-export const mediaIssueTitleQuery = `query MediaIssueTitle($titleId: ID!) {
-  title(id: $titleId) {
-    name
   }
 }`;
 

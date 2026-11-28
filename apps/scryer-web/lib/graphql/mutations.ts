@@ -3311,11 +3311,10 @@ export const approveMediaIssueMutation = `mutation ApproveMediaIssue($issueId: I
   }
 }`;
 
-export const approveMediaIssueRecycleSearchMutation = `mutation ApproveMediaIssueRecycleSearch($issueId: ID!, $previewFingerprint: String!, $typedConfirmation: String!, $recycleBothNames: Boolean) {
+export const approveMediaIssueRecycleSearchMutation = `mutation ApproveMediaIssueRecycleSearch($issueId: ID!, $previewFingerprint: String!, $recycleBothNames: Boolean) {
   approveMediaIssueRecycleSearch(
     issueId: $issueId
     previewFingerprint: $previewFingerprint
-    typedConfirmation: $typedConfirmation
     recycleBothNames: $recycleBothNames
   ) {
     id

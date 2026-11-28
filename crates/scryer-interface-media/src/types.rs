@@ -1203,7 +1203,8 @@ pub struct SubmitMediaIssueInput {
 }
 
 #[derive(SimpleObject, Clone)]
-/// A bad-media report and its review/execution state. Filesystem paths are not exposed.
+#[graphql(complex)]
+/// A bad-media report and its review/execution state. The reported file is named without its folder.
 pub struct MediaIssuePayload {
     /// ID of the report.
     pub id: ID,
@@ -1213,6 +1214,9 @@ pub struct MediaIssuePayload {
     pub title_id: ID,
     /// ID of the reported file as recorded at submission.
     pub media_file_id: ID,
+    /// Name of the reported file as recorded at submission, without its
+    /// folder. Null in the answer to a submission.
+    pub file_name: Option<String>,
     /// ID of the user who submitted the report.
     pub reporter_user_id: ID,
     /// Reason recorded for the report.
@@ -1262,6 +1266,9 @@ impl MediaIssuePayload {
             library_id: issue.library_id.into(),
             title_id: issue.title_id.into(),
             media_file_id: issue.media_file_id.into(),
+            file_name: Some(scryer_application::stored_paths::stored_file_name(
+                &issue.file_path_snapshot,
+            )),
             reporter_user_id: issue.reporter_user_id.into(),
             reason_code: issue.reason.as_str().to_string(),
             details: issue.details,

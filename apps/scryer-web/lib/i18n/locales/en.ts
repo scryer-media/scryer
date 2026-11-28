@@ -6739,8 +6739,9 @@ const en: LocaleDictionary = {
   "title.markedBadFile": "Marked bad",
   "title.badFileEntry": "Bad file ({{size}})",
   "title.unmarkBadFile": "Unmark bad file {{releaseName}}",
+  "title.unmarkBadFileAction": "Unmark as bad",
   "title.unmarkBadFileHint":
-    "Unmark this file so the same content can be imported again. The report stays approved.",
+    "Unmark this file so the same content can be imported again.",
   "title.contextAdded": "Added",
   "title.columns": "Columns",
   "title.toggleColumns": "Toggle columns",
@@ -8548,7 +8549,7 @@ const en: LocaleDictionary = {
     "Keep the file on disk and mark it bad, so the same file is not imported again for this title.",
   "mediaFile.markBadRecycleSearch": "Mark bad, recycle, and search",
   "mediaFile.markBadRecycleSearchHint":
-    "Also ask an operator to recycle the file and search for a replacement. Rules can mark a file bad but never recycle it.",
+    "Also ask an operator to recycle the file and search for a replacement.",
   "mediaFile.markBadReason": "What’s wrong with this file?",
   "mediaIssue.reasonLabel": "Reason",
   "mediaIssue.reason.corrupted": "Does not play, or plays damaged",
@@ -8563,14 +8564,11 @@ const en: LocaleDictionary = {
     "The report could not be submitted. Check that this version is still available and try again.",
   "mediaIssue.reviewTitle": "Bad-media review",
   "mediaIssue.reviewHint":
-    "Review reported files for each library. A file marked bad appears in its title’s blocked releases; removing it there unmarks the file.",
-  "mediaIssue.unmarkHint":
-    "Approving marks the file bad on its title’s blocklist. To unmark it later, remove the entry from the title’s blocked releases.",
+    "A file marked bad can be unmarked from its title’s blocked releases.",
   "mediaIssue.library": "Library",
-  "mediaIssue.reports": "Reports",
   "mediaIssue.reviewStatus": "Review status",
   "mediaIssue.pending": "Pending review",
-  "mediaIssue.approved": "Approved",
+  "mediaIssue.approved": "Accepted",
   "mediaIssue.rejected": "Rejected",
   "mediaIssue.canceled": "Canceled",
   "mediaIssue.allReports": "All reports",
@@ -8582,12 +8580,9 @@ const en: LocaleDictionary = {
   "mediaIssue.nextPage": "Next page",
   "mediaIssue.viewReport": "View report",
   "mediaIssue.hideReport": "Hide report",
-  "mediaIssue.titleId": "Title: {{id}}",
-  "mediaIssue.file": "Affected file",
-  "mediaIssue.episodes": "Affected episodes and linked movies",
-  "mediaIssue.noEpisodeAssociations": "No episode or linked movie associations",
+  "mediaIssue.episodes": "Episodes",
   "mediaIssue.requestedAction": "Requested action",
-  "mediaIssue.approvedAction": "Approved action",
+  "mediaIssue.approvedAction": "Action taken",
   "mediaIssue.executionError": "Execution error",
   "mediaIssue.notStarted": "No action started",
   "mediaIssue.blocked": "Marked bad",
@@ -8597,31 +8592,32 @@ const en: LocaleDictionary = {
   "mediaIssue.downloadQueued": "Replacement download queued",
   "mediaIssue.replacementImported": "Replacement imported",
   "mediaIssue.searching": "Replacement search",
-  "mediaIssue.approveMarkOnly": "Approve mark bad only",
-  "mediaIssue.approveMarkOnlyHint":
-    "Mark the file bad on its title’s blocklist and leave it on disk. The same file is not imported again for this title.",
-  "mediaIssue.reviewRecycle": "Review recycle and search",
-  "mediaIssue.approveRecycle": "Approve recycle and search",
-  "mediaIssue.approveRecycleHint":
-    "Review the files below. Approval marks the file bad, moves it to the recycle bin with any copy of it left in its download folder, and searches for a replacement.",
+  "mediaIssue.recycle": "Recycle",
+  "mediaIssue.recycleTitle": "Recycle this file and search again?",
+  "mediaIssue.recycleHint":
+    "The file is marked bad and moved to the recycle bin, along with any copy left in its download folder. Scryer then searches for a replacement.",
+  "mediaIssue.recycleAndSearch": "Recycle and search",
+  "mediaIssue.markBadKeepFile": "Mark bad, keep file",
+  "mediaIssue.markBadTitle": "Mark this file bad?",
+  "mediaIssue.markBadHint":
+    "The file stays on disk. The same file is not imported again for this title.",
+  "mediaIssue.rejectTitle": "Reject this report?",
   "mediaIssue.hardLinkedPair":
     "This file is hard-linked to its copy in the download folder, so both names point to the same data. Recycling frees the space only if both names go to the recycle bin. Recycle both names, or cancel.",
   "mediaIssue.recycleBothNames": "Recycle both names",
-  "mediaIssue.previewFingerprint": "Reviewed file fingerprint",
-  "mediaIssue.typeConfirmation": "Type DELETE to approve recycling.",
   "mediaIssue.unexpectedPreviewScope":
-    "The preview does not identify exactly one media file. This report cannot be approved for recycling.",
+    "The preview does not identify exactly one media file, so this file cannot be recycled.",
   "mediaIssue.reviewSaved":
     "Review saved. Switch to All reports to see its execution status.",
   "mediaIssue.recycleUnavailable":
-    "The recycle bin is disabled or unavailable. You can still approve mark bad only.",
+    "The recycle bin is disabled or unavailable. You can still mark the file bad and keep it.",
   "mediaIssue.remediationUnavailable":
     "This report is not eligible for the selected action.",
   "mediaIssue.reportedFileChanged":
     "The reported file no longer matches the report. Ask for a new report on the current file.",
-  "mediaIssue.reject": "Reject report",
+  "mediaIssue.reject": "Reject",
   "mediaIssue.rejectHint":
-    "Reject this report without marking the file bad or changing files.",
+    "The file is not marked bad and nothing on disk changes.",
   "subtitle.batchProgress":
     "Searching subtitles: {{completed}} of {{total}} processed.",
   "subtitle.batchCompleted":

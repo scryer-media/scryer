@@ -241,6 +241,7 @@ pub fn from_title_release_blocklist_entry(
         content_size_bytes: entry
             .content_size_bytes
             .map(|size| Long::from(i64::try_from(size).unwrap_or(i64::MAX))),
+        file_name: entry.file_name,
     }
 }
 

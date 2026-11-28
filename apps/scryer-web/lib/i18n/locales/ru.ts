@@ -3451,7 +3451,7 @@ const ru: LocaleDictionary = {
     "Оставить файл на диске и пометить его как плохой, чтобы тот же файл больше не импортировался для этого тайтла.",
   "mediaFile.markBadRecycleSearch": "Пометить, переместить и искать замену",
   "mediaFile.markBadRecycleSearchHint":
-    "Также попросить оператора переместить файл в корзину и найти замену. Правила могут пометить файл плохим, но никогда не удаляют его.",
+    "Также попросить оператора переместить файл в корзину и найти замену.",
   "mediaFile.markBadReason": "Что не так с этим файлом?",
   "mediaIssue.reasonLabel": "Причина",
   "mediaIssue.reason.corrupted":
@@ -3466,14 +3466,11 @@ const ru: LocaleDictionary = {
   "mediaFile.markBadSubmitFailed": "Не удалось отправить сообщение",
   "mediaIssue.reviewTitle": "Проверка проблем с медиа",
   "mediaIssue.reviewHint":
-    "Проверяйте отчёты о файлах в каждой библиотеке. Файл, помеченный плохим, появляется в заблокированных релизах тайтла; удаление записи там снимает пометку.",
-  "mediaIssue.unmarkHint":
-    "Одобрение помечает файл плохим в списке блокировки тайтла. Чтобы снять пометку, удалите запись из заблокированных релизов тайтла.",
+    "Снять пометку с плохого файла можно в заблокированных релизах его тайтла.",
   "mediaIssue.library": "Библиотека",
-  "mediaIssue.reports": "Сообщения",
   "mediaIssue.reviewStatus": "Состояние проверки",
   "mediaIssue.pending": "Ожидает",
-  "mediaIssue.approved": "Одобрено",
+  "mediaIssue.approved": "Принято",
   "mediaIssue.rejected": "Отклонено",
   "mediaIssue.canceled": "Отменено",
   "mediaIssue.allReports": "Все сообщения",
@@ -3484,12 +3481,9 @@ const ru: LocaleDictionary = {
   "mediaIssue.nextPage": "Следующая",
   "mediaIssue.viewReport": "Просмотреть сообщение",
   "mediaIssue.hideReport": "Скрыть сообщение",
-  "mediaIssue.titleId": "Тайтл: {{id}}",
-  "mediaIssue.file": "Файл",
   "mediaIssue.episodes": "Эпизоды",
-  "mediaIssue.noEpisodeAssociations": "Нет привязки к эпизодам",
   "mediaIssue.requestedAction": "Запрошенное действие",
-  "mediaIssue.approvedAction": "Одобренное действие",
+  "mediaIssue.approvedAction": "Выполненное действие",
   "mediaIssue.executionError": "Ошибка выполнения",
   "mediaIssue.notStarted": "Не начато",
   "mediaIssue.blocked": "Помечен плохим",
@@ -3499,30 +3493,31 @@ const ru: LocaleDictionary = {
   "mediaIssue.downloadQueued": "Загрузка поставлена в очередь",
   "mediaIssue.replacementImported": "Замена импортирована",
   "mediaIssue.searching": "Поиск замены",
-  "mediaIssue.approveMarkOnly": "Одобрить только пометку",
-  "mediaIssue.approveMarkOnlyHint":
-    "Пометить файл плохим в списке блокировки тайтла и оставить его на диске. Тот же файл больше не импортируется для этого тайтла.",
-  "mediaIssue.reviewRecycle": "Проверить перемещение и поиск",
-  "mediaIssue.approveRecycle": "Одобрить перемещение и поиск",
+  "mediaIssue.recycle": "В корзину",
+  "mediaIssue.recycleTitle": "Переместить файл в корзину и искать замену?",
+  "mediaIssue.recycleHint":
+    "Файл помечается плохим и перемещается в корзину вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+  "mediaIssue.recycleAndSearch": "В корзину и искать",
+  "mediaIssue.markBadKeepFile": "Пометить и оставить файл",
+  "mediaIssue.markBadTitle": "Пометить этот файл плохим?",
+  "mediaIssue.markBadHint":
+    "Файл остаётся на диске. Тот же файл больше не импортируется для этого тайтла.",
+  "mediaIssue.rejectTitle": "Отклонить этот отчёт?",
   "mediaIssue.hardLinkedPair":
     "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки: оба имени указывают на одни и те же данные. Место освободится, только если оба имени попадут в корзину. Переместите в корзину оба имени или отмените.",
   "mediaIssue.recycleBothNames": "Переместить оба имени в корзину",
-  "mediaIssue.approveRecycleHint":
-    "Проверьте файлы ниже. Одобрение помечает файл плохим, перемещает его в корзину вместе с копией, оставшейся в папке загрузки, и ищет замену.",
-  "mediaIssue.previewFingerprint": "Отпечаток проверенного файла",
-  "mediaIssue.typeConfirmation":
-    "Введите DELETE для подтверждения перемещения.",
   "mediaIssue.unexpectedPreviewScope":
     "Предварительный просмотр затрагивает неожидаемый набор файлов.",
   "mediaIssue.reviewSaved": "Проверка сохранена",
-  "mediaIssue.recycleUnavailable": "Перемещение недоступно",
+  "mediaIssue.recycleUnavailable":
+    "Корзина отключена или недоступна. Файл всё равно можно пометить плохим и оставить.",
   "mediaIssue.remediationUnavailable":
     "Требуется отдельное разрешение для перемещения и поиска",
   "mediaIssue.reportedFileChanged":
     "Заявленный файл изменился; повторите проверку",
   "mediaIssue.reject": "Отклонить",
   "mediaIssue.rejectHint":
-    "Отклонить отчёт, не помечая файл и не изменяя файлы.",
+    "Файл не помечается плохим, на диске ничего не меняется.",
   "mediaFile.pathNotRecorded": "Путь не сохранён",
   "subtitle.batchProgress":
     "Поиск субтитров: обработано {{completed}} из {{total}}.",
@@ -12438,8 +12433,9 @@ const ru: LocaleDictionary = {
   "title.markedBadFile": "Помечен плохим",
   "title.badFileEntry": "Плохой файл ({{size}})",
   "title.unmarkBadFile": "Снять пометку с плохого файла {{releaseName}}",
+  "title.unmarkBadFileAction": "Снять пометку",
   "title.unmarkBadFileHint":
-    "Снять пометку, чтобы тот же файл снова можно было импортировать. Отчёт остаётся одобренным.",
+    "Снять пометку, чтобы тот же файл снова можно было импортировать.",
   "title.bulkRenameTitle": "Переименовать выбранные тайтлы",
   "title.bulkRenameDescription":
     "Просмотрите и примените переименования для выбранных тайтлов ({{count}}).",

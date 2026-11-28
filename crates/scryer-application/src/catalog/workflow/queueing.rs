@@ -306,9 +306,26 @@ impl AppUseCase {
             .blocklist_repo
             .list_for_title(title_id, limit.clamp(1, 1_000))
             .await?;
+        let bad_file_ids: Vec<String> = entries
+            .iter()
+            .filter(|entry| entry.content.is_some())
+            .map(|entry| entry.id.clone())
+            .collect();
+        let bad_file_paths = if bad_file_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .workflow
+                .blocklist_repo
+                .bad_file_paths(&bad_file_ids)
+                .await?
+        };
         Ok(entries
             .into_iter()
             .map(|entry| TitleReleaseBlocklistEntry {
+                file_name: bad_file_paths
+                    .get(&entry.id)
+                    .map(|path| crate::stored_paths::stored_file_name(path)),
                 id: entry.id,
                 release_name: entry.release_name,
                 error_message: entry.reason,
