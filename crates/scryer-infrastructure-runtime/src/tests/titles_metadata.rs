@@ -3926,6 +3926,12 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
             .expect("second set is a no-op"),
         "an applied title stays applied"
     );
+    // A whole-bag tags write that leaves the tag out does not drop it.
+    TitleRepository::update_metadata(&catalog, &title.id, None, None, community(), None)
+        .await
+        .expect("bag without the tag should save");
+    assert!(applied().await, "a tags write cannot drop the applied tag");
+
     // A plain write cannot change the numbering of a title with files; the
     // refusal is decided inside the write and leaves the title as it was.
     let refused =
@@ -3967,6 +3973,33 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
     )
     .await
     .expect("community should save again");
+    assert!(!applied().await);
+    // A whole-bag tags write that names the tag does not set it.
+    TitleRepository::update_metadata(
+        &catalog,
+        &title.id,
+        None,
+        None,
+        Some(vec![
+            "scryer:library-numbering:community".to_string(),
+            scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string(),
+        ]),
+        None,
+    )
+    .await
+    .expect("bag naming the tag should save");
+    assert!(!applied().await, "a tags write cannot add the applied tag");
+    // Nor does one that also switches numbering onto a title with files.
+    TitleRepository::update_metadata_for_numbering_switch(
+        &catalog,
+        &title.id,
+        None,
+        None,
+        Some(vec![scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string()]),
+        None,
+    )
+    .await
+    .expect("official bag naming the tag should save");
     assert!(!applied().await);
 
     let _ = std::fs::remove_file(db);

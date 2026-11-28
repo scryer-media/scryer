@@ -2308,6 +2308,16 @@ const ru: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Назначить этому файлу несколько эпизодов",
   "queue.manualImportApplySuggestions": "Применить предложения ко всем",
+  "queue.manualImportApplySuggestionsSelected":
+    "Применить предложения к выбранным",
+  "queue.manualImportSelectAll": "Выбрать все",
+  "queue.manualImportSelectNone": "Снять выбор",
+  "queue.manualImportSelectInvert": "Инвертировать выбор",
+  "queue.manualImportSelectMatching": "Выбрать совпадающие",
+  "queue.manualImportSelectMatchingLabel": "Имя файла содержит…",
+  "queue.manualImportSelectedCount": "Выбрано: {{count}}",
+  "queue.manualImportSkipSelected": "Пропустить выбранные",
+  "queue.manualImportAssignSelected": "Назначить цель выбранным…",
   "queue.removeFailed": "Удалить ошибочные",
   "queue.manualImportTooltip":
     "Ручной импорт доступен для элементов очереди, требующих внимания.",
@@ -11279,6 +11289,8 @@ const ru: LocaleDictionary = {
     "Папки сезонов можно задать только для сериалов или аниме.",
   "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
     "Нумерацию релизов можно задать только для сериалов или аниме.",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "Нумерацию в библиотеке можно задать только для сериалов или аниме.",
   "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
     "Расширенное отслеживание можно настроить только для сериалов или аниме.",
   "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
@@ -12536,6 +12548,8 @@ const ru: LocaleDictionary = {
     "Перетащите, чтобы изменить порядок {{value}}",
   "seasonSection.seasonSearchResults": "Результаты поиска: {{season}}",
   "seriesOverview.selectColumn": "Выбрать",
+  "seriesOverview.layoutSeasonOther": "Другие эпизоды",
+  "seriesOverview.officialEpisodeNumber": "Официальный номер: {{number}}",
   "seriesOverview.selectEpisodeForDelete": "Выбрать {{name}}",
   "seriesOverview.selectSeasonForDelete": "Выбрать все эпизоды в {{name}}",
   "seriesOverview.clearEpisodeSelection": "Снять выделение",
@@ -12681,6 +12695,13 @@ const ru: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Официальный порядок",
   "settings.releaseNumberingAlternate": "Альтернативный порядок",
   "settings.releaseNumberingDvd": "Порядок DVD",
+  "settings.releaseNumberingHelper":
+    "Как читаются номера эпизодов в названиях релизов.",
+  "settings.libraryNumberingLabel": "Нумерация в библиотеке",
+  "settings.libraryNumberingOfficial": "Официальные сезоны",
+  "settings.libraryNumberingCommunity": "Сезоны сообщества",
+  "settings.libraryNumberingSameAsOfficial":
+    "Совпадает с официальной для этого сериала",
   "settings.libraryNumberingHelper":
     "Как нумеруются сезоны этого тайтла в вашей библиотеке. Если у тайтла есть файлы, сначала показывается переименование, которое их переместит, и настройка сохраняется только после его применения.",
   "settings.libraryNumberingSwitchTitle":

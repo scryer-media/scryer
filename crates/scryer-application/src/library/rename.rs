@@ -1459,61 +1459,70 @@ impl AppUseCase {
             .resolve_import_file_permissions(library_id.as_deref(), &preview.facet)
             .await?;
 
-        let mut item_results = self
-            .services
-            .library
-            .library_renamer
-            .apply_plan(&preview, &permissions)
-            .await?;
         // Which planned companions belong to which media file, so a media file
         // that has to be rolled back takes its sidecars back with it (#224).
         let companions_by_primary = rename_companions_by_primary(&preview);
 
-        // The new paths of applied media files are written a chunk at a time,
-        // each chunk in one transaction. A chunk that fails keeps nothing and
-        // its items go through the item-by-item write below, which handles a
-        // failure by rolling that item back exactly as before.
-        let persisted = self.persist_rename_media_paths_batched(&item_results).await;
-
-        // Indexed rather than iterated: rolling a primary back also rewrites
-        // its companions' results, which sit elsewhere in the same vector.
-        for index in 0..item_results.len() {
-            if item_results[index].status != RenameApplyStatus::Applied || persisted[index] {
+        // A move onto the path another file of the plan holds runs in a later
+        // stage than that file, and only once that file has moved and its new
+        // path is recorded. An occupant whose path could not be recorded is
+        // still where its rollback can put it back, because nothing has taken
+        // its old path. A plan without such moves is one stage.
+        let primary_paths = preview
+            .items
+            .iter()
+            .filter(|item| item.companion_of.is_none())
+            .map(|item| item.current_path.as_str())
+            .collect::<HashSet<_>>();
+        let stages = rename_apply_stages(&preview.items);
+        let mut slots: Vec<Option<RenameApplyItemResult>> =
+            (0..preview.items.len()).map(|_| None).collect();
+        let mut settled_occupants = HashSet::<String>::new();
+        let stage_template = RenamePlan {
+            items: Vec::new(),
+            ..preview.clone()
+        };
+        for stage in stages {
+            let mut stage_plan = stage_template.clone();
+            let mut indexes = Vec::with_capacity(stage.len());
+            stage_plan.items = Vec::with_capacity(stage.len());
+            for index in stage {
+                let item = &preview.items[index];
+                match item.moves_after.as_deref() {
+                    Some(occupant) if primary_paths.contains(occupant) => {
+                        if !settled_occupants.contains(occupant) {
+                            slots[index] = Some(rename_item_left_for_occupant(item));
+                            continue;
+                        }
+                        let mut item = item.clone();
+                        item.moves_after = None;
+                        stage_plan.items.push(item);
+                    }
+                    _ => stage_plan.items.push(item.clone()),
+                }
+                indexes.push(index);
+            }
+            if stage_plan.items.is_empty() {
                 continue;
             }
-            let Some(final_path) = item_results[index].final_path.clone() else {
-                continue;
-            };
-            let Err(failure) = self
-                .persist_rename_item_paths(&item_results[index], &final_path)
-                .await
-            else {
-                continue;
-            };
-
-            let rollback = self
-                .rollback_rename_item_after_db_failure(&item_results[index], &failure.state)
+            let mut stage_results = self
+                .services
+                .library
+                .library_renamer
+                .apply_plan(&stage_plan, &permissions)
+                .await?;
+            self.persist_rename_stage_paths(&mut stage_results, &companions_by_primary)
                 .await;
-            let current_path = item_results[index].current_path.clone();
-            let companion_detail = self
-                .rollback_rename_companions_for_primary(
-                    &current_path,
-                    companions_by_primary.get(current_path.as_str()),
-                    &mut item_results,
-                )
-                .await;
-
-            let item = &mut item_results[index];
-            item.status = RenameApplyStatus::Failed;
-            item.reason_code = "db_update_failed".into();
-            item.error_message = Some(format!(
-                "{}; {}{companion_detail}",
-                failure.error, rollback.detail
-            ));
-            if rollback.fully_restored {
-                item.final_path = Some(item.current_path.clone());
+            for (index, result) in indexes.into_iter().zip(stage_results) {
+                if preview.items[index].companion_of.is_none()
+                    && result.status == RenameApplyStatus::Applied
+                {
+                    settled_occupants.insert(result.current_path.clone());
+                }
+                slots[index] = Some(result);
             }
         }
+        let mut item_results = slots.into_iter().flatten().collect::<Vec<_>>();
 
         let unrecorded_titles = self
             .persist_rename_title_folders(&preview, &item_results, item_title_ids)
@@ -1577,6 +1586,58 @@ impl AppUseCase {
             .await;
 
         Ok(result)
+    }
+
+    /// Record the new paths of one stage's applied media files. The paths are
+    /// written a chunk at a time, each chunk in one transaction. A chunk that
+    /// fails keeps nothing and its items go through the item-by-item write,
+    /// which handles a failure by rolling that item back.
+    async fn persist_rename_stage_paths(
+        &self,
+        stage_results: &mut [RenameApplyItemResult],
+        companions_by_primary: &HashMap<&str, Vec<String>>,
+    ) {
+        let persisted = self.persist_rename_media_paths_batched(stage_results).await;
+
+        // Indexed rather than iterated: rolling a primary back also rewrites
+        // its companions' results, which sit elsewhere in the same vector.
+        for index in 0..stage_results.len() {
+            if stage_results[index].status != RenameApplyStatus::Applied || persisted[index] {
+                continue;
+            }
+            let Some(final_path) = stage_results[index].final_path.clone() else {
+                continue;
+            };
+            let Err(failure) = self
+                .persist_rename_item_paths(&stage_results[index], &final_path)
+                .await
+            else {
+                continue;
+            };
+
+            let rollback = self
+                .rollback_rename_item_after_db_failure(&stage_results[index], &failure.state)
+                .await;
+            let current_path = stage_results[index].current_path.clone();
+            let companion_detail = self
+                .rollback_rename_companions_for_primary(
+                    &current_path,
+                    companions_by_primary.get(current_path.as_str()),
+                    stage_results,
+                )
+                .await;
+
+            let item = &mut stage_results[index];
+            item.status = RenameApplyStatus::Failed;
+            item.reason_code = "db_update_failed".into();
+            item.error_message = Some(format!(
+                "{}; {}{companion_detail}",
+                failure.error, rollback.detail
+            ));
+            if rollback.fully_restored {
+                item.final_path = Some(item.current_path.clone());
+            }
+        }
     }
 
     /// Report every applied item of a title whose folder could not be
@@ -5216,6 +5277,87 @@ fn title_folder_overlap_in<'a>(
         }
     }
     None
+}
+
+/// The plan's items in the stages they apply in, each in plan order. A move
+/// that waits on another primary of the plan applies one stage after it; a
+/// companion applies with its media file; everything else is stage zero.
+fn rename_apply_stages(items: &[RenamePlanItem]) -> Vec<Vec<usize>> {
+    let primaries = items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| item.companion_of.is_none())
+        .map(|(index, item)| (item.current_path.as_str(), index))
+        .collect::<HashMap<_, _>>();
+    let mut stage_of = vec![None::<usize>; items.len()];
+    let mut walk = Vec::new();
+    for start in 0..items.len() {
+        if items[start].companion_of.is_some() || stage_of[start].is_some() {
+            continue;
+        }
+        // Walk to the first occupant whose stage is known or that waits on
+        // nothing, then number the walk back up. Planning breaks cycles, and
+        // a revisit on this walk is treated as waiting on nothing.
+        let mut current = start;
+        let base = loop {
+            if let Some(stage) = stage_of[current] {
+                break stage + 1;
+            }
+            if walk.contains(&current) {
+                break 0;
+            }
+            walk.push(current);
+            match items[current]
+                .moves_after
+                .as_deref()
+                .and_then(|occupant| primaries.get(occupant))
+            {
+                Some(&occupant) => current = occupant,
+                None => break 0,
+            }
+        };
+        let mut stage = base;
+        while let Some(index) = walk.pop() {
+            if stage_of[index].is_none() {
+                stage_of[index] = Some(stage);
+            }
+            stage = stage_of[index].unwrap_or(stage) + 1;
+        }
+    }
+    let mut stages = Vec::<Vec<usize>>::new();
+    for (index, item) in items.iter().enumerate() {
+        let stage = match item.companion_of.as_deref() {
+            Some(primary) => primaries
+                .get(primary)
+                .and_then(|&primary| stage_of[primary])
+                .unwrap_or(0),
+            None => stage_of[index].unwrap_or(0),
+        };
+        if stages.len() <= stage {
+            stages.resize_with(stage + 1, Vec::new);
+        }
+        stages[stage].push(index);
+    }
+    stages
+}
+
+/// The result of a move left in place because the file at its destination
+/// did not move, or moved without its new path being recorded.
+fn rename_item_left_for_occupant(item: &RenamePlanItem) -> RenameApplyItemResult {
+    RenameApplyItemResult {
+        collection_id: item.collection_id.clone(),
+        media_file_id: item.media_file_id.clone(),
+        series_movie_link_ids: item.series_movie_link_ids.clone(),
+        current_path: item.current_path.clone(),
+        proposed_path: item.proposed_path.clone(),
+        final_path: None,
+        write_action: item.write_action.clone(),
+        status: RenameApplyStatus::Skipped,
+        reason_code: RENAME_COLLISION_WITH_OTHER_EPISODE.to_string(),
+        error_message: Some(
+            "left in place because the file at its destination did not move".to_string(),
+        ),
+    }
 }
 
 /// Planned companions grouped by the `current_path` of the media file they

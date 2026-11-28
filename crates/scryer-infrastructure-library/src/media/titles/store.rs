@@ -354,6 +354,13 @@ impl TitleStore {
                         &options_patch,
                         &requested_root_folder_id,
                     );
+                    keep_numbering_for_reused_title_with_files_tx(
+                        tx,
+                        &title.id,
+                        &previous_tags,
+                        &mut title.tags,
+                    )
+                    .await?;
                     reconcile_library_numbering_change_tx(
                         tx,
                         &title.id,
@@ -7192,6 +7199,13 @@ pub(crate) async fn create_or_get_title_tx(
         .await?;
         let previous_tags = existing.tags.clone();
         apply_reused_title_options_patch(&mut existing, options_patch, &title.root_folder_id);
+        keep_numbering_for_reused_title_with_files_tx(
+            tx,
+            &existing.id,
+            &previous_tags,
+            &mut existing.tags,
+        )
+        .await?;
         reconcile_library_numbering_change_tx(
             tx,
             &existing.id,
@@ -7695,6 +7709,41 @@ pub(crate) async fn set_library_layout_applied_tx(
     Ok(applied)
 }
 
+/// Keep the stored Library numbering when re-adding an existing title would
+/// change it while the title has files. Only the numbering switch, which
+/// renames the files with it, changes the numbering of such a title; a re-add
+/// carrying another numbering leaves it as it was. Reads nothing unless the
+/// numbering would change.
+async fn keep_numbering_for_reused_title_with_files_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    previous_tags: &[String],
+    tags: &mut Vec<String>,
+) -> AppResult<()> {
+    use scryer_domain::LibraryNumbering;
+    if LibraryNumbering::from_title_tags(previous_tags) == LibraryNumbering::from_title_tags(tags) {
+        return Ok(());
+    }
+    let has_files = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    .is_some();
+    if has_files {
+        let prefix = scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX;
+        tags.retain(|tag| !tag.starts_with(prefix));
+        tags.extend(
+            previous_tags
+                .iter()
+                .filter(|tag| tag.starts_with(prefix))
+                .cloned(),
+        );
+    }
+    Ok(())
+}
+
 /// Who may change a title's Library numbering in a write.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum NumberingChange {
@@ -7719,6 +7768,10 @@ enum NumberingChange {
 /// A change of numbering on a title that has files is refused unless
 /// `numbering_change` is [`NumberingChange::Switch`]; the read that decides it
 /// is the one that decides the tag, inside the write's transaction.
+///
+/// Only the store decides the applied tag. Whatever bag the caller wrote,
+/// the tag's presence is first put back to what the stored row had, so a
+/// whole-bag `tags` write can neither add nor drop it.
 async fn reconcile_library_numbering_change_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
@@ -7727,12 +7780,15 @@ async fn reconcile_library_numbering_change_tx(
     numbering_change: NumberingChange,
 ) -> AppResult<()> {
     use scryer_domain::LibraryNumbering;
+    tags.retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
     let previous = LibraryNumbering::from_title_tags(previous_tags);
     let next = LibraryNumbering::from_title_tags(tags);
     if previous == next {
+        if scryer_domain::library_layout_applied(previous_tags) {
+            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+        }
         return Ok(());
     }
-    tags.retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
     let has_files = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",

@@ -633,3 +633,219 @@ async fn a_switch_whose_rename_fails_part_way_keeps_the_setting_and_leaves_the_m
     assert_eq!((finished.applied, finished.failed), (3, 0));
     assert!(layout_applied(&ctx, &chain.title_id).await);
 }
+
+/// Put an Official chain title on Community numbering through the store,
+/// with the layout written directly, so the ordinary rename path plans the
+/// chain with every occupant still on disk.
+async fn lay_out_chain_directly(ctx: &TestContext, chain: &ChainTitle) {
+    let title = stored_title(ctx, &chain.title_id).await;
+    ctx.titles
+        .update_metadata_for_numbering_switch(
+            &chain.title_id,
+            None,
+            None,
+            Some(community_tags(&title.tags)),
+            None,
+        )
+        .await
+        .expect("store community numbering");
+    let mut frozen = Vec::new();
+    let mut writes = Vec::new();
+    for (index, ((episode_id, _), (_, _, layout_season))) in
+        chain.files.iter().zip(CHAIN.iter()).enumerate()
+    {
+        let assignment = scryer_domain::LayoutSeasonAssignment {
+            entry_key: format!("anidb:{}", 84_000 + index),
+            season_number: *layout_season,
+            anidb_id: Some(84_000 + index as i64),
+            ..Default::default()
+        };
+        writes.push(scryer_application::EpisodeLayoutWrite {
+            episode_id: episode_id.clone(),
+            layout: Some(scryer_domain::EpisodeLayout {
+                season_number: *layout_season,
+                episode_number: 1,
+                season_name: None,
+            }),
+            entry_key: Some(assignment.entry_key.clone()),
+        });
+        frozen.push(assignment);
+    }
+    ShowRepository::apply_episode_layouts(
+        &ctx.shows,
+        &chain.title_id,
+        "community",
+        &[],
+        &frozen,
+        &writes,
+    )
+    .await
+    .expect("write the layout");
+}
+
+#[tokio::test]
+async fn a_rename_applies_a_three_link_chain_planned_with_every_occupant_on_disk() {
+    let (ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    lay_out_chain_directly(&ctx, &chain).await;
+    let actor = default_actor(&ctx).await;
+    let before = file_paths(&ctx, &chain).await;
+
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &chain.title_id, MediaFacet::Anime)
+        .await
+        .expect("preview rename plan");
+    assert_eq!(preview.renamable, 3);
+    for path in &before {
+        assert!(std::path::Path::new(path).is_file(), "{path} is on disk");
+    }
+    let result = ctx
+        .app
+        .apply_rename_for_title(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            &preview.fingerprint,
+        )
+        .await
+        .expect("apply rename");
+    assert_eq!((result.applied, result.failed), (3, 0));
+    let after = file_paths(&ctx, &chain).await;
+    assert_eq!(
+        &after[..2],
+        &before[1..],
+        "each file took the next one's path"
+    );
+    for (index, (season, episode, _)) in CHAIN.iter().enumerate() {
+        assert_eq!(
+            std::fs::read(&after[index]).expect("read moved file"),
+            episode_bytes(*season, *episode)
+        );
+    }
+    assert!(layout_applied(&ctx, &chain.title_id).await);
+}
+
+/// A chain whose middle file's new path cannot be recorded. Each move waits
+/// until the file at its destination has moved and its new path is recorded,
+/// so the file behind the middle one has not moved yet: the middle file goes
+/// back to its old path and the file behind it stays. Every file ends up
+/// tracked at the path it sits at, and nothing is lost or overwritten.
+#[tokio::test]
+async fn a_chain_whose_occupant_path_cannot_be_recorded_keeps_every_file_tracked() {
+    let (mut ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    lay_out_chain_directly(&ctx, &chain).await;
+    let actor = default_actor(&ctx).await;
+    let before = file_paths(&ctx, &chain).await;
+    let occupant_id = chain.files[1].1.clone();
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+            .with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
+                inner: ctx.media_files.clone(),
+                fail_file_id: occupant_id.clone(),
+            }))
+    });
+
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &chain.title_id, MediaFacet::Anime)
+        .await
+        .expect("preview rename plan");
+    let head = preview
+        .items
+        .iter()
+        .find(|item| item.current_path == before[2])
+        .and_then(|item| item.proposed_path.clone())
+        .expect("the head of the chain moves");
+    let result = ctx
+        .app
+        .apply_rename_for_title(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            &preview.fingerprint,
+        )
+        .await
+        .expect("apply rename");
+    assert_eq!((result.applied, result.failed, result.skipped), (1, 1, 1));
+    let reason_of = |path: &str| {
+        result
+            .items
+            .iter()
+            .find(|item| item.current_path == path)
+            .map(|item| (item.status.as_str(), item.reason_code.clone()))
+            .expect("item reported")
+    };
+    assert_eq!(
+        reason_of(&before[2]),
+        ("applied", "rename_move".to_string())
+    );
+    // The occupant's row could not follow it, and its old path was still
+    // free, so it went back.
+    assert_eq!(
+        reason_of(&before[1]),
+        ("failed", "db_update_failed".to_string())
+    );
+    // The tail waits on the occupant, which did not settle, so it never moved.
+    assert_eq!(
+        reason_of(&before[0]),
+        (
+            "skipped",
+            scryer_application::RENAME_COLLISION_WITH_OTHER_EPISODE.to_string()
+        )
+    );
+
+    let rows = file_paths(&ctx, &chain).await;
+    assert_eq!(
+        rows,
+        vec![before[0].clone(), before[1].clone(), head.clone()]
+    );
+    let read = |path: &str| std::fs::read(path).ok();
+    assert_eq!(read(&before[0]), Some(episode_bytes(1, 13)));
+    assert_eq!(read(&before[1]), Some(episode_bytes(2, 1)));
+    assert_eq!(read(&before[2]), None, "the head's old path is empty");
+    assert_eq!(read(&head), Some(episode_bytes(3, 1)));
+    assert!(!layout_applied(&ctx, &chain.title_id).await);
+}
+
+#[tokio::test]
+async fn a_tags_write_cannot_set_the_layout_mark_and_keeps_it_when_left_out() {
+    let (ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    assert!(
+        ctx.titles
+            .set_library_layout_applied(&chain.title_id)
+            .await
+            .expect("record the mark")
+    );
+    let tags = stored_title(&ctx, &chain.title_id).await.tags;
+    let mutation = r#"mutation($input: UpdateTitleInput!) { updateTitle(input: $input) { id } }"#;
+
+    let refused = gql(
+        &ctx,
+        mutation,
+        json!({ "input": { "titleId": chain.title_id, "tags": tags } }),
+    )
+    .await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"], "INTERFACE_RESERVED_TAG",
+        "{refused}"
+    );
+    assert_eq!(stored_title(&ctx, &chain.title_id).await.tags, tags);
+
+    let without_mark: Vec<String> = tags
+        .iter()
+        .filter(|tag| tag.as_str() != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG)
+        .cloned()
+        .collect();
+    let saved = gql(
+        &ctx,
+        mutation,
+        json!({ "input": { "titleId": chain.title_id, "tags": without_mark } }),
+    )
+    .await;
+    assert_no_errors(&saved);
+    assert!(layout_applied(&ctx, &chain.title_id).await);
+}

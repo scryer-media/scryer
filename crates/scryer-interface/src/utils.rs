@@ -98,6 +98,22 @@ pub(crate) fn normalize_title_tags(tags: Vec<String>) -> GqlResult<Vec<String>> 
             ),
         ));
     }
+    // Only the server records whether a title's files follow its layout. A
+    // `tags` write that leaves it out keeps it; one that names it is refused.
+    if tags
+        .iter()
+        .any(|tag| tag == scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG)
+    {
+        return Err(to_gql_error(
+            scryer_application::AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_RESERVED_TAG,
+                format!(
+                    "tags cannot set {}; it is recorded by the server",
+                    scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG
+                ),
+            ),
+        ));
+    }
     Ok(tags)
 }
 
