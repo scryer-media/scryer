@@ -493,6 +493,7 @@ fn seeding_snapshot_for_item(item: &PluginDownloadItem) -> Option<DownloadSeedin
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(str::to_string),
+        torrent_gone: false,
         // Goals are policy, not client state: the queue projection joins them
         // from the resolution that was frozen on the submission row at grab.
         seed_goal_ratio: None,

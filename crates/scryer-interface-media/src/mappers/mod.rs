@@ -632,6 +632,7 @@ mod tests {
             is_private: Some(true),
             uploaded_bytes: Some(768),
             completed_at: None,
+            torrent_gone: false,
             seed_goal_ratio: Some(2.0),
             seed_goal_seconds: Some(86_400),
             never_remove: false,

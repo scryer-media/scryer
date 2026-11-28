@@ -1902,6 +1902,7 @@ fn weaver_seeding_snapshot(
         is_private: Some(torrent.private),
         uploaded_bytes: Some(torrent.uploaded_bytes.max(0)),
         completed_at: torrent.completed_at.map(|at| at.to_rfc3339()),
+        torrent_gone: false,
         seed_goal_ratio: None,
         seed_goal_seconds: None,
         never_remove: false,

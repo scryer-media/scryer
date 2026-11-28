@@ -2926,6 +2926,12 @@ pub struct DownloadSeedingSnapshot {
     /// for the time axis on clients with no seed-time counter.
     #[serde(default)]
     pub completed_at: Option<String>,
+    /// The client confirmed that the torrent it seeded from is gone while
+    /// the entry and its local copy remain, so seeding can never resume. A
+    /// client that fetches from a remote seedbox reports this; others leave
+    /// it `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub torrent_gone: bool,
     /// Resolved ratio goal from the seeding profile this grab used.
     #[serde(default)]
     pub seed_goal_ratio: Option<f64>,

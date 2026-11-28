@@ -302,9 +302,9 @@ struct RuntimeState {
     /// Records whose create is in flight in this process, which the poller
     /// must not treat as orphaned.
     in_flight: HashSet<String>,
-    /// Finished torrents TorBox no longer seeds (or no longer holds), so the
+    /// Finished torrents TorBox no longer seeds, or no longer holds, so the
     /// poller has nothing left to learn about them.
-    seeding_ended: HashSet<String>,
+    seeding_ended: HashMap<String, SeedingEnd>,
     /// Finished torrents with no seed goal read once in this process for
     /// their privacy. One read is all they get, whatever it said.
     privacy_checked: HashSet<String>,
@@ -327,7 +327,7 @@ impl RuntimeState {
     fn reads_fetching(&self, record: &TorboxJobRecord) -> bool {
         record.torbox_finished()
             && !record.cancelled
-            && ((record.watches_seeding() && !self.seeding_ended.contains(&record.id))
+            && ((record.watches_seeding() && !self.seeding_ended.contains_key(&record.id))
                 || (record.awaits_privacy() && !self.privacy_checked.contains(&record.id)))
     }
 
@@ -1105,7 +1105,8 @@ impl TorboxRuntime {
                         snapshots.insert(record.id.clone(), snapshot);
                     }
                     TorboxJobPhase::Fetching | TorboxJobPhase::Failed => {
-                        let seeds = record.watches_seeding() && !seeding_ended.contains(&record.id);
+                        let seeds =
+                            record.watches_seeding() && !seeding_ended.contains_key(&record.id);
                         let privacy =
                             record.awaits_privacy() && !privacy_checked.contains(&record.id);
                         if record.cancelled || !(seeds || privacy) {
@@ -1125,13 +1126,13 @@ impl TorboxRuntime {
                                 let snapshot = RemoteSnapshot::of(item);
                                 changed |= learn_privacy(record, &snapshot);
                                 if seeds && !snapshot.state.is_seeding() {
-                                    seeding_ended.insert(record.id.clone());
+                                    seeding_ended.insert(record.id.clone(), SeedingEnd::Stopped);
                                 }
                                 snapshots.insert(record.id.clone(), snapshot);
                             }
                             // Confirmed gone by the single-item read.
                             None => {
-                                seeding_ended.insert(record.id.clone());
+                                seeding_ended.insert(record.id.clone(), SeedingEnd::Gone);
                             }
                         }
                     }
@@ -1720,7 +1721,7 @@ impl TorboxDownloadClient {
         &self,
         records: Vec<TorboxJobRecord>,
         snapshots: &HashMap<String, RemoteSnapshot>,
-        seeding_ended: &HashSet<String>,
+        seeding_ended: &HashMap<String, SeedingEnd>,
         want: impl Fn(&TorboxJobRecord, Option<&HttpJob>) -> bool,
     ) -> AppResult<Vec<DownloadQueueItem>> {
         let engine_ids: HashSet<&str> = records
@@ -1759,7 +1760,7 @@ impl TorboxDownloadClient {
                 record,
                 engine.map(|(job, live)| (job, *live)),
                 snapshots.get(&record.id),
-                seeding_ended.contains(&record.id),
+                seeding_ended.get(&record.id).copied(),
             ));
         }
         Ok(items)
@@ -2313,7 +2314,7 @@ fn queue_item(
     record: &TorboxJobRecord,
     engine: Option<(&HttpJob, Option<LiveSnapshot>)>,
     snapshot: Option<&RemoteSnapshot>,
-    seeding_ended: bool,
+    seeding_ended: Option<SeedingEnd>,
 ) -> DownloadQueueItem {
     let mut item = match engine {
         Some((job, live)) => queue_item_for(job, live, CLIENT_TYPE),
@@ -2333,6 +2334,15 @@ fn queue_item(
         ));
     }
     item
+}
+
+/// Why the poller stopped watching a finished torrent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SeedingEnd {
+    /// TorBox still holds the item and no longer seeds it.
+    Stopped,
+    /// TorBox confirmed it holds the item no more.
+    Gone,
 }
 
 /// One figure across both phases that never goes backwards: TorBox's own
@@ -2439,7 +2449,7 @@ fn seeding_snapshot(
     record: &TorboxJobRecord,
     engine: Option<&HttpJob>,
     snapshot: Option<&RemoteSnapshot>,
-    seeding_ended: bool,
+    seeding_ended: Option<SeedingEnd>,
 ) -> DownloadSeedingSnapshot {
     let downloaded =
         record.torbox_finished() || snapshot.is_some_and(|snapshot| snapshot.downloaded);
@@ -2449,7 +2459,7 @@ fn seeding_snapshot(
     // TorBox confirmed it holds the item no more, or the job failed before
     // TorBox finished it: nothing is seeded.
     let never_finished = record.phase == TorboxJobPhase::Failed && !record.torbox_finished();
-    let can_remove = if seeding_ended || never_finished {
+    let can_remove = if seeding_ended.is_some() || never_finished {
         Some(true)
     } else if record.never_remove && !record.has_seed_goal() {
         // TorBox was asked to seed with no goal to reach: it keeps seeding,
@@ -2472,6 +2482,7 @@ fn seeding_snapshot(
         completed_at: record
             .remote_finished_at
             .map(|at: DateTime<Utc>| at.to_rfc3339()),
+        torrent_gone: seeding_ended == Some(SeedingEnd::Gone),
         seed_goal_ratio: record.seed_goal_ratio,
         seed_goal_seconds: record.seed_goal_seconds,
         never_remove: false,

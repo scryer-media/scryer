@@ -83,6 +83,7 @@ pub(crate) mod reason {
     pub const PROFILE_NEVER_REMOVE: &str = "profile_never_remove";
     pub const PRIVATE_WITHOUT_GOALS: &str = "private_torrent_without_resolved_goals";
     pub const PROFILE_GOAL_MET: &str = "profile_goal_met";
+    pub const TORRENT_GONE_FROM_SEEDER: &str = "torrent_gone_from_seeder";
     pub const PROFILE_GOAL_UNMET: &str = "profile_goal_unmet";
     pub const CLIENT_OBLIGATION_MET: &str = "client_reports_seeding_obligation_met";
     pub const CLIENT_LIMIT_UNMET: &str = "client_reports_unmet_seed_limit";
@@ -306,6 +307,9 @@ pub(crate) struct TorrentSeedingObservation {
     /// When the payload finished downloading; the wall-clock fallback for the
     /// time axis on clients with no seed-time counter.
     pub completed_at: Option<DateTime<Utc>>,
+    /// The torrent the client seeded from is gone; the entry and its local
+    /// copy remain. Seeding can never resume.
+    pub torrent_gone: bool,
 }
 
 impl From<&DownloadSeedingSnapshot> for TorrentSeedingObservation {
@@ -324,6 +328,7 @@ impl From<&DownloadSeedingSnapshot> for TorrentSeedingObservation {
                 .as_deref()
                 .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
                 .map(|value| value.with_timezone(&Utc)),
+            torrent_gone: snapshot.torrent_gone,
         }
     }
 }
@@ -512,6 +517,20 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
     }
 
     let goals = input.goals.clone().unwrap_or_default();
+
+    // The torrent the client seeded from is gone while the entry and its
+    // local copy remain: seeding can never resume, so the obligation ends as
+    // it does when the goal is met, and the profile's goal-met action applies
+    // to the entry and its local copy.
+    if observation.torrent_gone {
+        return SeedingGateDecision::new(
+            SeedingGateOutcome::Released {
+                action: goal_met_action_for(&goals),
+            },
+            reason::TORRENT_GONE_FROM_SEEDER,
+            data_stable,
+        );
+    }
 
     // Profile-level hard stop: seed forever.
     if goals.never_remove {
@@ -1421,6 +1440,66 @@ mod tests {
         assert_eq!(decision.reason, "torrent_no_longer_in_client");
     }
 
+    // A client that fetched the payload from a remote seedbox keeps the
+    // entry and its local copy when the seedbox drops the torrent. Seeding
+    // can never resume, so the hold ends as a met goal ends it, with the
+    // profile's goal-met action.
+    #[test]
+    fn a_torrent_gone_from_its_seeder_ends_the_hold_like_a_met_goal() {
+        let unmet = TorrentSeedingObservation {
+            seed_ratio: Some(0.1),
+            seed_time_seconds: Some(60),
+            can_remove: Some(false),
+            completed_at: Some(Utc::now()),
+            ..TorrentSeedingObservation::default()
+        };
+        let cases = [
+            Some(goals(None, Some(86_400))),
+            Some(goals(Some(1.0), None)),
+            Some(PersistedSeedGoals {
+                never_remove: true,
+                ..goals(None, None)
+            }),
+            Some(PersistedSeedGoals {
+                goal_met_action: Some(SeedGoalMetAction::StopSeeding),
+                ..goals(Some(1.0), None)
+            }),
+            None,
+        ];
+        for goals in cases {
+            let expected = goals
+                .as_ref()
+                .and_then(|goals| goals.goal_met_action)
+                .unwrap_or_default();
+            let held = evaluate_seeding_gate(&SeedingGateInput {
+                client_type: "torbox".to_string(),
+                goals: goals.clone(),
+                observation: Some(TorrentSeedingObservation {
+                    is_private: Some(true),
+                    ..unmet.clone()
+                }),
+                ..SeedingGateInput::default()
+            });
+            assert_eq!(held.outcome, SeedingGateOutcome::Hold, "{goals:?}");
+            let gone = evaluate_seeding_gate(&SeedingGateInput {
+                client_type: "torbox".to_string(),
+                goals: goals.clone(),
+                observation: Some(TorrentSeedingObservation {
+                    is_private: Some(true),
+                    torrent_gone: true,
+                    ..unmet.clone()
+                }),
+                ..SeedingGateInput::default()
+            });
+            assert_eq!(
+                gone.outcome,
+                SeedingGateOutcome::Released { action: expected },
+                "{goals:?}"
+            );
+            assert_eq!(gone.reason, "torrent_gone_from_seeder");
+        }
+    }
+
     #[test]
     fn torrent_blackhole_is_never_auto_removed() {
         let decision = evaluate_seeding_gate(&SeedingGateInput {
@@ -1495,6 +1574,7 @@ mod tests {
                 is_private: Some(false),
                 uploaded_bytes: Some(10),
                 completed_at: Some("2026-01-01T01:00:00+00:00".to_string()),
+                torrent_gone: false,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
                 never_remove: false,

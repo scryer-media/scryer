@@ -1406,6 +1406,7 @@ async fn seeding_torrent_reports_ratio_until_torbox_stops_seeding() {
         .clone()
         .unwrap();
     assert_eq!(seeding.can_remove, Some(true), "TorBox stopped seeding");
+    assert!(!seeding.torrent_gone, "TorBox still holds the item");
 
     // Nothing is left to learn: the next poll reads nothing.
     fixture.server.reset().await;
@@ -1910,6 +1911,42 @@ async fn torrent_of_unknown_privacy_whose_item_is_gone_is_removable() {
         Some(true),
         "TorBox holds nothing left to seed"
     );
+    assert!(seeding.torrent_gone, "TorBox confirmed the item is gone");
+}
+
+#[tokio::test]
+async fn a_seeding_torrent_torbox_drops_is_reported_gone_not_just_stopped() {
+    let fixture = Fixture::new().await;
+    fixture.mount_torrent_create(101).await;
+    fixture
+        .mount_list(
+            "torrents",
+            vec![item(101, "uploading", true, season_files())],
+        )
+        .await;
+    fixture.mount_links("torrents").await;
+    let runtime = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let mut request = magnet_request("Synthetic.Show.S01.WEB");
+    request.seed_goal_seconds = Some(86_400);
+    run_torrent_to_completion(&fixture, &runtime, &request).await;
+    let seeding = client.list_history().await.unwrap()[0]
+        .seeding
+        .clone()
+        .unwrap();
+    assert!(!seeding.torrent_gone);
+
+    // TorBox drops the item before the goal is met.
+    fixture.server.reset().await;
+    fixture.mount_list("torrents", vec![]).await;
+    runtime.poll_once().await.unwrap();
+    let seeding = client.list_history().await.unwrap()[0]
+        .seeding
+        .clone()
+        .unwrap();
+    assert!(seeding.torrent_gone, "TorBox confirmed the item is gone");
+    assert_eq!(seeding.can_remove, Some(true));
+    assert_eq!(seeding.seed_goal_seconds, Some(86_400));
 }
 
 #[tokio::test]
