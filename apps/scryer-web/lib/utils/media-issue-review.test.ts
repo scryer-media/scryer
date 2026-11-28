@@ -5,6 +5,7 @@ import {
   MEDIA_ISSUE_HARD_LINKED_COPY_REASON,
   mediaIssueReasonKey,
   mediaIssueRecycleApprovalVariables,
+  mediaIssueRecycleOffered,
   mediaIssueRefusalKey,
 } from "./media-issue-review.ts";
 
@@ -12,6 +13,8 @@ const issue = {
   id: "report-1",
   status: "PENDING",
   remediation: "RECYCLE_AND_SEARCH",
+  authorizedRemediation: null,
+  executionStatus: "NONE",
 } as const;
 const preview = { fingerprint: "reviewed-fingerprint", mediaCount: 1 };
 
@@ -85,6 +88,45 @@ test("recycle cannot be escalated from mark-only or used when the bin is unavail
   assert.equal(
     mediaIssueRecycleApprovalVariables(issue, preview, "DELETE", false),
     null,
+  );
+});
+
+test("recycle is offered for a rule-marked report and a failed recycle", () => {
+  const ruleMarked = {
+    ...issue,
+    status: "APPROVED",
+    authorizedRemediation: "MARK_BAD",
+    executionStatus: "BLOCKED",
+  } as const;
+  const failed = {
+    ...issue,
+    status: "APPROVED",
+    authorizedRemediation: "RECYCLE_AND_SEARCH",
+    executionStatus: "RECYCLE_FAILED",
+  } as const;
+  assert.equal(mediaIssueRecycleOffered(issue), true);
+  assert.equal(mediaIssueRecycleOffered(ruleMarked), true);
+  assert.equal(mediaIssueRecycleOffered(failed), true);
+  assert.deepEqual(
+    mediaIssueRecycleApprovalVariables(ruleMarked, preview, "DELETE", true),
+    {
+      issueId: "report-1",
+      previewFingerprint: "reviewed-fingerprint",
+      typedConfirmation: "DELETE",
+    },
+  );
+  // The reporter asked only for a mark, or the recycle is already under way.
+  assert.equal(
+    mediaIssueRecycleOffered({ ...ruleMarked, remediation: "MARK_BAD" }),
+    false,
+  );
+  assert.equal(
+    mediaIssueRecycleOffered({ ...failed, executionStatus: "SEARCHING" }),
+    false,
+  );
+  assert.equal(
+    mediaIssueRecycleOffered({ ...issue, status: "REJECTED" }),
+    false,
   );
 });
 
