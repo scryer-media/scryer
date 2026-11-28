@@ -626,8 +626,12 @@ impl LibraryMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let file_id = input.file_id.to_string();
+        let linked = crate::mappers::to_linked_film_delete(
+            input.linked_film_choice,
+            input.linked_film_others,
+        );
         let accepted = app
-            .start_delete_media_file_job(
+            .start_delete_media_file_job_with_linked_film(
                 &actor,
                 &file_id,
                 input.delete_from_disk.unwrap_or(false),
@@ -637,6 +641,7 @@ impl LibraryMutations {
                         preview_fingerprint,
                         typed_confirmation: input.typed_confirmation,
                     }),
+                linked,
             )
             .await
             .map_err(to_gql_error)?;

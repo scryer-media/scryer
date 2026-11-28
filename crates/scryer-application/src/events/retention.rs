@@ -40,6 +40,9 @@ pub(crate) const fn retention_class_for_domain_event_type(
         | DomainEventType::MediaFileAnalyzed
         | DomainEventType::MediaFileRenamed
         | DomainEventType::MediaFileReassigned
+        | DomainEventType::FilmFileLinked
+        | DomainEventType::FilmFileLinkBroken
+        | DomainEventType::FilmFileLinkCleared
         | DomainEventType::MediaFileDeleted
         | DomainEventType::MediaFileRestored
         | DomainEventType::MediaFileUpgraded

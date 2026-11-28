@@ -6682,6 +6682,16 @@ pub mod film_link {
     pub const DELETE_OTHER_PERMISSION_DENIED: &str = "FILM_LINK_DELETE_OTHER_PERMISSION_DENIED";
     /// The first removal was done, but the other title's file was kept.
     pub const SECOND_DELETE_FAILED: &str = "FILM_LINK_SECOND_DELETE_FAILED";
+    /// The other title was being deleted, moved or changed, so the follow was skipped.
+    pub const OTHER_TITLE_BUSY: &str = "FILM_LINK_OTHER_TITLE_BUSY";
+    /// Whether the two names hold one file could not be read.
+    pub const SHARING_UNKNOWN: &str = "FILM_LINK_SHARING_UNKNOWN";
+    /// The actor lacks a permission the film link needs.
+    pub const PERMISSION_DENIED: &str = "FILM_LINK_PERMISSION_DENIED";
+    /// A title, file or series movie of the pair no longer exists.
+    pub const NOT_FOUND: &str = "FILM_LINK_NOT_FOUND";
+    /// The film link stopped on an unexpected failure, such as a database error.
+    pub const UNEXPECTED_FAILURE: &str = "FILM_LINK_UNEXPECTED_FAILURE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         NOT_SAME_FILM,
@@ -6701,6 +6711,11 @@ pub mod film_link {
         DELETE_CHOICE_REQUIRED,
         DELETE_OTHER_PERMISSION_DENIED,
         SECOND_DELETE_FAILED,
+        OTHER_TITLE_BUSY,
+        SHARING_UNKNOWN,
+        PERMISSION_DENIED,
+        NOT_FOUND,
+        UNEXPECTED_FAILURE,
     ];
 
     /// The other title of a pair a refusal or partial result is about.

@@ -88,6 +88,9 @@ pub struct DeletePreview {
     pub typed_confirmation_prompt: Option<String>,
     pub target_label: String,
     pub sample_paths: Vec<String>,
+    /// Set when what this delete removes shares a film file with another
+    /// title: the delete then needs a [`crate::LinkedFilmChoice`].
+    pub linked_film: Option<crate::LinkedFilmPreview>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,6 +104,37 @@ pub struct DeleteTitlePreviewResult {
 pub struct DeleteTitlesPreview {
     pub preview: DeletePreview,
     pub items: Vec<DeleteTitlePreviewResult>,
+    /// The requested titles that share a film file with a title outside the
+    /// request. When any is listed, a delete with files needs one
+    /// [`crate::LinkedFilmChoice`] for all of them.
+    pub linked_film_title_ids: Vec<String>,
+    /// The other titles a [`crate::LinkedFilmChoice::BothNames`] delete also
+    /// removes. Built only when asked for; empty otherwise.
+    pub linked_film_others: Vec<LinkedFilmOtherTitlePreview>,
+    /// Whether a [`crate::LinkedFilmChoice::BothNames`] delete needs the
+    /// typed confirmation, counting the other titles' files too. False when
+    /// the other titles were not asked for.
+    pub both_names_requires_typed_confirmation: bool,
+}
+
+/// One other title a both-names bulk delete also removes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedFilmOtherTitlePreview {
+    /// Absent when the actor cannot manage the title.
+    pub title_id: Option<String>,
+    /// Absent when the actor cannot manage the title.
+    pub title_name: Option<String>,
+    /// Whether the actor can delete the title. When any listed title is not
+    /// visible, only [`crate::LinkedFilmChoice::ThisNameOnly`] is offered.
+    pub visible: bool,
+    /// Files its delete removes from disk. Absent when not visible or its
+    /// preview failed.
+    pub file_count: Option<i32>,
+    /// Bytes its media files take. Absent when not visible.
+    pub size_bytes: Option<i64>,
+    /// The fingerprint to send back for it. Absent when not visible or its
+    /// preview failed.
+    pub preview_fingerprint: Option<String>,
 }
 
 /// One media file targeted by a batch episode-file delete, with the requested
@@ -288,12 +322,40 @@ impl UserDeleteManifest {
                 .take(DELETE_PREVIEW_SAMPLE_PATH_LIMIT)
                 .map(|entry| entry.path.display().to_string())
                 .collect(),
+            linked_film: None,
         }
     }
 }
 
 impl AppUseCase {
     pub async fn preview_delete_title_files(
+        &self,
+        actor: &User,
+        title_id: &str,
+    ) -> AppResult<DeletePreview> {
+        self.preview_delete_title_files_with(actor, title_id, true)
+            .await
+    }
+
+    /// [`Self::preview_delete_title_files`], building the other titles' own
+    /// delete previews for a shared film file only when `other_previews`.
+    pub async fn preview_delete_title_files_with(
+        &self,
+        actor: &User,
+        title_id: &str,
+        other_previews: bool,
+    ) -> AppResult<DeletePreview> {
+        let mut preview = self
+            .preview_delete_title_files_unpaired(actor, title_id)
+            .await?;
+        preview.linked_film = self
+            .linked_film_title_preview(actor, title_id, &preview, other_previews)
+            .await?;
+        Ok(preview)
+    }
+
+    /// [`Self::preview_delete_title_files`] without the paired-film part.
+    pub async fn preview_delete_title_files_unpaired(
         &self,
         actor: &User,
         title_id: &str,
@@ -312,6 +374,61 @@ impl AppUseCase {
         actor: &User,
         title_ids: &[String],
     ) -> AppResult<DeleteTitlesPreview> {
+        self.preview_delete_titles_files_with(actor, title_ids, false)
+            .await
+    }
+
+    /// [`Self::preview_delete_titles_files`], with the other titles a
+    /// both-names delete also removes when `linked_film_others`: their
+    /// previews come from the same pass as the requested titles', their sizes
+    /// from one batched read, and the actor's grant once per library.
+    pub async fn preview_delete_titles_files_with(
+        &self,
+        actor: &User,
+        requested_title_ids: &[String],
+        linked_film_others: bool,
+    ) -> AppResult<DeleteTitlesPreview> {
+        let (linked_film_title_ids, follower_ids) =
+            self.linked_film_sides_outside(requested_title_ids).await?;
+        let followers = if linked_film_others && !follower_ids.is_empty() {
+            let titles = self
+                .services
+                .catalog
+                .titles
+                .get_by_ids(&follower_ids)
+                .await?
+                .into_iter()
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>();
+            let authorization = self.authorization_for_actor(actor).await?;
+            let mut followers = Vec::with_capacity(follower_ids.len());
+            for id in &follower_ids {
+                // A title already gone has nothing left to delete.
+                let Some(title) = titles.get(id) else {
+                    continue;
+                };
+                let visible = crate::authorization::effective_library_permission(
+                    &authorization,
+                    &title.library_id,
+                    scryer_domain::LibraryPermission::ManageTitles,
+                );
+                followers.push((title.clone(), visible));
+            }
+            followers
+        } else {
+            Vec::new()
+        };
+        let visible_follower_ids = followers
+            .iter()
+            .filter(|(_, visible)| *visible)
+            .map(|(title, _)| title.id.clone())
+            .collect::<Vec<_>>();
+        let preview_ids = requested_title_ids
+            .iter()
+            .cloned()
+            .chain(visible_follower_ids.iter().cloned())
+            .collect::<Vec<_>>();
+        let title_ids = preview_ids.as_slice();
         let mut items = Vec::with_capacity(title_ids.len());
         let title_infos = self
             .services
@@ -387,8 +504,64 @@ impl AppUseCase {
             }
         }
 
+        let follower_items = items.split_off(requested_title_ids.len());
         let preview = aggregate_delete_title_previews(&items);
-        Ok(DeleteTitlesPreview { preview, items })
+        let both_names_requires_typed_confirmation = !followers.is_empty()
+            && aggregate_delete_title_previews(
+                &items
+                    .iter()
+                    .chain(follower_items.iter())
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            )
+            .requires_typed_confirmation;
+        let sizes = if visible_follower_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .library
+                .media_files
+                .list_title_media_size_summaries(&visible_follower_ids)
+                .await?
+                .into_iter()
+                .map(|summary| (summary.title_id, summary.total_size_bytes))
+                .collect::<HashMap<_, _>>()
+        };
+        let follower_previews = follower_items
+            .into_iter()
+            .map(|item| (item.title_id, item.preview))
+            .collect::<HashMap<_, _>>();
+        let linked_film_others = followers
+            .into_iter()
+            .map(|(title, visible)| {
+                if !visible {
+                    return LinkedFilmOtherTitlePreview {
+                        title_id: None,
+                        title_name: None,
+                        visible: false,
+                        file_count: None,
+                        size_bytes: None,
+                        preview_fingerprint: None,
+                    };
+                }
+                let preview = follower_previews.get(&title.id).cloned().flatten();
+                LinkedFilmOtherTitlePreview {
+                    size_bytes: Some(sizes.get(&title.id).copied().unwrap_or_default()),
+                    file_count: preview.as_ref().map(|preview| preview.total_file_count),
+                    preview_fingerprint: preview.map(|preview| preview.fingerprint),
+                    title_name: Some(title.name),
+                    title_id: Some(title.id),
+                    visible: true,
+                }
+            })
+            .collect();
+        Ok(DeleteTitlesPreview {
+            preview,
+            items,
+            linked_film_title_ids,
+            linked_film_others,
+            both_names_requires_typed_confirmation,
+        })
     }
 
     async fn preview_delete_title_files_with_shared_context(
@@ -479,6 +652,33 @@ impl AppUseCase {
     }
 
     pub async fn preview_delete_media_file(
+        &self,
+        actor: &User,
+        file_id: &str,
+    ) -> AppResult<DeletePreview> {
+        self.preview_delete_media_file_with(actor, file_id, true)
+            .await
+    }
+
+    /// [`Self::preview_delete_media_file`], building the other file's own
+    /// delete preview for a shared film file only when `other_previews`.
+    pub async fn preview_delete_media_file_with(
+        &self,
+        actor: &User,
+        file_id: &str,
+        other_previews: bool,
+    ) -> AppResult<DeletePreview> {
+        let mut preview = self
+            .preview_delete_media_file_unpaired(actor, file_id)
+            .await?;
+        preview.linked_film = self
+            .linked_film_file_preview(actor, file_id, other_previews)
+            .await?;
+        Ok(preview)
+    }
+
+    /// [`Self::preview_delete_media_file`] without the paired-film part.
+    pub async fn preview_delete_media_file_unpaired(
         &self,
         actor: &User,
         file_id: &str,
@@ -2183,7 +2383,7 @@ fn finalize_manifest(
     }
 }
 
-fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]) -> DeletePreview {
+pub(crate) fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]) -> DeletePreview {
     let mut total_file_count = 0i32;
     let mut media_count = 0i32;
     let mut subtitle_count = 0i32;
@@ -2236,6 +2436,7 @@ fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]) -> Delete
             .then(|| DELETE_TYPED_CONFIRMATION_PROMPT.to_string()),
         target_label: format!("{} selected titles", items.len()),
         sample_paths,
+        linked_film: None,
     }
 }
 
@@ -2308,6 +2509,7 @@ fn aggregate_delete_episode_file_previews(
             .then(|| DELETE_TYPED_CONFIRMATION_PROMPT.to_string()),
         target_label: format!("{} selected episode files", items.len()),
         sample_paths,
+        linked_film: None,
     }
 }
 
@@ -2837,6 +3039,7 @@ mod tests {
                 typed_confirmation_prompt: None,
                 target_label: file_id.to_string(),
                 sample_paths: vec![format!("/data/series/{file_id}.mkv")],
+                linked_film: None,
             }),
             error: None,
         }

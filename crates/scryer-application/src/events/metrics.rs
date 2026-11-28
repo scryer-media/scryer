@@ -281,6 +281,9 @@ fn payload_title(payload: &DomainEventPayload) -> Option<&TitleContextSnapshot> 
         DomainEventPayload::MediaFileAnalyzed(data) => Some(&data.title),
         DomainEventPayload::MediaFileRenamed(data) => Some(&data.title),
         DomainEventPayload::MediaFileReassigned(data) => Some(&data.title),
+        DomainEventPayload::FilmFileLinked(data)
+        | DomainEventPayload::FilmFileLinkBroken(data)
+        | DomainEventPayload::FilmFileLinkCleared(data) => Some(&data.title),
         DomainEventPayload::MediaFileDeleted(data) => Some(&data.title),
         DomainEventPayload::MediaFileRestored(data) => Some(&data.title),
         DomainEventPayload::MediaFileUpgraded(data) => Some(&data.title),

@@ -354,7 +354,8 @@ impl ShowRepository for MockShowRepo {
             .await
             .iter()
             .filter(|link| {
-                title_ids.contains(&link.series_title_id) || title_ids.contains(&link.movie_title_id)
+                title_ids.contains(&link.series_title_id)
+                    || title_ids.contains(&link.movie_title_id)
             })
             .cloned()
             .collect::<Vec<_>>();

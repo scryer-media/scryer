@@ -819,8 +819,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A film tracked both as a movie and as a series movie is looked up by
     // its TMDB id through `seriesMoviesTrackingFilm`: 205->206.
     assert!(query_field_names.contains(&"seriesMoviesTrackingFilm"));
+    // The add dialog asks which series movies of the same film it can share a
+    // file with through `filmLinkAddCandidates`: 206->207.
+    assert!(query_field_names.contains(&"filmLinkAddCandidates"));
     assert_eq!(
-        query_field_count, 206,
+        query_field_count, 207,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -956,8 +959,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Changing monitoring for a selection of episodes adds
     // `setEpisodesMonitored`, one call instead of one per episode: 301->302.
     assert!(mutation_field_names.contains(&"setEpisodesMonitored"));
+    // Sharing one film file between a movie and a series movie adds
+    // `linkSameFilmFiles` and `unlinkSameFilmFiles`: 302->304.
+    assert!(mutation_field_names.contains(&"linkSameFilmFiles"));
+    assert!(mutation_field_names.contains(&"unlinkSameFilmFiles"));
     assert_eq!(
-        mutation_field_count, 302,
+        mutation_field_count, 304,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1612,21 +1619,42 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode monitoring for a selection adds SetEpisodesMonitoredInput:
     // INPUT_OBJECT 253->254, public types 1067->1068.
     assert!(public_type_names.contains(&"SetEpisodesMonitoredInput"));
+    // A shared film file adds six objects (the link, the add candidate, the
+    // delete preview's pair, other side and removal, and the other title of a
+    // multi-title delete), three inputs (link, unlink, and the other side a
+    // delete removes), and two enums (link state and delete choice): OBJECT
+    // 581->587, INPUT_OBJECT 254->257, ENUM 221->223, public types
+    // 1068->1079.
+    for name in [
+        "FilmFileLinkPayload",
+        "FilmLinkAddCandidatePayload",
+        "LinkedFilmPreviewPayload",
+        "LinkedFilmOtherPreviewPayload",
+        "LinkedFilmOtherTitlePreviewPayload",
+        "LinkedFilmRemovalPayload",
+        "LinkSameFilmFilesInput",
+        "UnlinkSameFilmFilesInput",
+        "LinkedFilmOtherInput",
+        "FilmFileLinkStateValue",
+        "LinkedFilmChoiceValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1068,
+        1079,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 581);
+    assert_eq!(kind_count("OBJECT"), 587);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 254);
+    assert_eq!(kind_count("INPUT_OBJECT"), 257);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
-    assert_eq!(kind_count("ENUM"), 221);
+    assert_eq!(kind_count("ENUM"), 223);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -4346,7 +4374,9 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "fileId",
             "deleteFromDisk",
             "previewFingerprint",
-            "typedConfirmation"
+            "typedConfirmation",
+            "linkedFilmChoice",
+            "linkedFilmOthers"
         ]
     );
 
@@ -4424,7 +4454,9 @@ async fn graphql_introspection_title_delete_uses_payload_result() {
             "titleId",
             "deleteFilesOnDisk",
             "previewFingerprint",
-            "typedConfirmation"
+            "typedConfirmation",
+            "linkedFilmChoice",
+            "linkedFilmOthers"
         ]
     );
 

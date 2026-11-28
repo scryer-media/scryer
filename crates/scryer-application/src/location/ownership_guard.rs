@@ -589,6 +589,15 @@ pub const COMPLETED_IMPORT_ENTRY: GuardedEntry = GuardedEntry {
     constant: "COMPLETED_IMPORT_ENTRY",
 };
 
+/// The film file of a linked pair following into the other title, checked
+/// before anything is placed in that title's folder.
+pub const FILM_FILE_FOLLOW_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::Import,
+    module: "import/workflow/film_link.rs",
+    function: "admit_follow_into",
+    constant: "FILM_FILE_FOLLOW_ENTRY",
+};
+
 /// Operator-driven manual imports, which do not pass through the completed
 /// download dispatcher.
 pub const MANUAL_IMPORT_ENTRY: GuardedEntry = GuardedEntry {
@@ -827,6 +836,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &TITLE_DOWNLOAD_ENTRY,
     &LIBRARY_SCAN_ENTRY,
     &COMPLETED_IMPORT_ENTRY,
+    &FILM_FILE_FOLLOW_ENTRY,
     &MANUAL_IMPORT_ENTRY,
     &RENAME_APPLY_ENTRY,
     &TITLE_DELETE_ENTRY,
@@ -1529,6 +1539,10 @@ mod tests {
         (
             "import/workflow/manual.rs",
             include_str!("../import/workflow/manual.rs"),
+        ),
+        (
+            "import/workflow/film_link.rs",
+            include_str!("../import/workflow/film_link.rs"),
         ),
         (
             "catalog/workflow/delete.rs",

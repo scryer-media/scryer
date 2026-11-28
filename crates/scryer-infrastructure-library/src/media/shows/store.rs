@@ -2,9 +2,9 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CatalogOwnedProbe, CatalogOwnedSeriesMovieRecord, CollectionUpdate,
-    EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, PrimaryCollectionSummary, ScopedExternalId,
-    FilmFileLink, FilmFileLinkState, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
-    ShowRepository, TitleExternalIdLookup,
+    EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState,
+    PrimaryCollectionSummary, ScopedExternalId, SeriesMovieExternalIdLookupMatch,
+    SeriesMovieTmdbMatch, ShowRepository, TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -4083,7 +4083,10 @@ mod collection_ordered_path_tests {
             reason: None,
             linked_at: Some("2026-01-01T00:00:00Z".into()),
         };
-        store.set_film_file_link(&linked).await.expect("record pair");
+        store
+            .set_film_file_link(&linked)
+            .await
+            .expect("record pair");
         let broken = FilmFileLink {
             series_movie_link_id: "link-c".into(),
             series_title_id: "series-c".into(),
@@ -4092,7 +4095,10 @@ mod collection_ordered_path_tests {
             reason: Some("FILM_LINK_CROSS_VOLUME".into()),
             linked_at: None,
         };
-        store.set_film_file_link(&broken).await.expect("record broken pair");
+        store
+            .set_film_file_link(&broken)
+            .await
+            .expect("record broken pair");
         let missing = FilmFileLink {
             series_movie_link_id: "link-missing".into(),
             ..linked.clone()

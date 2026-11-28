@@ -461,7 +461,10 @@ impl AppUseCase {
             external_actor: actor.cloned(),
             ..Default::default()
         };
-        let mut pass = super::rss::RssPassState::default();
+        let mut pass = super::rss::RssPassState {
+            movie_facet_disabled: self.disabled_facets().await?.contains(&MediaFacet::Movie),
+            ..super::rss::RssPassState::default()
+        };
         let mut context = super::RssTitleContext::new(&title.id);
         if has_episodes {
             self.process_rss_series_releases(

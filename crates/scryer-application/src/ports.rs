@@ -10502,6 +10502,27 @@ pub trait MediaFileRepository: Send + Sync {
         title_id: &str,
     ) -> AppResult<Vec<String>>;
 
+    /// The files of `title_id` that may hold a film: with
+    /// `Some(series_movie_link_id)`, the files mapped to that series movie;
+    /// with `None`, the files mapped to no series movie. Callers still check
+    /// the role. The default filters the title's files; SQL stores read only
+    /// the matching ones.
+    async fn list_film_files_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| match series_movie_link_id {
+                Some(link_id) => file.series_movie_link_ids.iter().any(|id| id == link_id),
+                None => file.series_movie_link_ids.is_empty(),
+            })
+            .collect())
+    }
+
     /// [`Self::list_series_movie_link_ids_with_files_for_title`] for several
     /// titles: every link id any of them answers, each once. Any number of
     /// ids is accepted; SQL stores read them together.
@@ -10592,11 +10613,16 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// Explicit title searches may override title monitoring without changing it.
-    /// Episode and series-movie monitoring still apply.
+    /// Episode and series-movie monitoring still apply. With
+    /// `follow_linked_movies`, a series movie whose film file is linked to a
+    /// monitored movie title is left out: it follows that title's imports.
+    /// Callers pass false while the Movie facet is off for the instance, so
+    /// the series movie searches for itself.
     async fn list_missing_scope_candidates_for_search(
         &self,
         title_id: Option<&str>,
         _respect_title_monitoring: bool,
+        _follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
         self.list_missing_scope_candidates_for_title(title_id).await
     }

@@ -57,6 +57,30 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
                 data.episode_ids.len()
             ),
         ),
+        DomainEventPayload::FilmFileLinked(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Info,
+            format!(
+                "'{}' now shares its film file with '{}'.",
+                data.title.title_name, data.other_title_name
+            ),
+        ),
+        DomainEventPayload::FilmFileLinkBroken(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Warning,
+            format!(
+                "'{}' no longer shares its film file with '{}'.",
+                data.title.title_name, data.other_title_name
+            ),
+        ),
+        DomainEventPayload::FilmFileLinkCleared(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Info,
+            format!(
+                "'{}' stopped sharing its film file with '{}', which keeps its own name for the file.",
+                data.title.title_name, data.other_title_name
+            ),
+        ),
         DomainEventPayload::ConfigurationChanged(data) => (
             ActivityKind::SettingSaved,
             ActivitySeverity::Success,
@@ -1162,6 +1186,9 @@ pub(crate) fn history_event_from_domain_event(event: &DomainEvent) -> Option<His
         DomainEventPayload::TitleUpdated(_) => EventType::TitleUpdated,
         DomainEventPayload::TitleRematched(_) => EventType::TitleUpdated,
         DomainEventPayload::MediaFileReassigned(_) => EventType::TitleUpdated,
+        DomainEventPayload::FilmFileLinked(_)
+        | DomainEventPayload::FilmFileLinkBroken(_)
+        | DomainEventPayload::FilmFileLinkCleared(_) => EventType::TitleUpdated,
         DomainEventPayload::MediaFileUpgraded(_) => EventType::FileUpgraded,
         DomainEventPayload::DownloadFailed(_)
         | DomainEventPayload::ReleaseBlocklisted(_)
