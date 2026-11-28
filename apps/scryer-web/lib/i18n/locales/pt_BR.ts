@@ -103,9 +103,9 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "Conexões por host",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "Quantos downloads podem buscar do mesmo servidor ao mesmo tempo (1 a 8).",
-  "settings.downloadClientHttpBandwidthLimit": "Limite de banda (KB/s)",
+  "settings.downloadClientHttpBandwidthLimit": "Limite de banda (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Compartilhado por todos os downloads deste cliente. Vazio ou 0 significa ilimitado.",
+    "Limita o download para esta máquina, compartilhado por todos os downloads deste cliente. Vazio ou 0 significa ilimitado.",
   "settings.downloadClientTorboxApiKey": "Token de API",
   "settings.downloadClientTorboxApiKeyHelp": "O token de API da conta TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Somente em cache",

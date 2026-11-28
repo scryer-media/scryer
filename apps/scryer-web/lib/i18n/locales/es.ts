@@ -105,9 +105,9 @@ const es: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "Cuántas descargas pueden leer del mismo servidor a la vez (de 1 a 8).",
   "settings.downloadClientHttpBandwidthLimit":
-    "Límite de ancho de banda (KB/s)",
+    "Límite de ancho de banda (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Compartido por todas las descargas de este cliente. Vacío o 0 significa sin límite.",
+    "Limita la descarga a este equipo, compartido por todas las descargas de este cliente. Vacío o 0 significa sin límite.",
   "settings.downloadClientTorboxApiKey": "Token de API",
   "settings.downloadClientTorboxApiKeyHelp":
     "El token de API de la cuenta de TorBox.",
@@ -1585,7 +1585,8 @@ const es: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Asignar varios episodios a este archivo",
   "queue.manualImportApplySuggestions": "Aplicar sugerencias a todos",
-  "queue.manualImportApplySuggestionsSelected": "Aplicar sugerencias a la selección",
+  "queue.manualImportApplySuggestionsSelected":
+    "Aplicar sugerencias a la selección",
   "queue.manualImportSelectAll": "Seleccionar todo",
   "queue.manualImportSelectNone": "No seleccionar nada",
   "queue.manualImportSelectInvert": "Invertir selección",

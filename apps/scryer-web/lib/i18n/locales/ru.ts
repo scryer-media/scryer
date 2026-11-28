@@ -132,9 +132,9 @@ const ru: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "Соединений на хост",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "Сколько загрузок могут одновременно получать данные с одного сервера (от 1 до 8).",
-  "settings.downloadClientHttpBandwidthLimit": "Ограничение скорости (КБ/с)",
+  "settings.downloadClientHttpBandwidthLimit": "Ограничение скорости (КиБ/с)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
+    "Ограничивает загрузку на этот компьютер; общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
   "settings.downloadClientTorboxApiKey": "API-токен",
   "settings.downloadClientTorboxApiKeyHelp": "API-токен учётной записи TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Только из кэша",
@@ -1823,7 +1823,8 @@ const ru: LocaleDictionary = {
   "title.sortBy": "Сортировка",
   "title.sortAscending": "По возрастанию",
   "title.sortDescending": "По убыванию",
-  "title.sameFilmAsSeriesMovie": "Также отслеживается как фильм сериала {{titles}}.",
+  "title.sameFilmAsSeriesMovie":
+    "Также отслеживается как фильм сериала {{titles}}.",
   "title.sameFilmAsMovieTitle": "Также отслеживается как фильм: {{titles}}.",
   "title.sameFilmBeforeAdd": "Уже отслеживается как фильм сериала {{titles}}.",
   "title.sameFilmMarker": "Также отслеживается как фильм",
@@ -2337,7 +2338,8 @@ const ru: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Назначить этому файлу несколько эпизодов",
   "queue.manualImportApplySuggestions": "Применить предложения ко всем",
-  "queue.manualImportApplySuggestionsSelected": "Применить предложения к выбранным",
+  "queue.manualImportApplySuggestionsSelected":
+    "Применить предложения к выбранным",
   "queue.manualImportSelectAll": "Выбрать все",
   "queue.manualImportSelectNone": "Снять выбор",
   "queue.manualImportSelectInvert": "Инвертировать выбор",
@@ -2659,8 +2661,10 @@ const ru: LocaleDictionary = {
   "settings.loginEnabled": "Вход разрешён",
   "settings.loginDisabled": "Вход запрещён",
   "settings.accountOrigin.scryer": "Учётная запись Scryer",
-  "settings.accountOrigin.mediaServerLogin": "Создана при входе через {{provider}}",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Создана при входе через медиасервер",
+  "settings.accountOrigin.mediaServerLogin":
+    "Создана при входе через {{provider}}",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Создана при входе через медиасервер",
   "settings.linkedMediaServer": "Связана с {{provider}}",
   "settings.enableLogin": "Разрешить вход",
   "settings.disableLogin": "Запретить вход",
@@ -4649,8 +4653,10 @@ const ru: LocaleDictionary = {
   "history.placementRenamed": "Перемещён на место",
   "history.placementAlreadyPresent": "Уже в библиотеке",
   "history.linkFallbackFailed": "Скопирован, так как жёсткая ссылка не удалась",
-  "history.linkFallbackNotPossible": "Скопирован, так как жёсткая ссылка здесь невозможна",
-  "history.linkFallbackUnverifiable": "Скопирован, так как жёсткую ссылку не удалось проверить",
+  "history.linkFallbackNotPossible":
+    "Скопирован, так как жёсткая ссылка здесь невозможна",
+  "history.linkFallbackUnverifiable":
+    "Скопирован, так как жёсткую ссылку не удалось проверить",
   "history.linkFallbackError": "ошибка {{code}}",
   "convenience.title": "Упрощённые правила",
   "convenience.requiredAudioLabel": "Обязательные языки аудиодорожек",

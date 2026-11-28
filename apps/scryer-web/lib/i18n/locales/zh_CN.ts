@@ -91,9 +91,9 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "每个主机的连接数",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "可同时从同一服务器获取的下载数量（1 到 8）。",
-  "settings.downloadClientHttpBandwidthLimit": "带宽限制（KB/s）",
+  "settings.downloadClientHttpBandwidthLimit": "带宽限制（KiB/s）",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "由此客户端的所有下载共享。留空或 0 表示不限制。",
+    "限制下载到本机的速度，由此客户端的所有下载共享。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 令牌",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 账户的 API 令牌。",
   "settings.downloadClientTorboxCachedOnly": "仅限已缓存",

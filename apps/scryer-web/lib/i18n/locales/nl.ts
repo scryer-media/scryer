@@ -92,9 +92,9 @@ const nl: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "Verbindingen per host",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "Hoeveel downloads tegelijk van dezelfde server mogen halen (1 tot 8).",
-  "settings.downloadClientHttpBandwidthLimit": "Bandbreedtelimiet (KB/s)",
+  "settings.downloadClientHttpBandwidthLimit": "Bandbreedtelimiet (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Gedeeld door alle downloads van deze client. Leeg of 0 betekent onbeperkt.",
+    "Begrenst de download naar deze machine, gedeeld door alle downloads van deze client. Leeg of 0 betekent onbeperkt.",
   "settings.downloadClientTorboxApiKey": "API-token",
   "settings.downloadClientTorboxApiKeyHelp":
     "Het API-token van het TorBox-account.",
@@ -1605,9 +1605,11 @@ const nl: LocaleDictionary = {
   "title.sortBy": "Sorteren op",
   "title.sortAscending": "Oplopend",
   "title.sortDescending": "Aflopend",
-  "title.sameFilmAsSeriesMovie": "Wordt ook gevolgd als film van de serie {{titles}}.",
+  "title.sameFilmAsSeriesMovie":
+    "Wordt ook gevolgd als film van de serie {{titles}}.",
   "title.sameFilmAsMovieTitle": "Wordt ook gevolgd als film: {{titles}}.",
-  "title.sameFilmBeforeAdd": "Wordt al gevolgd als film van de serie {{titles}}.",
+  "title.sameFilmBeforeAdd":
+    "Wordt al gevolgd als film van de serie {{titles}}.",
   "title.sameFilmMarker": "Wordt ook gevolgd als film",
   "title.hideTitleList": "Lijst verbergen",
   "title.contextForYouTitle": "Ontdekken",
@@ -1974,7 +1976,8 @@ const nl: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Meerdere afleveringen aan dit bestand toewijzen",
   "queue.manualImportApplySuggestions": "Suggesties op alles toepassen",
-  "queue.manualImportApplySuggestionsSelected": "Suggesties op selectie toepassen",
+  "queue.manualImportApplySuggestionsSelected":
+    "Suggesties op selectie toepassen",
   "queue.manualImportSelectAll": "Alles selecteren",
   "queue.manualImportSelectNone": "Niets selecteren",
   "queue.manualImportSelectInvert": "Selectie omkeren",
@@ -2257,8 +2260,10 @@ const nl: LocaleDictionary = {
   "settings.loginEnabled": "Login ingeschakeld",
   "settings.loginDisabled": "Login uitgeschakeld",
   "settings.accountOrigin.scryer": "Scryer-account",
-  "settings.accountOrigin.mediaServerLogin": "Aangemaakt via {{provider}}-login",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Aangemaakt via mediaserver-login",
+  "settings.accountOrigin.mediaServerLogin":
+    "Aangemaakt via {{provider}}-login",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Aangemaakt via mediaserver-login",
   "settings.linkedMediaServer": "Gekoppeld aan {{provider}}",
   "settings.enableLogin": "Login inschakelen",
   "settings.disableLogin": "Login uitschakelen",

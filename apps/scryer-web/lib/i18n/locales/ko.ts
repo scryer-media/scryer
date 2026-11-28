@@ -103,9 +103,9 @@ const ko: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "호스트당 연결 수",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "같은 서버에서 동시에 받을 수 있는 다운로드 수(1~8).",
-  "settings.downloadClientHttpBandwidthLimit": "대역폭 제한(KB/s)",
+  "settings.downloadClientHttpBandwidthLimit": "대역폭 제한(KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "이 클라이언트의 모든 다운로드가 함께 사용합니다. 비워 두거나 0이면 제한이 없습니다.",
+    "이 컴퓨터로의 다운로드를 제한하며, 이 클라이언트의 모든 다운로드가 함께 사용합니다. 비워 두거나 0이면 제한이 없습니다.",
   "settings.downloadClientTorboxApiKey": "API 토큰",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 계정의 API 토큰입니다.",
   "settings.downloadClientTorboxCachedOnly": "캐시된 항목만",

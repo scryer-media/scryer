@@ -4516,9 +4516,9 @@ const en: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "Connections per host",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "How many downloads may fetch from the same server at once (1 to 8).",
-  "settings.downloadClientHttpBandwidthLimit": "Bandwidth limit (KB/s)",
+  "settings.downloadClientHttpBandwidthLimit": "Bandwidth limit (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Shared by all downloads of this client. Empty or 0 means unlimited.",
+    "Limits the download to this machine, shared by all downloads of this client. Empty or 0 means unlimited.",
   "settings.downloadClientTorboxApiKey": "API token",
   "settings.downloadClientTorboxApiKeyHelp":
     "The API token of the TorBox account.",
@@ -6690,7 +6690,8 @@ const en: LocaleDictionary = {
   "title.sortBy": "Sort by",
   "title.sortAscending": "Ascending",
   "title.sortDescending": "Descending",
-  "title.sameFilmAsSeriesMovie": "Also tracked as a series movie of {{titles}}.",
+  "title.sameFilmAsSeriesMovie":
+    "Also tracked as a series movie of {{titles}}.",
   "title.sameFilmAsMovieTitle": "Also tracked as a movie: {{titles}}.",
   "title.sameFilmBeforeAdd": "Already tracked as a series movie of {{titles}}.",
   "title.sameFilmMarker": "Also tracked as a movie",

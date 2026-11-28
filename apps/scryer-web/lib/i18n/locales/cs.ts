@@ -116,9 +116,9 @@ const cs: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "Kolik stahování smí najednou stahovat ze stejného serveru (1 až 8).",
   "settings.downloadClientHttpBandwidthLimit":
-    "Limit přenosové rychlosti (KB/s)",
+    "Limit přenosové rychlosti (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
+    "Omezuje stahování do tohoto počítače a sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
   "settings.downloadClientTorboxApiKey": "API token",
   "settings.downloadClientTorboxApiKeyHelp": "API token účtu TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Jen z mezipaměti",
@@ -2702,8 +2702,10 @@ const cs: LocaleDictionary = {
   "settings.loginEnabled": "Přihlašování zapnuto",
   "settings.loginDisabled": "Přihlašování vypnuto",
   "settings.accountOrigin.scryer": "Účet Scryer",
-  "settings.accountOrigin.mediaServerLogin": "Vytvořeno přihlášením přes {{provider}}",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Vytvořeno přihlášením přes mediální server",
+  "settings.accountOrigin.mediaServerLogin":
+    "Vytvořeno přihlášením přes {{provider}}",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Vytvořeno přihlášením přes mediální server",
   "settings.linkedMediaServer": "Propojeno s {{provider}}",
   "settings.enableLogin": "Zapnout přihlašování",
   "settings.disableLogin": "Vypnout přihlašování",

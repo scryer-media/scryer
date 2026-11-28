@@ -14,6 +14,7 @@ import {
   normalizeDownloadClientDraft,
 } from "./download-clients.ts";
 import { providerConfigValuesToRecord } from "./provider-config.ts";
+import en from "../i18n/locales/en.ts";
 import type { ConfigFieldDef, DownloadClientDraft } from "../types/index.ts";
 
 function configField(
@@ -486,4 +487,15 @@ test("TorBox is offered with a token, a download folder and the downloader limit
     cleared.find((value) => value.key === "api_key" && "clearSecret" in value),
     { key: "api_key", clearSecret: true },
   );
+});
+
+test("the bandwidth limit is labelled in KiB/s and says it limits the local download", () => {
+  for (const clientType of ["http", "torbox"]) {
+    const field = buildDownloadClientTypeOptions([])
+      .find((entry) => entry.value === clientType)
+      ?.configFields?.find((entry) => entry.key === "bandwidth_limit_kbps");
+    assert.ok(field, `${clientType} offers the bandwidth limit`);
+    assert.match(en[field.label] ?? "", /\(KiB\/s\)/);
+    assert.match(en[field.helpText ?? ""] ?? "", /download to this machine/);
+  }
 });

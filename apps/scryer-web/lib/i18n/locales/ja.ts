@@ -104,9 +104,9 @@ const ja: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "ホストごとの接続数",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "同じサーバーから同時に取得できるダウンロード数（1〜8）。",
-  "settings.downloadClientHttpBandwidthLimit": "帯域制限（KB/s）",
+  "settings.downloadClientHttpBandwidthLimit": "帯域制限（KiB/s）",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "このクライアントのすべてのダウンロードで共有されます。空欄または 0 で無制限。",
+    "このマシンへのダウンロードを制限し、このクライアントのすべてのダウンロードで共有されます。空欄または 0 で無制限。",
   "settings.downloadClientTorboxApiKey": "API トークン",
   "settings.downloadClientTorboxApiKeyHelp":
     "TorBox アカウントの API トークンです。",

@@ -76,9 +76,9 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "每個主機的連線數",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "可同時從同一伺服器取得的下載數量（1 至 8）。",
-  "settings.downloadClientHttpBandwidthLimit": "頻寬限制（KB/s）",
+  "settings.downloadClientHttpBandwidthLimit": "頻寬限制（KiB/s）",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "由此用戶端的所有下載共用。留空或 0 表示不限制。",
+    "限制下載到本機的速度，由此用戶端的所有下載共用。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 權杖",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 帳戶的 API 權杖。",
   "settings.downloadClientTorboxCachedOnly": "僅限已快取",
@@ -6025,8 +6025,7 @@ const zh_HK: LocaleDictionary = {
   "indexerSearch.skipReason.backedOffUntil": "暫停至 {{time}}",
   "indexerSearch.skipReason.noTextSearch": "不支援文字搜尋",
   "indexerSearch.skipReason.queryBudget": "已超出查詢配額",
-  "indexerSearch.skipReason.queryBudgetUntil":
-    "已超出查詢配額，至 {{time}}",
+  "indexerSearch.skipReason.queryBudgetUntil": "已超出查詢配額，至 {{time}}",
   "indexerSearch.skipReason.queryBudgetRetryAfter":
     "已超出查詢配額，{{seconds}} 秒後可再次查詢",
   "indexerSearch.queryBudget.partlySearched":
