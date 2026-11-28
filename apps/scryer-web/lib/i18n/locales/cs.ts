@@ -1607,6 +1607,7 @@ const cs: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Zvukové kanály (např. 5.1)",
   "settings.renameTokenSeason": "Číslo řady",
   "settings.renameTokenSeasonOrder": "Pořadí řady (narativní pozice)",
+  "settings.renameTokenSeasonName": "Název řady podle komunitního číslování",
   "settings.renameTokenEpisode": "Číslo epizody",
   "settings.renameTokenAbsoluteEpisode": "Absolutní číslo epizody",
   "settings.renameTokenEpisodeTitle": "Název epizody",

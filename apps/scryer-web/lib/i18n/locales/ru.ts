@@ -1459,6 +1459,7 @@ const ru: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
   "settings.renameTokenSeason": "Номер сезона",
   "settings.renameTokenSeasonOrder": "Порядок сезона (позиция в сюжете)",
+  "settings.renameTokenSeasonName": "Название сезона при нумерации сообщества",
   "settings.renameTokenEpisode": "Номер эпизода",
   "settings.renameTokenAbsoluteEpisode": "Абсолютный номер эпизода",
   "settings.renameTokenEpisodeTitle": "Название эпизода",

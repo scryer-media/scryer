@@ -1341,6 +1341,7 @@ const nl: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Audiokanalen (bijv. 5.1)",
   "settings.renameTokenSeason": "Seizoennummer",
   "settings.renameTokenSeasonOrder": "Seizoensvolgorde (verhaalpositie)",
+  "settings.renameTokenSeasonName": "Seizoensnaam bij communitynummering",
   "settings.renameTokenEpisode": "Afleveringsnummer",
   "settings.renameTokenAbsoluteEpisode": "Absoluut afleveringsnummer",
   "settings.renameTokenEpisodeTitle": "Afleveringstitel",

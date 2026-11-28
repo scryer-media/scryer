@@ -1024,6 +1024,7 @@ const ja: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "音声チャンネル（例: 5.1）",
   "settings.renameTokenSeason": "シーズン番号",
   "settings.renameTokenSeasonOrder": "シーズン順序（物語上の位置）",
+  "settings.renameTokenSeasonName": "コミュニティ番号でのシーズン名",
   "settings.renameTokenEpisode": "エピソード番号",
   "settings.renameTokenAbsoluteEpisode": "絶対エピソード番号",
   "settings.renameTokenEpisodeTitle": "エピソードタイトル",

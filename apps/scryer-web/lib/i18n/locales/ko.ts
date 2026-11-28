@@ -1006,6 +1006,7 @@ const ko: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "오디오 채널 (예: 5.1)",
   "settings.renameTokenSeason": "시즌 번호",
   "settings.renameTokenSeasonOrder": "시즌 순서 (서사 위치)",
+  "settings.renameTokenSeasonName": "커뮤니티 번호 지정의 시즌 이름",
   "settings.renameTokenEpisode": "에피소드 번호",
   "settings.renameTokenAbsoluteEpisode": "절대 에피소드 번호",
   "settings.renameTokenEpisodeTitle": "에피소드 제목",

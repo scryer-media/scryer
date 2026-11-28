@@ -1038,6 +1038,7 @@ const it: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Canali audio (es. 5.1)",
   "settings.renameTokenSeason": "Numero stagione",
   "settings.renameTokenSeasonOrder": "Ordine stagione (posizione narrativa)",
+  "settings.renameTokenSeasonName": "Nome stagione con numerazione della community",
   "settings.renameTokenEpisode": "Numero episodio",
   "settings.renameTokenAbsoluteEpisode": "Numero episodio assoluto",
   "settings.renameTokenEpisodeTitle": "Titolo episodio",

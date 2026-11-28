@@ -942,6 +942,7 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "音频声道（例如 5.1）",
   "settings.renameTokenSeason": "季号",
   "settings.renameTokenSeasonOrder": "季序（叙事位置）",
+  "settings.renameTokenSeasonName": "社区编号下的季名",
   "settings.renameTokenEpisode": "集号",
   "settings.renameTokenAbsoluteEpisode": "绝对集号",
   "settings.renameTokenEpisodeTitle": "集标题",
