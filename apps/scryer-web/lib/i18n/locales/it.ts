@@ -4125,6 +4125,8 @@ const it: LocaleDictionary = {
     "L'altro titolo o il suo file non esiste più.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Il file del film condiviso non è stato gestito a causa di un errore imprevisto.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Questo sostituirebbe un file contrassegnato come difettoso per il titolo, quindi resta in attesa di revisione.",
 };
 
 export default it;

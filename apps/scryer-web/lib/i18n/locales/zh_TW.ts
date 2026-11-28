@@ -6800,6 +6800,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.FILM_LINK_NOT_FOUND": "另一個標題或其檔案已不存在。",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "由於意外錯誤，無法處理共用的電影檔案。",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "這會取代該標題中已標記為損壞的檔案，因此需等待審核。",
 };
 
 export default zh_TW;

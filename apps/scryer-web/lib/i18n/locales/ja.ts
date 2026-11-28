@@ -4024,6 +4024,8 @@ const ja: LocaleDictionary = {
     "もう一方のタイトルまたはそのファイルはもう存在しません。",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "予期しないエラーのため、共有された映画ファイルを処理できませんでした。",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "タイトルで不良とマークされたファイルを置き換えることになるため、確認待ちです。",
 };
 
 export default ja;
