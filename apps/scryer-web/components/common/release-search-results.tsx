@@ -153,6 +153,34 @@ function audioLanguageBadge(
   );
 }
 
+/** The seeder count a torrent indexer reported; nothing when it gave none. */
+function ReleaseSeeders({
+  seeders,
+  separator = <span aria-hidden="true">•</span>,
+}: {
+  seeders: number | null | undefined;
+  separator?: React.ReactNode;
+}) {
+  const t = useTranslate();
+  if (seeders == null) return null;
+  return (
+    <>
+      {separator}
+      <span
+        data-ui="release-search-result-seeders"
+        className={cn(
+          "font-semibold tabular-nums",
+          seeders > 0
+            ? "text-[var(--scry-success-text)]"
+            : "text-[var(--scry-danger-text)]",
+        )}
+      >
+        {t("wanted.standbySeeders")}: {seeders.toLocaleString()}
+      </span>
+    </>
+  );
+}
+
 function SearchResultRow({
   result,
   currentFile = false,
@@ -396,6 +424,15 @@ function SearchResultRow({
                   <span>{result.publishedAt}</span>
                 </>
               ) : null}
+              <ReleaseSeeders
+                seeders={result.seeders}
+                separator={
+                  <span
+                    aria-hidden="true"
+                    className="h-[3px] w-[3px] rounded-full bg-[var(--scry-faint4)]"
+                  />
+                }
+              />
               {approvedBadge}
               {currentFileBadge}
               {packBadge}
@@ -552,6 +589,7 @@ function SearchResultRow({
             <span className="font-[family-name:var(--font-code)] font-medium text-foreground/80">
               {bytesToWholeReadable(result.sizeBytes)}
             </span>
+            <ReleaseSeeders seeders={result.seeders} />
             {decision ? (
               <>
                 <span aria-hidden="true">•</span>
@@ -716,6 +754,7 @@ function SearchResultRow({
                   <span>{result.publishedAt}</span>
                 </>
               ) : null}
+              <ReleaseSeeders seeders={result.seeders} />
               {currentFileBadge}
               {packBadge}
               {languageBadge}
