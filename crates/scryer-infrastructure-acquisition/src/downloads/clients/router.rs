@@ -1963,10 +1963,18 @@ impl PrioritizedDownloadClientRouter {
             failure_reason = reason.as_str(),
             "indexer download-client routing failed"
         );
-        AppError::download_submit_unavailable(format!(
-            "indexer '{}' ({}) mapped to download client '{}' ({client_id}) is unavailable in {scope} routing: {reason}",
-            indexer.name, indexer.id, client_name
-        ))
+        // The ids stay in the log line above; the sentence names the route
+        // by the names the operator gave it.
+        match client {
+            Some(config) => AppError::download_submit_unavailable(format!(
+                "indexer '{}' mapped to download client '{}' is unavailable in {scope} routing: {reason}",
+                indexer.name, config.name
+            )),
+            None => AppError::download_submit_unavailable(format!(
+                "the download client indexer '{}' is mapped to is unavailable in {scope} routing: {reason}",
+                indexer.name
+            )),
+        }
     }
 
     async fn mapped_routing_failure_with_cleanup(
@@ -3185,6 +3193,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                             "mapped_submit_failure",
                         )
                         .await;
+                        // The mapped client was reached and refused the
+                        // release under a named condition. The caller gets
+                        // that refusal, code and facts intact, as an automatic
+                        // route returns it; the route is in the log line above.
+                        if error.validation_reason().is_some() {
+                            return Err(error);
+                        }
                         let indexer = indexer_config
                             .as_ref()
                             .expect("mapped client requires indexer configuration");
@@ -4765,6 +4780,10 @@ mod tests {
         Rejected,
         Repository,
         SubmitUnavailable,
+        /// A reached client's refusal under a named condition.
+        Refused(&'static str),
+        /// A reached client's limit that clears with time.
+        TemporaryLimit(&'static str),
     }
 
     #[async_trait]
@@ -4787,6 +4806,19 @@ mod tests {
                 }
                 Some(MockSubmitError::Repository) => {
                     return Err(AppError::Repository("client enqueue failed".to_string()));
+                }
+                Some(MockSubmitError::Refused(reason)) => {
+                    return Err(AppError::validation_refused(
+                        reason,
+                        "the client refused the release",
+                    ));
+                }
+                Some(MockSubmitError::TemporaryLimit(reason)) => {
+                    return Err(AppError::temporary_unavailable_reason(
+                        reason,
+                        "the client asks to wait",
+                        None,
+                    ));
                 }
                 Some(MockSubmitError::SubmitUnavailable) => {
                     return Err(AppError::download_submit_unavailable(
@@ -6287,8 +6319,9 @@ mod tests {
         assert!(matches!(
             error,
             AppError::DownloadSubmitUnavailable(message)
-                if message.contains("indexer-1")
-                    && message.contains("mapped")
+                if message.contains("Indexer")
+                    && message.contains("Mapped")
+                    && !message.contains("indexer-1")
                     && message.contains("download submission failed")
         ));
         assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
@@ -6351,6 +6384,107 @@ mod tests {
         assert!(fallback.submissions.lock().unwrap().is_empty());
     }
 
+    /// A router whose indexer is mapped to `mapped`, with `fallback` next in
+    /// priority, both built from the given mock clients.
+    fn mapped_router(
+        mapped: Arc<MockDownloadClient>,
+        fallback: Arc<MockDownloadClient>,
+    ) -> PrioritizedDownloadClientRouter {
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["nzb_url".to_string(), "nzb_file".to_string()],
+                clients: vec![
+                    ("mapped".to_string(), mapped),
+                    ("fallback".to_string(), fallback),
+                ],
+            });
+        let mut indexer = test_indexer_config("https://indexer.example/api");
+        indexer.download_client_id = Some("mapped".to_string());
+        PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![
+                    test_config("mapped", "Mapped", "qbittorrent", 0),
+                    test_config("fallback", "Fallback", "qbittorrent", 1),
+                ],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(plugin_provider),
+        )
+        .with_indexer_config_repositories(
+            Arc::new(RoutingIndexerConfigRepository {
+                configs: vec![indexer],
+            }),
+            Arc::new(EmptyProxyConfigRepository),
+        )
+    }
+
+    fn mapped_request(release: &str) -> DownloadClientAddRequest {
+        let mut request = DownloadClientAddRequest::from_legacy(
+            &test_title(),
+            Some("https://indexer.example/release.nzb".to_string()),
+            Some(DownloadSourceKind::NzbUrl),
+            Some(release.to_string()),
+            None,
+            None,
+        );
+        request.resolved_download_artifact = Some(resolved_nzb_fixture());
+        request.indexer_id = Some("indexer-1".to_string());
+        request
+    }
+
+    #[tokio::test]
+    async fn mapped_client_refusal_keeps_its_reason_code() {
+        for reason in [
+            scryer_application::torbox_refusal::NOT_CACHED,
+            scryer_application::torbox_refusal::DUPLICATE_ITEM,
+        ] {
+            let mapped = Arc::new(MockDownloadClient {
+                submit_error: Mutex::new(Some(MockSubmitError::Refused(reason))),
+                ..Default::default()
+            });
+            let fallback = Arc::new(MockDownloadClient::default());
+            let router = mapped_router(mapped.clone(), fallback.clone());
+
+            let error = router
+                .submit_download(&mapped_request("Refused Mapped Release"))
+                .await
+                .expect_err("a refused mapped submission fails");
+            assert_eq!(error.validation_reason(), Some(reason), "{error}");
+            assert!(!error.is_retryable_download_submit_failure());
+            assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
+            assert!(
+                fallback.submissions.lock().unwrap().is_empty(),
+                "a refusal never falls back"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn mapped_client_failures_without_a_refusal_stay_unavailable() {
+        for failure in [
+            MockSubmitError::Repository,
+            MockSubmitError::SubmitUnavailable,
+            MockSubmitError::TemporaryLimit(scryer_application::torbox_refusal::ACTIVE_LIMIT),
+        ] {
+            let mapped = Arc::new(MockDownloadClient {
+                submit_error: Mutex::new(Some(failure)),
+                ..Default::default()
+            });
+            let fallback = Arc::new(MockDownloadClient::default());
+            let router = mapped_router(mapped.clone(), fallback.clone());
+
+            let error = router
+                .submit_download(&mapped_request("Unavailable Mapped Release"))
+                .await
+                .expect_err("an unavailable mapped client fails");
+            assert!(error.is_download_submit_unavailable(), "{error}");
+            assert_eq!(error.reason(), None);
+            assert!(fallback.submissions.lock().unwrap().is_empty());
+        }
+    }
+
     #[tokio::test]
     async fn missing_mapped_client_cleans_staged_nzb_without_fallback() {
         let fallback = Arc::new(MockDownloadClient::default());
@@ -6402,7 +6536,7 @@ mod tests {
             error,
             AppError::DownloadSubmitUnavailable(message)
                 if message.contains("Indexer")
-                    && message.contains("deleted-client")
+                    && !message.contains("deleted-client")
                     && message.contains("does not exist")
         ));
         assert_eq!(
@@ -6536,8 +6670,8 @@ mod tests {
         assert!(matches!(
             error,
             AppError::DownloadSubmitUnavailable(message)
-                if message.contains("indexer-1")
-                    && message.contains("mapped")
+                if message.contains("Indexer")
+                    && message.contains("Mapped")
                     && message.contains("disabled in the effective scope")
         ));
         assert_eq!(
