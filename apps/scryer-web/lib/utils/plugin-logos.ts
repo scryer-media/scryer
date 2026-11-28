@@ -66,6 +66,7 @@ const LEGACY_PLUGIN_LOGO_SRC_BY_SLUG: Record<string, string> = {
   plex: "/auth-providers/plex.svg",
   prowlarr: "/media-sites/prowlarr.svg",
   sabnzbd: "/download-clients/sabnzbd.svg",
+  torbox: "/download-clients/torbox.webp",
   weaver: "/download-clients/weaver.svg",
 };
 

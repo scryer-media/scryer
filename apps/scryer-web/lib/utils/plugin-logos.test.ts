@@ -25,6 +25,15 @@ test("uninstalled list providers reuse shipped metadata logos", () => {
   }
 });
 
+test("the TorBox client uses its shipped logo", () => {
+  const logo = getPluginLogoSources({
+    providerType: "torbox",
+    pluginType: "download_client",
+  });
+  assert.equal(logo?.src, "/download-clients/torbox.webp");
+  assert.ok(existsSync(new URL(`../../public${logo.src}`, import.meta.url)));
+});
+
 test("list plugin catalog IDs resolve the same bundled logo as their provider", () => {
   for (const provider of [
     "anilist",
