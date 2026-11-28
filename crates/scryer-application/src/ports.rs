@@ -218,6 +218,45 @@ pub struct SeriesMovieTmdbMatch {
     pub tmdb_id: String,
 }
 
+/// A series movie that shares one file with a movie title of the same film
+/// through a hard link, as recorded on the series movie.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilmFileLink {
+    pub series_movie_link_id: String,
+    pub series_title_id: String,
+    pub movie_title_id: String,
+    pub state: FilmFileLinkState,
+    /// Why a broken pair stopped following, as a reason code.
+    pub reason: Option<String>,
+    pub linked_at: Option<String>,
+}
+
+/// Whether a film file link still follows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FilmFileLinkState {
+    /// Both sides hold the same bytes, or the first import will link them.
+    Linked,
+    /// The pair stopped following; each side keeps the file it holds.
+    Broken,
+}
+
+impl FilmFileLinkState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Linked => "linked",
+            Self::Broken => "broken",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "linked" => Some(Self::Linked),
+            "broken" => Some(Self::Broken),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogOwnedTitleRecord {
     pub id: String,
@@ -4488,6 +4527,33 @@ pub trait ShowRepository: Send + Sync {
         &self,
         link_id: &str,
     ) -> AppResult<Option<scryer_domain::SeriesMovieLink>>;
+    /// The film file links that involve any of `title_ids`, as the series or
+    /// as the movie title. The default holds none.
+    async fn list_film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<FilmFileLink>> {
+        let _ = title_ids;
+        Ok(Vec::new())
+    }
+    /// Record `link` on its series movie, replacing any link it had.
+    async fn set_film_file_link(&self, link: &FilmFileLink) -> AppResult<()> {
+        let _ = link;
+        Err(AppError::Repository(
+            "film file links are not stored by this repository".into(),
+        ))
+    }
+    /// Clear the film file link of each series movie in
+    /// `series_movie_link_ids`, and every link to a movie title in
+    /// `movie_title_ids`.
+    async fn clear_film_file_links(
+        &self,
+        series_movie_link_ids: &[String],
+        movie_title_ids: &[String],
+    ) -> AppResult<()> {
+        let _ = (series_movie_link_ids, movie_title_ids);
+        Ok(())
+    }
     async fn list_movie_entity_credits(
         &self,
         movie_entity_id: &str,
@@ -10455,6 +10521,27 @@ pub trait MediaFileRepository: Send + Sync {
         title_id: &str,
     ) -> AppResult<Vec<String>>;
 
+    /// The files of `title_id` that may hold a film: with
+    /// `Some(series_movie_link_id)`, the files mapped to that series movie;
+    /// with `None`, the files mapped to no series movie. Callers still check
+    /// the role. The default filters the title's files; SQL stores read only
+    /// the matching ones.
+    async fn list_film_files_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| match series_movie_link_id {
+                Some(link_id) => file.series_movie_link_ids.iter().any(|id| id == link_id),
+                None => file.series_movie_link_ids.is_empty(),
+            })
+            .collect())
+    }
+
     /// [`Self::list_series_movie_link_ids_with_files_for_title`] for several
     /// titles: every link id any of them answers, each once. Any number of
     /// ids is accepted; SQL stores read them together.
@@ -10545,11 +10632,16 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// Explicit title searches may override title monitoring without changing it.
-    /// Episode and series-movie monitoring still apply.
+    /// Episode and series-movie monitoring still apply. With
+    /// `follow_linked_movies`, a series movie whose film file is linked to a
+    /// monitored movie title is left out: it follows that title's imports.
+    /// Callers pass false while the Movie facet is off for the instance, so
+    /// the series movie searches for itself.
     async fn list_missing_scope_candidates_for_search(
         &self,
         title_id: Option<&str>,
         _respect_title_monitoring: bool,
+        _follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
         self.list_missing_scope_candidates_for_title(title_id).await
     }

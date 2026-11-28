@@ -4526,3 +4526,37 @@ kind = "sql"
 file = "postgres/migrations/0369_bad_file_reports.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 370
+description = "series movie link film file link"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0370_series_movie_link_film_file_link.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0370_series_movie_link_film_file_link.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 371
+description = "media issues library created index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0371_media_issues_library_created_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0371_media_issues_library_created_index.sql"
+engine = "postgres"
+scope = "all"

@@ -41,6 +41,8 @@ import {
   SameFilmNotice,
 } from "@/components/common/same-film-notice";
 import type { SameFilmPlace } from "@/lib/utils/same-film";
+import { FilmFileLinkControl } from "@/components/common/film-file-link-control";
+import type { SameFilmPairing } from "@/lib/types/titles";
 
 export type SeriesMovieTimelineContentProps = {
   link: SeriesMovieLink;
@@ -80,6 +82,10 @@ export type SeriesMovieTimelineContentProps = {
   autoSearchSeriesMovieLoadingByLink: Record<string, boolean>;
   /** Movie titles that track the same film as this series movie. */
   sameFilmPlaces?: readonly SameFilmPlace[];
+  /** Movie titles of the same film, with whether each shares this file. */
+  sameFilmPairings?: readonly SameFilmPairing[];
+  /** Reloads the series after a file is shared or stops being shared; present when the viewer manages it. */
+  onFilmLinkChanged?: () => Promise<void> | void;
 };
 
 function SeriesMovieTimelineContent({
@@ -94,6 +100,8 @@ function SeriesMovieTimelineContent({
   primaryMovieFileUpdatingId = null,
   onSeriesMovieTagsChanged,
   sameFilmPlaces = [],
+  sameFilmPairings = [],
+  onFilmLinkChanged,
 }: SeriesMovieTimelineContentProps) {
   const t = useTranslate();
   const mediaFiles = getSeriesMovieMediaFiles(
@@ -110,6 +118,13 @@ function SeriesMovieTimelineContent({
           titles: SAME_FILM_TITLES_SLOT,
         })}
       />
+      {sameFilmPairings.map((pairing) => (
+        <FilmFileLinkControl
+          key={`${pairing.seriesMovieLinkId}:${pairing.movieTitleId ?? ""}`}
+          pairing={pairing}
+          onChanged={onFilmLinkChanged}
+        />
+      ))}
       <SeriesMoviePanel
         link={link}
         hasFile={mediaFiles.length > 0}

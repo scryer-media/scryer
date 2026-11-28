@@ -1,3 +1,4 @@
+import { formatBytes } from "@/lib/utils/activity-utils";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
 import { titleDeleteErrorMessage } from "@/lib/utils/title-delete-error-message";
 import * as React from "react";
@@ -162,10 +163,15 @@ import type {
   RuleSetRecord,
 } from "@/lib/types";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
-import type { DeletePreview } from "@/lib/types/delete-preview";
+import {
+  linkedFilmDeleteInput,
+  type DeletePreview,
+  type LinkedFilmChoice,
+} from "@/lib/types/delete-preview";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useDownloadConflictConfirmation } from "@/components/common/download-conflict-confirmation";
+import { LinkedFilmChoiceRadios } from "@/components/common/linked-film-delete-choice";
 import { DeletePreviewSummary } from "@/components/common/delete-preview-summary";
 import { BulkRenamePreviewSummary } from "@/components/common/bulk-rename-preview-summary";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
@@ -657,6 +663,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     useReactiveRefresh();
   const [titleDeleteTypedConfirmation, setTitleDeleteTypedConfirmation] =
     React.useState("");
+  const [titleLinkedFilmChoice, setTitleLinkedFilmChoice] =
+    React.useState<LinkedFilmChoice | null>(null);
   const [pendingDeletedTitleIds, setPendingDeletedTitleIds] = React.useState<
     Set<string>
   >(() => new Set());
@@ -2567,6 +2575,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     bulkDeleteConfirmDisabled,
     confirmBulkDeleteTitles,
     openBulkTitleDelete,
+    bulkLinkedFilmTitleIds,
+    bulkLinkedFilmChoice,
+    setBulkLinkedFilmChoice,
+    bulkLinkedFilmOthers,
+    bulkLinkedFilmBothAllowed,
   } = useBulkDelete({
     selectedTitles,
     bulkActionBusy,
@@ -4391,6 +4404,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       setTitleToDelete(title);
       setDeleteFilesOnDisk(false);
       setTitleDeleteTypedConfirmation("");
+      setTitleLinkedFilmChoice(null);
       setAlsoExcludeFromLists(false);
     },
     [setTitleDeleteTypedConfirmation, setTitleToDelete, setDeleteFilesOnDisk],
@@ -4406,6 +4420,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   React.useEffect(() => {
     if (!deleteFilesOnDisk) {
       setTitleDeleteTypedConfirmation("");
+      setTitleLinkedFilmChoice(null);
     }
   }, [deleteFilesOnDisk]);
 
@@ -4466,6 +4481,13 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
             deleteFilesOnDisk,
             ...(deleteFilesOnDisk && titleDeleteTypedConfirmation.trim()
               ? { typedConfirmation: titleDeleteTypedConfirmation.trim() }
+              : {}),
+            ...(deleteFilesOnDisk
+              ? linkedFilmDeleteInput(
+                  titleDeletePreview?.linkedFilm,
+                  titleLinkedFilmChoice,
+                  "title",
+                )
               : {}),
           },
         })
@@ -4532,6 +4554,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     registerInteractiveJobRun,
     titleDeletePreview,
     titleDeleteTypedConfirmation,
+    titleLinkedFilmChoice,
     t,
     titleToDelete,
     trackQueuedTitleDeletion,
@@ -4545,6 +4568,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     (titleDeletePreviewLoading ||
       !!titleDeletePreviewError ||
       !titleDeletePreview ||
+      (Boolean(titleDeletePreview.linkedFilm) &&
+        titleLinkedFilmChoice === null) ||
       (titleDeletePreview.requiresTypedConfirmation &&
         titleDeleteTypedConfirmation.trim() !== "DELETE"));
   const refreshLibraries = React.useCallback(async (): Promise<
@@ -5782,6 +5807,29 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               onTypedConfirmationChange={setBulkDeleteTypedConfirmation}
             />
           ) : null}
+          {bulkDeleteFilesOnDisk && bulkLinkedFilmTitleIds.length > 0 ? (
+            <LinkedFilmChoiceRadios
+              names={t("deletePreview.linkedFilm.outsideSelection", {
+                count: bulkLinkedFilmTitleIds.length,
+              })}
+              target="title"
+              choice={bulkLinkedFilmChoice}
+              onChoiceChange={setBulkLinkedFilmChoice}
+              disabled={bulkActionBusy}
+              bothAllowed={bulkLinkedFilmBothAllowed}
+              bothPaths={bulkLinkedFilmOthers.flatMap((other) =>
+                other.otherVisible && other.titleName
+                  ? [
+                      t("deletePreview.linkedFilm.otherTitleSummary", {
+                        name: other.titleName,
+                        size: formatBytes(other.sizeBytes),
+                        count: other.fileCount ?? "—",
+                      }),
+                    ]
+                  : [],
+              )}
+            />
+          ) : null}
         </div>
       </ConfirmDialog>
       <ConfirmDialog
@@ -5878,6 +5926,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               onTypedConfirmationChange={setTitleDeleteTypedConfirmation}
               typedConfirmationPromptId="title-delete-typed-confirmation-prompt"
               typedConfirmationInputId="title-delete-typed-confirmation"
+              linkedFilm={{
+                target: "title",
+                choice: titleLinkedFilmChoice,
+                onChoiceChange: setTitleLinkedFilmChoice,
+              }}
             />
           ) : null}
         </div>

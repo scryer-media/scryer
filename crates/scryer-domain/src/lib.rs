@@ -4734,6 +4734,9 @@ pub enum DomainEventType {
     MediaFileAnalyzed,
     MediaFileRenamed,
     MediaFileReassigned,
+    FilmFileLinked,
+    FilmFileLinkBroken,
+    FilmFileLinkCleared,
     MediaFileDeleted,
     MediaFileRestored,
     MediaFileUpgraded,
@@ -4807,6 +4810,9 @@ impl DomainEventType {
             Self::MediaFileAnalyzed => "media_file_analyzed",
             Self::MediaFileRenamed => "media_file_renamed",
             Self::MediaFileReassigned => "media_file_reassigned",
+            Self::FilmFileLinked => "film_file_linked",
+            Self::FilmFileLinkBroken => "film_file_link_broken",
+            Self::FilmFileLinkCleared => "film_file_link_cleared",
             Self::MediaFileDeleted => "media_file_deleted",
             Self::MediaFileRestored => "media_file_restored",
             Self::MediaFileUpgraded => "media_file_upgraded",
@@ -4880,6 +4886,9 @@ impl DomainEventType {
             "media_file_analyzed" => Some(Self::MediaFileAnalyzed),
             "media_file_renamed" => Some(Self::MediaFileRenamed),
             "media_file_reassigned" => Some(Self::MediaFileReassigned),
+            "film_file_linked" => Some(Self::FilmFileLinked),
+            "film_file_link_broken" => Some(Self::FilmFileLinkBroken),
+            "film_file_link_cleared" => Some(Self::FilmFileLinkCleared),
             "media_file_deleted" => Some(Self::MediaFileDeleted),
             "media_file_restored" => Some(Self::MediaFileRestored),
             "media_file_upgraded" => Some(Self::MediaFileUpgraded),
@@ -5398,6 +5407,21 @@ pub struct MediaFileRenamedEventData {
 /// An operator moved one media file from the episodes it served to other
 /// episodes of the same title, the episode-level counterpart of a title
 /// rematch. The file is renamed to the name its new episodes render.
+/// A change to the hard link that lets a series movie and the movie title of
+/// the same film share one file, recorded on each of the two titles.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FilmFileLinkEventData {
+    pub title: TitleContextSnapshot,
+    pub series_movie_link_id: String,
+    /// The pair's other title.
+    pub other_title_id: String,
+    pub other_title_name: String,
+    /// Why the pair broke, as a `FILM_LINK_*` reason code. Absent for a link
+    /// or a clear.
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MediaFileReassignedEventData {
     pub title: TitleContextSnapshot,
@@ -5925,6 +5949,9 @@ pub enum DomainEventPayload {
     MediaFileAnalyzed(MediaFileAnalyzedEventData),
     MediaFileRenamed(MediaFileRenamedEventData),
     MediaFileReassigned(MediaFileReassignedEventData),
+    FilmFileLinked(FilmFileLinkEventData),
+    FilmFileLinkBroken(FilmFileLinkEventData),
+    FilmFileLinkCleared(FilmFileLinkEventData),
     MediaFileDeleted(MediaFileDeletedEventData),
     MediaFileRestored(MediaFileRestoredEventData),
     MediaFileUpgraded(MediaFileUpgradedEventData),
@@ -6000,6 +6027,9 @@ impl DomainEventPayload {
             Self::MediaFileAnalyzed(_) => DomainEventType::MediaFileAnalyzed,
             Self::MediaFileRenamed(_) => DomainEventType::MediaFileRenamed,
             Self::MediaFileReassigned(_) => DomainEventType::MediaFileReassigned,
+            Self::FilmFileLinked(_) => DomainEventType::FilmFileLinked,
+            Self::FilmFileLinkBroken(_) => DomainEventType::FilmFileLinkBroken,
+            Self::FilmFileLinkCleared(_) => DomainEventType::FilmFileLinkCleared,
             Self::MediaFileDeleted(_) => DomainEventType::MediaFileDeleted,
             Self::MediaFileRestored(_) => DomainEventType::MediaFileRestored,
             Self::MediaFileUpgraded(_) => DomainEventType::MediaFileUpgraded,

@@ -753,6 +753,23 @@ const ja: LocaleDictionary = {
   "deletePreview.folders": "フォルダー",
   "deletePreview.samplePaths": "サンプルパス",
   "deletePreview.confirmPrompt": "「DELETE」と入力して削除を確認します。",
+  "deletePreview.linkedFilm.heading":
+    "この映画ファイルは {{names}} と共有されています。",
+  "deletePreview.linkedFilm.anotherTitle": "別のタイトル",
+  "deletePreview.linkedFilm.thisNameOnly": "この名前だけを削除",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} は名前を保持し、ファイルはディスクに残ります。",
+  "deletePreview.linkedFilm.bothNames": "両方の名前を削除",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "{{names}} もそのファイルと一緒に削除します。ファイルはディスクから削除されます。",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "{{names}} の映画ファイルも削除します。両方のタイトルは残ります。",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · ファイル数：{{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "もう一方のタイトルの名前は削除できないため、このタイトルの名前だけを削除できます。",
+  "deletePreview.linkedFilm.outsideSelection":
+    "この選択範囲外の {{count}} 件のタイトル",
   "settings.movieSettingsSaved": "映画設定を保存しました。",
   "settings.seriesSettingsSaved": "シリーズ設定を保存しました。",
   "settings.qualityProfileSection": "品質プロファイル",
@@ -3999,6 +4016,18 @@ const ja: LocaleDictionary = {
   "tours.done": "完了",
   "tours.saveFailed":
     "ツアーの進行状況を保存できなかったため、このツアーが再度表示される場合があります。",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "もう一方のタイトルは別の変更を処理中です。完了してから再試行してください。",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "2つの名前が同じファイルかどうか判断できなかったため、何も変更していません。",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "もう一方のタイトルを変更する権限がありません。",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "もう一方のタイトルまたはそのファイルはもう存在しません。",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "予期しないエラーのため、共有された映画ファイルを処理できませんでした。",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "タイトルで不良とマークされたファイルを置き換えることになるため、確認待ちです。",
 };
 
 export default ja;

@@ -332,6 +332,9 @@ export function ManualImportDialog({
             }[]) {
               const key = keys.get(row.candidateId);
               if (key === undefined) continue;
+              // The file was remapped while this was in flight; the answer
+              // for its current mapping must not be replaced by this one.
+              if (requestedVerdicts.current[row.candidateId] !== key) continue;
               next[row.candidateId] = {
                 key,
                 verdict: row.verdict,

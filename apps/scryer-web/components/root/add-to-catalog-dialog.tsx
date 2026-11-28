@@ -11,8 +11,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
 import { defaultMonitorTypeForFacet } from "@/lib/facets/helpers";
+import { useFacets } from "@/lib/facets/use-facets";
 import { CatalogActionDialogSummary } from "@/components/root/catalog-action-dialog-summary";
 import { MonitorSelectionPicker } from "@/components/common/monitor-selection-picker";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
@@ -41,6 +43,7 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import {
   libraryAnimeMonitorSpecialsQuery,
   libraryDefaultMovieAvailabilityQuery,
+  filmLinkAddCandidatesQuery,
   seriesMoviesTrackingFilmQuery,
 } from "@/lib/graphql/queries";
 import {
@@ -48,6 +51,14 @@ import {
   SameFilmNotice,
 } from "@/components/common/same-film-notice";
 import type { SameFilmPairing } from "@/lib/types/titles";
+
+type FilmLinkAddCandidate = {
+  seriesMovieLinkId: string;
+  seriesTitleId: string;
+  seriesTitleName: string;
+  seriesFacet: Facet;
+  sharesVolume: boolean;
+};
 import { filmTmdbIdForAdd, seriesMoviePlaces } from "@/lib/utils/same-film";
 import { advancedSpecialsDefault } from "@/lib/utils/anime-add-options";
 import { CatalogAudioLanguageFields } from "@/components/common/catalog-audio-language-fields";
@@ -347,6 +358,66 @@ export function AddToCatalogDialog({
     )
       ? draftRootFolderId
       : defaultRootFolderId(selectableRootFolders) || "";
+  const effectiveRootPath =
+    selectableRootFolders.find(
+      (rootFolder) => rootFolder.id === effectiveRootFolderId,
+    )?.path ?? "";
+  // A new movie can share the file a series movie of the same film already
+  // holds, when the two sit on one volume. Asked only for a film being added
+  // as a Movie with a chosen library and root.
+  const filmLinkLookupKey =
+    open &&
+    facet === "MOVIE" &&
+    filmTmdbId &&
+    selectedLibrary?.id &&
+    effectiveRootPath
+      ? JSON.stringify([filmTmdbId, selectedLibrary.id, effectiveRootPath])
+      : null;
+  const [filmLinkCandidates, setFilmLinkCandidates] = React.useState<{
+    key: string;
+    candidates: FilmLinkAddCandidate[];
+  } | null>(null);
+  const [linkSameFilm, setLinkSameFilm] = React.useState<string>("");
+  React.useEffect(() => {
+    if (!filmLinkLookupKey) return;
+    const [tmdbId, libraryId, rootPath] = JSON.parse(filmLinkLookupKey) as [
+      string,
+      string,
+      string,
+    ];
+    let current = true;
+    void client
+      .query<{ filmLinkAddCandidates?: FilmLinkAddCandidate[] | null }>(
+        filmLinkAddCandidatesQuery,
+        { tmdbId, libraryId, rootPath },
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!current) return;
+        setFilmLinkCandidates({
+          key: filmLinkLookupKey,
+          candidates: data?.filmLinkAddCandidates ?? [],
+        });
+        setLinkSameFilm("");
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, filmLinkLookupKey]);
+  const facetVisibility = useFacets();
+  const visibleFilmLinkCandidates =
+    filmLinkCandidates && filmLinkCandidates.key === filmLinkLookupKey
+      ? facetVisibility.filter(
+          filmLinkCandidates.candidates,
+          (candidate) => candidate.seriesFacet,
+        )
+      : [];
+  const linkSameFilmForSubmit = visibleFilmLinkCandidates.some(
+    (candidate) =>
+      candidate.seriesMovieLinkId === linkSameFilm && candidate.sharesVolume,
+  )
+    ? linkSameFilm
+    : undefined;
   const libraryRequired = libraries.length > 0;
   const hasCatalogDestination =
     libraries.length > 0 || selectableRootFolders.length > 0;
@@ -378,6 +449,7 @@ export function AddToCatalogDialog({
           rootFolderId: effectiveRootFolderId || undefined,
           requiredAudioLanguages: audio.required,
           preferredAudioLanguages: audio.preferred,
+          linkSameFilm: linkSameFilmForSubmit,
         }),
       );
       if (titleId) {
@@ -395,6 +467,7 @@ export function AddToCatalogDialog({
     onOpenChange,
     result,
     effectiveRootFolderId,
+    linkSameFilmForSubmit,
     selectedLibrary,
     submitAllowed,
   ]);
@@ -587,6 +660,60 @@ export function AddToCatalogDialog({
                   </SelectContent>
                 </Select>
               </label>
+            ) : null}
+
+            {visibleFilmLinkCandidates.length > 0 ? (
+              <div className="space-y-2 sm:col-span-2">
+                <span className="block text-xs font-medium text-card-foreground">
+                  {t("title.filmLink.addHeading")}
+                </span>
+                <RadioGroup
+                  value={linkSameFilm}
+                  onValueChange={setLinkSameFilm}
+                  className="space-y-2"
+                  disabled={isSubmitting}
+                >
+                  <label
+                    className="flex items-start gap-2 text-xs"
+                    htmlFor="add-to-catalog-film-link-none"
+                  >
+                    <RadioGroupItem
+                      id="add-to-catalog-film-link-none"
+                      value=""
+                      className="mt-0.5"
+                    />
+                    <span className="text-foreground">
+                      {t("title.filmLink.addNone")}
+                    </span>
+                  </label>
+                  {visibleFilmLinkCandidates.map((candidate) => (
+                    <label
+                      key={candidate.seriesMovieLinkId}
+                      className="flex items-start gap-2 text-xs"
+                      htmlFor={`add-to-catalog-film-link-${candidate.seriesMovieLinkId}`}
+                    >
+                      <RadioGroupItem
+                        id={`add-to-catalog-film-link-${candidate.seriesMovieLinkId}`}
+                        value={candidate.seriesMovieLinkId}
+                        className="mt-0.5"
+                        disabled={!candidate.sharesVolume}
+                      />
+                      <span>
+                        <span className="block text-foreground">
+                          {t("title.filmLink.addShareWith", {
+                            name: candidate.seriesTitleName,
+                          })}
+                        </span>
+                        <span className="block text-muted-foreground">
+                          {candidate.sharesVolume
+                            ? t("title.filmLink.addShareHint")
+                            : t("error.reason.FILM_LINK_CROSS_VOLUME")}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </RadioGroup>
+              </div>
             ) : null}
 
             {/* Season Folder — series + anime */}

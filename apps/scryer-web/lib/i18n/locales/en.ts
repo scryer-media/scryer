@@ -118,6 +118,8 @@ const en: LocaleDictionary = {
     "This file is marked bad for the title, so it was not imported.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "The title’s bad files could not be checked, so the import waits for review.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "This would replace a file marked bad for the title, so it waits for review.",
   "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
     "This report is not eligible for the selected action.",
   "error.reason.MEDIA_RECYCLE_FAILED": "The file could not be recycled.",
@@ -6690,7 +6692,8 @@ const en: LocaleDictionary = {
   "title.sortBy": "Sort by",
   "title.sortAscending": "Ascending",
   "title.sortDescending": "Descending",
-  "title.sameFilmAsSeriesMovie": "Also tracked as a series movie of {{titles}}.",
+  "title.sameFilmAsSeriesMovie":
+    "Also tracked as a series movie of {{titles}}.",
   "title.sameFilmAsMovieTitle": "Also tracked as a movie: {{titles}}.",
   "title.sameFilmBeforeAdd": "Already tracked as a series movie of {{titles}}.",
   "title.sameFilmMarker": "Also tracked as a movie",
@@ -13915,6 +13918,80 @@ const en: LocaleDictionary = {
   "tours.done": "Done",
   "tours.saveFailed":
     "Your tour progress could not be saved, so this tour may appear again.",
+  "deletePreview.linkedFilm.heading":
+    "This film file is shared with {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "another title",
+  "deletePreview.linkedFilm.thisNameOnly": "Remove this name only",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} keeps its name, and the file stays on disk.",
+  "deletePreview.linkedFilm.bothNames": "Remove both names",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Also deletes {{names}} with its files. The file leaves the disk.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Also deletes the film file of {{names}}. Both titles stay.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · files: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "You can't remove the other title's name, so only this title's name can go.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} titles outside this selection",
+  "title.filmLink.linked": "Both titles share one file on disk.",
+  "title.filmLink.broken": "These titles no longer share one file on disk.",
+  "title.filmLink.none": "Each title has its own file on disk.",
+  "title.filmLink.link": "Share one file",
+  "title.filmLink.unlink": "Stop sharing",
+  "title.filmLink.linkedStatus": "The two titles now share one file.",
+  "title.filmLink.unlinkedStatus":
+    "The two titles no longer share a file. Both names stay.",
+  "title.filmLink.addRefused":
+    "The movie was added, but its file was not shared: {{reason}}",
+  "title.filmLink.addHeading": "Share a file already on disk",
+  "title.filmLink.addNone": "Don't share a file",
+  "title.filmLink.addShareWith": "Share the file {{name}} already has",
+  "title.filmLink.addShareHint": "One file on disk serves both titles.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "This movie is not the film the series movie names.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "One of these titles is already paired with another entry for this film.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "Both titles already have their own file.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "A title has more than one file for this film, so it is not clear which one to share.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "The two titles are on different volumes, where one file can't be shared.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "The disk holding these titles can't share one file between two names.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "The shared file could not be confirmed, so it was removed again.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Another file already has the name the shared file would take.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "The file could not be shared.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "The file was shared on disk, but its record could not be saved. The new name was left in place.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "The other title's quality profile did not accept this file, so it kept its own.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "The other title's facet is turned off, so its file was left as it was.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "One title moved to another volume, so the two no longer share a file.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "The two names no longer hold the same file.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Choose whether to remove this name only or both names.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Removing both names needs permission to manage the other title too.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "The first name was removed, but the other title's file was kept.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "The other title is busy with another change. Try again when it finishes.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Could not tell whether the two names hold one file, so nothing was changed.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "You do not have permission to change the other title.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "The other title or its file no longer exists.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "The shared film file could not be handled because of an unexpected error.",
 };
 
 export default en;

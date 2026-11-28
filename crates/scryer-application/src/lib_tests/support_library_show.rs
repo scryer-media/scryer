@@ -322,6 +322,8 @@ pub(super) struct MockShowRepo {
     pub(super) collections: Arc<Mutex<Vec<Collection>>>,
     pub(super) episodes: Arc<Mutex<Vec<Episode>>>,
     pub(super) series_movie_links: Arc<Mutex<Vec<scryer_domain::SeriesMovieLink>>>,
+    /// Same-film pairs, kept like the store keeps them on the series movie.
+    pub(super) film_file_links: Arc<Mutex<Vec<crate::FilmFileLink>>>,
     pub(super) collection_external_ids: Arc<Mutex<Vec<ScopedExternalId>>>,
     pub(super) episode_external_ids: Arc<Mutex<Vec<ScopedExternalId>>>,
     /// The title store this show store shares a database with, when the
@@ -342,6 +344,64 @@ pub(super) struct MockShowRepo {
 
 #[async_trait]
 impl ShowRepository for MockShowRepo {
+    async fn list_film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::FilmFileLink>> {
+        let mut links = self
+            .film_file_links
+            .lock()
+            .await
+            .iter()
+            .filter(|link| {
+                title_ids.contains(&link.series_title_id)
+                    || title_ids.contains(&link.movie_title_id)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        links.sort_by(|a, b| a.series_movie_link_id.cmp(&b.series_movie_link_id));
+        Ok(links)
+    }
+
+    async fn set_film_file_link(&self, link: &crate::FilmFileLink) -> AppResult<()> {
+        if !self
+            .series_movie_links
+            .lock()
+            .await
+            .iter()
+            .any(|existing| existing.id == link.series_movie_link_id)
+        {
+            return Err(crate::AppError::not_found_reason(
+                "MEDIA_SERIES_MOVIE_LINK_NOT_FOUND",
+                format!("series movie link {}", link.series_movie_link_id),
+            ));
+        }
+        let mut links = self.film_file_links.lock().await;
+        if links.iter().any(|existing| {
+            existing.movie_title_id == link.movie_title_id
+                && existing.series_movie_link_id != link.series_movie_link_id
+        }) {
+            return Err(crate::AppError::Repository(
+                "UNIQUE constraint failed: series_movie_links.linked_movie_title_id".into(),
+            ));
+        }
+        links.retain(|existing| existing.series_movie_link_id != link.series_movie_link_id);
+        links.push(link.clone());
+        Ok(())
+    }
+
+    async fn clear_film_file_links(
+        &self,
+        series_movie_link_ids: &[String],
+        movie_title_ids: &[String],
+    ) -> AppResult<()> {
+        self.film_file_links.lock().await.retain(|link| {
+            !series_movie_link_ids.contains(&link.series_movie_link_id)
+                && !movie_title_ids.contains(&link.movie_title_id)
+        });
+        Ok(())
+    }
+
     async fn get_anime_numbering_bridge(
         &self,
         title_id: &str,

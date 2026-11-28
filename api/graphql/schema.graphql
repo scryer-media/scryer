@@ -651,6 +651,12 @@ input AddTitleInput {
 	Provider content-status label.
 	"""
 	contentStatus: String
+	"""
+	For a movie: a series movie of the same film to share one file with
+	through a hard link once the title exists. A refusal does not undo the
+	add; it comes back in `linkRefusal`.
+	"""
+	linkSameFilm: ID
 }
 
 """
@@ -681,6 +687,14 @@ type AddTitleResult {
 	Queued download created or reused by the operation, or null when nothing was queued.
 	"""
 	queuedDownload: QueueDownloadPayload
+	"""
+	The shared file record when `linkSameFilm` paired the new title, or null.
+	"""
+	fileLink: FilmFileLinkPayload
+	"""
+	The `FILM_LINK_*` or other reason code when `linkSameFilm` was refused, or null.
+	"""
+	linkRefusal: String
 }
 
 """
@@ -3778,6 +3792,14 @@ input DeleteMediaFileInput {
 	Required typed confirmation for destructive deletion.
 	"""
 	typedConfirmation: String
+	"""
+	What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+	"""
+	linkedFilmChoice: LinkedFilmChoiceValue
+	"""
+	For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+	"""
+	linkedFilmOthers: [LinkedFilmOtherInput!]
 }
 
 """
@@ -3906,6 +3928,11 @@ type DeletePreviewPayload {
 	Sample paths from the selected files and directories.
 	"""
 	samplePaths: [String!]!
+	"""
+	Set when what this delete removes shares a film file with another
+	title. A delete from disk then needs a `linkedFilmChoice`.
+	"""
+	linkedFilm: LinkedFilmPreviewPayload
 }
 
 """
@@ -4016,6 +4043,14 @@ input DeleteTitleInput {
 	Required typed confirmation for destructive deletion.
 	"""
 	typedConfirmation: String
+	"""
+	What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+	"""
+	linkedFilmChoice: LinkedFilmChoiceValue
+	"""
+	For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+	"""
+	linkedFilmOthers: [LinkedFilmOtherInput!]
 }
 
 """
@@ -4062,6 +4097,14 @@ input DeleteTitlesInput {
 	Required typed confirmation for destructive deletion.
 	"""
 	typedConfirmation: String
+	"""
+	What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+	"""
+	linkedFilmChoice: LinkedFilmChoiceValue
+	"""
+	For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+	"""
+	linkedFilmOthers: [LinkedFilmOtherInput!]
 }
 
 """
@@ -4118,6 +4161,18 @@ type DeleteTitlesPreviewPayload {
 	Number of title targets that failed preview generation.
 	"""
 	failedCount: Int!
+	"""
+	Requested titles that share a film file with a title outside the request. When any is listed, a delete from disk needs one `linkedFilmChoice`.
+	"""
+	linkedFilmTitleIds: [ID!]!
+	"""
+	The other titles a `BOTH_NAMES` delete also removes. `BOTH_NAMES` is offered only when every one is visible.
+	"""
+	linkedFilmOthers: [LinkedFilmOtherTitlePreviewPayload!]!
+	"""
+	Whether a `BOTH_NAMES` delete, counting the other titles' files, needs typed confirmation.
+	"""
+	bothNamesRequiresTypedConfirmation: Boolean!
 }
 
 """
@@ -5358,6 +5413,18 @@ enum DomainEventTypeValue {
 	An operator assigned a media file to different episodes of its title.
 	"""
 	MEDIA_FILE_REASSIGNED
+	"""
+	A series movie and a movie title of the same film began sharing one file.
+	"""
+	FILM_FILE_LINKED
+	"""
+	A series movie and a movie title stopped sharing one file.
+	"""
+	FILM_FILE_LINK_BROKEN
+	"""
+	The shared film file record was removed from a pair.
+	"""
+	FILM_FILE_LINK_CLEARED
 	"""
 	A media file was deleted.
 	"""
@@ -8324,6 +8391,64 @@ enum FillerPolicyValue {
 	Skip filler content.
 	"""
 	SKIP_FILLER
+}
+
+"""
+A series movie and the movie title of the same film, paired to share one file through a hard link.
+"""
+type FilmFileLinkPayload {
+	"""
+	Whether the two names share one file.
+	"""
+	state: FilmFileLinkStateValue!
+	"""
+	Why the pair is broken, as a `FILM_LINK_*` code, or null while linked.
+	"""
+	reason: String
+	"""
+	When the pair was last linked, or null when never.
+	"""
+	linkedAt: String
+}
+
+"""
+Whether a paired film's two names share one file.
+"""
+enum FilmFileLinkStateValue {
+	"""
+	Both names hold one file, and imports into either follow into the other.
+	"""
+	LINKED
+	"""
+	The pair is kept but its names no longer share a file; see `reason`.
+	"""
+	BROKEN
+}
+
+"""
+A series movie a movie about to be added could share its film file with.
+"""
+type FilmLinkAddCandidatePayload {
+	"""
+	Series movie that tracks the film.
+	"""
+	seriesMovieLinkId: ID!
+	"""
+	Show that holds the series movie.
+	"""
+	seriesTitleId: ID!
+	"""
+	Name of the show.
+	"""
+	seriesTitleName: String!
+	"""
+	Facet of the show.
+	"""
+	seriesFacet: MediaFacetValue!
+	"""
+	Whether the show and the chosen root sit on one volume, where a hard link can be made.
+	"""
+	sharesVolume: Boolean!
 }
 
 """
@@ -13292,6 +13417,20 @@ input LinkPlexAccountInput {
 }
 
 """
+Pair a series movie with the movie title of the same film so the two share one file through a hard link.
+"""
+input LinkSameFilmFilesInput {
+	"""
+	Series movie that tracks the film inside the show.
+	"""
+	seriesMovieLinkId: ID!
+	"""
+	Movie title of the same film.
+	"""
+	movieTitleId: ID!
+}
+
+"""
 External account link summary without provider credentials.
 """
 type LinkedAccountPayload {
@@ -13347,6 +13486,126 @@ type LinkedAccountPayload {
 	UTC time when the link was last changed.
 	"""
 	updatedAt: DateTime!
+}
+
+"""
+What a delete of a film file shared with another title does with the other title's name.
+"""
+enum LinkedFilmChoiceValue {
+	"""
+	Remove this title's name only. The other title keeps its name and the bytes stay on disk.
+	"""
+	THIS_NAME_ONLY
+	"""
+	Remove the other title's name too: the other title for a title delete, its film file for a file delete.
+	"""
+	BOTH_NAMES
+}
+
+"""
+The other side a both-names delete also removes, with its confirmed preview fingerprint.
+"""
+input LinkedFilmOtherInput {
+	"""
+	The other title for a title delete, or the other film file for a file delete.
+	"""
+	id: ID!
+	"""
+	Fingerprint of that side's own delete preview.
+	"""
+	previewFingerprint: String!
+}
+
+"""
+One other title of a pair in a delete preview.
+"""
+type LinkedFilmOtherPreviewPayload {
+	"""
+	The other title, or null when the actor cannot manage it.
+	"""
+	titleId: ID
+	"""
+	The other title's name, or null when the actor cannot manage it.
+	"""
+	titleName: String
+	"""
+	Whether the actor can remove the other title's name. When false only `THIS_NAME_ONLY` is offered.
+	"""
+	otherVisible: Boolean!
+	"""
+	The other title's film file, for a file delete, or null when the actor cannot manage it.
+	"""
+	fileId: ID
+	"""
+	Whether the two names hold one file right now, or null when the actor cannot manage the other title or it could not be read.
+	"""
+	bytesShared: Boolean
+	"""
+	Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other side cannot be removed.
+	"""
+	previewFingerprint: String
+}
+
+"""
+One other title a multi-title `BOTH_NAMES` delete also removes.
+"""
+type LinkedFilmOtherTitlePreviewPayload {
+	"""
+	The other title, or null when the actor cannot manage it.
+	"""
+	titleId: ID
+	"""
+	The other title's name, or null when the actor cannot manage it.
+	"""
+	titleName: String
+	"""
+	Whether the actor can delete the other title. When false only `THIS_NAME_ONLY` is offered.
+	"""
+	otherVisible: Boolean!
+	"""
+	Files the other title's delete removes, or null when hidden or its preview failed.
+	"""
+	fileCount: Int
+	"""
+	Bytes of the other title's media files, or null when hidden.
+	"""
+	sizeBytes: Int
+	"""
+	Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other title cannot be removed.
+	"""
+	previewFingerprint: String
+}
+
+"""
+A film file shared with other titles, as a delete preview shows it.
+"""
+type LinkedFilmPreviewPayload {
+	"""
+	The other titles of the pairs.
+	"""
+	others: [LinkedFilmOtherPreviewPayload!]!
+	"""
+	What `THIS_NAME_ONLY` removes.
+	"""
+	thisNameOnly: LinkedFilmRemovalPayload!
+	"""
+	What `BOTH_NAMES` removes.
+	"""
+	bothNames: LinkedFilmRemovalPayload!
+}
+
+"""
+The titles and paths one choice removes. A file delete keeps its titles.
+"""
+type LinkedFilmRemovalPayload {
+	"""
+	Titles deleted.
+	"""
+	titleIds: [ID!]!
+	"""
+	Paths removed (sampled for a title delete).
+	"""
+	paths: [String!]!
 }
 
 """
@@ -20662,6 +20921,28 @@ type MutationRoot {
 		input: SetEpisodesMonitoredInput!
 	): [EpisodePayload!]!
 	"""
+	Pair a series movie with the movie title of the same film so the two
+	share one file through a hard link. When one side holds the film, a
+	hard link to it is placed in the other title's folder. Refusals carry
+	a `FILM_LINK_*` reason.
+	"""
+	linkSameFilmFiles(
+		"""
+		Series movie and movie title of the same film.
+		"""
+		input: LinkSameFilmFilesInput!
+	): FilmFileLinkPayload!
+	"""
+	Stop pairing a series movie with its movie title. Both names and the
+	bytes stay; imports no longer follow into the other title.
+	"""
+	unlinkSameFilmFiles(
+		"""
+		Series movie whose pair is stopped.
+		"""
+		input: UnlinkSameFilmFilesInput!
+	): Boolean!
+	"""
 	Set monitoring for a series-movie link and return the updated link.
 	"""
 	setSeriesMovieMonitored(
@@ -26493,6 +26774,25 @@ type QueryRoot {
 		id: ID!
 	): TitlePayload
 	"""
+	Series movies a movie about to be added under `rootPath` of
+	`libraryId` could share its film file with, and whether each sits on
+	that root's volume.
+	"""
+	filmLinkAddCandidates(
+		"""
+		TMDB movie id of the film.
+		"""
+		tmdbId: String!,
+		"""
+		Movie library the title is added to.
+		"""
+		libraryId: ID!,
+		"""
+		Root of that library the title is added under.
+		"""
+		rootPath: String!
+	): [FilmLinkAddCandidatePayload!]!
+	"""
 	Series movies of visible shows that already track the film with this
 	TMDB movie id, for a movie that is about to be added.
 	"""
@@ -31207,6 +31507,10 @@ type SameFilmPairingPayload {
 	Facet of the movie title, or null before the movie is added.
 	"""
 	movieTitleFacet: MediaFacetValue
+	"""
+	The shared file record when the two sides are paired to share one file, or null when they are not.
+	"""
+	fileLink: FilmFileLinkPayload
 }
 
 """
@@ -36460,6 +36764,16 @@ type UnlinkExternalAccountPayload {
 	Linked-account identity that was removed.
 	"""
 	linkedAccountId: ID!
+}
+
+"""
+Stop pairing a series movie with its movie title. Both names and the bytes stay.
+"""
+input UnlinkSameFilmFilesInput {
+	"""
+	Series movie whose pair is stopped.
+	"""
+	seriesMovieLinkId: ID!
 }
 
 """

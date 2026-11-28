@@ -761,6 +761,23 @@ const it: LocaleDictionary = {
   "deletePreview.samplePaths": "Percorsi campione",
   "deletePreview.confirmPrompt":
     "Digita DELETE per confermare questa eliminazione.",
+  "deletePreview.linkedFilm.heading":
+    "Questo file del film è condiviso con {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "un altro titolo",
+  "deletePreview.linkedFilm.thisNameOnly": "Rimuovi solo questo nome",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} mantiene il suo nome e il file resta sul disco.",
+  "deletePreview.linkedFilm.bothNames": "Rimuovi entrambi i nomi",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Elimina anche {{names}} con i suoi file. Il file lascia il disco.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Elimina anche il file del film di {{names}}. Entrambi i titoli restano.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · file: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Non puoi rimuovere il nome dell'altro titolo, quindi si può rimuovere solo il nome di questo titolo.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} titoli fuori da questa selezione",
   "settings.movieSettingsSaved": "Impostazioni film salvate.",
   "settings.seriesSettingsSaved": "Impostazioni serie salvate.",
   "settings.qualityProfileSection": "Profilo qualità",
@@ -4100,6 +4117,18 @@ const it: LocaleDictionary = {
   "tours.done": "Fatto",
   "tours.saveFailed":
     "Non è stato possibile salvare l’avanzamento del tour, quindi potrebbe ricomparire.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "L'altro titolo è occupato da un'altra modifica. Riprova quando sarà terminata.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Impossibile stabilire se i due nomi sono lo stesso file, quindi non è stato cambiato nulla.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Non hai il permesso di modificare l'altro titolo.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "L'altro titolo o il suo file non esiste più.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Il file del film condiviso non è stato gestito a causa di un errore imprevisto.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Questo sostituirebbe un file contrassegnato come difettoso per il titolo, quindi resta in attesa di revisione.",
 };
 
 export default it;
