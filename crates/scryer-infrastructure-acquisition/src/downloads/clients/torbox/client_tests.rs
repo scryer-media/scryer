@@ -1673,6 +1673,58 @@ async fn seeding_torrent_reports_ratio_until_torbox_stops_seeding() {
 }
 
 #[tokio::test]
+async fn a_paused_or_checking_torrent_stays_watched_and_its_ratio_keeps_refreshing() {
+    let fixture = Fixture::new().await;
+    fixture.mount_torrent_create(101).await;
+    fixture
+        .mount_list(
+            "torrents",
+            vec![item(101, "uploading", true, season_files())],
+        )
+        .await;
+    fixture.mount_links("torrents").await;
+    let runtime = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let mut request = magnet_request("Synthetic.Show.S01.WEB");
+    request.seed_goal_ratio = Some(1.0);
+    run_torrent_to_completion(&fixture, &runtime, &request).await;
+    let ratio = || async {
+        client.list_history().await.unwrap()[0]
+            .seeding
+            .clone()
+            .unwrap()
+            .seed_ratio
+    };
+
+    // TorBox may seed again from each of these, so the poller keeps reading.
+    for (state, seed_ratio) in [
+        ("pausedUP", 0.6),
+        ("checkingUP", 0.7),
+        ("stalledDL", 0.8),
+        ("queuedUP", 0.9),
+        ("uploading", 0.95),
+    ] {
+        fixture.server.reset().await;
+        let mut listed = item(101, state, true, season_files());
+        listed["ratio"] = json!(seed_ratio);
+        fixture.mount_list("torrents", vec![listed]).await;
+        runtime.poll_once().await.unwrap();
+        assert_eq!(ratio().await, Some(seed_ratio), "{state}");
+    }
+
+    // Finished seeding: watching ends and the next poll reads nothing.
+    fixture.server.reset().await;
+    let mut listed = item(101, "completed", true, season_files());
+    listed["ratio"] = json!(1.0);
+    fixture.mount_list("torrents", vec![listed]).await;
+    runtime.poll_once().await.unwrap();
+    assert_eq!(ratio().await, Some(1.0));
+    fixture.server.reset().await;
+    runtime.poll_once().await.unwrap();
+    assert!(fixture.server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn torrent_without_seed_goal_is_removable_once_held_and_never_polled() {
     let fixture = Fixture::new().await;
     fixture.mount_torrent_create(101).await;

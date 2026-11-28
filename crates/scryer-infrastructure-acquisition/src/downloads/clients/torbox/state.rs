@@ -77,6 +77,13 @@ impl TorboxRemoteState {
     pub(crate) fn is_seeding(self) -> bool {
         self == Self::Seeding
     }
+
+    /// TorBox will not seed a finished item again from this state: it
+    /// finished seeding (its own limit ends there too) or it errored. A
+    /// paused, checking, stalled, queued or unknown state may seed again.
+    pub(crate) fn seeding_over(self) -> bool {
+        matches!(self, Self::Completed | Self::Failed)
+    }
 }
 
 #[cfg(test)]

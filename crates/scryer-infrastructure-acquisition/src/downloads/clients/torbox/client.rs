@@ -1154,7 +1154,10 @@ impl TorboxRuntime {
                             Some(item) => {
                                 let snapshot = RemoteSnapshot::of(item);
                                 changed |= learn_privacy(record, &snapshot);
-                                if seeds && !snapshot.state.is_seeding() {
+                                // Watching ends only where TorBox will not
+                                // seed again; a paused or checking torrent
+                                // stays watched.
+                                if seeds && snapshot.state.seeding_over() {
                                     seeding_ended.insert(record.id.clone(), SeedingEnd::Stopped);
                                 }
                                 snapshots.insert(record.id.clone(), snapshot);
@@ -2492,7 +2495,7 @@ fn pause_capability(record: &TorboxJobRecord, engine_state: Option<HttpJobState>
 /// Why the poller stopped watching a finished torrent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SeedingEnd {
-    /// TorBox still holds the item and no longer seeds it.
+    /// TorBox still holds the item and will not seed it again.
     Stopped,
     /// TorBox confirmed it holds the item no more.
     Gone,
