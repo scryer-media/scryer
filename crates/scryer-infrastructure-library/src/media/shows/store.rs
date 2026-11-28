@@ -2,14 +2,15 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CatalogOwnedProbe, CatalogOwnedSeriesMovieRecord, CollectionUpdate,
-    EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, PrimaryCollectionSummary, ScopedExternalId,
-    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleExternalIdLookup,
+    EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState,
+    PrimaryCollectionSummary, ScopedExternalId, SeriesMovieExternalIdLookupMatch,
+    SeriesMovieTmdbMatch, ShowRepository, TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
     CollectionType, Episode, EpisodeType, Id, MovieEntity, SeriesMovieLink,
 };
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use super::bridge_cache::AnimeNumberingBridgeCache;
@@ -186,6 +187,75 @@ impl ShowRepository for ShowStore {
         link_id: &str,
     ) -> AppResult<Option<SeriesMovieLink>> {
         get_series_movie_link_by_id_query(self.read_target(), link_id).await
+    }
+
+    async fn list_film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<FilmFileLink>> {
+        list_film_file_links_for_titles_query(self.read_target(), title_ids).await
+    }
+
+    async fn set_film_file_link(&self, link: &FilmFileLink) -> AppResult<()> {
+        let updated = SqlRuntime::execute_write(
+            &self.datastore,
+            "set_film_file_link",
+            "UPDATE series_movie_links
+             SET linked_movie_title_id = {}, file_link_state = {}, file_link_reason = {},
+                 file_linked_at = {}
+             WHERE id = {}",
+            vec![
+                SqlArg::Text(link.movie_title_id.clone()),
+                SqlArg::Text(link.state.as_str().to_string()),
+                SqlArg::OptText(link.reason.clone()),
+                SqlArg::OptText(link.linked_at.clone()),
+                SqlArg::Text(link.series_movie_link_id.clone()),
+            ],
+        )
+        .await?;
+        if updated == 0 {
+            return Err(AppError::not_found_reason(
+                crate::error_reasons::MEDIA_SERIES_MOVIE_LINK_NOT_FOUND,
+                format!("series movie link {}", link.series_movie_link_id),
+            ));
+        }
+        Ok(())
+    }
+
+    async fn clear_film_file_links(
+        &self,
+        series_movie_link_ids: &[String],
+        movie_title_ids: &[String],
+    ) -> AppResult<()> {
+        if series_movie_link_ids.is_empty() && movie_title_ids.is_empty() {
+            return Ok(());
+        }
+        let series_movie_link_ids = series_movie_link_ids.to_vec();
+        let movie_title_ids = movie_title_ids.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "clear_film_file_links", move |tx| {
+            let series_movie_link_ids = series_movie_link_ids.clone();
+            let movie_title_ids = movie_title_ids.clone();
+            Box::pin(async move {
+                for (column, ids) in [
+                    ("id", &series_movie_link_ids),
+                    ("linked_movie_title_id", &movie_title_ids),
+                ] {
+                    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+                        let sql = format!(
+                            "UPDATE series_movie_links
+                             SET linked_movie_title_id = NULL, file_link_state = NULL,
+                                 file_link_reason = NULL, file_linked_at = NULL
+                             WHERE {column} IN ({}) AND linked_movie_title_id IS NOT NULL",
+                            bind_placeholders(chunk.len())
+                        );
+                        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                        tx.execute(&sql, &args).await?;
+                    }
+                }
+                Ok(())
+            })
+        })
+        .await
     }
 
     async fn list_movie_entity_credits(
@@ -982,6 +1052,78 @@ async fn list_series_movie_links_by_movie_tmdb_ids_query(
         }
     }
     Ok(matches)
+}
+
+/// The hard-linked film pairs that involve any of `title_ids`, on either side:
+/// as the series title through `idx_series_movie_links_title` and as the
+/// movie title through `idx_series_movie_links_linked_movie_title`.
+async fn list_film_file_links_for_titles_query(
+    target: SqlTarget<'_>,
+    title_ids: &[String],
+) -> AppResult<Vec<FilmFileLink>> {
+    let title_ids = title_ids
+        .iter()
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (title_ids, per_statement) = id_list_statements(
+        &title_ids,
+        2,
+        0,
+        max_binds_for_target(target),
+        SQL_BIND_CHUNK,
+    );
+    let mut links = BTreeMap::new();
+    for chunk in title_ids.chunks(per_statement) {
+        let placeholders = bind_placeholders(chunk.len());
+        let sql = format!(
+            "SELECT id, series_title_id, linked_movie_title_id, file_link_state,
+                    file_link_reason, file_linked_at
+             FROM series_movie_links
+             WHERE linked_movie_title_id IS NOT NULL
+               AND (series_title_id IN ({placeholders})
+                    OR linked_movie_title_id IN ({placeholders}))
+             ORDER BY id ASC"
+        );
+        let args = chunk
+            .iter()
+            .chain(chunk.iter())
+            .cloned()
+            .map(SqlArg::Text)
+            .collect::<Vec<_>>();
+        let execution_target = match &target {
+            SqlTarget::Sqlite(pool) => SqlTarget::Sqlite(pool),
+            SqlTarget::Postgres(pool) => SqlTarget::Postgres(pool),
+        };
+        for row in SqlRuntime::fetch_all(SqlExec::Target(execution_target), &sql, &args).await? {
+            let Some(movie_title_id) = row.opt_text("linked_movie_title_id")? else {
+                continue;
+            };
+            let state = row
+                .opt_text("file_link_state")?
+                .as_deref()
+                .and_then(FilmFileLinkState::parse)
+                .unwrap_or(FilmFileLinkState::Broken);
+            let id = row.text("id")?;
+            links.insert(
+                id.clone(),
+                FilmFileLink {
+                    series_movie_link_id: id,
+                    series_title_id: row.text("series_title_id")?,
+                    movie_title_id,
+                    state,
+                    reason: row.opt_text("file_link_reason")?,
+                    linked_at: row.opt_text("file_linked_at")?,
+                },
+            );
+        }
+    }
+    Ok(links.into_values().collect())
 }
 
 async fn get_series_movie_link_by_id_query(
@@ -3907,6 +4049,122 @@ mod collection_ordered_path_tests {
                 "{title_id} retaining {retained:?} wrote only the rows it deactivated"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn film_file_links_are_found_from_either_side_and_cleared_by_either_id() {
+        use scryer_application::{FilmFileLink, FilmFileLinkState};
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        for sql in [
+            "CREATE TABLE series_movie_links (
+                id TEXT PRIMARY KEY, series_title_id TEXT NOT NULL,
+                linked_movie_title_id TEXT, file_link_state TEXT,
+                file_link_reason TEXT, file_linked_at TEXT
+            )",
+            "INSERT INTO series_movie_links (id, series_title_id) VALUES
+             ('link-a', 'series-a'), ('link-b', 'series-a'), ('link-c', 'series-c')",
+        ] {
+            sqlx::query(sql)
+                .execute(&pool)
+                .await
+                .expect("prepare series movie links");
+        }
+        let store = sqlite_show_store(&pool);
+        let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+
+        assert!(
+            store
+                .list_film_file_links_for_titles(&ids(&["series-a"]))
+                .await
+                .expect("list before any pair")
+                .is_empty()
+        );
+        let linked = FilmFileLink {
+            series_movie_link_id: "link-a".into(),
+            series_title_id: "series-a".into(),
+            movie_title_id: "movie-a".into(),
+            state: FilmFileLinkState::Linked,
+            reason: None,
+            linked_at: Some("2026-01-01T00:00:00Z".into()),
+        };
+        store
+            .set_film_file_link(&linked)
+            .await
+            .expect("record pair");
+        let broken = FilmFileLink {
+            series_movie_link_id: "link-c".into(),
+            series_title_id: "series-c".into(),
+            movie_title_id: "movie-c".into(),
+            state: FilmFileLinkState::Broken,
+            reason: Some("FILM_LINK_CROSS_VOLUME".into()),
+            linked_at: None,
+        };
+        store
+            .set_film_file_link(&broken)
+            .await
+            .expect("record broken pair");
+        let missing = FilmFileLink {
+            series_movie_link_id: "link-missing".into(),
+            ..linked.clone()
+        };
+        assert!(store.set_film_file_link(&missing).await.is_err());
+
+        // Found from the series side, from the movie side, and once when both
+        // sides are asked for.
+        for query in [
+            ids(&["series-a"]),
+            ids(&["movie-a"]),
+            ids(&["series-a", "movie-a"]),
+        ] {
+            assert_eq!(
+                store
+                    .list_film_file_links_for_titles(&query)
+                    .await
+                    .expect("list pairs"),
+                vec![linked.clone()],
+                "{query:?}"
+            );
+        }
+        assert_eq!(
+            store
+                .list_film_file_links_for_titles(&ids(&["movie-c", "series-a"]))
+                .await
+                .expect("list both pairs"),
+            vec![linked.clone(), broken.clone()]
+        );
+
+        store
+            .clear_film_file_links(&[], &ids(&["movie-a"]))
+            .await
+            .expect("clear by movie title");
+        assert!(
+            store
+                .list_film_file_links_for_titles(&ids(&["series-a"]))
+                .await
+                .expect("list after clear")
+                .is_empty()
+        );
+        store
+            .clear_film_file_links(&ids(&["link-c"]), &[])
+            .await
+            .expect("clear by series movie link");
+        let remaining: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM series_movie_links
+             WHERE linked_movie_title_id IS NOT NULL OR file_link_state IS NOT NULL",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("count pairs");
+        assert_eq!(remaining, 0);
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM series_movie_links")
+            .fetch_one(&pool)
+            .await
+            .expect("count links");
+        assert_eq!(rows, 3, "clearing a pair keeps the series movie links");
     }
 }
 

@@ -3108,6 +3108,11 @@ async fn import_movie_download(
 
     mark_wanted_completed(app, &title.id, None, true).await;
 
+    if let Some(file_id) = imported_media_file_id.as_deref() {
+        film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
+            .await;
+    }
+
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision: ImportDecision::Imported,
@@ -4070,6 +4075,11 @@ async fn import_series_movie_download(
     .await;
 
     mark_wanted_completed_for_series_movie_link(app, &title.id, series_movie_link_id, true).await;
+
+    if let Some(file_id) = imported_media_file_id.as_deref() {
+        film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
+            .await;
+    }
 
     // Spawn post-processing
     spawn_post_processing(PostProcessingContext {

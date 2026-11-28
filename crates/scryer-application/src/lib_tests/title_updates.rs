@@ -2717,7 +2717,12 @@ async fn the_series_movie_tag_patch_gates_on_the_registry_and_patches_the_link()
     );
 
     // The series title itself is untouched: a series movie's tags are its own.
-    assert!(stored_title_tags(&app, &series.id).await.is_empty());
+    // The series keeps only the monitoring default it was added with.
+    assert_eq!(
+        series.tags,
+        vec!["scryer:monitor-type:futureepisodes".to_string()]
+    );
+    assert_eq!(stored_title_tags(&app, &series.id).await, series.tags);
 
     app.update_series_movie_tags(
         &user,

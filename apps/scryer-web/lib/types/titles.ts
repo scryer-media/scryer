@@ -220,6 +220,15 @@ export type SameFilmPairing = {
   movieTitleId: string | null;
   movieTitleName: string | null;
   movieTitleFacet: Facet | null;
+  /** Whether the two titles share one file on disk; selected only where it is shown. */
+  fileLink?: FilmFileLink | null;
+};
+
+export type FilmFileLink = {
+  state: "LINKED" | "BROKEN";
+  /** Why the pair stopped sharing its file, as a `FILM_LINK_*` code. */
+  reason: string | null;
+  linkedAt: string | null;
 };
 
 export type TitleRecord = {

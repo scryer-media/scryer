@@ -17,10 +17,22 @@ use crate::types::*;
 const RELATION_PAGE_MAX_LIMIT: i32 = 300;
 
 /// Name both sides of each pairing from one batched title read.
+pub fn from_film_file_link(record: &scryer_application::FilmFileLink) -> FilmFileLinkPayload {
+    FilmFileLinkPayload {
+        state: match record.state {
+            scryer_application::FilmFileLinkState::Linked => FilmFileLinkStateValue::Linked,
+            scryer_application::FilmFileLinkState::Broken => FilmFileLinkStateValue::Broken,
+        },
+        reason: record.reason.clone(),
+        linked_at: record.linked_at.clone(),
+    }
+}
+
 pub async fn same_film_pairing_payloads(
     app: &scryer_application::AppUseCase,
     actor: &scryer_domain::User,
     pairings: Vec<scryer_application::SameFilmPairing>,
+    with_file_links: bool,
 ) -> GqlResult<Vec<SameFilmPairingPayload>> {
     if pairings.is_empty() {
         return Ok(Vec::new());
@@ -40,6 +52,23 @@ pub async fn same_film_pairing_payloads(
         .into_iter()
         .map(|title| (title.id.clone(), title))
         .collect::<std::collections::HashMap<_, _>>();
+    let file_links = if with_file_links {
+        let mut series_ids = pairings
+            .iter()
+            .map(|pairing| pairing.series_title_id.clone())
+            .filter(|id| titles.contains_key(id))
+            .collect::<Vec<_>>();
+        series_ids.sort();
+        series_ids.dedup();
+        app.film_file_links_for_titles(&series_ids)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|record| (record.series_movie_link_id.clone(), record))
+            .collect::<std::collections::HashMap<_, _>>()
+    } else {
+        std::collections::HashMap::new()
+    };
     Ok(pairings
         .into_iter()
         .filter_map(|pairing| {
@@ -48,6 +77,12 @@ pub async fn same_film_pairing_payloads(
                 Some(id) => Some(titles.get(id)?),
                 None => None,
             };
+            let file_link = file_links
+                .get(&pairing.series_movie_link_id)
+                .filter(|record| {
+                    pairing.movie_title_id.as_deref() == Some(record.movie_title_id.as_str())
+                })
+                .map(from_film_file_link);
             Some(SameFilmPairingPayload {
                 tmdb_id: pairing.tmdb_id,
                 series_movie_link_id: ID::from(pairing.series_movie_link_id),
@@ -58,6 +93,7 @@ pub async fn same_film_pairing_payloads(
                 movie_title_name: movie.map(|movie| movie.name.clone()),
                 movie_title_facet: movie
                     .map(|movie| MediaFacetValue::from_domain(movie.facet.clone())),
+                file_link,
             })
         })
         .collect())
@@ -1222,7 +1258,8 @@ impl TitlePayload {
             .same_film_pairings_for_title(&actor, self.id.as_ref())
             .await
             .map_err(to_gql_error)?;
-        same_film_pairing_payloads(&app, &actor, pairings).await
+        let with_file_links = ctx.look_ahead().field("fileLink").exists();
+        same_film_pairing_payloads(&app, &actor, pairings, with_file_links).await
     }
 
     /// Media files for this title that are visible to the caller, or an empty list when none are available.

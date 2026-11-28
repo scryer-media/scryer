@@ -1,8 +1,12 @@
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LinkedFilmDeleteChoice } from "@/components/common/linked-film-delete-choice";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { DeletePreview } from "@/lib/types/delete-preview";
+import type {
+  DeletePreview,
+  LinkedFilmChoice,
+} from "@/lib/types/delete-preview";
 
 type DeletePreviewSummaryProps = {
   preview: DeletePreview | null;
@@ -19,6 +23,12 @@ type DeletePreviewSummaryProps = {
   onTypedConfirmationChange: (value: string) => void;
   typedConfirmationPromptId?: string;
   typedConfirmationInputId?: string;
+  /** Shown when the preview's film file is shared with another title. */
+  linkedFilm?: {
+    target: "file" | "title";
+    choice: LinkedFilmChoice | null;
+    onChoiceChange: (choice: LinkedFilmChoice) => void;
+  };
 };
 
 /** The server cannot tell which folder is the title's. */
@@ -34,6 +44,7 @@ export function DeletePreviewSummary({
   onTypedConfirmationChange,
   typedConfirmationPromptId,
   typedConfirmationInputId,
+  linkedFilm,
 }: DeletePreviewSummaryProps) {
   const t = useTranslate();
   const defaultPromptId = useId();
@@ -129,6 +140,14 @@ export function DeletePreviewSummary({
             ))}
           </div>
         </div>
+      ) : null}
+      {linkedFilm && preview.linkedFilm ? (
+        <LinkedFilmDeleteChoice
+          linked={preview.linkedFilm}
+          target={linkedFilm.target}
+          choice={linkedFilm.choice}
+          onChoiceChange={linkedFilm.onChoiceChange}
+        />
       ) : null}
       {preview.requiresTypedConfirmation ? (
         <div className="space-y-2">

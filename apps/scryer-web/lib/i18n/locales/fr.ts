@@ -810,6 +810,23 @@ const fr: LocaleDictionary = {
   "deletePreview.samplePaths": "Exemples de chemins",
   "deletePreview.confirmPrompt":
     "Tapez DELETE pour confirmer cette suppression.",
+  "deletePreview.linkedFilm.heading":
+    "Ce fichier de film est partagé avec {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "un autre titre",
+  "deletePreview.linkedFilm.thisNameOnly": "Retirer uniquement ce nom",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} garde son nom, et le fichier reste sur le disque.",
+  "deletePreview.linkedFilm.bothNames": "Retirer les deux noms",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Supprime aussi {{names}} avec ses fichiers. Le fichier quitte le disque.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Supprime aussi le fichier de film de {{names}}. Les deux titres restent.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · fichiers: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Vous ne pouvez pas retirer le nom de l'autre titre, seul le nom de ce titre peut donc être retiré.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} titres hors de cette sélection",
   "settings.movieSettingsSaved": "Paramètres des films enregistrés.",
   "settings.seriesSettingsSaved": "Paramètres des séries enregistrés.",
   "settings.qualityProfileSection": "Profil de qualité",
@@ -4180,6 +4197,18 @@ const fr: LocaleDictionary = {
   "tours.done": "Terminé",
   "tours.saveFailed":
     "La progression de la visite n’a pas pu être enregistrée ; elle pourrait réapparaître.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "L'autre titre fait l'objet d'une autre modification. Réessayez quand elle sera terminée.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Impossible de savoir si les deux noms désignent un même fichier, rien n'a donc été modifié.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Vous n'avez pas l'autorisation de modifier l'autre titre.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "L'autre titre ou son fichier n'existe plus.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Le fichier de film partagé n'a pas pu être traité en raison d'une erreur inattendue.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Cela remplacerait un fichier marqué comme défectueux pour le titre, l'opération attend donc une vérification.",
 };
 
 export default fr;

@@ -2172,7 +2172,10 @@ impl AppUseCase {
         // Snapshot download client state
         let dl_snapshot = super::acquisition_workflow::DownloadClientSnapshot::fetch(self).await;
         let delay_profiles = self.load_delay_profiles().await;
-        let mut pass = RssPassState::default();
+        let mut pass = RssPassState {
+            movie_facet_disabled: disabled_facets.contains(&MediaFacet::Movie),
+            ..RssPassState::default()
+        };
         let mut report = RssSyncReport {
             releases_fetched: total_new,
             releases_matched: matched_count,
@@ -3059,11 +3062,36 @@ impl AppUseCase {
             }
         };
 
+        let is_target = |link: &scryer_domain::SeriesMovieLink| {
+            link.monitored && (link.metadata_active || link.monitoring_override == Some(true))
+        };
+        // A series movie that shares its file with a monitored movie title
+        // follows that title's imports instead of grabbing, as the wanted
+        // walk leaves it out.
+        let following = if pass.movie_facet_disabled || !links.iter().any(is_target) {
+            HashSet::new()
+        } else {
+            match crate::import_workflow::film_link::following_series_movie_link_ids(
+                self, &title.id,
+            )
+            .await
+            {
+                Ok(following) => following,
+                Err(err) => {
+                    warn!(
+                        title_id = title.id.as_str(),
+                        error = %err,
+                        "RSS sync: failed to load the film links of series movies"
+                    );
+                    return;
+                }
+            }
+        };
+
         for link in links {
             // Target-ness (§D5): a monitored link. Missing vs below-cutoff vs
             // satisfied is decided by the cutoff/upgrade gate downstream.
-            if !link.monitored || (!link.metadata_active && link.monitoring_override != Some(true))
-            {
+            if !is_target(&link) || following.contains(&link.id) {
                 continue;
             }
             let wanted = match self
@@ -4557,6 +4585,10 @@ pub(crate) struct RssPassState {
     /// Indexers whose monthly limit refuses a grab. Their remaining releases
     /// are passed over for the rest of the pass and stay eligible.
     limit_refused_indexers: HashSet<String>,
+    /// Whether the Movie facet is off for the instance. A series movie paired
+    /// with a monitored movie title then grabs for itself, as the wanted walk
+    /// does.
+    pub(crate) movie_facet_disabled: bool,
 }
 
 impl RssPassState {
