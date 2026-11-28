@@ -281,6 +281,8 @@ export function ManualImportDialog({
   const requestedVerdicts = React.useRef<Record<string, string>>({});
 
   React.useEffect(() => {
+    // A new selection starts a new record. An answer for the selection it
+    // replaced still holds the old record and is dropped.
     requestedVerdicts.current = {};
     setVerdicts({});
   }, [selectionId]);
@@ -289,10 +291,8 @@ export function ManualImportDialog({
   // Display only: the import decides again on the landed file.
   React.useEffect(() => {
     if (!selectionId || facet === "MOVIE") return;
-    const requests = pendingManualImportVerdictRequests(
-      mappings,
-      requestedVerdicts.current,
-    );
+    const requested = requestedVerdicts.current;
+    const requests = pendingManualImportVerdictRequests(mappings, requested);
     if (requests.length === 0) return;
     const keys = new Map(
       requests.map((request) => [
@@ -301,7 +301,7 @@ export function ManualImportDialog({
       ]),
     );
     for (const [candidateId, key] of keys) {
-      requestedVerdicts.current[candidateId] = key;
+      requested[candidateId] = key;
     }
     for (const chunk of chunkManualImportVerdictRequests(requests)) {
       void client
@@ -312,13 +312,12 @@ export function ManualImportDialog({
         )
         .toPromise()
         .then(({ data, error: queryError }) => {
+          if (requestedVerdicts.current !== requested) return;
           if (queryError || !data) {
             // Let the next change ask again about this batch's files.
             for (const { candidateId } of chunk) {
-              if (
-                requestedVerdicts.current[candidateId] === keys.get(candidateId)
-              ) {
-                delete requestedVerdicts.current[candidateId];
+              if (requested[candidateId] === keys.get(candidateId)) {
+                delete requested[candidateId];
               }
             }
             return;
@@ -334,7 +333,7 @@ export function ManualImportDialog({
               if (key === undefined) continue;
               // The file was remapped while this was in flight; the answer
               // for its current mapping must not be replaced by this one.
-              if (requestedVerdicts.current[row.candidateId] !== key) continue;
+              if (requested[row.candidateId] !== key) continue;
               next[row.candidateId] = {
                 key,
                 verdict: row.verdict,
