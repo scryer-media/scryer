@@ -9986,6 +9986,48 @@ struct StrategyParams<'a> {
     series_name: Option<&'a str>,
 }
 
+/// The bare title an indexer that can only be asked "title + absolute number"
+/// is asked in place of a numbered text form of it, or `None` to build `p` as
+/// it is.
+///
+/// Such an indexer takes the absolute episode as a search input and has
+/// neither a season nor an episode parameter, so it appends the number to
+/// whatever text it is given. The numbered forms of a title then either repeat
+/// the number (`T 022`, `T - 22`, `T SxxEyy` with the number after it) or carry
+/// a season it cannot express (`T Sxx`), so none of them is built for it: each
+/// becomes the bare title with the search's numbers, which merges with the
+/// bare-title strategy and still asks once when the bare title is not among
+/// the queries. The alias and the cour-name form (`<cour title> - NN`) are
+/// asked as they are, and a search without an absolute episode is untouched.
+fn bare_title_for_absolute_only_indexer<'a>(
+    p: &StrategyParams<'a>,
+    has_terminal_coordinates: bool,
+    dashed_cour_name: bool,
+) -> Option<&'a str> {
+    let absolute_episode = p.absolute_episode?;
+    let asks_title_and_absolute_only = p.caps.season_param.is_none()
+        && p.caps.episode_param.is_none()
+        && p.caps.query_param.is_some()
+        && text_strategy_absolute_episode(p.caps, p.text_dispatch_mode, Some(absolute_episode))
+            .is_some();
+    if !asks_title_and_absolute_only || p.is_alias_query || dashed_cour_name {
+        return None;
+    }
+    let query = p.query.trim();
+    if p.series_name
+        .is_some_and(|name| query.eq_ignore_ascii_case(name.trim()))
+    {
+        return None;
+    }
+    let (title, number) = query.rsplit_once(char::is_whitespace)?;
+    let title = title.trim_end();
+    let title = title.strip_suffix(" -").map_or(title, str::trim_end);
+    let numbered = has_terminal_coordinates
+        || (number.bytes().all(|byte| byte.is_ascii_digit())
+            && number.parse::<u32>().ok() == Some(absolute_episode));
+    (numbered && !title.is_empty()).then_some(title)
+}
+
 /// The query facet controls text-search endpoint shape. The ID facet controls
 /// which provider IDs are valid for ID-backed strategies.
 fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
@@ -10109,6 +10151,26 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
             .map(str::trim)
             .is_some_and(|series_name| !title.eq_ignore_ascii_case(series_name))
     });
+    if let Some(title) =
+        bare_title_for_absolute_only_indexer(p, terminal_coordinates.is_some(), dashed_cour_name)
+    {
+        strategies.push(SearchStrategy {
+            request_query: title.to_string(),
+            request_facet: query_facet.to_string(),
+            ids: HashMap::new(),
+            season: text_strategy_season(caps, text_dispatch_mode, season),
+            episode: text_strategy_episode(caps, text_dispatch_mode, episode),
+            absolute_episode: text_strategy_absolute_episode(
+                caps,
+                text_dispatch_mode,
+                absolute_episode,
+            ),
+            generic_query_only,
+            omit_request_facet: p.facet_omitted,
+            label: "freetext".into(),
+        });
+        return strategies;
+    }
     let community_coordinates = terminal_coordinates
         .filter(|_| matches!(query_facet, "series" | "anime"))
         .filter(|(query_season, query_episode, _)| {
@@ -11501,7 +11563,7 @@ mod tests {
         }
     }
 
-    fn mock_indexer_config() -> IndexerConfig {
+    pub(super) fn mock_indexer_config() -> IndexerConfig {
         IndexerConfig {
             last_error_code: None,
             id: "idx-1".into(),
@@ -16749,6 +16811,9 @@ mod tests {
 
         let recorded = calls.lock().expect("calls").clone();
         assert_eq!(recorded.len(), 1);
+        // No season or episode parameter: the indexer appends the absolute
+        // number itself, so the query does not state it as well.
+        assert_eq!(recorded[0].query, "Harbor Tempest");
         assert!(recorded[0].ids.is_empty());
         assert_eq!(recorded[0].category.as_deref(), Some("anime"));
         assert_eq!(recorded[0].facet.as_deref(), Some("anime"));
@@ -25626,5 +25691,716 @@ mod tests {
             rows,
             "nothing they read is recorded"
         );
+    }
+}
+
+#[cfg(test)]
+mod absolute_only_text_strategy_tests {
+    use super::*;
+    use IndexerSearchInputCapability as Input;
+    use async_trait::async_trait;
+    use scryer_application::{IndexerSearchPlanCapability, IndexerSearchPlanSummary};
+
+    /// An indexer that takes the absolute episode and has no season or
+    /// episode parameter, as the Nyaa plugin's descriptor declares.
+    fn title_and_absolute_only_caps() -> IndexerProviderCapabilities {
+        IndexerProviderCapabilities {
+            supported_ids: HashMap::new(),
+            deduplicates_aliases: false,
+            season_param: None,
+            episode_param: None,
+            query_param: Some("term".into()),
+            supported_query_facets: vec!["movie".into(), "anime".into()],
+            search: true,
+            rss: true,
+            search_inputs: vec![
+                Input::TextQuery,
+                Input::TitleQuery,
+                Input::Season,
+                Input::Episode,
+                Input::AbsoluteEpisode,
+                Input::SpecialEpisodeTitle,
+                Input::Limit,
+            ],
+            ..Default::default()
+        }
+    }
+
+    fn parameter_caps(
+        episode_param: &str,
+        facets: &[&str],
+        inputs: Vec<Input>,
+    ) -> IndexerProviderCapabilities {
+        IndexerProviderCapabilities {
+            supported_ids: HashMap::new(),
+            deduplicates_aliases: false,
+            season_param: Some("season".into()),
+            episode_param: Some(episode_param.into()),
+            query_param: Some("q".into()),
+            supported_query_facets: facets.iter().map(|facet| (*facet).into()).collect(),
+            search: true,
+            rss: true,
+            search_inputs: inputs,
+            ..Default::default()
+        }
+    }
+
+    /// Indexers with a season or episode parameter, from their descriptors.
+    fn parameter_providers() -> Vec<(&'static str, IndexerProviderCapabilities)> {
+        vec![
+            (
+                "torznab",
+                parameter_caps(
+                    "ep",
+                    &[],
+                    vec![
+                        Input::TitleQuery,
+                        Input::IdQuery,
+                        Input::AggregateIdQuery,
+                        Input::Season,
+                        Input::Episode,
+                        Input::AbsoluteEpisode,
+                        Input::Category,
+                        Input::Limit,
+                    ],
+                ),
+            ),
+            (
+                "newznab",
+                parameter_caps(
+                    "ep",
+                    &[],
+                    vec![
+                        Input::TitleQuery,
+                        Input::IdQuery,
+                        Input::Season,
+                        Input::Episode,
+                        Input::Category,
+                        Input::Limit,
+                    ],
+                ),
+            ),
+            (
+                "animetosho-xyz",
+                parameter_caps(
+                    "ep",
+                    &["anime"],
+                    vec![
+                        Input::TitleQuery,
+                        Input::IdQuery,
+                        Input::AggregateIdQuery,
+                        Input::Season,
+                        Input::Episode,
+                        Input::AbsoluteEpisode,
+                        Input::Category,
+                        Input::Limit,
+                    ],
+                ),
+            ),
+            (
+                "tsukihime",
+                parameter_caps(
+                    "episode",
+                    &["anime"],
+                    vec![
+                        Input::TextQuery,
+                        Input::Season,
+                        Input::Episode,
+                        Input::AbsoluteEpisode,
+                        Input::Limit,
+                    ],
+                ),
+            ),
+        ]
+    }
+
+    fn alias() -> scryer_domain::TaggedAlias {
+        scryer_domain::TaggedAlias {
+            name: "Anneemudo Memorii".into(),
+            language: "jpn".into(),
+            country: None,
+        }
+    }
+
+    struct Case {
+        queries: &'static [&'static str],
+        season: Option<u32>,
+        episode: Option<u32>,
+        absolute_episode: Option<u32>,
+        aliases: Vec<scryer_domain::TaggedAlias>,
+        series_name: Option<&'static str>,
+    }
+
+    /// The second cour is named "Unnamed Memory Act 2"; S02E10 is absolute 22.
+    /// The queries are the interactive episode subject's.
+    fn second_cour_case() -> Case {
+        Case {
+            queries: &[
+                "Unnamed Memory 022",
+                "Unnamed Memory S02E10",
+                "Unnamed Memory S02",
+                "Unnamed Memory",
+                "Unnamed Memory Act 2 - 10",
+                "Unnamed Memory - 22",
+            ],
+            season: Some(2),
+            episode: Some(10),
+            absolute_episode: Some(22),
+            aliases: vec![alias()],
+            series_name: Some("Unnamed Memory"),
+        }
+    }
+
+    /// One season, episode 5, no alias.
+    fn single_season_case() -> Case {
+        Case {
+            queries: &[
+                "Quiet Harbor 005",
+                "Quiet Harbor S01E05",
+                "Quiet Harbor S01",
+                "Quiet Harbor",
+            ],
+            season: Some(1),
+            episode: Some(5),
+            absolute_episode: Some(5),
+            aliases: Vec::new(),
+            series_name: None,
+        }
+    }
+
+    fn special_case() -> Case {
+        Case {
+            queries: &["Unnamed Memory Special", "Unnamed Memory"],
+            season: None,
+            episode: None,
+            absolute_episode: None,
+            aliases: vec![alias()],
+            series_name: Some("Unnamed Memory"),
+        }
+    }
+
+    fn season_case() -> Case {
+        Case {
+            queries: &["Unnamed Memory S02", "Unnamed Memory"],
+            season: Some(2),
+            episode: None,
+            absolute_episode: None,
+            aliases: Vec::new(),
+            series_name: Some("Unnamed Memory"),
+        }
+    }
+
+    fn tier_context(
+        client: Arc<dyn IndexerClient>,
+        aliases: Vec<scryer_domain::TaggedAlias>,
+        interval_secs: u64,
+    ) -> StrategyTierContext {
+        StrategyTierContext {
+            client,
+            search_limit: Some(Arc::new(Semaphore::new(64))),
+            rate_limiter: IndexerRateLimiter::new(),
+            search_timeout: std::time::Duration::from_secs(120),
+            pacing: IndexerPacing {
+                domain_key: "absolute-only".into(),
+                interval: std::time::Duration::from_secs(interval_secs),
+                max_queries_per_minute: None,
+                max_wait: Some(INTERACTIVE_PACING_MAX_WAIT),
+            },
+            category: Some("anime".into()),
+            per_indexer_categories: None,
+            prowlarr_nab_proxy: false,
+            mode: SearchMode::Interactive,
+            operation: IndexerErrorOperation::InteractiveSearch,
+            year: None,
+            tagged_aliases: aliases,
+            rss_catch_up: None,
+            cancel_token: CancellationToken::new(),
+            deadline_at: None,
+        }
+    }
+
+    /// The strategy loop of an indexer search: one text strategy per query,
+    /// plus the anime alias strategy.
+    fn built_strategies(
+        case: &Case,
+        provider: &str,
+        caps: &IndexerProviderCapabilities,
+    ) -> Vec<SearchStrategy> {
+        let resolved = MultiIndexerSearchClient::resolve_search_capabilities(
+            &IndexerConfig {
+                provider_type: provider.into(),
+                ..super::tests::mock_indexer_config()
+            },
+            caps,
+            "anime",
+            "anime",
+        );
+        let ids = HashMap::new();
+        let mut strategies = Vec::new();
+        for query in case.queries {
+            let build = |query: &str, is_alias_query: bool| {
+                build_strategies(&StrategyParams {
+                    query,
+                    query_facet: "anime",
+                    id_facet: "anime",
+                    ids: &ids,
+                    season: case.season,
+                    episode: case.episode,
+                    absolute_episode: case.absolute_episode,
+                    caps: &resolved.caps,
+                    id_dispatch_mode: resolved.id_dispatch_mode,
+                    text_dispatch_mode: resolved.text_dispatch_mode,
+                    is_alias_query,
+                    facet_omitted: false,
+                    series_name: case.series_name,
+                })
+            };
+            strategies.extend(build(query, false));
+            if let Some(alias) = preferred_anime_alias_query(query, &case.aliases) {
+                strategies.extend(build(&alias, true));
+            }
+        }
+        strategies
+    }
+
+    fn prepared_plan(
+        case: &Case,
+        provider: &str,
+        caps: &IndexerProviderCapabilities,
+        client: Arc<dyn IndexerClient>,
+        interval_secs: u64,
+    ) -> (StrategyTierContext, Vec<PreparedSearchStrategy>) {
+        let (primary, fallback) = split_strategy_tiers(
+            SearchMode::Interactive,
+            "anime",
+            built_strategies(case, provider, caps),
+        );
+        assert!(fallback.is_empty(), "interactive text plans have one tier");
+        let context = tier_context(client, case.aliases.clone(), interval_secs);
+        let prepared = prepare_search_strategies(&context, primary);
+        (context, prepared)
+    }
+
+    type Row = (
+        &'static str,
+        &'static str,
+        Option<u32>,
+        Option<u32>,
+        Option<u32>,
+    );
+    type PlanRow = (String, String, Option<u32>, Option<u32>, Option<u32>);
+
+    fn plan_rows(case: &Case, provider: &str, caps: &IndexerProviderCapabilities) -> Vec<PlanRow> {
+        let (_, prepared) = prepared_plan(
+            case,
+            provider,
+            caps,
+            Arc::new(RecordingPlanClient::new(&[])),
+            0,
+        );
+        prepared
+            .iter()
+            .map(|strategy| {
+                let request = &strategy.request;
+                assert_eq!(request.facet.as_deref(), Some("anime"));
+                (
+                    strategy.labels.join(","),
+                    request.query.clone(),
+                    request.season,
+                    request.episode,
+                    request.absolute_episode,
+                )
+            })
+            .collect()
+    }
+
+    fn owned(rows: &[Row]) -> Vec<PlanRow> {
+        rows.iter()
+            .map(|(label, query, season, episode, absolute)| {
+                (
+                    (*label).to_string(),
+                    (*query).to_string(),
+                    *season,
+                    *episode,
+                    *absolute,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_indexer_that_asks_title_and_absolute_only_is_asked_the_bare_title_alias_and_cour_name() {
+        let caps = title_and_absolute_only_caps();
+        assert_eq!(
+            plan_rows(&second_cour_case(), "nyaa", &caps),
+            owned(&[
+                ("freetext", "Unnamed Memory", Some(2), Some(10), Some(22)),
+                (
+                    "freetext_alias",
+                    "Anneemudo Memorii",
+                    Some(2),
+                    Some(10),
+                    Some(22)
+                ),
+                (
+                    "freetext_anime_cour_name",
+                    "Unnamed Memory Act 2 - 10",
+                    None,
+                    None,
+                    None
+                ),
+            ])
+        );
+        assert_eq!(
+            plan_rows(&single_season_case(), "nyaa", &caps),
+            owned(&[("freetext", "Quiet Harbor", Some(1), Some(5), Some(5))])
+        );
+    }
+
+    #[test]
+    fn indexers_with_a_season_or_episode_parameter_keep_every_numbered_text_form() {
+        for (provider, caps) in parameter_providers() {
+            // Newznab declares no absolute-episode input, so its text
+            // strategies carry none.
+            let abs = |value: u32| (provider != "newznab").then_some(value);
+            assert_eq!(
+                plan_rows(&second_cour_case(), provider, &caps),
+                vec![
+                    (
+                        "freetext_anime_abs",
+                        "Unnamed Memory 022",
+                        Some(2),
+                        Some(10),
+                        abs(22)
+                    ),
+                    (
+                        "freetext_alias",
+                        "Anneemudo Memorii",
+                        Some(2),
+                        Some(10),
+                        abs(22)
+                    ),
+                    (
+                        "freetext",
+                        "Unnamed Memory S02E10",
+                        Some(2),
+                        Some(10),
+                        abs(22)
+                    ),
+                    (
+                        "freetext_anime_cour",
+                        "Unnamed Memory S02",
+                        Some(2),
+                        None,
+                        None
+                    ),
+                    ("freetext", "Unnamed Memory", Some(2), Some(10), abs(22)),
+                    (
+                        "freetext_anime_cour_name",
+                        "Unnamed Memory Act 2 - 10",
+                        None,
+                        None,
+                        None,
+                    ),
+                    (
+                        "freetext_anime_abs",
+                        "Unnamed Memory - 22",
+                        None,
+                        None,
+                        None
+                    ),
+                ]
+                .into_iter()
+                .map(|(label, query, season, episode, absolute)| {
+                    (
+                        label.to_string(),
+                        query.to_string(),
+                        season,
+                        episode,
+                        absolute,
+                    )
+                })
+                .collect::<Vec<_>>(),
+                "{provider}"
+            );
+            assert_eq!(
+                plan_rows(&single_season_case(), provider, &caps),
+                vec![
+                    (
+                        "freetext_anime_abs",
+                        "Quiet Harbor 005",
+                        Some(1),
+                        Some(5),
+                        abs(5)
+                    ),
+                    ("freetext", "Quiet Harbor S01E05", Some(1), Some(5), abs(5)),
+                    (
+                        "freetext_anime_cour",
+                        "Quiet Harbor S01",
+                        Some(1),
+                        None,
+                        None
+                    ),
+                    ("freetext", "Quiet Harbor", Some(1), Some(5), abs(5)),
+                ]
+                .into_iter()
+                .map(|(label, query, season, episode, absolute)| {
+                    (
+                        label.to_string(),
+                        query.to_string(),
+                        season,
+                        episode,
+                        absolute,
+                    )
+                })
+                .collect::<Vec<_>>(),
+                "{provider}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_search_without_an_absolute_episode_is_unchanged_for_an_absolute_only_indexer() {
+        let caps = title_and_absolute_only_caps();
+        assert_eq!(
+            plan_rows(&special_case(), "nyaa", &caps),
+            owned(&[
+                ("freetext", "Unnamed Memory Special", None, None, None),
+                ("freetext_alias", "Anneemudo Memorii", None, None, None),
+                ("freetext", "Unnamed Memory", None, None, None),
+            ])
+        );
+        assert_eq!(
+            plan_rows(&season_case(), "nyaa", &caps),
+            owned(&[
+                ("freetext", "Unnamed Memory S02", Some(2), None, None),
+                ("freetext", "Unnamed Memory", Some(2), None, None),
+            ])
+        );
+
+        let resolved = MultiIndexerSearchClient::resolve_search_capabilities(
+            &IndexerConfig {
+                provider_type: "nyaa".into(),
+                ..super::tests::mock_indexer_config()
+            },
+            &caps,
+            "movie",
+            "movie",
+        );
+        let ids = HashMap::new();
+        let movie = build_strategies(&StrategyParams {
+            query: "Unnamed Memory The Movie",
+            query_facet: "movie",
+            id_facet: "movie",
+            ids: &ids,
+            season: None,
+            episode: None,
+            absolute_episode: None,
+            caps: &resolved.caps,
+            id_dispatch_mode: resolved.id_dispatch_mode,
+            text_dispatch_mode: resolved.text_dispatch_mode,
+            is_alias_query: false,
+            facet_omitted: false,
+            series_name: None,
+        });
+        assert_eq!(
+            movie
+                .iter()
+                .map(|strategy| (
+                    strategy.label.as_str(),
+                    strategy.request_query.as_str(),
+                    strategy.request_facet.as_str(),
+                    strategy.season,
+                    strategy.episode,
+                    strategy.absolute_episode,
+                ))
+                .collect::<Vec<_>>(),
+            vec![(
+                "freetext",
+                "Unnamed Memory The Movie",
+                "movie",
+                None,
+                None,
+                None
+            )]
+        );
+    }
+
+    /// Stands in for a plan plugin that paces itself: one plan at a time,
+    /// strategies one at a time, and a 2 s start gate per upstream request
+    /// shared across plans. Each strategy query sends the scripted number of
+    /// requests (one when unscripted).
+    struct RecordingPlanClient {
+        requests_per_query: HashMap<String, usize>,
+        invocation_lock: tokio::sync::Mutex<()>,
+        last_start: std::sync::Mutex<Option<tokio::time::Instant>>,
+        origin: tokio::time::Instant,
+        starts: std::sync::Mutex<Vec<(String, std::time::Duration)>>,
+    }
+
+    impl RecordingPlanClient {
+        fn new(requests_per_query: &[(&str, usize)]) -> Self {
+            Self {
+                requests_per_query: requests_per_query
+                    .iter()
+                    .map(|(query, count)| ((*query).to_string(), *count))
+                    .collect(),
+                invocation_lock: tokio::sync::Mutex::new(()),
+                last_start: std::sync::Mutex::new(None),
+                origin: tokio::time::Instant::now(),
+                starts: std::sync::Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl IndexerClient for RecordingPlanClient {
+        fn search_plan_capability(&self) -> Option<IndexerSearchPlanCapability> {
+            Some(IndexerSearchPlanCapability {
+                version: 1,
+                max_parallel_strategies: 1,
+            })
+        }
+
+        async fn search_plan(
+            &self,
+            request: IndexerSearchPlanRequest,
+            _mode: SearchMode,
+            _operation: IndexerErrorOperation,
+            _cancel_token: CancellationToken,
+            event_sink: IndexerSearchStrategyEventSink,
+        ) -> AppResult<IndexerSearchPlanSummary> {
+            let _guard = self.invocation_lock.lock().await;
+            let mut emitted = Vec::new();
+            for strategy in &request.strategies {
+                let requests = self
+                    .requests_per_query
+                    .get(&strategy.query)
+                    .copied()
+                    .unwrap_or(1);
+                for _ in 0..requests {
+                    let eligible = self
+                        .last_start
+                        .lock()
+                        .unwrap()
+                        .map(|last| last + std::time::Duration::from_secs(2));
+                    if let Some(eligible) = eligible {
+                        tokio::time::sleep_until(eligible).await;
+                    }
+                    let now = tokio::time::Instant::now();
+                    *self.last_start.lock().unwrap() = Some(now);
+                    self.starts
+                        .lock()
+                        .unwrap()
+                        .push((strategy.query.clone(), now - self.origin));
+                }
+                event_sink
+                    .send(IndexerSearchStrategyEvent {
+                        strategy_id: strategy.strategy_id.clone(),
+                        response: Ok(IndexerSearchResponse {
+                            next_cursor: None,
+                            completion: IndexerSearchCompletion::Complete,
+                            indexer_outcomes: Vec::new(),
+                            results: Vec::new(),
+                            api_current: None,
+                            api_max: None,
+                            grab_current: None,
+                            grab_max: None,
+                        }),
+                    })
+                    .await
+                    .expect("event receiver open");
+                emitted.push(strategy.strategy_id.clone());
+            }
+            Ok(IndexerSearchPlanSummary {
+                plan_id: request.plan_id,
+                emitted_strategy_ids: emitted,
+            })
+        }
+
+        async fn search(
+            &self,
+            _query: String,
+            _ids: HashMap<String, String>,
+            _category: Option<String>,
+            _facet: Option<String>,
+            _id_search_facet: Option<String>,
+            _newznab_categories: Option<Vec<String>>,
+            _indexer_routing: Option<IndexerRoutingPlan>,
+            _mode: SearchMode,
+            _operation: IndexerErrorOperation,
+            _season: Option<u32>,
+            _episode: Option<u32>,
+            _absolute_episode: Option<u32>,
+            _year: Option<i32>,
+            _tagged_aliases: Vec<scryer_domain::TaggedAlias>,
+            _learning_context: Option<IndexerSearchLearningContext>,
+            _cancel_token: CancellationToken,
+        ) -> AppResult<IndexerSearchResponse> {
+            Err(AppError::Repository("unary search was not expected".into()))
+        }
+    }
+
+    async fn request_starts(
+        case: &Case,
+        requests_per_query: &[(&str, usize)],
+        interval_secs: u64,
+    ) -> Vec<(String, u64)> {
+        let client = Arc::new(RecordingPlanClient::new(requests_per_query));
+        let (context, prepared) = prepared_plan(
+            case,
+            "nyaa",
+            &title_and_absolute_only_caps(),
+            client.clone(),
+            interval_secs,
+        );
+        let (page_tx, _page_rx) = tokio::sync::mpsc::channel(64);
+        let mut outcomes = MultiIndexerSearchClient::execute_plan_strategy_tier(
+            context,
+            prepared,
+            None,
+            IndexerSearchPageSink::new(page_tx, 64),
+        );
+        while let Some(outcome) = outcomes.join_next().await {
+            let outcome = outcome.expect("strategy outcome");
+            assert!(outcome.over_query_budget.is_none(), "{:?}", outcome.label);
+        }
+        client
+            .starts
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(query, at)| (query.clone(), at.as_secs()))
+            .collect()
+    }
+
+    fn starts(rows: &[(&str, u64)]) -> Vec<(String, u64)> {
+        rows.iter()
+            .map(|(query, at)| ((*query).to_string(), *at))
+            .collect()
+    }
+
+    /// Request starts on the paused clock, with the host's own interval at
+    /// 2 s (an auto-created config) and at 0 s (a config left blank). The
+    /// plugin sends one request per strategy here, except that a single
+    /// episode below 10 is asked both as `5` and as `05`.
+    #[tokio::test(start_paused = true)]
+    async fn an_absolute_only_episode_search_starts_one_request_per_distinct_question() {
+        for interval_secs in [2, 0] {
+            assert_eq!(
+                request_starts(&second_cour_case(), &[], interval_secs).await,
+                starts(&[
+                    ("Unnamed Memory", 0),
+                    ("Anneemudo Memorii", 2),
+                    ("Unnamed Memory Act 2 - 10", 4),
+                ]),
+                "host interval {interval_secs} s"
+            );
+            assert_eq!(
+                request_starts(&single_season_case(), &[("Quiet Harbor", 2)], interval_secs).await,
+                starts(&[("Quiet Harbor", 0), ("Quiet Harbor", 2)]),
+                "host interval {interval_secs} s"
+            );
+        }
     }
 }
