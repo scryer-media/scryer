@@ -1658,9 +1658,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Rule-picked seasons add RequestShapedNumberList: OBJECT +1, public
+    // types 1092->1093.
+    assert!(public_type_names.contains(&"RequestShapedNumberList"));
     assert_eq!(
         public_types.len(),
-        1092,
+        1093,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1678,7 +1681,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 591);
+    // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
+    assert_eq!(kind_count("OBJECT"), 592);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

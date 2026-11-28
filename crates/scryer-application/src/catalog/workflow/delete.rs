@@ -2523,7 +2523,7 @@ impl AppUseCase {
         let mut unmonitored_collection_ids = Vec::new();
         for collection_id in drained_collection_ids {
             match self
-                .set_collection_monitored(actor, &collection_id, false)
+                .set_collection_monitored(actor, &collection_id, false, scryer_domain::EpisodeSkipPolicy::NONE)
                 .await
             {
                 Ok(_) => unmonitored_collection_ids.push(collection_id),

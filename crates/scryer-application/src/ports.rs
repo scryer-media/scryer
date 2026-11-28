@@ -4642,10 +4642,13 @@ pub trait ShowRepository: Send + Sync {
         collection_id: &str,
         update: CollectionUpdate,
     ) -> AppResult<Collection>;
+    /// Sets every episode of the collection to `monitored`, except the ones
+    /// `skips` leaves unmonitored, which keep their flag.
     async fn set_collection_episodes_monitored(
         &self,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<()>;
     async fn set_collections_monitored(
         &self,
@@ -15441,8 +15444,13 @@ pub enum PlayingMedia {
     /// A movie or an episode, normalized exactly as a watch-signal item is:
     /// the provider's item id, its external ids, the series' provider item
     /// id and the season and episode numbers of an episode, and its file
-    /// paths. Play-state fields carry nothing.
-    Video(ProviderPlayedItem),
+    /// paths. Play-state fields carry nothing. `account_id` is the server
+    /// account playing it, in the id the connection's verified accounts use,
+    /// or `None` when the server names none.
+    Video {
+        item: ProviderPlayedItem,
+        account_id: Option<String>,
+    },
     /// Music or another audio item. Scryer manages no audio, so a session
     /// playing one is not playing any Scryer title.
     Audio,
@@ -15455,6 +15463,21 @@ pub enum PlayingMedia {
         name: Option<String>,
         file_paths: Vec<String>,
     },
+}
+
+impl PlayingMedia {
+    /// A video session with no account named.
+    pub fn video(item: ProviderPlayedItem) -> Self {
+        Self::Video {
+            item,
+            account_id: None,
+        }
+    }
+
+    /// A video session played by `account_id`.
+    pub fn video_by(item: ProviderPlayedItem, account_id: Option<String>) -> Self {
+        Self::Video { item, account_id }
+    }
 }
 
 /// One enabled media-server connection's contribution to a playback snapshot.

@@ -255,7 +255,59 @@ fn collect_shaping(votes: &[ScopedVote]) -> ArbitratedShaping {
             });
         }
     }
+    refuse_exclusive_heads(&mut shaping);
     shaping
+}
+
+/// Shaping heads that each decide the same thing, so no approval can apply
+/// both: `set_monitor` names a monitor type and `set_monitor_seasons` picks
+/// seasons under advanced monitoring.
+const EXCLUSIVE_SHAPING_HEADS: [[RequestActionHead; 2]; 1] = [[
+    RequestActionHead::SetMonitor,
+    RequestActionHead::SetMonitorSeasons,
+]];
+
+/// Two exclusive heads that both carry a value conflict like two rules that
+/// disagree on one head: neither applies, and each is refused with the rule
+/// sets that set either. A head already in conflict joins the other to it.
+fn refuse_exclusive_heads(shaping: &mut ArbitratedShaping) {
+    for heads in EXCLUSIVE_SHAPING_HEADS {
+        let involved = |head: RequestActionHead, shaping: &ArbitratedShaping| {
+            shaping.values.contains_key(&head)
+                || shaping
+                    .conflicts
+                    .iter()
+                    .any(|conflict| conflict.head == head)
+        };
+        if !heads.iter().all(|head| involved(*head, shaping)) {
+            continue;
+        }
+        let mut rule_set_ids: Vec<String> = Vec::new();
+        for head in heads {
+            if let Some(shaped) = shaping.values.get(&head) {
+                push_unique(&mut rule_set_ids, &shaped.rule_set_id);
+            }
+            for conflict in shaping.conflicts.iter().filter(|c| c.head == head) {
+                for id in &conflict.rule_set_ids {
+                    push_unique(&mut rule_set_ids, id);
+                }
+            }
+        }
+        for head in heads {
+            shaping.values.remove(&head);
+            match shaping.conflicts.iter_mut().find(|c| c.head == head) {
+                Some(conflict) => {
+                    for id in &rule_set_ids {
+                        push_unique(&mut conflict.rule_set_ids, id);
+                    }
+                }
+                None => shaping.conflicts.push(ShapingRefusal {
+                    head,
+                    rule_set_ids: rule_set_ids.clone(),
+                }),
+            }
+        }
+    }
 }
 
 /// One reason code, attributed to the rule that emitted it. The rule *name* is

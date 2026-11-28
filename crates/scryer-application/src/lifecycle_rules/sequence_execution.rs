@@ -1562,6 +1562,15 @@ impl AppUseCase {
                     scryer_rules::lifecycle::Observation::Unknown { .. }
                     | scryer_rules::lifecycle::Observation::Absent { .. } => None,
                 };
+                // Monitoring a season finishes its unmonitored episodes, so
+                // the count is restored with the flag when the step's own
+                // effect is hidden from a later match.
+                let before_monitored_episode_count =
+                    match &input.subject_facts().monitored_episode_count {
+                        scryer_rules::lifecycle::Observation::Known { value, .. } => Some(*value),
+                        scryer_rules::lifecycle::Observation::Unknown { .. }
+                        | scryer_rules::lifecycle::Observation::Absent { .. } => None,
+                    };
                 let already_satisfied = self
                     .lifecycle_monitoring_is_confirmed(candidate, title)
                     .await?;
@@ -1576,6 +1585,7 @@ impl AppUseCase {
                 run.before_state_json = serde_json::json!({
                     "schema_version": 1,
                     "facts_monitored": before_monitored,
+                    "facts_monitored_episode_count": before_monitored_episode_count,
                     "monitoring_changed": !already_satisfied,
                 })
                 .to_string();

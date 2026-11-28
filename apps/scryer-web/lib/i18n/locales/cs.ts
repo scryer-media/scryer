@@ -5999,6 +5999,8 @@ const cs: LocaleDictionary = {
     "set_lease_days := 30 – schválit s touto výpůjčkou. 0 uchová titul navždy, jinak 1 až 3650 dní.",
   "settings.refReqOutputSetMonitor":
     'set_monitor := "FUTURE_EPISODES" – schválit s tímto sledováním: MONITORED nebo UNMONITORED pro filmy; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES nebo NONE pro seriály a anime.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — schválit se sledováním pouze těchto řad, pro seriály a anime. Nahrazuje požadované sledování a nelze jej kombinovat se set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] a set_preferred_audio_languages := ["jpn", "eng"] – nahradí požadované seznamy jazyků zvuku.',
   "settings.refReqOutputNotify": 'notify := "…" – odešle toto oznámení.',
@@ -6042,6 +6044,7 @@ const cs: LocaleDictionary = {
     "{{head}}: pravidla nastavila různé hodnoty, rozhodne člověk",
   "requests.shapingSuggested": "Navrženo pravidlem {{rule}}",
   "requests.shapingLeaseDays": "Dní: {{count}}",
+  "requests.shapingSeasons": "Řady {{seasons}}",
   "requests.fallbackShapingConflict":
     "Pravidla nastavila pro totéž různé hodnoty, takže rozhodne člověk.",
   "requests.fallbackShapingInvalid":
@@ -8184,6 +8187,9 @@ const cs: LocaleDictionary = {
   "ruleOutput.request.set_lease_days.placeholder":
     "Počet dní, nebo 0 pro uchování navždy",
   "ruleOutput.request.set_monitor": "Sledování",
+  "ruleOutput.request.set_monitor_seasons": "Sledované řady",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Čísla řad oddělená čárkami",
   "ruleOutput.request.set_required_audio_languages": "Požadované jazyky zvuku",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferované jazyky zvuku",

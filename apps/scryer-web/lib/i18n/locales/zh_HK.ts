@@ -5190,6 +5190,8 @@ const zh_HK: LocaleDictionary = {
     "set_lease_days := 30 — 以呢個保留期批准。0 代表永久保留；否則為 1 至 3650 日。",
   "settings.refReqOutputSetMonitor":
     'set_monitor := "FUTURE_EPISODES" — 以呢個監控方式批准：電影用 MONITORED 或 UNMONITORED；劇集同動畫用 FUTURE_EPISODES、MISSING_AND_FUTURE_EPISODES、ALL_EPISODES 或 NONE。',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — 批准時只監控這些季，適用於劇集及動畫。會取代所要求的監控方式，不能與 set_monitor 同時使用。",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] 同 set_preferred_audio_languages := ["jpn", "eng"] — 取代請求嘅音訊語言清單。',
   "settings.refReqOutputNotify": 'notify := "…" — 發送呢個通知。',
@@ -5229,6 +5231,7 @@ const zh_HK: LocaleDictionary = {
   "requests.shapingConflict": "{{head}}：規則設定咗唔同數值，由人決定",
   "requests.shapingSuggested": "由規則 {{rule}} 建議",
   "requests.shapingLeaseDays": "{{count}} 日",
+  "requests.shapingSeasons": "第 {{seasons}} 季",
   "requests.fallbackShapingConflict":
     "規則為同一樣嘢設定咗唔同數值，所以由人決定。",
   "requests.fallbackShapingInvalid":
@@ -6663,6 +6666,8 @@ const zh_HK: LocaleDictionary = {
   "ruleOutput.request.set_lease_days": "保留期",
   "ruleOutput.request.set_lease_days.placeholder": "日數，或者 0 代表永久保留",
   "ruleOutput.request.set_monitor": "監控方式",
+  "ruleOutput.request.set_monitor_seasons": "監控季數",
+  "ruleOutput.request.set_monitor_seasons.placeholder": "季數，以逗號分隔",
   "ruleOutput.request.set_required_audio_languages": "必需音訊語言",
   "ruleOutput.request.set_preferred_audio_languages": "首選音訊語言",
   "ruleOutput.request.add_tags": "新增標籤",

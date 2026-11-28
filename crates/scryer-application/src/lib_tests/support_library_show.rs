@@ -723,13 +723,14 @@ impl ShowRepository for MockShowRepo {
         &self,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<()> {
         if *self.fail_monitoring.lock().await {
             return Err(AppError::Repository("fixture monitoring failure".into()));
         }
         let mut episodes = self.episodes.lock().await;
         for episode in episodes.iter_mut() {
-            if episode.collection_id.as_deref() == Some(collection_id) {
+            if episode.collection_id.as_deref() == Some(collection_id) && !skips.skips(episode) {
                 episode.monitored = monitored;
             }
         }

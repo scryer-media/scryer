@@ -9,7 +9,14 @@ export const MOVIE_DEFAULT_MONITOR_TYPES: readonly MetadataCatalogMonitorType[] 
  * ADVANCED is a per-title selection, never a saved default.
  */
 export const EPISODIC_DEFAULT_MONITOR_TYPES: readonly MetadataCatalogMonitorType[] =
-  ["FUTURE_EPISODES", "MISSING_AND_FUTURE_EPISODES", "ALL_EPISODES", "NONE"];
+  [
+    "FUTURE_EPISODES",
+    "MISSING_AND_FUTURE_EPISODES",
+    "ALL_EPISODES",
+    "PILOT",
+    "ALL_SEASON_PILOTS",
+    "NONE",
+  ];
 
 /** Translation key for each monitoring choice's label. */
 export const MONITOR_TYPE_LABEL_KEYS: Record<
@@ -21,6 +28,8 @@ export const MONITOR_TYPE_LABEL_KEYS: Record<
   FUTURE_EPISODES: "search.monitorType.futureEpisodes",
   MISSING_AND_FUTURE_EPISODES: "search.monitorType.missingAndFutureEpisodes",
   ALL_EPISODES: "search.monitorType.allEpisodes",
+  PILOT: "search.monitorType.pilot",
+  ALL_SEASON_PILOTS: "search.monitorType.allSeasonPilots",
   NONE: "search.monitorType.none",
   ADVANCED: "search.monitorType.advanced",
 };

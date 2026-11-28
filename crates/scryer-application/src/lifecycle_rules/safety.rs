@@ -4,7 +4,8 @@
 //! lifecycle action touches media:
 //!
 //! 1. **Live playback.** A current playback session on a supported
-//!    Plex/Jellyfin/Emby source holds every action on the title it is playing.
+//!    Plex/Jellyfin/Emby source holds the destructive and interruptive
+//!    actions on the title it is playing.
 //! 2. **Active acquisition.** A title with a grab or import in flight must not
 //!    be deleted, unmonitored, or otherwise disturbed underneath the pipeline
 //!    that is currently writing to it.
@@ -24,9 +25,19 @@
 //! * the item's file paths, read back through the connection's path mappings
 //!   and matched against Scryer's media files.
 //!
-//! A session playing a title holds every action on that title, whatever its
-//! kind. For a series, any of its episodes playing holds every subject of the
-//! series: the title, each season and each episode. Other titles proceed.
+//! A session playing a title holds only the actions that could disturb what
+//! is being watched: deleting files or the title, moving it to another
+//! library or root, changing its quality profile, and searching (a search can
+//! grab an upgrade that replaces the file being played). Monitoring the title,
+//! a season or an episode is held only when it would newly monitor the
+//! episode being played, since that can start an upgrade of it; monitoring
+//! the rest of a season, or the next one, proceeds while an episode plays. A
+//! session that cannot be placed on one episode holds a monitor of a subject
+//! with files. Unmonitoring, tags, subtitles and notifications are never held
+//! by playback. A sequence is held when any of its steps is; the
+//! classification is [`super::playback_hold_class`]. For a series, any of its
+//! episodes playing counts for every subject of the series: the title, each
+//! season and each episode. Other titles proceed.
 //!
 //! # What holds and what does not
 //!
@@ -94,7 +105,8 @@ pub enum LifecyclePlaybackHold {
     /// this kind of action. (Also the answer when there are no enabled
     /// connections to ask.)
     Clear,
-    /// These sessions are playing the title. Holds every action kind.
+    /// These sessions are playing the title. Holds the actions playback holds
+    /// (see `playback_hold_class`); the picture answers `Clear` for the rest.
     Hold { sessions: Vec<PlayingSession> },
     /// At least one enabled connection could not be asked, so playback of the
     /// title could not be ruled out. Holds destructive work only.
@@ -153,6 +165,11 @@ pub enum SessionAttribution {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LifecyclePlaybackPicture {
     playing: HashMap<String, Vec<PlayingSession>>,
+    /// The sessions placed on one series episode and naming the account
+    /// playing it, for the live reach.
+    pub(crate) sightings: Vec<PlaybackSighting>,
+    /// Where on each title its sessions are, for the monitor hold.
+    playing_episodes: HashMap<String, TitlePlayingEpisodes>,
     unattributed: Vec<PlayingSession>,
     unreachable: Vec<String>,
 }
@@ -172,20 +189,40 @@ impl LifecyclePlaybackPicture {
         self.playing.is_empty() && self.unattributed.is_empty() && !self.unreachable.is_empty()
     }
 
+    /// Where the sessions playing `title_id` are, or `None` when nothing
+    /// plays it.
+    pub(crate) fn playing_episodes(&self, title_id: &str) -> Option<&TitlePlayingEpisodes> {
+        self.playing_episodes.get(title_id)
+    }
+
     /// Sessions playing something no title could be matched to. They hold
     /// nothing; the pass reports them.
     pub fn unmatched_sessions(&self) -> &[PlayingSession] {
         &self.unattributed
     }
 
-    /// The hold for an action on `title_id`. `destructive` is whether the
-    /// action can delete, which is the only kind an unreachable connection
-    /// holds.
-    ///
-    /// Precedence, highest first: a session playing this title; for
-    /// destructive work, a connection that could not be asked; clear.
+    /// The hold for an action on `title_id` that a playing session holds.
+    /// `destructive` is whether the action can delete, which is the only
+    /// kind an unreachable connection holds.
     pub fn hold_for_title(&self, title_id: &str, destructive: bool) -> LifecyclePlaybackHold {
-        if let Some(sessions) = self.playing.get(title_id) {
+        self.hold_for_action(title_id, true, destructive)
+    }
+
+    /// The hold for an action on `title_id`. `held_while_playing` is whether
+    /// a session playing the title holds this action (see
+    /// [`super::playback_holds_sequence`]); `destructive` is whether it can
+    /// delete, which is the only kind an unreachable connection holds.
+    ///
+    /// Precedence, highest first: a session playing this title, for an
+    /// action playback holds; for destructive work, a connection that could
+    /// not be asked; clear.
+    pub fn hold_for_action(
+        &self,
+        title_id: &str,
+        held_while_playing: bool,
+        destructive: bool,
+    ) -> LifecyclePlaybackHold {
+        if held_while_playing && let Some(sessions) = self.playing.get(title_id) {
             return LifecyclePlaybackHold::Hold {
                 sessions: sessions.clone(),
             };
@@ -201,6 +238,188 @@ impl LifecyclePlaybackPicture {
         }
         LifecyclePlaybackHold::Clear
     }
+}
+
+/// One session placed on one episode of one series, with the server account
+/// playing it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlaybackSighting {
+    pub connection_id: String,
+    pub account_id: String,
+    pub title_id: String,
+    /// Season and episode number: the catalog's when the session's item maps
+    /// to a Scryer episode of the title, else the server's.
+    pub place: (i64, i64),
+}
+
+/// Where the sessions on one title are.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct TitlePlayingEpisodes {
+    /// The season and episode numbers being played, as
+    /// [`PlaybackSighting::place`] reads them.
+    pub places: BTreeSet<(i64, i64)>,
+    /// A session on the title could not be placed on one episode of it: a
+    /// film, an item with no numbers, or a session the evidence puts on more
+    /// than one title.
+    pub unplaced: bool,
+}
+
+/// Whether a monitor of `subject` disturbs what plays on its title. It does
+/// when it would newly monitor an episode being played: a season or episode
+/// not yet monitored whose unmonitored episode is playing now. Monitoring a
+/// title changes none of its episodes, and an episode already monitored, or
+/// any episode but the one playing, is not disturbed. A session that could
+/// not be placed on an episode holds the monitor when the subject has files,
+/// since what it plays cannot be told apart.
+pub(crate) fn monitor_disturbs_playback(
+    subject: &super::subjects::LifecycleSubject,
+    playing: &TitlePlayingEpisodes,
+    subject_has_files: bool,
+) -> bool {
+    use scryer_domain::LifecycleRuleSubjectKind as Scope;
+    if playing.unplaced {
+        return subject_has_files;
+    }
+    if subject.kind == Scope::Title {
+        return false;
+    }
+    // An episode the filler or recap policy skips stays unmonitored, so the
+    // monitor never touches it.
+    let skips = subject.episode_skips();
+    subject.episodes.iter().any(|episode| {
+        !episode.monitored
+            && !skips.skips(episode)
+            && catalog_place(episode).is_some_and(|place| playing.places.contains(&place))
+    })
+}
+
+/// An episode's catalog season and episode number, where both are numbers.
+pub(crate) fn catalog_place(episode: &scryer_domain::Episode) -> Option<(i64, i64)> {
+    let season = episode.season_number.as_deref()?.trim().parse().ok()?;
+    let number = episode.episode_number.as_deref()?.trim().parse().ok()?;
+    Some((season, number))
+}
+
+/// The season and episode `item` plays on `title_id`: the catalog's when
+/// the item maps to an episode of the title, else the server's.
+fn session_place(
+    connection_id: &str,
+    item: &crate::ports::ProviderPlayedItem,
+    title_id: &str,
+    evidence: &PlaybackEvidence,
+) -> Option<(i64, i64)> {
+    if item.kind != scryer_domain::MediaServerSignalKind::Episode {
+        return None;
+    }
+    let key = (connection_id.to_string(), item.provider_item_id.clone());
+    let catalog = evidence
+        .mapped
+        .get(&key)
+        .into_iter()
+        .flatten()
+        .filter(|(kind, _)| *kind == MediaServerPlaybackEntityKind::Episode)
+        .filter(|(_, episode_id)| {
+            evidence.episode_titles.get(episode_id).map(String::as_str) == Some(title_id)
+        })
+        .find_map(|(_, episode_id)| evidence.episode_places.get(episode_id).copied());
+    catalog.or(item.season_number.zip(item.episode_number))
+}
+
+/// The one title `attribution` places a session on, if exactly one.
+fn single_title(attribution: Option<&SessionAttribution>) -> Option<&String> {
+    let Some(SessionAttribution::Titles(titles)) = attribution else {
+        return None;
+    };
+    let mut titles = titles.iter();
+    match (titles.next(), titles.next()) {
+        (Some(title_id), None) => Some(title_id),
+        _ => None,
+    }
+}
+
+/// The episode sessions of `snapshot` that name their account and were
+/// placed on exactly one title, each with its season and episode. A session
+/// on a special (season 0 or below), or without both numbers, is left out.
+pub(crate) fn playback_sightings(
+    snapshot: &PlaybackActivitySnapshot,
+    attributions: &[Vec<SessionAttribution>],
+    evidence: &PlaybackEvidence,
+) -> Vec<PlaybackSighting> {
+    let mut sightings = Vec::new();
+    for (position, connection) in snapshot.connections.iter().enumerate() {
+        let PlaybackProbeStatus::Playing(sessions) = &connection.status else {
+            continue;
+        };
+        for (index, media) in sessions.iter().enumerate() {
+            let PlayingMedia::Video {
+                item,
+                account_id: Some(account_id),
+            } = media
+            else {
+                continue;
+            };
+            let attribution = attributions
+                .get(position)
+                .and_then(|sessions| sessions.get(index));
+            let Some(title_id) = single_title(attribution) else {
+                continue;
+            };
+            let Some(place) = session_place(&connection.connection_id, item, title_id, evidence)
+            else {
+                continue;
+            };
+            if place.0 <= 0 {
+                continue;
+            }
+            sightings.push(PlaybackSighting {
+                connection_id: connection.connection_id.clone(),
+                account_id: account_id.clone(),
+                title_id: title_id.clone(),
+                place,
+            });
+        }
+    }
+    sightings
+}
+
+/// Where each title's sessions are, whoever plays them. A session placed
+/// on one title and one episode adds that place; any other session on a
+/// title marks it unplaced.
+pub(crate) fn playing_episodes(
+    snapshot: &PlaybackActivitySnapshot,
+    attributions: &[Vec<SessionAttribution>],
+    evidence: &PlaybackEvidence,
+) -> HashMap<String, TitlePlayingEpisodes> {
+    let mut by_title: HashMap<String, TitlePlayingEpisodes> = HashMap::new();
+    for (position, connection) in snapshot.connections.iter().enumerate() {
+        let PlaybackProbeStatus::Playing(sessions) = &connection.status else {
+            continue;
+        };
+        for (index, media) in sessions.iter().enumerate() {
+            let attribution = attributions
+                .get(position)
+                .and_then(|sessions| sessions.get(index));
+            let Some(SessionAttribution::Titles(titles)) = attribution else {
+                continue;
+            };
+            let placed = match (media, single_title(attribution)) {
+                (PlayingMedia::Video { item, .. }, Some(title_id)) => {
+                    session_place(&connection.connection_id, item, title_id, evidence)
+                }
+                _ => None,
+            };
+            for title_id in titles {
+                let entry = by_title.entry(title_id.clone()).or_default();
+                match placed {
+                    Some(place) => {
+                        entry.places.insert(place);
+                    }
+                    None => entry.unplaced = true,
+                }
+            }
+        }
+    }
+    by_title
 }
 
 /// Folds a playback snapshot and each session's attribution into the
@@ -252,7 +471,7 @@ pub fn fold_playback_picture(
 
 fn playing_media_name(media: &PlayingMedia) -> Option<String> {
     match media {
-        PlayingMedia::Video(item) => item.name.clone(),
+        PlayingMedia::Video { item, .. } => item.name.clone(),
         PlayingMedia::Other { name, .. } => name.clone(),
         PlayingMedia::Audio => None,
     }
@@ -265,6 +484,9 @@ pub(crate) struct PlaybackEvidence {
     pub(crate) mapped: HashMap<(String, String), Vec<(MediaServerPlaybackEntityKind, String)>>,
     /// Episode id to its title id.
     pub(crate) episode_titles: HashMap<String, String>,
+    /// Episode id to its catalog season and episode number, where both are
+    /// numbers.
+    pub(crate) episode_places: HashMap<String, (i64, i64)>,
     /// External ids to titles, as the watch-signal mapping builds it.
     pub(crate) external_ids: TitleExternalIdIndex,
     /// A session's file path, in the server's spelling, per connection, to
@@ -309,7 +531,7 @@ fn attribute_session(
 ) -> SessionAttribution {
     let (item_ids, file_paths, video) = match media {
         PlayingMedia::Audio => return SessionAttribution::NotScryerMedia,
-        PlayingMedia::Video(item) => (
+        PlayingMedia::Video { item, .. } => (
             [
                 Some(item.provider_item_id.as_str()),
                 item.series_provider_item_id.as_deref(),
@@ -520,10 +742,10 @@ impl AppUseCase {
             }
         };
         let evidence = self.lifecycle_playback_evidence(&snapshot).await;
-        let picture = fold_playback_picture(
-            &snapshot,
-            &attribute_playback_sessions(&snapshot, &evidence),
-        );
+        let attributions = attribute_playback_sessions(&snapshot, &evidence);
+        let mut picture = fold_playback_picture(&snapshot, &attributions);
+        picture.sightings = playback_sightings(&snapshot, &attributions, &evidence);
+        picture.playing_episodes = playing_episodes(&snapshot, &attributions, &evidence);
         if !picture.unattributed.is_empty() {
             tracing::info!(
                 unmatched = picture.unattributed.len(),
@@ -557,7 +779,7 @@ impl AppUseCase {
             for media in sessions {
                 let (ids, paths): (Vec<&str>, &[String]) = match media {
                     PlayingMedia::Audio => continue,
-                    PlayingMedia::Video(item) => {
+                    PlayingMedia::Video { item, .. } => {
                         video_items.push(item.clone());
                         (
                             std::iter::once(item.provider_item_id.as_str())
@@ -626,10 +848,18 @@ impl AppUseCase {
                 .await
             {
                 Ok(episodes) => {
-                    evidence.episode_titles = episodes
-                        .into_iter()
-                        .map(|episode| (episode.id, episode.title_id))
-                        .collect();
+                    for episode in episodes {
+                        let number = |raw: Option<&str>| raw?.trim().parse::<i64>().ok();
+                        if let (Some(season), Some(number)) = (
+                            number(episode.season_number.as_deref()),
+                            number(episode.episode_number.as_deref()),
+                        ) {
+                            evidence
+                                .episode_places
+                                .insert(episode.id.clone(), (season, number));
+                        }
+                        evidence.episode_titles.insert(episode.id, episode.title_id);
+                    }
                 }
                 Err(_) => evidence.incomplete = true,
             }
@@ -828,7 +1058,7 @@ mod tests {
     }
 
     fn movie(item_id: &str, name: &str) -> PlayingMedia {
-        PlayingMedia::Video(ProviderPlayedItem {
+        PlayingMedia::video(ProviderPlayedItem {
             provider_item_id: item_id.to_string(),
             kind: MediaServerSignalKind::Movie,
             name: Some(name.to_string()),
@@ -837,7 +1067,7 @@ mod tests {
     }
 
     fn episode(item_id: &str, series_item_id: Option<&str>) -> PlayingMedia {
-        PlayingMedia::Video(ProviderPlayedItem {
+        PlayingMedia::video(ProviderPlayedItem {
             provider_item_id: item_id.to_string(),
             kind: MediaServerSignalKind::Episode,
             name: Some("Episode".to_string()),
@@ -1138,7 +1368,7 @@ mod tests {
         };
         item.external_ids
             .insert("tmdb".to_string(), "603".to_string());
-        let snapshot = snapshot(vec![playing("plex", vec![PlayingMedia::Video(item)])]);
+        let snapshot = snapshot(vec![playing("plex", vec![PlayingMedia::video(item)])]);
         let mut evidence = PlaybackEvidence::default();
         evidence.external_ids.insert(
             ("tmdb".to_string(), "603".to_string()),
@@ -1188,7 +1418,7 @@ mod tests {
             .insert("tmdb".to_string(), "999".to_string());
         let snapshot = snapshot(vec![playing(
             "plex",
-            vec![PlayingMedia::Audio, PlayingMedia::Video(foreign)],
+            vec![PlayingMedia::Audio, PlayingMedia::video(foreign)],
         )]);
         let complete = PlaybackEvidence {
             library_roots: Some(vec!["/media/movies".to_string()]),

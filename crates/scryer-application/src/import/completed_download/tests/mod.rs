@@ -385,7 +385,12 @@ impl ShowRepository for TestShowRepo {
         Err(AppError::Repository("not needed in test".into()))
     }
 
-    async fn set_collection_episodes_monitored(&self, _: &str, _: bool) -> AppResult<()> {
+    async fn set_collection_episodes_monitored(
+        &self,
+        _: &str,
+        _: bool,
+        _: scryer_domain::EpisodeSkipPolicy,
+    ) -> AppResult<()> {
         Ok(())
     }
 

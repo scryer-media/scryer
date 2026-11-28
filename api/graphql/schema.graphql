@@ -20662,6 +20662,14 @@ enum MonitorTypeValue {
 	"""
 	ADVANCED
 	"""
+	Monitor the first episode of season 1 only.
+	"""
+	PILOT
+	"""
+	Monitor the first episode of every season.
+	"""
+	ALL_SEASON_PILOTS
+	"""
 	Explicitly select no episodes; exposed as `NONE` in GraphQL.
 	"""
 	NONE
@@ -29729,6 +29737,10 @@ enum RequestActionHead {
 	"""
 	SET_MONITOR
 	"""
+	Approve monitoring only these season numbers.
+	"""
+	SET_MONITOR_SEASONS
+	"""
 	Approve with these required audio languages.
 	"""
 	SET_REQUIRED_AUDIO_LANGUAGES
@@ -29795,6 +29807,10 @@ type RequestDeclaredActions {
 	Monitoring policies `set_monitor` can set.
 	"""
 	monitors: [String!]!
+	"""
+	Season numbers `set_monitor_seasons` can pick.
+	"""
+	monitorSeasons: [Int!]!
 	"""
 	Audio language codes `set_required_audio_languages` can set.
 	"""
@@ -30310,6 +30326,21 @@ type RequestShapedNumber {
 }
 
 """
+One list of numbers and the rule set that set it.
+"""
+type RequestShapedNumberList {
+	"""
+	The value.
+	"""
+	value: [Int!]!
+	"""
+	Name of the rule set that set it, as it was when the request was
+	evaluated.
+	"""
+	ruleSetName: String!
+}
+
+"""
 One text value and the rule set that set it.
 """
 type RequestShapedText {
@@ -30360,6 +30391,10 @@ type RequestShaping {
 	Monitoring policy.
 	"""
 	monitor: RequestShapedText
+	"""
+	Season numbers to monitor, sorted; the approval monitors only these.
+	"""
+	monitorSeasons: RequestShapedNumberList
 	"""
 	Required audio language codes.
 	"""
@@ -30959,6 +30994,10 @@ enum RuleBuilderValueKind {
 	A list of short text entries.
 	"""
 	TEXT_LIST
+	"""
+	A list of whole numbers.
+	"""
+	NUMBER_LIST
 }
 
 """

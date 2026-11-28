@@ -254,6 +254,12 @@ pub struct MediaRequestRequester {
 /// Monitor type tag value that turns on explicit season/series-movie selection.
 pub const MONITOR_TYPE_ADVANCED: &str = "advanced";
 
+/// Monitor type tag value that monitors the first episode of season 1 only.
+pub const MONITOR_TYPE_PILOT: &str = "pilot";
+
+/// Monitor type tag value that monitors the first episode of every season.
+pub const MONITOR_TYPE_ALL_SEASON_PILOTS: &str = "allseasonpilots";
+
 /// External-id sources consulted, in order, when deriving a stable key for a
 /// selected series movie.
 const MONITOR_SELECTION_MOVIE_KEY_SOURCES: [&str; 5] = ["tvdb", "tmdb", "imdb", "anidb", "mal"];
@@ -1916,6 +1922,28 @@ impl EpisodeType {
             "alternate" => Some(Self::Alternate),
             _ => None,
         }
+    }
+}
+
+/// Which anime episodes a title's filler and recap policies leave
+/// unmonitored: filler under `skip_filler`, recaps under `skip_recap`. A
+/// title that is not anime skips nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EpisodeSkipPolicy {
+    pub filler: bool,
+    pub recap: bool,
+}
+
+impl EpisodeSkipPolicy {
+    /// Skips nothing.
+    pub const NONE: Self = Self {
+        filler: false,
+        recap: false,
+    };
+
+    /// Whether the policy leaves `episode` unmonitored.
+    pub fn skips(&self, episode: &Episode) -> bool {
+        (self.filler && episode.is_filler) || (self.recap && episode.is_recap)
     }
 }
 

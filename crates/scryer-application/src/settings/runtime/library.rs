@@ -8,6 +8,8 @@ pub(crate) fn default_monitor_type_choices(facet: &MediaFacet) -> &'static [&'st
             "FUTURE_EPISODES",
             "MISSING_AND_FUTURE_EPISODES",
             "ALL_EPISODES",
+            "PILOT",
+            "ALL_SEASON_PILOTS",
             "NONE",
         ]
     }

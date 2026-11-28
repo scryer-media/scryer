@@ -460,6 +460,7 @@ impl ShowRepository for ShowStore {
         &self,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<()> {
         let collection_id = collection_id.to_string();
         SqlRuntime::run_in_transaction(
@@ -468,7 +469,7 @@ impl ShowRepository for ShowStore {
             move |tx| {
                 let collection_id = collection_id.clone();
                 Box::pin(async move {
-                    set_collection_episodes_monitored_tx(tx, &collection_id, monitored).await
+                    set_collection_episodes_monitored_tx(tx, &collection_id, monitored, skips).await
                 })
             },
         )
@@ -2000,16 +2001,23 @@ async fn persist_collection_tx(tx: &mut SqlTx<'_>, collection: &Collection) -> A
     Ok(())
 }
 
+/// One statement for the whole collection: the episodes `skips` leaves
+/// unmonitored are matched out and keep their flag.
 async fn set_collection_episodes_monitored_tx(
     tx: &mut SqlTx<'_>,
     collection_id: &str,
     monitored: bool,
+    skips: scryer_domain::EpisodeSkipPolicy,
 ) -> AppResult<()> {
     tx.execute(
-        "UPDATE episodes SET monitored = {} WHERE collection_id = {}",
+        "UPDATE episodes SET monitored = {} WHERE collection_id = {} \
+         AND NOT ({} AND COALESCE(is_filler, FALSE)) \
+         AND NOT ({} AND COALESCE(is_recap, FALSE))",
         &[
             SqlArg::Bool(monitored),
             SqlArg::Text(collection_id.to_string()),
+            SqlArg::Bool(skips.filler),
+            SqlArg::Bool(skips.recap),
         ],
     )
     .await?;

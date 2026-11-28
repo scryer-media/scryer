@@ -4757,7 +4757,12 @@ pub mod test_nulls {
         async fn update_collection(&self, _: &str, _: CollectionUpdate) -> AppResult<Collection> {
             Err(AppError::Repository("not configured".into()))
         }
-        async fn set_collection_episodes_monitored(&self, _: &str, _: bool) -> AppResult<()> {
+        async fn set_collection_episodes_monitored(
+            &self,
+            _: &str,
+            _: bool,
+            _: scryer_domain::EpisodeSkipPolicy,
+        ) -> AppResult<()> {
             Ok(())
         }
         async fn set_collections_monitored(&self, _: &[String], _: bool) -> AppResult<()> {

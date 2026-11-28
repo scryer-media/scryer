@@ -6605,6 +6605,8 @@ const en: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Future episodes",
   "search.monitorType.missingAndFutureEpisodes": "Missing + future episodes",
   "search.monitorType.allEpisodes": "All episodes",
+  "search.monitorType.pilot": "Pilot episode",
+  "search.monitorType.allSeasonPilots": "First episode of every season",
   "search.monitorType.none": "None",
   "search.monitorType.advanced": "Advanced",
 
@@ -10454,6 +10456,8 @@ const en: LocaleDictionary = {
     "How many of those episodes have a file",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "How many of those episodes are monitored",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "How many of those episodes are unmonitored because the filler or recap policy skips them",
   "settings.refLifecycleFactsEpisodePositionByAirDate":
     "Episode rank by air date within its show",
   "settings.refLifecycleFactsSeasonPositionByAirDate":
@@ -10560,6 +10564,8 @@ const en: LocaleDictionary = {
     "Number of those episodes that have a file",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Number of those episodes that are monitored",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "Number of those episodes left unmonitored by the filler or recap policy; always 0 for a title that is not anime",
   "settings.refLifecycleFactsEpisodePositionByAirDateValue":
     "Rank 1 is the newest eligible downloaded, aired non-special episode. Equal air dates use season and episode numbers, then stable IDs.",
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
@@ -10693,6 +10699,20 @@ const en: LocaleDictionary = {
     "Whether any user marked the subject a favorite on Jellyfin or Emby",
   "settings.refLifecycleFactsFavoritedByAnyRequester":
     "Whether one of the title's requesters marked the subject a favorite on Jellyfin or Emby",
+  "settings.refLifecycleFactsSeasonProgress":
+    "One entry per season in scope with how far its watchers have got, specials left out",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumber":
+    "Season of the furthest episode one of the title's requesters has played or is playing now",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
+    "Number of the furthest episode one of the title's requesters has played or is playing now, within its season",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
+    "Share of that furthest season's aired episodes the requester has played, from 0 to 100; unknown when the season has an episode whose airing cannot be told",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
+    "Season of the episode a requester played or is playing most recently",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
+    "Number of the episode a requester played or is playing most recently, within its season",
+  "settings.refLifecycleFactsWatchProgressByUser":
+    "One entry per linked user who played an episode in scope, with how far they have got",
   "settings.refLifecycleFileAudioCodec":
     "Audio codec of the file's main audio stream",
   "settings.refLifecycleFileAudioChannels": "Number of audio channels",
@@ -10715,6 +10735,39 @@ const en: LocaleDictionary = {
     "When they last played the subject; null when one of their plays has no time",
   "settings.refLifecycleWatcherPlayCount":
     "How many times they played the subject, summed across media servers",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— One entry per season in input.facts.season_progress",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— One entry per season in input.observations.season_progress.value",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— One entry per watcher in input.facts.watch_progress_by_user",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— One entry per watcher in input.observations.watch_progress_by_user.value",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "The season number",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "Episodes of the season that have aired; null when one of its episodes has an airing that cannot be told",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "The most aired episodes of the season one requester has played; null when nobody requested the title or the aired count is null",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "The highest episode of the season one requester has played or is playing now, whatever its air date; null when none has",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "Aired episodes of the season any linked user has played; null when the aired count is null",
+  "settings.refLifecycleWatchProgressUserId": "Id of the Scryer user",
+  "settings.refLifecycleWatchProgressUsername": "Username of the Scryer user",
+  "settings.refLifecycleWatchProgressIsRequester":
+    "Whether the user requested the title",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "Episodes in scope the user has played, aired or not",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "Season of the furthest episode the user has played or is playing now",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "Number of the furthest episode the user has played or is playing now, within its season",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "Season of the user's most recent play, an episode playing now included; null when one of their plays has no time",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "Episode number of the user's most recent play, an episode playing now included; null when one of their plays has no time",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "When the user last played an episode in scope, or was last seen playing one; null when one of their plays has no time",
   "settings.refLifecycleRatingSource": "Source of the rating",
   "settings.refLifecycleRatingValue":
     "The rating on the source's own scale, when the source gives one",
@@ -10833,6 +10886,20 @@ const en: LocaleDictionary = {
     "True when a favorite read from Jellyfin or Emby covers the subject, counted as for favorited_by_user_ids, whether or not the account is linked to a Scryer user. False once every account on every enabled Jellyfin and Emby server has had its favorites read in full recently and none covers the subject. Unknown with reason audience_favorites_not_read while some account on such a server has no recent complete read, with reason audience_favorites_unsupported while a Plex server is enabled, since Plex accounts could have favorites Scryer cannot read, and with reason favorites_unsupported, favorite_member_unobservable or favorites_unreadable as for favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "True when a requester marked the subject a favorite, counted as for favorited_by_user_ids; absent with reason title_not_requested when nobody requested it, unknown with reason requester_not_linked when a requester has no linked media server account, with reason favorites_member_not_read when a requester's favorites have no recent complete read, and with reason favorites_unsupported, favorite_member_unobservable or favorites_unreadable as for favorited_by_user_ids.",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "One entry per season in scope, by season number. A played episode counts toward how far a watcher reached whatever its air date says; a season with an episode whose airing cannot be told has null aired and watched counts. The requester figures are the best single requester's, and null when nobody requested the title. Unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "The highest season and episode any requester has played or is playing now; a rewatch of an earlier episode never lowers it. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "The episode number of requester_furthest_season_number's furthest episode, within its season. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "The aired episodes of the furthest season that the requester there has played, as a percentage of the season's aired episodes. An episode playing now moves the furthest season but counts as played only once a sweep has recorded the play. Unknown with reason episode_air_date_unresolved when that season has an episode whose airing cannot be told. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "The season of a requester's most recent play, an episode playing now included. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "The episode number of a requester's most recent play, an episode playing now included, within its season. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "One entry per linked user who played an episode in scope, by user id. Unknown with reason user_not_found when one of them no longer exists. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFileAudioLanguages":
     "Audio languages present in the file",
   "settings.refLifecycleFileSubtitleLanguages":
@@ -11058,6 +11125,19 @@ const en: LocaleDictionary = {
     "Added by a list and never watched",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "Adds the needs-review tag to titles a list added more than 90 days ago that nobody has played. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "Next season once a requester is 80% through",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "Monitors a season once a requester has reached 80% of the way through the previous season's aired episodes, such as episode 8 of 10, which also searches for it. This happens within about 15 minutes of the requester starting that episode. Request only the first season and each later one follows as it is watched. A season the requester has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle": "Pulsarr: Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrPilotRollingDescription":
+    "For shows added with the Pilot episode monitor type. Once anyone watching starts the pilot, the rest of season 1 is monitored, and each later season is monitored once anyone watching is two episodes from the end of the season before it. Monitoring a season also searches for it. This happens within about 15 minutes of that episode starting. A season someone has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle": "Pulsarr: First Season Rolling",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
+    "For shows added with only season 1 monitored. Each later season is monitored once anyone watching is two episodes from the end of the season before it, which also searches for it. This happens within about 15 minutes of that episode starting. A season that is already fully monitored, or that someone has already finished, is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle": "Pulsarr: All Season Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
+    "For shows added with the First episode of every season monitor type. Once anyone watching starts a season's first episode, the rest of that season is monitored, which also searches for it. This happens within about 15 minutes of that episode starting. A season someone has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
 
   // ── Request rules ───────────────────────────────────────────────────
   "settings.requestRules": "Request Rules",
@@ -11178,7 +11258,9 @@ const en: LocaleDictionary = {
   "settings.refReqOutputSetLeaseDays":
     "set_lease_days := 30 — approve with this lease. 0 keeps the title forever; otherwise 1 to 3650 days.",
   "settings.refReqOutputSetMonitor":
-    'set_monitor := "FUTURE_EPISODES" — approve with this monitoring: MONITORED or UNMONITORED for movies; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES or NONE for series and anime.',
+    'set_monitor := "FUTURE_EPISODES" — approve with this monitoring: MONITORED or UNMONITORED for movies; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS or NONE for series and anime.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — approve monitoring only these seasons, for series and anime. It replaces the requested monitoring and cannot be combined with set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] and set_preferred_audio_languages := ["jpn", "eng"] — replace the requested audio language lists.',
   "settings.refReqOutputNotify": 'notify := "…" — send this notification.',
@@ -11212,6 +11294,7 @@ const en: LocaleDictionary = {
     "{{head}}: rules set different values, so a person decides",
   "requests.shapingSuggested": "Suggested by rule {{rule}}",
   "requests.shapingLeaseDays": "{{count}} days",
+  "requests.shapingSeasons": "Seasons {{seasons}}",
   "requests.fallbackShapingConflict":
     "Rules set different values for the same thing, so a person decides.",
   "requests.fallbackShapingInvalid":
@@ -13849,6 +13932,9 @@ const en: LocaleDictionary = {
   "ruleOutput.request.set_lease_days": "Lease",
   "ruleOutput.request.set_lease_days.placeholder": "Days, or 0 to keep forever",
   "ruleOutput.request.set_monitor": "Monitoring",
+  "ruleOutput.request.set_monitor_seasons": "Monitored seasons",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Season numbers, separated by commas",
   "ruleOutput.request.set_required_audio_languages": "Required audio languages",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferred audio languages",
