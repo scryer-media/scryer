@@ -1939,6 +1939,149 @@ async fn a_progress_file_older_than_the_document_is_ignored() {
     assert_eq!(store.load_progress("absent-job").await, None);
 }
 
+/// A file in the progress directory that no removal may touch.
+fn plant_beside_progress(store: &HttpStateStore) -> Vec<std::path::PathBuf> {
+    let other = store.progress_path("another-job");
+    let dir = other.parent().unwrap().to_path_buf();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&other, b"{}").unwrap();
+    let note = dir.join("notes.txt");
+    std::fs::write(&note, b"operator note").unwrap();
+    vec![other, note]
+}
+
+#[tokio::test]
+async fn removing_a_finished_job_removes_only_its_own_progress_file() {
+    let chunks: Vec<Vec<u8>> = BODY.chunks(2).map(<[u8]>::to_vec).collect();
+    let (base, _) = chunked_server(chunks).await;
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(dir.path(), serde_json::json!({}));
+    let client = client(&config);
+    client
+        .engine()
+        .set_checkpoint_cadence(1, Duration::from_secs(3600));
+    let grab = client
+        .submit_download(&request(source(vec![muxed(
+            &format!("{base}/media/clip.mp4"),
+            720,
+        )])))
+        .await
+        .unwrap();
+    let done = wait_for_job(&client, &grab.job_id, |job| job.state.is_terminal()).await;
+    assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    let store = HttpStateStore::for_client(dir.path(), &config.id);
+    let own = store.progress_path(&grab.job_id);
+    assert!(own.exists());
+    let kept = plant_beside_progress(&store);
+
+    client.engine().remove(&grab.job_id, true).await.unwrap();
+
+    assert!(!own.exists());
+    for path in kept {
+        assert!(path.exists(), "{} was kept", path.display());
+    }
+    // The downloaded file stays where it was published.
+    assert_eq!(std::fs::read(&done.files[0].final_path).unwrap(), BODY);
+}
+
+#[tokio::test]
+async fn removing_a_running_job_removes_its_progress_file_once_its_worker_stops() {
+    let gate = Arc::new(tokio::sync::Notify::new());
+    let base = gated_server(17, Arc::clone(&gate)).await;
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(dir.path(), serde_json::json!({}));
+    let client = client(&config);
+    client
+        .engine()
+        .set_checkpoint_cadence(1, Duration::from_secs(3600));
+    let grab = client
+        .submit_download(&request(source(vec![muxed(
+            &format!("{base}/media/clip.mp4"),
+            720,
+        )])))
+        .await
+        .unwrap();
+    wait_for_live_bytes(&client, &grab.job_id, 17).await;
+    let store = HttpStateStore::for_client(dir.path(), &config.id);
+    let running = client.engine().job(&grab.job_id).await.unwrap().unwrap();
+    store
+        .save_progress(&grab.job_id, &super::state::HttpJobProgress::of(&running))
+        .await
+        .unwrap();
+    let kept = plant_beside_progress(&store);
+
+    client.engine().remove(&grab.job_id, false).await.unwrap();
+    gate.notify_one();
+    client.engine().begin_shutdown();
+    client.engine().workers().wait().await;
+
+    assert!(!store.progress_path(&grab.job_id).exists());
+    for path in kept {
+        assert!(path.exists(), "{} was kept", path.display());
+    }
+    assert!(running.output_dir.exists());
+}
+
+#[tokio::test]
+async fn pruning_a_finished_job_removes_only_its_own_progress_file() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/media/clip.mp4"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("etag", ETAG)
+                .set_body_bytes(BODY),
+        )
+        .mount(&server)
+        .await;
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(dir.path(), serde_json::json!({}));
+    let template = seeded_job(dir.path(), "https://media.invalid/a.mp4", 0);
+    let oldest = Utc::now() - chrono::Duration::days(1);
+    // One finished job past the retention bound; the oldest goes first.
+    let jobs: Vec<HttpJob> = (0..=engine::MAX_RETAINED_FINISHED_JOBS)
+        .map(|index| {
+            let mut job = template.clone();
+            job.id = format!("finished-{index}");
+            job.download_id = Some(format!("download-{index}"));
+            job.state = HttpJobState::Completed;
+            job.updated_at = oldest + chrono::Duration::seconds(index as i64);
+            job
+        })
+        .collect();
+    let store = HttpStateStore::for_client(dir.path(), &config.id);
+    store
+        .save(&HttpQueueDocument { version: 1, jobs })
+        .await
+        .unwrap();
+    for id in ["finished-0", "finished-1"] {
+        let mut job = template.clone();
+        job.id = id.into();
+        store
+            .save_progress(id, &super::state::HttpJobProgress::of(&job))
+            .await
+            .unwrap();
+    }
+    let kept = plant_beside_progress(&store);
+
+    let client = client(&config);
+    let grab = client
+        .submit_download(&request(source(vec![muxed(
+            &format!("{}/media/clip.mp4", server.uri()),
+            720,
+        )])))
+        .await
+        .unwrap();
+
+    assert!(client.engine().job("finished-0").await.unwrap().is_none());
+    assert!(!store.progress_path("finished-0").exists());
+    assert!(store.progress_path("finished-1").exists());
+    for path in kept {
+        assert!(path.exists(), "{} was kept", path.display());
+    }
+    wait_for_job(&client, &grab.job_id, |job| job.state.is_terminal()).await;
+}
+
 /// A one-shot HTTP server that sends `BODY` with its full length announced,
 /// stops after `split` bytes and sends the rest only once `gate` opens.
 async fn gated_server(split: usize, gate: Arc<tokio::sync::Notify>) -> String {

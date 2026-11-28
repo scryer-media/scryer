@@ -591,6 +591,22 @@ impl HttpStateStore {
         }
     }
 
+    /// Remove one job's progress file once the job has left the queue: the
+    /// regular file at that job's own name in the progress directory and
+    /// nothing else. A missing file is fine; a failure is logged.
+    pub(crate) async fn remove_progress(&self, job_id: &str) {
+        let disk = Disk::process();
+        let path = self.progress_path(job_id);
+        if !disk.uncached(&path).await.is(EntryKind::File) {
+            return;
+        }
+        if let Err(error) = disk.remove(&path, Remove::File).await
+            && error.reason() != reason::DISK_PATH_MISSING
+        {
+            tracing::warn!(path = %path.display(), error = %error, "HTTP downloader could not remove a removed download's progress file");
+        }
+    }
+
     /// Remove the staging files earlier versions left beside this client's
     /// queue and beside the progress documents: regular files only, as a
     /// reading that does not follow links shows them. A failure is logged.

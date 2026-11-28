@@ -31,7 +31,7 @@ use super::linked::{
 use super::selection::media_final_path;
 use super::state::{
     HttpFileRole, HttpJob, HttpJobFile, HttpJobProgress, HttpJobState, HttpQueueDocument,
-    HttpStateStore, RefusedVariant,
+    HttpStateStore, RefusedVariant, safe_file_stem,
 };
 use super::transfer::{
     BandwidthLimiter, CHECKPOINT_BYTES, CHECKPOINT_INTERVAL, Checkpoint, CheckpointCadence, Clock,
@@ -426,7 +426,7 @@ impl HttpEngine {
 
     pub(crate) async fn add_job(self: &Arc<Self>, job: HttpJob) -> AppResult<()> {
         self.ensure_started().await?;
-        {
+        let pruned = {
             let mut inner = self.inner.lock().await;
             let active = inner
                 .document
@@ -448,9 +448,10 @@ impl HttpEngine {
                 ));
             }
             inner.document.jobs.push(job);
-            prune_finished(&mut inner.document);
-        }
+            prune_finished(&mut inner.document)
+        };
         self.persist().await?;
+        self.forget_progress(&pruned).await;
         self.schedule().await;
         Ok(())
     }
@@ -568,17 +569,20 @@ impl HttpEngine {
     }
 
     /// Drop a job from the queue. Its files, finished or partial, stay on
-    /// disk: this client never deletes anything it wrote.
+    /// disk: this client never deletes anything it downloaded. Only the
+    /// job's own progress file under the state directory goes with it.
     pub(crate) async fn remove(self: &Arc<Self>, id: &str, remove_data: bool) -> AppResult<()> {
         self.ensure_started().await?;
-        let removed = {
+        let (removed, running) = {
             let mut inner = self.inner.lock().await;
-            if let Some(running) = inner.running.get(id) {
+            let running = inner.running.get(id);
+            if let Some(running) = running {
                 running.cancel.cancel();
             }
+            let running = running.is_some();
             let before = inner.document.jobs.len();
             inner.document.jobs.retain(|job| job.id != id);
-            before != inner.document.jobs.len()
+            (before != inner.document.jobs.len(), running)
         };
         if !removed {
             return Err(AppError::not_found_reason(
@@ -594,8 +598,37 @@ impl HttpEngine {
             );
         }
         self.persist().await?;
+        // A running worker may still checkpoint; it forgets the progress
+        // itself once it has stopped and finds the job gone.
+        if !running {
+            self.forget_progress(&[id.to_owned()]).await;
+        }
         self.schedule().await;
         Ok(())
+    }
+
+    /// Remove the progress files of jobs that have left the queue, each by
+    /// its own job id. A file whose name another queued job's id also maps
+    /// to is kept.
+    async fn forget_progress(&self, ids: &[String]) {
+        if ids.is_empty() {
+            return;
+        }
+        let forget: Vec<&String> = {
+            let inner = self.inner.lock().await;
+            let kept: std::collections::HashSet<String> = inner
+                .document
+                .jobs
+                .iter()
+                .map(|job| safe_file_stem(&job.id))
+                .collect();
+            ids.iter()
+                .filter(|id| !kept.contains(&safe_file_stem(id)))
+                .collect()
+        };
+        for id in forget {
+            self.store.remove_progress(id).await;
+        }
     }
 
     /// Start queued jobs up to the concurrency and per-host limits.
@@ -687,7 +720,7 @@ impl HttpEngine {
             warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a started download");
         }
         let outcome = self.transfer_job(&id, &cancel, &live).await;
-        let finished = {
+        let found = {
             let mut inner = self.inner.lock().await;
             inner.running.remove(&id);
             match inner.document.jobs.iter_mut().find(|job| job.id == id) {
@@ -726,11 +759,21 @@ impl HttpEngine {
                 }
             }
         };
-        if finished
+        if found
             && !self.shutdown.is_cancelled()
             && let Err(error) = self.persist().await
         {
             warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a finished download");
+        }
+        // Removed while it ran: this worker wrote its last checkpoint, so
+        // the progress file goes once the queue without the job is recorded.
+        if !found {
+            match self.persist().await {
+                Ok(()) => self.forget_progress(std::slice::from_ref(&id)).await,
+                Err(error) => {
+                    warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a removed download");
+                }
+            }
         }
         self.schedule().await;
     }
@@ -1213,16 +1256,16 @@ fn find_job_mut<'a>(document: &'a mut HttpQueueDocument, id: &str) -> AppResult<
         })
 }
 
-/// Keep the newest finished jobs within the retention bound. Dropping a job
-/// from the document leaves its files untouched.
-fn prune_finished(document: &mut HttpQueueDocument) {
+/// Keep the newest finished jobs within the retention bound and return the
+/// ids dropped. Dropping a job from the document leaves its files untouched.
+fn prune_finished(document: &mut HttpQueueDocument) -> Vec<String> {
     let finished = document
         .jobs
         .iter()
         .filter(|job| job.state.is_terminal())
         .count();
     if finished <= MAX_RETAINED_FINISHED_JOBS {
-        return;
+        return Vec::new();
     }
     let excess = finished - MAX_RETAINED_FINISHED_JOBS;
     let mut by_age: Vec<(chrono::DateTime<Utc>, String)> = document
@@ -1235,6 +1278,7 @@ fn prune_finished(document: &mut HttpQueueDocument) {
     let drop: std::collections::HashSet<String> =
         by_age.into_iter().take(excess).map(|(_, id)| id).collect();
     document.jobs.retain(|job| !drop.contains(&job.id));
+    drop.into_iter().collect()
 }
 
 fn bytes_per_second(kbps: Option<u64>) -> u64 {
