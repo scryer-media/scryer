@@ -125,6 +125,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.TORBOX_ACTION_UNSUPPORTED": "TorBox 不支援對此下載執行此操作。",
   "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 用戶端沒有該下載。",
   "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 用戶端沒有 API 權杖。",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox 帳戶中的項目多於 Scryer 檢查新下載時讀取的數量。請在 TorBox 中刪除一些項目。",
   "settings.publicUrlTitle": "公開 URL",
   "settings.publicUrlHelp":
     "使用者與服務存取 Scryer 所用的位址，例如 https://scryer.example.com。帳戶連結與 OAuth 會立即使用變更；通行金鑰要在 Scryer 重新啟動後才使用。",
@@ -1122,6 +1124,12 @@ const zh_TW: LocaleDictionary = {
   "settings.mediaServerEnabled": "已啟用媒體伺服器",
   "settings.mediaServerAuthCapabilities": "驗證功能",
   "settings.mediaServerAutoAddEnabled": "自動新增已啟用",
+  "settings.mediaServerRefreshOffer":
+    "當 Scryer 匯入、重新命名、刪除或移動媒體時，重新整理此伺服器的媒體庫",
+  "settings.mediaServerRefreshOfferHelp":
+    "在「通知」中為此連線訂閱：{{events}}。你可以在那裡變更或移除。",
+  "settings.mediaServerRefreshPluginMissing":
+    "匯入後重新整理媒體庫需要此伺服器的通知外掛程式，但尚未安裝。如要安裝，請開啟",
   "settings.mediaServerPathMappings": "路徑對應",
   "settings.mediaServerPathMappingsHelp":
     "若媒體伺服器對媒體資料夾的檢視路徑與 Scryer 不同，請在此設定路徑對應。",
@@ -1204,6 +1212,8 @@ const zh_TW: LocaleDictionary = {
   "settings.downloadClientPriority": "優先順序",
   "settings.downloadClientRemoveCompleted": "移除已完成",
   "settings.downloadClientRemoveFailed": "移除失敗項",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "「移除失敗項」適用於在用戶端中失敗的下載。Scryer 拒絕匯入的種子一律比照已匯入的處理：做種至目標後由用戶端移除。",
   "settings.downloadClientUseSslInfo": "連線此下載使用者端時使用 SSL/TLS。",
   "settings.downloadClientEnabledInfo":
     "停用後，此使用者端在下載路由中將被跳過。",
@@ -2081,6 +2091,20 @@ const zh_TW: LocaleDictionary = {
   "queue.manualImportMultipleEpisodes": "此檔案包含多集",
   "queue.manualImportMultipleEpisodesLabel": "為此檔案分配多集",
   "queue.manualImportApplySuggestions": "全部應用建議",
+  "queue.manualImportApplySuggestionsSelected": "對所選項目套用建議",
+  "queue.manualImportSelectAll": "全選",
+  "queue.manualImportSelectNone": "全不選",
+  "queue.manualImportSelectInvert": "反向選取",
+  "queue.manualImportSelectMatching": "選取相符項目",
+  "queue.manualImportSelectMatchingLabel": "檔名包含…",
+  "queue.manualImportSelectedCount": "已選取 {{count}} 項",
+  "queue.manualImportSkipSelected": "略過所選項目",
+  "queue.manualImportAssignSelected": "為所選項目指定目標…",
+  "queue.manualImportVerdict.UPGRADE": "升級",
+  "queue.manualImportVerdict.EQUAL": "品質相同",
+  "queue.manualImportVerdict.DOWNGRADE": "降級",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "新檔案",
+  "queue.manualImportVerdictEstimated": "估計",
   "queue.removeFailed": "移除失敗",
   "queue.manualImportTooltip": "手動匯入可用於需要關注的佇列項。",
   "queue.releaseTitle": "釋出資源",
@@ -3318,6 +3342,8 @@ const zh_TW: LocaleDictionary = {
   "status.editingRule": "正在編輯規則 {{name}}",
   "status.deletingRule": "刪除規則 {{name}}？",
   "status.mediaServerCreated": "媒體伺服器連線已儲存。",
+  "status.mediaServerRefreshSubscriptionFailed":
+    "媒體伺服器連線已儲存，但以下媒體庫重新整理訂閱未能建立：{{events}}。{{reason}}",
   "status.mediaServerUpdated": "媒體伺服器連線已更新。",
   "status.mediaServerDeleted": "已刪除媒體伺服器 {{name}}。",
   "status.plexServersDiscovered": "已載入 Plex 伺服器。",
@@ -3422,7 +3448,7 @@ const zh_TW: LocaleDictionary = {
   "profile.linkedAccountConnection": "連線",
   "profile.linkedAccountUnknownConnection": "未知連線",
   "profile.linkedAccountStatus": "狀態",
-  "profile.linkJellyfinAccount": "連結 Jellyfin",
+  "profile.linkJellyfinAccount": "連結 Jellyfin / Silo",
   "profile.linkPlexAccount": "連結 Plex",
   "profile.linkAccountConnection": "連線",
   "profile.linkAccountUsername": "使用者名稱",
@@ -3449,7 +3475,7 @@ const zh_TW: LocaleDictionary = {
   "auth.signInRateLimited": "登入嘗試次數過多。請稍候再試。",
   "auth.signInWithScryerPassword": "使用 Scryer 密碼登入",
   "auth.signInWithPasskey": "使用通行密鑰登入",
-  "auth.signInWithJellyfin": "使用 Jellyfin 登入",
+  "auth.signInWithJellyfin": "使用 Jellyfin / Silo 登入",
   "auth.jellyfinFailed": "Jellyfin 登入失敗。",
   "auth.signInWithPlex": "使用 Plex 登入",
   "auth.plexFailed": "Plex 登入失敗。",
@@ -3649,7 +3675,7 @@ const zh_TW: LocaleDictionary = {
   "settings.notificationNoProviders":
     "未安裝通知外掛。請先在外掛頁面安裝通知外掛。",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "已抓取釋出",
   "settings.notificationEvent.download": "下載失敗",
   "settings.notificationEvent.upgrade": "升級進口",
@@ -5174,6 +5200,8 @@ const zh_TW: LocaleDictionary = {
     "set_lease_days := 30 — 以此保留期核准。0 表示永久保留；否則為 1 至 3650 天。",
   "settings.refReqOutputSetMonitor":
     'set_monitor := "FUTURE_EPISODES" — 以此監控方式核准：電影用 MONITORED 或 UNMONITORED；影集與動畫用 FUTURE_EPISODES、MISSING_AND_FUTURE_EPISODES、ALL_EPISODES 或 NONE。',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — 核准時只監控這些季，適用於影集與動畫。會取代所要求的監控方式，不能與 set_monitor 同時使用。",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] 與 set_preferred_audio_languages := ["jpn", "eng"] — 取代請求的音訊語言清單。',
   "settings.refReqOutputNotify": 'notify := "…" — 傳送此通知。',
@@ -5213,6 +5241,7 @@ const zh_TW: LocaleDictionary = {
   "requests.shapingConflict": "{{head}}：規則設定了不同數值，由人工決定",
   "requests.shapingSuggested": "由規則 {{rule}} 建議",
   "requests.shapingLeaseDays": "{{count}} 天",
+  "requests.shapingSeasons": "第 {{seasons}} 季",
   "requests.fallbackShapingConflict":
     "規則為同一項目設定了不同數值，因此由人工決定。",
   "requests.fallbackShapingInvalid":
@@ -6009,8 +6038,7 @@ const zh_TW: LocaleDictionary = {
   "indexerSearch.skipReason.backedOffUntil": "暫停至 {{time}}",
   "indexerSearch.skipReason.noTextSearch": "不支援文字搜尋",
   "indexerSearch.skipReason.queryBudget": "已超出查詢配額",
-  "indexerSearch.skipReason.queryBudgetUntil":
-    "已超出查詢配額，至 {{time}}",
+  "indexerSearch.skipReason.queryBudgetUntil": "已超出查詢配額，至 {{time}}",
   "indexerSearch.skipReason.queryBudgetRetryAfter":
     "已超出查詢配額，{{seconds}} 秒後可再次查詢",
   "indexerSearch.queryBudget.partlySearched":
@@ -6640,11 +6668,15 @@ const zh_TW: LocaleDictionary = {
   "ruleOutput.lifecycle.notify.placeholder": "通知內容",
   "ruleOutput.request.approve": "核准",
   "ruleOutput.request.deny": "拒絕",
+  "ruleOutput.request.mark_bad": "將檔案標記為損壞",
+  "ruleOutput.request.reject_report": "駁回回報",
   "ruleOutput.request.manual": "保留審核",
   "ruleOutput.request.set_quality_profile": "品質設定檔",
   "ruleOutput.request.set_lease_days": "保留期",
   "ruleOutput.request.set_lease_days.placeholder": "天數，或 0 表示永久保留",
   "ruleOutput.request.set_monitor": "監控方式",
+  "ruleOutput.request.set_monitor_seasons": "監控季數",
+  "ruleOutput.request.set_monitor_seasons.placeholder": "季數，以逗號分隔",
   "ruleOutput.request.set_required_audio_languages": "必要音訊語言",
   "ruleOutput.request.set_preferred_audio_languages": "偏好音訊語言",
   "ruleOutput.request.add_tags": "新增標籤",
@@ -6697,10 +6729,10 @@ const zh_TW: LocaleDictionary = {
     "規則為發行版本評分，讓 Scryer 優先選擇你想要的，略過你不想要的。",
   "tours.onboarding.mediaServers.title": "媒體伺服器",
   "tours.onboarding.mediaServers.body":
-    "連接 Jellyfin、Plex 或 Emby，Scryer 就能知道你看過什麼。若要在 Scryer 匯入後重新整理伺服器，還需在「外掛」中安裝該伺服器的外掛。",
+    "連接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看過什麼。若要在 Scryer 匯入後重新整理伺服器，還需在「外掛」中安裝該伺服器的外掛。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
-    "在你希望的地方得知擷取、匯入以及需要處理的事項。服務可從這個「外掛」面板加入。Jellyfin、Plex 和 Emby 也在這裡：即使已在「媒體伺服器」中連線，也要從這個面板安裝該伺服器的外掛，匯入後伺服器才會重新整理。",
+    "在你希望的地方得知擷取、匯入以及需要處理的事項。服務可從這個「外掛」面板加入。Jellyfin / Silo、Plex 和 Emby 也在這裡：即使已在「媒體伺服器」中連線，也要從這個面板安裝該伺服器的外掛，匯入後伺服器才會重新整理。",
   "tours.onboarding.plugins.title": "外掛",
   "tours.onboarding.plugins.body":
     "外掛可加入索引器、下載使用者端和通知服務。在這裡安裝和更新它們。",
@@ -6710,6 +6742,73 @@ const zh_TW: LocaleDictionary = {
   "tours.next": "下一步",
   "tours.done": "完成",
   "tours.saveFailed": "無法儲存導覽進度，此導覽可能會再次出現。",
+  "deletePreview.linkedFilm.heading": "此電影檔案與 {{names}} 共用。",
+  "deletePreview.linkedFilm.anotherTitle": "另一個項目",
+  "deletePreview.linkedFilm.thisNameOnly": "只移除此名稱",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} 會保留其名稱，檔案也會留在磁碟上。",
+  "deletePreview.linkedFilm.bothNames": "移除兩個名稱",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "同時刪除 {{names}} 及其檔案。檔案會從磁碟移除。",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "同時刪除 {{names}} 的電影檔案。兩個項目都會保留。",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · 檔案數：{{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "你無法移除另一個項目的名稱，因此只能移除此項目的名稱。",
+  "deletePreview.linkedFilm.outsideSelection":
+    "此選取範圍以外的項目：{{count}}",
+  "title.filmLink.linked": "兩個項目共用磁碟上的同一個檔案。",
+  "title.filmLink.broken": "這些項目不再共用磁碟上的同一個檔案。",
+  "title.filmLink.none": "每個項目在磁碟上都有自己的檔案。",
+  "title.filmLink.link": "共用一個檔案",
+  "title.filmLink.unlink": "停止共用",
+  "title.filmLink.linkedStatus": "兩個項目現在共用一個檔案。",
+  "title.filmLink.unlinkedStatus": "兩個項目不再共用檔案。兩個名稱都會保留。",
+  "title.filmLink.addRefused": "電影已加入，但其檔案未共用：{{reason}}",
+  "title.filmLink.addHeading": "共用磁碟上已有的檔案",
+  "title.filmLink.addNone": "不共用檔案",
+  "title.filmLink.addShareWith": "共用 {{name}} 已有的檔案",
+  "title.filmLink.addShareHint": "磁碟上的一個檔案供兩個項目使用。",
+  "error.reason.FILM_LINK_NOT_SAME_FILM": "此電影不是影集電影所指的那部電影。",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "其中一個項目已與此電影的另一個條目配對。",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES": "兩個項目都已有自己的檔案。",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "某項目有多個此電影的檔案，無法確定要共用哪一個。",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "兩個項目位於不同的磁碟區，無法共用一個檔案。",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "存放這些項目的磁碟不支援兩個名稱共用一個檔案。",
+  "error.reason.FILM_LINK_UNVERIFIABLE": "無法確認共用的檔案，因此已再次移除。",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "共用檔案將使用的名稱已被另一個檔案占用。",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "無法共用檔案。",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "檔案已在磁碟上共用，但其紀錄無法儲存。新名稱已保留。",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "另一個項目的品質設定檔不接受此檔案，因此保留了自己的檔案。",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "另一個項目的類別已關閉，因此其檔案保持不變。",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "其中一個項目已移至另一個磁碟區，因此不再共用檔案。",
+  "error.reason.FILM_LINK_NOT_SHARED": "兩個名稱已不再指向同一個檔案。",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "請選擇只移除此名稱，還是移除兩個名稱。",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "移除兩個名稱也需要管理另一個項目的權限。",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "第一個名稱已移除，但另一個項目的檔案已保留。",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "另一個標題正在進行其他變更。請在完成後再試。",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "無法判斷兩個名稱是否為同一檔案，因此未做任何變更。",
+  "error.reason.FILM_LINK_PERMISSION_DENIED": "你沒有變更另一個標題的權限。",
+  "error.reason.FILM_LINK_NOT_FOUND": "另一個標題或其檔案已不存在。",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "由於意外錯誤，無法處理共用的電影檔案。",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "這會取代該標題中已標記為損壞的檔案，因此需等待審核。",
 };
 
 export default zh_TW;

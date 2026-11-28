@@ -19,7 +19,12 @@ impl CollectionMutations {
         let actor = actor_from_ctx(ctx)?;
         let collection_id = input.collection_id.to_string();
         let collection = app
-            .set_collection_monitored(&actor, &collection_id, input.monitored)
+            .set_collection_monitored(
+                &actor,
+                &collection_id,
+                input.monitored,
+                scryer_domain::EpisodeSkipPolicy::NONE,
+            )
             .await
             .map_err(to_gql_error)?;
         let episodes = app
@@ -84,6 +89,44 @@ impl CollectionMutations {
             .into_iter()
             .map(|episode| from_episode(&app, episode))
             .collect())
+    }
+
+    /// Pair a series movie with the movie title of the same film so the two
+    /// share one file through a hard link. When one side holds the film, a
+    /// hard link to it is placed in the other title's folder. Refusals carry
+    /// a `FILM_LINK_*` reason.
+    async fn link_same_film_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Series movie and movie title of the same film.")]
+        input: LinkSameFilmFilesInput,
+    ) -> GqlResult<FilmFileLinkPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let record = app
+            .link_same_film_files(
+                &actor,
+                input.series_movie_link_id.as_str(),
+                input.movie_title_id.as_str(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::from_film_file_link(&record))
+    }
+
+    /// Stop pairing a series movie with its movie title. Both names and the
+    /// bytes stay; imports no longer follow into the other title.
+    async fn unlink_same_film_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Series movie whose pair is stopped.")] input: UnlinkSameFilmFilesInput,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.unlink_same_film_files(&actor, input.series_movie_link_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
     }
 
     /// Set monitoring for a series-movie link and return the updated link.

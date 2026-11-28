@@ -1272,6 +1272,29 @@ impl AppUseCase {
         title: &Title,
         file_id: &str,
     ) -> AppResult<ReassignedFileRename> {
+        self.rename_one_file_with(actor, title, file_id, true).await
+    }
+
+    /// [`Self::rename_reassigned_episode_file`] for a file that shares its
+    /// bytes with the paired title of the same film: only this title's name
+    /// moves, and the paired title is not renamed in turn.
+    pub(crate) async fn rename_reassigned_episode_file_without_follow(
+        &self,
+        actor: &User,
+        title: &Title,
+        file_id: &str,
+    ) -> AppResult<ReassignedFileRename> {
+        self.rename_one_file_with(actor, title, file_id, false)
+            .await
+    }
+
+    async fn rename_one_file_with(
+        &self,
+        actor: &User,
+        title: &Title,
+        file_id: &str,
+        follow_film_links: bool,
+    ) -> AppResult<ReassignedFileRename> {
         let settings = self.read_rename_plan_settings(&title.facet).await?;
         let effective_languages = self
             .resolve_metadata_languages_for_titles(std::slice::from_ref(title))
@@ -1362,7 +1385,10 @@ impl AppUseCase {
             items,
         );
         reduced.title_folders = title_folders;
-        let result = match self.apply_rename_plan(actor, reduced).await {
+        let result = match self
+            .apply_rename_plan_with(actor, reduced, follow_film_links)
+            .await
+        {
             Ok(result) => result,
             Err(error) => {
                 return Ok(ReassignedFileRename::Failed {
@@ -1404,6 +1430,19 @@ impl AppUseCase {
         &self,
         actor: &User,
         preview: RenamePlan,
+    ) -> AppResult<RenameApplyResult> {
+        self.apply_rename_plan_with(actor, preview, true).await
+    }
+
+    /// Apply a rename plan. With `follow_film_links`, a renamed file that
+    /// shares its bytes with the paired title of the same film has that
+    /// title's name renamed too, by that title's own library format and only
+    /// when its renamer is on.
+    async fn apply_rename_plan_with(
+        &self,
+        actor: &User,
+        preview: RenamePlan,
+        follow_film_links: bool,
     ) -> AppResult<RenameApplyResult> {
         // A rename rewrites the very paths an in-flight operation is copying
         // from (FR-084). A title-scoped plan names its title; a facet-wide plan
@@ -1587,6 +1626,11 @@ impl AppUseCase {
         self.remove_emptied_rename_source_folders(&result.items, &cleanup_folders, &kept_folders)
             .await;
 
+        if follow_film_links {
+            self.follow_renames_into_paired_titles(actor, &result.items, item_title_ids)
+                .await;
+        }
+
         Ok(result)
     }
 
@@ -1640,6 +1684,161 @@ impl AppUseCase {
                 item.final_path = Some(item.current_path.clone());
             }
         }
+    }
+
+    /// Rename the paired title's name of every renamed file that shares its
+    /// bytes with the paired title of the same film. One read of the pairs of
+    /// the renamed titles, and nothing more when none is paired.
+    ///
+    /// Boxed with a stated `Send` future: the paired title is renamed through
+    /// the same apply path, which would otherwise make this future's type
+    /// depend on itself.
+    fn follow_renames_into_paired_titles<'a>(
+        &'a self,
+        actor: &'a User,
+        items: &'a [RenameApplyItemResult],
+        item_title_ids: Option<&'a RenameItemTitleIds>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.follow_renames_into_paired_titles_inner(actor, items, item_title_ids))
+    }
+
+    async fn follow_renames_into_paired_titles_inner(
+        &self,
+        actor: &User,
+        items: &[RenameApplyItemResult],
+        item_title_ids: Option<&RenameItemTitleIds>,
+    ) {
+        use crate::import_workflow::film_link::FilmSide;
+        let Some(item_title_ids) = item_title_ids else {
+            return;
+        };
+        let renamed = items
+            .iter()
+            .filter(|item| item.status == RenameApplyStatus::Applied)
+            .filter_map(|item| {
+                let final_path = item.final_path.as_deref()?;
+                if final_path == item.current_path {
+                    return None;
+                }
+                let file_id = item.media_file_id.as_deref()?;
+                let title_id = item_title_ids.by_media_file.get(file_id)?;
+                Some((file_id, title_id.as_str(), final_path))
+            })
+            .collect::<Vec<_>>();
+        if renamed.is_empty() {
+            return;
+        }
+        let title_ids = renamed
+            .iter()
+            .map(|(_, title_id, _)| title_id.to_string())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let records = match self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&title_ids)
+            .await
+        {
+            Ok(records) => records,
+            Err(error) => {
+                tracing::warn!(error = %error, "could not read the film links of renamed titles");
+                return;
+            }
+        };
+        let records = records
+            .into_iter()
+            .filter(|record| record.state == crate::FilmFileLinkState::Linked)
+            .collect::<Vec<_>>();
+        if records.is_empty() {
+            return;
+        }
+        // One read of the renamed files of paired titles, at their new paths.
+        let paired_titles = records
+            .iter()
+            .flat_map(|record| {
+                [
+                    record.series_title_id.as_str(),
+                    record.movie_title_id.as_str(),
+                ]
+            })
+            .collect::<HashSet<_>>();
+        let paths = renamed
+            .iter()
+            .filter(|(_, title_id, _)| paired_titles.contains(title_id))
+            .map(|(_, _, final_path)| final_path.to_string())
+            .collect::<Vec<_>>();
+        let files = match self
+            .services
+            .library
+            .media_files
+            .list_media_files_by_paths(&paths)
+            .await
+        {
+            Ok(files) => files
+                .into_iter()
+                .map(|(_, file)| (file.id.clone(), file))
+                .collect::<HashMap<_, _>>(),
+            Err(error) => {
+                tracing::warn!(error = %error, "could not read the renamed files of paired titles");
+                return;
+            }
+        };
+        for record in &records {
+            let renamed_film = renamed.iter().find_map(|(file_id, title_id, _)| {
+                let side = if *title_id == record.series_title_id {
+                    FilmSide::Series
+                } else if *title_id == record.movie_title_id {
+                    FilmSide::Movie
+                } else {
+                    return None;
+                };
+                let file = files.get(*file_id)?;
+                crate::import_workflow::film_link::is_film_file(
+                    side,
+                    &record.series_movie_link_id,
+                    file,
+                )
+                .then_some((side, *file_id))
+            });
+            let Some((side, file_id)) = renamed_film else {
+                continue;
+            };
+            if let Err(error) = self
+                .follow_rename_into_paired_title(actor, record, side)
+                .await
+            {
+                tracing::warn!(error = %error, file_id = %file_id, "could not rename the paired film file");
+            }
+        }
+    }
+
+    async fn follow_rename_into_paired_title(
+        &self,
+        actor: &User,
+        record: &crate::FilmFileLink,
+        side: crate::import_workflow::film_link::FilmSide,
+    ) -> AppResult<()> {
+        use crate::import_workflow::film_link::{self, SideFile};
+        let pair =
+            film_link::load_film_pair(self, &record.series_movie_link_id, &record.movie_title_id)
+                .await?;
+        let other = pair.title(side.other());
+        if !self.resolve_rename_enabled(&other.facet).await? {
+            return Ok(());
+        }
+        let SideFile::One(paired) = film_link::side_film_file(self, &pair, side.other()).await?
+        else {
+            return Ok(());
+        };
+        let outcome = self
+            .rename_reassigned_episode_file_without_follow(actor, other, &paired.id)
+            .await?;
+        if !matches!(outcome, ReassignedFileRename::Placed { .. }) {
+            tracing::warn!(file_id = %paired.id, outcome = ?outcome, "the paired film file kept its name");
+        }
+        Ok(())
     }
 
     /// Report every applied item of a title whose folder could not be

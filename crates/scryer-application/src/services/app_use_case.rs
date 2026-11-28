@@ -452,6 +452,7 @@ impl AppUseCase {
                             reason,
                             skip_reason: result.skip_reason.clone(),
                             episode_ids: result.episode_ids.clone(),
+                            reason_code: None,
                         },
                     ),
                 }
@@ -472,6 +473,7 @@ impl AppUseCase {
                             reason,
                             skip_reason: result.skip_reason.clone(),
                             episode_ids: result.episode_ids.clone(),
+                            reason_code: None,
                         },
                     ),
                 )
@@ -1722,6 +1724,9 @@ fn should_invalidate_wanted_projection(payload: &scryer_domain::DomainEventPaylo
         | DomainEventPayload::MediaFileAnalyzed(_)
         | DomainEventPayload::MediaFileRenamed(_)
         | DomainEventPayload::MediaFileReassigned(_)
+        | DomainEventPayload::FilmFileLinked(_)
+        | DomainEventPayload::FilmFileLinkBroken(_)
+        | DomainEventPayload::FilmFileLinkCleared(_)
         | DomainEventPayload::MediaFileDeleted(_)
         | DomainEventPayload::MediaFileRestored(_)
         | DomainEventPayload::MediaFileUpgraded(_)

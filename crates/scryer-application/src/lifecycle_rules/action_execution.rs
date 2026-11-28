@@ -2285,12 +2285,21 @@ impl AppUseCase {
             }
         }
 
-        // (4) A session playing this title holds every action kind on it. A
+        // (4) A session playing this title holds the destructive and
+        // interruptive work on it; a monitor only when it would newly
+        // monitor the episode being played (see `playback_hold_class`). A
         // server that could not be asked holds destructive work only, and a
         // session no title could be matched to holds nothing.
-        let playback = self
-            .lifecycle_playback_hold_for_title(&title.id, high_risk)
-            .await;
+        let picture = self.lifecycle_playback_picture().await;
+        let monitor_disturbs = picture.playing_episodes(&title.id).is_some_and(|playing| {
+            let subject_has_files = !subject.files.is_empty()
+                || subject.episode_file_count > 0
+                || subject.episode_file_count_unresolved
+                || subject.ambiguous_files;
+            super::safety::monitor_disturbs_playback(&subject, playing, subject_has_files)
+        });
+        let held_while_playing = super::playback_holds_sequence(sequence, monitor_disturbs);
+        let playback = picture.hold_for_action(&title.id, held_while_playing, high_risk);
         if let Some(code) = playback.reason_code() {
             info!(
                 rule_set_id = candidate.rule_set_id.as_str(),
@@ -2497,6 +2506,14 @@ impl AppUseCase {
                             {
                                 input.subject_facts_mut().monitored =
                                     scryer_rules::lifecycle::Observation::known(before_monitored);
+                            }
+                            if let Some(before_count) = before
+                                .as_ref()
+                                .and_then(|value| value.get("facts_monitored_episode_count"))
+                                .and_then(serde_json::Value::as_i64)
+                            {
+                                input.subject_facts_mut().monitored_episode_count =
+                                    scryer_rules::lifecycle::Observation::known(before_count);
                             }
                         }
                         Ok(false) => {}
@@ -2764,7 +2781,7 @@ impl AppUseCase {
                 Ok(if title_kind {
                     title.monitored
                 } else {
-                    subject.monitored
+                    subject.monitoring_complete()
                 })
             }
             OwnMonitoringEvidence::Catalog if title_kind => {
@@ -2783,7 +2800,7 @@ impl AppUseCase {
                     title,
                 )
                 .await?
-                .monitored),
+                .monitoring_complete()),
         }
     }
 

@@ -27,6 +27,9 @@ pub(crate) struct LifecycleTitleEpisodeInventory {
     /// rather than read as "not on disk".
     presence_probed: bool,
     retention_ranks: Mutex<Option<(DateTime<Utc>, Arc<LifecycleRetentionRanks>)>>,
+    /// The title's filler and recap skips, resolved once with the
+    /// inventory: a season is complete without the episodes they skip.
+    episode_skips: scryer_domain::EpisodeSkipPolicy,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -349,6 +352,32 @@ pub(crate) struct LifecycleSubject {
 }
 
 impl LifecycleSubject {
+    /// Whether monitoring this subject has nothing left to do. A season
+    /// counts only when its flag and every one of its episodes are
+    /// monitored, the same as the season toggle: a season added under a
+    /// pilot monitor type reads monitored with one monitored episode. An
+    /// episode the title's filler or recap policy skips is not counted, as
+    /// the lifecycle season monitor leaves it unmonitored.
+    pub fn monitoring_complete(&self) -> bool {
+        let skips = self.episode_skips();
+        self.monitored
+            && (self.kind != Scope::Season
+                || self
+                    .episodes
+                    .iter()
+                    .all(|episode| episode.monitored || skips.skips(episode)))
+    }
+
+    /// The title's filler and recap skips. Nothing for a subject with no
+    /// episode inventory, which is a movie.
+    pub fn episode_skips(&self) -> scryer_domain::EpisodeSkipPolicy {
+        self.inventory
+            .as_ref()
+            .map_or(scryer_domain::EpisodeSkipPolicy::NONE, |inventory| {
+                inventory.episode_skips
+            })
+    }
+
     pub fn excluded_by(&self, title_id: &str, exclusions: &[LifecycleRuleExclusion]) -> bool {
         exclusions.iter().any(|exclusion| {
             exclusion.title_id == title_id
@@ -641,6 +670,7 @@ impl AppUseCase {
             }
         }
 
+        let episode_skips = self.episode_skip_policy(title).await?;
         Ok(Arc::new(LifecycleTitleEpisodeInventory {
             title_id: title.id.clone(),
             collections,
@@ -650,6 +680,7 @@ impl AppUseCase {
             episode_coverage,
             presence_probed: !matches!(presence, FilePresence::Skip),
             retention_ranks: Mutex::default(),
+            episode_skips,
         }))
     }
 
@@ -1019,6 +1050,24 @@ impl LifecyclePassFilePresence {
 
 #[cfg(test)]
 impl LifecycleTitleEpisodeInventory {
+    /// An inventory holding nothing but the title's filler and recap skips.
+    pub(crate) fn skipping_for_tests(
+        title_id: &str,
+        episode_skips: scryer_domain::EpisodeSkipPolicy,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            title_id: title_id.to_string(),
+            collections: Vec::new(),
+            episodes: Vec::new(),
+            scoped_files: Vec::new(),
+            file_availability: HashMap::new(),
+            episode_coverage: HashMap::new(),
+            presence_probed: false,
+            retention_ranks: Mutex::default(),
+            episode_skips,
+        })
+    }
+
     /// Everything the inventory holds, in a fixed order, so two loads can be
     /// compared field by field.
     pub(crate) fn comparable(&self) -> String {
@@ -1538,6 +1587,7 @@ mod tests {
             episode_coverage,
             presence_probed: true,
             retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
 
         let ranks = inventory.retention_ranks_at(
@@ -1593,6 +1643,7 @@ mod tests {
             episode_coverage: inventory.episode_coverage.clone(),
             presence_probed: false,
             retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
         assert!(unprobed.downloaded_episode_count(&versioned).1);
         let unprobed_ranks = unprobed.retention_ranks_at(
@@ -1662,6 +1713,7 @@ mod tests {
             ]),
             presence_probed: true,
             retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
         assert_eq!(
             before_other_candidate_finished
@@ -1696,6 +1748,7 @@ mod tests {
             ]),
             presence_probed: true,
             retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
         let live = inventory.retention_ranks_at(at);
         assert_eq!(live.episode_positions.get("live-newest"), Some(&1));
@@ -1857,6 +1910,7 @@ mod tests {
             episode_coverage: HashMap::new(),
             presence_probed: false,
             retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         });
 
         for kind in [Scope::Season, Scope::Episode] {

@@ -16,11 +16,11 @@ use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 use super::api::{TorboxApi, TorboxItemKind};
 use super::budget::{SystemTorboxClock, TorboxHourlyBudget};
 use super::client::{RuntimeParts, TorboxDownloadClient, TorboxRuntime, TorboxSettings};
-use super::fetch::{
-    job_folder_for, link_key, parse_link_key, plan_fetch, sanitize_component, unique_job_folder,
-};
+use super::fetch::{job_folder_for, link_key, parse_link_key, plan_fetch, sanitize_component};
 use super::records::{TorboxJobPhase, TorboxJobRecord, TorboxRecordStore};
-use crate::downloads::clients::http::owned::{Egress, HttpJob, HttpJobState, STATE_DIR_NAME};
+use crate::downloads::clients::http::owned::{
+    Egress, HttpJob, HttpJobState, STATE_DIR_NAME, unique_job_folder,
+};
 
 const TOKEN: &str = "tb-synthetic-token-0002";
 const SIGNATURE: &str = "synthetic-link-signature";
@@ -593,7 +593,9 @@ async fn nzb_with_password_is_fetched_end_to_end() {
     let fixture = Fixture::new().await;
     Mock::given(method("POST"))
         .and(path("/v1/api/usenet/createusenetdownload"))
-        .respond_with(fixture.create_answer(json!({ "usenetdownload_id": 202, "hash": "nzbhash" })))
+        .respond_with(fixture.create_answer(
+            json!({ "usenetdownload_id": 202, "hash": "c3bb4c26766240ea640e673f17d795e274b17edd" }),
+        ))
         .expect(1)
         .mount(&fixture.server)
         .await;
@@ -1487,7 +1489,8 @@ async fn a_torrent_the_account_already_holds_is_refused_and_left_alone() {
         .with_base_url(fixture.server.uri())
         .list(TorboxItemKind::Torrent, Default::default())
         .await
-        .unwrap();
+        .unwrap()
+        .items;
     assert_eq!(still_listed[0].id, 55);
 }
 
@@ -1854,6 +1857,24 @@ async fn records_written_without_privacy_still_load() {
 // ---------------------------------------------------------------------------
 // leaks
 
+/// Every file under `dir`, with its bytes, in path order.
+fn tree_of(dir: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in std::fs::read_dir(&next).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_dir() {
+                pending.push(entry.path());
+            } else {
+                files.push((entry.path(), std::fs::read(entry.path()).unwrap()));
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
 #[tokio::test]
 async fn a_moved_download_directory_takes_the_jobs_along() {
     let fixture = Fixture::new().await;
@@ -1861,15 +1882,17 @@ async fn a_moved_download_directory_takes_the_jobs_along() {
     let new_dir = fixture.dir.path().join("synthetic-new");
     std::fs::create_dir_all(&old_dir).unwrap();
     std::fs::create_dir_all(&new_dir).unwrap();
-    let fetching = held(
+    let finished_at = Utc::now() - chrono::Duration::minutes(30);
+    let mut fetching = held(
         TorboxItemKind::Torrent,
         "Synthetic.Show.S01.WEB",
         Some(HASH),
         101,
     );
-    let mut fetching = fetching;
     fetching.phase = TorboxJobPhase::Fetching;
     fetching.engine_job_id = Some("synthetic-engine-job".into());
+    fetching.job_folder = Some("Synthetic.Show.S01.WEB".into());
+    fetching.remote_finished_at = Some(finished_at);
     fetching.private = Some(false);
     let remote = held(TorboxItemKind::Usenet, "Synthetic.Movie.2001", None, 202);
     let old_store = TorboxRecordStore::for_client(&old_dir, &fixture.client_id);
@@ -1877,6 +1900,13 @@ async fn a_moved_download_directory_takes_the_jobs_along() {
         .save(&[fetching.clone(), remote.clone()])
         .await
         .unwrap();
+    // A file another program left in the old directory.
+    std::fs::create_dir_all(old_dir.join("Synthetic.Show.S01.WEB")).unwrap();
+    std::fs::write(
+        old_dir.join("Synthetic.Show.S01.WEB").join("partial.mkv"),
+        b"synthetic partial bytes",
+    )
+    .unwrap();
     let first = fixture.build_runtime_in(
         &old_dir,
         false,
@@ -1894,9 +1924,19 @@ async fn a_moved_download_directory_takes_the_jobs_along() {
         1,
         "the remote job; the fetch has no engine job here"
     );
-
     let predecessor = first.retire();
     drop(first);
+    // The old runtime has stopped writing before the old tree is read.
+    predecessor.wait().await;
+    let old_tree = tree_of(&old_dir);
+
+    fixture
+        .mount_list("torrents", vec![item(101, "seeding", true, season_files())])
+        .await;
+    fixture
+        .mount_list("usenet", vec![item(202, "downloading", false, vec![])])
+        .await;
+    fixture.mount_links("torrents").await;
     let second = fixture.build_runtime_in(
         &new_dir,
         false,
@@ -1906,36 +1946,84 @@ async fn a_moved_download_directory_takes_the_jobs_along() {
         Some(old_dir.clone()),
     );
     let client = TorboxDownloadClient::with_runtime(Arc::clone(&second));
-    let queue = client.list_queue().await.unwrap();
-    assert_eq!(queue.len(), 1);
-    assert_eq!(queue[0].id, remote.id);
+    client.list_queue().await.unwrap();
+
+    // The fetch's engine job stayed with the old directory, so the job goes
+    // back to TorBox's side, keeping when TorBox finished it.
+    let moved = record_of(&second, &fetching.id).await;
+    assert_eq!(moved.phase, TorboxJobPhase::Remote);
+    assert_eq!(moved.engine_job_id, None);
+    assert_eq!(moved.job_folder, None);
+    assert_eq!(moved.remote_finished_at, Some(finished_at));
+    assert_eq!(
+        record_of(&second, &remote.id).await.phase,
+        TorboxJobPhase::Remote
+    );
     let carried = TorboxRecordStore::for_client(&new_dir, &fixture.client_id)
         .load()
         .await
         .unwrap();
     assert_eq!(carried.len(), 2, "written at the new location");
-    assert_eq!(
-        old_store.load().await.unwrap().len(),
-        2,
-        "the old document is left in place"
+    assert!(
+        carried
+            .iter()
+            .any(|record| record.id == fetching.id && record.phase == TorboxJobPhase::Remote)
     );
 
-    // The fetch's engine job stayed behind, but removing the job still
-    // removes its TorBox item.
-    Mock::given(method("POST"))
-        .and(path("/v1/api/torrents/controltorrent"))
-        .and(body_json(
-            json!({ "torrent_id": 101, "operation": "delete" }),
-        ))
-        .respond_with(ok(Value::Null))
-        .expect(1)
-        .mount(&fixture.server)
-        .await;
-    client
-        .delete_queue_item(&fetching.id, true, false)
-        .await
-        .unwrap();
-    assert_eq!(second.records().await.len(), 1);
+    // The next poll fetches its files into the new directory.
+    second.poll_once().await.unwrap();
+    let job = wait_for_engine_job(&second, &fetching.id, |job| job.state.is_terminal()).await;
+    assert_eq!(job.state, HttpJobState::Completed, "{:?}", job.error);
+    assert_eq!(
+        std::fs::read(
+            new_dir
+                .join("Synthetic.Show.S01.WEB")
+                .join("Synthetic.Show.S01E01.mkv")
+        )
+        .unwrap(),
+        body(1)
+    );
+
+    // Nothing in the old directory changed: no file, not the old records,
+    // not the old engine's queue.
+    assert_eq!(tree_of(&old_dir), old_tree);
+}
+
+#[tokio::test]
+async fn a_restart_in_the_same_directory_never_resets_a_fetching_job() {
+    let fixture = Fixture::new().await;
+    let mut fetching = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    fetching.phase = TorboxJobPhase::Fetching;
+    fetching.engine_job_id = Some("synthetic-engine-job".into());
+    fetching.job_folder = Some("Synthetic.Show.S01.WEB".into());
+    save_records(&fixture, std::slice::from_ref(&fetching)).await;
+    let first = fixture.runtime();
+    first.poll_once().await.unwrap();
+    let second = fixture.build_runtime_in(
+        fixture.dir.path(),
+        false,
+        false,
+        TorboxHourlyBudget::default(),
+        Some(first.retire()),
+        Some(fixture.dir.path().to_path_buf()),
+    );
+    drop(first);
+    second.poll_once().await.unwrap();
+    let kept = record_of(&second, &fetching.id).await;
+    assert_eq!(kept.phase, TorboxJobPhase::Fetching);
+    assert_eq!(kept.engine_job_id.as_deref(), Some("synthetic-engine-job"));
+    assert_eq!(kept.job_folder.as_deref(), Some("Synthetic.Show.S01.WEB"));
+    assert!(
+        fixture
+            .requests_to("/v1/api/torrents/requestdl")
+            .await
+            .is_empty()
+    );
 }
 
 /// A create that answers only when the test lets it.
@@ -2038,6 +2126,14 @@ async fn a_failed_delete_after_a_removed_create_is_retried_by_the_poller() {
         .and(path("/v1/api/torrents/controltorrent"))
         .respond_with(refused(503, "DATABASE_ERROR"))
         .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&fixture.server)
+        .await;
+    // TorBox still holds the item after the failed delete.
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .and(query_param("id", "101"))
+        .respond_with(ok(item_with_hash(101, HASH, "downloading", false)))
         .with_priority(1)
         .mount(&fixture.server)
         .await;
@@ -2888,4 +2984,609 @@ async fn never_remove_without_a_goal_asks_torbox_to_seed_and_is_not_watched() {
         fixture.server.received_requests().await.unwrap().is_empty(),
         "nothing TorBox reports changes a never-remove torrent"
     );
+}
+
+// ---------------------------------------------------------------------------
+// accounts larger than one list page
+
+/// `len` items no job of this client knows, from id `first`.
+fn unrelated_items(first: i64, len: i64) -> Value {
+    Value::Array(
+        (first..first + len)
+            .map(|id| item_with_hash(id, &format!("{id:040x}"), "seeding", true))
+            .collect(),
+    )
+}
+
+async fn mount_torrent_page(fixture: &Fixture, offset: u32, page: ResponseTemplate) {
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .and(query_param("offset", offset.to_string()))
+        .respond_with(page)
+        .with_priority(1)
+        .mount(&fixture.server)
+        .await;
+}
+
+#[tokio::test]
+async fn a_create_checks_every_page_of_the_account_without_file_lists() {
+    let fixture = Fixture::new().await;
+    mount_torrent_page(&fixture, 0, ok(unrelated_items(10_000, 1000))).await;
+    mount_torrent_page(
+        &fixture,
+        1000,
+        ok(json!([item_with_hash(5001, HASH, "seeding", true)])),
+    )
+    .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/createtorrent"))
+        .respond_with(fixture.create_answer(json!({ "torrent_id": 5002 })))
+        .expect(0)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    let error = TorboxDownloadClient::with_runtime(Arc::clone(&runtime))
+        .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
+        .await
+        .expect_err("the torrent is on the second page");
+    assert_eq!(error.reason(), Some(torbox_refusal::DUPLICATE_ITEM));
+    let lists = fixture.requests_to("/v1/api/torrents/mylist").await;
+    assert_eq!(lists.len(), 2);
+    for list in &lists {
+        let query: Vec<(String, String)> = list.url.query_pairs().into_owned().collect();
+        assert!(
+            query.contains(&("files".into(), "false".into())),
+            "{query:?}"
+        );
+        assert!(
+            query.contains(&("limit".into(), "1000".into())),
+            "{query:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_account_past_the_list_cap_is_refused_and_keeps_its_slot() {
+    use super::api::MAX_LIST_PAGES;
+    let fixture = Fixture::new().await;
+    // Every page full, however far it is read.
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .respond_with(ok(unrelated_items(10_000, 1000)))
+        .with_priority(1)
+        .mount(&fixture.server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/createtorrent"))
+        .respond_with(fixture.create_answer(json!({ "torrent_id": 5002 })))
+        .expect(0)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime_with(false, false, budget_of_one());
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let error = client
+        .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
+        .await
+        .expect_err("too many items to check against");
+    assert_eq!(error.reason(), Some(torbox_refusal::ACCOUNT_TOO_LARGE));
+    assert_eq!(
+        fixture.requests_to("/v1/api/torrents/mylist").await.len(),
+        MAX_LIST_PAGES
+    );
+    assert!(runtime.records().await.is_empty(), "no job was recorded");
+    // The refused grab gave its slot back: the next one is not refused for
+    // the hourly limit.
+    let error = client
+        .submit_download(&magnet_request("Synthetic.Show.S02.WEB"))
+        .await
+        .expect_err("still too large");
+    assert_eq!(error.reason(), Some(torbox_refusal::ACCOUNT_TOO_LARGE));
+}
+
+#[tokio::test]
+async fn a_rate_limit_while_paging_refuses_and_keeps_the_slot() {
+    let fixture = Fixture::new().await;
+    mount_torrent_page(&fixture, 0, ok(unrelated_items(10_000, 1000))).await;
+    mount_torrent_page(
+        &fixture,
+        1000,
+        ResponseTemplate::new(429)
+            .insert_header("Retry-After", "120")
+            .set_body_json(json!({ "success": false, "error": null, "detail": "slow down" })),
+    )
+    .await;
+    let runtime = fixture.runtime_with(false, false, budget_of_one());
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let before = tokio::time::Instant::now();
+    let error = client
+        .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
+        .await
+        .expect_err("rate limited");
+    assert_eq!(error.reason(), Some(torbox_refusal::RATE_LIMITED));
+    assert!(
+        runtime
+            .poll_not_before()
+            .is_some_and(|at| at >= before + Duration::from_secs(120))
+    );
+    assert!(runtime.records().await.is_empty());
+    let error = client
+        .submit_download(&magnet_request("Synthetic.Show.S02.WEB"))
+        .await
+        .expect_err("still rate limited");
+    assert_eq!(
+        error.reason(),
+        Some(torbox_refusal::RATE_LIMITED),
+        "not the hourly limit: the slot was given back"
+    );
+}
+
+#[tokio::test]
+async fn a_lost_create_is_looked_for_on_every_page() {
+    let fixture = Fixture::new().await;
+    let lost = orphan(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+    );
+    save_records(&fixture, std::slice::from_ref(&lost)).await;
+    mount_torrent_page(&fixture, 0, ok(unrelated_items(10_000, 1000))).await;
+    mount_torrent_page(
+        &fixture,
+        1000,
+        ok(json!([item_with_hash(5001, HASH, "downloading", false)])),
+    )
+    .await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    let found = record_of(&runtime, &lost.id).await;
+    assert_eq!(found.torbox_id, Some(5001));
+    assert_eq!(found.phase, TorboxJobPhase::Remote);
+}
+
+#[tokio::test]
+async fn a_poll_with_no_lost_create_reads_one_page() {
+    let fixture = Fixture::new().await;
+    let waiting = waiting_remote("Synthetic.Movie.2001", 301);
+    save_records(&fixture, std::slice::from_ref(&waiting)).await;
+    fixture
+        .mount_list("usenet", vec![item(301, "downloading", false, vec![])])
+        .await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    let lists = fixture.requests_to("/v1/api/usenet/mylist").await;
+    assert_eq!(lists.len(), 1);
+    assert_eq!(lists[0].url.query(), Some("bypass_cache=true"));
+}
+
+// ---------------------------------------------------------------------------
+// fetch starts that keep failing
+
+#[test]
+fn only_reasonless_fetch_start_failures_are_counted() {
+    use super::client::fetch_start_failure_counts;
+    use scryer_application::AppError;
+    assert!(fetch_start_failure_counts(&AppError::Repository(
+        "the queue could not be written".into()
+    )));
+    for passing in [
+        AppError::download_submit_unavailable("the engine is full"),
+        AppError::download_submit_unavailable("the engine is shutting down"),
+        AppError::validation_refused(
+            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE,
+            "unreachable",
+        ),
+        AppError::validation_refused(
+            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY,
+            "not a directory",
+        ),
+    ] {
+        assert!(!fetch_start_failure_counts(&passing), "{passing:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_fetch_that_keeps_failing_without_a_reason_fails_the_job() {
+    use super::client::MAX_FETCH_START_ATTEMPTS;
+    use scryer_application::AppError;
+    let fixture = Fixture::new().await;
+    let waiting = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    save_records(&fixture, std::slice::from_ref(&waiting)).await;
+    let runtime = fixture.runtime();
+    TorboxDownloadClient::with_runtime(Arc::clone(&runtime))
+        .list_queue()
+        .await
+        .unwrap();
+    let failure = AppError::Repository("the queue could not be written".into());
+    for attempt in 1..MAX_FETCH_START_ATTEMPTS {
+        runtime
+            .note_fetch_start_failure(&waiting.id, &failure)
+            .await
+            .unwrap();
+        assert_eq!(runtime.fetch_start_failures(&waiting.id).await, attempt);
+        assert_eq!(
+            record_of(&runtime, &waiting.id).await.phase,
+            TorboxJobPhase::Remote
+        );
+    }
+    runtime
+        .note_fetch_start_failure(&waiting.id, &failure)
+        .await
+        .unwrap();
+    let failed = record_of(&runtime, &waiting.id).await;
+    assert_eq!(failed.phase, TorboxJobPhase::Failed);
+    assert_eq!(
+        failed.error_reason.as_deref(),
+        Some(crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE)
+    );
+    assert_eq!(runtime.fetch_start_failures(&waiting.id).await, 0);
+}
+
+#[tokio::test]
+async fn a_fetch_that_starts_clears_its_failure_count() {
+    use scryer_application::AppError;
+    let fixture = Fixture::new().await;
+    let mut waiting = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    waiting.private = Some(false);
+    save_records(&fixture, std::slice::from_ref(&waiting)).await;
+    fixture
+        .mount_list("torrents", vec![item(101, "seeding", true, season_files())])
+        .await;
+    fixture.mount_links("torrents").await;
+    let runtime = fixture.runtime();
+    TorboxDownloadClient::with_runtime(Arc::clone(&runtime))
+        .list_queue()
+        .await
+        .unwrap();
+    let failure = AppError::Repository("the queue could not be written".into());
+    for _ in 0..3 {
+        runtime
+            .note_fetch_start_failure(&waiting.id, &failure)
+            .await
+            .unwrap();
+    }
+    assert_eq!(runtime.fetch_start_failures(&waiting.id).await, 3);
+    runtime.poll_once().await.unwrap();
+    assert_eq!(
+        record_of(&runtime, &waiting.id).await.phase,
+        TorboxJobPhase::Fetching
+    );
+    assert_eq!(runtime.fetch_start_failures(&waiting.id).await, 0);
+}
+
+#[tokio::test]
+async fn a_job_that_leaves_torbox_side_drops_its_failure_count() {
+    use scryer_application::AppError;
+    let fixture = Fixture::new().await;
+    let waiting = waiting_remote("Synthetic.Movie.2001", 301);
+    save_records(&fixture, std::slice::from_ref(&waiting)).await;
+    // TorBox reports the download failed.
+    fixture
+        .mount_list("usenet", vec![item(301, "failed", false, vec![])])
+        .await;
+    let runtime = fixture.runtime();
+    TorboxDownloadClient::with_runtime(Arc::clone(&runtime))
+        .list_queue()
+        .await
+        .unwrap();
+    runtime
+        .note_fetch_start_failure(
+            &waiting.id,
+            &AppError::Repository("the queue could not be written".into()),
+        )
+        .await
+        .unwrap();
+    runtime.poll_once().await.unwrap();
+    assert_eq!(
+        record_of(&runtime, &waiting.id).await.phase,
+        TorboxJobPhase::Failed
+    );
+    assert_eq!(runtime.fetch_start_failures(&waiting.id).await, 0);
+}
+
+#[tokio::test]
+async fn an_unreachable_directory_is_never_counted_toward_failing_the_job() {
+    use super::client::MAX_FETCH_START_ATTEMPTS;
+    let fixture = Fixture::new().await;
+    let dir = fixture.dir.path().join("synthetic-library");
+    let away = fixture.dir.path().join("synthetic-library-away");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut record = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    record.job_folder = Some("Synthetic.Show.S01.WEB".into());
+    record.private = Some(false);
+    TorboxRecordStore::for_client(&dir, &fixture.client_id)
+        .save(std::slice::from_ref(&record))
+        .await
+        .unwrap();
+    fixture
+        .mount_list(
+            "torrents",
+            vec![item(101, "completed", true, season_files())],
+        )
+        .await;
+    let runtime = fixture.build_runtime_in(
+        &dir,
+        false,
+        false,
+        TorboxHourlyBudget::default(),
+        None,
+        None,
+    );
+    TorboxDownloadClient::with_runtime(Arc::clone(&runtime))
+        .list_queue()
+        .await
+        .unwrap();
+    std::fs::rename(&dir, &away).unwrap();
+    for _ in 0..MAX_FETCH_START_ATTEMPTS + 2 {
+        runtime.poll_once().await.unwrap();
+    }
+    let waiting = record_of(&runtime, &record.id).await;
+    assert_eq!(waiting.phase, TorboxJobPhase::Remote, "{:?}", waiting.error);
+    assert_eq!(runtime.fetch_start_failures(&record.id).await, 0);
+    std::fs::rename(&away, &dir).unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// connection tests
+
+/// The answers of an account whose plan lapsed.
+async fn mount_lapsed_account(fixture: &Fixture) {
+    Mock::given(method("GET"))
+        .and(path("/v1/api/user/me"))
+        .respond_with(ok(
+            json!({ "id": 1, "email": "synthetic@example.test", "plan": 0 }),
+        ))
+        .mount(&fixture.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .respond_with(refused(403, "PLAN_RESTRICTED_FEATURE"))
+        .with_priority(1)
+        .mount(&fixture.server)
+        .await;
+}
+
+#[tokio::test]
+async fn the_connection_test_refuses_an_account_that_cannot_list() {
+    let fixture = Fixture::new().await;
+    mount_lapsed_account(&fixture).await;
+    let client = TorboxDownloadClient::with_runtime(fixture.runtime());
+    let error = client.test_connection().await.expect_err("the plan lapsed");
+    assert_eq!(error.reason(), Some(torbox_refusal::PLAN_RESTRICTED));
+    let lists = fixture.requests_to("/v1/api/torrents/mylist").await;
+    assert_eq!(lists.len(), 1);
+    assert_eq!(lists[0].url.query(), Some("bypass_cache=false&limit=1"));
+}
+
+#[tokio::test]
+async fn the_unsaved_connection_test_refuses_an_account_that_cannot_list() {
+    use super::client::test_unsaved_config_with;
+    let fixture = Fixture::new().await;
+    mount_lapsed_account(&fixture).await;
+    let config = json!({ "api_key": TOKEN, "download_dir": fixture.dir.path().to_string_lossy() })
+        .to_string();
+    let api = TorboxApi::new(scryer_outbound_http::generic_reqwest_client(), TOKEN)
+        .with_base_url(fixture.server.uri());
+    let error = test_unsaved_config_with(&config, api)
+        .await
+        .expect_err("the plan lapsed");
+    assert_eq!(error.reason(), Some(torbox_refusal::PLAN_RESTRICTED));
+    let lists = fixture.requests_to("/v1/api/torrents/mylist").await;
+    assert_eq!(lists.len(), 1);
+    assert_eq!(lists[0].url.query(), Some("bypass_cache=false&limit=1"));
+}
+
+#[tokio::test]
+async fn the_connection_test_passes_for_an_account_that_lists() {
+    let fixture = Fixture::new().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/api/user/me"))
+        .respond_with(ok(
+            json!({ "id": 1, "email": "synthetic@example.test", "plan": 2 }),
+        ))
+        .mount(&fixture.server)
+        .await;
+    let client = TorboxDownloadClient::with_runtime(fixture.runtime());
+    client.test_connection().await.expect("the account lists");
+}
+
+// ---------------------------------------------------------------------------
+// deletes TorBox answers with a server fault
+
+/// TorBox's answer to a delete of an item it already deleted.
+fn second_delete() -> ResponseTemplate {
+    refused(500, "DATABASE_ERROR")
+}
+
+/// TorBox's answer to a read by id of an item it does not hold.
+fn gone_item() -> ResponseTemplate {
+    ResponseTemplate::new(404).set_body_json(json!({
+        "success": true, "error": "ITEM_NOT_FOUND", "detail": "synthetic", "data": {},
+    }))
+}
+
+#[tokio::test]
+async fn a_removal_answered_with_a_server_fault_succeeds_once_the_item_is_gone() {
+    let fixture = Fixture::new().await;
+    let record = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    save_records(&fixture, std::slice::from_ref(&record)).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/controltorrent"))
+        .respond_with(second_delete())
+        .expect(1)
+        .mount(&fixture.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .and(query_param("id", "101"))
+        .respond_with(gone_item())
+        .with_priority(1)
+        .expect(1)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    TorboxDownloadClient::with_runtime(Arc::clone(&runtime))
+        .delete_queue_item(&record.id, false, false)
+        .await
+        .expect("the item is gone");
+    assert!(runtime.records().await.is_empty());
+}
+
+#[tokio::test]
+async fn a_removal_answered_with_a_server_fault_fails_while_the_item_is_there() {
+    let fixture = Fixture::new().await;
+    let record = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    save_records(&fixture, std::slice::from_ref(&record)).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/controltorrent"))
+        .respond_with(second_delete())
+        .mount(&fixture.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .and(query_param("id", "101"))
+        .respond_with(ok(item(101, "seeding", true, vec![])))
+        .with_priority(1)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    let error = TorboxDownloadClient::with_runtime(Arc::clone(&runtime))
+        .delete_queue_item(&record.id, false, false)
+        .await
+        .expect_err("TorBox still holds it");
+    assert_eq!(error.reason(), Some(torbox_refusal::UNAVAILABLE));
+    assert_eq!(runtime.records().await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_removed_job_answered_with_a_server_fault_is_forgotten_once_the_item_is_gone() {
+    let fixture = Fixture::new().await;
+    let mut record = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    record.cancelled = true;
+    save_records(&fixture, std::slice::from_ref(&record)).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/controltorrent"))
+        .respond_with(second_delete())
+        .expect(1)
+        .mount(&fixture.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .and(query_param("id", "101"))
+        .respond_with(gone_item())
+        .with_priority(1)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    assert!(runtime.records().await.is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// deletes of removed jobs per poll
+
+fn cancelled_holding(torbox_id: i64) -> TorboxJobRecord {
+    let mut record = held(
+        TorboxItemKind::Usenet,
+        &format!("Synthetic.Movie.{torbox_id}"),
+        None,
+        torbox_id,
+    );
+    record.cancelled = true;
+    record
+}
+
+fn deleted_ids(requests: &[Request]) -> Vec<i64> {
+    requests
+        .iter()
+        .map(|request| {
+            serde_json::from_slice::<Value>(&request.body).unwrap()["usenet_id"]
+                .as_i64()
+                .unwrap()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn deletes_of_removed_jobs_are_bounded_per_poll_and_take_turns() {
+    use super::client::MAX_DELETES_PER_TICK;
+    let fixture = Fixture::new().await;
+    let records: Vec<TorboxJobRecord> = (0..6).map(|n| cancelled_holding(600 + n)).collect();
+    save_records(&fixture, &records).await;
+    // Every delete fails, so every job stays for the next poll.
+    Mock::given(method("POST"))
+        .and(path("/v1/api/usenet/controlusenetdownload"))
+        .respond_with(refused(400, "INVALID_OPTION"))
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    let first = deleted_ids(
+        &fixture
+            .requests_to("/v1/api/usenet/controlusenetdownload")
+            .await,
+    );
+    assert_eq!(first.len(), MAX_DELETES_PER_TICK);
+    runtime.poll_once().await.unwrap();
+    let both = deleted_ids(
+        &fixture
+            .requests_to("/v1/api/usenet/controlusenetdownload")
+            .await,
+    );
+    assert_eq!(both.len(), 2 * MAX_DELETES_PER_TICK);
+    let tried: HashSet<i64> = both.into_iter().collect();
+    assert_eq!(tried, (600..606).collect(), "every job is tried in turn");
+    assert_eq!(runtime.records().await.len(), 6);
+}
+
+#[tokio::test]
+async fn a_rate_limited_delete_ends_the_round() {
+    let fixture = Fixture::new().await;
+    let records: Vec<TorboxJobRecord> = (0..3).map(|n| cancelled_holding(700 + n)).collect();
+    save_records(&fixture, &records).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/usenet/controlusenetdownload"))
+        .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "60"))
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    assert_eq!(
+        fixture
+            .requests_to("/v1/api/usenet/controlusenetdownload")
+            .await
+            .len(),
+        1
+    );
+    assert!(runtime.poll_not_before().is_some());
+    assert_eq!(runtime.records().await.len(), 3);
 }

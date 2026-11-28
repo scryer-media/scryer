@@ -8,8 +8,9 @@ use crate::ports::MediaRequestResolution;
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType, LibraryPermission,
     LifecycleClaim, LifecycleClaimKind, LifecycleClaimProducer, LifecycleClaimState,
-    MONITOR_TYPE_ADVANCED, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
-    MediaRequestSubmittedEventData, MonitorSelection, RequestDecisionOutcome,
+    MONITOR_TYPE_ADVANCED, MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_PILOT, MediaRequestOrigin,
+    MediaRequestResolvedEventData, MediaRequestStatus, MediaRequestSubmittedEventData,
+    MonitorSelection, RequestDecisionOutcome,
 };
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
@@ -622,6 +623,7 @@ impl AppUseCase {
                     .requester_user_id
                     .map(|user_id| user_id.trim().to_string())
                     .filter(|user_id| !user_id.is_empty()),
+                created_title_id: None,
                 order: input.order,
                 limit: Some(media_request_page_limit(input.limit)),
                 offset: input.offset,
@@ -663,6 +665,7 @@ impl AppUseCase {
                 library_ids: Some(library_ids),
                 status: input.status,
                 requester_user_id: Some(actor.id.clone()),
+                created_title_id: None,
                 order: MediaRequestOrder::RecentlyUpdated,
                 limit: Some(media_request_page_limit(input.limit)),
                 offset: input.offset,
@@ -1266,20 +1269,34 @@ impl AppUseCase {
         // the same validators an approver's override goes through. Without one
         // the requester's own pick is what the approval grants.
         let shaping = &provenance.shaping;
+        // Seasons a rule picked are an `advanced` selection that replaces the
+        // requester's own monitoring pick. Arbitration never lets them stand
+        // beside a shaped monitor type.
+        let shaped_selection = shaping
+            .monitor_seasons
+            .clone()
+            .map(|seasons| MonitorSelection {
+                seasons,
+                series_movies: Vec::new(),
+            });
         let approved_monitor_type = self
             .approved_monitor_type_or_library_default(
                 &request,
-                shaping
-                    .monitor_type
-                    .clone()
-                    .or_else(|| request.requested_monitor_type.clone()),
+                if shaped_selection.is_some() {
+                    Some(MONITOR_TYPE_ADVANCED.to_string())
+                } else {
+                    shaping
+                        .monitor_type
+                        .clone()
+                        .or_else(|| request.requested_monitor_type.clone())
+                },
             )
             .await?;
         // A shaped monitor type is never `advanced`, so the requester's season
-        // or movie picks only survive when the rules left monitoring alone.
+        // or movie picks survive only when the rules left monitoring alone.
         let approved_monitor_selection = normalize_requested_monitor_selection(
             approved_monitor_type.as_deref(),
-            request.requested_monitor_selection.clone(),
+            shaped_selection.or_else(|| request.requested_monitor_selection.clone()),
         )?;
         let approved_lease_days = match shaping.lease_days {
             Some(days) => crate::request_rules::validate_lease_days(days)?,
@@ -3075,6 +3092,8 @@ pub(crate) fn normalize_requested_monitor_type(
         | "futureepisodes"
         | "missingandfutureepisodes"
         | "allepisodes"
+        | MONITOR_TYPE_PILOT
+        | MONITOR_TYPE_ALL_SEASON_PILOTS
         | "none"
         | MONITOR_TYPE_ADVANCED => Ok(Some(normalized)),
         _ => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(

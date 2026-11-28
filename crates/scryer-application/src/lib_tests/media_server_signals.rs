@@ -1042,6 +1042,54 @@ async fn a_sweep_stores_a_mapped_movie_signal() {
     assert_eq!(state.signal_count, 1);
 }
 
+/// A clean sweep of a connection drops what the playback watcher saw it
+/// playing before the sweep started, and only that connection's; a sweep
+/// that did not finish cleanly drops nothing.
+#[tokio::test]
+async fn a_clean_sweep_clears_its_connections_live_reach() {
+    use crate::lifecycle_rules::live_reach::LiveReachSighting;
+    let sighting = |connection: &str| LiveReachSighting {
+        connection_id: connection.to_string(),
+        title_id: "title-series".to_string(),
+        user_id: PARTICIPANT_SCRYER_ID.to_string(),
+        place: (1, 8),
+    };
+    let both =
+        std::collections::HashSet::from([CONNECTION_ID.to_string(), "conn-other".to_string()]);
+    for clean in [true, false] {
+        let mut item = played_movie("jf-movie-1", "603");
+        if !clean {
+            item.external_ids.clear();
+        }
+        let fixture = sync_app(
+            vec![jellyfin_connection(true)],
+            vec![verified_account()],
+            StubSignalSource {
+                items: HashMap::from([(PARTICIPANT_EXTERNAL_ID.to_string(), vec![item])]),
+                ..Default::default()
+            },
+        );
+        seed_movie_title(&fixture.app, "title-movie", "603").await;
+        let reach = &fixture.app.runtime.integrations.lifecycle_live_reach;
+        let seen = Utc::now() - chrono::Duration::minutes(1);
+        reach.record(&[sighting(CONNECTION_ID), sighting("conn-other")], seen);
+
+        let report = fixture
+            .app
+            .run_media_server_signal_sync_job()
+            .await
+            .expect("sweep");
+        assert_eq!(report.connections_synced, usize::from(clean), "{report:?}");
+
+        let kept = reach.snapshot(
+            &std::collections::HashSet::from([CONNECTION_ID.to_string()]),
+            Utc::now(),
+        );
+        assert_eq!(kept.is_empty(), clean, "clean sweep: {clean}");
+        let other = reach.snapshot(&both, Utc::now());
+        assert_eq!(other["title-series"][PARTICIPANT_SCRYER_ID].place, (1, 8));
+    }
+}
 #[tokio::test]
 async fn an_unmapped_observation_is_retained_with_no_subject() {
     // RFC identity-mapping rule 4: retained, never guessed onto a subject.

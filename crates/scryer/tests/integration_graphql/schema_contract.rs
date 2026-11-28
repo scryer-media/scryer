@@ -819,8 +819,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A film tracked both as a movie and as a series movie is looked up by
     // its TMDB id through `seriesMoviesTrackingFilm`: 205->206.
     assert!(query_field_names.contains(&"seriesMoviesTrackingFilm"));
+    // The add dialog asks which series movies of the same film it can share a
+    // file with through `filmLinkAddCandidates`, and bad-media review adds the
+    // report queue and the recycle preview of a report, and manual import
+    // asks whether each file is an upgrade through `manualImportVerdicts`:
+    // 206->210.
+    assert!(query_field_names.contains(&"filmLinkAddCandidates"));
+    assert!(query_field_names.contains(&"mediaIssueRecyclePreview"));
+    assert!(query_field_names.contains(&"mediaIssues"));
+    assert!(query_field_names.contains(&"manualImportVerdicts"));
+    // Switching a title's library numbering previews its moves through
+    // `libraryNumberingSwitchPreview`: 210->211.
+    assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
     assert_eq!(
-        query_field_count, 206,
+        query_field_count, 211,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -956,8 +968,35 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Changing monitoring for a selection of episodes adds
     // `setEpisodesMonitored`, one call instead of one per episode: 301->302.
     assert!(mutation_field_names.contains(&"setEpisodesMonitored"));
+    // Sharing one film file between a movie and a series movie adds
+    // `linkSameFilmFiles` and `unlinkSameFilmFiles`, and bad-media reports are
+    // submitted, approved, approved for recycle and rejected: 302->308.
+    for name in [
+        "linkSameFilmFiles",
+        "unlinkSameFilmFiles",
+        "submitMediaIssue",
+        "approveMediaIssue",
+        "approveMediaIssueRecycleSearch",
+        "rejectMediaIssue",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
+    // Library numbering adds two mutations: switchLibraryNumbering and the
+    // pending layout choice, choosePendingImportLibraryNumbering. 308->310.
+    for name in [
+        "switchLibraryNumbering",
+        "choosePendingImportLibraryNumbering",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 302,
+        mutation_field_count, 310,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1612,24 +1651,82 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode monitoring for a selection adds SetEpisodesMonitoredInput:
     // INPUT_OBJECT 253->254, public types 1067->1068.
     assert!(public_type_names.contains(&"SetEpisodesMonitoredInput"));
-    // Library numbering adds LibraryNumberingValue, read on TitlePayload and
-    // set through TitleOptionsInput: ENUM 221->222, public types 1068->1069.
-    assert!(public_type_names.contains(&"LibraryNumberingValue"));
+    // A shared film file adds six objects (the link, the add candidate, the
+    // delete preview's pair, other side and removal, and the other title of a
+    // multi-title delete), three inputs (link, unlink, and the other side a
+    // delete removes), and two enums (link state and delete choice): OBJECT
+    // 581->587, INPUT_OBJECT 254->257, ENUM 221->223, public types
+    // 1068->1079.
+    for name in [
+        "FilmFileLinkPayload",
+        "FilmLinkAddCandidatePayload",
+        "LinkedFilmPreviewPayload",
+        "LinkedFilmOtherPreviewPayload",
+        "LinkedFilmOtherTitlePreviewPayload",
+        "LinkedFilmRemovalPayload",
+        "LinkSameFilmFilesInput",
+        "UnlinkSameFilmFilesInput",
+        "LinkedFilmOtherInput",
+        "FilmFileLinkStateValue",
+        "LinkedFilmChoiceValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Rule-picked seasons add RequestShapedNumberList: OBJECT +1, public
+    // types 1092->1093.
+    assert!(public_type_names.contains(&"RequestShapedNumberList"));
+    // Library numbering adds LibraryNumberingValue, the switch and its
+    // preview (SwitchLibraryNumberingInput, LibraryNumberingSwitchPreviewInput,
+    // SwitchLibraryNumberingPayload) and the pending layout choice
+    // (ChoosePendingImportLibraryNumberingInput): public types 1093->1098.
+    for name in [
+        "LibraryNumberingValue",
+        "SwitchLibraryNumberingInput",
+        "LibraryNumberingSwitchPreviewInput",
+        "SwitchLibraryNumberingPayload",
+        "ChoosePendingImportLibraryNumberingInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1069,
+        1098,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 581);
+    // Bad-media reports add MediaIssuePayload and
+    // MediaIssueRecyclePreviewPayload: OBJECT 587->589. Manual-import
+    // verdicts add ManualImportVerdictPayload and
+    // ManualImportCurrentFilePayload (589->591), ManualImportVerdictRequestInput
+    // and ManualImportVerdictValue; request rule reports add
+    // RequestRuleReportSampleInput: public types 1088->1092.
+    for name in [
+        "ManualImportVerdictPayload",
+        "ManualImportCurrentFilePayload",
+        "ManualImportVerdictRequestInput",
+        "ManualImportVerdictValue",
+        "RequestRuleReportSampleInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
+    // The library numbering switch adds SwitchLibraryNumberingPayload:
+    // OBJECT 592->593.
+    assert_eq!(kind_count("OBJECT"), 593);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 254);
+    // Library numbering adds its switch, preview and pending-choice inputs:
+    // INPUT_OBJECT 260->263.
+    assert_eq!(kind_count("INPUT_OBJECT"), 263);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
-    assert_eq!(kind_count("ENUM"), 222);
+    // Bad-media reports add three report enums and the two report rule
+    // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
+    // ENUM 223->229.
+    // Library numbering adds LibraryNumberingValue: ENUM 229->230.
+    assert_eq!(kind_count("ENUM"), 230);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -4349,7 +4446,9 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "fileId",
             "deleteFromDisk",
             "previewFingerprint",
-            "typedConfirmation"
+            "typedConfirmation",
+            "linkedFilmChoice",
+            "linkedFilmOthers"
         ]
     );
 
@@ -4427,7 +4526,9 @@ async fn graphql_introspection_title_delete_uses_payload_result() {
             "titleId",
             "deleteFilesOnDisk",
             "previewFingerprint",
-            "typedConfirmation"
+            "typedConfirmation",
+            "linkedFilmChoice",
+            "linkedFilmOthers"
         ]
     );
 

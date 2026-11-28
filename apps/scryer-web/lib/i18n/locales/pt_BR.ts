@@ -169,6 +169,8 @@ const pt_BR: LocaleDictionary = {
     "Este cliente TorBox não tem esse download.",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "O cliente TorBox não tem token de API.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "A conta do TorBox tem mais itens do que o Scryer verifica para um novo download. Remova alguns itens no TorBox.",
   "settings.publicUrlTitle": "URL pública",
   "settings.publicUrlHelp":
     "O endereço que pessoas e serviços usam para acessar o Scryer, como https://scryer.example.com. A vinculação de contas e o OAuth aplicam uma alteração imediatamente; as passkeys, depois que o Scryer reinicia.",
@@ -754,6 +756,23 @@ const pt_BR: LocaleDictionary = {
   "deletePreview.folders": "Pastas",
   "deletePreview.samplePaths": "Exemplos de caminhos",
   "deletePreview.confirmPrompt": "Digite DELETE para confirmar esta exclusão.",
+  "deletePreview.linkedFilm.heading":
+    "Este arquivo de filme é compartilhado com {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "outro título",
+  "deletePreview.linkedFilm.thisNameOnly": "Remover só este nome",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} mantém o nome, e o arquivo permanece no disco.",
+  "deletePreview.linkedFilm.bothNames": "Remover os dois nomes",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Também exclui {{names}} com seus arquivos. O arquivo sai do disco.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Também exclui o arquivo de filme de {{names}}. Os dois títulos permanecem.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · arquivos: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Você não pode remover o nome do outro título, então só o nome deste título pode ser removido.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} títulos fora desta seleção",
   "settings.movieSettingsSaved": "Configurações de filmes salvas.",
   "settings.seriesSettingsSaved": "Configurações de séries salvas.",
   "settings.qualityProfileSection": "Perfil de qualidade",
@@ -901,6 +920,8 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientPriority": "Prioridade",
   "settings.downloadClientRemoveCompleted": "Remover concluídos",
   "settings.downloadClientRemoveFailed": "Remover com falha",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    '"Remover com falha" vale para downloads que falharam no cliente. Um torrent cuja importação o Scryer recusou é sempre tratado como um importado: ele semeia até a meta e depois o cliente o remove.',
   "settings.downloadClientUseSslInfo":
     "Usar SSL/TLS ao conectar a este cliente de download.",
   "settings.downloadClientEnabledInfo":
@@ -1571,6 +1592,20 @@ const pt_BR: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Atribuir vários episódios a este arquivo",
   "queue.manualImportApplySuggestions": "Aplicar sugestões a todos",
+  "queue.manualImportApplySuggestionsSelected": "Aplicar sugestões à seleção",
+  "queue.manualImportSelectAll": "Selecionar tudo",
+  "queue.manualImportSelectNone": "Selecionar nenhum",
+  "queue.manualImportSelectInvert": "Inverter seleção",
+  "queue.manualImportSelectMatching": "Selecionar correspondentes",
+  "queue.manualImportSelectMatchingLabel": "O nome do arquivo contém…",
+  "queue.manualImportSelectedCount": "{{count}} selecionados",
+  "queue.manualImportSkipSelected": "Ignorar selecionados",
+  "queue.manualImportAssignSelected": "Atribuir destino aos selecionados…",
+  "queue.manualImportVerdict.UPGRADE": "Melhoria",
+  "queue.manualImportVerdict.EQUAL": "Mesma qualidade",
+  "queue.manualImportVerdict.DOWNGRADE": "Piora",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "Arquivo novo",
+  "queue.manualImportVerdictEstimated": "estimado",
   "queue.removeFailed": "Falha ao remover",
   "queue.manualImportTooltip":
     "A importação manual está disponível para itens da fila que precisam de atenção.",
@@ -2346,7 +2381,7 @@ const pt_BR: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Nenhum plugin de notificação instalado. Instale um plugin de notificação na página de Plugins.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "Lançamento obtido",
   "settings.notificationEvent.download": "Falha no download",
   "settings.notificationEvent.upgrade": "Atualização importada",
@@ -4049,10 +4084,10 @@ const pt_BR: LocaleDictionary = {
     "As regras pontuam os lançamentos para que o Scryer prefira os que você quer e ignore os que não quer.",
   "tours.onboarding.mediaServers.title": "Servidores de mídia",
   "tours.onboarding.mediaServers.body":
-    "Conecte Jellyfin, Plex ou Emby para que o Scryer saiba o que você já assistiu. Para que o servidor atualize quando o Scryer importar algo, instale também o plugin desse servidor em Plugins.",
+    "Conecte Jellyfin / Silo, Plex ou Emby para que o Scryer saiba o que você já assistiu. Para que o servidor atualize quando o Scryer importar algo, instale também o plugin desse servidor em Plugins.",
   "tours.onboarding.notifications.title": "Notificações",
   "tours.onboarding.notifications.body":
-    "Saiba de capturas, importações e tudo que precisa de atenção, onde preferir. Adicione serviços por este painel de Plugins. Jellyfin, Plex e Emby também estão aqui: o servidor só atualiza depois de uma importação quando o plugin dele é instalado por este painel, mesmo que já esteja conectado em Servidores de mídia.",
+    "Saiba de capturas, importações e tudo que precisa de atenção, onde preferir. Adicione serviços por este painel de Plugins. Jellyfin / Silo, Plex e Emby também estão aqui: o servidor só atualiza depois de uma importação quando o plugin dele é instalado por este painel, mesmo que já esteja conectado em Servidores de mídia.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins adicionam indexadores, clientes de download e serviços de notificação. Instale e atualize-os aqui.",
@@ -4063,6 +4098,18 @@ const pt_BR: LocaleDictionary = {
   "tours.done": "Concluir",
   "tours.saveFailed":
     "Não foi possível salvar o progresso do tour, então ele pode aparecer novamente.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "O outro título está ocupado com outra alteração. Tente novamente quando ela terminar.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Não foi possível saber se os dois nomes são o mesmo arquivo, então nada foi alterado.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Você não tem permissão para alterar o outro título.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "O outro título ou seu arquivo não existe mais.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Não foi possível tratar o arquivo de filme compartilhado devido a um erro inesperado.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Isso substituiria um arquivo marcado como defeituoso para o título, por isso aguarda revisão.",
 };
 
 export default pt_BR;

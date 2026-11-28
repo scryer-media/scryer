@@ -17,6 +17,7 @@
 //! on disk and the next attempt writes a fresh `.part` name.
 
 mod engine;
+mod job_folder;
 mod linked;
 mod selection;
 mod state;
@@ -33,6 +34,9 @@ mod tests;
 /// [`completed_download_for`].
 pub(crate) mod owned {
     pub(crate) use super::engine::{HttpEngine, LiveSnapshot, MAX_RETAINED_FINISHED_JOBS};
+    #[cfg(test)]
+    pub(crate) use super::job_folder::unique_job_folder;
+    pub(crate) use super::job_folder::unused_job_folder;
     pub(crate) use super::linked::{
         CONNECTIONS_PER_LINK, LinkOutcome, LinkRequest, LinkSource, LinkedFile, LinkedJobRequest,
         ResolvedLink,
@@ -309,6 +313,41 @@ impl HttpDownloadClient {
     fn queue_item(&self, job: &HttpJob, live: Option<LiveSnapshot>) -> DownloadQueueItem {
         job_to_queue_item(job, live)
     }
+
+    /// The plan moved into a folder named after its own that no job of the
+    /// engine uses and that does not exist yet, so a job never writes into
+    /// a folder it did not make. Each file keeps its name.
+    async fn in_unused_folder(
+        &self,
+        plan: selection::PlannedDownload,
+    ) -> AppResult<selection::PlannedDownload> {
+        let download_dir = &self.engine.download_dir;
+        let Some(base) = plan
+            .output_dir
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+        else {
+            return Ok(plan);
+        };
+        let prefix = base.to_lowercase();
+        let folder_of = |job: &HttpJob| {
+            job.output_dir
+                .file_name()
+                .map(|name| name.to_string_lossy().to_lowercase())
+        };
+        let taken: std::collections::HashSet<String> = self
+            .engine
+            .jobs_where(|job| folder_of(job).is_some_and(|folder| folder.starts_with(&prefix)))
+            .await?
+            .iter()
+            .filter_map(|(job, _)| folder_of(job))
+            .collect();
+        let folder = job_folder::unused_job_folder(download_dir, &base, taken).await?;
+        if folder == base {
+            return Ok(plan);
+        }
+        Ok(plan.rebased(download_dir.join(folder)))
+    }
 }
 
 /// What an egress client is built from: nothing for the direct path, else
@@ -439,11 +478,13 @@ impl DownloadClient for HttpDownloadClient {
             )
         })?;
         check_download_dir(&self.engine.download_dir).await?;
+        let plan = selection::plan_download(source, &self.engine.download_dir)?;
+        let plan = self.in_unused_folder(plan).await?;
         let selection::PlannedDownload {
             output_dir,
             files: planned,
             mut media_fallbacks,
-        } = selection::plan_download(source, &self.engine.download_dir)?;
+        } = plan;
         if let Some(file) = planned.iter().find(|file| file.resource.auth_ref.is_some()) {
             return Err(AppError::validation_refused(
                 scryer_application::http_release_refusal::UNSUPPORTED_AUTH,
@@ -702,6 +743,7 @@ pub(crate) fn queue_item_for(
     };
     let failed = job.state == HttpJobState::Failed;
     DownloadQueueItem {
+        client_job_protocol: None,
         attention_reason_code: if failed {
             job.error_reason.clone()
         } else {
@@ -782,6 +824,7 @@ pub(crate) fn completed_download_for(
         .map(|file| file.total_bytes.unwrap_or(file.bytes_done))
         .sum::<u64>();
     Some(CompletedDownload {
+        client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: String::new(),
         download_client_item_id: job.id.clone(),

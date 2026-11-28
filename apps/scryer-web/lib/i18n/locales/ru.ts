@@ -64,6 +64,28 @@ const ru: LocaleDictionary = {
     "Структура медиафайла повреждена. Проверьте исходный файл перед импортом.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Медиафайл зашифрован, и его не удалось проверить.",
+  "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
+    "Этот файл помечен плохим для тайтла, поэтому он не импортирован.",
+  "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
+    "Не удалось проверить плохие файлы тайтла, поэтому импорт ждёт проверки.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Это заменило бы файл, помеченный плохим для тайтла, поэтому действие ждёт проверки.",
+  "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
+    "Этот отчёт не подходит для выбранного действия.",
+  "error.reason.MEDIA_RECYCLE_FAILED": "Не удалось переместить файл в корзину.",
+  "error.reason.MEDIA_DETAILS_TOO_LONG":
+    "Описание слишком длинное. Не более 4096 символов.",
+  "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
+    "Опишите проблему, если выбрана причина «Другое».",
+  "error.reason.MEDIA_REASON_UNKNOWN": "Эта причина отчёта не распознана.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
+    "У файла есть другие жёсткие ссылки, поэтому удаление его не освободит. Пометьте его плохим.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
+    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки. Переместите в корзину оба имени или отмените.",
+  "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
+    "Удаление файла по отчёту не поддерживается на этой платформе. Пометьте его плохим.",
+  "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
+    "Этот элемент — файл, помеченный плохим для своего тайтла. Подтвердите, чтобы восстановить его и снять пометку.",
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer не может подключиться к шлюзу метаданных, поскольку системные часы расходятся более чем на 5 минут. Синхронизируйте системные часы и перезапустите Scryer.",
@@ -174,6 +196,8 @@ const ru: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND":
     "У этого клиента TorBox нет такой загрузки.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "У клиента TorBox нет API-токена.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "В аккаунте TorBox больше элементов, чем Scryer проверяет для новой загрузки. Удалите часть элементов в TorBox.",
   "settings.publicUrlTitle": "Публичный URL",
   "settings.publicUrlHelp":
     "Адрес, по которому люди и сервисы обращаются к Scryer, например https://scryer.example.com. Привязка аккаунтов и OAuth применяют изменение сразу, а ключи доступа — после перезапуска Scryer.",
@@ -1183,6 +1207,12 @@ const ru: LocaleDictionary = {
   "settings.mediaServerAuthCapabilities": "Разрешения",
   "settings.mediaServerAutoAddEnabled":
     "Автоматически добавлять новых подтверждённых пользователей",
+  "settings.mediaServerRefreshOffer":
+    "Обновлять библиотеку этого сервера, когда Scryer импортирует, переименовывает, удаляет или перемещает медиа",
+  "settings.mediaServerRefreshOfferHelp":
+    "Подписывает это подключение в разделе «Уведомления» на: {{events}}. Изменить или удалить подписку можно там.",
+  "settings.mediaServerRefreshPluginMissing":
+    "Для обновления библиотеки после импорта нужен плагин уведомлений этого сервера, но он не установлен. Чтобы установить его, откройте",
   "settings.defaultAppPermissions": "Разрешения приложения по умолчанию",
   "settings.defaultLibraryPermissions": "Разрешения библиотеки по умолчанию",
   "settings.mediaServerPathMappings": "Сопоставление путей",
@@ -1235,6 +1265,8 @@ const ru: LocaleDictionary = {
   "settings.downloadClientPriority": "Приоритет",
   "settings.downloadClientRemoveCompleted": "Удалять завершённые",
   "settings.downloadClientRemoveFailed": "Удалять неудачные",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "«Удалять неудачные» относится к загрузкам, завершившимся ошибкой в клиенте. Торрент, импорт которого Scryer отклонил, всегда обрабатывается как импортированный: он раздаётся до цели, после чего клиент его удаляет.",
   "settings.downloadClientUseSslInfo":
     "Использовать SSL/TLS при подключении к этому клиенту загрузки.",
   "settings.downloadClientRemoveCompletedInfo":
@@ -1730,6 +1762,8 @@ const ru: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Отсутствующие и будущие эпизоды",
   "search.monitorType.allEpisodes": "Все эпизоды",
+  "search.monitorType.pilot": "Пилотный эпизод",
+  "search.monitorType.allSeasonPilots": "Первый эпизод каждого сезона",
   "search.monitorType.none": "Нет",
   "search.adding": "Добавление…",
   "search.request": "Запрос",
@@ -2308,8 +2342,7 @@ const ru: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Назначить этому файлу несколько эпизодов",
   "queue.manualImportApplySuggestions": "Применить предложения ко всем",
-  "queue.manualImportApplySuggestionsSelected":
-    "Применить предложения к выбранным",
+  "queue.manualImportApplySuggestionsSelected": "Применить предложения к выбранным",
   "queue.manualImportSelectAll": "Выбрать все",
   "queue.manualImportSelectNone": "Снять выбор",
   "queue.manualImportSelectInvert": "Инвертировать выбор",
@@ -2318,6 +2351,11 @@ const ru: LocaleDictionary = {
   "queue.manualImportSelectedCount": "Выбрано: {{count}}",
   "queue.manualImportSkipSelected": "Пропустить выбранные",
   "queue.manualImportAssignSelected": "Назначить цель выбранным…",
+  "queue.manualImportVerdict.UPGRADE": "Улучшение",
+  "queue.manualImportVerdict.EQUAL": "То же качество",
+  "queue.manualImportVerdict.DOWNGRADE": "Ухудшение",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "Новый файл",
+  "queue.manualImportVerdictEstimated": "оценка",
   "queue.removeFailed": "Удалить ошибочные",
   "queue.manualImportTooltip":
     "Ручной импорт доступен для элементов очереди, требующих внимания.",
@@ -3401,6 +3439,88 @@ const ru: LocaleDictionary = {
   "mediaFile.subtitles": "Субтитры",
   "mediaFile.subtitleCount": "{{count}} субтитров",
   "mediaFile.delete": "Удалить файл",
+  "mediaFile.markBad": "Пометить как плохое",
+  "mediaFile.markBadFile": "Пометить файл {{file}}",
+  "mediaFile.numberedVersion": "Версия {{number}}",
+  "mediaFile.markBadDescription":
+    "Сообщить, что {{file}} плохой. Дальше решают правила отчётов или оператор.",
+  "mediaFile.markBadOnly": "Только пометить",
+  "mediaFile.markBadOnlyHint":
+    "Оставить файл на диске и пометить его как плохой, чтобы тот же файл больше не импортировался для этого тайтла.",
+  "mediaFile.markBadRecycleSearch": "Пометить, переместить и искать замену",
+  "mediaFile.markBadRecycleSearchHint":
+    "Также попросить оператора переместить файл в корзину и найти замену. Правила могут пометить файл плохим, но никогда не удаляют его.",
+  "mediaFile.markBadReason": "Что не так с этим файлом?",
+  "mediaIssue.reasonLabel": "Причина",
+  "mediaIssue.reason.corrupted":
+    "Не воспроизводится или воспроизводится с повреждениями",
+  "mediaIssue.reason.wrongContent": "Не тот фильм или эпизод",
+  "mediaIssue.reason.wrongLanguage": "Не тот язык аудио",
+  "mediaIssue.reason.audioOutOfSync": "Звук не синхронизирован",
+  "mediaIssue.reason.poorQuality": "Намного хуже заявленного качества",
+  "mediaIssue.reason.other": "Другое",
+  "mediaFile.submitBadReport": "Отправить жалобу",
+  "mediaFile.markBadSubmitted": "Сообщение о плохом медиа отправлено",
+  "mediaFile.markBadSubmitFailed": "Не удалось отправить сообщение",
+  "mediaIssue.reviewTitle": "Проверка проблем с медиа",
+  "mediaIssue.reviewHint":
+    "Проверяйте отчёты о файлах в каждой библиотеке. Файл, помеченный плохим, появляется в заблокированных релизах тайтла; удаление записи там снимает пометку.",
+  "mediaIssue.unmarkHint":
+    "Одобрение помечает файл плохим в списке блокировки тайтла. Чтобы снять пометку, удалите запись из заблокированных релизов тайтла.",
+  "mediaIssue.library": "Библиотека",
+  "mediaIssue.reports": "Сообщения",
+  "mediaIssue.reviewStatus": "Состояние проверки",
+  "mediaIssue.pending": "Ожидает",
+  "mediaIssue.approved": "Одобрено",
+  "mediaIssue.rejected": "Отклонено",
+  "mediaIssue.canceled": "Отменено",
+  "mediaIssue.allReports": "Все сообщения",
+  "mediaIssue.noPending": "Нет ожидающих сообщений",
+  "mediaIssue.noReports": "Сообщения отсутствуют",
+  "mediaIssue.reportsFailed": "Не удалось загрузить сообщения",
+  "mediaIssue.previousPage": "Предыдущая",
+  "mediaIssue.nextPage": "Следующая",
+  "mediaIssue.viewReport": "Просмотреть сообщение",
+  "mediaIssue.hideReport": "Скрыть сообщение",
+  "mediaIssue.titleId": "Тайтл: {{id}}",
+  "mediaIssue.file": "Файл",
+  "mediaIssue.episodes": "Эпизоды",
+  "mediaIssue.noEpisodeAssociations": "Нет привязки к эпизодам",
+  "mediaIssue.requestedAction": "Запрошенное действие",
+  "mediaIssue.approvedAction": "Одобренное действие",
+  "mediaIssue.executionError": "Ошибка выполнения",
+  "mediaIssue.notStarted": "Не начато",
+  "mediaIssue.blocked": "Помечен плохим",
+  "mediaIssue.recycling": "Перемещение",
+  "mediaIssue.recycleFailed": "Перемещение не выполнено",
+  "mediaIssue.noEligibleRelease": "Нет подходящего релиза",
+  "mediaIssue.downloadQueued": "Загрузка поставлена в очередь",
+  "mediaIssue.replacementImported": "Замена импортирована",
+  "mediaIssue.searching": "Поиск замены",
+  "mediaIssue.approveMarkOnly": "Одобрить только пометку",
+  "mediaIssue.approveMarkOnlyHint":
+    "Пометить файл плохим в списке блокировки тайтла и оставить его на диске. Тот же файл больше не импортируется для этого тайтла.",
+  "mediaIssue.reviewRecycle": "Проверить перемещение и поиск",
+  "mediaIssue.approveRecycle": "Одобрить перемещение и поиск",
+  "mediaIssue.hardLinkedPair":
+    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки: оба имени указывают на одни и те же данные. Место освободится, только если оба имени попадут в корзину. Переместите в корзину оба имени или отмените.",
+  "mediaIssue.recycleBothNames": "Переместить оба имени в корзину",
+  "mediaIssue.approveRecycleHint":
+    "Проверьте файлы ниже. Одобрение помечает файл плохим, перемещает его в корзину вместе с копией, оставшейся в папке загрузки, и ищет замену.",
+  "mediaIssue.previewFingerprint": "Отпечаток проверенного файла",
+  "mediaIssue.typeConfirmation":
+    "Введите DELETE для подтверждения перемещения.",
+  "mediaIssue.unexpectedPreviewScope":
+    "Предварительный просмотр затрагивает неожидаемый набор файлов.",
+  "mediaIssue.reviewSaved": "Проверка сохранена",
+  "mediaIssue.recycleUnavailable": "Перемещение недоступно",
+  "mediaIssue.remediationUnavailable":
+    "Требуется отдельное разрешение для перемещения и поиска",
+  "mediaIssue.reportedFileChanged":
+    "Заявленный файл изменился; повторите проверку",
+  "mediaIssue.reject": "Отклонить",
+  "mediaIssue.rejectHint":
+    "Отклонить отчёт, не помечая файл и не изменяя файлы.",
   "mediaFile.pathNotRecorded": "Путь не сохранён",
   "subtitle.batchProgress":
     "Поиск субтитров: обработано {{completed}} из {{total}}.",
@@ -3703,6 +3823,8 @@ const ru: LocaleDictionary = {
   "status.editingRule": "Редактирование правила {{name}}",
   "status.deletingRule": "Удалить правило {{name}}?",
   "status.mediaServerCreated": "Подключение к медиасерверу сохранено.",
+  "status.mediaServerRefreshSubscriptionFailed":
+    "Подключение к медиасерверу сохранено, но эти подписки на обновление библиотеки не созданы: {{events}}. {{reason}}",
   "status.mediaServerUpdated": "Подключение к медиасерверу обновлено.",
   "status.mediaServerDeleted": "Медиасервер {{name}} удалён.",
   "status.plexServersDiscovered": "Серверы Plex загружены.",
@@ -3846,7 +3968,7 @@ const ru: LocaleDictionary = {
   "profile.linkedAccountConnection": "Подключение",
   "profile.linkedAccountUnknownConnection": "Неизвестное подключение",
   "profile.linkedAccountStatus": "Статус",
-  "profile.linkJellyfinAccount": "Подключить Jellyfin",
+  "profile.linkJellyfinAccount": "Подключить Jellyfin / Silo",
   "profile.linkPlexAccount": "Подключить Plex",
   "profile.linkAccountConnection": "Подключение",
   "profile.linkAccountUsername": "Имя пользователя",
@@ -3882,7 +4004,7 @@ const ru: LocaleDictionary = {
     "Слишком много попыток входа. Подождите немного и повторите попытку.",
   "auth.signInWithScryerPassword": "Войти с помощью пароля Scryer",
   "auth.signInWithPasskey": "Войти с помощью ключа доступа",
-  "auth.signInWithJellyfin": "Войти через Jellyfin",
+  "auth.signInWithJellyfin": "Войти через Jellyfin / Silo",
   "auth.jellyfinFailed": "Не удалось выполнить вход через Jellyfin.",
   "auth.signInWithPlex": "Войти через Plex",
   "auth.plexFailed": "Не удалось выполнить вход через Plex.",
@@ -4080,7 +4202,7 @@ const ru: LocaleDictionary = {
   "settings.notificationJellyfinChannelHint":
     "Сопоставления путей должны связывать папки Scryer с путями к папкам, доступным Jellyfin. Оставьте их пустыми, если оба сервиса используют одинаковые пути.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Завершение импорта — стандартный триггер для запуска сканирования Jellyfin после импорта. Здесь доступны только события Jellyfin, способные обновить библиотеку.",
+    "Завершение импорта — стандартный триггер для запуска сканирования Jellyfin / Silo после импорта. Здесь доступны только события Jellyfin / Silo, способные обновить библиотеку.",
   "settings.notificationEvent.grab": "Релиз получен",
   "settings.notificationEvent.download": "Ошибка загрузки",
   "settings.notificationEvent.upgrade": "Обновление импортировано",
@@ -4677,6 +4799,12 @@ const ru: LocaleDictionary = {
     "Восстановить {{count}} выбранный файл в исходное расположение.",
   "settings.recycleBinRestoreDescriptionOther":
     "Восстановить {{count}} выбранных файлов в исходные расположения.",
+  "settings.recycleBinRestoreBadFileOne":
+    "1 элемент — файл, помеченный плохим для своего тайтла.",
+  "settings.recycleBinRestoreBadFileOther":
+    "Элементов, помеченных плохими для своих тайтлов: {{count}}.",
+  "settings.recycleBinRestoreClearBadFiles":
+    "Всё равно восстановить и снять пометку. Нужно право управлять этими тайтлами.",
   "settings.recycleBinDeleteSelectedConfirmOne":
     "Безвозвратно удалить {{count}} выбранный файл из корзины? Это действие нельзя отменить.",
   "settings.recycleBinDeleteSelectedConfirmOther":
@@ -5068,10 +5196,60 @@ const ru: LocaleDictionary = {
     "Сколько из этих эпизодов имеют файл",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "Сколько из этих эпизодов отслеживается",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "Сколько из этих эпизодов не отслеживается, потому что их пропускает политика филлеров или рекапов",
   "settings.refLifecycleFactsActiveDownloads":
     "Есть ли у субъекта активная загрузка. Пока не собирается, поэтому всегда неизвестно.",
   "settings.refLifecycleFactsWatchedByUserIds":
     "Пользователи, которые смотрели субъект. Для сезона или всего сериала — только пользователи, посмотревшие каждую вышедшую в нём серию, включая серии с отсутствующими файлами. Будущие серии исключаются; неустановленные даты выхода или неполные сигналы дают unknown. Сезон или сериал без вышедших серий никогда не считается завершённым.",
+  "settings.refLifecycleFactsSeasonProgress":
+    "По одной записи на каждый сезон в области с тем, насколько далеко продвинулись зрители; спецвыпуски не учитываются",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumber":
+    "Сезон самой дальней серии, которую посмотрел или смотрит сейчас один из запросивших тайтл",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
+    "Номер самой дальней серии, которую посмотрел или смотрит сейчас один из запросивших тайтл, в пределах её сезона",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
+    "Доля вышедших серий этого самого дальнего сезона, которые посмотрел запросивший, от 0 до 100; неизвестна, если у сезона есть серия, выход которой нельзя установить",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
+    "Сезон серии, которую запросивший смотрел или смотрит последней",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
+    "Номер серии, которую запросивший смотрел или смотрит последней, в пределах её сезона",
+  "settings.refLifecycleFactsWatchProgressByUser":
+    "По одной записи на каждого привязанного пользователя, смотревшего серию в области, с тем, насколько далеко он продвинулся",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— По одной записи на сезон в input.facts.season_progress",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— По одной записи на сезон в input.observations.season_progress.value",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— По одной записи на зрителя в input.facts.watch_progress_by_user",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— По одной записи на зрителя в input.observations.watch_progress_by_user.value",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "Номер сезона",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "Вышедшие серии сезона; null, если у одной из его серий нельзя установить выход",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "Наибольшее число вышедших серий сезона, которые посмотрел один запросивший; null, если тайтл никто не запрашивал или число вышедших серий равно null",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "Самая дальняя серия сезона, которую посмотрел или смотрит сейчас один запросивший, независимо от даты выхода; null, если таких нет",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "Вышедшие серии сезона, которые посмотрел любой привязанный пользователь; null, если число вышедших серий равно null",
+  "settings.refLifecycleWatchProgressUserId":
+    "Идентификатор пользователя Scryer",
+  "settings.refLifecycleWatchProgressUsername": "Имя пользователя Scryer",
+  "settings.refLifecycleWatchProgressIsRequester":
+    "Запрашивал ли пользователь тайтл",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "Серии в области, которые посмотрел пользователь, вышедшие или нет",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "Сезон самой дальней серии, которую посмотрел или смотрит сейчас пользователь",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "Номер самой дальней серии, которую посмотрел или смотрит сейчас пользователь, в пределах её сезона",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "Сезон последнего просмотра пользователя, включая серию, которую он смотрит сейчас; null, если у одного из его просмотров нет времени",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "Номер серии последнего просмотра пользователя, включая серию, которую он смотрит сейчас; null, если у одного из его просмотров нет времени",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "Когда пользователь в последний раз смотрел серию в области или был замечен за её просмотром; null, если у одного из его просмотров нет времени",
   "settings.refLifecycleFactsLastWatchedAt":
     "Когда субъект в последний раз кто-либо смотрел",
   "settings.refLifecycleFactsWatchedByUsernames":
@@ -5135,10 +5313,26 @@ const ru: LocaleDictionary = {
     "Количество этих эпизодов, у которых есть файл",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Количество этих эпизодов, которые отслеживаются",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "Количество этих эпизодов, оставленных без отслеживания политикой филлеров или рекапов; для тайтла, который не является аниме, всегда 0",
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Всегда unknown с причиной not_yet_collected: состояние загрузок пока не считывается, поэтому правило, которое читает это значение, откладывается",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
     "Идентификаторы всех, кто смотрел субъект, отсортированные и без повторов; пустой список означает, что не смотрел никто. Для сезона или сериала человек учитывается только после просмотра каждой вышедшей в нём серии, включая отсутствующие файлы. Будущие серии исключаются; отсутствующая история серий или неустановленные даты выхода дают unknown. Факты о просмотрах неизвестны, когда не подключён ни один медиасервер (no_media_server_connection), когда подключение ни разу не синхронизировалось начисто (signal_sync_never_succeeded), когда последняя чистая синхронизация старше 48 часов (signals_stale), когда ни у кого нет подтверждённой привязанной учётной записи медиасервера (no_linked_participants), когда привязанные учётные записи есть, но ни одна синхронизация их ещё не прочитала (participants_not_yet_swept), и когда просмотр невозможно связать с пользователем Scryer (signal_identity_missing).",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "По одной записи на каждый сезон в области, по номеру сезона. Просмотренная серия учитывается в том, насколько далеко продвинулся зритель, независимо от даты выхода; у сезона с серией, выход которой нельзя установить, число вышедших и просмотренных серий равно null. Показатели запросивших берутся по лучшему отдельному запросившему и равны null, если тайтл никто не запрашивал. Unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "Самые дальние сезон и серия, которые посмотрел или смотрит сейчас любой запросивший; повторный просмотр более ранней серии никогда их не понижает. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "Номер самой дальней серии в сезоне requester_furthest_season_number, в пределах этого сезона. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "Вышедшие серии самого дальнего сезона, которые посмотрел дошедший до него запросивший, в процентах от вышедших серий сезона. Серия, которая идёт сейчас, сдвигает самый дальний сезон, но считается просмотренной, только когда синхронизация запишет просмотр. Unknown с причиной episode_air_date_unresolved, если у этого сезона есть серия, выход которой нельзя установить. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "Сезон последнего просмотра запросившего, включая серию, которая идёт сейчас. Unknown с причиной episode_play_time_missing, если у одного из его просмотров нет времени. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "Номер серии последнего просмотра запросившего, включая серию, которая идёт сейчас, в пределах её сезона. Unknown с причиной episode_play_time_missing, если у одного из его просмотров нет времени. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "По одной записи на каждого привязанного пользователя, смотревшего серию в области, по идентификатору пользователя. Unknown с причиной user_not_found, если кого-то из них больше нет. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Имена пользователей из watched_by_user_ids в том же порядке; unknown, когда неизвестны эти идентификаторы, и unknown с причиной user_not_found, если хотя бы одной из этих учётных записей больше нет",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -5590,6 +5784,19 @@ const ru: LocaleDictionary = {
     "Добавлено списком и ни разу не просмотрено",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "Добавляет тег needs-review к тайтлам, которые список добавил более 90 дней назад и которые никто не смотрел. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "Следующий сезон, когда запросивший досмотрел 80%",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "Включает мониторинг сезона, когда запросивший дошёл до 80% вышедших серий предыдущего сезона, например до 8-й серии из 10; это же запускает поиск. Это происходит примерно в течение 15 минут после того, как запросивший начал эту серию. Запросите только первый сезон, и каждый следующий добавится по мере просмотра. Сезон, который запросивший уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle": "Pulsarr: Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrPilotRollingDescription":
+    "Для сериалов, добавленных с типом мониторинга «Пилотный эпизод». Когда кто-либо из зрителей начинает пилот, включается мониторинг остальных серий 1-го сезона, а каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона. Мониторинг сезона также запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle": "Pulsarr: First Season Rolling",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
+    "Для сериалов, добавленных только с мониторингом 1-го сезона. Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle": "Pulsarr: All Season Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
+    "Для сериалов, добавленных с типом мониторинга «Первый эпизод каждого сезона». Когда кто-либо из зрителей начинает первую серию сезона, включается мониторинг остальных серий этого сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
   "settings.requestRules": "Правила запросов",
   "settings.noRequestRulesFound": "Правил запросов пока нет.",
   "settings.requestRuleLibraries": "Библиотеки",
@@ -5702,7 +5909,9 @@ const ru: LocaleDictionary = {
   "settings.refReqOutputSetLeaseDays":
     "set_lease_days := 30 — одобрить с этим сроком хранения. 0 — хранить вечно; иначе от 1 до 3650 дней.",
   "settings.refReqOutputSetMonitor":
-    'set_monitor := "FUTURE_EPISODES" — одобрить с этим отслеживанием: MONITORED или UNMONITORED для фильмов; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES или NONE для сериалов и аниме.',
+    'set_monitor := "FUTURE_EPISODES" — одобрить с этим отслеживанием: MONITORED или UNMONITORED для фильмов; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS или NONE для сериалов и аниме.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — одобрить с отслеживанием только этих сезонов, для сериалов и аниме. Заменяет запрошенное отслеживание и не сочетается с set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] и set_preferred_audio_languages := ["jpn", "eng"] — заменяют запрошенные списки языков аудио.',
   "settings.refReqOutputNotify": 'notify := "…" — отправить это уведомление.',
@@ -5732,10 +5941,40 @@ const ru: LocaleDictionary = {
     "{{head}}: правила задали разные значения, решает человек",
   "requests.shapingSuggested": "Предложено правилом {{rule}}",
   "requests.shapingLeaseDays": "Дней: {{count}}",
+  "requests.shapingSeasons": "Сезоны {{seasons}}",
   "requests.fallbackShapingConflict":
     "Правила задали разные значения одного и того же, поэтому решает человек.",
   "requests.fallbackShapingInvalid":
     "Правила одобрили бы запрос, но заданное ими значение к нему неприменимо, поэтому решает человек.",
+  "requests.fallbackReportConflict":
+    "Правила отчётов расходятся во мнении, поэтому решает человек.",
+  "settings.refReqSectionReport":
+    "— Отчёт о плохом файле, который решает правило отчётов; отсутствует для запроса медиа",
+  "settings.refReqReportReason":
+    "corrupted, wrong_content, wrong_language, audio_out_of_sync, poor_quality или other",
+  "settings.refReqReportRemediation":
+    "Что просил автор отчёта: mark_bad или recycle_and_search",
+  "settings.refReqReportProvenance":
+    "grabbed, если файл получен из известного захвата, иначе unknown",
+  "settings.refReqReportHasDetails": "Описал ли автор отчёта проблему",
+  "settings.refReqReportTitleId": "Тайтл файла из отчёта",
+  "settings.refReqReportMediaFileId": "Файл из отчёта; пути не раскрываются",
+  "settings.refReqReportAffectedEpisodeIds": "Эпизоды, которые содержит файл",
+  "settings.refReqReportAffectedSeriesMovieLinkIds":
+    "Связи сериала с фильмом, которые обслуживает файл",
+  "settings.refReqSectionReportFacts":
+    "— Что Scryer знает об авторе отчёта и медиа",
+  "settings.refReqSectionReportObservations":
+    "— Известен ли каждый факт отчёта",
+  "settings.refReqReportFactsReporterRequestedMedia":
+    "Истина, если одобренный запрос автора отчёта создал тайтл и охватил медиа из отчёта",
+  "settings.refReqReportFactsReporterRequestedMediaValue":
+    "Значение факта, когда оно известно",
+  "settings.requestPreviewReportReview":
+    "Этот пример отчёта ушёл бы на проверку.",
+  "settings.requestPreviewReportReject": "Этот пример отчёта был бы отклонён.",
+  "settings.requestPreviewReportMarkBad":
+    "Этот пример отчёта пометил бы файл плохим. Запрошенные удаление и поиск всё равно ждали бы оператора.",
   "requests.preflightReason": "Причина: {{reason}}.",
   "requests.preflightMetadataPartial":
     "Scryer не смог прочитать всё об этом тайтле, поэтому решение примет человек.",
@@ -7196,6 +7435,8 @@ const ru: LocaleDictionary = {
     "Определите хотя бы одно действие, например unmonitor, delete_files или add_tags, чтобы правило могло что-то делать.",
   "error.ruleActionHeadFunction":
     "Действие нельзя записать как функцию. Запишите его как правило.",
+  "error.ruleMixesReportAndRequestHeads":
+    "Правило решает либо запросы, либо отчёты о плохих файлах, но не то и другое. Перенесите заголовки отчётов (mark_bad, reject_report) в отдельное правило.",
   "error.ruleForeignDataReference":
     "Это правило читает data вне своего пакета. Используйте input.",
   "error.ruleWithTargetNotAllowed":
@@ -12192,6 +12433,11 @@ const ru: LocaleDictionary = {
   "title.clearBlockedRelease": "Убрать {{releaseName}} из списка блокировки",
   "title.clearBlockedReleaseHint":
     "Убрать этот релиз из списка блокировки, чтобы его снова можно было добавить в загрузку",
+  "title.markedBadFile": "Помечен плохим",
+  "title.badFileEntry": "Плохой файл ({{size}})",
+  "title.unmarkBadFile": "Снять пометку с плохого файла {{releaseName}}",
+  "title.unmarkBadFileHint":
+    "Снять пометку, чтобы тот же файл снова можно было импортировать. Отчёт остаётся одобренным.",
   "title.bulkRenameTitle": "Переименовать выбранные тайтлы",
   "title.bulkRenameDescription":
     "Просмотрите и примените переименования для выбранных тайтлов ({{count}}).",
@@ -14630,11 +14876,16 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.set_lease_days.placeholder":
     "Дни, или 0, чтобы хранить вечно",
   "ruleOutput.request.set_monitor": "Отслеживание",
+  "ruleOutput.request.set_monitor_seasons": "Отслеживаемые сезоны",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Номера сезонов через запятую",
   "ruleOutput.request.set_required_audio_languages": "Обязательные языки аудио",
   "ruleOutput.request.set_preferred_audio_languages":
     "Предпочитаемые языки аудио",
   "ruleOutput.request.add_tags": "Добавить теги",
   "ruleOutput.request.notify": "Уведомить",
+  "ruleOutput.request.mark_bad": "Пометить файл плохим",
+  "ruleOutput.request.reject_report": "Отклонить отчёт",
   "ruleOutput.request.notify.placeholder": "Текст уведомления",
   "ruleOutput.request.reasons": "Коды причин",
   "ruleOutput.request.reasons.placeholder": "По одному коду причины в строке",
@@ -14683,10 +14934,10 @@ const ru: LocaleDictionary = {
     "Правила оценивают релизы, чтобы Scryer выбирал нужные вам и пропускал ненужные.",
   "tours.onboarding.mediaServers.title": "Медиасерверы",
   "tours.onboarding.mediaServers.body":
-    "Подключите Jellyfin, Plex или Emby, чтобы Scryer знал, что вы уже посмотрели. Чтобы сервер обновлялся после импорта в Scryer, установите также плагин этого сервера в разделе «Плагины».",
+    "Подключите Jellyfin / Silo, Plex или Emby, чтобы Scryer знал, что вы уже посмотрели. Чтобы сервер обновлялся после импорта в Scryer, установите также плагин этого сервера в разделе «Плагины».",
   "tours.onboarding.notifications.title": "Уведомления",
   "tours.onboarding.notifications.body":
-    "Узнавайте о захватах, импорте и всём, что требует внимания, там, где вам удобно. Сервисы добавляются из этой панели «Плагины». Здесь же Jellyfin, Plex и Emby: сервер обновляется после импорта, только когда его плагин установлен из этой панели, даже если сервер уже подключён в разделе «Медиасерверы».",
+    "Узнавайте о захватах, импорте и всём, что требует внимания, там, где вам удобно. Сервисы добавляются из этой панели «Плагины». Здесь же Jellyfin / Silo, Plex и Emby: сервер обновляется после импорта, только когда его плагин установлен из этой панели, даже если сервер уже подключён в разделе «Медиасерверы».",
   "tours.onboarding.plugins.title": "Плагины",
   "tours.onboarding.plugins.body":
     "Плагины добавляют индексаторы, клиенты загрузки и службы уведомлений. Устанавливайте и обновляйте их здесь.",
@@ -14697,6 +14948,80 @@ const ru: LocaleDictionary = {
   "tours.done": "Готово",
   "tours.saveFailed":
     "Не удалось сохранить прогресс обзора, поэтому он может появиться снова.",
+  "deletePreview.linkedFilm.heading": "Этот файл фильма общий с {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "другим тайтлом",
+  "deletePreview.linkedFilm.thisNameOnly": "Удалить только это имя",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} сохранит своё имя, а файл останется на диске.",
+  "deletePreview.linkedFilm.bothNames": "Удалить оба имени",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Также удалит {{names}} вместе с файлами. Файл будет удалён с диска.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Также удалит файл фильма у {{names}}. Оба тайтла останутся.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · файлы: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Вы не можете удалить имя другого тайтла, поэтому можно удалить только имя этого тайтла.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "Тайтлы вне этого выбора: {{count}}",
+  "title.filmLink.linked": "Оба тайтла используют один файл на диске.",
+  "title.filmLink.broken": "У этих тайтлов больше нет общего файла на диске.",
+  "title.filmLink.none": "У каждого тайтла свой файл на диске.",
+  "title.filmLink.link": "Использовать один файл",
+  "title.filmLink.unlink": "Перестать делить файл",
+  "title.filmLink.linkedStatus": "Теперь у двух тайтлов один общий файл.",
+  "title.filmLink.unlinkedStatus":
+    "У двух тайтлов больше нет общего файла. Оба имени остаются.",
+  "title.filmLink.addRefused":
+    "Фильм добавлен, но его файл не стал общим: {{reason}}",
+  "title.filmLink.addHeading": "Использовать файл, который уже есть на диске",
+  "title.filmLink.addNone": "Не делить файл",
+  "title.filmLink.addShareWith":
+    "Использовать файл, который уже есть у {{name}}",
+  "title.filmLink.addShareHint": "Один файл на диске служит обоим тайтлам.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "Этот фильм не тот, который указан в фильме сериала.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "Один из этих тайтлов уже связан с другой записью этого фильма.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "У обоих тайтлов уже есть собственные файлы.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "У тайтла несколько файлов этого фильма, поэтому непонятно, какой сделать общим.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "Тайтлы находятся на разных томах, где общий файл невозможен.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "Диск с этими тайтлами не поддерживает один файл под двумя именами.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "Общий файл не удалось подтвердить, поэтому он снова удалён.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Имя, которое получил бы общий файл, уже занято другим файлом.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "Не удалось сделать файл общим.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "Файл стал общим на диске, но его запись не удалось сохранить. Новое имя осталось на месте.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "Профиль качества другого тайтла не принял этот файл, поэтому у него остался свой.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "Фасет другого тайтла отключён, поэтому его файл оставлен как есть.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "Один тайтл перемещён на другой том, поэтому у них больше нет общего файла.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "Два имени больше не указывают на один и тот же файл.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Выберите, удалить только это имя или оба имени.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Для удаления обоих имён нужно право управлять и другим тайтлом.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "Первое имя удалено, но файл другого тайтла сохранён.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "Другой тайтл сейчас занят другим изменением. Повторите попытку, когда оно завершится.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Не удалось определить, один ли это файл под двумя именами, поэтому ничего не изменено.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "У вас нет прав на изменение другого тайтла.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "Другой тайтл или его файл больше не существует.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Общий файл фильма не удалось обработать из-за непредвиденной ошибки.",
 };
 
 export default ru;

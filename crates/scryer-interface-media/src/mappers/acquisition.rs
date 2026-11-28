@@ -13,7 +13,60 @@ pub fn from_delete_preview(preview: DeletePreview) -> DeletePreviewPayload {
         typed_confirmation_prompt: preview.typed_confirmation_prompt,
         target_label: preview.target_label,
         sample_paths: preview.sample_paths,
+        linked_film: preview.linked_film.map(from_linked_film_preview),
     }
+}
+
+fn from_linked_film_removal(
+    removal: scryer_application::LinkedFilmRemoval,
+) -> LinkedFilmRemovalPayload {
+    LinkedFilmRemovalPayload {
+        title_ids: removal.title_ids.into_iter().map(Into::into).collect(),
+        paths: removal.paths,
+    }
+}
+
+fn from_linked_film_preview(
+    preview: scryer_application::LinkedFilmPreview,
+) -> LinkedFilmPreviewPayload {
+    LinkedFilmPreviewPayload {
+        others: preview
+            .others
+            .into_iter()
+            .map(|other| LinkedFilmOtherPreviewPayload {
+                title_id: other.title_id.map(Into::into),
+                title_name: other.title_name,
+                other_visible: other.visible,
+                file_id: other.file_id.map(Into::into),
+                bytes_shared: other.bytes_shared,
+                preview_fingerprint: other.preview_fingerprint,
+            })
+            .collect(),
+        this_name_only: from_linked_film_removal(preview.this_name_only),
+        both_names: from_linked_film_removal(preview.both_names),
+    }
+}
+
+/// The application's form of a delete's shared-film choice.
+pub fn to_linked_film_delete(
+    choice: Option<LinkedFilmChoiceValue>,
+    others: Option<Vec<LinkedFilmOtherInput>>,
+) -> Option<scryer_application::LinkedFilmDelete> {
+    let choice = match choice? {
+        LinkedFilmChoiceValue::ThisNameOnly => scryer_application::LinkedFilmChoice::ThisNameOnly,
+        LinkedFilmChoiceValue::BothNames => scryer_application::LinkedFilmChoice::BothNames,
+    };
+    Some(scryer_application::LinkedFilmDelete {
+        choice,
+        others: others
+            .unwrap_or_default()
+            .into_iter()
+            .map(|other| scryer_application::LinkedFilmOther {
+                id: other.id.to_string(),
+                preview_fingerprint: other.preview_fingerprint,
+            })
+            .collect(),
+    })
 }
 
 pub fn from_delete_titles_preview(
@@ -36,6 +89,24 @@ pub fn from_delete_titles_preview(
             })
             .collect(),
         failed_count,
+        linked_film_title_ids: preview
+            .linked_film_title_ids
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+        linked_film_others: preview
+            .linked_film_others
+            .into_iter()
+            .map(|other| LinkedFilmOtherTitlePreviewPayload {
+                title_id: other.title_id.map(Into::into),
+                title_name: other.title_name,
+                other_visible: other.visible,
+                file_count: other.file_count,
+                size_bytes: other.size_bytes,
+                preview_fingerprint: other.preview_fingerprint,
+            })
+            .collect(),
+        both_names_requires_typed_confirmation: preview.both_names_requires_typed_confirmation,
     }
 }
 
@@ -166,6 +237,10 @@ pub fn from_title_release_blocklist_entry(
             &entry.attempted_at,
             "title release blocklist attempted_at",
         ),
+        marked_bad_file: entry.marked_bad_file,
+        content_size_bytes: entry
+            .content_size_bytes
+            .map(|size| Long::from(i64::try_from(size).unwrap_or(i64::MAX))),
     }
 }
 

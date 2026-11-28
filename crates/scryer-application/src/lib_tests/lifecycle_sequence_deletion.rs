@@ -2589,9 +2589,14 @@ async fn an_outside_re_monitor_between_unmonitor_and_delete_is_not_hidden() {
             .await
             .expect("set title monitoring");
         for season_id in seasons {
-            app.set_collection_monitored(user, season_id, monitored)
-                .await
-                .expect("set season monitoring");
+            app.set_collection_monitored(
+                user,
+                season_id,
+                monitored,
+                scryer_domain::EpisodeSkipPolicy::NONE,
+            )
+            .await
+            .expect("set season monitoring");
         }
         for episode_id in episodes {
             app.set_episode_monitored(user, episode_id, monitored)

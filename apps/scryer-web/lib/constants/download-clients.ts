@@ -15,6 +15,11 @@ export const HOSTLESS_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
   "torbox",
 ]);
 
+/// Built-in clients still in beta; the type picker marks them.
+export const BETA_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
+  "torbox",
+]);
+
 export const DEFAULT_DOWNLOAD_CLIENT_TYPE = "weaver";
 
 export const BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<string, string> = {

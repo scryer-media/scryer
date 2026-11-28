@@ -1875,6 +1875,34 @@ impl CatalogQueries {
         Ok(title.map(|title| from_title(&app, title)))
     }
 
+    /// Series movies a movie about to be added under `rootPath` of
+    /// `libraryId` could share its film file with, and whether each sits on
+    /// that root's volume.
+    async fn film_link_add_candidates(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "TMDB movie id of the film.")] tmdb_id: String,
+        #[graphql(desc = "Movie library the title is added to.")] library_id: ID,
+        #[graphql(desc = "Root of that library the title is added under.")] root_path: String,
+    ) -> GqlResult<Vec<FilmLinkAddCandidatePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let candidates = app
+            .film_link_add_candidates(&actor, &tmdb_id, library_id.as_str(), &root_path)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(candidates
+            .into_iter()
+            .map(|candidate| FilmLinkAddCandidatePayload {
+                series_movie_link_id: candidate.series_movie_link_id.into(),
+                series_title_id: candidate.series_title_id.into(),
+                series_title_name: candidate.series_title_name,
+                series_facet: MediaFacetValue::from_domain(candidate.series_facet),
+                shares_volume: candidate.shares_volume,
+            })
+            .collect())
+    }
+
     /// Series movies of visible shows that already track the film with this
     /// TMDB movie id, for a movie that is about to be added.
     async fn series_movies_tracking_film(
@@ -1888,7 +1916,9 @@ impl CatalogQueries {
             .series_movies_tracking_tmdb_movie(&actor, &tmdb_id)
             .await
             .map_err(to_gql_error)?;
-        scryer_interface_media::same_film_pairing_payloads(&app, &actor, pairings).await
+        let with_file_links = ctx.look_ahead().field("fileLink").exists();
+        scryer_interface_media::same_film_pairing_payloads(&app, &actor, pairings, with_file_links)
+            .await
     }
 
     /// Fetch locally cached movie metadata through a visible title relationship.
@@ -2399,10 +2429,19 @@ impl CatalogQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let title_id = String::from(title_id);
-        let preview = app
-            .preview_delete_title_files(&actor, &title_id)
+        let linked_film = ctx.look_ahead().field("linkedFilm");
+        let preview = if linked_film.exists() {
+            app.preview_delete_title_files_with(
+                &actor,
+                &title_id,
+                linked_film_other_previews_selected(&linked_film),
+            )
             .await
-            .map_err(to_gql_error)?;
+        } else {
+            app.preview_delete_title_files_unpaired(&actor, &title_id)
+                .await
+        }
+        .map_err(to_gql_error)?;
         Ok(from_delete_preview(preview))
     }
 
@@ -2422,8 +2461,13 @@ impl CatalogQueries {
             .into_iter()
             .map(String::from)
             .collect::<Vec<_>>();
+        let look_ahead = ctx.look_ahead();
+        let linked_film_others = look_ahead.field("linkedFilmOthers").exists()
+            || look_ahead
+                .field("bothNamesRequiresTypedConfirmation")
+                .exists();
         let preview = app
-            .preview_delete_titles_files(&actor, &title_ids)
+            .preview_delete_titles_files_with(&actor, &title_ids, linked_film_others)
             .await
             .map_err(to_gql_error)?;
         Ok(from_delete_titles_preview(preview))
@@ -2462,11 +2506,43 @@ impl CatalogQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let file_id = String::from(file_id);
+        let linked_film = ctx.look_ahead().field("linkedFilm");
+        let preview = if linked_film.exists() {
+            app.preview_delete_media_file_with(
+                &actor,
+                &file_id,
+                linked_film_other_previews_selected(&linked_film),
+            )
+            .await
+        } else {
+            app.preview_delete_media_file_unpaired(&actor, &file_id)
+                .await
+        }
+        .map_err(to_gql_error)?;
+        Ok(from_delete_preview(preview))
+    }
+
+    /// Preview what approving a bad-file report's recycle-and-search would
+    /// move into the recycle bin: the reported file, and a copy of the same
+    /// content still in the download folder it was imported from. A copy that
+    /// is the reported file's other hard-linked name is reported with
+    /// `hardLinkReason`. Changes nothing; approval must send this preview's
+    /// fingerprint.
+    async fn media_issue_recycle_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Bad-file report whose recycle would be previewed.")] issue_id: ID,
+    ) -> GqlResult<MediaIssueRecyclePreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
         let preview = app
-            .preview_delete_media_file(&actor, &file_id)
+            .preview_media_issue_recycle(&actor, issue_id.as_str())
             .await
             .map_err(to_gql_error)?;
-        Ok(from_delete_preview(preview))
+        Ok(MediaIssueRecyclePreviewPayload {
+            preview: from_delete_preview(preview.preview),
+            hard_link_reason: preview.hard_link_reason.map(str::to_string),
+        })
     }
 
     /// Preview deleting one external subtitle file without changing files.
@@ -2730,6 +2806,52 @@ impl CatalogQueries {
             .into_iter()
             .map(from_title_release_blocklist_entry)
             .collect())
+    }
+
+    /// List bounded bad-media reports for a library.
+    async fn media_issues(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library identity whose bad-media reports are returned.")] library_id: ID,
+        #[graphql(desc = "Optional review status filter.")] status: Option<
+            scryer_interface_media::types::MediaIssueStatusValue,
+        >,
+        #[graphql(
+            desc = "Maximum entries to return; defaults to 100 and is clamped to 1 through 1000."
+        )]
+        limit: Option<i32>,
+        #[graphql(desc = "Rows to skip in newest-first report order.")] offset: Option<i32>,
+    ) -> GqlResult<Vec<scryer_interface_media::types::MediaIssuePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let status = status.map(|value| match value {
+            scryer_interface_media::types::MediaIssueStatusValue::Pending => {
+                scryer_domain::MediaIssueStatus::Pending
+            }
+            scryer_interface_media::types::MediaIssueStatusValue::Approved => {
+                scryer_domain::MediaIssueStatus::Approved
+            }
+            scryer_interface_media::types::MediaIssueStatusValue::Rejected => {
+                scryer_domain::MediaIssueStatus::Rejected
+            }
+            scryer_interface_media::types::MediaIssueStatusValue::Canceled => {
+                scryer_domain::MediaIssueStatus::Canceled
+            }
+        });
+        let issues = app
+            .list_media_issues(
+                &actor,
+                library_id.as_ref(),
+                status,
+                limit.unwrap_or(100).clamp(1, 1_000) as usize,
+                offset.unwrap_or(0).max(0) as usize,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        issues
+            .into_iter()
+            .map(scryer_interface_media::types::MediaIssuePayload::from_domain)
+            .collect::<GqlResult<Vec<_>>>()
     }
 }
 
@@ -3382,6 +3504,61 @@ impl JobAndDownloadQueries {
         Ok(graph.map(from_library_graph))
     }
 
+    /// Estimate whether each manual-import candidate would upgrade the episodes it is mapped to; requires the selection's owner with import resolution on its library. Read-only: nothing is queued or imported.
+    async fn manual_import_verdicts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Selection ID from beginManualImportSelection.")] selection_id: ID,
+        #[graphql(
+            desc = "Candidates and the episodes each is mapped to; at most 2000 candidates and 500 episodes per candidate."
+        )]
+        files: Vec<ManualImportVerdictRequestInput>,
+    ) -> GqlResult<Vec<ManualImportVerdictPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let rows = scryer_application::manual_import_verdicts(
+            &app,
+            &actor,
+            selection_id.as_str(),
+            files
+                .into_iter()
+                .map(|file| scryer_application::ManualImportVerdictRequest {
+                    candidate_id: file.candidate_id.to_string(),
+                    episode_ids: file.episode_ids.into_iter().map(String::from).collect(),
+                })
+                .collect(),
+        )
+        .await
+        .map_err(to_gql_error)?;
+        Ok(rows
+            .into_iter()
+            .map(|row| ManualImportVerdictPayload {
+                candidate_id: row.candidate_id.into(),
+                episode_ids: row.episode_ids.into_iter().map(Into::into).collect(),
+                verdict: row.verdict.map(|verdict| match verdict {
+                    scryer_application::ManualImportVerdict::Upgrade => {
+                        ManualImportVerdictValue::Upgrade
+                    }
+                    scryer_application::ManualImportVerdict::Equal => {
+                        ManualImportVerdictValue::Equal
+                    }
+                    scryer_application::ManualImportVerdict::Downgrade => {
+                        ManualImportVerdictValue::Downgrade
+                    }
+                    scryer_application::ManualImportVerdict::NoCurrentFile => {
+                        ManualImportVerdictValue::NoCurrentFile
+                    }
+                }),
+                estimated_score: row.estimated_score,
+                current_file: row.current_file.map(|file| ManualImportCurrentFilePayload {
+                    quality: file.quality,
+                    release_group: file.release_group,
+                    score: file.score,
+                }),
+            })
+            .collect())
+    }
+
     /// Return a bounded download queue page with readiness, revision, staleness, filters, and stable sorting metadata.
     async fn download_queue_page(
         &self,
@@ -3783,7 +3960,18 @@ impl SystemQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let features = app.instance_features(&actor).await.map_err(to_gql_error)?;
+        let viewable_facets = if ctx.look_ahead().field("viewableFacets").exists() {
+            app.viewable_facets(&actor)
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .map(MediaFacetValue::from_domain)
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(InstanceFeaturesPayload {
+            viewable_facets,
             api_explorer_enabled: features.api_explorer_enabled,
             experimental_features_enabled: features.experimental_features_enabled,
             personalized_discovery_enabled: features.personalized_discovery_enabled,
@@ -3972,6 +4160,7 @@ impl SystemQueries {
                     original_path: item.original_path,
                     destination_path: item.destination_path,
                     destination_occupied: item.destination_occupied,
+                    bad_file_entry_id: item.bad_file_entry_id.map(ID::from),
                 })
                 .collect(),
         })
@@ -5423,4 +5612,14 @@ fn scope_rename_plan_items(plan: &mut RenamePlan, renamable_only: bool, budget: 
         plan.items.truncate((*remaining).max(0) as usize);
         *remaining = remaining.saturating_sub(i32::try_from(plan.items.len()).unwrap_or(i32::MAX));
     }
+}
+
+/// Whether a delete preview's `linkedFilm` selection needs the other side's
+/// own delete preview: its fingerprint, or what the both-names choice removes.
+fn linked_film_other_previews_selected(linked_film: &async_graphql::Lookahead<'_>) -> bool {
+    linked_film
+        .field("others")
+        .field("previewFingerprint")
+        .exists()
+        || linked_film.field("bothNames").exists()
 }

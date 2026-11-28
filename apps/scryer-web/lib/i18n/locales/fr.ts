@@ -221,6 +221,8 @@ const fr: LocaleDictionary = {
     "Ce client TorBox n'a pas ce téléchargement.",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "Le client TorBox n'a pas de jeton d'API.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "Le compte TorBox contient plus d’éléments que Scryer n’en vérifie pour un nouveau téléchargement. Supprimez des éléments dans TorBox.",
   "settings.publicUrlTitle": "URL publique",
   "settings.publicUrlHelp":
     "L’adresse que les personnes et les services utilisent pour joindre Scryer, par exemple https://scryer.example.com. La liaison de comptes et OAuth appliquent un changement immédiatement ; les passkeys, après le redémarrage de Scryer.",
@@ -808,6 +810,23 @@ const fr: LocaleDictionary = {
   "deletePreview.samplePaths": "Exemples de chemins",
   "deletePreview.confirmPrompt":
     "Tapez DELETE pour confirmer cette suppression.",
+  "deletePreview.linkedFilm.heading":
+    "Ce fichier de film est partagé avec {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "un autre titre",
+  "deletePreview.linkedFilm.thisNameOnly": "Retirer uniquement ce nom",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} garde son nom, et le fichier reste sur le disque.",
+  "deletePreview.linkedFilm.bothNames": "Retirer les deux noms",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Supprime aussi {{names}} avec ses fichiers. Le fichier quitte le disque.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Supprime aussi le fichier de film de {{names}}. Les deux titres restent.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · fichiers: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Vous ne pouvez pas retirer le nom de l'autre titre, seul le nom de ce titre peut donc être retiré.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} titres hors de cette sélection",
   "settings.movieSettingsSaved": "Paramètres des films enregistrés.",
   "settings.seriesSettingsSaved": "Paramètres des séries enregistrés.",
   "settings.qualityProfileSection": "Profil de qualité",
@@ -957,6 +976,8 @@ const fr: LocaleDictionary = {
   "settings.downloadClientPriority": "Priorité",
   "settings.downloadClientRemoveCompleted": "Supprimer les terminés",
   "settings.downloadClientRemoveFailed": "Supprimer les échoués",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "« Supprimer les échoués » s'applique aux téléchargements qui ont échoué dans le client. Un torrent dont Scryer a refusé l'import est toujours nettoyé comme un torrent importé : il partage jusqu'à son objectif, puis le client le supprime.",
   "settings.downloadClientUseSslInfo":
     "Utiliser SSL/TLS lors de la connexion à ce client de téléchargement.",
   "settings.downloadClientEnabledInfo":
@@ -1642,6 +1663,20 @@ const fr: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Attribuer plusieurs épisodes à ce fichier",
   "queue.manualImportApplySuggestions": "Appliquer les suggestions à tous",
+  "queue.manualImportApplySuggestionsSelected": "Appliquer les suggestions à la sélection",
+  "queue.manualImportSelectAll": "Tout sélectionner",
+  "queue.manualImportSelectNone": "Ne rien sélectionner",
+  "queue.manualImportSelectInvert": "Inverser la sélection",
+  "queue.manualImportSelectMatching": "Sélectionner les correspondances",
+  "queue.manualImportSelectMatchingLabel": "Le nom du fichier contient…",
+  "queue.manualImportSelectedCount": "{{count}} sélectionné(s)",
+  "queue.manualImportSkipSelected": "Ignorer la sélection",
+  "queue.manualImportAssignSelected": "Attribuer une cible à la sélection…",
+  "queue.manualImportVerdict.UPGRADE": "Amélioration",
+  "queue.manualImportVerdict.EQUAL": "Même qualité",
+  "queue.manualImportVerdict.DOWNGRADE": "Dégradation",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "Nouveau fichier",
+  "queue.manualImportVerdictEstimated": "estimé",
   "queue.removeFailed": "Échec de la suppression",
   "queue.manualImportTooltip":
     "L'importation manuelle est disponible pour les éléments de file d'attente nécessitant une attention.",
@@ -2435,7 +2470,7 @@ const fr: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Aucun plugin de notification installé. Installez d'abord un plugin de notification depuis la page Plugins.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "Version récupérée",
   "settings.notificationEvent.download": "Échec du téléchargement",
   "settings.notificationEvent.upgrade": "Mise à niveau importée",
@@ -4148,10 +4183,10 @@ const fr: LocaleDictionary = {
     "Les règles notent les releases, pour que Scryer privilégie celles que vous voulez et écarte les autres.",
   "tours.onboarding.mediaServers.title": "Serveurs multimédias",
   "tours.onboarding.mediaServers.body":
-    "Connectez Jellyfin, Plex ou Emby pour que Scryer sache ce que vous avez regardé. Pour que votre serveur s'actualise quand Scryer importe quelque chose, installez aussi le plugin de ce serveur dans Plugins.",
+    "Connectez Jellyfin / Silo, Plex ou Emby pour que Scryer sache ce que vous avez regardé. Pour que votre serveur s'actualise quand Scryer importe quelque chose, installez aussi le plugin de ce serveur dans Plugins.",
   "tours.onboarding.notifications.title": "Notifications",
   "tours.onboarding.notifications.body":
-    "Soyez prévenu des captures, des importations et de tout ce qui demande votre attention, là où vous le souhaitez. Ajoutez des services depuis ce panneau Plugins. Jellyfin, Plex et Emby s'y trouvent aussi : votre serveur ne s'actualise après une importation qu'une fois son plugin installé depuis ce panneau, même s'il est déjà connecté dans Serveurs multimédias.",
+    "Soyez prévenu des captures, des importations et de tout ce qui demande votre attention, là où vous le souhaitez. Ajoutez des services depuis ce panneau Plugins. Jellyfin / Silo, Plex et Emby s'y trouvent aussi : votre serveur ne s'actualise après une importation qu'une fois son plugin installé depuis ce panneau, même s'il est déjà connecté dans Serveurs multimédias.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Les plugins ajoutent des indexeurs, des clients de téléchargement et des services de notification. Installez-les et mettez-les à jour ici.",
@@ -4162,6 +4197,18 @@ const fr: LocaleDictionary = {
   "tours.done": "Terminé",
   "tours.saveFailed":
     "La progression de la visite n’a pas pu être enregistrée ; elle pourrait réapparaître.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "L'autre titre fait l'objet d'une autre modification. Réessayez quand elle sera terminée.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Impossible de savoir si les deux noms désignent un même fichier, rien n'a donc été modifié.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Vous n'avez pas l'autorisation de modifier l'autre titre.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "L'autre titre ou son fichier n'existe plus.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Le fichier de film partagé n'a pas pu être traité en raison d'une erreur inattendue.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Cela remplacerait un fichier marqué comme défectueux pour le titre, l'opération attend donc une vérification.",
 };
 
 export default fr;

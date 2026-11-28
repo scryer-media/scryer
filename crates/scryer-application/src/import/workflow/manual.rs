@@ -546,7 +546,13 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
             }
         }
     }
-    let job_protocol = crate::seeding_gate::job_protocol_for_client_item(app, None, &locator).await;
+    let job_protocol = crate::seeding_gate::job_protocol_for_client_item(
+        app,
+        None,
+        &locator,
+        completed.client_job_protocol,
+    )
+    .await;
     let _ = reconcile_terminal_download_cleanup(
         app,
         None,
@@ -2365,6 +2371,7 @@ pub async fn begin_manual_import_selection(
         candidates.push(crate::ManualImportSelectionCandidate {
             id: candidate_id.clone(),
             canonical_path: canonical_path.clone(),
+            size_bytes: Some(file.size_bytes),
         });
         files.push(ManualImportSelectionFilePreview {
             candidate_id,
@@ -3265,6 +3272,7 @@ async fn execute_manual_series_movie_import(
         crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
         mapping.disc_selection.as_ref(),
         release_evidence.release_listing_json(),
+        &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
     )
     .await
     {
@@ -3956,6 +3964,7 @@ async fn execute_manual_import_with_release_evidence_inner(
         HashMap::new();
     let placed_files =
         DownloadPlacedFiles::load_for_manual_import(app, import_id, completed).await?;
+    let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&title.id);
 
     for (mapping_index, mapping) in files.iter().enumerate() {
         let source = stored_path_to_path_buf(&mapping.file_path);
@@ -4285,6 +4294,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             false,
             mapping.disc_selection.as_ref(),
             &placed_files,
+            &bad_files,
         )
         .await
         {
@@ -4983,6 +4993,7 @@ impl QueuedManualImportOutcome {
             link_type: None,
             error_message: None,
             release_burned: false,
+            release_refused: false,
             started_at: now,
             completed_at: now,
             upgrade: false,

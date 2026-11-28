@@ -128,7 +128,11 @@ fn watch_app_swept(
     }
 }
 
-fn link(user_id: &str, connection_id: &str, external_user_id: &str) -> UserExternalAccount {
+pub(super) fn link(
+    user_id: &str,
+    connection_id: &str,
+    external_user_id: &str,
+) -> UserExternalAccount {
     UserExternalAccount {
         id: format!("link-{user_id}"),
         user_id: user_id.to_string(),
@@ -148,7 +152,7 @@ fn link(user_id: &str, connection_id: &str, external_user_id: &str) -> UserExter
 
 /// Record one connection's sync health. `last_success_at` of `None` is a
 /// connection that has never completed a clean sweep.
-async fn record_sweep(
+pub(super) async fn record_sweep(
     signals: &InMemorySignalRepo,
     connection_id: &str,
     last_success_at: Option<DateTime<Utc>>,
@@ -231,7 +235,7 @@ async fn seed_title(app: &AppUseCase, user: &User, name: &str) -> Title {
 }
 
 /// A request that created `title_id`, asked for by exactly `requester`.
-fn request_for(title_id: &str, requester: &str) -> MediaRequest {
+pub(super) fn request_for(title_id: &str, requester: &str) -> MediaRequest {
     let now = Utc::now();
     MediaRequest {
         background_url: None,

@@ -780,6 +780,18 @@ pub struct CancelLibraryScanPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// What approving a bad-file report's recycle-and-search would move.
+pub struct MediaIssueRecyclePreviewPayload {
+    /// The files the recycle moves, and the fingerprint approval must send.
+    pub preview: DeletePreviewPayload,
+    /// `MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY` when the reported file's only
+    /// other name is its copy in the download folder: approval must then set
+    /// `recycleBothNames` to recycle both names, or be cancelled. Null
+    /// otherwise.
+    pub hard_link_reason: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
 /// Read-only media deletion preview with confirmation and sample-path details.
 pub struct DeletePreviewPayload {
     /// Stable preview fingerprint required to apply the same plan.
@@ -804,6 +816,65 @@ pub struct DeletePreviewPayload {
     pub target_label: String,
     /// Sample paths from the selected files and directories.
     pub sample_paths: Vec<String>,
+    /// Set when what this delete removes shares a film file with another
+    /// title. A delete from disk then needs a `linkedFilmChoice`.
+    pub linked_film: Option<LinkedFilmPreviewPayload>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a delete of a film file shared with another title does with the other title's name.
+pub enum LinkedFilmChoiceValue {
+    /// Remove this title's name only. The other title keeps its name and the bytes stay on disk.
+    ThisNameOnly,
+    /// Remove the other title's name too: the other title for a title delete, its film file for a file delete.
+    BothNames,
+}
+
+#[derive(InputObject, Clone)]
+/// The other side a both-names delete also removes, with its confirmed preview fingerprint.
+pub struct LinkedFilmOtherInput {
+    /// The other title for a title delete, or the other film file for a file delete.
+    pub id: ID,
+    /// Fingerprint of that side's own delete preview.
+    pub preview_fingerprint: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A film file shared with other titles, as a delete preview shows it.
+pub struct LinkedFilmPreviewPayload {
+    /// The other titles of the pairs.
+    pub others: Vec<LinkedFilmOtherPreviewPayload>,
+    /// What `THIS_NAME_ONLY` removes.
+    pub this_name_only: LinkedFilmRemovalPayload,
+    /// What `BOTH_NAMES` removes.
+    pub both_names: LinkedFilmRemovalPayload,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One other title of a pair in a delete preview.
+pub struct LinkedFilmOtherPreviewPayload {
+    /// The other title, or null when the actor cannot manage it.
+    pub title_id: Option<ID>,
+    /// The other title's name, or null when the actor cannot manage it.
+    pub title_name: Option<String>,
+    /// Whether the actor can remove the other title's name. When false only `THIS_NAME_ONLY` is offered.
+    pub other_visible: bool,
+    /// The other title's film file, for a file delete, or null when the actor cannot manage it.
+    pub file_id: Option<ID>,
+    /// Whether the two names hold one file right now, or null when the actor cannot manage the other title or it could not be read.
+    pub bytes_shared: Option<bool>,
+    /// Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other side cannot be removed.
+    pub preview_fingerprint: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The titles and paths one choice removes. A file delete keeps its titles.
+pub struct LinkedFilmRemovalPayload {
+    /// Titles deleted.
+    pub title_ids: Vec<ID>,
+    /// Paths removed (sampled for a title delete).
+    pub paths: Vec<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -826,6 +897,29 @@ pub struct DeleteTitlesPreviewPayload {
     pub items: Vec<DeleteTitlePreviewResultPayload>,
     /// Number of title targets that failed preview generation.
     pub failed_count: i32,
+    /// Requested titles that share a film file with a title outside the request. When any is listed, a delete from disk needs one `linkedFilmChoice`.
+    pub linked_film_title_ids: Vec<ID>,
+    /// The other titles a `BOTH_NAMES` delete also removes. `BOTH_NAMES` is offered only when every one is visible.
+    pub linked_film_others: Vec<LinkedFilmOtherTitlePreviewPayload>,
+    /// Whether a `BOTH_NAMES` delete, counting the other titles' files, needs typed confirmation.
+    pub both_names_requires_typed_confirmation: bool,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One other title a multi-title `BOTH_NAMES` delete also removes.
+pub struct LinkedFilmOtherTitlePreviewPayload {
+    /// The other title, or null when the actor cannot manage it.
+    pub title_id: Option<ID>,
+    /// The other title's name, or null when the actor cannot manage it.
+    pub title_name: Option<String>,
+    /// Whether the actor can delete the other title. When false only `THIS_NAME_ONLY` is offered.
+    pub other_visible: bool,
+    /// Files the other title's delete removes, or null when hidden or its preview failed.
+    pub file_count: Option<i32>,
+    /// Bytes of the other title's media files, or null when hidden.
+    pub size_bytes: Option<i64>,
+    /// Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other title cannot be removed.
+    pub preview_fingerprint: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1117,6 +1211,10 @@ pub struct AddTitleInput {
     pub language: Option<String>,
     /// Provider content-status label.
     pub content_status: Option<String>,
+    /// For a movie: a series movie of the same film to share one file with
+    /// through a hard link once the title exists. A refusal does not undo the
+    /// add; it comes back in `linkRefusal`.
+    pub link_same_film: Option<ID>,
 }
 
 #[derive(InputObject)]
@@ -1255,6 +1353,10 @@ pub struct DeleteTitleInput {
     pub preview_fingerprint: Option<String>,
     /// Required typed confirmation for destructive deletion.
     pub typed_confirmation: Option<String>,
+    /// What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+    pub linked_film_choice: Option<LinkedFilmChoiceValue>,
+    /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+    pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1273,6 +1375,10 @@ pub struct DeleteTitlesInput {
     pub delete_files_on_disk: Option<bool>,
     /// Required typed confirmation for destructive deletion.
     pub typed_confirmation: Option<String>,
+    /// What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+    pub linked_film_choice: Option<LinkedFilmChoiceValue>,
+    /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+    pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
 }
 
 #[derive(InputObject)]
@@ -1413,6 +1519,37 @@ pub struct SetEpisodesMonitoredInput {
     pub episode_ids: Vec<ID>,
     /// Whether the episodes are monitored.
     pub monitored: bool,
+}
+
+#[derive(InputObject, Clone)]
+/// Pair a series movie with the movie title of the same film so the two share one file through a hard link.
+pub struct LinkSameFilmFilesInput {
+    /// Series movie that tracks the film inside the show.
+    pub series_movie_link_id: ID,
+    /// Movie title of the same film.
+    pub movie_title_id: ID,
+}
+
+#[derive(InputObject, Clone)]
+/// Stop pairing a series movie with its movie title. Both names and the bytes stay.
+pub struct UnlinkSameFilmFilesInput {
+    /// Series movie whose pair is stopped.
+    pub series_movie_link_id: ID,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A series movie a movie about to be added could share its film file with.
+pub struct FilmLinkAddCandidatePayload {
+    /// Series movie that tracks the film.
+    pub series_movie_link_id: ID,
+    /// Show that holds the series movie.
+    pub series_title_id: ID,
+    /// Name of the show.
+    pub series_title_name: String,
+    /// Facet of the show.
+    pub series_facet: MediaFacetValue,
+    /// Whether the show and the chosen root sit on one volume, where a hard link can be made.
+    pub shares_volume: bool,
 }
 
 #[derive(InputObject, Clone)]
@@ -1575,6 +1712,10 @@ pub struct DeleteMediaFileInput {
     pub preview_fingerprint: Option<String>,
     /// Required typed confirmation for destructive deletion.
     pub typed_confirmation: Option<String>,
+    /// What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+    pub linked_film_choice: Option<LinkedFilmChoiceValue>,
+    /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+    pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
 }
 
 #[derive(InputObject)]

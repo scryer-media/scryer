@@ -390,10 +390,12 @@ async fn list_sends_paging_and_decodes_items_leniently() {
                 bypass_cache: true,
                 offset: Some(100),
                 limit: Some(50),
+                files: None,
             },
         )
         .await
-        .expect("items");
+        .expect("items")
+        .items;
     assert_eq!(items.len(), 2);
 
     let first = &items[0];
@@ -426,7 +428,8 @@ async fn list_without_paging_sends_only_bypass_cache() {
     let items = api(&server)
         .list(TorboxItemKind::Usenet, TorboxListQuery::default())
         .await
-        .expect("items");
+        .expect("items")
+        .items;
     assert!(items.is_empty());
     let request = only_request(&server).await;
     assert_eq!(request.url.query(), Some("bypass_cache=false"));
@@ -448,7 +451,8 @@ async fn an_unreadable_item_is_skipped_and_the_rest_of_the_list_is_read() {
     let items = api(&server)
         .list(TorboxItemKind::Usenet, TorboxListQuery::default())
         .await
-        .expect("the readable items");
+        .expect("the readable items")
+        .items;
     assert_eq!(
         items.iter().map(|item| item.id).collect::<Vec<_>>(),
         vec![1, 3]
@@ -981,6 +985,174 @@ async fn a_cached_only_create_that_torbox_declines_is_not_cached() {
     }
 }
 
+/// TorBox's answer to a cached-only create it has nothing cached for.
+fn download_not_cached() -> ResponseTemplate {
+    refused(404, "DOWNLOAD_NOT_CACHED", "Download is not cached.")
+}
+
+#[tokio::test]
+async fn download_not_cached_is_not_cached_whatever_the_create_asked() {
+    for add_only_if_cached in [true, false] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/api/torrents/createtorrent"))
+            .respond_with(download_not_cached())
+            .mount(&server)
+            .await;
+        let mut request = magnet_create();
+        request.add_only_if_cached = add_only_if_cached;
+        let error = api(&server)
+            .create_torrent(request)
+            .await
+            .expect_err("declined");
+        assert!(
+            matches!(error, TorboxError::NotCached { .. }),
+            "{add_only_if_cached}: {error:?}"
+        );
+        assert_maps(
+            error.into_app_error(),
+            &Expect::Refused(torbox_refusal::NOT_CACHED),
+            "not cached",
+        );
+    }
+}
+
+#[tokio::test]
+async fn download_not_cached_outside_a_create_maps_to_not_cached() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .respond_with(download_not_cached())
+        .mount(&server)
+        .await;
+    let error = api(&server)
+        .list(TorboxItemKind::Torrent, TorboxListQuery::default())
+        .await
+        .expect_err("refused");
+    assert_eq!(error.code(), Some(&TorboxErrorCode::DownloadNotCached));
+    assert_eq!(
+        TorboxErrorCode::parse("DOWNLOAD_NOT_CACHED").as_str(),
+        "DOWNLOAD_NOT_CACHED"
+    );
+    assert_maps(
+        error.into_app_error(),
+        &Expect::Refused(torbox_refusal::NOT_CACHED),
+        "list",
+    );
+}
+
+#[tokio::test]
+async fn list_sends_the_files_flag_and_counts_every_entry_sent() {
+    let server = MockServer::start().await;
+    // No `files` key: what TorBox sends for `files=false`.
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .respond_with(ok(json!([
+            {"id": 21, "hash": "abc", "name": "Synthetic.Fixture.One", "download_finished": true},
+            {"id": "not-a-number"},
+            {"id": 23, "name": "Synthetic.Fixture.Three"}
+        ])))
+        .mount(&server)
+        .await;
+    let page = api(&server)
+        .list(
+            TorboxItemKind::Torrent,
+            TorboxListQuery {
+                bypass_cache: true,
+                files: Some(false),
+                ..TorboxListQuery::default()
+            },
+        )
+        .await
+        .expect("page");
+    assert_eq!(page.raw_len, 3, "the unreadable entry still counts");
+    assert_eq!(
+        page.items.iter().map(|item| item.id).collect::<Vec<_>>(),
+        vec![21, 23]
+    );
+    assert!(page.items.iter().all(|item| item.files.is_empty()));
+    assert_eq!(page.items[0].hash.as_deref(), Some("abc"));
+    let request = only_request(&server).await;
+    assert_eq!(request.url.query(), Some("bypass_cache=true&files=false"));
+}
+
+/// A page of `len` entries starting at id `first`; every tenth one cannot
+/// be read.
+fn list_page(first: usize, len: usize) -> Value {
+    Value::Array(
+        (first..first + len)
+            .map(|id| {
+                if id % 10 == 9 {
+                    json!({"id": "unreadable"})
+                } else {
+                    json!({"id": id, "name": format!("Synthetic.Item.{id}")})
+                }
+            })
+            .collect(),
+    )
+}
+
+async fn mount_page(server: &MockServer, offset: usize, page: ResponseTemplate) {
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .and(query_param("offset", offset.to_string()))
+        .and(query_param("limit", "1000"))
+        .and(query_param("files", "false"))
+        .respond_with(page)
+        .expect(1)
+        .mount(server)
+        .await;
+}
+
+#[tokio::test]
+async fn list_all_pages_by_entries_sent_until_a_short_page() {
+    let server = MockServer::start().await;
+    mount_page(&server, 0, ok(list_page(0, 1000))).await;
+    mount_page(&server, 1000, ok(list_page(1000, 1000))).await;
+    mount_page(&server, 2000, ok(list_page(2000, 7))).await;
+    let listing = api(&server)
+        .list_all(TorboxItemKind::Torrent, true, false)
+        .await
+        .expect("listing");
+    assert!(!listing.truncated);
+    assert_eq!(listing.items.len(), 900 + 900 + 7);
+    assert_eq!(server.received_requests().await.unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn list_all_stops_at_the_page_cap_and_says_so() {
+    let server = MockServer::start().await;
+    for page in 0..MAX_LIST_PAGES {
+        let offset = page * LIST_PAGE_SIZE as usize;
+        mount_page(&server, offset, ok(list_page(offset, 1000))).await;
+    }
+    let listing = api(&server)
+        .list_all(TorboxItemKind::Torrent, true, false)
+        .await
+        .expect("listing");
+    assert!(listing.truncated);
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        MAX_LIST_PAGES
+    );
+}
+
+#[tokio::test]
+async fn list_all_ends_on_the_first_failed_page() {
+    let server = MockServer::start().await;
+    mount_page(&server, 0, ok(list_page(0, 1000))).await;
+    mount_page(&server, 1000, ResponseTemplate::new(429)).await;
+    let error = api(&server)
+        .list_all(TorboxItemKind::Torrent, true, false)
+        .await
+        .expect_err("the second page failed");
+    assert!(
+        matches!(error, TorboxError::RateLimited { .. }),
+        "{error:?}"
+    );
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
+}
+
 #[tokio::test]
 async fn a_create_answer_without_an_id_is_an_unknown_outcome() {
     let server = MockServer::start().await;
@@ -1183,7 +1355,7 @@ async fn an_answer_over_the_cap_is_not_read() {
         .list(TorboxItemKind::Torrent, Default::default())
         .await
         .expect("under the default cap");
-    assert_eq!(listed.len(), 50);
+    assert_eq!(listed.items.len(), 50);
     assert_eq!(TORBOX_MAX_ANSWER_BYTES, 32 * 1024 * 1024);
 }
 

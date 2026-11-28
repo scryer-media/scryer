@@ -67,7 +67,16 @@ not run them.
    - `ARCHIVE_EXTRACTION_WAITING`: an extraction failed; the next of its
      three attempts is not due yet. `ARCHIVE_EXTRACTION_BLOCKED`: all three
      failed. Operator retries the import from the queue item once the archive
-     is fixed.
+     is fixed. A torrent Scryer grabbed does not wait here: it is marked
+     FAILED with `DOWNLOAD_FAILURE_IMPORT_REFUSED`, its release is
+     blocklisted and searched again, and it seeds to its goal before the
+     client removes it.
+   - Nothing imported because every file lost to the library (for example,
+     none was an upgrade): a torrent Scryer grabbed is handled the same way,
+     marked FAILED with `DOWNLOAD_FAILURE_IMPORT_REFUSED`, blocklisted and
+     searched again, and seeded to its goal before the client removes it.
+     Usenet downloads, downloads Scryer did not grab and operator-queued
+     imports stay import-blocked for the operator.
    - `attentionReasonCode` `IMPORT_RETRY_LIMIT_REACHED`: six passes in a row
      made no progress. Read the import's last `skipReason` and error (step 3)
      for the cause; operator retries from the queue item once it is fixed.

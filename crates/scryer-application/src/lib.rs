@@ -81,6 +81,7 @@ pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
 mod health;
 mod helpers;
+pub mod host_memory;
 mod image_proxy;
 mod import;
 mod indexer_category;
@@ -118,6 +119,7 @@ pub use lists::{ListPluginProvider, ListProviderClient, NullListPluginProvider};
 pub mod lifecycle_rules;
 pub mod location;
 mod media;
+pub mod media_issues;
 pub(crate) mod media_references;
 mod media_requests;
 pub mod media_server_signals;
@@ -270,9 +272,9 @@ pub use ports::{
     DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
     DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
     DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, EpisodeImageUrlUpdate,
-    EpisodeLayoutWrite, EpisodeWrite, LibraryGraphClusterRecord, LibraryGraphEdgeRecord,
-    LibraryGraphNodeRecord, LibraryGraphRunRecord, LibraryGraphSnapshotRecord,
-    MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
+    EpisodeLayoutWrite, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
+    LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
+    LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
     MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
     SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncClient, SubtitleSyncJob,
     TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
@@ -443,29 +445,31 @@ pub use contracts::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeStatesQuery,
     AcquisitionScopeStatusTally, ActivityWindowCounts, AudioStreamDetail, BlocklistMatch,
     CanonicalDownloadIdentityDisposition, ClaimedMediaFile, ClientJobLocator, CollectionUpdate,
-    DashboardActivityStats, DeleteExecutionConfirmation, DownloadClientAddRequest,
-    DownloadClientBindingRecord, DownloadClientConfigUpdate, DownloadClientMarkImportedRequest,
-    DownloadClientRetryOutcome, DownloadClientStatus, DownloadOrigin, DownloadPasswordCandidates,
-    DownloadRecord, DownloadSubmission, DownloadSubmissionActorSnapshot,
-    DownloadSubmissionIdentity, DownloadSubmissionPurpose, EpisodeFileReassignOutcome,
-    EpisodeFileReassignRequest, EpisodeFileReassignment, EpisodeLinkReplacement, EpisodeUpdate,
-    FileEpisodeLinkRecord, ImportArtifact, IndexerArtifactLease, IndexerArtifactResolutionRequest,
-    IndexerConfigSyncResult, IndexerConfigUpdate, IndexerDownloadClientMappingCatalog,
-    IndexerDownloadClientMappingClient, IndexerDownloadClientMappingIndexer,
-    IndexerDownloadClientProviderCompatibility, IndexerRoutingEntry, IndexerRoutingPlan,
-    IndexerSearchEligibility, IndexerSyncPlan, IndexerValidationResult, InsertMediaFileInput,
-    ManagedIndexerChildPlan, ManagedIndexerRoutingScope, MediaAnalysisOutcome, MediaFileAnalysis,
-    MediaFileCatalogDisposition, MediaFileRole, NewBlocklistEntry, NewProxyConfig,
-    NewSeedingProfile, NotificationScopeIdUpdate, ObservationResolution, ObservedClientJob,
-    PendingReleasePageSort, PendingReleasesPageQuery, PendingStagedNzb, PersistedSeedGoals,
-    PreparedIndexerArtifact, ProxyConfigUpdate, ProxyTestResult, QueueDownloadOutcome,
-    QueuedDownloadResult, QueuedManualImport, QueuedReleaseSelection, ReleaseDecisionsQuery,
-    ResolvedDownloadArtifact, SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice,
-    StandbyQueueOutcome, StorageRootUsage, SubmissionConflictPolicy, SubmissionScope,
-    SubmissionScopeConflict, SubtitleGenerationInput, SubtitleProviderConfigUpdate,
-    SubtitleProviderValidationResult, SubtitleStreamDetail, SuccessfulGrabCommit,
-    TerminalDownloadHistoryRow, TitleHistoryFilter, TitleHistoryPage,
-    UnconfirmedDownloadSubmission, WantedSearchOutcome, indexer_search_eligibility,
+    ConfirmMediaIssue, DashboardActivityStats, DeleteExecutionConfirmation,
+    DownloadClientAddRequest, DownloadClientBindingRecord, DownloadClientConfigUpdate,
+    DownloadClientMarkImportedRequest, DownloadClientRetryOutcome, DownloadClientStatus,
+    DownloadOrigin, DownloadPasswordCandidates, DownloadRecord, DownloadSubmission,
+    DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity, DownloadSubmissionPurpose,
+    EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeFileReassignment,
+    EpisodeLinkReplacement, EpisodeUpdate, FileEpisodeLinkRecord, ImportArtifact,
+    IndexerArtifactLease, IndexerArtifactResolutionRequest, IndexerConfigSyncResult,
+    IndexerConfigUpdate, IndexerDownloadClientMappingCatalog, IndexerDownloadClientMappingClient,
+    IndexerDownloadClientMappingIndexer, IndexerDownloadClientProviderCompatibility,
+    IndexerRoutingEntry, IndexerRoutingPlan, IndexerSearchEligibility, IndexerSyncPlan,
+    IndexerValidationResult, InsertMediaFileInput, ManagedIndexerChildPlan,
+    ManagedIndexerRoutingScope, MediaAnalysisOutcome, MediaFileAnalysis,
+    MediaFileCatalogDisposition, MediaFileRole, MediaIssueRecycleIntent, NewBlocklistEntry,
+    NewMediaIssue, NewProxyConfig, NewSeedingProfile, NotificationScopeIdUpdate,
+    ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
+    PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigUpdate,
+    ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult, QueuedManualImport,
+    QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact, SearchMode,
+    SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome, StorageRootUsage,
+    SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict, SubtitleGenerationInput,
+    SubtitleProviderConfigUpdate, SubtitleProviderValidationResult, SubtitleStreamDetail,
+    SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryFilter, TitleHistoryPage,
+    UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
+    indexer_search_eligibility,
 };
 pub use disk::capacity::start_storage_capacity_sampler;
 pub use domain_events::DomainEventActor;
@@ -486,13 +490,20 @@ pub use events::activity_api::{
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
+pub use import_workflow::film_link::{
+    FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
+    LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,
+};
 pub use import_workflow::{
     HeldDownloadClientPolicy, HeldSourcesReason, HeldSourcesRelease, HeldSourcesReleaseOffer,
-    HeldSourcesSettlement, HeldWorkspacePreserved, ManualImportCandidateMapping,
+    HeldSourcesSettlement, HeldWorkspacePreserved, MANUAL_IMPORT_VERDICT_MAX_EPISODES_PER_ROW,
+    MANUAL_IMPORT_VERDICT_MAX_ROWS, ManualImportCandidateMapping, ManualImportCurrentFile,
     ManualImportExecutionResult, ManualImportFileMapping, ManualImportFileResult,
-    ManualImportRequestPayload, begin_manual_import_selection, execute_manual_import,
+    ManualImportRequestPayload, ManualImportVerdict, ManualImportVerdictRequest,
+    ManualImportVerdictRow, begin_manual_import_selection, execute_manual_import,
     execute_queued_manual_import, import_completed_download, import_staging_path,
-    release_held_import_sources, retry_failed_import, start_background_manual_import_poller,
+    manual_import_verdicts, release_held_import_sources, retry_failed_import,
+    start_background_manual_import_poller,
 };
 pub use integration::download_queue_commands::start_background_download_delete_poller;
 pub(crate) use integration::integration::ManualImportSourceResolution;
@@ -552,6 +563,10 @@ pub use request_rules::{
     RequestRuleSample, RequestRuleScope, RequestRuleSetDetail, RequestRuleValidation,
     RequestRulesEngineCache, RequestRulesEngineHandle, ResolvedShaping, ScopedError, ScopedVote,
     ShapedValue, ShapingRefusal, arbitrate, validate_lease_days, validate_tag_list,
+};
+pub use request_rules::{
+    FALLBACK_REPORT_CONFLICT, MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, ReportArbitration,
+    ReportVerdict, RequestRuleKind, RequestRuleReportSample, arbitrate_report,
 };
 pub use security::backup::{AutoBackupRunOutcome, start_background_auto_backup_scheduler};
 pub use security::backup_bundle::{
@@ -631,7 +646,8 @@ pub use indexer_requests::{
 pub use jobs::definitions::{
     JobCategory, JobDefinition, JobKey, JobRun, JobRunRecord, JobRunStatus, JobRunTracker,
     JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
-    LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS, LibraryProbeSignature,
+    LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
+    LibraryProbeSignature,
 };
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
@@ -731,16 +747,16 @@ pub use ports::{
     ImageProxyRepository, ImageProxySourceRecord, ImportArtifactRepository,
     ImportFileExecutionContext, ImportFilePermissions, ImportFileTransferProgress,
     ImportFileTransferProgressSender, ImportRepository, ImportRetryClaim, ImportRetryClaimOutcome,
-    ImportRetryFinishOutcome, IndexerAccountingContext, IndexerArtifactResolver,
-    IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository, IndexerDispatchGate,
-    IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge, IndexerManagementClient,
-    IndexerPluginProvider, IndexerSearchCandidateWrite, IndexerSearchLearningBatch,
-    IndexerSearchLearningContext, IndexerSearchLearningKey, IndexerSearchLearningRecord,
-    IndexerSearchLearningRepository, IndexerSearchListing, IndexerSearchListingClaim,
-    IndexerSearchListingReader, IndexerSearchListingScope, IndexerSearchListingStrategy,
-    IndexerSearchRunWrite, IndexerStatsTracker, IndexerSystemBackoff, JellyfinServerUser,
-    JobRunRepository, LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository, LibraryRepository,
-    LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
+    ImportRetryFinishOutcome, ImportedMediaFileSource, IndexerAccountingContext,
+    IndexerArtifactResolver, IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository,
+    IndexerDispatchGate, IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge,
+    IndexerManagementClient, IndexerPluginProvider, IndexerSearchCandidateWrite,
+    IndexerSearchLearningBatch, IndexerSearchLearningContext, IndexerSearchLearningKey,
+    IndexerSearchLearningRecord, IndexerSearchLearningRepository, IndexerSearchListing,
+    IndexerSearchListingClaim, IndexerSearchListingReader, IndexerSearchListingScope,
+    IndexerSearchListingStrategy, IndexerSearchRunWrite, IndexerStatsTracker, IndexerSystemBackoff,
+    JellyfinServerUser, JobRunRepository, LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository,
+    LibraryRepository, LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
     LifecycleActionJobReceiptTransition, LifecycleActionRunRepository,
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
     LifecycleCandidateMatch, LifecycleCandidateQuery, LifecycleCandidateRepository,

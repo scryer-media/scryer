@@ -1497,6 +1497,38 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn list_film_files_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let mut args = vec![SqlArg::Text(title_id.to_string())];
+        let link_predicate = match series_movie_link_id {
+            Some(link_id) => {
+                args.push(SqlArg::Text(link_id.to_string()));
+                "EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
+                          WHERE fsmlm.file_id = mf.id AND fsmlm.series_movie_link_id = {})"
+            }
+            None => {
+                "NOT EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
+                              WHERE fsmlm.file_id = mf.id)"
+            }
+        };
+        let sql = format!(
+            "SELECT {}
+             FROM media_files mf
+             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id = {{}}
+               AND {link_predicate}
+               AND {}
+             ORDER BY mf.created_at DESC",
+            media_file_select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
+            live_media_file_predicate(dialect, "mf")
+        );
+        fetch_media_files(self.datastore.read_exec(), &sql, &args).await
+    }
+
     async fn title_has_media_files(&self, title_id: &str) -> AppResult<bool> {
         let dialect = dialect_for_datastore(&self.datastore);
         let sql = format!(
@@ -2000,7 +2032,7 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         title_id: Option<&str>,
     ) -> AppResult<MissingScopeCandidates> {
-        self.list_missing_scope_candidates_for_search(title_id, true)
+        self.list_missing_scope_candidates_for_search(title_id, true, true)
             .await
     }
 
@@ -2008,6 +2040,7 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         title_id: Option<&str>,
         respect_title_monitoring: bool,
+        follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
         let dialect = dialect_for_datastore(&self.datastore);
         let title_monitoring = if respect_title_monitoring || title_id.is_none() {
@@ -2090,6 +2123,22 @@ impl MediaFileRepository for MediaFileStore {
             })
             .collect::<AppResult<Vec<_>>>()?;
 
+        // A series movie that shares its file with a monitored movie title
+        // follows that title's imports instead of searching.
+        let follow_clause = if follow_linked_movies {
+            format!(
+                "AND NOT EXISTS (
+                    SELECT 1 FROM titles film
+                     WHERE film.id = sml.linked_movie_title_id
+                       AND sml.file_link_state = 'linked'
+                       AND {}
+                       AND film.deleted_at IS NULL
+                )",
+                bool_column_is_true(dialect, "film.monitored"),
+            )
+        } else {
+            String::new()
+        };
         // Monitored series-movie links with no linked live file (any role, matching
         // list_series_movie_link_ids_with_files_for_title).
         let link_sql = format!(
@@ -2110,6 +2159,7 @@ impl MediaFileRepository for MediaFileStore {
                      WHERE fsmlm.series_movie_link_id = sml.id
                        AND {live_file}
                 )
+                {follow_clause}
               ORDER BY sml.id",
             bool_column_is_true(dialect, "sml.monitored"),
             title_monitoring,
@@ -8592,7 +8642,7 @@ mod tests {
             "background acquisition still respects title monitoring"
         );
         let explicit = media_files
-            .list_missing_scope_candidates_for_search(Some(&title.id), false)
+            .list_missing_scope_candidates_for_search(Some(&title.id), false, true)
             .await
             .unwrap();
         assert_eq!(
@@ -8616,7 +8666,7 @@ mod tests {
             .unwrap();
         assert!(
             media_files
-                .list_missing_scope_candidates_for_search(Some(&title.id), false)
+                .list_missing_scope_candidates_for_search(Some(&title.id), false, true)
                 .await
                 .unwrap()
                 .episodes
@@ -8716,6 +8766,144 @@ mod tests {
                 .iter()
                 .any(|candidate| candidate.series_movie_link_id == link.id),
             "an explicit operator choice remains eligible after metadata retires the link"
+        );
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn a_series_movie_sharing_its_file_with_a_monitored_movie_title_does_not_search() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_film_link_missing_scope_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let shows = show_store(&services);
+        let media_files = media_file_store(&services);
+
+        let series = make_test_series_title("title-film-link-series");
+        titles.create(series.clone()).await.expect("series inserts");
+        let mut movie = make_test_series_title("title-film-link-movie");
+        movie.name = "Film Link Movie".to_string();
+        movie.facet = MediaFacet::Movie;
+        movie.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+        movie.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+        titles.create(movie.clone()).await.expect("movie inserts");
+
+        let now = Utc::now();
+        let link = SeriesMovieLink {
+            id: "series-movie-film-link".to_string(),
+            series_title_id: series.id.clone(),
+            movie: MovieEntity {
+                id: "movie-entity-film-link".to_string(),
+                title: "Film Link Movie".to_string(),
+                sort_title: None,
+                slug: None,
+                year: Some(2026),
+                overview: None,
+                poster_url: None,
+                background_url: None,
+                language: None,
+                runtime_minutes: Some(90),
+                content_status: None,
+                studio: None,
+                digital_release_date: Some("2026-05-01".to_string()),
+                imdb_id: None,
+                tvdb_id: None,
+                tmdb_id: Some("930001".to_string()),
+                mal_id: None,
+                anidb_id: None,
+                ratings: None,
+                credits: None,
+                created_at: now,
+                updated_at: now,
+            },
+            placement: Some("ordered".to_string()),
+            narrative_order: Some("1.5".to_string()),
+            after_season: Some(1),
+            before_season: None,
+            linked_episode_id: None,
+            association_confidence: Some("high".to_string()),
+            continuity_status: Some("canon".to_string()),
+            movie_form: Some("movie".to_string()),
+            confidence: Some("high".to_string()),
+            signal_summary: None,
+            source: Some("test".to_string()),
+            monitoring_override: None,
+            metadata_active: true,
+            monitored: true,
+            legacy_collection_id: None,
+            tags: Vec::new(),
+            created_at: now,
+            updated_at: now,
+        };
+        ShowRepository::upsert_series_movie_link(&shows, link.clone())
+            .await
+            .expect("series movie inserts");
+
+        let searches = |candidates: scryer_application::MissingScopeCandidates| {
+            candidates
+                .series_movie_links
+                .iter()
+                .any(|candidate| candidate.series_movie_link_id == link.id)
+        };
+        assert!(
+            searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "an unpaired series movie searches"
+        );
+
+        let mut record = scryer_application::FilmFileLink {
+            series_movie_link_id: link.id.clone(),
+            series_title_id: series.id.clone(),
+            movie_title_id: movie.id.clone(),
+            state: scryer_application::FilmFileLinkState::Linked,
+            reason: None,
+            linked_at: Some(now.to_rfc3339()),
+        };
+        ShowRepository::set_film_file_link(&shows, &record)
+            .await
+            .expect("record the pair");
+        assert!(
+            !searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "the movie title searches; the series movie follows it"
+        );
+        assert!(
+            !searches(
+                media_files
+                    .list_missing_scope_candidates_for_search(Some(&series.id), false, true)
+                    .await
+                    .unwrap()
+            ),
+            "an explicit series search leaves the film to the movie title"
+        );
+        assert!(
+            searches(
+                media_files
+                    .list_missing_scope_candidates_for_search(None, true, false)
+                    .await
+                    .unwrap()
+            ),
+            "with the Movie facet off the series movie searches for itself"
+        );
+
+        titles.update_monitored(&movie.id, false).await.unwrap();
+        assert!(
+            searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "with the movie title unmonitored the series movie searches"
+        );
+        titles.update_monitored(&movie.id, true).await.unwrap();
+
+        record.state = scryer_application::FilmFileLinkState::Broken;
+        record.reason = Some("FILM_LINK_CROSS_VOLUME".to_string());
+        ShowRepository::set_film_file_link(&shows, &record)
+            .await
+            .expect("record the broken pair");
+        assert!(
+            searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "a broken pair no longer follows, so the series movie searches"
         );
 
         let _ = std::fs::remove_file(db);

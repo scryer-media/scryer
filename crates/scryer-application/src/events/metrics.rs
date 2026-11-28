@@ -281,6 +281,9 @@ fn payload_title(payload: &DomainEventPayload) -> Option<&TitleContextSnapshot> 
         DomainEventPayload::MediaFileAnalyzed(data) => Some(&data.title),
         DomainEventPayload::MediaFileRenamed(data) => Some(&data.title),
         DomainEventPayload::MediaFileReassigned(data) => Some(&data.title),
+        DomainEventPayload::FilmFileLinked(data)
+        | DomainEventPayload::FilmFileLinkBroken(data)
+        | DomainEventPayload::FilmFileLinkCleared(data) => Some(&data.title),
         DomainEventPayload::MediaFileDeleted(data) => Some(&data.title),
         DomainEventPayload::MediaFileRestored(data) => Some(&data.title),
         DomainEventPayload::MediaFileUpgraded(data) => Some(&data.title),
@@ -514,6 +517,7 @@ mod tests {
             reason: None,
             skip_reason,
             episode_ids: Vec::new(),
+            reason_code: None,
         }
     }
 
@@ -582,6 +586,7 @@ mod tests {
 
     fn queue_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            client_job_protocol: None,
             id: "queue-1".to_string(),
             title_id: None,
             episode_id: None,

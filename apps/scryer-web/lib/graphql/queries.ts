@@ -607,6 +607,24 @@ const SAME_FILM_PAIRING_FIELDS = `
       movieTitleName
       movieTitleFacet`;
 
+/** Pairing fields plus whether the two titles share one file on disk. */
+const SAME_FILM_PAIRING_WITH_LINK_FIELDS = `${SAME_FILM_PAIRING_FIELDS}
+      fileLink {
+        state
+        reason
+        linkedAt
+      }`;
+
+export const filmLinkAddCandidatesQuery = `query FilmLinkAddCandidates($tmdbId: String!, $libraryId: ID!, $rootPath: String!) {
+  filmLinkAddCandidates(tmdbId: $tmdbId, libraryId: $libraryId, rootPath: $rootPath) {
+    seriesMovieLinkId
+    seriesTitleId
+    seriesTitleName
+    seriesFacet
+    sharesVolume
+  }
+}`;
+
 export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tmdbId: String!) {
   seriesMoviesTrackingFilm(tmdbId: $tmdbId) {${SAME_FILM_PAIRING_FIELDS}
   }
@@ -685,7 +703,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     createdAt
     collections {${MOVIE_SIDE_PANEL_COLLECTION_FIELDS}
     }
-    sameFilmElsewhere {${SAME_FILM_PAIRING_FIELDS}
+    sameFilmElsewhere {${SAME_FILM_PAIRING_WITH_LINK_FIELDS}
     }
     wantedItems {
       items {${WANTED_ITEM_FIELDS}
@@ -755,7 +773,7 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     }
     seriesMovieLinks {${SERIES_SIDE_PANEL_MOVIE_LINK_FIELDS}
     }
-    sameFilmElsewhere {${SAME_FILM_PAIRING_FIELDS}
+    sameFilmElsewhere {${SAME_FILM_PAIRING_WITH_LINK_FIELDS}
     }
     certificationLabel
     ratings {${TITLE_RATING_SUMMARY_FIELDS}
@@ -850,7 +868,9 @@ const TITLE_RELEASE_BLOCKLIST_FIELDS = `
     id
     releaseName
     errorMessage
-    attemptedAt`;
+    attemptedAt
+    markedBadFile
+    contentSizeBytes`;
 
 const EXTERNAL_SUBTITLE_FIELDS = `
     id
@@ -1048,6 +1068,26 @@ const DELETE_PREVIEW_FIELDS = `
     typedConfirmationPrompt
     targetLabel
     samplePaths`;
+
+const LINKED_FILM_PREVIEW_FIELDS = `
+    linkedFilm {
+      others {
+        titleId
+        titleName
+        otherVisible
+        fileId
+        bytesShared
+        previewFingerprint
+      }
+      thisNameOnly {
+        titleIds
+        paths
+      }
+      bothNames {
+        titleIds
+        paths
+      }
+    }`;
 
 export const titleBySlugQuery = `query TitleBySlug($facet: MediaFacetValue!, $librarySlug: String, $slug: String!) {
   titleBySlug(facet: $facet, librarySlug: $librarySlug, slug: $slug) {
@@ -1260,7 +1300,7 @@ export const episodeSidePanelDetailQuery = `query EpisodeSidePanelDetail($titleI
 }`;
 
 export const deleteTitlePreviewQuery = `query DeleteTitlePreview($titleId: ID!) {
-  deleteTitlePreview(titleId: $titleId) {${DELETE_PREVIEW_FIELDS}
+  deleteTitlePreview(titleId: $titleId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
   }
 }`;
 
@@ -1306,6 +1346,16 @@ export const deleteTitlesPreviewQuery = `query DeleteTitlesPreview($input: Delet
       }
     }
     failedCount
+    linkedFilmTitleIds
+    linkedFilmOthers {
+      titleId
+      titleName
+      otherVisible
+      fileCount
+      sizeBytes
+      previewFingerprint
+    }
+    bothNamesRequiresTypedConfirmation
   }
 }`;
 
@@ -1327,7 +1377,15 @@ ${fields}
 }
 
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
-  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}
+  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
+  }
+}`;
+
+export const mediaIssueRecyclePreviewQuery = `query MediaIssueRecyclePreview($issueId: ID!) {
+  mediaIssueRecyclePreview(issueId: $issueId) {
+    preview {${DELETE_PREVIEW_FIELDS}
+    }
+    hardLinkReason
   }
 }`;
 
@@ -3993,6 +4051,7 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
     disabledFacets
+    viewableFacets
   }
 }`;
 
@@ -4229,6 +4288,7 @@ export const previewRestoreRecycledItemsQuery = `query PreviewRestoreRecycledIte
       id
       originalPath
       destinationOccupied
+      badFileEntryId
     }
   }
 }`;
@@ -4559,6 +4619,7 @@ export const REQUEST_DECLARED_ACTIONS_FIELDS = `
       qualityProfiles
       leaseDays
       monitors
+      monitorSeasons
       requiredAudioLanguages
       preferredAudioLanguages
       addTags
@@ -4582,6 +4643,7 @@ export const REQUEST_SHAPING_FIELDS = `
       qualityProfile { value ruleSetName }
       leaseDays { value ruleSetName }
       monitor { value ruleSetName }
+      monitorSeasons { value ruleSetName }
       requiredAudioLanguages { value ruleSetName }
       preferredAudioLanguages { value ruleSetName }
       notifications { value ruleSetName }
@@ -4654,6 +4716,36 @@ export const requestRuleDecisionsQuery = `query RequestRuleDecisions($limit: Int
   }
 }`;
 
+export const mediaIssuesQuery = `query MediaIssues($libraryId: ID!, $status: MediaIssueStatusValue, $limit: Int, $offset: Int) {
+  mediaIssues(libraryId: $libraryId, status: $status, limit: $limit, offset: $offset) {
+    id
+    titleId
+    mediaFileId
+    affectedEpisodeIds
+    reasonCode
+    remediation
+    authorizedRemediation
+    status
+    executionStatus
+    executionErrorCode
+    details
+    createdAt
+  }
+}`;
+
+export const mediaIssueRecycleSettingsQuery = `query MediaIssueRecycleSettings {
+  recycleBinSettings {
+    enabled
+    validationError
+  }
+}`;
+
+export const mediaIssueTitleQuery = `query MediaIssueTitle($titleId: ID!) {
+  title(id: $titleId) {
+    name
+  }
+}`;
+
 /// The requester's own pre-flight. It takes the submit input verbatim, which is
 /// what makes the answer it gives the same one the submit path will reach, and
 /// it carries no field a vote could travel in.
@@ -4671,6 +4763,7 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
       qualityProfile { value }
       leaseDays { value }
       monitor { value }
+      monitorSeasons { value }
       requiredAudioLanguages { value }
       preferredAudioLanguages { value }
       conflicts
@@ -4768,6 +4861,14 @@ export const notificationSubscriptionsQuery = `query NotificationSubscriptions {
 
 export const notificationProviderTypesQuery = `query NotificationProviderTypes {
   notificationProviderTypes {${PROVIDER_TYPE_FIELDS}
+  }
+}`;
+
+/** Installed notification providers and their events, for the media-server refresh offer. */
+export const mediaServerRefreshProvidersQuery = `query MediaServerRefreshProviders {
+  notificationProviderTypes {
+    providerType
+    supportedEvents
   }
 }`;
 
@@ -6454,5 +6555,13 @@ export const libraryFullHashBackfillQuery = `query LibraryFullHashBackfill {
   libraries(permission: MANAGE_LIBRARY) {
     id
     fullHashBackfillEnabled
+  }
+}`;
+
+export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionId: ID!, $files: [ManualImportVerdictRequestInput!]!) {
+  manualImportVerdicts(selectionId: $selectionId, files: $files) {
+    candidateId
+    episodeIds
+    verdict
   }
 }`;

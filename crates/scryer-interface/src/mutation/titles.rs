@@ -8,7 +8,7 @@ use scryer_domain::{Library, LibraryPermission, LibraryRoot, MediaFacet, Title, 
 use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::mappers::{
     folder_match_resolution_into_application, from_change_title_folder_result, from_job_run,
-    from_library_scan_summary, from_title, monitor_selection_from_input,
+    from_library_scan_summary, from_title, monitor_selection_from_input, to_linked_film_delete,
 };
 use crate::types::*;
 use crate::utils::{
@@ -419,6 +419,7 @@ impl TitleMutations {
             .as_ref()
             .map(ResolvedTitleOptionsInput::to_application_patch)
             .unwrap_or_default();
+        let link_same_film = input.link_same_film.clone().map(String::from);
         let request = map_add_input(input, resolved_options)?;
         let result = if let Some(library_id) = library_id {
             app.add_title_with_options_patch_outcome_in_library(
@@ -444,6 +445,22 @@ impl TitleMutations {
                 .await
                 .map_err(to_gql_error)?;
         }
+        let (file_link, link_refusal) = match link_same_film {
+            Some(series_movie_link_id) => match app
+                .link_same_film_files(&actor, &series_movie_link_id, &result.title.id)
+                .await
+            {
+                Ok(record) => (
+                    Some(scryer_interface_media::from_film_file_link(&record)),
+                    None,
+                ),
+                Err(error) => (
+                    None,
+                    Some(scryer_application::film_link_failure_code(&error).to_string()),
+                ),
+            },
+            None => (None, None),
+        };
 
         Ok(AddTitleResult {
             title: from_title(&app, result.title),
@@ -454,6 +471,8 @@ impl TitleMutations {
             reused_queued_download: false,
             download_job_id: None,
             queued_download: None,
+            file_link,
+            link_refusal,
         })
     }
 
@@ -536,6 +555,8 @@ impl TitleMutations {
             reused_queued_download: result.reused_queued_download,
             download_job_id: Some(result.download_job_id.into()),
             queued_download: Some(queued_download),
+            file_link: None,
+            link_refusal: None,
         })
     }
 
@@ -743,7 +764,8 @@ impl TitleMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let title_id = input.title_id.to_string();
-        app.delete_title(
+        let linked = to_linked_film_delete(input.linked_film_choice, input.linked_film_others);
+        app.delete_title_with_linked_film(
             &actor,
             &title_id,
             input.delete_files_on_disk.unwrap_or(false),
@@ -753,6 +775,7 @@ impl TitleMutations {
                     preview_fingerprint,
                     typed_confirmation: input.typed_confirmation,
                 }),
+            linked,
         )
         .await
         .map_err(to_gql_error)?;
@@ -772,8 +795,9 @@ impl TitleMutations {
     ) -> GqlResult<DeleteTitlesPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let linked = to_linked_film_delete(input.linked_film_choice, input.linked_film_others);
         let accepted = app
-            .start_delete_titles_job(
+            .start_delete_titles_job_with_linked_film(
                 &actor,
                 DeleteTitlesJobRequest {
                     items: input
@@ -787,6 +811,7 @@ impl TitleMutations {
                     delete_files_on_disk: input.delete_files_on_disk.unwrap_or(false),
                     typed_confirmation: input.typed_confirmation,
                 },
+                linked,
             )
             .await
             .map_err(to_gql_error)?;

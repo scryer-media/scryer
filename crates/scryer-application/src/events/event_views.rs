@@ -57,6 +57,30 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
                 data.episode_ids.len()
             ),
         ),
+        DomainEventPayload::FilmFileLinked(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Info,
+            format!(
+                "'{}' now shares its film file with '{}'.",
+                data.title.title_name, data.other_title_name
+            ),
+        ),
+        DomainEventPayload::FilmFileLinkBroken(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Warning,
+            format!(
+                "'{}' no longer shares its film file with '{}'.",
+                data.title.title_name, data.other_title_name
+            ),
+        ),
+        DomainEventPayload::FilmFileLinkCleared(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Info,
+            format!(
+                "'{}' stopped sharing its film file with '{}', which keeps its own name for the file.",
+                data.title.title_name, data.other_title_name
+            ),
+        ),
         DomainEventPayload::ConfigurationChanged(data) => (
             ActivityKind::SettingSaved,
             ActivitySeverity::Success,
@@ -1129,6 +1153,10 @@ pub(crate) fn title_history_record_from_domain_event(
                 )
                 .map(|failure| failure.reason_code().to_string())
             }),
+            DomainEventPayload::ImportRejected(data) => data
+                .reason_code
+                .clone()
+                .or_else(|| legacy_import_rejected_reason_code(data.reason.as_deref())),
             _ => None,
         },
         blocklist_reason,
@@ -1140,6 +1168,15 @@ pub(crate) fn title_history_record_from_domain_event(
         occurred_at: event.occurred_at.to_rfc3339(),
         created_at: event.occurred_at.to_rfc3339(),
     })
+}
+
+/// The code of a bad-file match recorded before the event carried it in its
+/// own field, when the code was appended to the reason as ` [CODE]`.
+fn legacy_import_rejected_reason_code(reason: Option<&str>) -> Option<String> {
+    const LEGACY_BAD_FILE_MATCH: &str = " [MEDIA_CONTENT_BLOCK_MATCHED]";
+    reason
+        .filter(|reason| reason.ends_with(LEGACY_BAD_FILE_MATCH))
+        .map(|_| crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE.to_string())
 }
 
 /// Bytes to report for a history row.
@@ -1162,6 +1199,9 @@ pub(crate) fn history_event_from_domain_event(event: &DomainEvent) -> Option<His
         DomainEventPayload::TitleUpdated(_) => EventType::TitleUpdated,
         DomainEventPayload::TitleRematched(_) => EventType::TitleUpdated,
         DomainEventPayload::MediaFileReassigned(_) => EventType::TitleUpdated,
+        DomainEventPayload::FilmFileLinked(_)
+        | DomainEventPayload::FilmFileLinkBroken(_)
+        | DomainEventPayload::FilmFileLinkCleared(_) => EventType::TitleUpdated,
         DomainEventPayload::MediaFileUpgraded(_) => EventType::FileUpgraded,
         DomainEventPayload::DownloadFailed(_)
         | DomainEventPayload::ReleaseBlocklisted(_)
@@ -2106,6 +2146,7 @@ mod tests {
         last_updated_at: i64,
     ) -> DownloadQueueItem {
         DownloadQueueItem {
+            client_job_protocol: None,
             id: id.to_string(),
             title_id: None,
             episode_id: None,
@@ -2261,6 +2302,7 @@ mod tests {
                 reason: Some("Policy mismatch".to_string()),
                 skip_reason: None,
                 episode_ids: vec!["ep-1".to_string()],
+                reason_code: None,
             }),
         ))
         .expect("import rejected should project to activity");
@@ -2290,6 +2332,7 @@ mod tests {
                     reason: Some("post-download score -100 rejected import: no-hdr".to_string()),
                     skip_reason,
                     episode_ids: Vec::new(),
+                    reason_code: None,
                 }),
             )
         };

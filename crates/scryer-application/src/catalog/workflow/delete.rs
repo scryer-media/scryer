@@ -218,21 +218,86 @@ impl AppUseCase {
         delete_files_on_disk: bool,
         delete_confirmation: Option<DeleteExecutionConfirmation>,
     ) -> AppResult<()> {
+        self.delete_title_with_linked_film(
+            actor,
+            id,
+            delete_files_on_disk,
+            delete_confirmation,
+            None,
+        )
+        .await
+    }
+
+    /// [`Self::delete_title`] for a title that may share a film file with
+    /// another title. A delete with files of a paired title needs `linked`;
+    /// with [`crate::LinkedFilmChoice::BothNames`] the other titles are
+    /// deleted after this one, each through the same checks, and a failure
+    /// there keeps that title and answers with
+    /// `FILM_LINK_SECOND_DELETE_FAILED`.
+    pub async fn delete_title_with_linked_film(
+        &self,
+        actor: &User,
+        id: &str,
+        delete_files_on_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+    ) -> AppResult<()> {
         let item = DeleteTitlesJobItem {
             title_id: id.to_owned(),
             preview_fingerprint: delete_confirmation
                 .as_ref()
                 .map(|value| value.preview_fingerprint.clone()),
         };
-        self.delete_title_job_item(
-            actor,
-            &item,
-            delete_files_on_disk,
-            delete_confirmation
-                .as_ref()
-                .and_then(|value| value.typed_confirmation.as_deref()),
-        )
-        .await
+        let typed_confirmation = delete_confirmation
+            .as_ref()
+            .and_then(|value| value.typed_confirmation.as_deref());
+        let followers = if delete_files_on_disk {
+            self.linked_film_titles_to_delete(
+                actor,
+                std::slice::from_ref(&item.title_id),
+                linked.as_ref(),
+            )
+            .await?
+        } else {
+            Default::default()
+        };
+        // Removing both names counts every file either title holds toward the
+        // typed confirmation, checked before anything is removed.
+        if !followers.items.is_empty()
+            && typed_confirmation.map(str::trim)
+                != Some(crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE)
+        {
+            let this = self
+                .preview_delete_title_files_unpaired(actor, &item.title_id)
+                .await?;
+            let mut previews = followers.previews.clone();
+            previews.push(crate::library::user_delete::DeleteTitlePreviewResult {
+                title_id: item.title_id.clone(),
+                preview: Some(this),
+                error: None,
+            });
+            if crate::library::user_delete::aggregate_delete_title_previews(&previews)
+                .requires_typed_confirmation
+            {
+                return Err(AppError::validation_refused(
+                    deletion_reason::TYPED_CONFIRMATION_REQUIRED,
+                    format!(
+                        "typed confirmation is required; enter {}",
+                        crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE,
+                    ),
+                ));
+            }
+        }
+        self.delete_title_job_item(actor, &item, delete_files_on_disk, typed_confirmation)
+            .await?;
+        for other in followers.items {
+            self.delete_title_job_item(actor, &other, true, typed_confirmation)
+                .await
+                .map_err(|error| {
+                    crate::import_workflow::film_link::second_delete_failed(&other.title_id, error)
+                })?;
+        }
+        Ok(())
     }
 
     /// Lifecycle-policy variant of [`Self::delete_title`] with files on disk
@@ -312,6 +377,20 @@ impl AppUseCase {
         &self,
         actor: &User,
         request: DeleteTitlesJobRequest,
+    ) -> AppResult<DeleteTitlesJobAccepted> {
+        self.start_delete_titles_job_with_linked_film(actor, request, None)
+            .await
+    }
+
+    /// [`Self::start_delete_titles_job`] with the one choice a delete with
+    /// files takes when any of its titles shares a film file with another
+    /// title. Titles a both-names choice also removes are deleted after the
+    /// requested ones.
+    pub async fn start_delete_titles_job_with_linked_film(
+        &self,
+        actor: &User,
+        request: DeleteTitlesJobRequest,
+        linked: Option<crate::LinkedFilmDelete>,
     ) -> AppResult<DeleteTitlesJobAccepted> {
         if request.items.is_empty() {
             return Err(AppError::validation_refused(
@@ -432,14 +511,25 @@ impl AppUseCase {
             .iter()
             .map(|item| item.title_id.clone())
             .collect::<Vec<_>>();
+        let followers = if request.delete_files_on_disk {
+            self.linked_film_titles_to_delete(&checked_actor, &accepted_title_ids, linked.as_ref())
+                .await?
+        } else {
+            Default::default()
+        };
         if request.delete_files_on_disk
             && request.typed_confirmation.as_deref().map(str::trim)
                 != Some(crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE)
         {
-            let preview = self
+            // The other titles a both-names choice removes count too.
+            let mut previews = self
                 .preview_delete_titles_files(actor, &accepted_title_ids)
-                .await?;
-            if preview.preview.requires_typed_confirmation {
+                .await?
+                .items;
+            previews.extend(followers.previews.iter().cloned());
+            if crate::library::user_delete::aggregate_delete_title_previews(&previews)
+                .requires_typed_confirmation
+            {
                 return Err(AppError::validation_refused(
                     deletion_reason::TYPED_CONFIRMATION_REQUIRED,
                     format!(
@@ -499,7 +589,7 @@ impl AppUseCase {
         let app = self.clone();
         let actor = actor.clone();
         self.restore_coordinator().spawn_task(async move {
-            app.run_delete_titles_job(run, actor, request, deletion_guard)
+            app.run_delete_titles_job(run, actor, request, followers.items, deletion_guard)
                 .await;
         });
 
@@ -515,9 +605,10 @@ impl AppUseCase {
         mut run: JobRunRecord,
         actor: User,
         mut request: DeleteTitlesJobRequest,
+        linked_film_titles: Vec<DeleteTitlesJobItem>,
         _deletion_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
-        let total = request.items.len();
+        let total = request.items.len() + linked_film_titles.len();
         let mut succeeded_title_ids = Vec::new();
         let mut failures = Vec::new();
 
@@ -569,7 +660,13 @@ impl AppUseCase {
         } else {
             Vec::new()
         };
-        for item in one_at_a_time {
+        // The other titles a both-names choice removes go last, so every
+        // requested title has gone first.
+        let follower_ids = linked_film_titles
+            .iter()
+            .map(|item| item.title_id.clone())
+            .collect::<HashSet<_>>();
+        for item in one_at_a_time.into_iter().chain(linked_film_titles) {
             let phase = "validating";
             let _ = self
                 .update_title_deletion_progress(
@@ -586,14 +683,35 @@ impl AppUseCase {
                 )
                 .await;
 
-            let result = self
-                .delete_title_job_item(
+            let follower = follower_ids.contains(&item.title_id);
+            let result = if follower && !failures.is_empty() {
+                // A requested title was kept, so the other names stay too.
+                Err(crate::import_workflow::film_link::second_delete_failed(
+                    &item.title_id,
+                    AppError::validation_refused(
+                        deletion_reason::CATALOG_CLEANUP_FAILED,
+                        "a requested title was not deleted",
+                    ),
+                ))
+            } else {
+                self.delete_title_job_item(
                     &actor,
                     &item,
                     request.delete_files_on_disk,
                     request.typed_confirmation.as_deref(),
                 )
-                .await;
+                .await
+                .map_err(|error| {
+                    if follower {
+                        crate::import_workflow::film_link::second_delete_failed(
+                            &item.title_id,
+                            error,
+                        )
+                    } else {
+                        error
+                    }
+                })
+            };
             record_title_deletion_result(
                 item.title_id,
                 result,
@@ -997,6 +1115,7 @@ impl AppUseCase {
         {
             return Ok(false);
         }
+        self.clear_film_links_for_removed(&ids, None).await;
         self.prune_title_scoped_settings(&ids).await;
         if let Some(handle) = self.runtime.acquisition.tracked_download_handle.as_ref() {
             handle.forget_many(ids.clone(), Vec::new());
@@ -1365,6 +1484,9 @@ impl AppUseCase {
         } else {
             titles.delete(title_id).await?;
         }
+        // The other title of a pair keeps its name and the bytes under it.
+        self.clear_film_links_for_removed(std::slice::from_ref(&title.id), None)
+            .await;
         // Unconditional: `append_title_deleted_event` is false on the paths
         // that fold the delete into another event, and the row is gone either
         // way.
@@ -1394,6 +1516,69 @@ impl AppUseCase {
         delete_from_disk: bool,
         delete_confirmation: Option<DeleteExecutionConfirmation>,
     ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_delete_media_file_job_with_linked_film(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            None,
+        )
+        .await
+    }
+
+    /// [`Self::start_delete_media_file_job`] for a film file that may be
+    /// shared with another title; see
+    /// [`Self::delete_media_file_with_linked_film`].
+    pub async fn start_delete_media_file_job_with_linked_film(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_media_file_deletion_job(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            linked,
+            None,
+        )
+        .await
+    }
+
+    /// Start the recycle of an approved media issue's file. The recycle moves
+    /// only the reported file; a paired title's name for the same film is
+    /// left as it is.
+    pub(crate) async fn start_media_file_removal_job(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        recycle_issue: Option<scryer_domain::MediaIssue>,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_media_file_deletion_job(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            None,
+            recycle_issue,
+        )
+        .await
+    }
+
+    async fn start_media_file_deletion_job(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+        recycle_issue: Option<scryer_domain::MediaIssue>,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
         let guard_key = format!("media-file:{file_id}");
         let deletion_guard = self
             .runtime
@@ -1407,14 +1592,26 @@ impl AppUseCase {
                     format!("a media file deletion is already running for {file_id}"),
                 )
             })?;
-        let library_id = self
-            .validate_delete_media_file_job_request(
+        let library_id = if let Some(issue) = recycle_issue.as_ref() {
+            // Approved recycle work revalidates the confirmation under the
+            // execution lock, or proves from its receipt that the move ran.
+            self.require_library_permission(
+                actor,
+                &issue.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
+            issue.library_id.clone()
+        } else {
+            self.validate_delete_media_file_job_request(
                 actor,
                 file_id,
                 delete_from_disk,
                 delete_confirmation.as_ref(),
+                linked.as_ref(),
             )
-            .await?;
+            .await?
+        };
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
@@ -1472,6 +1669,8 @@ impl AppUseCase {
                 file_id,
                 delete_from_disk,
                 delete_confirmation,
+                linked,
+                recycle_issue,
                 deletion_guard,
             )
             .await;
@@ -1486,6 +1685,7 @@ impl AppUseCase {
         file_id: &str,
         delete_from_disk: bool,
         delete_confirmation: Option<&DeleteExecutionConfirmation>,
+        linked: Option<&crate::LinkedFilmDelete>,
     ) -> AppResult<String> {
         let media_file = self
             .services
@@ -1529,6 +1729,8 @@ impl AppUseCase {
                 typed_confirmation.as_deref(),
             )
             .await?;
+            self.linked_film_file_to_delete(actor, &media_file, linked, typed_confirmation.clone())
+                .await?;
         } else if delete_from_disk {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk"));
         }
@@ -1545,11 +1747,23 @@ impl AppUseCase {
         file_id: String,
         delete_from_disk: bool,
         delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+        recycle_issue: Option<scryer_domain::MediaIssue>,
         _deletion_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
-        let result = self
-            .delete_media_file(&actor, &file_id, delete_from_disk, delete_confirmation)
-            .await;
+        let result = if let Some(issue) = recycle_issue {
+            self.run_media_issue_recycle(&actor, &issue, delete_confirmation.as_ref())
+                .await
+        } else {
+            self.delete_media_file_with_linked_film(
+                &actor,
+                &file_id,
+                delete_from_disk,
+                delete_confirmation,
+                linked,
+            )
+            .await
+        };
         let (status, summary_text, error_text) = match result {
             Ok(()) => (
                 JobRunStatus::Completed,
@@ -1647,6 +1861,29 @@ impl AppUseCase {
         delete_from_disk: bool,
         delete_confirmation: Option<DeleteExecutionConfirmation>,
     ) -> AppResult<()> {
+        self.delete_media_file_with_linked_film(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            None,
+        )
+        .await
+    }
+
+    /// [`Self::delete_media_file`] for a film file that may be shared with
+    /// another title. Deleting it from disk needs `linked`; with
+    /// [`crate::LinkedFilmChoice::BothNames`] the other title's film file is
+    /// removed after this one and both titles are kept. A failure there keeps
+    /// the other file and answers with `FILM_LINK_SECOND_DELETE_FAILED`.
+    pub async fn delete_media_file_with_linked_film(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+    ) -> AppResult<()> {
         let media_file = self
             .services
             .library
@@ -1684,12 +1921,55 @@ impl AppUseCase {
         } else {
             MediaFileDiskDeletion::Keep
         };
+        let other_name = match &disk_deletion {
+            MediaFileDiskDeletion::DeleteConfirmed(confirmation) => {
+                self.linked_film_file_to_delete(
+                    actor,
+                    &media_file,
+                    linked.as_ref(),
+                    confirmation.typed_confirmation.clone(),
+                )
+                .await?
+            }
+            _ => None,
+        };
         let promotion_scope = self.primary_promotion_scope(&media_file).await;
         self.delete_media_file_authorized(actor, media_file, disk_deletion)
             .await?;
         if let Some(scope) = promotion_scope {
             self.promote_sole_additional_media_file(&DomainEventActor::from(actor), &scope)
                 .await;
+        }
+        // Both titles stay and the pair's record keeps its state and reason:
+        // a pair that still follows links the next import into the other
+        // title, and a broken one stays broken.
+        if let Some((other, confirmation, record)) = other_name {
+            let other_title_id = other.title_id.clone();
+            let promotion_scope = self.primary_promotion_scope(&other).await;
+            self.delete_media_file_authorized(
+                actor,
+                other,
+                MediaFileDiskDeletion::DeleteConfirmed(confirmation),
+            )
+            .await
+            .map_err(|error| {
+                crate::import_workflow::film_link::second_delete_failed(&other_title_id, error)
+            })?;
+            if let Some(scope) = promotion_scope {
+                self.promote_sole_additional_media_file(&DomainEventActor::from(actor), &scope)
+                    .await;
+            }
+            // Both titles stay: removing their film files clears the pair, so
+            // it is written back as it was, a broken pair keeping its reason.
+            if let Err(error) = self
+                .services
+                .catalog
+                .shows
+                .set_film_file_link(&record)
+                .await
+            {
+                warn!(error = %error, "could not keep the pair after removing both film names");
+            }
         }
         Ok(())
     }
@@ -1767,6 +2047,17 @@ impl AppUseCase {
 
         self.delete_media_file_record_with_dependents(file_id)
             .await?;
+        // Only a film file can hold a pair: a series movie's file or a file
+        // with no episode. An episode file costs no read here.
+        if media_file.role.is_primary()
+            && (!media_file.series_movie_link_ids.is_empty() || media_file.episode_id.is_none())
+        {
+            self.clear_film_links_for_removed(
+                std::slice::from_ref(&media_file.title_id),
+                Some(&media_file),
+            )
+            .await;
+        }
         for collection_id in matching_movie_collection_ids {
             if let Err(error) = self
                 .services
@@ -2232,7 +2523,7 @@ impl AppUseCase {
         let mut unmonitored_collection_ids = Vec::new();
         for collection_id in drained_collection_ids {
             match self
-                .set_collection_monitored(actor, &collection_id, false)
+                .set_collection_monitored(actor, &collection_id, false, scryer_domain::EpisodeSkipPolicy::NONE)
                 .await
             {
                 Ok(_) => unmonitored_collection_ids.push(collection_id),
@@ -2327,7 +2618,7 @@ impl AppUseCase {
     /// Delete one media file whose disk removal was already authorized by an
     /// aggregate preview. The caller holds this file's interactive guard for the
     /// lifetime of the batch job, so no guard is taken here.
-    async fn delete_preapproved_media_file(
+    pub(crate) async fn delete_preapproved_media_file(
         &self,
         actor: &User,
         file_id: &str,
@@ -2345,6 +2636,13 @@ impl AppUseCase {
                     format!("media file {file_id}"),
                 )
             })?;
+        // A batch carries no shared-film choice, so a film file another
+        // title also names is refused here and the rest of the batch goes on.
+        // An episode file costs no read.
+        if delete_from_disk {
+            self.linked_film_file_to_delete(actor, &media_file, None, None)
+                .await?;
+        }
         let disk_deletion = if delete_from_disk {
             MediaFileDiskDeletion::DeletePreapproved
         } else {

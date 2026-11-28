@@ -293,7 +293,13 @@ pub(crate) async fn execute_upgrade(
     import_mode: ImportMode,
     announced_size_bytes: Option<i64>,
     completed: Option<&scryer_domain::CompletedDownload>,
+    bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<UpgradeResult> {
+    // A file marked bad leaves the library only through the operator's
+    // confirmed recycle, never as an upgrade's incumbent.
+    if let Some(rejection) = bad_files.upgrade_refusal(app, &[existing_file]).await {
+        return Ok(UpgradeResult::Rejected(rejection));
+    }
     let audit_actor = DomainEventActor::from(actor);
 
     let old_path = stored_path_to_path_buf(&existing_file.file_path);
@@ -378,6 +384,15 @@ pub(crate) async fn execute_upgrade(
         .await;
     }
 
+    crate::import_workflow::film_link::follow_film_file_into_paired_title(
+        app,
+        actor,
+        import_id,
+        title,
+        &replacement.new_file_id,
+    )
+    .await;
+
     let previous_path = (existing_file.file_path != replacement.final_path_string)
         .then(|| existing_file.file_path.clone());
 
@@ -393,6 +408,150 @@ pub(crate) async fn execute_upgrade(
         placement: replacement.placement,
         destination_permit: replacement.destination_permit,
     }))
+}
+
+/// Replace `paired_old`, the film file of the paired title `other`, with a
+/// hard link to `new_file`, under the old name with the new file's extension,
+/// and name it by `other`'s library when its renamer is on. Returns the new
+/// row's id.
+///
+/// The link is placed, proven and recorded before the old name is touched,
+/// and the old name then goes through the same finalization and recycle an
+/// upgrade uses. A link that cannot be made leaves `other` as it was.
+pub(crate) async fn replace_paired_film_file(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    other: &Title,
+    paired_old: &TitleMediaFile,
+    new_file: &TitleMediaFile,
+) -> AppResult<String> {
+    let final_score = new_file.acquisition_score.unwrap_or_default();
+    use crate::import_workflow::film_link;
+    let _title_guard = film_link::admit_follow_into(app, other).await?;
+    let new_source = stored_path_to_path_buf(&new_file.file_path);
+    let old_path = stored_path_to_path_buf(&paired_old.file_path);
+    let recycle = resolve_old_file_recycle_context(app, other, paired_old).await?;
+    ensure_old_file_disposition_ready(&recycle.recycle_config, &old_path)?;
+    let dest_path = match new_source.extension() {
+        Some(extension) => old_path.with_extension(extension),
+        None => old_path.clone(),
+    };
+    let same_final_path = dest_path == old_path;
+    let import_path = if same_final_path {
+        sibling_guard_path(&dest_path, UPGRADE_REPLACEMENT_PREFIX)
+    } else {
+        dest_path.clone()
+    };
+    let destination_permit =
+        std::sync::Arc::new(film_link::try_follow_destination(app, &dest_path).await?);
+    // Placed and proven before anything is written or recycled: a link that
+    // cannot be made leaves the paired title exactly as it was.
+    film_link::place_film_link(&new_source, &import_path).await?;
+
+    let input = film_link::linked_row_input(new_file, &other.id, &import_path);
+    let associations = crate::MediaFileAssociations {
+        episode_ids: paired_old.episode_id.iter().cloned().collect(),
+        series_movie_link_ids: paired_old.series_movie_link_ids.clone(),
+    };
+    let claimed = app
+        .services
+        .library
+        .media_files
+        .claim_import_destination(&input, &associations, None)
+        .await
+        .map_err(|error| {
+            AppError::validation_refused_with_facts(
+                crate::error_reasons::film_link::RECORD_FAILED,
+                format!(
+                    "the link at {} was made but could not be recorded: {error}",
+                    import_path.display()
+                ),
+                vec![crate::RefusalFact::new(
+                    crate::error_reasons::location::LEFT_BEHIND_PATH_FACT,
+                    path_to_stored_string(&import_path),
+                )],
+            )
+        })?;
+    let final_path_string = path_to_stored_string(&dest_path);
+    let replacement = PreparedUpgradeReplacement {
+        new_file_id: claimed.media_file_id,
+        reused_existing: matches!(
+            claimed.disposition,
+            crate::MediaFileCatalogDisposition::Reused
+        ),
+        destination_created: true,
+        new_size_bytes: new_file.size_bytes,
+        import_path,
+        placement: scryer_domain::ImportFilePlacement {
+            path: final_path_string.clone(),
+            placement: scryer_domain::ImportPlacement::HardLink,
+            link_fallback: None,
+        },
+        final_path_string,
+        same_final_path,
+        source_cleanup: None,
+        destination_permit,
+        replaced_episode_ids: replaced_episode_ids(&[], paired_old),
+    };
+    let recycled = finalize_prepared_upgrade(
+        app,
+        other,
+        paired_old,
+        &replacement,
+        &recycle.recycle_config,
+        &old_path,
+        Some(&recycle.media_root),
+        Some(&recycle.media_root),
+    )
+    .await?;
+
+    let audit_actor = DomainEventActor::from(actor);
+    if let Err(error) = append_upgrade_event(
+        app,
+        audit_actor.clone(),
+        other,
+        paired_old,
+        UpgradeEventDetails {
+            new_file_id: &replacement.new_file_id,
+            new_size_bytes: replacement.new_size_bytes,
+            dest_path_string: &replacement.final_path_string,
+            old_score: paired_old.acquisition_score.unwrap_or_default(),
+            final_score,
+            episode_ids: &replacement.replaced_episode_ids,
+            import_id,
+            source_ref: None,
+        },
+    )
+    .await
+    {
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the paired film file was replaced but its upgrade event could not be recorded");
+    }
+    if recycled {
+        append_upgrade_recycle_event(
+            app,
+            audit_actor,
+            other,
+            paired_old,
+            &replacement.replaced_episode_ids,
+        )
+        .await;
+    }
+    if app.resolve_rename_enabled(&other.facet).await? {
+        match app
+            .rename_reassigned_episode_file_without_follow(actor, other, &replacement.new_file_id)
+            .await
+        {
+            Ok(crate::library::rename::ReassignedFileRename::Placed { .. }) => {}
+            Ok(outcome) => {
+                tracing::warn!(file_id = %replacement.new_file_id, outcome = ?outcome, "the paired film file kept the name it was linked under");
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the paired film file kept the name it was linked under");
+            }
+        }
+    }
+    Ok(replacement.new_file_id)
 }
 
 pub async fn finalize_upgrade_source_cleanup(

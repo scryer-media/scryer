@@ -1,0 +1,1930 @@
+//! One file for a film that is tracked twice: as a series movie of a show and
+//! as a movie title. The pair is recorded on the series movie, and the two
+//! titles share the film's bytes through a hard link, each under the name its
+//! own library gives it. A link is only ever made on one volume; nothing here
+//! copies the film or replaces a file either side already holds.
+
+use super::*;
+use crate::disk::{CannotLink, Done, LinkAfter, LinkProof, Placed, Refused, Sameness, Unproven};
+use crate::error_reasons::film_link as reason;
+use crate::{
+    FilmFileLink, FilmFileLinkState, InsertMediaFileInput, MediaFileAssociations, TitleMediaFile,
+};
+
+/// Which of the two titles of a pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FilmSide {
+    Series,
+    Movie,
+}
+
+impl FilmSide {
+    pub(crate) fn other(self) -> Self {
+        match self {
+            Self::Series => Self::Movie,
+            Self::Movie => Self::Series,
+        }
+    }
+}
+
+/// The two titles of a pair and the series movie that joins them.
+pub(crate) struct FilmPair {
+    pub(crate) link: scryer_domain::SeriesMovieLink,
+    pub(crate) series: Title,
+    pub(crate) movie: Title,
+}
+
+impl FilmPair {
+    pub(crate) fn title(&self, side: FilmSide) -> &Title {
+        match side {
+            FilmSide::Series => &self.series,
+            FilmSide::Movie => &self.movie,
+        }
+    }
+
+    /// Whether `file` is the film's file on `side`: the movie title's main
+    /// file, or the series title's main file for this series movie.
+    pub(crate) fn is_film_file(&self, side: FilmSide, file: &TitleMediaFile) -> bool {
+        is_film_file(side, &self.link.id, file)
+    }
+}
+
+pub(crate) fn is_film_file(
+    side: FilmSide,
+    series_movie_link_id: &str,
+    file: &TitleMediaFile,
+) -> bool {
+    if !file.role.is_primary() {
+        return false;
+    }
+    match side {
+        FilmSide::Series => file
+            .series_movie_link_ids
+            .iter()
+            .any(|link_id| link_id == series_movie_link_id),
+        FilmSide::Movie => file.series_movie_link_ids.is_empty(),
+    }
+}
+
+/// The film's file on one side, as the catalog holds it.
+pub(crate) enum SideFile {
+    None,
+    One(TitleMediaFile),
+    Many,
+}
+
+pub(crate) async fn side_film_file(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    side: FilmSide,
+) -> AppResult<SideFile> {
+    let link_id = match side {
+        FilmSide::Series => Some(pair.link.id.as_str()),
+        FilmSide::Movie => None,
+    };
+    let mut files = app
+        .services
+        .library
+        .media_files
+        .list_film_files_for_title(&pair.title(side).id, link_id)
+        .await?
+        .into_iter()
+        .filter(|file| pair.is_film_file(side, file));
+    let Some(first) = files.next() else {
+        return Ok(SideFile::None);
+    };
+    if files.next().is_some() {
+        return Ok(SideFile::Many);
+    }
+    Ok(SideFile::One(first))
+}
+
+/// The series movies of `series_title_id` whose film file follows a
+/// monitored movie title: the ones the wanted walk leaves out. One read, and
+/// a second only when the series has a linked pair.
+pub(crate) async fn following_series_movie_link_ids(
+    app: &AppUseCase,
+    series_title_id: &str,
+) -> AppResult<HashSet<String>> {
+    let records = app
+        .services
+        .catalog
+        .shows
+        .list_film_file_links_for_titles(&[series_title_id.to_string()])
+        .await?
+        .into_iter()
+        .filter(|record| {
+            record.series_title_id == series_title_id && record.state == FilmFileLinkState::Linked
+        })
+        .collect::<Vec<_>>();
+    if records.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let mut movie_ids = records
+        .iter()
+        .map(|record| record.movie_title_id.clone())
+        .collect::<Vec<_>>();
+    movie_ids.sort();
+    movie_ids.dedup();
+    let monitored = app
+        .services
+        .catalog
+        .titles
+        .get_by_ids(&movie_ids)
+        .await?
+        .into_iter()
+        .filter(|title| title.monitored)
+        .map(|title| title.id)
+        .collect::<HashSet<_>>();
+    Ok(records
+        .into_iter()
+        .filter(|record| monitored.contains(&record.movie_title_id))
+        .map(|record| record.series_movie_link_id)
+        .collect())
+}
+
+/// Load the series movie and both titles of a pair, without a permission
+/// check.
+pub(crate) async fn load_film_pair(
+    app: &AppUseCase,
+    series_movie_link_id: &str,
+    movie_title_id: &str,
+) -> AppResult<FilmPair> {
+    let link = app
+        .services
+        .catalog
+        .shows
+        .get_series_movie_link_by_id(series_movie_link_id)
+        .await?
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                format!("series movie {series_movie_link_id}"),
+            )
+        })?;
+    let series = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&link.series_title_id)
+        .await?
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                format!("title {}", link.series_title_id),
+            )
+        })?;
+    let movie = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(movie_title_id)
+        .await?
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                format!("title {movie_title_id}"),
+            )
+        })?;
+    Ok(FilmPair {
+        link,
+        series,
+        movie,
+    })
+}
+
+/// Whether the movie title names the film the series movie names.
+fn is_same_film(pair: &FilmPair) -> bool {
+    pair.movie.facet == MediaFacet::Movie
+        && pair.series.facet != MediaFacet::Movie
+        && pair
+            .link
+            .movie
+            .tmdb_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .is_some_and(|id| {
+                crate::catalog::workflow::movie_tmdb_id(&pair.movie).as_deref() == Some(id)
+            })
+}
+
+/// Make a hard link at `destination` to `source`, proven to be the file read
+/// at `source`. Nothing is copied: a link that cannot be made is refused with
+/// a reason.
+///
+/// Costs one read of the source, which the proof needs, and the disk
+/// service's own read of the new name.
+pub(crate) async fn place_film_link(source: &Path, destination: &Path) -> AppResult<()> {
+    let seen = Disk::process()
+        .fingerprint(source)
+        .await
+        .map_err(|reading| {
+            AppError::validation_refused(
+                reason::PLACEMENT_FAILED,
+                format!("cannot read {}: {}", source.display(), reading.absence()),
+            )
+        })?;
+    if seen.kind() != Some(crate::disk::EntryKind::File) || seen.same_file(&seen) != Sameness::Same
+    {
+        return Err(AppError::validation_refused(
+            reason::PLACEMENT_FAILED,
+            format!("{} cannot be proven as one file", source.display()),
+        ));
+    }
+    let placed = Disk::process()
+        .place_proven(
+            source,
+            destination,
+            crate::disk::placement::proven_link(),
+            seen,
+            LinkProof::Name,
+        )
+        .await;
+    let refusal = match placed {
+        Ok(Placed {
+            done: Done::HardLinked,
+            ..
+        }) => return Ok(()),
+        Ok(_) => {
+            return Err(AppError::validation_refused(
+                reason::PLACEMENT_FAILED,
+                format!(
+                    "the link to {} was not made as a hard link",
+                    destination.display()
+                ),
+            ));
+        }
+        Err(refusal) => refusal,
+    };
+    if let Some(Unproven {
+        after: LinkAfter::NotRemoved,
+        ..
+    }) = refusal.unproven
+    {
+        return Err(AppError::validation_refused_with_facts(
+            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            format!(
+                "the link made at {} could not be proven and could not be removed",
+                destination.display()
+            ),
+            vec![crate::RefusalFact::new(
+                crate::error_reasons::location::LEFT_BEHIND_PATH_FACT,
+                path_to_stored_string(destination),
+            )],
+        ));
+    }
+    let code = match refusal.refused {
+        Refused::CannotLink(CannotLink::DifferentVolume) => reason::CROSS_VOLUME,
+        Refused::CannotLink(CannotLink::NotSupported) => reason::NOT_SUPPORTED,
+        Refused::CannotLink(CannotLink::Unverifiable) => reason::UNVERIFIABLE,
+        Refused::DestinationExists => reason::DESTINATION_OCCUPIED,
+        _ => reason::PLACEMENT_FAILED,
+    };
+    Err(AppError::validation_refused(
+        code,
+        format!(
+            "cannot link {} to {}: {refusal}",
+            destination.display(),
+            source.display()
+        ),
+    ))
+}
+
+/// Where the film's file goes in `target`'s folder under `file_name`: the
+/// movie folder, or the series' specials folder the way a series movie
+/// import places it. Returns the title folder and the file's path.
+async fn film_destination(
+    app: &AppUseCase,
+    target: &Title,
+    side: FilmSide,
+    file_name: &str,
+) -> AppResult<(PathBuf, PathBuf)> {
+    let ImportPathSettings {
+        media_root,
+        folder_template,
+        season_folder_template,
+        specials_folder_template,
+        ..
+    } = resolve_import_paths(app, target).await?;
+    match side {
+        FilmSide::Movie => {
+            let folder =
+                effective_title_folder_path(&media_root, target, &folder_template, target.year);
+            ensure_import_title_folder_available(app, target, &folder).await?;
+            let destination = folder.join(file_name);
+            Ok((folder, destination))
+        }
+        FilmSide::Series => {
+            let folder = effective_title_folder_path(&media_root, target, &folder_template, None);
+            ensure_import_title_folder_available(app, target, &folder).await?;
+            let use_season_folders = app.resolve_use_season_folders(target).await?;
+            let destination = episodic_import_parent_path(
+                target,
+                use_season_folders,
+                &folder,
+                &season_folder_template,
+                &specials_folder_template,
+                0,
+                None,
+            )
+            .join(file_name);
+            Ok((folder, destination))
+        }
+    }
+}
+
+/// The catalog row of a linked name: the facts of the file it shares bytes
+/// with, under the other title.
+pub(crate) fn linked_row_input(
+    source: &TitleMediaFile,
+    title_id: &str,
+    path: &Path,
+) -> InsertMediaFileInput {
+    InsertMediaFileInput {
+        title_id: title_id.to_string(),
+        file_path: path_to_stored_string(path),
+        size_bytes: source.size_bytes,
+        announced_size_bytes: source.announced_size_bytes,
+        role: source.role.clone(),
+        // One file under two names: the same length and modification time.
+        source_signature_scheme: source.source_signature_scheme.clone(),
+        source_signature_value: source.source_signature_value.clone(),
+        quality_label: source.quality_label.clone(),
+        scene_name: source.scene_name.clone(),
+        release_group: source.release_group.clone(),
+        source_type: source.source_type.clone(),
+        resolution: source.resolution.clone(),
+        video_codec_parsed: source.video_codec_parsed,
+        audio_codec_parsed: source.audio_codec_parsed.clone(),
+        audio_channels_parsed: source.audio_channels_parsed.clone(),
+        acquisition_score: source.acquisition_score,
+        scoring_log: source.scoring_log.clone(),
+        indexer_source: source.indexer_source.clone(),
+        grabbed_release_title: source.grabbed_release_title.clone(),
+        grabbed_at: source.grabbed_at.clone(),
+        edition: source.edition.clone(),
+        original_file_path: source.original_file_path.clone(),
+        release_hash: source.release_hash.clone(),
+        release_listing_json: source.release_listing_json.clone(),
+    }
+}
+
+/// The episode and series movie a file of the series side belongs to.
+async fn series_side_associations(
+    app: &AppUseCase,
+    pair: &FilmPair,
+) -> AppResult<(MediaFileAssociations, Option<String>)> {
+    let linked_episode_id = resolve_series_movie_linked_episode(app, &pair.series, &pair.link)
+        .await?
+        .map(|episode| episode.id);
+    Ok((
+        MediaFileAssociations {
+            episode_ids: linked_episode_id.iter().cloned().collect(),
+            series_movie_link_ids: vec![pair.link.id.clone()],
+        },
+        linked_episode_id,
+    ))
+}
+
+/// Link `source` (the film's file on `source_side`) into the other title of
+/// the pair, catalog it there, and name it by that title's library when its
+/// renamer is on. Returns the new file's id.
+///
+/// The link is placed and proven before anything is written. A row that
+/// cannot be written leaves the link where it is and answers with
+/// [`reason::RECORD_FAILED`].
+pub(crate) async fn link_into_other_side(
+    app: &AppUseCase,
+    actor: &User,
+    pair: &FilmPair,
+    source: &TitleMediaFile,
+    source_side: FilmSide,
+) -> AppResult<String> {
+    let target_side = source_side.other();
+    let _title_guard = admit_follow_into(app, pair.title(target_side)).await?;
+    let target = app.title_for_naming(pair.title(target_side)).await;
+    let source_path = stored_path_to_path_buf(&source.file_path);
+    let file_name = source_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_string)
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                reason::PLACEMENT_FAILED,
+                format!("{} has no file name", source.file_path),
+            )
+        })?;
+    let (folder, destination) = film_destination(app, &target, target_side, &file_name).await?;
+    // Resolved before anything is placed, so a failure here leaves no link.
+    let (associations, linked_episode_id) = match target_side {
+        FilmSide::Series => series_side_associations(app, pair).await?,
+        FilmSide::Movie => (MediaFileAssociations::default(), None),
+    };
+    persist_title_folder_path_if_missing(app, &target, &folder).await?;
+    if let Some(parent) = destination.parent() {
+        Disk::process()
+            .create_dir(parent, crate::disk::Parents::Create)
+            .await
+            .map_err(|error| {
+                AppError::validation_refused(
+                    reason::PLACEMENT_FAILED,
+                    format!("cannot create {}: {error}", parent.display()),
+                )
+            })?;
+    }
+    let _permit = try_follow_destination(app, &destination).await?;
+    place_film_link(&source_path, &destination).await?;
+
+    let input = linked_row_input(source, &target.id, &destination);
+    let claimed = app
+        .services
+        .library
+        .media_files
+        .claim_import_destination(&input, &associations, None)
+        .await
+        .map_err(|error| {
+            AppError::validation_refused_with_facts(
+                reason::RECORD_FAILED,
+                format!(
+                    "the link at {} was made but could not be recorded: {error}",
+                    destination.display()
+                ),
+                vec![crate::RefusalFact::new(
+                    crate::error_reasons::location::LEFT_BEHIND_PATH_FACT,
+                    path_to_stored_string(&destination),
+                )],
+            )
+        })?;
+    let file_id = claimed.media_file_id;
+
+    match target_side {
+        FilmSide::Series => {
+            if let Some(episode_id) = linked_episode_id.as_deref()
+                && let Err(error) = app
+                    .services
+                    .library
+                    .media_files
+                    .set_media_file_roles_for_episode(&target.id, episode_id, &file_id, &[])
+                    .await
+            {
+                tracing::warn!(error = %error, file_id = %file_id, "failed to promote the linked series movie file");
+            }
+            mark_wanted_completed_for_series_movie_link(app, &target.id, &pair.link.id, true).await;
+        }
+        FilmSide::Movie => mark_wanted_completed(app, &target.id, None, true).await,
+    }
+
+    if app.resolve_rename_enabled(&target.facet).await? {
+        match app
+            .rename_reassigned_episode_file_without_follow(actor, &target, &file_id)
+            .await
+        {
+            Ok(crate::library::rename::ReassignedFileRename::Placed { .. }) => {}
+            Ok(other) => {
+                tracing::warn!(file_id = %file_id, outcome = ?other, "the linked film file kept the name it was linked under");
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, file_id = %file_id, "the linked film file kept the name it was linked under");
+            }
+        }
+    }
+    Ok(file_id)
+}
+
+pub(crate) fn linked_record(pair: &FilmPair) -> FilmFileLink {
+    FilmFileLink {
+        series_movie_link_id: pair.link.id.clone(),
+        series_title_id: pair.series.id.clone(),
+        movie_title_id: pair.movie.id.clone(),
+        state: FilmFileLinkState::Linked,
+        reason: None,
+        linked_at: Some(Utc::now().to_rfc3339()),
+    }
+}
+
+/// Record the pair as broken for `code`. The files stay as they are.
+pub(crate) async fn mark_film_link_broken(app: &AppUseCase, record: &FilmFileLink, code: &str) {
+    let broken = FilmFileLink {
+        state: FilmFileLinkState::Broken,
+        reason: Some(code.to_string()),
+        ..record.clone()
+    };
+    if let Err(error) = app.services.catalog.shows.set_film_file_link(&broken).await {
+        tracing::warn!(error = %error, series_movie_link_id = %record.series_movie_link_id, "could not record the broken film link");
+        return;
+    }
+    if record.state == FilmFileLinkState::Linked || record.reason.as_deref() != Some(code) {
+        record_film_link_change(
+            app,
+            crate::domain_events::DomainEventActor::system(),
+            std::slice::from_ref(record),
+            FilmLinkChange::Broken(code),
+        )
+        .await;
+    }
+}
+
+/// The reason code an error stands for when a pair stops following or a link
+/// is refused: the refusal's own code, or the code for the kind of failure.
+pub fn film_link_failure_code(error: &AppError) -> &'static str {
+    if let Some(code) = error.validation_reason() {
+        return code;
+    }
+    match error {
+        AppError::Validation(_) => reason::PLACEMENT_FAILED,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
+            reason::PERMISSION_DENIED
+        }
+        AppError::NotFound(_) | AppError::NotFoundReason { .. } => reason::NOT_FOUND,
+        AppError::LocationOperationBusy(_) => reason::OTHER_TITLE_BUSY,
+        _ => reason::UNEXPECTED_FAILURE,
+    }
+}
+
+/// Admit a follow into `other`: the same check an import into that title
+/// passes, taken without waiting. A title being deleted, moved or otherwise
+/// held refuses with [`reason::OTHER_TITLE_BUSY`], so the follow is skipped
+/// and the pair marked broken instead of waiting on a guard the caller may
+/// itself be holding in the opposite direction.
+pub(crate) async fn admit_follow_into(
+    app: &AppUseCase,
+    other: &Title,
+) -> AppResult<tokio::sync::OwnedRwLockReadGuard<()>> {
+    app.acquire_location_title_mutation(
+        &crate::location::ownership_guard::FILM_FILE_FOLLOW_ENTRY,
+        &other.id,
+    )
+    .await
+    .map_err(|error| {
+        let busy = matches!(error, AppError::LocationOperationBusy(_))
+            || error.validation_reason() == Some(crate::title_delete::IN_PROGRESS);
+        if busy {
+            AppError::validation_refused_with_facts(
+                reason::OTHER_TITLE_BUSY,
+                format!("{} is busy, so the film file did not follow", other.name),
+                vec![crate::RefusalFact::new(
+                    reason::OTHER_TITLE_ID_FACT,
+                    other.id.clone(),
+                )],
+            )
+        } else {
+            error
+        }
+    })
+}
+
+/// The destination permit for a follow's placement, taken without waiting.
+pub(crate) async fn try_follow_destination(
+    app: &AppUseCase,
+    destination: &Path,
+) -> AppResult<tokio::sync::OwnedMutexGuard<()>> {
+    app.runtime
+        .imports
+        .execution_coordinator
+        .try_acquire_destination(destination)
+        .await
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                reason::OTHER_TITLE_BUSY,
+                format!(
+                    "another import is placing {}, so the film file did not follow",
+                    destination.display()
+                ),
+            )
+        })
+}
+
+/// The recorded pair a file belongs to, when the file is the film's file on
+/// its title's side of a pair that still follows.
+pub(crate) async fn linked_pair_for_file(
+    app: &AppUseCase,
+    title: &Title,
+    file: &TitleMediaFile,
+) -> AppResult<Option<(FilmFileLink, FilmSide)>> {
+    if !file.role.is_primary() {
+        return Ok(None);
+    }
+    let records = app
+        .services
+        .catalog
+        .shows
+        .list_film_file_links_for_titles(std::slice::from_ref(&title.id))
+        .await?;
+    Ok(records.into_iter().find_map(|record| {
+        if record.state != FilmFileLinkState::Linked {
+            return None;
+        }
+        if record.series_title_id == title.id
+            && is_film_file(FilmSide::Series, &record.series_movie_link_id, file)
+        {
+            return Some((record, FilmSide::Series));
+        }
+        if record.movie_title_id == title.id
+            && title.facet == MediaFacet::Movie
+            && is_film_file(FilmSide::Movie, &record.series_movie_link_id, file)
+        {
+            return Some((record, FilmSide::Movie));
+        }
+        None
+    }))
+}
+
+/// Whether two names hold one file. Two reads, both needed for the answer.
+/// None when the answer is unknown: a name could not be read, or the disk
+/// cannot tell whether the two are one file. A name that is gone answers
+/// false.
+pub(crate) async fn names_share_file(first: &str, second: &str) -> Option<bool> {
+    let disk = Disk::process();
+    let read = |reading: Result<crate::disk::Mark, crate::disk::PathReading>| match reading {
+        Ok(mark) => Some(Some(mark)),
+        Err(crate::disk::PathReading::Missing { .. }) => Some(None),
+        Err(_) => None,
+    };
+    let first = read(disk.fingerprint(&stored_path_to_path_buf(first)).await)?;
+    let second = read(disk.fingerprint(&stored_path_to_path_buf(second)).await)?;
+    let (Some(first), Some(second)) = (first, second) else {
+        return Some(false);
+    };
+    if first.kind() != Some(crate::disk::EntryKind::File) {
+        return Some(false);
+    }
+    match first.same_file(&second) {
+        Sameness::Same => Some(true),
+        Sameness::Different => Some(false),
+        Sameness::CannotTell => None,
+    }
+}
+
+/// The size basis `side`'s profile measures the film's file by.
+fn side_size_basis(pair: &FilmPair, side: FilmSide) -> crate::quality_profile::CoverageSizeBasis {
+    match side {
+        FilmSide::Movie => crate::quality_profile::CoverageSizeBasis::default(),
+        FilmSide::Series => {
+            crate::quality_profile::CoverageSizeBasis::single(pair.link.movie.runtime_minutes)
+        }
+    }
+}
+
+/// Whether `side`'s title, holding no file for the film, takes `candidate`:
+/// its own profile allows the file's quality.
+async fn side_admits_file(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    side: FilmSide,
+    candidate: &TitleMediaFile,
+) -> AppResult<bool> {
+    let title = pair.title(side);
+    let profile = app.resolve_quality_profile_for_title(title).await?;
+    let context = app.resolve_canonical_scoring_context(title, &profile).await;
+    Ok(app.profile_allows_file(candidate, &context, side_size_basis(pair, side)))
+}
+
+/// Whether `side`'s title takes `candidate` in place of `current` under its
+/// own profile: the profile allows upgrades and the candidate sits at least
+/// as high on its ladder, ties accepted the way an import accepts them.
+async fn side_takes_file(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    side: FilmSide,
+    current: &TitleMediaFile,
+    candidate: &TitleMediaFile,
+) -> AppResult<bool> {
+    let title = pair.title(side);
+    let profile = app.resolve_quality_profile_for_title(title).await?;
+    if !profile.criteria.allow_upgrades {
+        return Ok(false);
+    }
+    let context = app.resolve_canonical_scoring_context(title, &profile).await;
+    let basis = side_size_basis(pair, side);
+    if !app.profile_allows_file(candidate, &context, basis) {
+        return Ok(false);
+    }
+    let pipeline = &context.profile().criteria.decision_pipeline;
+    let rank = |file: &TitleMediaFile| {
+        let bar = app.incumbent_bar(file, &context, basis);
+        (bar.ladder_key(pipeline), std::cmp::Reverse(bar.score))
+    };
+    Ok(rank(candidate) <= rank(current))
+}
+
+/// Whether follows into `title` are skipped because its facet is turned off.
+async fn facet_frozen(app: &AppUseCase, title: &Title) -> bool {
+    app.disabled_facets()
+        .await
+        .is_ok_and(|disabled| disabled.contains(&title.facet))
+}
+
+/// Give the paired title the film file `file_id` just placed in `title`: a
+/// hard link when the paired title holds no file, or, when it holds one its
+/// own profile would give up for this one, a hard link that replaces it
+/// through the upgrade finalization. Whatever stops that leaves the paired
+/// title as it was and marks the pair broken. A failure never fails the
+/// import or upgrade that called this.
+pub(crate) async fn follow_film_file_into_paired_title(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    title: &Title,
+    file_id: &str,
+) {
+    if let Err(error) = follow_inner(app, actor, import_id, title, file_id).await {
+        tracing::warn!(error = %error, title_id = %title.id, file_id = %file_id, "the paired title of the same film kept its file");
+    }
+}
+
+async fn follow_inner(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    title: &Title,
+    file_id: &str,
+) -> AppResult<()> {
+    let Some(file) = app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(file_id)
+        .await?
+    else {
+        return Ok(());
+    };
+    let Some((record, side)) = linked_pair_for_file(app, title, &file).await? else {
+        return Ok(());
+    };
+    let pair = load_film_pair(app, &record.series_movie_link_id, &record.movie_title_id).await?;
+    if !pair.link.metadata_active {
+        return Ok(());
+    }
+    let other_side = side.other();
+    if facet_frozen(app, pair.title(other_side)).await {
+        mark_film_link_broken(app, &record, reason::FACET_DISABLED).await;
+        return Ok(());
+    }
+    let current = side_film_file(app, &pair, other_side).await?;
+    let incumbent = match &current {
+        SideFile::One(current) if current.id == file.id => return Ok(()),
+        SideFile::One(current) => Some(current),
+        _ => None,
+    };
+    let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&pair.title(other_side).id);
+    if let Some(code) = bad_files
+        .follow_refusal(
+            app,
+            incumbent,
+            &crate::stored_paths::stored_path_to_path_buf(&file.file_path),
+        )
+        .await
+    {
+        mark_film_link_broken(app, &record, code).await;
+        return Err(AppError::validation_refused(
+            code,
+            "the paired title's bad files keep the film file from following",
+        ));
+    }
+    let outcome = match current {
+        SideFile::None => {
+            if side_admits_file(app, &pair, other_side, &file).await? {
+                link_into_other_side(app, actor, &pair, &file, side)
+                    .await
+                    .map(Some)
+            } else {
+                Err(AppError::validation_refused(
+                    reason::OTHER_SIDE_DECLINED,
+                    "the paired title's profile does not allow the file's quality",
+                ))
+            }
+        }
+        SideFile::Many => Err(AppError::validation_refused(
+            reason::AMBIGUOUS_FILES,
+            "the paired title holds more than one file for the film",
+        )),
+        SideFile::One(current) if current.id == file.id => Ok(None),
+        SideFile::One(current) => {
+            if side_takes_file(app, &pair, other_side, &current, &file).await? {
+                let other = app.title_for_naming(pair.title(other_side)).await;
+                crate::upgrade::replace_paired_film_file(
+                    app, actor, import_id, &other, &current, &file,
+                )
+                .await
+                .map(Some)
+            } else {
+                Err(AppError::validation_refused(
+                    reason::OTHER_SIDE_DECLINED,
+                    "the paired title's profile keeps its own file",
+                ))
+            }
+        }
+    };
+    match outcome {
+        Ok(Some(_)) => {
+            app.services
+                .catalog
+                .shows
+                .set_film_file_link(&linked_record(&pair))
+                .await
+        }
+        Ok(None) => Ok(()),
+        Err(error) => {
+            mark_film_link_broken(app, &record, film_link_failure_code(&error)).await;
+            Err(error)
+        }
+    }
+}
+
+impl AppUseCase {
+    /// Pair a series movie with the movie title of the same film so the two
+    /// share one file through a hard link.
+    ///
+    /// When exactly one side holds the film, a hard link to it is made in the
+    /// other title's folder and named by that title's library. When neither
+    /// does, the pair is recorded and the first import links into the other
+    /// side. When both hold names of one file, the pair is recorded as it is.
+    /// When both hold different files, nothing is replaced and the request is
+    /// refused with [`reason::BOTH_SIDES_HAVE_FILES`]. A link is never
+    /// replaced by a copy:
+    /// titles on different volumes are refused with [`reason::CROSS_VOLUME`].
+    pub async fn link_same_film_files(
+        &self,
+        actor: &User,
+        series_movie_link_id: &str,
+        movie_title_id: &str,
+    ) -> AppResult<FilmFileLink> {
+        let pair = load_film_pair(self, series_movie_link_id, movie_title_id).await?;
+        for title in [&pair.series, &pair.movie] {
+            self.require_library_permission(
+                actor,
+                &title.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
+            self.ensure_facet_enabled(&title.facet, "Sharing a film file")
+                .await?;
+        }
+        if !pair.link.metadata_active || !is_same_film(&pair) {
+            return Err(AppError::validation_refused(
+                reason::NOT_SAME_FILM,
+                format!(
+                    "{} is not the film the series movie {} names",
+                    pair.movie.name, pair.link.movie.title
+                ),
+            ));
+        }
+        let records = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&[pair.series.id.clone(), pair.movie.id.clone()])
+            .await?;
+        if let Some(existing) = records.iter().find(|record| {
+            record.series_movie_link_id == pair.link.id && record.movie_title_id == pair.movie.id
+        }) && existing.state == FilmFileLinkState::Linked
+        {
+            return Ok(existing.clone());
+        }
+        if records.iter().any(|record| {
+            (record.movie_title_id == pair.movie.id)
+                != (record.series_movie_link_id == pair.link.id)
+        }) {
+            return Err(AppError::validation_refused(
+                reason::ALREADY_PAIRED,
+                "the movie or the series movie is already paired with another title",
+            ));
+        }
+
+        let series_file = side_film_file(self, &pair, FilmSide::Series).await?;
+        let movie_file = side_film_file(self, &pair, FilmSide::Movie).await?;
+        match (series_file, movie_file) {
+            (SideFile::Many, _) | (_, SideFile::Many) => {
+                return Err(AppError::validation_refused(
+                    reason::AMBIGUOUS_FILES,
+                    "a side holds more than one file for the film",
+                ));
+            }
+            // Both names already hold one file (a pair recorded again after it
+            // was stopped or broken): record it without touching either name.
+            (SideFile::One(series), SideFile::One(movie)) => {
+                match names_share_file(&series.file_path, &movie.file_path).await {
+                    Some(true) => {}
+                    Some(false) => {
+                        return Err(AppError::validation_refused(
+                            reason::BOTH_SIDES_HAVE_FILES,
+                            "both titles already hold their own file for the film",
+                        ));
+                    }
+                    None => {
+                        return Err(AppError::validation_refused(
+                            reason::SHARING_UNKNOWN,
+                            "whether the two titles' files are one file could not be read",
+                        ));
+                    }
+                }
+            }
+            (SideFile::One(file), SideFile::None) => {
+                link_into_other_side(self, actor, &pair, &file, FilmSide::Series).await?;
+            }
+            (SideFile::None, SideFile::One(file)) => {
+                link_into_other_side(self, actor, &pair, &file, FilmSide::Movie).await?;
+            }
+            (SideFile::None, SideFile::None) => {}
+        }
+        let record = linked_record(&pair);
+        self.services
+            .catalog
+            .shows
+            .set_film_file_link(&record)
+            .await?;
+        record_film_link_change(
+            self,
+            crate::domain_events::DomainEventActor::from(actor),
+            std::slice::from_ref(&record),
+            FilmLinkChange::Linked,
+        )
+        .await;
+        Ok(record)
+    }
+}
+
+/// What a delete of a film's file shared with another title does with the
+/// other title's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkedFilmChoice {
+    /// Remove this title's name only. The other title keeps its name, and the
+    /// bytes stay on disk under it.
+    ThisNameOnly,
+    /// Remove the other title's name as well: the other title for a title
+    /// delete, the other title's film file for a file delete.
+    BothNames,
+}
+
+/// The other side of a pair a delete with [`LinkedFilmChoice::BothNames`]
+/// also removes, with the preview fingerprint the user confirmed for it: a
+/// title id for a title delete, a media file id for a file delete.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedFilmOther {
+    pub id: String,
+    pub preview_fingerprint: String,
+}
+
+/// The choice a delete with files carries when what it removes shares a film
+/// file with another title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedFilmDelete {
+    pub choice: LinkedFilmChoice,
+    pub others: Vec<LinkedFilmOther>,
+}
+
+impl LinkedFilmDelete {
+    fn confirmed_fingerprint(&self, id: &str) -> Option<String> {
+        self.others
+            .iter()
+            .find(|other| other.id == id)
+            .map(|other| other.preview_fingerprint.trim().to_string())
+            .filter(|fingerprint| !fingerprint.is_empty())
+    }
+}
+
+/// The other titles a both-names title delete also removes, with their
+/// current delete previews.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct LinkedFilmFollowers {
+    pub(crate) items: Vec<crate::DeleteTitlesJobItem>,
+    pub(crate) previews: Vec<crate::library::user_delete::DeleteTitlePreviewResult>,
+}
+
+fn other_title_fact(title_id: &str) -> Vec<crate::RefusalFact> {
+    vec![crate::RefusalFact::new(
+        reason::OTHER_TITLE_ID_FACT,
+        title_id.to_string(),
+    )]
+}
+
+fn delete_choice_required() -> AppError {
+    AppError::validation_refused(
+        reason::DELETE_CHOICE_REQUIRED,
+        "the film's file is shared with another title; choose whether to remove this name only or both names",
+    )
+}
+
+/// The refusal for the second removal of a both-names delete. The first
+/// removal stays done; the other title and its file are kept.
+pub(crate) fn second_delete_failed(other_title_id: &str, error: AppError) -> AppError {
+    AppError::validation_refused_with_facts(
+        reason::SECOND_DELETE_FAILED,
+        format!("the other title's name was kept: {error}"),
+        other_title_fact(other_title_id),
+    )
+}
+
+impl AppUseCase {
+    /// Before a title delete with files removes anything: the other titles of
+    /// the pairs these titles hold that the delete also removes. None unless
+    /// the choice is [`LinkedFilmChoice::BothNames`]; a pair whose two titles
+    /// are both being deleted adds nothing.
+    ///
+    /// Refuses without a choice when any title is paired, and refuses
+    /// [`LinkedFilmChoice::BothNames`] unless the actor manages every other
+    /// title and confirmed its current preview: a stale fingerprint refuses
+    /// the whole request with `TITLE_DELETE_PREVIEW_STALE` before anything is
+    /// removed. One read of the pairs, one of the other titles, and one
+    /// bulk preview of the other titles.
+    pub(crate) async fn linked_film_titles_to_delete(
+        &self,
+        actor: &User,
+        title_ids: &[String],
+        linked: Option<&LinkedFilmDelete>,
+    ) -> AppResult<LinkedFilmFollowers> {
+        let records = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(title_ids)
+            .await?;
+        let deleting = title_ids.iter().map(String::as_str).collect::<HashSet<_>>();
+        let mut others = std::collections::BTreeSet::new();
+        for record in &records {
+            let series = deleting.contains(record.series_title_id.as_str());
+            let movie = deleting.contains(record.movie_title_id.as_str());
+            if series && !movie {
+                others.insert(record.movie_title_id.clone());
+            } else if movie && !series {
+                others.insert(record.series_title_id.clone());
+            }
+        }
+        if others.is_empty() {
+            return Ok(LinkedFilmFollowers::default());
+        }
+        let linked = linked.ok_or_else(delete_choice_required)?;
+        if linked.choice == LinkedFilmChoice::ThisNameOnly {
+            return Ok(LinkedFilmFollowers::default());
+        }
+        let other_ids = others.into_iter().collect::<Vec<_>>();
+        let titles = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids(&other_ids)
+            .await?
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect::<HashMap<_, _>>();
+        let mut allowed_libraries = HashSet::new();
+        let mut items = Vec::with_capacity(other_ids.len());
+        for id in other_ids {
+            // A title already gone has no name left to remove.
+            let Some(title) = titles.get(&id) else {
+                continue;
+            };
+            if !allowed_libraries.contains(&title.library_id) {
+                self.require_library_permission(
+                    actor,
+                    &title.library_id,
+                    scryer_domain::LibraryPermission::ManageTitles,
+                )
+                .await
+                .map_err(|_| {
+                    AppError::validation_refused_with_facts(
+                        reason::DELETE_OTHER_PERMISSION_DENIED,
+                        "removing both names needs permission to manage the other title",
+                        other_title_fact(&id),
+                    )
+                })?;
+                allowed_libraries.insert(title.library_id.clone());
+            }
+            let fingerprint = linked.confirmed_fingerprint(&id).ok_or_else(|| {
+                AppError::validation_refused_with_facts(
+                    crate::title_delete::CONFIRMATION_REQUIRED,
+                    "the other title's delete preview must be confirmed before removing both names",
+                    other_title_fact(&id),
+                )
+            })?;
+            items.push(crate::DeleteTitlesJobItem {
+                title_id: id,
+                preview_fingerprint: Some(fingerprint),
+            });
+        }
+        if items.is_empty() {
+            return Ok(LinkedFilmFollowers::default());
+        }
+        let follower_ids = items
+            .iter()
+            .map(|item| item.title_id.clone())
+            .collect::<Vec<_>>();
+        let previews = match follower_ids.as_slice() {
+            [only] => {
+                let result = self.preview_delete_title_files_unpaired(actor, only).await;
+                vec![crate::library::user_delete::DeleteTitlePreviewResult {
+                    title_id: only.clone(),
+                    preview: result.as_ref().ok().cloned(),
+                    error: result.err().map(|error| error.to_string()),
+                }]
+            }
+            _ => {
+                self.preview_delete_titles_files(actor, &follower_ids)
+                    .await?
+                    .items
+            }
+        };
+        let current = previews
+            .iter()
+            .filter_map(|result| {
+                result
+                    .preview
+                    .as_ref()
+                    .map(|preview| (result.title_id.as_str(), preview.fingerprint.as_str()))
+            })
+            .collect::<HashMap<_, _>>();
+        for item in &items {
+            if current.get(item.title_id.as_str()).copied() != item.preview_fingerprint.as_deref() {
+                return Err(AppError::validation_refused_with_facts(
+                    crate::title_delete::PREVIEW_STALE,
+                    "the other title's delete preview changed; preview the delete again",
+                    other_title_fact(&item.title_id),
+                ));
+            }
+        }
+        Ok(LinkedFilmFollowers { items, previews })
+    }
+
+    /// Before a file delete from disk removes anything: the other side's film
+    /// file a [`LinkedFilmChoice::BothNames`] delete also removes, with the
+    /// confirmation for it and the pair. None when the file is not a film
+    /// file of a pair, when the other side holds no file, or for
+    /// [`LinkedFilmChoice::ThisNameOnly`].
+    pub(crate) async fn linked_film_file_to_delete(
+        &self,
+        actor: &User,
+        media_file: &TitleMediaFile,
+        linked: Option<&LinkedFilmDelete>,
+        typed_confirmation: Option<String>,
+    ) -> AppResult<
+        Option<(
+            TitleMediaFile,
+            crate::DeleteExecutionConfirmation,
+            FilmFileLink,
+        )>,
+    > {
+        // Only a film file can hold a pair: a series movie's file or a file
+        // with no episode. An episode file costs no read here.
+        if !media_file.role.is_primary()
+            || (media_file.series_movie_link_ids.is_empty() && media_file.episode_id.is_some())
+        {
+            return Ok(None);
+        }
+        let records = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(std::slice::from_ref(&media_file.title_id))
+            .await?;
+        let Some((record, side)) = records.into_iter().find_map(|record| {
+            if record.series_title_id == media_file.title_id
+                && is_film_file(FilmSide::Series, &record.series_movie_link_id, media_file)
+            {
+                Some((record, FilmSide::Series))
+            } else if record.movie_title_id == media_file.title_id
+                && is_film_file(FilmSide::Movie, &record.series_movie_link_id, media_file)
+            {
+                Some((record, FilmSide::Movie))
+            } else {
+                None
+            }
+        }) else {
+            return Ok(None);
+        };
+        let pair =
+            load_film_pair(self, &record.series_movie_link_id, &record.movie_title_id).await?;
+        let other = match side_film_file(self, &pair, side.other()).await? {
+            SideFile::None => return Ok(None),
+            SideFile::One(other) => Some(other),
+            SideFile::Many => None,
+        };
+        let linked = linked.ok_or_else(delete_choice_required)?;
+        if linked.choice == LinkedFilmChoice::ThisNameOnly {
+            return Ok(None);
+        }
+        let other_title = pair.title(side.other());
+        let Some(other) = other else {
+            return Err(AppError::validation_refused_with_facts(
+                reason::AMBIGUOUS_FILES,
+                "the other title holds more than one file for the film",
+                other_title_fact(&other_title.id),
+            ));
+        };
+        self.require_library_permission(
+            actor,
+            &other_title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await
+        .map_err(|_| {
+            AppError::validation_refused_with_facts(
+                reason::DELETE_OTHER_PERMISSION_DENIED,
+                "removing both names needs permission to manage the other title",
+                other_title_fact(&other_title.id),
+            )
+        })?;
+        let preview_fingerprint = linked.confirmed_fingerprint(&other.id).ok_or_else(|| {
+            AppError::validation_refused_with_facts(
+                crate::title_delete::CONFIRMATION_REQUIRED,
+                "the other file's delete preview must be confirmed before removing both names",
+                other_title_fact(&other_title.id),
+            )
+        })?;
+        // Checked before anything is removed: a stale preview of the other
+        // file refuses the whole delete.
+        let current = self
+            .preview_delete_media_file_unpaired(actor, &other.id)
+            .await
+            .ok()
+            .map(|preview| preview.fingerprint);
+        if current.as_deref() != Some(preview_fingerprint.as_str()) {
+            return Err(AppError::validation_refused_with_facts(
+                crate::delete_refusal::PREVIEW_STALE,
+                "the other file's delete preview changed; preview the delete again",
+                other_title_fact(&other_title.id),
+            ));
+        }
+        Ok(Some((
+            other,
+            crate::DeleteExecutionConfirmation {
+                preview_fingerprint,
+                typed_confirmation,
+            },
+            record,
+        )))
+    }
+
+    /// Forget the pairs a removed film file or deleted title held. Each title
+    /// keeps whatever file it still has. One read, and a write only when a
+    /// pair is found.
+    pub(crate) async fn clear_film_links_for_removed(
+        &self,
+        title_ids: &[String],
+        removed_file: Option<&TitleMediaFile>,
+    ) {
+        if title_ids.is_empty() {
+            return;
+        }
+        let records = match self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(title_ids)
+            .await
+        {
+            Ok(records) => records,
+            Err(error) => {
+                tracing::warn!(error = %error, "could not read the film links of removed titles or files");
+                return;
+            }
+        };
+        let doomed_records = records
+            .into_iter()
+            .filter(|record| match removed_file {
+                None => true,
+                Some(file) => {
+                    (record.series_title_id == file.title_id
+                        && is_film_file(FilmSide::Series, &record.series_movie_link_id, file))
+                        || (record.movie_title_id == file.title_id
+                            && is_film_file(FilmSide::Movie, &record.series_movie_link_id, file))
+                }
+            })
+            .collect::<Vec<_>>();
+        if doomed_records.is_empty() {
+            return;
+        }
+        let doomed = doomed_records
+            .iter()
+            .map(|record| record.series_movie_link_id.clone())
+            .collect::<Vec<_>>();
+        if let Err(error) = self
+            .services
+            .catalog
+            .shows
+            .clear_film_file_links(&doomed, &[])
+            .await
+        {
+            tracing::warn!(error = %error, "could not clear the film links of removed titles or files");
+            return;
+        }
+        record_film_link_change(
+            self,
+            crate::domain_events::DomainEventActor::system(),
+            &doomed_records,
+            FilmLinkChange::Cleared,
+        )
+        .await;
+    }
+}
+
+/// What a delete preview says about a film file shared with other titles:
+/// who the other titles are, and exactly what each choice removes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedFilmPreview {
+    pub others: Vec<LinkedFilmOtherPreview>,
+    pub this_name_only: LinkedFilmRemoval,
+    pub both_names: LinkedFilmRemoval,
+}
+
+/// One other title of a pair, as a delete preview shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedFilmOtherPreview {
+    /// Absent when the actor cannot manage the other title.
+    pub title_id: Option<String>,
+    /// Absent when the actor cannot manage the other title.
+    pub title_name: Option<String>,
+    /// Whether the actor can remove the other title's name. When false only
+    /// [`LinkedFilmChoice::ThisNameOnly`] is offered.
+    pub visible: bool,
+    /// The other title's film file, for a file delete. Absent when the actor
+    /// cannot manage the other title.
+    pub file_id: Option<String>,
+    /// Whether the two names hold one file right now. Absent when the actor
+    /// cannot manage the other title, or when it could not be read.
+    pub bytes_shared: Option<bool>,
+    /// The preview fingerprint to confirm for the other side: the other
+    /// title's delete preview for a title delete, the other file's for a file
+    /// delete. Absent when the other side cannot be removed, or when the
+    /// preview was asked for without the other side's preview.
+    pub preview_fingerprint: Option<String>,
+}
+
+/// The titles and paths a choice removes. A file delete keeps its titles, so
+/// its `title_ids` are empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LinkedFilmRemoval {
+    pub title_ids: Vec<String>,
+    pub paths: Vec<String>,
+}
+
+impl AppUseCase {
+    /// The paired-film part of a title delete preview, or None when the title
+    /// shares no film file. One read of the pairs, then per pair the pair's
+    /// rows, both film files and two fingerprints for a title the actor
+    /// manages. The other title's own delete preview, which the both-names
+    /// choice needs, is built only when `other_previews` asks for it.
+    /// Nothing is written.
+    pub(crate) async fn linked_film_title_preview(
+        &self,
+        actor: &User,
+        title_id: &str,
+        this: &crate::DeletePreview,
+        other_previews: bool,
+    ) -> AppResult<Option<LinkedFilmPreview>> {
+        let records = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&[title_id.to_string()])
+            .await?;
+        if records.is_empty() {
+            return Ok(None);
+        }
+        let mut preview = LinkedFilmPreview {
+            others: Vec::with_capacity(records.len()),
+            this_name_only: LinkedFilmRemoval {
+                title_ids: vec![title_id.to_string()],
+                paths: this.sample_paths.clone(),
+            },
+            both_names: LinkedFilmRemoval {
+                title_ids: vec![title_id.to_string()],
+                paths: this.sample_paths.clone(),
+            },
+        };
+        let mut seen = HashSet::new();
+        for record in records {
+            let side = if record.series_title_id == title_id {
+                FilmSide::Series
+            } else {
+                FilmSide::Movie
+            };
+            let pair =
+                load_film_pair(self, &record.series_movie_link_id, &record.movie_title_id).await?;
+            let other = pair.title(side.other());
+            if !seen.insert(other.id.clone()) {
+                continue;
+            }
+            let visible = self
+                .has_library_permission(
+                    actor,
+                    &other.library_id,
+                    scryer_domain::LibraryPermission::ManageTitles,
+                )
+                .await?;
+            if !visible {
+                preview.others.push(LinkedFilmOtherPreview::hidden());
+                continue;
+            }
+            let bytes_shared = match (
+                side_film_file(self, &pair, FilmSide::Series).await?,
+                side_film_file(self, &pair, FilmSide::Movie).await?,
+            ) {
+                (SideFile::One(series), SideFile::One(movie)) => {
+                    names_share_file(&series.file_path, &movie.file_path).await
+                }
+                _ => Some(false),
+            };
+            let other_preview = if other_previews {
+                self.preview_delete_title_files_unpaired(actor, &other.id)
+                    .await
+                    .ok()
+            } else {
+                None
+            };
+            if let Some(other_preview) = &other_preview {
+                preview.both_names.title_ids.push(other.id.clone());
+                preview
+                    .both_names
+                    .paths
+                    .extend(other_preview.sample_paths.iter().cloned());
+            }
+            preview.others.push(LinkedFilmOtherPreview {
+                title_id: Some(other.id.clone()),
+                title_name: Some(other.name.clone()),
+                visible,
+                file_id: None,
+                bytes_shared,
+                preview_fingerprint: other_preview.map(|other| other.fingerprint),
+            });
+        }
+        Ok(Some(preview))
+    }
+
+    /// The paired-film part of a file delete preview, or None when the file
+    /// is not a film file of a pair or the other title holds no film file.
+    /// The other file's own delete preview is built only when
+    /// `other_previews` asks for it. Nothing is written.
+    pub(crate) async fn linked_film_file_preview(
+        &self,
+        actor: &User,
+        file_id: &str,
+        other_previews: bool,
+    ) -> AppResult<Option<LinkedFilmPreview>> {
+        let Some(media_file) = self
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(file_id)
+            .await?
+        else {
+            return Ok(None);
+        };
+        if !media_file.role.is_primary()
+            || (media_file.series_movie_link_ids.is_empty() && media_file.episode_id.is_some())
+        {
+            return Ok(None);
+        }
+        let records = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(std::slice::from_ref(&media_file.title_id))
+            .await?;
+        let Some((record, side)) = records.into_iter().find_map(|record| {
+            if record.series_title_id == media_file.title_id
+                && is_film_file(FilmSide::Series, &record.series_movie_link_id, &media_file)
+            {
+                Some((record, FilmSide::Series))
+            } else if record.movie_title_id == media_file.title_id
+                && is_film_file(FilmSide::Movie, &record.series_movie_link_id, &media_file)
+            {
+                Some((record, FilmSide::Movie))
+            } else {
+                None
+            }
+        }) else {
+            return Ok(None);
+        };
+        let pair =
+            load_film_pair(self, &record.series_movie_link_id, &record.movie_title_id).await?;
+        let other_file = match side_film_file(self, &pair, side.other()).await? {
+            SideFile::None => return Ok(None),
+            SideFile::One(file) => Some(file),
+            SideFile::Many => None,
+        };
+        let other = pair.title(side.other());
+        let visible = self
+            .has_library_permission(
+                actor,
+                &other.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
+        let this_paths = vec![media_file.file_path.clone()];
+        let mut both_paths = this_paths.clone();
+        let other_preview = if visible {
+            let bytes_shared = match &other_file {
+                Some(file) => names_share_file(&media_file.file_path, &file.file_path).await,
+                None => Some(false),
+            };
+            let other_preview = match (&other_file, other_previews) {
+                (Some(file), true) => self
+                    .preview_delete_media_file_unpaired(actor, &file.id)
+                    .await
+                    .ok(),
+                _ => None,
+            };
+            if other_preview.is_some()
+                && let Some(file) = &other_file
+            {
+                both_paths.push(file.file_path.clone());
+            }
+            LinkedFilmOtherPreview {
+                title_id: Some(other.id.clone()),
+                title_name: Some(other.name.clone()),
+                visible,
+                file_id: other_file.as_ref().map(|file| file.id.clone()),
+                bytes_shared,
+                preview_fingerprint: other_preview.map(|preview| preview.fingerprint),
+            }
+        } else {
+            LinkedFilmOtherPreview::hidden()
+        };
+        Ok(Some(LinkedFilmPreview {
+            others: vec![other_preview],
+            this_name_only: LinkedFilmRemoval {
+                title_ids: Vec::new(),
+                paths: this_paths,
+            },
+            both_names: LinkedFilmRemoval {
+                title_ids: Vec::new(),
+                paths: both_paths,
+            },
+        }))
+    }
+}
+
+impl LinkedFilmOtherPreview {
+    /// A title the actor cannot manage: nothing about it is shown, and only
+    /// [`LinkedFilmChoice::ThisNameOnly`] is offered.
+    fn hidden() -> Self {
+        Self {
+            title_id: None,
+            title_name: None,
+            visible: false,
+            file_id: None,
+            bytes_shared: None,
+            preview_fingerprint: None,
+        }
+    }
+}
+
+impl AppUseCase {
+    /// The titles among `title_ids` that share a film file with a title not
+    /// in `title_ids`, and those other titles. One read.
+    pub(crate) async fn linked_film_sides_outside(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<(Vec<String>, Vec<String>)> {
+        if title_ids.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let records = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(title_ids)
+            .await?;
+        let requested = title_ids.iter().map(String::as_str).collect::<HashSet<_>>();
+        let mut linked = std::collections::BTreeSet::new();
+        let mut others = std::collections::BTreeSet::new();
+        for record in records {
+            let series = requested.contains(record.series_title_id.as_str());
+            let movie = requested.contains(record.movie_title_id.as_str());
+            if series && !movie {
+                linked.insert(record.series_title_id);
+                others.insert(record.movie_title_id);
+            } else if movie && !series {
+                linked.insert(record.movie_title_id);
+                others.insert(record.series_title_id);
+            }
+        }
+        Ok((linked.into_iter().collect(), others.into_iter().collect()))
+    }
+}
+
+impl AppUseCase {
+    /// Mark the linked pairs of titles a move copied to another volume as
+    /// broken with `FILM_LINK_MOVED_ACROSS_VOLUMES`. One read, and a write
+    /// only for a pair still recorded as linked. No file is read.
+    pub(crate) async fn break_film_links_moved_across_volumes(&self, title_ids: &[String]) {
+        let mut title_ids = title_ids.to_vec();
+        title_ids.sort();
+        title_ids.dedup();
+        let records = match self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&title_ids)
+            .await
+        {
+            Ok(records) => records,
+            Err(error) => {
+                tracing::warn!(error = %error, "could not read the film links of moved titles");
+                return;
+            }
+        };
+        for record in records {
+            if record.state != crate::FilmFileLinkState::Linked {
+                continue;
+            }
+            mark_film_link_broken(self, &record, reason::MOVED_ACROSS_VOLUMES).await;
+        }
+    }
+}
+
+/// A series movie a movie title about to be added could share its film file
+/// with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilmLinkAddCandidate {
+    pub series_movie_link_id: String,
+    pub series_title_id: String,
+    pub series_title_name: String,
+    /// The show's facet.
+    pub series_facet: MediaFacet,
+    /// Whether the series and the movie's destination root sit on one
+    /// volume, where a hard link can be made. Unknown reads as false.
+    pub shares_volume: bool,
+}
+
+impl AppUseCase {
+    /// The series movies, in libraries the actor manages, that name the film
+    /// with `tmdb_id` and are not paired yet: what a movie add can offer to
+    /// share a file with. Two reads, then one volume check per candidate
+    /// (two or three stats).
+    ///
+    /// `destination_root` must be a root of `library_id`, a movie library the
+    /// actor manages; otherwise no volume is checked and nothing is offered.
+    pub async fn film_link_add_candidates(
+        &self,
+        actor: &User,
+        tmdb_id: &str,
+        library_id: &str,
+        destination_root: &str,
+    ) -> AppResult<Vec<FilmLinkAddCandidate>> {
+        let tmdb_id = tmdb_id.trim();
+        if tmdb_id.is_empty() || destination_root.trim().is_empty() {
+            return Ok(Vec::new());
+        }
+        self.require_library_permission(
+            actor,
+            library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        let roots = self
+            .root_folders_for_library(library_id, &MediaFacet::Movie)
+            .await?;
+        if !roots.iter().any(|root| root.path == destination_root) {
+            return Ok(Vec::new());
+        }
+        // A facet turned off for the instance is offered nowhere.
+        let disabled = self.disabled_facets().await?;
+        if disabled.contains(&MediaFacet::Movie) {
+            return Ok(Vec::new());
+        }
+        let matches = self
+            .services
+            .catalog
+            .shows
+            .list_series_movie_links_by_movie_tmdb_ids(&[tmdb_id.to_string()])
+            .await?;
+        if matches.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut series_ids = matches
+            .iter()
+            .map(|candidate| candidate.series_title_id.clone())
+            .collect::<Vec<_>>();
+        series_ids.sort();
+        series_ids.dedup();
+        let paired = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&series_ids)
+            .await?
+            .into_iter()
+            .map(|record| record.series_movie_link_id)
+            .collect::<HashSet<_>>();
+        let series = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids(&series_ids)
+            .await?
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect::<HashMap<_, _>>();
+        let disk = Disk::process();
+        let destination = stored_path_to_path_buf(destination_root);
+        let mut managed = HashMap::new();
+        let mut candidates = Vec::new();
+        for candidate in matches {
+            if paired.contains(&candidate.series_movie_link_id) {
+                continue;
+            }
+            let Some(title) = series.get(&candidate.series_title_id) else {
+                continue;
+            };
+            if disabled.contains(&title.facet) {
+                continue;
+            }
+            let allowed = match managed.get(&title.library_id) {
+                Some(allowed) => *allowed,
+                None => {
+                    let allowed = self
+                        .has_library_permission(
+                            actor,
+                            &title.library_id,
+                            scryer_domain::LibraryPermission::ManageTitles,
+                        )
+                        .await?;
+                    managed.insert(title.library_id.clone(), allowed);
+                    allowed
+                }
+            };
+            if !allowed {
+                continue;
+            }
+            let shares_volume = match title.folder_path.as_deref() {
+                Some(folder) => {
+                    disk.shares_volume(&stored_path_to_path_buf(folder), &destination)
+                        .await
+                }
+                None => false,
+            };
+            candidates.push(FilmLinkAddCandidate {
+                series_movie_link_id: candidate.series_movie_link_id,
+                series_title_id: title.id.clone(),
+                series_title_name: title.name.clone(),
+                series_facet: title.facet.clone(),
+                shares_volume,
+            });
+        }
+        Ok(candidates)
+    }
+}
+
+/// A change to a pair the two titles' history records.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum FilmLinkChange<'a> {
+    Linked,
+    Broken(&'a str),
+    Cleared,
+}
+
+/// Record `change` on both titles of `record`: one batched append, after one
+/// read of the two titles. A title already gone gets no event.
+pub(crate) async fn record_film_link_change(
+    app: &AppUseCase,
+    actor: crate::domain_events::DomainEventActor,
+    records: &[FilmFileLink],
+    change: FilmLinkChange<'_>,
+) {
+    if records.is_empty() {
+        return;
+    }
+    let mut ids = records
+        .iter()
+        .flat_map(|record| {
+            [
+                record.series_title_id.clone(),
+                record.movie_title_id.clone(),
+            ]
+        })
+        .collect::<Vec<_>>();
+    ids.sort();
+    ids.dedup();
+    let titles = match app.services.catalog.titles.get_by_ids(&ids).await {
+        Ok(titles) => titles
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect::<HashMap<_, _>>(),
+        Err(error) => {
+            tracing::warn!(error = %error, "could not read the titles of a changed film link");
+            return;
+        }
+    };
+    let mut events = Vec::new();
+    for record in records {
+        for (this_id, other_id) in [
+            (&record.series_title_id, &record.movie_title_id),
+            (&record.movie_title_id, &record.series_title_id),
+        ] {
+            let Some(this) = titles.get(this_id) else {
+                continue;
+            };
+            let data = scryer_domain::FilmFileLinkEventData {
+                title: crate::domain_events::title_context_snapshot(this),
+                series_movie_link_id: record.series_movie_link_id.clone(),
+                other_title_id: other_id.clone(),
+                other_title_name: titles
+                    .get(other_id)
+                    .map(|other| other.name.clone())
+                    .unwrap_or_default(),
+                reason: match change {
+                    FilmLinkChange::Broken(code) => Some(code.to_string()),
+                    _ => None,
+                },
+            };
+            let payload = match change {
+                FilmLinkChange::Linked => DomainEventPayload::FilmFileLinked(data),
+                FilmLinkChange::Broken(_) => DomainEventPayload::FilmFileLinkBroken(data),
+                FilmLinkChange::Cleared => DomainEventPayload::FilmFileLinkCleared(data),
+            };
+            events.push(crate::domain_events::new_title_domain_event(
+                actor.clone(),
+                this,
+                payload,
+            ));
+        }
+    }
+    if let Err(error) = app.append_domain_events(events).await {
+        tracing::warn!(error = %error, "could not record a film link change in history");
+    }
+}
+
+impl AppUseCase {
+    /// Stop pairing a series movie with its movie title. Both names and the
+    /// bytes stay as they are; later imports no longer follow into the other
+    /// title.
+    pub async fn unlink_same_film_files(
+        &self,
+        actor: &User,
+        series_movie_link_id: &str,
+    ) -> AppResult<()> {
+        let link = self
+            .services
+            .catalog
+            .shows
+            .get_series_movie_link_by_id(series_movie_link_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                    format!("series movie {series_movie_link_id}"),
+                )
+            })?;
+        let Some(record) = self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(std::slice::from_ref(&link.series_title_id))
+            .await?
+            .into_iter()
+            .find(|record| record.series_movie_link_id == link.id)
+        else {
+            return Ok(());
+        };
+        let titles = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids(&[
+                record.series_title_id.clone(),
+                record.movie_title_id.clone(),
+            ])
+            .await?;
+        for title in &titles {
+            self.require_library_permission(
+                actor,
+                &title.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
+        }
+        self.services
+            .catalog
+            .shows
+            .clear_film_file_links(std::slice::from_ref(&record.series_movie_link_id), &[])
+            .await?;
+        record_film_link_change(
+            self,
+            crate::domain_events::DomainEventActor::from(actor),
+            std::slice::from_ref(&record),
+            FilmLinkChange::Cleared,
+        )
+        .await;
+        Ok(())
+    }
+}
+
+impl AppUseCase {
+    /// The recorded pairs of `title_ids`, with no permission check: callers
+    /// pass titles the actor already reads. One read.
+    pub async fn film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<FilmFileLink>> {
+        if title_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(title_ids)
+            .await
+    }
+}

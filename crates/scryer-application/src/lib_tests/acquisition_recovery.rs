@@ -100,6 +100,7 @@ async fn notification_broadcast_wakes_once_for_notification_batches() {
                     reason: Some("not parsable".to_string()),
                     skip_reason: None,
                     episode_ids: Vec::new(),
+                    reason_code: None,
                 }),
             ),
             crate::domain_events::new_global_domain_event(
@@ -903,6 +904,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         .await
         .expect("record the live submission");
     *client.queue_items.lock().await = vec![DownloadQueueItem {
+        client_job_protocol: None,
         id: "lantern-quay-live".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: None,
@@ -1734,6 +1736,8 @@ enum FailedGrabKind {
     OtherImportVerdict,
     /// The download client reported the failure.
     ClientReported,
+    /// Import took nothing from the download and the refusal settles it.
+    ImportRefused,
 }
 
 /// Runs failure handling for a grab served by `indexer-a` and returns the
@@ -1799,6 +1803,13 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
             true,
         ),
         FailedGrabKind::OtherImportVerdict => (vec!["warning timed out".into()], true),
+        FailedGrabKind::ImportRefused => (
+            vec![crate::tracked_downloads::TrackedStatusMessage::new(
+                crate::tracked_downloads::TrackedStatusMessageKind::ImportRefused,
+                "not an upgrade for the library file",
+            )],
+            true,
+        ),
         FailedGrabKind::ClientReported => {
             client_item.attention_reason = Some("connection reset by server".to_string());
             (Vec::new(), false)
@@ -1873,6 +1884,20 @@ async fn an_executables_failure_on_one_indexer_blocks_the_release_on_every_index
     assert_eq!(entries[0].indexer_id, "", "the block names no indexer");
     assert!(blocked_on(&app, &title_id, "indexer-a").await);
     assert!(blocked_on(&app, &title_id, "indexer-b").await);
+}
+
+#[tokio::test]
+async fn a_refused_import_fails_the_grab_and_blocks_it_on_its_own_indexer() {
+    let (app, title_id) = fail_grab_from_indexer_a(FailedGrabKind::ImportRefused).await;
+    let entries = title_blocklist_entries(&app, &title_id).await;
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].indexer_id, "indexer-a");
+    assert_eq!(
+        entries[0].reason.as_deref(),
+        Some("import rejected: not an upgrade for the library file"),
+        "the entry names import's verdict, not the client's report"
+    );
+    assert!(!blocked_on(&app, &title_id, "indexer-b").await);
 }
 
 #[tokio::test]
@@ -4554,6 +4579,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .expect("record active episode submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        client_job_protocol: None,
         id: "episode-one-active".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: Some(episode_one.id.clone()),
@@ -4793,6 +4819,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         .expect("record active season pack submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        client_job_protocol: None,
         id: "season-one-pack".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: None,
@@ -5341,14 +5368,34 @@ async fn seed_series_scope_fixture(
     (app, title, indexer_client, episode_ids)
 }
 
-/// The episode searches issued so far, in order, as `(season, episode)`.
+/// The episode searches issued so far, in order, as `(season, episode)`: one
+/// entry per search, however many query forms it sent.
+///
+/// An episode search hands every query form (`SxxEyy`, `Sxx`, ...) to the
+/// indexer client in one call, and the real client folds them into one request
+/// per strategy tier. This stand-in records each form as its own call, so the
+/// forms are grouped back by the search session that sent them.
 async fn episode_searches(indexer_client: &TrackingIndexerClient) -> Vec<(u32, u32)> {
-    indexer_client
-        .searches
-        .lock()
-        .await
+    let searches = indexer_client.searches.lock().await;
+    let contexts = indexer_client.learning_contexts.lock().await;
+    assert_eq!(
+        searches.len(),
+        contexts.len(),
+        "every recorded query carries its learning context"
+    );
+    let mut sessions = HashSet::new();
+    searches
         .iter()
-        .filter_map(|search| Some((search.season?, search.episode?)))
+        .zip(contexts.iter())
+        .filter_map(|(search, context)| {
+            let scope = (search.season?, search.episode?);
+            let session = context
+                .as_ref()
+                .expect("a background episode search carries its learning context")
+                .search_session_id
+                .clone();
+            sessions.insert(session).then_some(scope)
+        })
         .collect()
 }
 
@@ -12259,6 +12306,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         .expect("record active movie submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        client_job_protocol: None,
         id: "movie-active".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: None,
@@ -20456,6 +20504,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         .await
         .expect("record the live episode submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        client_job_protocol: None,
         id: "season-seven-episode-live".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: Some(episode_id),

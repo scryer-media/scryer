@@ -114,6 +114,28 @@ const en: LocaleDictionary = {
     "The media structure is malformed. Review the source file before importing.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "The media is encrypted and could not be verified.",
+  "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
+    "This file is marked bad for the title, so it was not imported.",
+  "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
+    "The title’s bad files could not be checked, so the import waits for review.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "This would replace a file marked bad for the title, so it waits for review.",
+  "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
+    "This report is not eligible for the selected action.",
+  "error.reason.MEDIA_RECYCLE_FAILED": "The file could not be recycled.",
+  "error.reason.MEDIA_DETAILS_TOO_LONG":
+    "The details are too long. Use at most 4096 characters.",
+  "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
+    "Describe the problem when the reason is Something else.",
+  "error.reason.MEDIA_REASON_UNKNOWN": "That report reason is not recognized.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
+    "This file has other hard links, so recycling it would not free it. Mark it bad instead.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
+    "This file is hard-linked to its download copy. Recycle both names, or cancel.",
+  "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
+    "Recycling a reported file is not supported on this platform. Mark it bad instead.",
+  "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
+    "This item is a file marked bad for its title. Confirm to restore it and unmark it.",
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer cannot connect to the metadata gateway because your system clock is off by more than 5 minutes. Synchronize your system clock and restart Scryer.",
@@ -4568,6 +4590,8 @@ const en: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND":
     "This TorBox client has no such download.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "The TorBox client has no API token.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "The TorBox account holds more items than Scryer checks a new download against. Remove some items in TorBox.",
   "settings.publicUrlTitle": "Public URL",
   "settings.publicUrlHelp":
     "The address people and services use to reach Scryer, such as https://scryer.example.com. Account linking and OAuth use a change immediately; passkeys use it after Scryer restarts.",
@@ -5963,6 +5987,12 @@ const en: LocaleDictionary = {
   "settings.mediaServerEnabled": "Enable media server connection",
   "settings.mediaServerAuthCapabilities": "Permissions",
   "settings.mediaServerAutoAddEnabled": "Auto-add new verified users",
+  "settings.mediaServerRefreshOffer":
+    "Refresh this server's library when Scryer imports, renames, deletes or moves media",
+  "settings.mediaServerRefreshOfferHelp":
+    "Subscribes this connection under Notifications to: {{events}}. You can change or remove it there.",
+  "settings.mediaServerRefreshPluginMissing":
+    "Library refresh after imports needs this server's notification plugin, which is not installed. To install it, open",
   "settings.mediaServerPathMappings": "Path Mappings",
   "settings.mediaServerPathMappingsHelp":
     "Each rule is saved as server path => Scryer path.",
@@ -6054,6 +6084,8 @@ const en: LocaleDictionary = {
   "settings.downloadClientPriority": "Priority",
   "settings.downloadClientRemoveCompleted": "Remove Completed",
   "settings.downloadClientRemoveFailed": "Remove Failed",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "Remove Failed covers downloads that failed in the client. A torrent whose import Scryer refused is always cleaned up like an imported one: it seeds to its goal, then the client removes it.",
   "settings.downloadClientUseSslInfo":
     "Use SSL/TLS when connecting to this download client.",
   "settings.downloadClientEnabledInfo":
@@ -6581,6 +6613,8 @@ const en: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Future episodes",
   "search.monitorType.missingAndFutureEpisodes": "Missing + future episodes",
   "search.monitorType.allEpisodes": "All episodes",
+  "search.monitorType.pilot": "Pilot episode",
+  "search.monitorType.allSeasonPilots": "First episode of every season",
   "search.monitorType.none": "None",
   "search.monitorType.advanced": "Advanced",
 
@@ -6701,6 +6735,11 @@ const en: LocaleDictionary = {
   "title.clearBlockedRelease": "Remove {{releaseName}} from the blocklist",
   "title.clearBlockedReleaseHint":
     "Remove this release from the blocklist so it can be grabbed again",
+  "title.markedBadFile": "Marked bad",
+  "title.badFileEntry": "Bad file ({{size}})",
+  "title.unmarkBadFile": "Unmark bad file {{releaseName}}",
+  "title.unmarkBadFileHint":
+    "Unmark this file so the same content can be imported again. The report stays approved.",
   "title.contextAdded": "Added",
   "title.columns": "Columns",
   "title.toggleColumns": "Toggle columns",
@@ -7120,6 +7159,11 @@ const en: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Assign several episodes to this file",
   "queue.manualImportApplySuggestions": "Apply suggestions to all",
+  "queue.manualImportVerdict.UPGRADE": "Upgrade",
+  "queue.manualImportVerdict.EQUAL": "Same quality",
+  "queue.manualImportVerdict.DOWNGRADE": "Downgrade",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "New file",
+  "queue.manualImportVerdictEstimated": "estimated",
   "queue.manualImportApplySuggestionsSelected": "Apply suggestions to selected",
   "queue.manualImportSelectAll": "Select all",
   "queue.manualImportSelectNone": "Select none",
@@ -8493,6 +8537,90 @@ const en: LocaleDictionary = {
     "Some ranges or warnings were omitted because the report limit was reached.",
   "mediaFile.subtitleCount": "{{count}} Subs",
   "mediaFile.delete": "Delete file",
+  "mediaFile.markBad": "Mark bad",
+  "mediaFile.markBadFile": "Mark bad: {{file}}",
+  "mediaFile.numberedVersion": "File version {{number}}",
+  "mediaFile.markBadDescription":
+    "Report {{file}} as bad. Report rules or an operator decide what happens next.",
+  "mediaFile.markBadOnly": "Mark bad only",
+  "mediaFile.markBadOnlyHint":
+    "Keep the file on disk and mark it bad, so the same file is not imported again for this title.",
+  "mediaFile.markBadRecycleSearch": "Mark bad, recycle, and search",
+  "mediaFile.markBadRecycleSearchHint":
+    "Also ask an operator to recycle the file and search for a replacement. Rules can mark a file bad but never recycle it.",
+  "mediaFile.markBadReason": "What’s wrong with this file?",
+  "mediaIssue.reasonLabel": "Reason",
+  "mediaIssue.reason.corrupted": "Does not play, or plays damaged",
+  "mediaIssue.reason.wrongContent": "Wrong movie or episode",
+  "mediaIssue.reason.wrongLanguage": "Wrong audio language",
+  "mediaIssue.reason.audioOutOfSync": "Audio out of sync",
+  "mediaIssue.reason.poorQuality": "Far worse than its quality suggests",
+  "mediaIssue.reason.other": "Something else",
+  "mediaFile.submitBadReport": "Submit report",
+  "mediaFile.markBadSubmitted": "Bad-media report submitted",
+  "mediaFile.markBadSubmitFailed":
+    "The report could not be submitted. Check that this version is still available and try again.",
+  "mediaIssue.reviewTitle": "Bad-media review",
+  "mediaIssue.reviewHint":
+    "Review reported files for each library. A file marked bad appears in its title’s blocked releases; removing it there unmarks the file.",
+  "mediaIssue.unmarkHint":
+    "Approving marks the file bad on its title’s blocklist. To unmark it later, remove the entry from the title’s blocked releases.",
+  "mediaIssue.library": "Library",
+  "mediaIssue.reports": "Reports",
+  "mediaIssue.reviewStatus": "Review status",
+  "mediaIssue.pending": "Pending review",
+  "mediaIssue.approved": "Approved",
+  "mediaIssue.rejected": "Rejected",
+  "mediaIssue.canceled": "Canceled",
+  "mediaIssue.allReports": "All reports",
+  "mediaIssue.noPending": "No reports are waiting for review in this library.",
+  "mediaIssue.noReports": "No bad-media reports in this library.",
+  "mediaIssue.reportsFailed":
+    "Could not load the reports. Refresh to try again.",
+  "mediaIssue.previousPage": "Previous page",
+  "mediaIssue.nextPage": "Next page",
+  "mediaIssue.viewReport": "View report",
+  "mediaIssue.hideReport": "Hide report",
+  "mediaIssue.titleId": "Title: {{id}}",
+  "mediaIssue.file": "Affected file",
+  "mediaIssue.episodes": "Affected episodes and linked movies",
+  "mediaIssue.noEpisodeAssociations": "No episode or linked movie associations",
+  "mediaIssue.requestedAction": "Requested action",
+  "mediaIssue.approvedAction": "Approved action",
+  "mediaIssue.executionError": "Execution error",
+  "mediaIssue.notStarted": "No action started",
+  "mediaIssue.blocked": "Marked bad",
+  "mediaIssue.recycling": "Recycling",
+  "mediaIssue.recycleFailed": "Recycle failed",
+  "mediaIssue.noEligibleRelease": "No eligible replacement release",
+  "mediaIssue.downloadQueued": "Replacement download queued",
+  "mediaIssue.replacementImported": "Replacement imported",
+  "mediaIssue.searching": "Replacement search",
+  "mediaIssue.approveMarkOnly": "Approve mark bad only",
+  "mediaIssue.approveMarkOnlyHint":
+    "Mark the file bad on its title’s blocklist and leave it on disk. The same file is not imported again for this title.",
+  "mediaIssue.reviewRecycle": "Review recycle and search",
+  "mediaIssue.approveRecycle": "Approve recycle and search",
+  "mediaIssue.approveRecycleHint":
+    "Review the files below. Approval marks the file bad, moves it to the recycle bin with any copy of it left in its download folder, and searches for a replacement.",
+  "mediaIssue.hardLinkedPair":
+    "This file is hard-linked to its copy in the download folder, so both names point to the same data. Recycling frees the space only if both names go to the recycle bin. Recycle both names, or cancel.",
+  "mediaIssue.recycleBothNames": "Recycle both names",
+  "mediaIssue.previewFingerprint": "Reviewed file fingerprint",
+  "mediaIssue.typeConfirmation": "Type DELETE to approve recycling.",
+  "mediaIssue.unexpectedPreviewScope":
+    "The preview does not identify exactly one media file. This report cannot be approved for recycling.",
+  "mediaIssue.reviewSaved":
+    "Review saved. Switch to All reports to see its execution status.",
+  "mediaIssue.recycleUnavailable":
+    "The recycle bin is disabled or unavailable. You can still approve mark bad only.",
+  "mediaIssue.remediationUnavailable":
+    "This report is not eligible for the selected action.",
+  "mediaIssue.reportedFileChanged":
+    "The reported file no longer matches the report. Ask for a new report on the current file.",
+  "mediaIssue.reject": "Reject report",
+  "mediaIssue.rejectHint":
+    "Reject this report without marking the file bad or changing files.",
   "subtitle.batchProgress":
     "Searching subtitles: {{completed}} of {{total}} processed.",
   "subtitle.batchCompleted":
@@ -8772,6 +8900,8 @@ const en: LocaleDictionary = {
   "status.editingRule": "Editing rule {{name}}",
   "status.deletingRule": "Delete rule {{name}}?",
   "status.mediaServerCreated": "Media server connection saved.",
+  "status.mediaServerRefreshSubscriptionFailed":
+    "Media server connection saved, but these library refresh subscriptions were not created: {{events}}. {{reason}}",
   "status.mediaServerUpdated": "Media server connection updated.",
   "status.mediaServerDeleted": "Deleted media server {{name}}.",
   "status.plexServersDiscovered": "Plex servers loaded.",
@@ -8899,7 +9029,7 @@ const en: LocaleDictionary = {
   "profile.linkedAccountConnection": "Connection",
   "profile.linkedAccountUnknownConnection": "Unknown connection",
   "profile.linkedAccountStatus": "Status",
-  "profile.linkJellyfinAccount": "Link Jellyfin",
+  "profile.linkJellyfinAccount": "Link Jellyfin / Silo",
   "profile.linkPlexAccount": "Link Plex",
   "profile.linkAccountConnection": "Connection",
   "profile.linkAccountUsername": "Username",
@@ -8929,7 +9059,7 @@ const en: LocaleDictionary = {
     "Too many sign-in attempts. Please wait a moment and try again.",
   "auth.signInWithScryerPassword": "Sign in with Scryer password",
   "auth.signInWithPasskey": "Sign in with passkey",
-  "auth.signInWithJellyfin": "Sign in with Jellyfin",
+  "auth.signInWithJellyfin": "Sign in with Jellyfin / Silo",
   "auth.jellyfinFailed": "Jellyfin sign-in failed.",
   "auth.signInWithPlex": "Sign in with Plex",
   "auth.plexFailed": "Plex sign-in failed.",
@@ -9154,7 +9284,7 @@ const en: LocaleDictionary = {
   "settings.notificationNoProviders":
     "No notification plugins installed. Install a notification plugin from the Plugins page first.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "Grabbed Release",
   "settings.notificationEvent.download": "Download Failed",
   "settings.notificationEvent.upgrade": "Upgrade Imported",
@@ -9870,6 +10000,12 @@ const en: LocaleDictionary = {
     "Restore {{count}} selected file to its original path.",
   "settings.recycleBinRestoreDescriptionOther":
     "Restore {{count}} selected files to their original paths.",
+  "settings.recycleBinRestoreBadFileOne":
+    "1 item is a file marked bad for its title.",
+  "settings.recycleBinRestoreBadFileOther":
+    "{{count}} items are files marked bad for their titles.",
+  "settings.recycleBinRestoreClearBadFiles":
+    "Restore them anyway and unmark them. This needs permission to manage those titles.",
   "settings.recycleBinDeleteSelectedConfirmOne":
     "Permanently delete {{count}} selected recycle-bin file. This cannot be undone.",
   "settings.recycleBinDeleteSelectedConfirmOther":
@@ -10341,6 +10477,8 @@ const en: LocaleDictionary = {
     "How many of those episodes have a file",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "How many of those episodes are monitored",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "How many of those episodes are unmonitored because the filler or recap policy skips them",
   "settings.refLifecycleFactsEpisodePositionByAirDate":
     "Episode rank by air date within its show",
   "settings.refLifecycleFactsSeasonPositionByAirDate":
@@ -10447,6 +10585,8 @@ const en: LocaleDictionary = {
     "Number of those episodes that have a file",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Number of those episodes that are monitored",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "Number of those episodes left unmonitored by the filler or recap policy; always 0 for a title that is not anime",
   "settings.refLifecycleFactsEpisodePositionByAirDateValue":
     "Rank 1 is the newest eligible downloaded, aired non-special episode. Equal air dates use season and episode numbers, then stable IDs.",
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
@@ -10580,6 +10720,20 @@ const en: LocaleDictionary = {
     "Whether any user marked the subject a favorite on Jellyfin or Emby",
   "settings.refLifecycleFactsFavoritedByAnyRequester":
     "Whether one of the title's requesters marked the subject a favorite on Jellyfin or Emby",
+  "settings.refLifecycleFactsSeasonProgress":
+    "One entry per season in scope with how far its watchers have got, specials left out",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumber":
+    "Season of the furthest episode one of the title's requesters has played or is playing now",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
+    "Number of the furthest episode one of the title's requesters has played or is playing now, within its season",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
+    "Share of that furthest season's aired episodes the requester has played, from 0 to 100; unknown when the season has an episode whose airing cannot be told",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
+    "Season of the episode a requester played or is playing most recently",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
+    "Number of the episode a requester played or is playing most recently, within its season",
+  "settings.refLifecycleFactsWatchProgressByUser":
+    "One entry per linked user who played an episode in scope, with how far they have got",
   "settings.refLifecycleFileAudioCodec":
     "Audio codec of the file's main audio stream",
   "settings.refLifecycleFileAudioChannels": "Number of audio channels",
@@ -10602,6 +10756,39 @@ const en: LocaleDictionary = {
     "When they last played the subject; null when one of their plays has no time",
   "settings.refLifecycleWatcherPlayCount":
     "How many times they played the subject, summed across media servers",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— One entry per season in input.facts.season_progress",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— One entry per season in input.observations.season_progress.value",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— One entry per watcher in input.facts.watch_progress_by_user",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— One entry per watcher in input.observations.watch_progress_by_user.value",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "The season number",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "Episodes of the season that have aired; null when one of its episodes has an airing that cannot be told",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "The most aired episodes of the season one requester has played; null when nobody requested the title or the aired count is null",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "The highest episode of the season one requester has played or is playing now, whatever its air date; null when none has",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "Aired episodes of the season any linked user has played; null when the aired count is null",
+  "settings.refLifecycleWatchProgressUserId": "Id of the Scryer user",
+  "settings.refLifecycleWatchProgressUsername": "Username of the Scryer user",
+  "settings.refLifecycleWatchProgressIsRequester":
+    "Whether the user requested the title",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "Episodes in scope the user has played, aired or not",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "Season of the furthest episode the user has played or is playing now",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "Number of the furthest episode the user has played or is playing now, within its season",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "Season of the user's most recent play, an episode playing now included; null when one of their plays has no time",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "Episode number of the user's most recent play, an episode playing now included; null when one of their plays has no time",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "When the user last played an episode in scope, or was last seen playing one; null when one of their plays has no time",
   "settings.refLifecycleRatingSource": "Source of the rating",
   "settings.refLifecycleRatingValue":
     "The rating on the source's own scale, when the source gives one",
@@ -10720,6 +10907,20 @@ const en: LocaleDictionary = {
     "True when a favorite read from Jellyfin or Emby covers the subject, counted as for favorited_by_user_ids, whether or not the account is linked to a Scryer user. False once every account on every enabled Jellyfin and Emby server has had its favorites read in full recently and none covers the subject. Unknown with reason audience_favorites_not_read while some account on such a server has no recent complete read, with reason audience_favorites_unsupported while a Plex server is enabled, since Plex accounts could have favorites Scryer cannot read, and with reason favorites_unsupported, favorite_member_unobservable or favorites_unreadable as for favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "True when a requester marked the subject a favorite, counted as for favorited_by_user_ids; absent with reason title_not_requested when nobody requested it, unknown with reason requester_not_linked when a requester has no linked media server account, with reason favorites_member_not_read when a requester's favorites have no recent complete read, and with reason favorites_unsupported, favorite_member_unobservable or favorites_unreadable as for favorited_by_user_ids.",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "One entry per season in scope, by season number. A played episode counts toward how far a watcher reached whatever its air date says; a season with an episode whose airing cannot be told has null aired and watched counts. The requester figures are the best single requester's, and null when nobody requested the title. Unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "The highest season and episode any requester has played or is playing now; a rewatch of an earlier episode never lowers it. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "The episode number of requester_furthest_season_number's furthest episode, within its season. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "The aired episodes of the furthest season that the requester there has played, as a percentage of the season's aired episodes. An episode playing now moves the furthest season but counts as played only once a sweep has recorded the play. Unknown with reason episode_air_date_unresolved when that season has an episode whose airing cannot be told. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "The season of a requester's most recent play, an episode playing now included. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "The episode number of a requester's most recent play, an episode playing now included, within its season. Unknown with reason episode_play_time_missing when one of their plays has no time. Absent with reason title_not_requested when nobody requested the title, and with reason never_watched when no requester has played or is playing an episode in scope; unknown with reason requester_not_linked or requester_not_yet_swept when a requester cannot be observed. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "One entry per linked user who played an episode in scope, by user id. Unknown with reason user_not_found when one of them no longer exists. Unknown while watch signals are incomplete or stale, or while a played item has no linked user; absent with reason not_a_series for a movie.",
   "settings.refLifecycleFileAudioLanguages":
     "Audio languages present in the file",
   "settings.refLifecycleFileSubtitleLanguages":
@@ -10945,6 +11146,19 @@ const en: LocaleDictionary = {
     "Added by a list and never watched",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "Adds the needs-review tag to titles a list added more than 90 days ago that nobody has played. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "Next season once a requester is 80% through",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "Monitors a season once a requester has reached 80% of the way through the previous season's aired episodes, such as episode 8 of 10, which also searches for it. This happens within about 15 minutes of the requester starting that episode. Request only the first season and each later one follows as it is watched. A season the requester has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle": "Pulsarr: Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrPilotRollingDescription":
+    "For shows added with the Pilot episode monitor type. Once anyone watching starts the pilot, the rest of season 1 is monitored, and each later season is monitored once anyone watching is two episodes from the end of the season before it. Monitoring a season also searches for it. This happens within about 15 minutes of that episode starting. A season someone has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle": "Pulsarr: First Season Rolling",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
+    "For shows added with only season 1 monitored. Each later season is monitored once anyone watching is two episodes from the end of the season before it, which also searches for it. This happens within about 15 minutes of that episode starting. A season that is already fully monitored, or that someone has already finished, is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle": "Pulsarr: All Season Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
+    "For shows added with the First episode of every season monitor type. Once anyone watching starts a season's first episode, the rest of that season is monitored, which also searches for it. This happens within about 15 minutes of that episode starting. A season someone has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
 
   // ── Request rules ───────────────────────────────────────────────────
   "settings.requestRules": "Request Rules",
@@ -11065,7 +11279,9 @@ const en: LocaleDictionary = {
   "settings.refReqOutputSetLeaseDays":
     "set_lease_days := 30 — approve with this lease. 0 keeps the title forever; otherwise 1 to 3650 days.",
   "settings.refReqOutputSetMonitor":
-    'set_monitor := "FUTURE_EPISODES" — approve with this monitoring: MONITORED or UNMONITORED for movies; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES or NONE for series and anime.',
+    'set_monitor := "FUTURE_EPISODES" — approve with this monitoring: MONITORED or UNMONITORED for movies; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS or NONE for series and anime.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — approve monitoring only these seasons, for series and anime. It replaces the requested monitoring and cannot be combined with set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] and set_preferred_audio_languages := ["jpn", "eng"] — replace the requested audio language lists.',
   "settings.refReqOutputNotify": 'notify := "…" — send this notification.',
@@ -11099,10 +11315,43 @@ const en: LocaleDictionary = {
     "{{head}}: rules set different values, so a person decides",
   "requests.shapingSuggested": "Suggested by rule {{rule}}",
   "requests.shapingLeaseDays": "{{count}} days",
+  "requests.shapingSeasons": "Seasons {{seasons}}",
   "requests.fallbackShapingConflict":
     "Rules set different values for the same thing, so a person decides.",
   "requests.fallbackShapingInvalid":
     "Rules would approve, but a value they set cannot apply to this request, so a person decides.",
+  "requests.fallbackReportConflict":
+    "Report rules disagree about this report, so a person decides.",
+  "settings.refReqSectionReport":
+    "— The bad-file report a report rule decides; absent for a media request",
+  "settings.refReqReportReason":
+    "corrupted, wrong_content, wrong_language, audio_out_of_sync, poor_quality or other",
+  "settings.refReqReportRemediation":
+    "What the reporter asked for: mark_bad or recycle_and_search",
+  "settings.refReqReportProvenance":
+    "grabbed when the file came from a known grab, otherwise unknown",
+  "settings.refReqReportHasDetails":
+    "Whether the reporter described the problem",
+  "settings.refReqReportTitleId": "The reported file’s title",
+  "settings.refReqReportMediaFileId":
+    "The reported file; paths are not exposed",
+  "settings.refReqReportAffectedEpisodeIds": "Episodes the reported file holds",
+  "settings.refReqReportAffectedSeriesMovieLinkIds":
+    "Series-to-movie links the reported file serves",
+  "settings.refReqSectionReportFacts":
+    "— What Scryer knows about the reporter and the media",
+  "settings.refReqSectionReportObservations":
+    "— Whether each report fact is known",
+  "settings.refReqReportFactsReporterRequestedMedia":
+    "True when an approved request of the reporter’s created the title and covered the reported media",
+  "settings.refReqReportFactsReporterRequestedMediaValue":
+    "The fact’s value when known",
+  "settings.requestPreviewReportReview":
+    "Submitting this sample report would leave it for review.",
+  "settings.requestPreviewReportReject":
+    "Submitting this sample report would reject it.",
+  "settings.requestPreviewReportMarkBad":
+    "Submitting this sample report would mark the file bad. A requested recycle and search would still wait for an operator.",
   "requests.preflightReason": "Reason: {{reason}}.",
   "requests.preflightMetadataPartial":
     "Scryer could not read everything about this title, so a person will decide.",
@@ -12975,6 +13224,8 @@ const en: LocaleDictionary = {
     "Define at least one action, such as unmonitor, delete_files or add_tags, so this rule can do something.",
   "error.ruleActionHeadFunction":
     "An action cannot be written as a function. Write it as a rule instead.",
+  "error.ruleMixesReportAndRequestHeads":
+    "A rule decides media requests or bad-file reports, not both. Move the report heads (mark_bad, reject_report) into a rule of their own.",
   "error.ruleForeignDataReference":
     "This rule reads data outside its own package. Use input instead.",
   "error.ruleWithTargetNotAllowed":
@@ -13707,11 +13958,16 @@ const en: LocaleDictionary = {
   "ruleOutput.request.set_lease_days": "Lease",
   "ruleOutput.request.set_lease_days.placeholder": "Days, or 0 to keep forever",
   "ruleOutput.request.set_monitor": "Monitoring",
+  "ruleOutput.request.set_monitor_seasons": "Monitored seasons",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Season numbers, separated by commas",
   "ruleOutput.request.set_required_audio_languages": "Required audio languages",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferred audio languages",
   "ruleOutput.request.add_tags": "Add tags",
   "ruleOutput.request.notify": "Notify",
+  "ruleOutput.request.mark_bad": "Mark file bad",
+  "ruleOutput.request.reject_report": "Reject report",
   "ruleOutput.request.notify.placeholder": "Notification text",
   "ruleOutput.request.reasons": "Reason codes",
   "ruleOutput.request.reasons.placeholder": "One reason code per line",
@@ -13760,10 +14016,10 @@ const en: LocaleDictionary = {
     "Rules score releases, so Scryer prefers the ones you want and passes over the ones you don't.",
   "tours.onboarding.mediaServers.title": "Media servers",
   "tours.onboarding.mediaServers.body":
-    "Connect Jellyfin, Plex or Emby so Scryer knows what you have watched. For your server to refresh when Scryer imports something, also install that server's plugin from Plugins.",
+    "Connect Jellyfin / Silo, Plex or Emby so Scryer knows what you have watched. For your server to refresh when Scryer imports something, also install that server's plugin from Plugins.",
   "tours.onboarding.notifications.title": "Notifications",
   "tours.onboarding.notifications.body":
-    "Hear about grabs, imports and anything that needs attention, wherever you want. Add services from this Plugins tray. Jellyfin, Plex and Emby are here too: your server refreshes after an import only once its plugin is installed from this tray, even when it is already connected under Media servers.",
+    "Hear about grabs, imports and anything that needs attention, wherever you want. Add services from this Plugins tray. Jellyfin / Silo, Plex and Emby are here too: your server refreshes after an import only once its plugin is installed from this tray, even when it is already connected under Media servers.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins add indexers, download clients and notification services. Install and update them here.",
@@ -13774,6 +14030,80 @@ const en: LocaleDictionary = {
   "tours.done": "Done",
   "tours.saveFailed":
     "Your tour progress could not be saved, so this tour may appear again.",
+  "deletePreview.linkedFilm.heading":
+    "This film file is shared with {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "another title",
+  "deletePreview.linkedFilm.thisNameOnly": "Remove this name only",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} keeps its name, and the file stays on disk.",
+  "deletePreview.linkedFilm.bothNames": "Remove both names",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Also deletes {{names}} with its files. The file leaves the disk.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Also deletes the film file of {{names}}. Both titles stay.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · files: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "You can't remove the other title's name, so only this title's name can go.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} titles outside this selection",
+  "title.filmLink.linked": "Both titles share one file on disk.",
+  "title.filmLink.broken": "These titles no longer share one file on disk.",
+  "title.filmLink.none": "Each title has its own file on disk.",
+  "title.filmLink.link": "Share one file",
+  "title.filmLink.unlink": "Stop sharing",
+  "title.filmLink.linkedStatus": "The two titles now share one file.",
+  "title.filmLink.unlinkedStatus":
+    "The two titles no longer share a file. Both names stay.",
+  "title.filmLink.addRefused":
+    "The movie was added, but its file was not shared: {{reason}}",
+  "title.filmLink.addHeading": "Share a file already on disk",
+  "title.filmLink.addNone": "Don't share a file",
+  "title.filmLink.addShareWith": "Share the file {{name}} already has",
+  "title.filmLink.addShareHint": "One file on disk serves both titles.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "This movie is not the film the series movie names.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "One of these titles is already paired with another entry for this film.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "Both titles already have their own file.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "A title has more than one file for this film, so it is not clear which one to share.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "The two titles are on different volumes, where one file can't be shared.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "The disk holding these titles can't share one file between two names.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "The shared file could not be confirmed, so it was removed again.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Another file already has the name the shared file would take.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "The file could not be shared.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "The file was shared on disk, but its record could not be saved. The new name was left in place.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "The other title's quality profile did not accept this file, so it kept its own.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "The other title's facet is turned off, so its file was left as it was.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "One title moved to another volume, so the two no longer share a file.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "The two names no longer hold the same file.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Choose whether to remove this name only or both names.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Removing both names needs permission to manage the other title too.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "The first name was removed, but the other title's file was kept.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "The other title is busy with another change. Try again when it finishes.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Could not tell whether the two names hold one file, so nothing was changed.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "You do not have permission to change the other title.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "The other title or its file no longer exists.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "The shared film file could not be handled because of an unexpected error.",
 };
 
 export default en;

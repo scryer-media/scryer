@@ -11,6 +11,7 @@ import {
   BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS,
   BUILT_IN_DOWNLOAD_CLIENT_TYPES,
   HOSTLESS_DOWNLOAD_CLIENT_TYPES,
+  BETA_DOWNLOAD_CLIENT_TYPES,
   DEFAULT_DOWNLOAD_CLIENT_TYPE,
   DEFAULT_DOWNLOAD_CLIENT_DRAFT,
   WEAVER_API_KEY_SETUP_PATH,
@@ -36,6 +37,11 @@ export function isBuiltInDownloadClientType(
 /// A built-in client with no server address (Scryer's own HTTP downloader).
 export function isHostlessDownloadClientType(value: string): boolean {
   return HOSTLESS_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
+}
+
+/// A built-in client still in beta.
+export function isBetaDownloadClientType(value: string): boolean {
+  return BETA_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
 }
 
 /// Whether a field's label and help text are translation keys rather than

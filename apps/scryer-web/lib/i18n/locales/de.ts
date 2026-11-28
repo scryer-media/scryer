@@ -169,6 +169,8 @@ const de: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND":
     "Dieser TorBox-Client hat keinen solchen Download.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "Der TorBox-Client hat kein API-Token.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "Das TorBox-Konto enthält mehr Einträge, als Scryer beim Prüfen eines neuen Downloads liest. Entferne einige Einträge in TorBox.",
   "settings.publicUrlTitle": "Öffentliche URL",
   "settings.publicUrlHelp":
     "Die Adresse, über die Personen und Dienste Scryer erreichen, etwa https://scryer.example.com. Kontoverknüpfung und OAuth übernehmen eine Änderung sofort; Passkeys erst nach einem Neustart von Scryer.",
@@ -753,6 +755,23 @@ const de: LocaleDictionary = {
   "deletePreview.samplePaths": "Beispielpfade",
   "deletePreview.confirmPrompt":
     "Geben Sie DELETE ein, um den Löschvorgang zu bestätigen.",
+  "deletePreview.linkedFilm.heading":
+    "Diese Filmdatei wird mit {{names}} geteilt.",
+  "deletePreview.linkedFilm.anotherTitle": "einem anderen Titel",
+  "deletePreview.linkedFilm.thisNameOnly": "Nur diesen Namen entfernen",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} behält seinen Namen, und die Datei bleibt auf dem Datenträger.",
+  "deletePreview.linkedFilm.bothNames": "Beide Namen entfernen",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Löscht auch {{names}} mit seinen Dateien. Die Datei wird vom Datenträger entfernt.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Löscht auch die Filmdatei von {{names}}. Beide Titel bleiben erhalten.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · Dateien: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Sie können den Namen des anderen Titels nicht entfernen, daher kann nur der Name dieses Titels entfernt werden.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} Titel außerhalb dieser Auswahl",
   "settings.movieSettingsSaved": "Film-Einstellungen gespeichert.",
   "settings.seriesSettingsSaved": "Serien-Einstellungen gespeichert.",
   "settings.qualityProfileSection": "Qualitätsprofil",
@@ -899,6 +918,8 @@ const de: LocaleDictionary = {
   "settings.downloadClientPriority": "Priorität",
   "settings.downloadClientRemoveCompleted": "Abgeschlossene entfernen",
   "settings.downloadClientRemoveFailed": "Fehlgeschlagene entfernen",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "„Fehlgeschlagene entfernen“ gilt für Downloads, die im Client fehlgeschlagen sind. Ein Torrent, dessen Import Scryer abgelehnt hat, wird immer wie ein importierter behandelt: Er seedet bis zu seinem Ziel, dann entfernt ihn der Client.",
   "settings.downloadClientUseSslInfo":
     "SSL/TLS beim Verbinden mit diesem Download-Client verwenden.",
   "settings.downloadClientEnabledInfo":
@@ -1554,6 +1575,20 @@ const de: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Dieser Datei mehrere Episoden zuweisen",
   "queue.manualImportApplySuggestions": "Vorschläge auf alle anwenden",
+  "queue.manualImportApplySuggestionsSelected": "Vorschläge auf Auswahl anwenden",
+  "queue.manualImportSelectAll": "Alle auswählen",
+  "queue.manualImportSelectNone": "Keine auswählen",
+  "queue.manualImportSelectInvert": "Auswahl umkehren",
+  "queue.manualImportSelectMatching": "Passende auswählen",
+  "queue.manualImportSelectMatchingLabel": "Dateiname enthält…",
+  "queue.manualImportSelectedCount": "{{count}} ausgewählt",
+  "queue.manualImportSkipSelected": "Auswahl überspringen",
+  "queue.manualImportAssignSelected": "Ziel für Auswahl festlegen…",
+  "queue.manualImportVerdict.UPGRADE": "Upgrade",
+  "queue.manualImportVerdict.EQUAL": "Gleiche Qualität",
+  "queue.manualImportVerdict.DOWNGRADE": "Downgrade",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "Neue Datei",
+  "queue.manualImportVerdictEstimated": "geschätzt",
   "queue.removeFailed": "Entfernen fehlgeschlagen",
   "queue.manualImportTooltip":
     "Manueller Import ist für Warteschlangenelemente verfügbar, die Aufmerksamkeit erfordern.",
@@ -2327,7 +2362,7 @@ const de: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Keine Benachrichtigungs-Plugins installiert. Installiere zuerst ein Benachrichtigungs-Plugin auf der Plugins-Seite.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "Release geholt",
   "settings.notificationEvent.download": "Download gescheitert",
   "settings.notificationEvent.upgrade": "Upgrade importiert",
@@ -4037,10 +4072,10 @@ const de: LocaleDictionary = {
     "Regeln bewerten Releases, damit Scryer die bevorzugt, die du willst, und die übergeht, die du nicht willst.",
   "tours.onboarding.mediaServers.title": "Medienserver",
   "tours.onboarding.mediaServers.body":
-    "Verbinde Jellyfin, Plex oder Emby, damit Scryer weiß, was du gesehen hast. Damit sich dein Server nach jedem Import von Scryer aktualisiert, installiere zusätzlich das Plugin dieses Servers unter Plugins.",
+    "Verbinde Jellyfin / Silo, Plex oder Emby, damit Scryer weiß, was du gesehen hast. Damit sich dein Server nach jedem Import von Scryer aktualisiert, installiere zusätzlich das Plugin dieses Servers unter Plugins.",
   "tours.onboarding.notifications.title": "Benachrichtigungen",
   "tours.onboarding.notifications.body":
-    "Erfahre von Grabs, Importen und allem, was Aufmerksamkeit braucht, dort, wo du es möchtest. Dienste fügst du über diese Plugin-Leiste hinzu. Auch Jellyfin, Plex und Emby sind hier: Dein Server aktualisiert sich nach einem Import erst, wenn sein Plugin aus dieser Leiste installiert ist, selbst wenn er unter Medienserver schon verbunden ist.",
+    "Erfahre von Grabs, Importen und allem, was Aufmerksamkeit braucht, dort, wo du es möchtest. Dienste fügst du über diese Plugin-Leiste hinzu. Auch Jellyfin / Silo, Plex und Emby sind hier: Dein Server aktualisiert sich nach einem Import erst, wenn sein Plugin aus dieser Leiste installiert ist, selbst wenn er unter Medienserver schon verbunden ist.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins fügen Indexer, Download-Clients und Benachrichtigungsdienste hinzu. Hier installierst und aktualisierst du sie.",
@@ -4051,6 +4086,18 @@ const de: LocaleDictionary = {
   "tours.done": "Fertig",
   "tours.saveFailed":
     "Der Fortschritt der Tour konnte nicht gespeichert werden, daher erscheint sie möglicherweise erneut.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "Der andere Titel wird gerade anderweitig geändert. Versuche es erneut, wenn das abgeschlossen ist.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Es ließ sich nicht feststellen, ob beide Namen dieselbe Datei sind, daher wurde nichts geändert.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Du hast keine Berechtigung, den anderen Titel zu ändern.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "Der andere Titel oder seine Datei existiert nicht mehr.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Die gemeinsame Filmdatei konnte wegen eines unerwarteten Fehlers nicht verarbeitet werden.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Dadurch würde eine für den Titel als fehlerhaft markierte Datei ersetzt, daher wartet dies auf Prüfung.",
 };
 
 export default de;

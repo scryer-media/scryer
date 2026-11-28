@@ -177,6 +177,8 @@ const cs: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND":
     "Tento klient TorBox takové stahování nemá.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "Klient TorBox nemá API token.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "Účet TorBox obsahuje více položek, než Scryer u nového stahování kontroluje. Odstraňte některé položky v TorBoxu.",
   "settings.publicUrlTitle": "Veřejná URL",
   "settings.publicUrlHelp":
     "Adresa, na které lidé a služby dosáhnou Scryeru, například https://scryer.example.com. Propojování účtů a OAuth používají změnu okamžitě, přístupové klíče (passkey) ji použijí až po restartu Scryeru.",
@@ -1337,6 +1339,12 @@ const cs: LocaleDictionary = {
   "settings.mediaServerAuthCapabilities": "Oprávnění",
   "settings.mediaServerAutoAddEnabled":
     "Automaticky přidávat nové ověřené uživatele",
+  "settings.mediaServerRefreshOffer":
+    "Obnovit knihovnu tohoto serveru, když Scryer importuje, přejmenuje, smaže nebo přesune média",
+  "settings.mediaServerRefreshOfferHelp":
+    "Přihlásí toto připojení v Oznámeních k: {{events}}. Tam to můžete změnit nebo odebrat.",
+  "settings.mediaServerRefreshPluginMissing":
+    "Obnovení knihovny po importech vyžaduje oznamovací plugin tohoto serveru, který není nainstalován. Pro instalaci otevřete",
   "settings.mediaServerPathMappings": "Mapování cest",
   "settings.mediaServerPathMappingsHelp":
     "Každé pravidlo se ukládá jako cesta na serveru => cesta ve Scryeru.",
@@ -1427,6 +1435,8 @@ const cs: LocaleDictionary = {
   "settings.downloadClientPriority": "Priorita",
   "settings.downloadClientRemoveCompleted": "Odebrat dokončené",
   "settings.downloadClientRemoveFailed": "Odebrat neúspěšné",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "„Odebrat neúspěšné“ platí pro stahování, která selhala v klientovi. Torrent, jehož import Scryer odmítl, se vždy uklidí jako importovaný: seeduje do svého cíle a pak ho klient odebere.",
   "settings.downloadClientUseSslInfo":
     "Při připojování k tomuto klientovi pro stahování použít SSL/TLS.",
   "settings.downloadClientEnabledInfo":
@@ -2398,6 +2408,20 @@ const cs: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Přiřadit tomuto souboru více epizod",
   "queue.manualImportApplySuggestions": "Použít návrhy na vše",
+  "queue.manualImportApplySuggestionsSelected": "Použít návrhy na vybrané",
+  "queue.manualImportSelectAll": "Vybrat vše",
+  "queue.manualImportSelectNone": "Zrušit výběr",
+  "queue.manualImportSelectInvert": "Obrátit výběr",
+  "queue.manualImportSelectMatching": "Vybrat odpovídající",
+  "queue.manualImportSelectMatchingLabel": "Název souboru obsahuje…",
+  "queue.manualImportSelectedCount": "Vybráno: {{count}}",
+  "queue.manualImportSkipSelected": "Přeskočit vybrané",
+  "queue.manualImportAssignSelected": "Přiřadit cíl vybraným…",
+  "queue.manualImportVerdict.UPGRADE": "Vylepšení",
+  "queue.manualImportVerdict.EQUAL": "Stejná kvalita",
+  "queue.manualImportVerdict.DOWNGRADE": "Zhoršení",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "Nový soubor",
+  "queue.manualImportVerdictEstimated": "odhad",
   "queue.removeFailed": "Odebrání se nezdařilo",
   "queue.manualImportTooltip":
     "Ruční import je dostupný pro položky fronty vyžadující pozornost.",
@@ -2678,8 +2702,10 @@ const cs: LocaleDictionary = {
   "settings.loginEnabled": "Přihlašování zapnuto",
   "settings.loginDisabled": "Přihlašování vypnuto",
   "settings.accountOrigin.scryer": "Účet Scryer",
-  "settings.accountOrigin.mediaServerLogin": "Vytvořeno přihlášením přes {{provider}}",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Vytvořeno přihlášením přes mediální server",
+  "settings.accountOrigin.mediaServerLogin":
+    "Vytvořeno přihlášením přes {{provider}}",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Vytvořeno přihlášením přes mediální server",
   "settings.linkedMediaServer": "Propojeno s {{provider}}",
   "settings.enableLogin": "Zapnout přihlašování",
   "settings.disableLogin": "Vypnout přihlašování",
@@ -3884,6 +3910,8 @@ const cs: LocaleDictionary = {
   "status.editingRule": "Úprava pravidla {{name}}",
   "status.deletingRule": "Smazat pravidlo {{name}}?",
   "status.mediaServerCreated": "Připojení mediálního serveru uloženo.",
+  "status.mediaServerRefreshSubscriptionFailed":
+    "Připojení mediálního serveru uloženo, ale tyto odběry obnovení knihovny nebyly vytvořeny: {{events}}. {{reason}}",
   "status.mediaServerUpdated": "Připojení mediálního serveru aktualizováno.",
   "status.mediaServerDeleted": "Mediální server {{name}} smazán.",
   "status.plexServersDiscovered": "Servery Plex načteny.",
@@ -4004,7 +4032,7 @@ const cs: LocaleDictionary = {
   "profile.linkedAccountConnection": "Připojení",
   "profile.linkedAccountUnknownConnection": "Neznámé připojení",
   "profile.linkedAccountStatus": "Stav",
-  "profile.linkJellyfinAccount": "Propojit s Jellyfin",
+  "profile.linkJellyfinAccount": "Propojit s Jellyfin / Silo",
   "profile.linkPlexAccount": "Propojit s Plex",
   "profile.linkAccountConnection": "Připojení",
   "profile.linkAccountUsername": "Uživatelské jméno",
@@ -4034,7 +4062,7 @@ const cs: LocaleDictionary = {
     "Příliš mnoho pokusů o přihlášení. Počkejte chvíli a zkuste to znovu.",
   "auth.signInWithScryerPassword": "Přihlásit se heslem Scryer",
   "auth.signInWithPasskey": "Přihlásit se přístupovým klíčem",
-  "auth.signInWithJellyfin": "Přihlásit se přes Jellyfin",
+  "auth.signInWithJellyfin": "Přihlásit se přes Jellyfin / Silo",
   "auth.jellyfinFailed": "Přihlášení přes Jellyfin se nezdařilo.",
   "auth.signInWithPlex": "Přihlásit se přes Plex",
   "auth.plexFailed": "Přihlášení přes Plex se nezdařilo.",
@@ -4246,7 +4274,7 @@ const cs: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Nejsou nainstalovány žádné pluginy pro oznámení. Nejdřív nainstalujte plugin pro oznámení na stránce Pluginy.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import dokončen je obvyklý spouštěč skenování Jellyfin po importu. Zde jsou k dispozici pouze události Jellyfin, které mohou obnovit knihovnu.",
+    "Import dokončen je obvyklý spouštěč skenování Jellyfin / Silo po importu. Zde jsou k dispozici pouze události Jellyfin / Silo, které mohou obnovit knihovnu.",
   "settings.notificationEvent.grab": "Vydání zařazeno ke stažení",
   "settings.notificationEvent.download": "Stahování selhalo",
   "settings.notificationEvent.upgrade": "Upgrade importován",
@@ -5971,6 +5999,8 @@ const cs: LocaleDictionary = {
     "set_lease_days := 30 – schválit s touto výpůjčkou. 0 uchová titul navždy, jinak 1 až 3650 dní.",
   "settings.refReqOutputSetMonitor":
     'set_monitor := "FUTURE_EPISODES" – schválit s tímto sledováním: MONITORED nebo UNMONITORED pro filmy; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES nebo NONE pro seriály a anime.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — schválit se sledováním pouze těchto řad, pro seriály a anime. Nahrazuje požadované sledování a nelze jej kombinovat se set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] a set_preferred_audio_languages := ["jpn", "eng"] – nahradí požadované seznamy jazyků zvuku.',
   "settings.refReqOutputNotify": 'notify := "…" – odešle toto oznámení.',
@@ -6014,6 +6044,7 @@ const cs: LocaleDictionary = {
     "{{head}}: pravidla nastavila různé hodnoty, rozhodne člověk",
   "requests.shapingSuggested": "Navrženo pravidlem {{rule}}",
   "requests.shapingLeaseDays": "Dní: {{count}}",
+  "requests.shapingSeasons": "Řady {{seasons}}",
   "requests.fallbackShapingConflict":
     "Pravidla nastavila pro totéž různé hodnoty, takže rozhodne člověk.",
   "requests.fallbackShapingInvalid":
@@ -8148,12 +8179,17 @@ const cs: LocaleDictionary = {
   "ruleOutput.lifecycle.notify.placeholder": "Text oznámení",
   "ruleOutput.request.approve": "Schválit",
   "ruleOutput.request.deny": "Zamítnout",
+  "ruleOutput.request.mark_bad": "Označit soubor jako vadný",
+  "ruleOutput.request.reject_report": "Zamítnout hlášení",
   "ruleOutput.request.manual": "Ponechat k posouzení",
   "ruleOutput.request.set_quality_profile": "Profil kvality",
   "ruleOutput.request.set_lease_days": "Výpůjčka",
   "ruleOutput.request.set_lease_days.placeholder":
     "Počet dní, nebo 0 pro uchování navždy",
   "ruleOutput.request.set_monitor": "Sledování",
+  "ruleOutput.request.set_monitor_seasons": "Sledované řady",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Čísla řad oddělená čárkami",
   "ruleOutput.request.set_required_audio_languages": "Požadované jazyky zvuku",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferované jazyky zvuku",
@@ -8207,10 +8243,10 @@ const cs: LocaleDictionary = {
     "Pravidla hodnotí vydání, aby Scryer upřednostnil ta, která chcete, a vynechal ta, která nechcete.",
   "tours.onboarding.mediaServers.title": "Mediální servery",
   "tours.onboarding.mediaServers.body":
-    "Připojte Jellyfin, Plex nebo Emby, aby Scryer věděl, co jste viděli. Aby se server obnovil po každém importu ve Scryeru, nainstalujte také plugin daného serveru v Pluginech.",
+    "Připojte Jellyfin / Silo, Plex nebo Emby, aby Scryer věděl, co jste viděli. Aby se server obnovil po každém importu ve Scryeru, nainstalujte také plugin daného serveru v Pluginech.",
   "tours.onboarding.notifications.title": "Oznámení",
   "tours.onboarding.notifications.body":
-    "Dozvíte se o stažených vydáních, importech a všem, co vyžaduje pozornost, tam, kde chcete. Služby přidáte z tohoto panelu Pluginy. Jsou tu i Jellyfin, Plex a Emby: server se po importu obnoví, až když z tohoto panelu nainstalujete jeho plugin, i když je už připojený v Mediálních serverech.",
+    "Dozvíte se o stažených vydáních, importech a všem, co vyžaduje pozornost, tam, kde chcete. Služby přidáte z tohoto panelu Pluginy. Jsou tu i Jellyfin / Silo, Plex a Emby: server se po importu obnoví, až když z tohoto panelu nainstalujete jeho plugin, i když je už připojený v Mediálních serverech.",
   "tours.onboarding.plugins.title": "Pluginy",
   "tours.onboarding.plugins.body":
     "Pluginy přidávají indexery, klienty pro stahování a služby oznámení. Zde je instalujete a aktualizujete.",
@@ -8221,6 +8257,81 @@ const cs: LocaleDictionary = {
   "tours.done": "Hotovo",
   "tours.saveFailed":
     "Průběh prohlídky se nepodařilo uložit, takže se může zobrazit znovu.",
+  "deletePreview.linkedFilm.heading": "Tento soubor filmu sdílí i {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "jiný titul",
+  "deletePreview.linkedFilm.thisNameOnly": "Odebrat jen tento název",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} si ponechá svůj název a soubor zůstane na disku.",
+  "deletePreview.linkedFilm.bothNames": "Odebrat oba názvy",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Smaže také {{names}} i s jeho soubory. Soubor zmizí z disku.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Smaže také soubor filmu u {{names}}. Oba tituly zůstanou.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · soubory: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Název druhého titulu odebrat nemůžete, proto lze odebrat jen název tohoto titulu.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "Tituly mimo tento výběr: {{count}}",
+  "title.filmLink.linked": "Oba tituly sdílejí jeden soubor na disku.",
+  "title.filmLink.broken": "Tyto tituly už nesdílejí jeden soubor na disku.",
+  "title.filmLink.none": "Každý titul má na disku vlastní soubor.",
+  "title.filmLink.link": "Sdílet jeden soubor",
+  "title.filmLink.unlink": "Přestat sdílet",
+  "title.filmLink.linkedStatus": "Oba tituly nyní sdílejí jeden soubor.",
+  "title.filmLink.unlinkedStatus":
+    "Oba tituly už nesdílejí soubor. Oba názvy zůstávají.",
+  "title.filmLink.addRefused":
+    "Film byl přidán, ale jeho soubor nebyl sdílen: {{reason}}",
+  "title.filmLink.addHeading": "Sdílet soubor, který už je na disku",
+  "title.filmLink.addNone": "Nesdílet soubor",
+  "title.filmLink.addShareWith": "Sdílet soubor, který už má {{name}}",
+  "title.filmLink.addShareHint": "Jeden soubor na disku slouží oběma titulům.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "Tento film není ten film, který uvádí film seriálu.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "Jeden z těchto titulů je už spárován s jinou položkou tohoto filmu.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "Oba tituly už mají vlastní soubor.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "Titul má pro tento film více souborů, takže není jasné, který sdílet.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "Oba tituly jsou na různých svazcích, kde nelze sdílet jeden soubor.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "Disk s těmito tituly neumí sdílet jeden soubor mezi dvěma názvy.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "Sdílený soubor se nepodařilo ověřit, proto byl znovu odebrán.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Název, který by sdílený soubor dostal, už má jiný soubor.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "Soubor se nepodařilo sdílet.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "Soubor byl na disku sdílen, ale jeho záznam se nepodařilo uložit. Nový název zůstal na místě.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "Profil kvality druhého titulu tento soubor nepřijal, takže si ponechal vlastní.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "Facet druhého titulu je vypnutý, proto jeho soubor zůstal beze změny.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "Jeden titul se přesunul na jiný svazek, takže už nesdílejí soubor.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "Oba názvy už neodkazují na stejný soubor.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Vyberte, zda odebrat jen tento název, nebo oba názvy.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Odebrání obou názvů vyžaduje oprávnění spravovat i druhý titul.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "První název byl odebrán, ale soubor druhého titulu zůstal.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "Druhý titul právě prochází jinou změnou. Zkuste to znovu, až skončí.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Nelze určit, zda oba názvy patří jednomu souboru, proto se nic nezměnilo.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Nemáte oprávnění měnit druhý titul.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "Druhý titul nebo jeho soubor už neexistuje.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Sdílený soubor filmu nelze zpracovat kvůli neočekávané chybě.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Tím by se nahradil soubor označený u titulu jako vadný, proto čeká na kontrolu.",
 };
 
 export default cs;

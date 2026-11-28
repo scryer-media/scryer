@@ -572,6 +572,26 @@ function OutputValuePicker({
         </>
       );
     }
+    case "number_list": {
+      // Comma-separated, split exactly as typed so it round-trips while the
+      // operator is still typing.
+      const items = Array.isArray(value) ? value : [];
+      return (
+        <Input
+          id={id}
+          value={items.join(",")}
+          readOnly={readOnly}
+          placeholder={placeholder}
+          className={inputClass}
+          inputMode="numeric"
+          onChange={(event) =>
+            onChange(
+              event.target.value === "" ? [] : event.target.value.split(","),
+            )
+          }
+        />
+      );
+    }
     case "text_list": {
       const selected = Array.isArray(value) ? value : [];
       if (!presentation) {

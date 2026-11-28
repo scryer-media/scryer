@@ -88,6 +88,9 @@ pub struct DeletePreview {
     pub typed_confirmation_prompt: Option<String>,
     pub target_label: String,
     pub sample_paths: Vec<String>,
+    /// Set when what this delete removes shares a film file with another
+    /// title: the delete then needs a [`crate::LinkedFilmChoice`].
+    pub linked_film: Option<crate::LinkedFilmPreview>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,6 +104,37 @@ pub struct DeleteTitlePreviewResult {
 pub struct DeleteTitlesPreview {
     pub preview: DeletePreview,
     pub items: Vec<DeleteTitlePreviewResult>,
+    /// The requested titles that share a film file with a title outside the
+    /// request. When any is listed, a delete with files needs one
+    /// [`crate::LinkedFilmChoice`] for all of them.
+    pub linked_film_title_ids: Vec<String>,
+    /// The other titles a [`crate::LinkedFilmChoice::BothNames`] delete also
+    /// removes. Built only when asked for; empty otherwise.
+    pub linked_film_others: Vec<LinkedFilmOtherTitlePreview>,
+    /// Whether a [`crate::LinkedFilmChoice::BothNames`] delete needs the
+    /// typed confirmation, counting the other titles' files too. False when
+    /// the other titles were not asked for.
+    pub both_names_requires_typed_confirmation: bool,
+}
+
+/// One other title a both-names bulk delete also removes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedFilmOtherTitlePreview {
+    /// Absent when the actor cannot manage the title.
+    pub title_id: Option<String>,
+    /// Absent when the actor cannot manage the title.
+    pub title_name: Option<String>,
+    /// Whether the actor can delete the title. When any listed title is not
+    /// visible, only [`crate::LinkedFilmChoice::ThisNameOnly`] is offered.
+    pub visible: bool,
+    /// Files its delete removes from disk. Absent when not visible or its
+    /// preview failed.
+    pub file_count: Option<i32>,
+    /// Bytes its media files take. Absent when not visible.
+    pub size_bytes: Option<i64>,
+    /// The fingerprint to send back for it. Absent when not visible or its
+    /// preview failed.
+    pub preview_fingerprint: Option<String>,
 }
 
 /// One media file targeted by a batch episode-file delete, with the requested
@@ -288,12 +322,40 @@ impl UserDeleteManifest {
                 .take(DELETE_PREVIEW_SAMPLE_PATH_LIMIT)
                 .map(|entry| entry.path.display().to_string())
                 .collect(),
+            linked_film: None,
         }
     }
 }
 
 impl AppUseCase {
     pub async fn preview_delete_title_files(
+        &self,
+        actor: &User,
+        title_id: &str,
+    ) -> AppResult<DeletePreview> {
+        self.preview_delete_title_files_with(actor, title_id, true)
+            .await
+    }
+
+    /// [`Self::preview_delete_title_files`], building the other titles' own
+    /// delete previews for a shared film file only when `other_previews`.
+    pub async fn preview_delete_title_files_with(
+        &self,
+        actor: &User,
+        title_id: &str,
+        other_previews: bool,
+    ) -> AppResult<DeletePreview> {
+        let mut preview = self
+            .preview_delete_title_files_unpaired(actor, title_id)
+            .await?;
+        preview.linked_film = self
+            .linked_film_title_preview(actor, title_id, &preview, other_previews)
+            .await?;
+        Ok(preview)
+    }
+
+    /// [`Self::preview_delete_title_files`] without the paired-film part.
+    pub async fn preview_delete_title_files_unpaired(
         &self,
         actor: &User,
         title_id: &str,
@@ -312,6 +374,61 @@ impl AppUseCase {
         actor: &User,
         title_ids: &[String],
     ) -> AppResult<DeleteTitlesPreview> {
+        self.preview_delete_titles_files_with(actor, title_ids, false)
+            .await
+    }
+
+    /// [`Self::preview_delete_titles_files`], with the other titles a
+    /// both-names delete also removes when `linked_film_others`: their
+    /// previews come from the same pass as the requested titles', their sizes
+    /// from one batched read, and the actor's grant once per library.
+    pub async fn preview_delete_titles_files_with(
+        &self,
+        actor: &User,
+        requested_title_ids: &[String],
+        linked_film_others: bool,
+    ) -> AppResult<DeleteTitlesPreview> {
+        let (linked_film_title_ids, follower_ids) =
+            self.linked_film_sides_outside(requested_title_ids).await?;
+        let followers = if linked_film_others && !follower_ids.is_empty() {
+            let titles = self
+                .services
+                .catalog
+                .titles
+                .get_by_ids(&follower_ids)
+                .await?
+                .into_iter()
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>();
+            let authorization = self.authorization_for_actor(actor).await?;
+            let mut followers = Vec::with_capacity(follower_ids.len());
+            for id in &follower_ids {
+                // A title already gone has nothing left to delete.
+                let Some(title) = titles.get(id) else {
+                    continue;
+                };
+                let visible = crate::authorization::effective_library_permission(
+                    &authorization,
+                    &title.library_id,
+                    scryer_domain::LibraryPermission::ManageTitles,
+                );
+                followers.push((title.clone(), visible));
+            }
+            followers
+        } else {
+            Vec::new()
+        };
+        let visible_follower_ids = followers
+            .iter()
+            .filter(|(_, visible)| *visible)
+            .map(|(title, _)| title.id.clone())
+            .collect::<Vec<_>>();
+        let preview_ids = requested_title_ids
+            .iter()
+            .cloned()
+            .chain(visible_follower_ids.iter().cloned())
+            .collect::<Vec<_>>();
+        let title_ids = preview_ids.as_slice();
         let mut items = Vec::with_capacity(title_ids.len());
         let title_infos = self
             .services
@@ -387,8 +504,64 @@ impl AppUseCase {
             }
         }
 
+        let follower_items = items.split_off(requested_title_ids.len());
         let preview = aggregate_delete_title_previews(&items);
-        Ok(DeleteTitlesPreview { preview, items })
+        let both_names_requires_typed_confirmation = !followers.is_empty()
+            && aggregate_delete_title_previews(
+                &items
+                    .iter()
+                    .chain(follower_items.iter())
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            )
+            .requires_typed_confirmation;
+        let sizes = if visible_follower_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .library
+                .media_files
+                .list_title_media_size_summaries(&visible_follower_ids)
+                .await?
+                .into_iter()
+                .map(|summary| (summary.title_id, summary.total_size_bytes))
+                .collect::<HashMap<_, _>>()
+        };
+        let follower_previews = follower_items
+            .into_iter()
+            .map(|item| (item.title_id, item.preview))
+            .collect::<HashMap<_, _>>();
+        let linked_film_others = followers
+            .into_iter()
+            .map(|(title, visible)| {
+                if !visible {
+                    return LinkedFilmOtherTitlePreview {
+                        title_id: None,
+                        title_name: None,
+                        visible: false,
+                        file_count: None,
+                        size_bytes: None,
+                        preview_fingerprint: None,
+                    };
+                }
+                let preview = follower_previews.get(&title.id).cloned().flatten();
+                LinkedFilmOtherTitlePreview {
+                    size_bytes: Some(sizes.get(&title.id).copied().unwrap_or_default()),
+                    file_count: preview.as_ref().map(|preview| preview.total_file_count),
+                    preview_fingerprint: preview.map(|preview| preview.fingerprint),
+                    title_name: Some(title.name),
+                    title_id: Some(title.id),
+                    visible: true,
+                }
+            })
+            .collect();
+        Ok(DeleteTitlesPreview {
+            preview,
+            items,
+            linked_film_title_ids,
+            linked_film_others,
+            both_names_requires_typed_confirmation,
+        })
     }
 
     async fn preview_delete_title_files_with_shared_context(
@@ -479,6 +652,33 @@ impl AppUseCase {
     }
 
     pub async fn preview_delete_media_file(
+        &self,
+        actor: &User,
+        file_id: &str,
+    ) -> AppResult<DeletePreview> {
+        self.preview_delete_media_file_with(actor, file_id, true)
+            .await
+    }
+
+    /// [`Self::preview_delete_media_file`], building the other file's own
+    /// delete preview for a shared film file only when `other_previews`.
+    pub async fn preview_delete_media_file_with(
+        &self,
+        actor: &User,
+        file_id: &str,
+        other_previews: bool,
+    ) -> AppResult<DeletePreview> {
+        let mut preview = self
+            .preview_delete_media_file_unpaired(actor, file_id)
+            .await?;
+        preview.linked_film = self
+            .linked_film_file_preview(actor, file_id, other_previews)
+            .await?;
+        Ok(preview)
+    }
+
+    /// [`Self::preview_delete_media_file`] without the paired-film part.
+    pub async fn preview_delete_media_file_unpaired(
         &self,
         actor: &User,
         file_id: &str,
@@ -845,6 +1045,343 @@ impl AppUseCase {
         )
         .await
         .map(|_| ())
+    }
+
+    /// Move the one reported file into the recycle bin after the operator
+    /// confirmed its preview, and return its receipt. Nothing else is moved
+    /// here. The receipt is saved before the move so a retry can finish from
+    /// it. A file with another name is moved only when the confirmation
+    /// chose to recycle both names of a linked pair and that other name is
+    /// still the download copy the preview showed.
+    pub(crate) async fn recycle_reviewed_media_file(
+        &self,
+        issue: &scryer_domain::MediaIssue,
+        file: &crate::TitleMediaFile,
+        confirmation: &crate::DeleteExecutionConfirmation,
+        saved_receipt: Option<crate::recycle_bin::PreparedRecycleFile>,
+    ) -> AppResult<crate::recycle_bin::PreparedRecycleFile> {
+        let (file_fingerprint, confirmed_copy) =
+            crate::media_issues::split_media_issue_recycle_fingerprint(
+                &confirmation.preview_fingerprint,
+            );
+        let context = self
+            .resolve_media_file_delete_context(&file.id, MediaFileDeleteOrigin::User, None)
+            .await?;
+        let manifest = self
+            .validate_delete_context(
+                context.clone(),
+                file_fingerprint,
+                DeleteConfirmationAuthority::Human {
+                    typed_confirmation: confirmation.typed_confirmation.as_deref(),
+                },
+            )
+            .await?;
+        let UserDeleteContext::MediaFile(context) = context else {
+            unreachable!("media file resolver returned another context");
+        };
+        let path = normalize_absolute_path(&stored_path_to_path_buf(&file.file_path))?;
+        let changed = || {
+            AppError::validation_refused(
+                crate::delete_refusal::PREVIEW_STALE,
+                "the reviewed primary file changed; nothing was recycled",
+            )
+        };
+        if context.title_id != issue.title_id
+            || context.file_path != file.file_path
+            || !manifest.entries.iter().any(|entry| {
+                entry.path == path && matches!(entry.delete_kind, DeletePathKind::File)
+            })
+        {
+            return Err(changed());
+        }
+        let roots = normalize_root_folders(context.root_folders, context.facet)?;
+        let root = crate::fs_safety::containing_root_for_path(&path, &roots)?;
+        let config = self
+            .recycle_bin_config_for_media_root_path(Some(&root))
+            .await;
+        let (version, mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
+        if !cfg!(unix) {
+            // The persisted non-Unix version does not identify a file after a move.
+            return Err(AppError::validation_refused(
+                crate::error_reasons::media::RECYCLE_UNSUPPORTED_PLATFORM,
+                "recycling a reported file is not available on this platform",
+            ));
+        }
+        // A second name is allowed only as the confirmed linked download copy,
+        // proven again here by one volume and one file number.
+        let linked_copy = if mark.has_one_name() {
+            None
+        } else {
+            let copy = match confirmed_copy {
+                Some(confirmed) if confirmed.linked => self
+                    .media_issue_download_copy(issue, Some(&mark))
+                    .await?
+                    .filter(|copy| confirmed.still_names(copy)),
+                _ => None,
+            };
+            match copy {
+                Some(copy) => Some(copy.path),
+                None => return Err(Self::hardlinked_file_refusal()),
+            }
+        };
+        if version != issue.file_version {
+            return Err(changed());
+        }
+        crate::location::title_folder_recovery::inspect_path(&path, false).await?;
+        let prepared = match saved_receipt {
+            Some(prepared) => prepared,
+            None => {
+                let mut receipt = crate::recycle_bin::RecycleManifest::pending_upgrade(
+                    file.file_path.clone(),
+                    file.id.clone(),
+                    issue.content.size_bytes,
+                    file.title_id.clone(),
+                    Some(path_to_stored_string(&root)),
+                );
+                receipt.source_operation_id = Some(issue.id.clone());
+                receipt.reason = "media_issue".to_string();
+                receipt.media_row =
+                    Some(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file(file));
+                let prepared =
+                    crate::recycle_bin::prepare_conflict_recycle(&config, &path, receipt).await?;
+                self.store_media_issue_recycle_receipt(
+                    &issue.id,
+                    &crate::recycle_bin::MediaIssueRecycleReceipt {
+                        file: prepared.clone(),
+                        linked_copy: None,
+                    },
+                )
+                .await?;
+                prepared
+            }
+        };
+        crate::recycle_bin::execute_new_conflict_recycle(
+            &config,
+            &path,
+            &prepared,
+            &version,
+            linked_copy.as_deref(),
+        )
+        .await?;
+        Ok(prepared)
+    }
+
+    async fn store_media_issue_recycle_receipt(
+        &self,
+        issue_id: &str,
+        receipt: &crate::recycle_bin::MediaIssueRecycleReceipt,
+    ) -> AppResult<()> {
+        let json = serde_json::to_string(receipt).map_err(|error| {
+            AppError::Repository(format!("could not encode the recycle receipt: {error}"))
+        })?;
+        self.services
+            .workflow
+            .blocklist_repo
+            .save_media_issue_recycle_receipt(issue_id, &json)
+            .await
+    }
+
+    /// Finish a recycle whose move already ran, from its receipt. Returns
+    /// whether it did; `false` when the reported file is still in place.
+    pub(crate) async fn finish_recovered_media_issue_recycle(
+        &self,
+        issue: &scryer_domain::MediaIssue,
+        saved: &crate::recycle_bin::MediaIssueRecycleReceipt,
+        confirmed_copy: Option<crate::media_issues::ConfirmedDownloadCopy<'_>>,
+    ) -> AppResult<bool> {
+        let receipt = &saved.file;
+        let path = stored_path_to_path_buf(&issue.file_path_snapshot);
+        let reading = Disk::process().uncached(&path).await;
+        match reading.exists() {
+            Some(true) => return Ok(false),
+            Some(false) => {}
+            None => return Err(AppError::Repository(reading.absence().to_string())),
+        }
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&issue.title_id)
+            .await?
+            .filter(|title| title.library_id == issue.library_id)
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::delete_refusal::PREVIEW_STALE,
+                    "the reviewed file ownership could not be revalidated",
+                )
+            })?;
+        let roots = normalize_root_folders(
+            self.root_folders_for_library(&title.library_id, &title.facet)
+                .await?,
+            title.facet,
+        )?;
+        let root = crate::fs_safety::containing_root_for_path(&path, &roots)?;
+        let config = self
+            .recycle_bin_config_for_media_root_path(Some(&root))
+            .await;
+        // The payload may keep one other name, and only for a confirmed linked
+        // pair: the download copy while it is still in place, or the entry
+        // reserved for it once its move ran. Either is proven the same file
+        // by the identity check.
+        let linked_copy = match confirmed_copy {
+            Some(confirmed) if confirmed.linked => {
+                let payload = stored_path_to_path_buf(&receipt.recycled_path);
+                let in_place = match Disk::process().fingerprint(&payload).await {
+                    Ok(payload_mark) => self
+                        .media_issue_download_copy(issue, Some(&payload_mark))
+                        .await?
+                        .filter(|copy| confirmed.still_names(copy))
+                        .map(|copy| copy.path),
+                    Err(_) => None,
+                };
+                in_place.or_else(|| {
+                    saved
+                        .linked_copy
+                        .as_ref()
+                        .map(|reserved| stored_path_to_path_buf(&reserved.recycled_path))
+                })
+            }
+            _ => None,
+        };
+        crate::recycle_bin::recover_reviewed_recycle(
+            &config,
+            issue,
+            receipt,
+            linked_copy.as_deref(),
+        )
+        .await?;
+        Ok(true)
+    }
+
+    /// Recycle the download copy the operator confirmed, after the reported
+    /// file itself was recycled under `receipt`. A copy that is gone, no
+    /// longer holds the reported content, or changed since the preview is
+    /// left in place. A linked copy must still be the other name of the
+    /// reported file's payload. Either copy's bin entry is reserved and saved
+    /// on the receipt before it moves, so a retry finishes the same entry.
+    pub(crate) async fn recycle_media_issue_download_copy(
+        &self,
+        issue: &scryer_domain::MediaIssue,
+        confirmed: crate::media_issues::ConfirmedDownloadCopy<'_>,
+        receipt: &crate::recycle_bin::MediaIssueRecycleReceipt,
+    ) -> AppResult<()> {
+        let payload_mark = if confirmed.linked {
+            Disk::process()
+                .fingerprint(&stored_path_to_path_buf(&receipt.file.recycled_path))
+                .await
+                .ok()
+        } else {
+            None
+        };
+        let found = self
+            .media_issue_download_copy(issue, payload_mark.as_ref())
+            .await?;
+        let copy = match found {
+            Some(copy) if confirmed.still_names(&copy) => copy,
+            Some(copy) => {
+                tracing::warn!(
+                    issue_id = %issue.id,
+                    path = %copy.path.display(),
+                    "the download copy changed after the recycle preview; it was left in place"
+                );
+                return Ok(());
+            }
+            None => {
+                // A copy whose reserved move already ran is committed.
+                if let Some(reserved) = receipt.linked_copy.as_ref() {
+                    let payload = stored_path_to_path_buf(&reserved.recycled_path);
+                    if Disk::process().uncached(&payload).await.exists() == Some(true) {
+                        let (config, _) = self.media_issue_bin_config(issue).await?;
+                        crate::recycle_bin::finish_conflict_recycle(&config, reserved).await?;
+                    }
+                }
+                return Ok(());
+            }
+        };
+        let (mut config, root) = self.media_issue_bin_config(issue).await?;
+        // The copy goes to the reported file's bin. The only folder that bin
+        // accepts it from is the download folder the import recorded.
+        config.source_roots = vec![copy.download_dir.clone()];
+        // A disabled bin would delete the copy outright; the copy only ever
+        // goes to the bin.
+        if !config.enabled || !config.cleanup_enabled {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+                "the recycle bin is unavailable; the download copy was preserved",
+            ));
+        }
+        let mut manifest = crate::recycle_bin::RecycleManifest::pending_upgrade(
+            path_to_stored_string(&copy.path),
+            String::new(),
+            issue.content.size_bytes,
+            issue.title_id.clone(),
+            Some(path_to_stored_string(&root)),
+        );
+        // The copy never had a library row; a restore must not recreate one.
+        manifest.original_file_id = None;
+        manifest.source_operation_id = Some(issue.id.clone());
+        manifest.reason = crate::media_issues::MEDIA_ISSUE_DOWNLOAD_COPY_RECYCLE_REASON.to_string();
+        let depth = self.resolve_verification_depth().await;
+        // The copy's entry is reserved and saved on the receipt before it
+        // moves, and the move rechecks the confirmed version, so a copy that
+        // changed since the preview stays in place and a retry finishes the
+        // same entry.
+        let reserved = match &receipt.linked_copy {
+            Some(reserved) => reserved.clone(),
+            None => {
+                let reserved =
+                    crate::recycle_bin::prepare_conflict_recycle(&config, &copy.path, manifest)
+                        .await?;
+                self.store_media_issue_recycle_receipt(
+                    &issue.id,
+                    &crate::recycle_bin::MediaIssueRecycleReceipt {
+                        file: receipt.file.clone(),
+                        linked_copy: Some(reserved.clone()),
+                    },
+                )
+                .await?;
+                reserved
+            }
+        };
+        crate::recycle_bin::execute_conflict_recycle(
+            &config,
+            &copy.path,
+            &reserved,
+            &copy.version,
+            depth,
+        )
+        .await
+    }
+
+    /// The bin of the root that holds the reported file.
+    pub(crate) async fn media_issue_bin_config(
+        &self,
+        issue: &scryer_domain::MediaIssue,
+    ) -> AppResult<(crate::recycle_bin::RecycleBinConfig, PathBuf)> {
+        let library_path = stored_path_to_path_buf(&issue.file_path_snapshot);
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&issue.title_id)
+            .await?
+            .filter(|title| title.library_id == issue.library_id)
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::delete_refusal::PREVIEW_STALE,
+                    "the reviewed file ownership could not be revalidated",
+                )
+            })?;
+        let roots = normalize_root_folders(
+            self.root_folders_for_library(&title.library_id, &title.facet)
+                .await?,
+            title.facet,
+        )?;
+        let root = crate::fs_safety::containing_root_for_path(&library_path, &roots)?;
+        let config = self
+            .recycle_bin_config_for_media_root_path(Some(&root))
+            .await;
+        Ok((config, root))
     }
 
     pub async fn delete_external_subtitle(
@@ -2183,7 +2720,7 @@ fn finalize_manifest(
     }
 }
 
-fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]) -> DeletePreview {
+pub(crate) fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]) -> DeletePreview {
     let mut total_file_count = 0i32;
     let mut media_count = 0i32;
     let mut subtitle_count = 0i32;
@@ -2236,6 +2773,7 @@ fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]) -> Delete
             .then(|| DELETE_TYPED_CONFIRMATION_PROMPT.to_string()),
         target_label: format!("{} selected titles", items.len()),
         sample_paths,
+        linked_film: None,
     }
 }
 
@@ -2308,6 +2846,7 @@ fn aggregate_delete_episode_file_previews(
             .then(|| DELETE_TYPED_CONFIRMATION_PROMPT.to_string()),
         target_label: format!("{} selected episode files", items.len()),
         sample_paths,
+        linked_film: None,
     }
 }
 
@@ -2837,6 +3376,7 @@ mod tests {
                 typed_confirmation_prompt: None,
                 target_label: file_id.to_string(),
                 sample_paths: vec![format!("/data/series/{file_id}.mkv")],
+                linked_film: None,
             }),
             error: None,
         }

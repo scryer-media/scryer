@@ -173,6 +173,8 @@ const ja: LocaleDictionary = {
     "この TorBox クライアントにそのダウンロードはありません。",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "TorBox クライアントに API トークンがありません。",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox アカウントの項目数が、Scryer が新しいダウンロードの確認で読み込む上限を超えています。TorBox で項目をいくつか削除してください。",
   "settings.publicUrlTitle": "公開 URL",
   "settings.publicUrlHelp":
     "ユーザーやサービスが Scryer にアクセスするアドレスです（例: https://scryer.example.com）。アカウント連携と OAuth には変更がすぐに反映され、パスキーには Scryer の再起動後に反映されます。",
@@ -751,6 +753,23 @@ const ja: LocaleDictionary = {
   "deletePreview.folders": "フォルダー",
   "deletePreview.samplePaths": "サンプルパス",
   "deletePreview.confirmPrompt": "「DELETE」と入力して削除を確認します。",
+  "deletePreview.linkedFilm.heading":
+    "この映画ファイルは {{names}} と共有されています。",
+  "deletePreview.linkedFilm.anotherTitle": "別のタイトル",
+  "deletePreview.linkedFilm.thisNameOnly": "この名前だけを削除",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} は名前を保持し、ファイルはディスクに残ります。",
+  "deletePreview.linkedFilm.bothNames": "両方の名前を削除",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "{{names}} もそのファイルと一緒に削除します。ファイルはディスクから削除されます。",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "{{names}} の映画ファイルも削除します。両方のタイトルは残ります。",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · ファイル数：{{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "もう一方のタイトルの名前は削除できないため、このタイトルの名前だけを削除できます。",
+  "deletePreview.linkedFilm.outsideSelection":
+    "この選択範囲外の {{count}} 件のタイトル",
   "settings.movieSettingsSaved": "映画設定を保存しました。",
   "settings.seriesSettingsSaved": "シリーズ設定を保存しました。",
   "settings.qualityProfileSection": "品質プロファイル",
@@ -892,6 +911,8 @@ const ja: LocaleDictionary = {
   "settings.downloadClientPriority": "優先度",
   "settings.downloadClientRemoveCompleted": "完了時に削除",
   "settings.downloadClientRemoveFailed": "失敗時に削除",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "「失敗時に削除」はクライアント内で失敗したダウンロードに適用されます。Scryer がインポートを拒否したトレントは常にインポート済みと同様に扱われ、目標までシードした後にクライアントから削除されます。",
   "settings.downloadClientUseSslInfo":
     "このダウンロードクライアントへの接続時にSSL/TLSを使用します。",
   "settings.downloadClientEnabledInfo":
@@ -1526,6 +1547,20 @@ const ja: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "このファイルに複数のエピソードを割り当てる",
   "queue.manualImportApplySuggestions": "すべてに候補を適用",
+  "queue.manualImportApplySuggestionsSelected": "選択項目に候補を適用",
+  "queue.manualImportSelectAll": "すべて選択",
+  "queue.manualImportSelectNone": "選択を解除",
+  "queue.manualImportSelectInvert": "選択を反転",
+  "queue.manualImportSelectMatching": "一致する項目を選択",
+  "queue.manualImportSelectMatchingLabel": "ファイル名に含む…",
+  "queue.manualImportSelectedCount": "{{count}} 件選択中",
+  "queue.manualImportSkipSelected": "選択項目をスキップ",
+  "queue.manualImportAssignSelected": "選択項目に対象を割り当て…",
+  "queue.manualImportVerdict.UPGRADE": "アップグレード",
+  "queue.manualImportVerdict.EQUAL": "同等の品質",
+  "queue.manualImportVerdict.DOWNGRADE": "ダウングレード",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "新しいファイル",
+  "queue.manualImportVerdictEstimated": "推定",
   "queue.removeFailed": "削除に失敗しました",
   "queue.manualImportTooltip":
     "手動インポートは対応が必要なキューアイテムで利用できます。",
@@ -2279,7 +2314,7 @@ const ja: LocaleDictionary = {
   "settings.notificationNoProviders":
     "通知プラグインがインストールされていません。先にプラグインページから通知プラグインをインストールしてください。",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "リリース取得",
   "settings.notificationEvent.download": "ダウンロードに失敗しました",
   "settings.notificationEvent.upgrade": "インポートされたアップグレード",
@@ -3967,10 +4002,10 @@ const ja: LocaleDictionary = {
     "ルールはリリースを採点し、Scryer が望むものを優先し、望まないものを見送れるようにします。",
   "tours.onboarding.mediaServers.title": "メディアサーバー",
   "tours.onboarding.mediaServers.body":
-    "Jellyfin、Plex、Emby を接続すると、視聴済みのものが Scryer に伝わります。Scryer のインポート時にサーバーを更新するには、「プラグイン」からそのサーバーのプラグインもインストールしてください。",
+    "Jellyfin / Silo、Plex、Emby を接続すると、視聴済みのものが Scryer に伝わります。Scryer のインポート時にサーバーを更新するには、「プラグイン」からそのサーバーのプラグインもインストールしてください。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
-    "取得、インポート、対応が必要なことを、好きな場所で受け取れます。サービスはこの「プラグイン」パネルから追加します。Jellyfin、Plex、Emby もここにあります。「メディアサーバー」で接続済みでも、このパネルからそのサーバーのプラグインをインストールするまで、インポート後にサーバーは更新されません。",
+    "取得、インポート、対応が必要なことを、好きな場所で受け取れます。サービスはこの「プラグイン」パネルから追加します。Jellyfin / Silo、Plex、Emby もここにあります。「メディアサーバー」で接続済みでも、このパネルからそのサーバーのプラグインをインストールするまで、インポート後にサーバーは更新されません。",
   "tours.onboarding.plugins.title": "プラグイン",
   "tours.onboarding.plugins.body":
     "プラグインはインデクサー、ダウンロードクライアント、通知サービスを追加します。ここでインストールと更新ができます。",
@@ -3981,6 +4016,18 @@ const ja: LocaleDictionary = {
   "tours.done": "完了",
   "tours.saveFailed":
     "ツアーの進行状況を保存できなかったため、このツアーが再度表示される場合があります。",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "もう一方のタイトルは別の変更を処理中です。完了してから再試行してください。",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "2つの名前が同じファイルかどうか判断できなかったため、何も変更していません。",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "もう一方のタイトルを変更する権限がありません。",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "もう一方のタイトルまたはそのファイルはもう存在しません。",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "予期しないエラーのため、共有された映画ファイルを処理できませんでした。",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "タイトルで不良とマークされたファイルを置き換えることになるため、確認待ちです。",
 };
 
 export default ja;

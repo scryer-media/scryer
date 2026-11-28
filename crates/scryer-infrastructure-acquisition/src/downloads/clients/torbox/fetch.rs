@@ -133,27 +133,6 @@ pub(crate) fn job_folder_for(release_name: &str) -> String {
     }
 }
 
-/// A folder no other job of this client uses, compared without case: the
-/// plain name, else the name with ` (2)`, ` (3)` and so on.
-pub(crate) fn unique_job_folder(base: &str, taken: &HashSet<String>) -> String {
-    if !taken.contains(&base.to_lowercase()) {
-        return base.to_string();
-    }
-    (2..)
-        .map(|n| {
-            let suffix = format!(" ({n})");
-            let mut cut = MAX_COMPONENT_LEN
-                .saturating_sub(suffix.len())
-                .min(base.len());
-            while !base.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            format!("{}{suffix}", &base[..cut])
-        })
-        .find(|candidate| !taken.contains(&candidate.to_lowercase()))
-        .expect("an unused folder name exists")
-}
-
 /// A TorBox file path as plain components, separators of either kind.
 fn components(raw: &str) -> Vec<String> {
     raw.split(['/', '\\'])

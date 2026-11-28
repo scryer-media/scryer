@@ -145,6 +145,13 @@ const SCHEMA: RuleBuilderSchema = {
       template: "{head} := [{items}] if {helper}",
     },
     {
+      id: "SEASONS",
+      head: "seasons",
+      labelKey: "sample.seasons",
+      value: { kind: "number_list", min: 0, max: 99, maxItems: 3 },
+      template: "{head} := [{items}] if {helper}",
+    },
+    {
       id: "EACH",
       head: "each",
       labelKey: "sample.each",
@@ -464,6 +471,33 @@ test("condition values that cannot be written are refused", () => {
     ).ok,
     true,
   );
+});
+
+test("a number list is written as bare whole numbers and checked item by item", () => {
+  const written = source(
+    model({ outputs: { KEEP: true, SEASONS: ["1", " 3"] } }),
+  );
+  assert.ok(written.includes("seasons := [1, 3] if matches\n"), written);
+  const output = (outputs: RuleBuilderModel["outputs"]) =>
+    problems(model({ outputs }));
+  assert.deepEqual(output({ SEASONS: [] }), [
+    { code: "BUILDER_VALUE_REQUIRED", output: "SEASONS" },
+  ]);
+  assert.deepEqual(output({ SEASONS: ["1", ""] }), [
+    { code: "BUILDER_VALUE_REQUIRED", output: "SEASONS" },
+  ]);
+  assert.deepEqual(output({ SEASONS: ["1.5"] }), [
+    { code: "BUILDER_VALUE_NOT_WHOLE", output: "SEASONS" },
+  ]);
+  assert.deepEqual(output({ SEASONS: ["-1"] }), [
+    { code: "BUILDER_VALUE_OUT_OF_RANGE", output: "SEASONS" },
+  ]);
+  assert.deepEqual(output({ SEASONS: ["2", " 2"] }), [
+    { code: "BUILDER_VALUE_DUPLICATE", output: "SEASONS" },
+  ]);
+  assert.deepEqual(output({ SEASONS: ["1", "2", "3", "4"] }), [
+    { code: "BUILDER_VALUE_TOO_MANY", output: "SEASONS" },
+  ]);
 });
 
 test("output values are checked against their constraints", () => {

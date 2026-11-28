@@ -168,6 +168,8 @@ const ko: LocaleDictionary = {
     "이 TorBox 클라이언트에는 그런 다운로드가 없습니다.",
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "TorBox 클라이언트에 API 토큰이 없습니다.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox 계정의 항목 수가 Scryer가 새 다운로드를 확인할 때 읽는 한도를 넘습니다. TorBox에서 항목을 일부 삭제하세요.",
   "settings.publicUrlTitle": "공개 URL",
   "settings.publicUrlHelp":
     "사용자와 서비스가 Scryer에 접속할 때 쓰는 주소입니다(예: https://scryer.example.com). 계정 연결과 OAuth에는 변경 사항이 즉시 적용되고, 패스키에는 Scryer를 다시 시작한 후 적용됩니다.",
@@ -738,6 +740,23 @@ const ko: LocaleDictionary = {
   "deletePreview.folders": "폴더",
   "deletePreview.samplePaths": "샘플 경로",
   "deletePreview.confirmPrompt": "삭제를 확인하려면 DELETE를 입력하세요.",
+  "deletePreview.linkedFilm.heading":
+    "이 영화 파일은 {{names}}와(과) 공유됩니다.",
+  "deletePreview.linkedFilm.anotherTitle": "다른 타이틀",
+  "deletePreview.linkedFilm.thisNameOnly": "이 이름만 제거",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}}은(는) 이름을 유지하며 파일은 디스크에 남습니다.",
+  "deletePreview.linkedFilm.bothNames": "두 이름 모두 제거",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "{{names}}도 해당 파일과 함께 삭제합니다. 파일이 디스크에서 제거됩니다.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "{{names}}의 영화 파일도 삭제합니다. 두 타이틀은 모두 유지됩니다.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · 파일 수: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "다른 타이틀의 이름은 제거할 수 없으므로 이 타이틀의 이름만 제거할 수 있습니다.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "이 선택 범위 밖의 타이틀 {{count}}개",
   "settings.movieSettingsSaved": "영화 설정이 저장되었습니다.",
   "settings.seriesSettingsSaved": "시리즈 설정이 저장되었습니다.",
   "settings.qualityProfileSection": "품질 프로필",
@@ -877,6 +896,8 @@ const ko: LocaleDictionary = {
   "settings.downloadClientPriority": "우선순위",
   "settings.downloadClientRemoveCompleted": "완료 시 제거",
   "settings.downloadClientRemoveFailed": "실패 시 제거",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "'실패 시 제거'는 클라이언트에서 실패한 다운로드에 적용됩니다. Scryer가 가져오기를 거부한 토런트는 항상 가져온 토런트처럼 정리됩니다. 목표까지 시드한 뒤 클라이언트가 제거합니다.",
   "settings.downloadClientUseSslInfo":
     "이 다운로드 클라이언트에 연결할 때 SSL/TLS를 사용합니다.",
   "settings.downloadClientEnabledInfo":
@@ -1499,6 +1520,20 @@ const ko: LocaleDictionary = {
   "queue.manualImportMultipleEpisodes": "이 파일에 여러 에피소드",
   "queue.manualImportMultipleEpisodesLabel": "이 파일에 여러 에피소드 지정",
   "queue.manualImportApplySuggestions": "모두에 제안 적용",
+  "queue.manualImportApplySuggestionsSelected": "선택 항목에 제안 적용",
+  "queue.manualImportSelectAll": "모두 선택",
+  "queue.manualImportSelectNone": "선택 해제",
+  "queue.manualImportSelectInvert": "선택 반전",
+  "queue.manualImportSelectMatching": "일치 항목 선택",
+  "queue.manualImportSelectMatchingLabel": "파일 이름에 포함…",
+  "queue.manualImportSelectedCount": "{{count}}개 선택됨",
+  "queue.manualImportSkipSelected": "선택 항목 건너뛰기",
+  "queue.manualImportAssignSelected": "선택 항목에 대상 지정…",
+  "queue.manualImportVerdict.UPGRADE": "업그레이드",
+  "queue.manualImportVerdict.EQUAL": "동일한 품질",
+  "queue.manualImportVerdict.DOWNGRADE": "다운그레이드",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "새 파일",
+  "queue.manualImportVerdictEstimated": "추정",
   "queue.removeFailed": "제거 실패",
   "queue.manualImportTooltip":
     "수동 가져오기는 주의가 필요한 대기열 항목에서 사용할 수 있습니다.",
@@ -2232,7 +2267,7 @@ const ko: LocaleDictionary = {
   "settings.notificationNoProviders":
     "알림 플러그인이 설치되지 않았습니다. 먼저 플러그인 페이지에서 알림 플러그인을 설치하세요.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "릴리스 가져옴",
   "settings.notificationEvent.download": "다운로드 실패함",
   "settings.notificationEvent.upgrade": "업그레이드 가져옴",
@@ -3887,10 +3922,10 @@ const ko: LocaleDictionary = {
     "규칙은 릴리스에 점수를 매겨 Scryer가 원하는 것은 우선하고 원하지 않는 것은 건너뛰게 합니다.",
   "tours.onboarding.mediaServers.title": "미디어 서버",
   "tours.onboarding.mediaServers.body":
-    "Jellyfin, Plex 또는 Emby를 연결하면 Scryer가 시청한 항목을 알 수 있습니다. Scryer가 가져올 때 서버가 새로 고쳐지게 하려면 플러그인에서 해당 서버의 플러그인도 설치하세요.",
+    "Jellyfin / Silo, Plex 또는 Emby를 연결하면 Scryer가 시청한 항목을 알 수 있습니다. Scryer가 가져올 때 서버가 새로 고쳐지게 하려면 플러그인에서 해당 서버의 플러그인도 설치하세요.",
   "tours.onboarding.notifications.title": "알림",
   "tours.onboarding.notifications.body":
-    "가져오기, 다운로드 시작, 확인이 필요한 일을 원하는 곳에서 알려 드립니다. 서비스는 이 플러그인 패널에서 추가합니다. Jellyfin, Plex, Emby도 여기 있습니다. 미디어 서버에 이미 연결되어 있어도, 이 패널에서 해당 서버의 플러그인을 설치해야 가져온 뒤 서버가 새로 고쳐집니다.",
+    "가져오기, 다운로드 시작, 확인이 필요한 일을 원하는 곳에서 알려 드립니다. 서비스는 이 플러그인 패널에서 추가합니다. Jellyfin / Silo, Plex, Emby도 여기 있습니다. 미디어 서버에 이미 연결되어 있어도, 이 패널에서 해당 서버의 플러그인을 설치해야 가져온 뒤 서버가 새로 고쳐집니다.",
   "tours.onboarding.plugins.title": "플러그인",
   "tours.onboarding.plugins.body":
     "플러그인은 인덱서, 다운로드 클라이언트, 알림 서비스를 추가합니다. 여기서 설치하고 업데이트하세요.",
@@ -3901,6 +3936,18 @@ const ko: LocaleDictionary = {
   "tours.done": "완료",
   "tours.saveFailed":
     "둘러보기 진행 상황을 저장하지 못해 이 둘러보기가 다시 표시될 수 있습니다.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "다른 타이틀이 다른 변경을 처리하는 중입니다. 완료된 후 다시 시도하세요.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "두 이름이 같은 파일인지 확인할 수 없어 아무것도 변경하지 않았습니다.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "다른 타이틀을 변경할 권한이 없습니다.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "다른 타이틀 또는 그 파일이 더 이상 존재하지 않습니다.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "예기치 않은 오류로 공유된 영화 파일을 처리하지 못했습니다.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "타이틀에서 불량으로 표시된 파일을 교체하게 되므로 검토를 기다립니다.",
 };
 
 export default ko;

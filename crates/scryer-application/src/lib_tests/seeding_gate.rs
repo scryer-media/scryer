@@ -299,6 +299,49 @@ async fn an_already_held_torrent_re_enters_the_gate_and_is_still_not_removed() {
     assert!(download_client.deleted_requests.lock().await.is_empty());
 }
 
+// A Weaver torrent imported while it seeds is parked like any torrent: with
+// its goal unmet the cleanup holds it, nothing is removed, and the import
+// check never offers it again.
+#[tokio::test]
+async fn an_imported_seeding_weaver_torrent_is_held_and_never_imported_again() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let (app, user, _) = bootstrap_with_torrent_clients(download_client.clone());
+    let config = create_enabled_download_client_config(&app, &user, "Weaver", "weaver").await;
+    set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, true).await;
+    let title = movie_title(&app, &user, "Weaver Seeding Hold").await;
+
+    let mut tracked = tracked_for(
+        &config.id,
+        "weaver",
+        "91",
+        &title,
+        TrackedDownloadState::ImportedSeeding,
+        true,
+    );
+    tracked.client_item.seeding = Some(DownloadSeedingSnapshot {
+        can_remove: Some(false),
+        can_move_files: Some(false),
+        is_private: Some(true),
+        ..Default::default()
+    });
+
+    let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        &app,
+        &tracked,
+        TrackedDownloadState::ImportedSeeding,
+        None,
+    )
+    .await;
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::HeldForSeeding);
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+
+    // The queue keeps reporting the seeding torrent as completed; the row is
+    // settled, so the check leaves it as it is.
+    crate::import::completed_download::check(&app, &mut tracked).await;
+    assert_eq!(tracked.state, TrackedDownloadState::ImportedSeeding);
+    assert!(tracked.completed_source.is_none());
+}
+
 #[tokio::test]
 async fn a_torrent_that_left_the_client_settles_without_a_removal_call() {
     let download_client = Arc::new(StubDownloadClient::default());
@@ -390,6 +433,7 @@ async fn host_payload_fixture(
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: tracked.client_type.clone(),
             client_id: tracked.client_id.clone(),
@@ -435,6 +479,16 @@ async fn record_host_job_ownership(
     tracked: &TrackedDownload,
     source_title: &str,
 ) {
+    // The grab record is one row per job: keep the input kind an earlier
+    // record of this job named, as the grab that wrote it would have.
+    let source_kind = app
+        .services
+        .workflow
+        .download_submissions
+        .find_by_canonical_download_id(&tracked.download_id)
+        .await
+        .unwrap()
+        .and_then(|submission| submission.source_kind);
     app.services
         .workflow
         .download_submissions
@@ -450,7 +504,7 @@ async fn record_host_job_ownership(
             source_hint: None,
             source_provider_id: None,
             source_provider_name: None,
-            source_kind: None,
+            source_kind,
             info_hash: None,
             release_size_bytes: None,
             request_signature: None,
@@ -969,6 +1023,8 @@ async fn durable_cleanup_recovers_an_untrackable_import_and_rejects_a_reused_loc
         TrackedDownloadState::Imported,
         false,
     );
+    // A Weaver NZB row states its protocol.
+    tracked.client_item.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
     tracked.client_item.download_id = Some(tracked.download_id.to_wire());
     client
         .history_items
@@ -1012,6 +1068,8 @@ async fn durable_client_data_removal_recovers_absence_but_not_unknown_or_reused_
         TrackedDownloadState::Failed,
         true,
     );
+    // A Weaver NZB row states its protocol.
+    tracked.client_item.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
     tracked.client_item.download_id = Some(tracked.download_id.to_wire());
     client
         .history_items
@@ -1290,6 +1348,8 @@ async fn durable_native_cleanup_recovers_a_lost_response_without_redeleting() {
         TrackedDownloadState::Imported,
         false,
     );
+    // A Weaver NZB row states its protocol.
+    tracked.client_item.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
     tracked.client_item.download_id = Some(tracked.download_id.to_wire());
     client
         .history_items
@@ -1976,7 +2036,7 @@ async fn weaver_import_cleanup_removes_entry_and_payload() {
     set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, true).await;
     let title = movie_title(&app, &user, "Usenet Movie").await;
 
-    let tracked = tracked_for(
+    let mut tracked = tracked_for(
         &config.id,
         "weaver",
         "nzb-1",
@@ -1984,6 +2044,10 @@ async fn weaver_import_cleanup_removes_entry_and_payload() {
         TrackedDownloadState::Imported,
         true,
     );
+    // A Weaver NZB row states its protocol, and the tracker that built this
+    // row resolved it from that report.
+    tracked.client_item.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
+    tracked.job_protocol = crate::tracked_downloads::DownloadJobProtocol::Usenet;
 
     let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
         &app,
@@ -2152,6 +2216,8 @@ async fn native_removal_is_only_credited_after_the_request_was_sent() {
         TrackedDownloadState::Imported,
         true,
     );
+    // A Weaver NZB row states its protocol.
+    tracked.client_item.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
     tracked.client_item.download_id = Some(tracked.download_id.to_wire());
     client
         .history_items
@@ -2220,6 +2286,8 @@ async fn verified_manual_import_without_a_binding_still_removes_the_client_job()
     set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, true).await;
     let title = movie_title(&app, &user, "Foreign Manual Import").await;
     let completed = scryer_domain::CompletedDownload {
+        // A Weaver NZB row states its protocol.
+        client_job_protocol: Some(scryer_domain::ClientJobProtocol::Usenet),
         subtitle_paths: Vec::new(),
         client_type: "weaver".into(),
         client_id: config.id.clone(),
@@ -2730,17 +2798,33 @@ fn last_finished_cleanup(
         .map(|(_, outcome, complete)| (outcome.clone(), *complete))
 }
 
-async fn client_failure_fixture(
-    client_type: &str,
-    remove_failed: bool,
-) -> (
+type ClientFailureFixture = (
     AppUseCase,
     User,
     Arc<StubDownloadClient>,
     Arc<TrackingDownloadSubmissionRepo>,
     scryer_domain::DownloadClientConfig,
     TrackedDownload,
-) {
+);
+
+async fn client_failure_fixture(client_type: &str, remove_failed: bool) -> ClientFailureFixture {
+    // Weaver carries torrents too: only a job Scryer recorded as Usenet is
+    // released from the torrent protections, as a grab of an NZB records it.
+    let recorded =
+        (client_type == "weaver").then_some(crate::tracked_downloads::DownloadJobProtocol::Usenet);
+    client_failure_fixture_with(client_type, remove_failed, recorded, None, None).await
+}
+
+/// A failed job whose grab record names `recorded` (no record at all when
+/// `None`), whose client row reports `reported`, and whose client seeding
+/// view is `seeding`.
+async fn client_failure_fixture_with(
+    client_type: &str,
+    remove_failed: bool,
+    recorded: Option<crate::tracked_downloads::DownloadJobProtocol>,
+    reported: Option<scryer_domain::ClientJobProtocol>,
+    seeding: Option<DownloadSeedingSnapshot>,
+) -> ClientFailureFixture {
     let client = Arc::new(StubDownloadClient::default());
     let (app, user, repository) = bootstrap_with_torrent_clients(client.clone());
     let config = create_enabled_download_client_config(&app, &user, client_type, client_type).await;
@@ -2756,6 +2840,11 @@ async fn client_failure_fixture(
         true,
     );
     tracked.client_item.download_id = Some(tracked.download_id.to_wire());
+    tracked.client_item.client_job_protocol = reported;
+    tracked.client_item.seeding = seeding;
+    if let Some(job) = recorded {
+        record_mixed_job(&app, &tracked, job).await;
+    }
     client
         .history_items
         .lock()
@@ -3794,6 +3883,7 @@ async fn a_usenet_import_retained_by_policy_still_stops_being_tracked() {
 
 fn completed_for(client_id: &str, client_type: &str, item_id: &str) -> CompletedDownload {
     CompletedDownload {
+        client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: client_type.to_string(),
         client_id: client_id.to_string(),
@@ -4201,6 +4291,8 @@ struct SeedGoalOnlySubmissionRepo {
     batch_fails: std::sync::atomic::AtomicBool,
     identity_fails: std::sync::atomic::AtomicBool,
     info_hash_fails: std::sync::atomic::AtomicBool,
+    /// The grab record failure handling asks for. Empty unless a test sets it.
+    grabbed: std::sync::Mutex<Vec<DownloadSubmission>>,
 }
 
 #[async_trait]
@@ -4224,9 +4316,15 @@ impl DownloadSubmissionRepository for SeedGoalOnlySubmissionRepo {
 
     async fn find_by_client_item_id(
         &self,
-        _: &ClientJobLocator,
+        identity: &ClientJobLocator,
     ) -> AppResult<Option<DownloadSubmission>> {
-        Ok(None)
+        Ok(self
+            .grabbed
+            .lock()
+            .expect("grabbed submissions")
+            .iter()
+            .find(|submission| &ClientJobLocator::from_submission(submission) == identity)
+            .cloned())
     }
 
     async fn list_for_client_items(
@@ -4389,6 +4487,7 @@ async fn the_gate_reads_the_goals_a_grab_was_persisted_under() {
     app.services.workflow.download_submissions = repo.clone();
 
     let key = SeedGoalLookupKey {
+        client_reported_protocol: None,
         canonical_download_id: None,
         client_id: "client-1".to_string(),
         client_type: "qbittorrent".to_string(),
@@ -4436,6 +4535,7 @@ async fn the_gate_falls_back_to_the_info_hash_when_the_client_item_id_moved() {
     app.services.workflow.download_submissions = repo.clone();
 
     let key = SeedGoalLookupKey {
+        client_reported_protocol: None,
         canonical_download_id: None,
         client_id: "client-1".to_string(),
         client_type: "qbittorrent".to_string(),
@@ -4820,6 +4920,7 @@ async fn rtorrent_cleanup_retries_entry_removal_after_deleting_the_mapped_payloa
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
             client_id: config.id.clone(),
@@ -4924,6 +5025,7 @@ async fn rtorrent_cleanup_refuses_to_delete_an_output_root() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
             client_id: config.id,
@@ -4991,6 +5093,7 @@ async fn rtorrent_cleanup_refuses_a_symlinked_payload_ancestor() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
             client_id: config.id,
@@ -5059,6 +5162,7 @@ async fn rtorrent_cleanup_allows_an_output_root_below_a_symlinked_ancestor() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
             client_id: config.id.clone(),
@@ -5131,6 +5235,7 @@ async fn rtorrent_cleanup_deletes_a_direct_completed_file() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
             client_id: config.id.clone(),
@@ -5893,6 +5998,7 @@ async fn the_reconcile_tick_reads_every_settled_row_s_goals_in_one_batch() {
 
     for item_id in ["torrent-a", "torrent-b", "torrent-c"] {
         let key = SeedGoalLookupKey {
+            client_reported_protocol: None,
             canonical_download_id: None,
             client_id: "client-1".to_string(),
             client_type: "qbittorrent".to_string(),
@@ -5941,6 +6047,7 @@ async fn a_covered_row_without_goals_skips_the_identity_query_but_keeps_the_info
     let batch = SeedGoalBatch::prefetch(&app, std::slice::from_ref(&identity)).await;
 
     let key = SeedGoalLookupKey {
+        client_reported_protocol: None,
         canonical_download_id: None,
         client_id: "client-1".to_string(),
         client_type: "qbittorrent".to_string(),
@@ -5989,6 +6096,7 @@ async fn a_row_the_batch_never_covered_still_takes_the_per_row_path() {
     let batch = SeedGoalBatch::prefetch(&app, std::slice::from_ref(&covered)).await;
 
     let key = SeedGoalLookupKey {
+        client_reported_protocol: None,
         canonical_download_id: None,
         client_id: "client-1".to_string(),
         client_type: "qbittorrent".to_string(),
@@ -6034,6 +6142,7 @@ async fn a_failed_prefetch_falls_back_to_per_row_reads() {
     let batch = SeedGoalBatch::prefetch(&app, std::slice::from_ref(&identity)).await;
 
     let key = SeedGoalLookupKey {
+        client_reported_protocol: None,
         canonical_download_id: None,
         client_id: "client-1".to_string(),
         client_type: "qbittorrent".to_string(),
@@ -7996,5 +8105,671 @@ async fn a_tracked_download_takes_its_job_protocol_from_its_grab_record() {
         .await;
 
         assert_eq!(rebuilt.job_protocol, job, "{job:?}");
+    }
+}
+
+/// A torrent whose import was refused, on a client with "Remove failed" off.
+async fn rejected_torrent_fixture(
+    download_client: Arc<StubDownloadClient>,
+    name: &str,
+    item_id: &str,
+    goals: Option<PersistedSeedGoals>,
+) -> (AppUseCase, TrackedDownload) {
+    let (mut app, user, _) = bootstrap_with_torrent_clients(download_client);
+    let config = create_enabled_download_client_config(&app, &user, "qBit", "qbittorrent").await;
+    set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, false).await;
+    let title = movie_title(&app, &user, name).await;
+    if let Some(goals) = goals {
+        app.services.workflow.download_submissions = goals_repo(item_id, goals);
+    }
+    let mut tracked = tracked_for(
+        &config.id,
+        "qbittorrent",
+        item_id,
+        &title,
+        TrackedDownloadState::Failed,
+        true,
+    );
+    tracked.burned_by_import_gate = true;
+    (app, tracked)
+}
+
+fn deleted_items(
+    requests: &[(Option<String>, Option<String>, String, bool, bool)],
+) -> Vec<(String, bool)> {
+    requests
+        .iter()
+        .map(|(_, _, item_id, _, remove_data)| (item_id.clone(), *remove_data))
+        .collect()
+}
+
+/// "Remove failed" does not decide a refused torrent: it is held while its
+/// seeding goal is unmet.
+#[tokio::test]
+async fn a_rejected_torrent_seeds_to_its_goal_with_remove_failed_off() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let (app, mut tracked) = rejected_torrent_fixture(
+        download_client.clone(),
+        "Rejected Torrent Held",
+        "torrent-rejected-held",
+        Some(persisted_goals(false)),
+    )
+    .await;
+    observed(
+        DownloadSeedingSnapshot {
+            can_remove: Some(true),
+            can_move_files: Some(true),
+            seed_ratio: Some(0.4),
+            ..DownloadSeedingSnapshot::default()
+        },
+        &mut tracked,
+    );
+
+    let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        &app,
+        &tracked,
+        TrackedDownloadState::Failed,
+        None,
+    )
+    .await;
+
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::HeldForSeeding);
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+}
+
+/// Once the goal is met the refused torrent is removed with its data, though
+/// "Remove failed" is off.
+#[tokio::test]
+async fn a_rejected_torrent_is_removed_once_its_goal_is_met_with_remove_failed_off() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let (app, mut tracked) = rejected_torrent_fixture(
+        download_client.clone(),
+        "Rejected Torrent Released",
+        "torrent-rejected-released",
+        Some(persisted_goals(false)),
+    )
+    .await;
+    observed(
+        DownloadSeedingSnapshot {
+            can_remove: Some(false),
+            can_move_files: Some(true),
+            seed_ratio: Some(2.4),
+            ..DownloadSeedingSnapshot::default()
+        },
+        &mut tracked,
+    );
+
+    let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        &app,
+        &tracked,
+        TrackedDownloadState::Failed,
+        None,
+    )
+    .await;
+
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
+    assert_eq!(
+        deleted_items(&download_client.deleted_requests.lock().await),
+        vec![("torrent-rejected-released".to_string(), true)]
+    );
+}
+
+/// With no seeding goal the refused torrent is removed at once.
+#[tokio::test]
+async fn a_rejected_torrent_without_goals_is_removed_at_once_with_remove_failed_off() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let (app, mut tracked) = rejected_torrent_fixture(
+        download_client.clone(),
+        "Rejected Torrent No Goals",
+        "torrent-rejected-no-goals",
+        None,
+    )
+    .await;
+    observed(
+        DownloadSeedingSnapshot {
+            can_remove: Some(true),
+            can_move_files: Some(true),
+            ..DownloadSeedingSnapshot::default()
+        },
+        &mut tracked,
+    );
+
+    let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        &app,
+        &tracked,
+        TrackedDownloadState::Failed,
+        None,
+    )
+    .await;
+
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
+    assert_eq!(
+        deleted_items(&download_client.deleted_requests.lock().await),
+        vec![("torrent-rejected-no-goals".to_string(), true)]
+    );
+}
+
+/// From the refusal to the seeding gate: a torrent of Scryer's own grab whose
+/// files all lost to the library is routed to failure handling, failed, then
+/// held while its goal is unmet and removed with its data once it is met.
+#[tokio::test]
+async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
+    for (goal_met, item_id) in [
+        (false, "torrent-refused-seeding"),
+        (true, "torrent-refused-seeded"),
+    ] {
+        let download_client = Arc::new(StubDownloadClient::default());
+        let (mut app, user, _) = bootstrap_with_torrent_clients(download_client.clone());
+        let config =
+            create_enabled_download_client_config(&app, &user, "qBit", "qbittorrent").await;
+        set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, false).await;
+        let title = movie_title(&app, &user, "Refused Torrent Chain").await;
+        let submissions = goals_repo(item_id, persisted_goals(false));
+        app.services.workflow.download_submissions = submissions.clone();
+        let mut tracked = tracked_for(
+            &config.id,
+            "qbittorrent",
+            item_id,
+            &title,
+            TrackedDownloadState::ImportPending,
+            true,
+        );
+        tracked.client_item.is_scryer_origin = true;
+        submissions
+            .grabbed
+            .lock()
+            .expect("grabbed submissions")
+            .push(DownloadSubmission {
+                download_id: tracked.download_id,
+                title_id: title.id.clone(),
+                purpose: crate::DownloadSubmissionPurpose::Standard,
+                facet: "movie".to_string(),
+                download_client_id: Some(config.id.clone()),
+                download_client_type: "qbittorrent".to_string(),
+                download_client_item_id: tracked.client_item.download_client_item_id.clone(),
+                source_hint: None,
+                source_provider_id: None,
+                source_provider_name: None,
+                source_kind: None,
+                source_title: Some("Synthetic.Refused.Movie.2031.1080p".to_string()),
+                info_hash: None,
+                release_size_bytes: None,
+                request_signature: None,
+                release_listing_json: None,
+                scope: SubmissionScope::Title,
+            });
+        let now = chrono::Utc::now();
+        let refused = scryer_domain::ImportResult {
+            import_id: format!("import-{item_id}"),
+            decision: scryer_domain::ImportDecision::Skipped,
+            skip_reason: Some(scryer_domain::ImportSkipReason::DuplicateFile),
+            title_id: Some(title.id.clone()),
+            source_system: Some("qbittorrent".to_string()),
+            source_ref: Some(item_id.to_string()),
+            source_title: Some(title.name.clone()),
+            source_path: format!("/downloads/{item_id}"),
+            dest_path: None,
+            quality: None,
+            episode_ids: vec![],
+            file_size_bytes: None,
+            link_type: None,
+            error_message: Some("not an upgrade for the library file".to_string()),
+            release_burned: false,
+            release_refused: true,
+            started_at: now,
+            completed_at: now,
+            upgrade: false,
+            upgrade_previous_path: None,
+            reason_code: None,
+            needs_reconciliation: false,
+            source_cleanup_failed: false,
+        };
+
+        let settled = crate::completed_download_handler::apply_import_result_with_completed(
+            &app,
+            &mut tracked,
+            refused,
+            0,
+            None,
+            None,
+        )
+        .await;
+        assert!(!settled, "goal_met={goal_met}");
+        assert_eq!(
+            tracked.state,
+            TrackedDownloadState::FailedPending,
+            "goal_met={goal_met}"
+        );
+
+        crate::failed_download_handler::process_failed(&app, &mut tracked).await;
+        assert_eq!(
+            tracked.state,
+            TrackedDownloadState::Failed,
+            "goal_met={goal_met}"
+        );
+        assert!(
+            download_client.deleted_requests.lock().await.is_empty(),
+            "goal_met={goal_met}: failure handling leaves removal to the seeding gate"
+        );
+
+        observed(
+            DownloadSeedingSnapshot {
+                can_remove: Some(false),
+                can_move_files: Some(true),
+                seed_ratio: Some(if goal_met { 2.4 } else { 0.4 }),
+                ..DownloadSeedingSnapshot::default()
+            },
+            &mut tracked,
+        );
+        let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+            &app,
+            &tracked,
+            TrackedDownloadState::Failed,
+            None,
+        )
+        .await;
+
+        if goal_met {
+            assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
+            assert_eq!(
+                deleted_items(&download_client.deleted_requests.lock().await),
+                vec![(item_id.to_string(), true)]
+            );
+        } else {
+            assert_eq!(outcome, TerminalDownloadCleanupOutcome::HeldForSeeding);
+            assert!(download_client.deleted_requests.lock().await.is_empty());
+        }
+    }
+}
+
+/// A torrent that failed in its client, and one whose warning outlasted the
+/// timeout, still follow "Remove failed": with it off both stay in the client.
+#[tokio::test]
+async fn torrent_failures_that_are_not_import_rejections_keep_following_remove_failed() {
+    for warning_timeout in [false, true] {
+        let download_client = Arc::new(StubDownloadClient::default());
+        let (app, mut tracked) = rejected_torrent_fixture(
+            download_client.clone(),
+            "Client Failed Torrent",
+            "torrent-client-failed",
+            None,
+        )
+        .await;
+        if warning_timeout {
+            tracked.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::new(
+                crate::tracked_downloads::TrackedStatusMessageKind::WarningTimeout,
+                "synthetic warning",
+            )];
+        } else {
+            tracked.burned_by_import_gate = false;
+        }
+        observed(
+            DownloadSeedingSnapshot {
+                can_remove: Some(true),
+                can_move_files: Some(true),
+                ..DownloadSeedingSnapshot::default()
+            },
+            &mut tracked,
+        );
+
+        let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+            &app,
+            &tracked,
+            TrackedDownloadState::Failed,
+            None,
+        )
+        .await;
+
+        assert_eq!(
+            outcome,
+            TerminalDownloadCleanupOutcome::NotConfigured,
+            "warning_timeout={warning_timeout}"
+        );
+        assert!(download_client.deleted_requests.lock().await.is_empty());
+    }
+}
+
+/// The durable cleanup a restart resumes reads the refusal back from the
+/// stored failure reason and treats the torrent the same way; a stored client
+/// failure stays retained by "Remove failed".
+#[tokio::test]
+async fn durable_cleanup_of_a_rejected_torrent_ignores_remove_failed() {
+    for (reason, expect_removed) in [(Some("import_gate_rejected"), true), (None, false)] {
+        let client = Arc::new(StubDownloadClient::default());
+        let (app, user, repository) = bootstrap_with_torrent_clients(client.clone());
+        let config =
+            create_enabled_download_client_config(&app, &user, "qBit", "qbittorrent").await;
+        set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, false).await;
+        let title = movie_title(&app, &user, "Durable Rejected Torrent").await;
+        let mut tracked = tracked_for(
+            &config.id,
+            "qbittorrent",
+            "durable-rejected-torrent",
+            &title,
+            TrackedDownloadState::Failed,
+            true,
+        );
+        observed(
+            DownloadSeedingSnapshot {
+                can_remove: Some(true),
+                can_move_files: Some(true),
+                ..DownloadSeedingSnapshot::default()
+            },
+            &mut tracked,
+        );
+        tracked.client_item.download_id = Some(tracked.download_id.to_wire());
+        client
+            .history_items
+            .lock()
+            .await
+            .push(tracked.client_item.clone());
+        let locator = crate::ClientJobLocator::new(
+            Some(config.id.as_str()),
+            "qbittorrent",
+            "durable-rejected-torrent",
+        );
+        let identity = crate::DownloadSubmissionIdentity {
+            download_id: Some(tracked.download_id.to_wire()),
+            ..Default::default()
+        };
+        repository
+            .record_identity_tracked_state(
+                &identity,
+                Some(&locator),
+                TrackedDownloadState::Failed.as_str(),
+                reason,
+                None,
+            )
+            .await
+            .expect("record durable failure");
+
+        let (_, _, cleanup) = crate::import::import::run_claimed_download_cleanup(
+            &app,
+            cleanup_record_for(&tracked),
+            None,
+        )
+        .await
+        .expect("cleanup ran");
+
+        if expect_removed {
+            assert_eq!(cleanup, TerminalDownloadCleanupOutcome::Removed);
+            assert_eq!(
+                deleted_items(&client.deleted_requests.lock().await),
+                vec![("durable-rejected-torrent".to_string(), true)]
+            );
+        } else {
+            assert_eq!(cleanup, TerminalDownloadCleanupOutcome::NotConfigured);
+            assert!(client.deleted_requests.lock().await.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_grab_record_outranks_the_client_report_of_a_job_protocol() {
+    use crate::seeding_gate::{DownloadJobProtocol, resolve_job_protocol};
+    use scryer_domain::ClientJobProtocol;
+    let submission = |job| DownloadSubmission {
+        download_id: scryer_domain::download_identity::DownloadId::new(),
+        title_id: "title-fixture".into(),
+        purpose: DownloadSubmissionPurpose::Standard,
+        facet: "movie".into(),
+        download_client_id: Some("client-fixture".into()),
+        download_client_type: "weaver".into(),
+        download_client_item_id: "item-fixture".into(),
+        source_title: None,
+        source_hint: None,
+        source_provider_id: None,
+        source_provider_name: None,
+        source_kind: mixed_job_source_kind(job),
+        info_hash: None,
+        release_size_bytes: None,
+        request_signature: None,
+        scope: SubmissionScope::Orphan,
+        release_listing_json: None,
+    };
+    for (recorded, reported, expected) in [
+        (
+            Some(DownloadJobProtocol::Torrent),
+            Some(ClientJobProtocol::Usenet),
+            DownloadJobProtocol::Torrent,
+        ),
+        (
+            Some(DownloadJobProtocol::Usenet),
+            Some(ClientJobProtocol::Torrent),
+            DownloadJobProtocol::Usenet,
+        ),
+        (
+            None,
+            Some(ClientJobProtocol::Usenet),
+            DownloadJobProtocol::Usenet,
+        ),
+        (
+            None,
+            Some(ClientJobProtocol::Torrent),
+            DownloadJobProtocol::Torrent,
+        ),
+        (None, None, DownloadJobProtocol::Unknown),
+    ] {
+        let record = recorded.map(submission);
+        assert_eq!(
+            resolve_job_protocol(record.as_ref(), reported, DownloadJobProtocol::Unknown),
+            expected,
+            "{recorded:?} {reported:?}"
+        );
+    }
+}
+
+// Import: a Weaver job with no grab record is moved when Weaver reports it as
+// Usenet, and copied when it reports a torrent or nothing. A grab record that
+// names the protocol decides over the client's report.
+#[tokio::test]
+async fn a_weaver_import_follows_the_grab_record_then_the_client_report() {
+    use crate::tracked_downloads::DownloadJobProtocol;
+    use scryer_domain::ClientJobProtocol;
+    for (recorded, reported, expected) in [
+        (None, Some(ClientJobProtocol::Usenet), ImportMode::Move),
+        (
+            None,
+            Some(ClientJobProtocol::Torrent),
+            ImportMode::HardlinkOrCopy,
+        ),
+        (None, None, ImportMode::HardlinkOrCopy),
+        (
+            Some(DownloadJobProtocol::Torrent),
+            Some(ClientJobProtocol::Usenet),
+            ImportMode::HardlinkOrCopy,
+        ),
+        (
+            Some(DownloadJobProtocol::Usenet),
+            Some(ClientJobProtocol::Torrent),
+            ImportMode::Move,
+        ),
+    ] {
+        let (app, user, _) =
+            bootstrap_with_torrent_clients(Arc::new(StubDownloadClient::default()));
+        let config = create_enabled_download_client_config(&app, &user, "weaver", "weaver").await;
+        let title = movie_title(&app, &user, "Weaver Report Move Fixture").await;
+        app.update_media_settings(
+            &user,
+            MediaFacet::Movie,
+            UpdateMediaSettings {
+                import_mode: Some(ImportMode::Move),
+                ..empty_update_media_settings()
+            },
+        )
+        .await
+        .expect("configure move import mode");
+        let item_id = "weaver-report-move-1";
+        if let Some(job) = recorded {
+            let tracked = tracked_for(
+                &config.id,
+                "weaver",
+                item_id,
+                &title,
+                TrackedDownloadState::ImportPending,
+                true,
+            );
+            record_mixed_job(&app, &tracked, job).await;
+        }
+        let mut completed = completed_for(&config.id, "weaver", item_id);
+        completed.client_job_protocol = reported;
+
+        let effective = crate::seeding_gate::resolve_seeding_safe_import_mode(
+            &app,
+            Some(&title.library_id),
+            &title.facet,
+            Some(&completed),
+        )
+        .await
+        .expect("resolve seeding-safe import mode");
+
+        assert_eq!(effective, expected, "{recorded:?} {reported:?}");
+    }
+}
+
+// Client failure on the claimed path: a Weaver job with no grab record is
+// removed when Weaver reports it as Usenet and held as a torrent when it
+// reports one. A grab record that names the protocol decides over the report.
+#[tokio::test]
+async fn a_weaver_client_failure_follows_the_grab_record_then_the_client_report() {
+    use crate::tracked_downloads::DownloadJobProtocol;
+    use scryer_domain::ClientJobProtocol;
+    for (recorded, reported, removed) in [
+        (None, Some(ClientJobProtocol::Usenet), true),
+        (None, Some(ClientJobProtocol::Torrent), false),
+        (None, None, false),
+        (
+            Some(DownloadJobProtocol::Torrent),
+            Some(ClientJobProtocol::Usenet),
+            false,
+        ),
+        (
+            Some(DownloadJobProtocol::Usenet),
+            Some(ClientJobProtocol::Torrent),
+            true,
+        ),
+    ] {
+        let (app, _user, client, _repository, _config, tracked) =
+            client_failure_fixture_with("weaver", true, recorded, reported, None).await;
+
+        let result = crate::import::import::run_claimed_download_cleanup(
+            &app,
+            cleanup_record_for(&tracked),
+            None,
+        )
+        .await
+        .expect("the attempt reports its outcome");
+
+        let deletes = client.deleted_requests.lock().await.len();
+        if removed {
+            assert_eq!(
+                result.2,
+                TerminalDownloadCleanupOutcome::Removed,
+                "{recorded:?} {reported:?}"
+            );
+            assert_eq!(deletes, 1, "{recorded:?} {reported:?}");
+        } else {
+            assert_eq!(
+                result.2,
+                TerminalDownloadCleanupOutcome::RetryableFailure,
+                "{recorded:?} {reported:?}"
+            );
+            assert_eq!(deletes, 0, "{recorded:?} {reported:?}");
+        }
+    }
+}
+
+// TorBox on the claimed path: a client failure of a job recorded as Usenet is
+// removed with the files Scryer fetched, and one recorded as a torrent is held,
+// files and all, unless the client says it may be removed. TorBox does not
+// delete files of its own, so the host deletion runs before the entry goes.
+#[tokio::test]
+async fn a_torbox_client_failure_on_the_claimed_path_follows_its_grab_record() {
+    use crate::tracked_downloads::DownloadJobProtocol;
+    let removable = DownloadSeedingSnapshot {
+        can_remove: Some(true),
+        can_move_files: Some(true),
+        ..DownloadSeedingSnapshot::default()
+    };
+    for (recorded, seeding, removed) in [
+        (DownloadJobProtocol::Usenet, None, true),
+        (DownloadJobProtocol::Torrent, None, false),
+        (DownloadJobProtocol::Torrent, Some(removable), true),
+    ] {
+        let can_remove = seeding.is_some();
+        let (app, user, client, _repository, _config, tracked) =
+            client_failure_fixture_with("torbox", true, Some(recorded), None, seeding).await;
+        let (_root, payload) = host_payload_fixture(&app, &user, &client, &tracked).await;
+
+        let result = crate::import::import::run_claimed_download_cleanup(
+            &app,
+            cleanup_record_for(&tracked),
+            None,
+        )
+        .await
+        .expect("the attempt reports its outcome");
+
+        let deletes = client.deleted_requests.lock().await.len();
+        if removed {
+            assert_eq!(
+                result.2,
+                TerminalDownloadCleanupOutcome::Removed,
+                "{recorded:?} can_remove: {can_remove}"
+            );
+            assert_eq!(deletes, 1, "{recorded:?} can_remove: {can_remove}");
+            assert!(!payload.exists(), "{recorded:?} can_remove: {can_remove}");
+        } else {
+            assert_eq!(
+                result.2,
+                TerminalDownloadCleanupOutcome::RetryableFailure,
+                "{recorded:?} can_remove: {can_remove}"
+            );
+            assert_eq!(deletes, 0, "{recorded:?} can_remove: {can_remove}");
+            assert!(
+                payload.join("movie.mkv").exists(),
+                "{recorded:?} can_remove: {can_remove}"
+            );
+        }
+    }
+}
+
+// The tracker builds a Weaver row with no grab record from the client's own
+// report: an NZB row is Usenet, a torrent row a torrent, and a row that
+// reports nothing stays unknown.
+#[tokio::test]
+async fn a_tracked_weaver_row_without_a_grab_record_takes_the_client_report() {
+    use crate::tracked_downloads::DownloadJobProtocol;
+    use scryer_domain::ClientJobProtocol;
+    for (reported, expected) in [
+        (Some(ClientJobProtocol::Usenet), DownloadJobProtocol::Usenet),
+        (
+            Some(ClientJobProtocol::Torrent),
+            DownloadJobProtocol::Torrent,
+        ),
+        (None, DownloadJobProtocol::Unknown),
+    ] {
+        let (app, user, _) =
+            bootstrap_with_torrent_clients(Arc::new(StubDownloadClient::default()));
+        let config = create_enabled_download_client_config(&app, &user, "weaver", "weaver").await;
+        let title = movie_title(&app, &user, "Weaver Report Tracked Fixture").await;
+        let mut tracked = tracked_for(
+            &config.id,
+            "weaver",
+            "weaver-report-tracked-1",
+            &title,
+            TrackedDownloadState::ImportPending,
+            true,
+        );
+        tracked.client_item.client_job_protocol = reported;
+
+        let rebuilt = crate::tracked_downloads::TrackedDownloadService::build_new_tracked_download(
+            &app,
+            tracked.download_id,
+            tracked.id.clone(),
+            tracked.client_item.clone(),
+        )
+        .await;
+
+        assert_eq!(rebuilt.job_protocol, expected, "{reported:?}");
     }
 }

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { episodeIdsCoveredByEpisodeFileDelete } from "./delete-preview.ts";
+import {
+  episodeIdsCoveredByEpisodeFileDelete,
+  linkedFilmBothNamesAllowed,
+  linkedFilmDeleteInput,
+  type LinkedFilmPreview,
+} from "./delete-preview.ts";
 
 test("a shared multi-episode file counts every episode it covers", () => {
   const covered = episodeIdsCoveredByEpisodeFileDelete([
@@ -31,4 +36,61 @@ test("episodes covered by several files are counted once", () => {
     },
   ]);
   assert.equal(covered.size, 2);
+});
+
+const linked: LinkedFilmPreview = {
+  others: [
+    {
+      titleId: "title-series",
+      titleName: "Example Show",
+      otherVisible: true,
+      fileId: "file-series",
+      bytesShared: true,
+      previewFingerprint: "fp-series",
+    },
+  ],
+  thisNameOnly: { titleIds: [], paths: ["/movies/Film/Film.mkv"] },
+  bothNames: {
+    titleIds: [],
+    paths: ["/movies/Film/Film.mkv", "/tv/Show/Film.mkv"],
+  },
+};
+
+test("a delete of an unshared file sends no linked-film fields", () => {
+  assert.deepEqual(linkedFilmDeleteInput(null, "BOTH_NAMES", "file"), {});
+});
+
+test("this name only sends the choice without the other side", () => {
+  assert.deepEqual(linkedFilmDeleteInput(linked, "THIS_NAME_ONLY", "file"), {
+    linkedFilmChoice: "THIS_NAME_ONLY",
+  });
+});
+
+test("both names names the other film file for a file delete and the other title for a title delete", () => {
+  assert.deepEqual(linkedFilmDeleteInput(linked, "BOTH_NAMES", "file"), {
+    linkedFilmChoice: "BOTH_NAMES",
+    linkedFilmOthers: [{ id: "file-series", previewFingerprint: "fp-series" }],
+  });
+  assert.deepEqual(linkedFilmDeleteInput(linked, "BOTH_NAMES", "title"), {
+    linkedFilmChoice: "BOTH_NAMES",
+    linkedFilmOthers: [{ id: "title-series", previewFingerprint: "fp-series" }],
+  });
+});
+
+test("both names is not offered when the other title is out of reach", () => {
+  assert.equal(linkedFilmBothNamesAllowed(linked), true);
+  assert.equal(
+    linkedFilmBothNamesAllowed({
+      ...linked,
+      others: [
+        {
+          ...linked.others[0],
+          otherVisible: false,
+          titleName: null,
+          previewFingerprint: null,
+        },
+      ],
+    }),
+    false,
+  );
 });

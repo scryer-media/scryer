@@ -140,6 +140,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.TORBOX_ACTION_UNSUPPORTED": "TorBox 不支持对此下载执行此操作。",
   "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 客户端没有该下载。",
   "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 客户端没有 API 令牌。",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "TorBox 账户中的项目多于 Scryer 检查新下载时读取的数量。请在 TorBox 中删除一些项目。",
   "settings.publicUrlTitle": "公共 URL",
   "settings.publicUrlHelp":
     "用户和服务访问 Scryer 所用的地址，例如 https://scryer.example.com。账户关联和 OAuth 会立即使用更改；通行密钥在 Scryer 重启后才使用。",
@@ -684,6 +686,21 @@ const zh_CN: LocaleDictionary = {
   "deletePreview.folders": "文件夹",
   "deletePreview.samplePaths": "示例路径",
   "deletePreview.confirmPrompt": "键入 DELETE 以确认此删除。",
+  "deletePreview.linkedFilm.heading": "此电影文件与 {{names}} 共享。",
+  "deletePreview.linkedFilm.anotherTitle": "另一个标题",
+  "deletePreview.linkedFilm.thisNameOnly": "仅移除此名称",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} 保留其名称，文件仍保留在磁盘上。",
+  "deletePreview.linkedFilm.bothNames": "移除两个名称",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "同时删除 {{names}} 及其文件。文件将从磁盘移除。",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "同时删除 {{names}} 的电影文件。两个标题都会保留。",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · 文件数：{{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "你无法移除另一个标题的名称，因此只能移除此标题的名称。",
+  "deletePreview.linkedFilm.outsideSelection": "此选择之外的 {{count}} 个标题",
   "settings.movieSettingsSaved": "电影设置已保存。",
   "settings.seriesSettingsSaved": "剧集设置已保存。",
   "settings.qualityProfileSection": "质量配置",
@@ -816,6 +833,8 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientPriority": "优先级",
   "settings.downloadClientRemoveCompleted": "移除已完成",
   "settings.downloadClientRemoveFailed": "移除失败项",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "“移除失败项”适用于在客户端中失败的下载。Scryer 拒绝导入的种子始终按已导入的方式处理：做种到目标后由客户端移除。",
   "settings.downloadClientUseSslInfo": "连接此下载客户端时使用 SSL/TLS。",
   "settings.downloadClientEnabledInfo":
     "禁用后，此客户端在下载路由中将被跳过。",
@@ -1403,6 +1422,20 @@ const zh_CN: LocaleDictionary = {
   "queue.manualImportMultipleEpisodes": "此文件包含多集",
   "queue.manualImportMultipleEpisodesLabel": "为此文件分配多集",
   "queue.manualImportApplySuggestions": "全部应用建议",
+  "queue.manualImportApplySuggestionsSelected": "对所选项应用建议",
+  "queue.manualImportSelectAll": "全选",
+  "queue.manualImportSelectNone": "全不选",
+  "queue.manualImportSelectInvert": "反选",
+  "queue.manualImportSelectMatching": "选择匹配项",
+  "queue.manualImportSelectMatchingLabel": "文件名包含…",
+  "queue.manualImportSelectedCount": "已选择 {{count}} 项",
+  "queue.manualImportSkipSelected": "跳过所选项",
+  "queue.manualImportAssignSelected": "为所选项指定目标…",
+  "queue.manualImportVerdict.UPGRADE": "升级",
+  "queue.manualImportVerdict.EQUAL": "质量相同",
+  "queue.manualImportVerdict.DOWNGRADE": "降级",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "新文件",
+  "queue.manualImportVerdictEstimated": "估计",
   "queue.removeFailed": "移除失败",
   "queue.manualImportTooltip": "手动导入可用于需要关注的队列项。",
   "queue.releaseTitle": "发布资源",
@@ -2097,7 +2130,7 @@ const zh_CN: LocaleDictionary = {
   "settings.notificationNoProviders":
     "未安装通知插件。请先在插件页面安装通知插件。",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "已抓取发布",
   "settings.notificationEvent.download": "下载失败",
   "settings.notificationEvent.upgrade": "升级进口",
@@ -3655,10 +3688,10 @@ const zh_CN: LocaleDictionary = {
     "规则为发布打分，让 Scryer 优先选择你想要的，跳过你不想要的。",
   "tours.onboarding.mediaServers.title": "媒体服务器",
   "tours.onboarding.mediaServers.body":
-    "连接 Jellyfin、Plex 或 Emby，Scryer 就能知道你看过什么。若要在 Scryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
+    "连接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看过什么。若要在 Scryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
-    "在你希望的地方获知抓取、导入以及需要处理的事项。服务可从这个“插件”面板添加。Jellyfin、Plex 和 Emby 也在这里：即使已在“媒体服务器”中连接，也要从这个面板安装该服务器的插件，导入后服务器才会刷新。",
+    "在你希望的地方获知抓取、导入以及需要处理的事项。服务可从这个“插件”面板添加。Jellyfin / Silo、Plex 和 Emby 也在这里：即使已在“媒体服务器”中连接，也要从这个面板安装该服务器的插件，导入后服务器才会刷新。",
   "tours.onboarding.plugins.title": "插件",
   "tours.onboarding.plugins.body":
     "插件可添加索引器、下载客户端和通知服务。在这里安装和更新它们。",
@@ -3668,6 +3701,16 @@ const zh_CN: LocaleDictionary = {
   "tours.next": "下一步",
   "tours.done": "完成",
   "tours.saveFailed": "无法保存导览进度，此导览可能会再次出现。",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "另一个标题正在进行其他更改。请在完成后重试。",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "无法判断两个名称是否为同一文件，因此未做任何更改。",
+  "error.reason.FILM_LINK_PERMISSION_DENIED": "你没有更改另一个标题的权限。",
+  "error.reason.FILM_LINK_NOT_FOUND": "另一个标题或其文件已不存在。",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "由于意外错误，无法处理共享的电影文件。",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "这会替换该标题中已标记为损坏的文件，因此需等待审核。",
 };
 
 export default zh_CN;

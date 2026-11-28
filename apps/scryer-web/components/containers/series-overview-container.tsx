@@ -94,7 +94,9 @@ import {
 import type { JobRun } from "@/lib/types/jobs";
 import {
   episodeIdsCoveredByEpisodeFileDelete,
+  linkedFilmDeleteInput,
   type DeleteEpisodeFilesPreview,
+  type LinkedFilmChoice,
 } from "@/lib/types/delete-preview";
 import {
   assertNoReplaceConflict,
@@ -265,12 +267,8 @@ export type SeriesMovieLink = {
 import type { TitleHistoryEvent } from "@/lib/types";
 export type { TitleHistoryEvent };
 
-export type TitleReleaseBlocklistEntry = {
-  id: string;
-  releaseName: string;
-  errorMessage: string | null;
-  attemptedAt: string;
-};
+import type { TitleReleaseBlocklistEntry } from "@/lib/types/titles";
+export type { TitleReleaseBlocklistEntry };
 
 export type CollectionEpisode = {
   id: string;
@@ -521,6 +519,8 @@ export const SeriesOverviewContainer = React.memo(
     const [deleteLoading, setDeleteLoading] = React.useState(false);
     const [titleDeleteTypedConfirmation, setTitleDeleteTypedConfirmation] =
       React.useState("");
+    const [titleLinkedFilmChoice, setTitleLinkedFilmChoice] =
+      React.useState<LinkedFilmChoice | null>(null);
     const [primaryMovieFileUpdatingId, setPrimaryMovieFileUpdatingId] =
       React.useState<string | null>(null);
     const [episodeFilesToDelete, setEpisodeFilesToDelete] = React.useState<
@@ -1579,6 +1579,7 @@ export const SeriesOverviewContainer = React.memo(
     const handleRequestDeleteTitle = React.useCallback(() => {
       setDeleteFilesOnDisk(false);
       setTitleDeleteTypedConfirmation("");
+      setTitleLinkedFilmChoice(null);
       setDeleteDialogOpen(true);
     }, []);
 
@@ -1606,6 +1607,7 @@ export const SeriesOverviewContainer = React.memo(
     React.useEffect(() => {
       if (!deleteFilesOnDisk) {
         setTitleDeleteTypedConfirmation("");
+        setTitleLinkedFilmChoice(null);
       }
     }, [deleteFilesOnDisk]);
 
@@ -1645,6 +1647,13 @@ export const SeriesOverviewContainer = React.memo(
               ],
               deleteFilesOnDisk: payload.deleteFilesOnDisk,
               typedConfirmation: payload.typedConfirmation,
+              ...(payload.deleteFilesOnDisk
+                ? linkedFilmDeleteInput(
+                    titleDeletePreview?.linkedFilm,
+                    titleLinkedFilmChoice,
+                    "title",
+                  )
+                : {}),
             },
           })
           .toPromise();
@@ -1716,6 +1725,7 @@ export const SeriesOverviewContainer = React.memo(
       registerInteractiveJobRun,
       titleDeletePreview,
       titleDeleteTypedConfirmation,
+      titleLinkedFilmChoice,
       setGlobalStatus,
       t,
       title,
@@ -1985,6 +1995,8 @@ export const SeriesOverviewContainer = React.memo(
       (titleDeletePreviewLoading ||
         !!titleDeletePreviewError ||
         !titleDeletePreview ||
+        (Boolean(titleDeletePreview.linkedFilm) &&
+          titleLinkedFilmChoice === null) ||
         (titleDeletePreview.requiresTypedConfirmation &&
           titleDeleteTypedConfirmation.trim() !== "DELETE"));
     // Selected episodes without any media file contribute nothing to the delete,
@@ -2437,6 +2449,11 @@ export const SeriesOverviewContainer = React.memo(
                 onTypedConfirmationChange={setTitleDeleteTypedConfirmation}
                 typedConfirmationPromptId="title-delete-typed-confirmation-prompt"
                 typedConfirmationInputId="title-delete-typed-confirmation"
+                linkedFilm={{
+                  target: "title",
+                  choice: titleLinkedFilmChoice,
+                  onChoiceChange: setTitleLinkedFilmChoice,
+                }}
               />
             ) : null}
           </div>

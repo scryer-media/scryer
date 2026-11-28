@@ -222,6 +222,45 @@ pub struct SeriesMovieTmdbMatch {
     pub tmdb_id: String,
 }
 
+/// A series movie that shares one file with a movie title of the same film
+/// through a hard link, as recorded on the series movie.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilmFileLink {
+    pub series_movie_link_id: String,
+    pub series_title_id: String,
+    pub movie_title_id: String,
+    pub state: FilmFileLinkState,
+    /// Why a broken pair stopped following, as a reason code.
+    pub reason: Option<String>,
+    pub linked_at: Option<String>,
+}
+
+/// Whether a film file link still follows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FilmFileLinkState {
+    /// Both sides hold the same bytes, or the first import will link them.
+    Linked,
+    /// The pair stopped following; each side keeps the file it holds.
+    Broken,
+}
+
+impl FilmFileLinkState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Linked => "linked",
+            Self::Broken => "broken",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "linked" => Some(Self::Linked),
+            "broken" => Some(Self::Broken),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogOwnedTitleRecord {
     pub id: String,
@@ -3799,6 +3838,8 @@ pub struct MediaRequestQuery {
     pub library_ids: Option<Vec<String>>,
     pub status: Option<scryer_domain::MediaRequestStatus>,
     pub requester_user_id: Option<String>,
+    /// Only requests that created this title.
+    pub created_title_id: Option<String>,
     pub order: MediaRequestOrder,
     /// The most rows to return, taken after `offset` in the list order. `None`
     /// reads every matching row, for the internal passes that need them all.
@@ -4529,6 +4570,33 @@ pub trait ShowRepository: Send + Sync {
         &self,
         link_id: &str,
     ) -> AppResult<Option<scryer_domain::SeriesMovieLink>>;
+    /// The film file links that involve any of `title_ids`, as the series or
+    /// as the movie title. The default holds none.
+    async fn list_film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<FilmFileLink>> {
+        let _ = title_ids;
+        Ok(Vec::new())
+    }
+    /// Record `link` on its series movie, replacing any link it had.
+    async fn set_film_file_link(&self, link: &FilmFileLink) -> AppResult<()> {
+        let _ = link;
+        Err(AppError::Repository(
+            "film file links are not stored by this repository".into(),
+        ))
+    }
+    /// Clear the film file link of each series movie in
+    /// `series_movie_link_ids`, and every link to a movie title in
+    /// `movie_title_ids`.
+    async fn clear_film_file_links(
+        &self,
+        series_movie_link_ids: &[String],
+        movie_title_ids: &[String],
+    ) -> AppResult<()> {
+        let _ = (series_movie_link_ids, movie_title_ids);
+        Ok(())
+    }
     async fn list_movie_entity_credits(
         &self,
         movie_entity_id: &str,
@@ -4617,10 +4685,13 @@ pub trait ShowRepository: Send + Sync {
         collection_id: &str,
         update: CollectionUpdate,
     ) -> AppResult<Collection>;
+    /// Sets every episode of the collection to `monitored`, except the ones
+    /// `skips` leaves unmonitored, which keep their flag.
     async fn set_collection_episodes_monitored(
         &self,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<()>;
     async fn set_collections_monitored(
         &self,
@@ -8553,6 +8624,23 @@ pub trait ImportArtifactRepository: Send + Sync {
         self.count_by_result_for_source_identity(identity, result)
             .await
     }
+
+    /// The import and the download-relative source path of the newest
+    /// artifact that imported `media_file_id`, when both were recorded.
+    async fn imported_source_for_media_file(
+        &self,
+        _media_file_id: &str,
+    ) -> AppResult<Option<ImportedMediaFileSource>> {
+        Ok(None)
+    }
+}
+
+/// Where an imported library file came from in its download folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportedMediaFileSource {
+    pub import_id: String,
+    /// The source path relative to the download folder.
+    pub relative_path: String,
 }
 
 /// Outcome of the Search-specific durable job boundary. An existing accepted
@@ -10516,6 +10604,27 @@ pub trait MediaFileRepository: Send + Sync {
         title_id: &str,
     ) -> AppResult<Vec<String>>;
 
+    /// The files of `title_id` that may hold a film: with
+    /// `Some(series_movie_link_id)`, the files mapped to that series movie;
+    /// with `None`, the files mapped to no series movie. Callers still check
+    /// the role. The default filters the title's files; SQL stores read only
+    /// the matching ones.
+    async fn list_film_files_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| match series_movie_link_id {
+                Some(link_id) => file.series_movie_link_ids.iter().any(|id| id == link_id),
+                None => file.series_movie_link_ids.is_empty(),
+            })
+            .collect())
+    }
+
     /// [`Self::list_series_movie_link_ids_with_files_for_title`] for several
     /// titles: every link id any of them answers, each once. Any number of
     /// ids is accepted; SQL stores read them together.
@@ -10606,11 +10715,16 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// Explicit title searches may override title monitoring without changing it.
-    /// Episode and series-movie monitoring still apply.
+    /// Episode and series-movie monitoring still apply. With
+    /// `follow_linked_movies`, a series movie whose film file is linked to a
+    /// monitored movie title is left out: it follows that title's imports.
+    /// Callers pass false while the Movie facet is off for the instance, so
+    /// the series movie searches for itself.
     async fn list_missing_scope_candidates_for_search(
         &self,
         title_id: Option<&str>,
         _respect_title_monitoring: bool,
+        _follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
         self.list_missing_scope_candidates_for_title(title_id).await
     }
@@ -11692,6 +11806,147 @@ pub trait BlocklistRepository: Send + Sync {
     /// Drops every block recorded against one indexer. Called when the indexer
     /// is deleted: its rows can never match again, but they would still render.
     async fn delete_for_indexer(&self, indexer_id: &str) -> AppResult<()>;
+
+    // ── Bad files ───────────────────────────────────────────────────────────
+
+    /// The content identities of the title's bad-file entries, with each
+    /// entry's id. One read serves a whole import unit of work.
+    async fn list_content_identities_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<(String, scryer_domain::BlocklistContentIdentity)>> {
+        Ok(Vec::new())
+    }
+
+    /// The content identities the import gate refuses for the title: every
+    /// bad-file entry except those only wrong-content reports confirmed.
+    async fn list_import_blocking_identities_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<(String, scryer_domain::BlocklistContentIdentity)>> {
+        self.list_content_identities_for_title(title_id).await
+    }
+
+    /// The title's bad-file entry with this content identity that the import
+    /// gate refuses, if any.
+    async fn find_content_block(
+        &self,
+        _title_id: &str,
+        _identity: &scryer_domain::BlocklistContentIdentity,
+    ) -> AppResult<Option<BlocklistEntry>> {
+        Ok(None)
+    }
+
+    /// Which of these files are marked bad.
+    async fn marked_bad_file_ids(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Ok(std::collections::HashSet::new())
+    }
+
+    /// Delete one entry, clear the bad-file stamp from the files it marked
+    /// and name the reports it confirmed, in one transaction.
+    async fn remove_and_unmark(&self, _id: &str) -> AppResult<Vec<crate::UnmarkedMediaIssue>> {
+        Err(AppError::Repository(
+            "bad-file entries are not supported by this repository".into(),
+        ))
+    }
+
+    /// Record a report. A reporter sending the same report again gets the
+    /// first one back, with `false` because no row was written.
+    async fn submit_media_issue(
+        &self,
+        _issue: &crate::NewMediaIssue,
+    ) -> AppResult<(scryer_domain::MediaIssue, bool)> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// One report, read with the same `ReplacementImported` rule as
+    /// [`BlocklistRepository::list_media_issues`].
+    async fn get_media_issue(&self, _id: &str) -> AppResult<Option<scryer_domain::MediaIssue>> {
+        Ok(None)
+    }
+
+    /// Link a pending report to the rule decision trace evaluated for it.
+    async fn set_media_issue_rule_decision(&self, _id: &str, _decision_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// One page of the library's reports, newest first. A report whose
+    /// replacement search ran reads as `ReplacementImported` once a file not
+    /// marked bad was imported for its media after the report last changed.
+    async fn list_media_issues(
+        &self,
+        _library_id: &str,
+        _status: Option<scryer_domain::MediaIssueStatus>,
+        _limit: usize,
+        _offset: usize,
+    ) -> AppResult<Vec<scryer_domain::MediaIssue>> {
+        Ok(Vec::new())
+    }
+
+    /// Mark the reported file bad: write or extend the title's blocklist
+    /// entry, stamp the matching files and approve the report, in one
+    /// transaction. `Ok(false)` when the report was no longer pending.
+    async fn confirm_media_issue(&self, _confirm: crate::ConfirmMediaIssue<'_>) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    async fn reject_media_issue(
+        &self,
+        _id: &str,
+        _reviewer_user_id: Option<&str>,
+    ) -> AppResult<Option<scryer_domain::MediaIssue>> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// Set the execution status. `Ok(false)` when nothing changed.
+    async fn set_media_issue_execution_status(
+        &self,
+        _id: &str,
+        _status: scryer_domain::MediaIssueExecutionStatus,
+        _error_code: Option<&str>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// Operator-confirmed recycles a restart interrupted, oldest first.
+    async fn interrupted_media_issue_recycles(
+        &self,
+        _limit: usize,
+    ) -> AppResult<Vec<crate::MediaIssueRecycleIntent>> {
+        Ok(Vec::new())
+    }
+
+    async fn save_media_issue_recycle_receipt(
+        &self,
+        _id: &str,
+        _receipt_json: &str,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    async fn get_media_issue_recycle_receipt(&self, _id: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
+
+    /// The preview fingerprint the operator confirmed for the report's recycle.
+    async fn get_media_issue_recycle_fingerprint(&self, _id: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
 }
 
 #[async_trait]
@@ -15269,8 +15524,13 @@ pub enum PlayingMedia {
     /// A movie or an episode, normalized exactly as a watch-signal item is:
     /// the provider's item id, its external ids, the series' provider item
     /// id and the season and episode numbers of an episode, and its file
-    /// paths. Play-state fields carry nothing.
-    Video(ProviderPlayedItem),
+    /// paths. Play-state fields carry nothing. `account_id` is the server
+    /// account playing it, in the id the connection's verified accounts use,
+    /// or `None` when the server names none.
+    Video {
+        item: ProviderPlayedItem,
+        account_id: Option<String>,
+    },
     /// Music or another audio item. Scryer manages no audio, so a session
     /// playing one is not playing any Scryer title.
     Audio,
@@ -15283,6 +15543,21 @@ pub enum PlayingMedia {
         name: Option<String>,
         file_paths: Vec<String>,
     },
+}
+
+impl PlayingMedia {
+    /// A video session with no account named.
+    pub fn video(item: ProviderPlayedItem) -> Self {
+        Self::Video {
+            item,
+            account_id: None,
+        }
+    }
+
+    /// A video session played by `account_id`.
+    pub fn video_by(item: ProviderPlayedItem, account_id: Option<String>) -> Self {
+        Self::Video { item, account_id }
+    }
 }
 
 /// One enabled media-server connection's contribution to a playback snapshot.

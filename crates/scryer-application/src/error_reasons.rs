@@ -5575,7 +5575,12 @@ pub mod download_failure {
     /// so it is blocked on every indexer rather than only the one that
     /// served it.
     pub const UNWANTED_EXECUTABLES: &str = "DOWNLOAD_FAILURE_UNWANTED_EXECUTABLES";
-    pub const ALL: &[&str] = &[UNWANTED_EXECUTABLES];
+    /// A torrent of Scryer's own grab completed, and import took nothing from
+    /// it: every file lost to the library, or its archives could not be
+    /// extracted. It is failed so it seeds to its goal and is removed, and its
+    /// scope is searched again.
+    pub const IMPORT_REFUSED: &str = "DOWNLOAD_FAILURE_IMPORT_REFUSED";
+    pub const ALL: &[&str] = &[UNWANTED_EXECUTABLES, IMPORT_REFUSED];
 }
 
 /// Why Scryer itself wrote a blocklist entry. Stored as the entry's reason.
@@ -6101,8 +6106,12 @@ pub mod import {
     pub const UNPARSEABLE_EPISODE_MEMBER: &str = "IMPORT_UNPARSEABLE_EPISODE_MEMBER";
     /// Preparing to replace the library file failed, so the new file was not placed and the existing file was kept.
     pub const UPGRADE_PREPARATION_FAILED: &str = "IMPORT_UPGRADE_PREPARATION_FAILED";
+    /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
+    pub const MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE: &str =
+        "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE,
         INCUMBENT_IDENTITY_UNDECIDED,
         RETRY_LIMIT_REACHED,
         INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
@@ -6446,6 +6455,31 @@ pub mod services {
 }
 
 pub mod media {
+    /// The file's content matches one of the title's bad-file blocklist entries.
+    pub const IMPORT_MATCHES_BAD_FILE: &str = "MEDIA_IMPORT_MATCHES_BAD_FILE";
+    /// The title's bad-file entries could not be read, so the import waits for review.
+    pub const BAD_FILE_LOOKUP_FAILED: &str = "MEDIA_BAD_FILE_LOOKUP_FAILED";
+    /// An upgrade would replace a file marked bad, so it waits for review.
+    pub const UPGRADE_REPLACES_BAD_FILE: &str = "MEDIA_UPGRADE_REPLACES_BAD_FILE";
+    /// The report did not ask for this remediation, or its authorization is gone.
+    pub const REMEDIATION_NOT_AVAILABLE: &str = "MEDIA_REMEDIATION_NOT_AVAILABLE";
+    /// A confirmed recycle stopped before it finished.
+    pub const RECYCLE_FAILED: &str = "MEDIA_RECYCLE_FAILED";
+    /// A report's details are longer than the limit.
+    pub const DETAILS_TOO_LONG: &str = "MEDIA_DETAILS_TOO_LONG";
+    /// A report with the reason `other` needs details.
+    pub const REASON_REQUIRES_DETAILS: &str = "MEDIA_REASON_REQUIRES_DETAILS";
+    /// A report reason is not one of the known reasons.
+    pub const REASON_UNKNOWN: &str = "MEDIA_REASON_UNKNOWN";
+    /// The reported file has other hard links, so recycling it would not free it.
+    pub const RECYCLE_HARDLINKED_FILE: &str = "MEDIA_RECYCLE_HARDLINKED_FILE";
+    /// The reported file's only other name is its copy in the download folder;
+    /// the recycle moves both names only when the operator chooses that.
+    pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str = "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
+    /// Recycling a reported file is not supported on this platform.
+    pub const RECYCLE_UNSUPPORTED_PLATFORM: &str = "MEDIA_RECYCLE_UNSUPPORTED_PLATFORM";
+    /// The recycled item is a file marked bad; confirm to restore it and clear the mark.
+    pub const RESTORE_MATCHES_BAD_FILE: &str = "MEDIA_RESTORE_MATCHES_BAD_FILE";
     /// Unavailable media analysis cannot authorize replacement of an existing file.
     pub const UNVERIFIED_REPLACEMENT: &str = "MEDIA_UNVERIFIED_REPLACEMENT";
     /// References or companion files cannot safely survive relocation.
@@ -6528,6 +6562,18 @@ pub mod media {
     pub const ANALYSIS_INVALID: &str = "MEDIA_ANALYSIS_INVALID";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        IMPORT_MATCHES_BAD_FILE,
+        BAD_FILE_LOOKUP_FAILED,
+        UPGRADE_REPLACES_BAD_FILE,
+        REMEDIATION_NOT_AVAILABLE,
+        RECYCLE_FAILED,
+        DETAILS_TOO_LONG,
+        REASON_REQUIRES_DETAILS,
+        REASON_UNKNOWN,
+        RECYCLE_HARDLINKED_FILE,
+        RECYCLE_HARDLINKED_DOWNLOAD_COPY,
+        RECYCLE_UNSUPPORTED_PLATFORM,
+        RESTORE_MATCHES_BAD_FILE,
         UNVERIFIED_REPLACEMENT,
         REFERENCES_REQUIRE_REVIEW,
         PROBE_IO_FAILED,
@@ -6657,6 +6703,86 @@ pub mod arr_custom_formats {
     }
 }
 
+/// Reasons for the hard link between a series movie and the movie title of the
+/// same film.
+pub mod film_link {
+    /// The movie title is not the film this series movie names.
+    pub const NOT_SAME_FILM: &str = "FILM_LINK_NOT_SAME_FILM";
+    /// The movie title or the series movie is already paired with another film entry.
+    pub const ALREADY_PAIRED: &str = "FILM_LINK_ALREADY_PAIRED";
+    /// Both sides hold their own, different file, so there is nothing to link without replacing one.
+    pub const BOTH_SIDES_HAVE_FILES: &str = "FILM_LINK_BOTH_SIDES_HAVE_FILES";
+    /// A side holds more than one file for the film, so the file to share is not clear.
+    pub const AMBIGUOUS_FILES: &str = "FILM_LINK_AMBIGUOUS_FILES";
+    /// The two titles live on different volumes, where a hard link cannot be made.
+    pub const CROSS_VOLUME: &str = "FILM_LINK_CROSS_VOLUME";
+    /// The filesystem holding the titles has no hard links.
+    pub const NOT_SUPPORTED: &str = "FILM_LINK_NOT_SUPPORTED";
+    /// A hard link was made but did not read back as the same file, and was removed.
+    pub const UNVERIFIABLE: &str = "FILM_LINK_UNVERIFIABLE";
+    /// Another file already holds the name the link would take.
+    pub const DESTINATION_OCCUPIED: &str = "FILM_LINK_DESTINATION_OCCUPIED";
+    /// The hard link could not be placed.
+    pub const PLACEMENT_FAILED: &str = "FILM_LINK_PLACEMENT_FAILED";
+    /// The link was placed on disk but its file record could not be written.
+    pub const RECORD_FAILED: &str = "FILM_LINK_RECORD_FAILED";
+    /// The other title's profile did not take the new file, so it kept its own.
+    pub const OTHER_SIDE_DECLINED: &str = "FILM_LINK_OTHER_SIDE_DECLINED";
+    /// The other title's facet is turned off, so its file was left as it was.
+    pub const FACET_DISABLED: &str = "FILM_LINK_FACET_DISABLED";
+    /// One title was moved to another volume, so the two no longer share a file.
+    pub const MOVED_ACROSS_VOLUMES: &str = "FILM_LINK_MOVED_ACROSS_VOLUMES";
+    /// The two names no longer hold the same file.
+    pub const NOT_SHARED: &str = "FILM_LINK_NOT_SHARED";
+    /// Deleting a linked file or title with its files needs a choice of which names go.
+    pub const DELETE_CHOICE_REQUIRED: &str = "FILM_LINK_DELETE_CHOICE_REQUIRED";
+    /// Deleting both names needs the delete permission on the other title too.
+    pub const DELETE_OTHER_PERMISSION_DENIED: &str = "FILM_LINK_DELETE_OTHER_PERMISSION_DENIED";
+    /// The first removal was done, but the other title's file was kept.
+    pub const SECOND_DELETE_FAILED: &str = "FILM_LINK_SECOND_DELETE_FAILED";
+    /// The other title was being deleted, moved or changed, so the follow was skipped.
+    pub const OTHER_TITLE_BUSY: &str = "FILM_LINK_OTHER_TITLE_BUSY";
+    /// Whether the two names hold one file could not be read.
+    pub const SHARING_UNKNOWN: &str = "FILM_LINK_SHARING_UNKNOWN";
+    /// The actor lacks a permission the film link needs.
+    pub const PERMISSION_DENIED: &str = "FILM_LINK_PERMISSION_DENIED";
+    /// A title, file or series movie of the pair no longer exists.
+    pub const NOT_FOUND: &str = "FILM_LINK_NOT_FOUND";
+    /// The film link stopped on an unexpected failure, such as a database error.
+    pub const UNEXPECTED_FAILURE: &str = "FILM_LINK_UNEXPECTED_FAILURE";
+    /// Every reason owned by this policy area.
+    pub const ALL: &[&str] = &[
+        NOT_SAME_FILM,
+        ALREADY_PAIRED,
+        BOTH_SIDES_HAVE_FILES,
+        AMBIGUOUS_FILES,
+        CROSS_VOLUME,
+        NOT_SUPPORTED,
+        UNVERIFIABLE,
+        DESTINATION_OCCUPIED,
+        PLACEMENT_FAILED,
+        RECORD_FAILED,
+        OTHER_SIDE_DECLINED,
+        FACET_DISABLED,
+        MOVED_ACROSS_VOLUMES,
+        NOT_SHARED,
+        DELETE_CHOICE_REQUIRED,
+        DELETE_OTHER_PERMISSION_DENIED,
+        SECOND_DELETE_FAILED,
+        OTHER_TITLE_BUSY,
+        SHARING_UNKNOWN,
+        PERMISSION_DENIED,
+        NOT_FOUND,
+        UNEXPECTED_FAILURE,
+    ];
+
+    /// The other title of a pair a refusal or partial result is about.
+    pub const OTHER_TITLE_ID_FACT: &str = "otherTitleId";
+
+    /// Every refusal fact key this area publishes.
+    pub const ALL_FACTS: &[&str] = &[OTHER_TITLE_ID_FACT];
+}
+
 pub mod maintainerr_import {
     /// A Maintainerr export is larger than the import accepts.
     pub const JSON_TOO_LARGE: &str = "MAINTAINERR_IMPORT_JSON_TOO_LARGE";
@@ -6763,6 +6889,7 @@ mod tests {
             ("MEDIA_", media::ALL),
             ("ARR_CUSTOM_FORMAT_", arr_custom_formats::ALL),
             ("MAINTAINERR_IMPORT_", maintainerr_import::ALL),
+            ("FILM_LINK_", film_link::ALL),
             ("DOWNLOAD_ORIGIN_", download_origin::ALL),
         ];
         let mut distinct = std::collections::BTreeSet::new();

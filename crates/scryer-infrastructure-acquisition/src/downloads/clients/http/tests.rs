@@ -1072,6 +1072,66 @@ async fn a_size_mismatch_against_an_exact_size_fails_the_job() {
     assert!(history[0].attention_required);
 }
 
+#[tokio::test]
+async fn an_existing_folder_is_never_written_to_and_the_job_gets_its_own() {
+    let server = whole_file_server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let theirs = dir.path().join("Synthetic.Show.S01E01");
+    std::fs::create_dir_all(&theirs).unwrap();
+    std::fs::write(theirs.join("keep.txt"), b"another program's file").unwrap();
+    let config = config(dir.path(), serde_json::json!({}));
+    let client = client(&config);
+    let grab = client
+        .submit_download(&request(source(vec![muxed(
+            &format!("{}/media/clip.mp4", server.uri()),
+            720,
+        )])))
+        .await
+        .unwrap();
+    let done = wait_for_job(&client, &grab.job_id, |job| job.state.is_terminal()).await;
+    assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    let ours = dir.path().join("Synthetic.Show.S01E01 (2)");
+    assert_eq!(done.output_dir, ours);
+    assert_eq!(done.output_basename, "Synthetic.Show.S01E01");
+    assert_eq!(
+        std::fs::read(ours.join("Synthetic.Show.S01E01.mp4")).unwrap(),
+        BODY
+    );
+    let left: Vec<_> = std::fs::read_dir(&theirs)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(left, vec![std::ffi::OsString::from("keep.txt")]);
+    assert_eq!(
+        std::fs::read(theirs.join("keep.txt")).unwrap(),
+        b"another program's file"
+    );
+}
+
+#[tokio::test]
+async fn a_folder_another_job_of_the_engine_uses_is_not_reused() {
+    let server = whole_file_server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(dir.path(), serde_json::json!({}));
+    let client = client(&config);
+    let media = || {
+        request(source(vec![muxed(
+            &format!("{}/media/clip.mp4", server.uri()),
+            720,
+        )]))
+    };
+    let first = client.submit_download(&media()).await.unwrap();
+    let second = client.submit_download(&media()).await.unwrap();
+    let first = wait_for_job(&client, &first.job_id, |job| job.state.is_terminal()).await;
+    let second = wait_for_job(&client, &second.job_id, |job| job.state.is_terminal()).await;
+    assert_eq!(first.output_dir, dir.path().join("Synthetic.Show.S01E01"));
+    assert_eq!(
+        second.output_dir,
+        dir.path().join("Synthetic.Show.S01E01 (2)")
+    );
+    assert_eq!(second.state, HttpJobState::Completed, "{:?}", second.error);
+}
+
 // ---------------------------------------------------------------------------
 // refusals, retries and media fallbacks
 

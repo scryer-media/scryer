@@ -499,6 +499,10 @@ pub enum MonitorTypeValue {
     AllEpisodes,
     /// Monitor exactly the seasons and canon series movies the user selected.
     Advanced,
+    /// Monitor the first episode of season 1 only.
+    Pilot,
+    /// Monitor the first episode of every season.
+    AllSeasonPilots,
     /// Explicitly select no episodes; exposed as `NONE` in GraphQL.
     #[graphql(name = "NONE")]
     NoneSelected,
@@ -513,6 +517,8 @@ impl MonitorTypeValue {
             Self::MissingAndFutureEpisodes => "missingandfutureepisodes",
             Self::AllEpisodes => "allepisodes",
             Self::Advanced => "advanced",
+            Self::Pilot => "pilot",
+            Self::AllSeasonPilots => "allseasonpilots",
             Self::NoneSelected => "none",
         }
     }
@@ -527,6 +533,8 @@ impl MonitorTypeValue {
             }
             "allepisodes" | "allEpisodes" => Some(Self::AllEpisodes),
             "advanced" => Some(Self::Advanced),
+            "pilot" => Some(Self::Pilot),
+            "allseasonpilots" | "allSeasonPilots" => Some(Self::AllSeasonPilots),
             "none" => Some(Self::NoneSelected),
             _ => None,
         }
@@ -828,6 +836,12 @@ pub enum DomainEventTypeValue {
     MediaFileRenamed,
     /// An operator assigned a media file to different episodes of its title.
     MediaFileReassigned,
+    /// A series movie and a movie title of the same film began sharing one file.
+    FilmFileLinked,
+    /// A series movie and a movie title stopped sharing one file.
+    FilmFileLinkBroken,
+    /// The shared film file record was removed from a pair.
+    FilmFileLinkCleared,
     /// A media file was deleted.
     MediaFileDeleted,
     /// A media file was restored from the recycle bin.
@@ -894,6 +908,16 @@ pub enum DomainEventTypeValue {
     ListSyncFailed,
     /// A public list was unfollowed.
     ListUnfollowed,
+    /// A bad-media report was submitted.
+    MediaIssueSubmitted,
+    /// A bad-media report was approved.
+    MediaIssueApproved,
+    /// A bad-media report was rejected.
+    MediaIssueRejected,
+    /// A recycle-and-search execution state changed.
+    MediaIssueRecycleExecution,
+    /// A file marked bad was unmarked; the report stays approved.
+    MediaIssueUnmarked,
     /// A sync of a list ended and its run was recorded, whatever the outcome.
     ListSyncFinished,
     /// A list was followed, changed, turned on or off, or unfollowed.
@@ -913,6 +937,11 @@ impl DomainEventTypeValue {
             DomainEventType::MediaRequestApproved => Self::MediaRequestApproved,
             DomainEventType::MediaRequestRejected => Self::MediaRequestRejected,
             DomainEventType::MediaRequestCanceled => Self::MediaRequestCanceled,
+            DomainEventType::MediaIssueSubmitted => Self::MediaIssueSubmitted,
+            DomainEventType::MediaIssueApproved => Self::MediaIssueApproved,
+            DomainEventType::MediaIssueRejected => Self::MediaIssueRejected,
+            DomainEventType::MediaIssueRecycleExecution => Self::MediaIssueRecycleExecution,
+            DomainEventType::MediaIssueUnmarked => Self::MediaIssueUnmarked,
             DomainEventType::TitleAdded => Self::TitleAdded,
             DomainEventType::TitleUpdated => Self::TitleUpdated,
             DomainEventType::TitleRematched => Self::TitleRematched,
@@ -932,6 +961,9 @@ impl DomainEventTypeValue {
             DomainEventType::MediaFileAnalyzed => Self::MediaFileAnalyzed,
             DomainEventType::MediaFileRenamed => Self::MediaFileRenamed,
             DomainEventType::MediaFileReassigned => Self::MediaFileReassigned,
+            DomainEventType::FilmFileLinked => Self::FilmFileLinked,
+            DomainEventType::FilmFileLinkBroken => Self::FilmFileLinkBroken,
+            DomainEventType::FilmFileLinkCleared => Self::FilmFileLinkCleared,
             DomainEventType::MediaFileDeleted => Self::MediaFileDeleted,
             DomainEventType::MediaFileRestored => Self::MediaFileRestored,
             DomainEventType::MediaFileUpgraded => Self::MediaFileUpgraded,
@@ -981,6 +1013,11 @@ impl DomainEventTypeValue {
             Self::MediaRequestApproved => DomainEventType::MediaRequestApproved,
             Self::MediaRequestRejected => DomainEventType::MediaRequestRejected,
             Self::MediaRequestCanceled => DomainEventType::MediaRequestCanceled,
+            Self::MediaIssueSubmitted => DomainEventType::MediaIssueSubmitted,
+            Self::MediaIssueApproved => DomainEventType::MediaIssueApproved,
+            Self::MediaIssueRejected => DomainEventType::MediaIssueRejected,
+            Self::MediaIssueRecycleExecution => DomainEventType::MediaIssueRecycleExecution,
+            Self::MediaIssueUnmarked => DomainEventType::MediaIssueUnmarked,
             Self::TitleAdded => DomainEventType::TitleAdded,
             Self::TitleUpdated => DomainEventType::TitleUpdated,
             Self::TitleRematched => DomainEventType::TitleRematched,
@@ -1000,6 +1037,9 @@ impl DomainEventTypeValue {
             Self::MediaFileAnalyzed => DomainEventType::MediaFileAnalyzed,
             Self::MediaFileRenamed => DomainEventType::MediaFileRenamed,
             Self::MediaFileReassigned => DomainEventType::MediaFileReassigned,
+            Self::FilmFileLinked => DomainEventType::FilmFileLinked,
+            Self::FilmFileLinkBroken => DomainEventType::FilmFileLinkBroken,
+            Self::FilmFileLinkCleared => DomainEventType::FilmFileLinkCleared,
             Self::MediaFileDeleted => DomainEventType::MediaFileDeleted,
             Self::MediaFileRestored => DomainEventType::MediaFileRestored,
             Self::MediaFileUpgraded => DomainEventType::MediaFileUpgraded,

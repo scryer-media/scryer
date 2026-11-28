@@ -1506,7 +1506,9 @@ impl AppUseCase {
             }
             (LifecycleActionStepKind::DeleteTitleAndFiles, LifecycleActionStepParameters::None) => {
                 let actor = scryer_domain::User::system_execution_actor();
-                let preview = self.preview_delete_title_files(&actor, &title.id).await?;
+                let preview = self
+                    .preview_delete_title_files_unpaired(&actor, &title.id)
+                    .await?;
                 run.target_identity_json = sequence_target_with(
                     run,
                     serde_json::json!({
@@ -1560,6 +1562,15 @@ impl AppUseCase {
                     scryer_rules::lifecycle::Observation::Unknown { .. }
                     | scryer_rules::lifecycle::Observation::Absent { .. } => None,
                 };
+                // Monitoring a season finishes its unmonitored episodes, so
+                // the count is restored with the flag when the step's own
+                // effect is hidden from a later match.
+                let before_monitored_episode_count =
+                    match &input.subject_facts().monitored_episode_count {
+                        scryer_rules::lifecycle::Observation::Known { value, .. } => Some(*value),
+                        scryer_rules::lifecycle::Observation::Unknown { .. }
+                        | scryer_rules::lifecycle::Observation::Absent { .. } => None,
+                    };
                 let already_satisfied = self
                     .lifecycle_monitoring_is_confirmed(candidate, title)
                     .await?;
@@ -1574,6 +1585,7 @@ impl AppUseCase {
                 run.before_state_json = serde_json::json!({
                     "schema_version": 1,
                     "facts_monitored": before_monitored,
+                    "facts_monitored_episode_count": before_monitored_episode_count,
                     "monitoring_changed": !already_satisfied,
                 })
                 .to_string();

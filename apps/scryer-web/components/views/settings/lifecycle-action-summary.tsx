@@ -279,6 +279,8 @@ export function useRequestActionValueFormat(): RequestActionValueFormat {
       const key = requestMonitorTypeLabelKey(value);
       return key ? t(key) : value;
     },
+    seasons: (numbers) =>
+      t("requests.shapingSeasons", { seasons: numbers.join(", ") }),
     languages: (codes) => formatAudioLanguageLabels(codes, original),
   };
 }

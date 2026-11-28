@@ -133,7 +133,7 @@ fn activity_app() -> ActivityFixture {
 // ── Playback hold ───────────────────────────────────────────────────────────
 
 fn playing_file(path: &str, name: &str) -> PlaybackProbeStatus {
-    PlaybackProbeStatus::Playing(vec![PlayingMedia::Video(ProviderPlayedItem {
+    PlaybackProbeStatus::Playing(vec![PlayingMedia::video(ProviderPlayedItem {
         provider_item_id: format!("jf-{name}"),
         kind: MediaServerSignalKind::Movie,
         name: Some(name.to_string()),
