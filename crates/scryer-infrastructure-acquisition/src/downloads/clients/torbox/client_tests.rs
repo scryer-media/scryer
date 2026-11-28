@@ -593,7 +593,9 @@ async fn nzb_with_password_is_fetched_end_to_end() {
     let fixture = Fixture::new().await;
     Mock::given(method("POST"))
         .and(path("/v1/api/usenet/createusenetdownload"))
-        .respond_with(fixture.create_answer(json!({ "usenetdownload_id": 202, "hash": "nzbhash" })))
+        .respond_with(fixture.create_answer(
+            json!({ "usenetdownload_id": 202, "hash": "c3bb4c26766240ea640e673f17d795e274b17edd" }),
+        ))
         .expect(1)
         .mount(&fixture.server)
         .await;

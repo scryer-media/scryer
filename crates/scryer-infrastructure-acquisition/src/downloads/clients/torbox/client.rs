@@ -1843,7 +1843,12 @@ impl TorboxDownloadClient {
                 return Err(error.into_app_error());
             }
         };
-        let info_hash = info_hash.or_else(|| v1_info_hash(created.hash.as_deref()));
+        // Only a torrent's `hash` is an info hash. A usenet create answers
+        // with a hash of its own, which must never mark the job a torrent.
+        let info_hash = info_hash.or_else(|| match kind {
+            TorboxItemKind::Torrent => v1_info_hash(created.hash.as_deref()),
+            TorboxItemKind::Usenet => None,
+        });
 
         // An answer naming an item another job holds, or one the account
         // already had, is not this job's item: refuse the grab and leave
