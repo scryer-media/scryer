@@ -41,6 +41,8 @@ pub enum RuleBuilderValueKind {
     Number,
     /// A list of short text entries.
     TextList,
+    /// A list of whole numbers.
+    NumberList,
 }
 
 /// One output the rule builder offers, as a client reads it.

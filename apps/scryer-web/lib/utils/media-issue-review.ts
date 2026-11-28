@@ -11,8 +11,30 @@ import type {
 export const MEDIA_ISSUE_HARD_LINKED_COPY_REASON =
   "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
 
+type RecycleEligibility = Pick<
+  MediaIssue,
+  "status" | "remediation" | "authorizedRemediation" | "executionStatus"
+>;
+
+/**
+ * Whether an operator can confirm recycle-and-search for the report: one
+ * that asked for it and is still pending, one a rule already marked bad, or
+ * one whose confirmed recycle failed.
+ */
+export function mediaIssueRecycleOffered(issue: RecycleEligibility): boolean {
+  if (issue.remediation !== "RECYCLE_AND_SEARCH") return false;
+  if (issue.status === "PENDING") return true;
+  if (issue.status !== "APPROVED") return false;
+  return (
+    (issue.authorizedRemediation === "MARK_BAD" &&
+      issue.executionStatus === "BLOCKED") ||
+    (issue.authorizedRemediation === "RECYCLE_AND_SEARCH" &&
+      issue.executionStatus === "RECYCLE_FAILED")
+  );
+}
+
 export function mediaIssueRecycleApprovalVariables(
-  issue: Pick<MediaIssue, "id" | "status" | "remediation">,
+  issue: Pick<MediaIssue, "id"> & RecycleEligibility,
   preview: Pick<DeletePreview, "fingerprint" | "mediaCount"> | null,
   typedConfirmation: string,
   canRecycle: boolean,
@@ -21,8 +43,7 @@ export function mediaIssueRecycleApprovalVariables(
   const linkedPair = hardLinkReason === MEDIA_ISSUE_HARD_LINKED_COPY_REASON;
   if (
     !canRecycle ||
-    issue.status !== "PENDING" ||
-    issue.remediation !== "RECYCLE_AND_SEARCH" ||
+    !mediaIssueRecycleOffered(issue) ||
     // The reported file, and at most its copy in the download folder.
     !preview ||
     preview.mediaCount < 1 ||

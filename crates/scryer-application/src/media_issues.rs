@@ -969,6 +969,10 @@ impl AppUseCase {
                 ),
                 target_label: preview.target_label,
                 sample_paths,
+                // A film file shared with a paired title has a second name
+                // in the library and is refused above; the recycle never
+                // reaches the other title.
+                linked_film: None,
             },
             hard_link_reason: linked
                 .then_some(crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY),

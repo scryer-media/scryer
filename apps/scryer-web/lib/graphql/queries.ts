@@ -606,6 +606,24 @@ const SAME_FILM_PAIRING_FIELDS = `
       movieTitleName
       movieTitleFacet`;
 
+/** Pairing fields plus whether the two titles share one file on disk. */
+const SAME_FILM_PAIRING_WITH_LINK_FIELDS = `${SAME_FILM_PAIRING_FIELDS}
+      fileLink {
+        state
+        reason
+        linkedAt
+      }`;
+
+export const filmLinkAddCandidatesQuery = `query FilmLinkAddCandidates($tmdbId: String!, $libraryId: ID!, $rootPath: String!) {
+  filmLinkAddCandidates(tmdbId: $tmdbId, libraryId: $libraryId, rootPath: $rootPath) {
+    seriesMovieLinkId
+    seriesTitleId
+    seriesTitleName
+    seriesFacet
+    sharesVolume
+  }
+}`;
+
 export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tmdbId: String!) {
   seriesMoviesTrackingFilm(tmdbId: $tmdbId) {${SAME_FILM_PAIRING_FIELDS}
   }
@@ -684,7 +702,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     createdAt
     collections {${MOVIE_SIDE_PANEL_COLLECTION_FIELDS}
     }
-    sameFilmElsewhere {${SAME_FILM_PAIRING_FIELDS}
+    sameFilmElsewhere {${SAME_FILM_PAIRING_WITH_LINK_FIELDS}
     }
     wantedItems {
       items {${WANTED_ITEM_FIELDS}
@@ -752,7 +770,7 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     }
     seriesMovieLinks {${SERIES_SIDE_PANEL_MOVIE_LINK_FIELDS}
     }
-    sameFilmElsewhere {${SAME_FILM_PAIRING_FIELDS}
+    sameFilmElsewhere {${SAME_FILM_PAIRING_WITH_LINK_FIELDS}
     }
     certificationLabel
     ratings {${TITLE_RATING_SUMMARY_FIELDS}
@@ -1048,6 +1066,26 @@ const DELETE_PREVIEW_FIELDS = `
     targetLabel
     samplePaths`;
 
+const LINKED_FILM_PREVIEW_FIELDS = `
+    linkedFilm {
+      others {
+        titleId
+        titleName
+        otherVisible
+        fileId
+        bytesShared
+        previewFingerprint
+      }
+      thisNameOnly {
+        titleIds
+        paths
+      }
+      bothNames {
+        titleIds
+        paths
+      }
+    }`;
+
 export const titleBySlugQuery = `query TitleBySlug($facet: MediaFacetValue!, $librarySlug: String, $slug: String!) {
   titleBySlug(facet: $facet, librarySlug: $librarySlug, slug: $slug) {
     id
@@ -1259,7 +1297,7 @@ export const episodeSidePanelDetailQuery = `query EpisodeSidePanelDetail($titleI
 }`;
 
 export const deleteTitlePreviewQuery = `query DeleteTitlePreview($titleId: ID!) {
-  deleteTitlePreview(titleId: $titleId) {${DELETE_PREVIEW_FIELDS}
+  deleteTitlePreview(titleId: $titleId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
   }
 }`;
 
@@ -1305,6 +1343,16 @@ export const deleteTitlesPreviewQuery = `query DeleteTitlesPreview($input: Delet
       }
     }
     failedCount
+    linkedFilmTitleIds
+    linkedFilmOthers {
+      titleId
+      titleName
+      otherVisible
+      fileCount
+      sizeBytes
+      previewFingerprint
+    }
+    bothNamesRequiresTypedConfirmation
   }
 }`;
 
@@ -1326,7 +1374,7 @@ ${fields}
 }
 
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
-  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}
+  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
   }
 }`;
 
@@ -4551,6 +4599,7 @@ export const REQUEST_DECLARED_ACTIONS_FIELDS = `
       qualityProfiles
       leaseDays
       monitors
+      monitorSeasons
       requiredAudioLanguages
       preferredAudioLanguages
       addTags
@@ -4574,6 +4623,7 @@ export const REQUEST_SHAPING_FIELDS = `
       qualityProfile { value ruleSetName }
       leaseDays { value ruleSetName }
       monitor { value ruleSetName }
+      monitorSeasons { value ruleSetName }
       requiredAudioLanguages { value ruleSetName }
       preferredAudioLanguages { value ruleSetName }
       notifications { value ruleSetName }
@@ -4693,6 +4743,7 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
       qualityProfile { value }
       leaseDays { value }
       monitor { value }
+      monitorSeasons { value }
       requiredAudioLanguages { value }
       preferredAudioLanguages { value }
       conflicts

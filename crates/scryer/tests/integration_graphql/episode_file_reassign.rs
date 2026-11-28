@@ -275,7 +275,9 @@ async fn a_file_marked_bad_survives_the_wanted_pass_and_an_upgrade_import() {
 async fn a_wrong_content_report_marks_only_its_file_and_blocks_only_its_release() {
     use scryer_application::BlocklistRepository;
     use scryer_application::media_issues::SubmitMediaIssueInput;
-    use scryer_application::testing::bad_file_gate_refuses_for_test;
+    use scryer_application::testing::{
+        bad_file_gate_refuses_for_test, bad_file_upgrade_refused_for_test,
+    };
     use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
 
     let ctx = TestContext::new().await;
@@ -386,6 +388,26 @@ async fn a_wrong_content_report_marks_only_its_file_and_blocks_only_its_release(
             .expect("gate check"),
         "the same content still imports for another episode"
     );
+    // The mark holds an upgrade even though its report blocks no content.
+    let stored = ctx
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .expect("title files");
+    let stored_file = |id: &str| {
+        stored
+            .iter()
+            .find(|file| file.id == id)
+            .expect("stored file")
+    };
+    assert!(
+        bad_file_upgrade_refused_for_test(&app, stored_file(&reported_id)).await,
+        "an upgrade must not retire the file marked wrong content"
+    );
+    assert!(
+        !bad_file_upgrade_refused_for_test(&app, stored_file(&sibling_id)).await,
+        "an upgrade of the unmarked sibling goes ahead"
+    );
     assert!(
         store
             .is_blocked(
@@ -427,6 +449,168 @@ async fn a_wrong_content_report_marks_only_its_file_and_blocks_only_its_release(
             .expect("gate check"),
         "corrupted content is refused anywhere in the title"
     );
+}
+
+/// A series movie and a movie title that share one film file through a hard
+/// link each keep their own bad-file marks. A title-wide report on the series
+/// movie's name marks and gates only the series title, and a wrong-content
+/// report on the movie's name marks only that row. The pair stays as it was.
+#[tokio::test]
+async fn a_bad_file_mark_on_one_name_of_a_shared_film_leaves_the_paired_title_alone() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_application::testing::bad_file_gate_refuses_for_test;
+    use scryer_application::{
+        BlocklistRepository, FilmFileLink, FilmFileLinkState, MediaFileRepository, ShowRepository,
+    };
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Shared Film Fixture", "97111").await;
+    let movie_root = tempfile::tempdir().expect("movie root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, movie_root.path()).await;
+    let movie = create_catalog_title(
+        &ctx,
+        "Shared Film Movie",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tmdb".to_string(), "97111".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+    let movie_dir = movie_root.path().join("Shared Film Movie (2024)");
+    std::fs::create_dir_all(&movie_dir).expect("create movie dir");
+    set_title_folder_path(&ctx, &movie.id, &movie_dir).await;
+    let link = create_test_series_movie_link(
+        &ctx,
+        &fixture.title,
+        "Shared Film Movie",
+        "97111",
+        None,
+        None,
+    )
+    .await;
+
+    let bytes = b"synthetic shared film content".to_vec();
+    let series_path = fixture.season_dir.join("synthetic.film.mkv");
+    std::fs::write(&series_path, &bytes).expect("write the film");
+    let movie_path = movie_dir.join("synthetic.film.mkv");
+    std::fs::hard_link(&series_path, &movie_path).expect("hard link the film");
+    let catalog = |title_id: &str, path: &std::path::Path| InsertMediaFileInput {
+        title_id: title_id.to_string(),
+        file_path: path.to_string_lossy().into_owned(),
+        size_bytes: bytes.len() as i64,
+        quality_label: Some("1080p".to_string()),
+        ..Default::default()
+    };
+    let series_file = ctx
+        .media_files
+        .insert_media_file(&catalog(&fixture.title.id, &series_path))
+        .await
+        .expect("catalog the series movie's film");
+    MediaFileRepository::link_file_to_series_movie(&ctx.media_files, &series_file, &link.id)
+        .await
+        .expect("attach the film to the series movie");
+    let movie_file = ctx
+        .media_files
+        .insert_media_file(&catalog(&movie.id, &movie_path))
+        .await
+        .expect("catalog the movie's film");
+    let pair = FilmFileLink {
+        series_movie_link_id: link.id.clone(),
+        series_title_id: fixture.title.id.clone(),
+        movie_title_id: movie.id.clone(),
+        state: FilmFileLinkState::Linked,
+        reason: None,
+        linked_at: Some(chrono::Utc::now().to_rfc3339()),
+    };
+    ShowRepository::set_film_file_link(&ctx.shows, &pair)
+        .await
+        .expect("record the pair");
+
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_blocklist_repo(store.clone())
+            .with_media_files(std::sync::Arc::new(ctx.media_files.clone()))
+    });
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let report = |file_id: String, reason: scryer_domain::MediaIssueReason| {
+        let app = &app;
+        let operator = &operator;
+        async move {
+            let issue = app
+                .submit_media_issue(
+                    operator,
+                    SubmitMediaIssueInput {
+                        media_file_id: file_id,
+                        reason,
+                        details: None,
+                        remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+                    },
+                )
+                .await
+                .expect("submit report");
+            if issue.status == scryer_domain::MediaIssueStatus::Pending {
+                app.approve_media_issue(operator, &issue.id)
+                    .await
+                    .expect("approve report");
+            }
+        }
+    };
+    let both = vec![series_file.clone(), movie_file.clone()];
+
+    report(
+        series_file.clone(),
+        scryer_domain::MediaIssueReason::Corrupted,
+    )
+    .await;
+    let marked = store
+        .marked_bad_file_ids(&both)
+        .await
+        .expect("marked files");
+    assert!(marked.contains(&series_file), "the reported name is marked");
+    assert!(
+        !marked.contains(&movie_file),
+        "the paired title's name for the same bytes is not marked"
+    );
+    assert!(
+        bad_file_gate_refuses_for_test(&app, &fixture.title.id, &series_path)
+            .await
+            .expect("series gate"),
+        "the series title refuses the content"
+    );
+    assert!(
+        !bad_file_gate_refuses_for_test(&app, &movie.id, &movie_path)
+            .await
+            .expect("movie gate"),
+        "the movie title's import gate is untouched"
+    );
+
+    report(
+        movie_file.clone(),
+        scryer_domain::MediaIssueReason::WrongContent,
+    )
+    .await;
+    let marked = store
+        .marked_bad_file_ids(&both)
+        .await
+        .expect("marked files");
+    assert!(marked.contains(&movie_file), "the movie's name is marked");
+    assert!(
+        !bad_file_gate_refuses_for_test(&app, &movie.id, &movie_path)
+            .await
+            .expect("movie gate"),
+        "a wrong-content mark gates nothing"
+    );
+    let records = ShowRepository::list_film_file_links_for_titles(
+        &ctx.shows,
+        &[fixture.title.id.clone(), movie.id.clone()],
+    )
+    .await
+    .expect("read the pair");
+    assert_eq!(records.len(), 1, "the pair is kept");
+    assert_eq!(records[0].state, FilmFileLinkState::Linked);
+    assert_eq!(records[0].movie_title_id, movie.id);
 }
 
 /// One synthetic series with three episodes in season one, a recorded title

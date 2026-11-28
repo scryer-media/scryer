@@ -5367,14 +5367,34 @@ async fn seed_series_scope_fixture(
     (app, title, indexer_client, episode_ids)
 }
 
-/// The episode searches issued so far, in order, as `(season, episode)`.
+/// The episode searches issued so far, in order, as `(season, episode)`: one
+/// entry per search, however many query forms it sent.
+///
+/// An episode search hands every query form (`SxxEyy`, `Sxx`, ...) to the
+/// indexer client in one call, and the real client folds them into one request
+/// per strategy tier. This stand-in records each form as its own call, so the
+/// forms are grouped back by the search session that sent them.
 async fn episode_searches(indexer_client: &TrackingIndexerClient) -> Vec<(u32, u32)> {
-    indexer_client
-        .searches
-        .lock()
-        .await
+    let searches = indexer_client.searches.lock().await;
+    let contexts = indexer_client.learning_contexts.lock().await;
+    assert_eq!(
+        searches.len(),
+        contexts.len(),
+        "every recorded query carries its learning context"
+    );
+    let mut sessions = HashSet::new();
+    searches
         .iter()
-        .filter_map(|search| Some((search.season?, search.episode?)))
+        .zip(contexts.iter())
+        .filter_map(|(search, context)| {
+            let scope = (search.season?, search.episode?);
+            let session = context
+                .as_ref()
+                .expect("a background episode search carries its learning context")
+                .search_session_id
+                .clone();
+            sessions.insert(session).then_some(scope)
+        })
         .collect()
 }
 

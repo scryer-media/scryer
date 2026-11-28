@@ -1875,6 +1875,34 @@ impl CatalogQueries {
         Ok(title.map(|title| from_title(&app, title)))
     }
 
+    /// Series movies a movie about to be added under `rootPath` of
+    /// `libraryId` could share its film file with, and whether each sits on
+    /// that root's volume.
+    async fn film_link_add_candidates(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "TMDB movie id of the film.")] tmdb_id: String,
+        #[graphql(desc = "Movie library the title is added to.")] library_id: ID,
+        #[graphql(desc = "Root of that library the title is added under.")] root_path: String,
+    ) -> GqlResult<Vec<FilmLinkAddCandidatePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let candidates = app
+            .film_link_add_candidates(&actor, &tmdb_id, library_id.as_str(), &root_path)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(candidates
+            .into_iter()
+            .map(|candidate| FilmLinkAddCandidatePayload {
+                series_movie_link_id: candidate.series_movie_link_id.into(),
+                series_title_id: candidate.series_title_id.into(),
+                series_title_name: candidate.series_title_name,
+                series_facet: MediaFacetValue::from_domain(candidate.series_facet),
+                shares_volume: candidate.shares_volume,
+            })
+            .collect())
+    }
+
     /// Series movies of visible shows that already track the film with this
     /// TMDB movie id, for a movie that is about to be added.
     async fn series_movies_tracking_film(
@@ -1888,7 +1916,9 @@ impl CatalogQueries {
             .series_movies_tracking_tmdb_movie(&actor, &tmdb_id)
             .await
             .map_err(to_gql_error)?;
-        scryer_interface_media::same_film_pairing_payloads(&app, &actor, pairings).await
+        let with_file_links = ctx.look_ahead().field("fileLink").exists();
+        scryer_interface_media::same_film_pairing_payloads(&app, &actor, pairings, with_file_links)
+            .await
     }
 
     /// Fetch locally cached movie metadata through a visible title relationship.
@@ -2364,10 +2394,19 @@ impl CatalogQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let title_id = String::from(title_id);
-        let preview = app
-            .preview_delete_title_files(&actor, &title_id)
+        let linked_film = ctx.look_ahead().field("linkedFilm");
+        let preview = if linked_film.exists() {
+            app.preview_delete_title_files_with(
+                &actor,
+                &title_id,
+                linked_film_other_previews_selected(&linked_film),
+            )
             .await
-            .map_err(to_gql_error)?;
+        } else {
+            app.preview_delete_title_files_unpaired(&actor, &title_id)
+                .await
+        }
+        .map_err(to_gql_error)?;
         Ok(from_delete_preview(preview))
     }
 
@@ -2387,8 +2426,13 @@ impl CatalogQueries {
             .into_iter()
             .map(String::from)
             .collect::<Vec<_>>();
+        let look_ahead = ctx.look_ahead();
+        let linked_film_others = look_ahead.field("linkedFilmOthers").exists()
+            || look_ahead
+                .field("bothNamesRequiresTypedConfirmation")
+                .exists();
         let preview = app
-            .preview_delete_titles_files(&actor, &title_ids)
+            .preview_delete_titles_files_with(&actor, &title_ids, linked_film_others)
             .await
             .map_err(to_gql_error)?;
         Ok(from_delete_titles_preview(preview))
@@ -2427,10 +2471,19 @@ impl CatalogQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let file_id = String::from(file_id);
-        let preview = app
-            .preview_delete_media_file(&actor, &file_id)
+        let linked_film = ctx.look_ahead().field("linkedFilm");
+        let preview = if linked_film.exists() {
+            app.preview_delete_media_file_with(
+                &actor,
+                &file_id,
+                linked_film_other_previews_selected(&linked_film),
+            )
             .await
-            .map_err(to_gql_error)?;
+        } else {
+            app.preview_delete_media_file_unpaired(&actor, &file_id)
+                .await
+        }
+        .map_err(to_gql_error)?;
         Ok(from_delete_preview(preview))
     }
 
@@ -5523,4 +5576,14 @@ fn scope_rename_plan_items(plan: &mut RenamePlan, renamable_only: bool, budget: 
         plan.items.truncate((*remaining).max(0) as usize);
         *remaining = remaining.saturating_sub(i32::try_from(plan.items.len()).unwrap_or(i32::MAX));
     }
+}
+
+/// Whether a delete preview's `linkedFilm` selection needs the other side's
+/// own delete preview: its fingerprint, or what the both-names choice removes.
+fn linked_film_other_previews_selected(linked_film: &async_graphql::Lookahead<'_>) -> bool {
+    linked_film
+        .field("others")
+        .field("previewFingerprint")
+        .exists()
+        || linked_film.field("bothNames").exists()
 }

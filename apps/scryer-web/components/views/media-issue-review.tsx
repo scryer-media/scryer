@@ -47,6 +47,7 @@ import {
   mediaIssueReasonKey,
   mediaIssueRefusalKey,
   mediaIssueRecycleApprovalVariables,
+  mediaIssueRecycleOffered,
 } from "@/lib/utils/media-issue-review";
 
 function selectMediaIssueRecyclePreview(
@@ -295,6 +296,10 @@ function ReportDetails({
   const t = useTranslate();
   const [action, setAction] = useState<ReviewAction | null>(null);
   const executionErrorKey = mediaIssueRefusalKey(issue.executionErrorCode);
+  const pending = issue.status === "PENDING";
+  // A report a rule marked bad, or one whose recycle failed, is approved
+  // and can still be recycled.
+  const recycleOffered = mediaIssueRecycleOffered(issue);
   const [{ data }] = useQuery<{ title: { name: string } | null }>({
     query: mediaIssueTitleQuery,
     variables: { titleId: issue.titleId },
@@ -353,12 +358,14 @@ function ReportDetails({
           {issue.details}
         </p>
       ) : null}
-      {issue.status === "PENDING" ? (
+      {pending || recycleOffered ? (
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => setAction("approve")}>
-            {t("mediaIssue.approveMarkOnly")}
-          </Button>
-          {issue.remediation === "RECYCLE_AND_SEARCH" ? (
+          {pending ? (
+            <Button size="sm" onClick={() => setAction("approve")}>
+              {t("mediaIssue.approveMarkOnly")}
+            </Button>
+          ) : null}
+          {recycleOffered ? (
             <Button
               size="sm"
               variant="outline"
@@ -367,9 +374,15 @@ function ReportDetails({
               {t("mediaIssue.reviewRecycle")}
             </Button>
           ) : null}
-          <Button size="sm" variant="ghost" onClick={() => setAction("reject")}>
-            {t("mediaIssue.reject")}
-          </Button>
+          {pending ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setAction("reject")}
+            >
+              {t("mediaIssue.reject")}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {action ? (
@@ -406,6 +419,9 @@ function ReviewConfirmation({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const recycle = action === "recycle";
+  const actionOpen = recycle
+    ? mediaIssueRecycleOffered(issue)
+    : issue.status === "PENDING";
   const [{ data: settings, fetching: settingsLoading, error: settingsError }] =
     useQuery<{
       recycleBinSettings: { enabled: boolean; validationError: string | null };
@@ -448,7 +464,7 @@ function ReviewConfirmation({
   );
 
   async function confirm() {
-    if (busy || issue.status !== "PENDING" || (recycle && !recycleVariables)) {
+    if (busy || !actionOpen || (recycle && !recycleVariables)) {
       return;
     }
     setBusy(true);
@@ -506,7 +522,7 @@ function ReviewConfirmation({
       confirmButtonVariant={action === "approve" ? "default" : "destructive"}
       isBusy={busy}
       confirmDisabled={
-        issue.status !== "PENDING" ||
+        !actionOpen ||
         (recycle && (!recycleVariables || failure !== null))
       }
       onConfirm={confirm}

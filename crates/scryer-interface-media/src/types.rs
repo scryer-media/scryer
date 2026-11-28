@@ -580,6 +580,29 @@ pub struct SameFilmPairingPayload {
     pub movie_title_name: Option<String>,
     /// Facet of the movie title, or null before the movie is added.
     pub movie_title_facet: Option<MediaFacetValue>,
+    /// The shared file record when the two sides are paired to share one file, or null when they are not.
+    pub file_link: Option<FilmFileLinkPayload>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Whether a paired film's two names share one file.
+pub enum FilmFileLinkStateValue {
+    /// Both names hold one file, and imports into either follow into the other.
+    Linked,
+    /// The pair is kept but its names no longer share a file; see `reason`.
+    Broken,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A series movie and the movie title of the same film, paired to share one file through a hard link.
+pub struct FilmFileLinkPayload {
+    /// Whether the two names share one file.
+    pub state: FilmFileLinkStateValue,
+    /// Why the pair is broken, as a `FILM_LINK_*` code, or null while linked.
+    pub reason: Option<String>,
+    /// When the pair was last linked, or null when never.
+    pub linked_at: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1049,6 +1072,10 @@ pub struct AddTitleResult {
     pub download_job_id: Option<ID>,
     /// Queued download created or reused by the operation, or null when nothing was queued.
     pub queued_download: Option<QueueDownloadPayload>,
+    /// The shared file record when `linkSameFilm` paired the new title, or null.
+    pub file_link: Option<FilmFileLinkPayload>,
+    /// The `FILM_LINK_*` or other reason code when `linkSameFilm` was refused, or null.
+    pub link_refusal: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]

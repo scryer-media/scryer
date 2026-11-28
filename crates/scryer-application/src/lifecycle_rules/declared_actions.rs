@@ -174,6 +174,97 @@ impl LifecycleDeclaredActions {
     }
 }
 
+/// What a live playback session on a title does to an action on it.
+///
+/// Only work that can disturb what is being watched waits for playback:
+/// deleting or moving it, changing its quality profile, or a search that can
+/// grab an upgrade and replace the file being played. Monitoring waits only
+/// when it would newly monitor the episode being played, since that can
+/// start an upgrade of it; monitoring any other episode, or one already
+/// monitored, does not touch what is playing, so the next episodes can
+/// download while the first is watched. Unmonitoring, tags, subtitles and
+/// notifications never wait for playback.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LifecyclePlaybackHoldClass {
+    /// A playing session holds it.
+    Held,
+    /// A playing session holds it when it would newly monitor the episode
+    /// being played (see `monitor_disturbs_playback`).
+    HeldWhenItMonitorsThePlayingEpisode,
+    /// Playback never holds it.
+    NotHeld,
+}
+
+/// How live playback treats `head`. Every head is classified here, so a new
+/// one cannot be added without deciding.
+pub const fn playback_hold_class(head: LifecycleActionHead) -> LifecyclePlaybackHoldClass {
+    use LifecycleActionHead as Head;
+    use LifecyclePlaybackHoldClass as Class;
+    match head {
+        Head::DeleteFiles
+        | Head::DeleteSeasonFiles
+        | Head::DeleteEpisodeFiles
+        | Head::DeleteTitle
+        | Head::MoveToLibrary
+        | Head::MoveToRoot
+        | Head::SetQualityProfile
+        | Head::Search => Class::Held,
+        Head::Monitor | Head::MonitorSeason | Head::MonitorEpisode => {
+            Class::HeldWhenItMonitorsThePlayingEpisode
+        }
+        Head::Unmonitor
+        | Head::UnmonitorSeason
+        | Head::UnmonitorEpisode
+        | Head::AddTags
+        | Head::RemoveTags
+        | Head::FetchSubtitles
+        | Head::FetchSeasonSubtitles
+        | Head::FetchEpisodeSubtitles
+        | Head::Notify
+        | Head::NotifySeason
+        | Head::NotifyEpisode => Class::NotHeld,
+    }
+}
+
+/// The title head a step runs for.
+pub const fn step_head(kind: LifecycleActionStepKind) -> LifecycleActionHead {
+    use LifecycleActionHead as Head;
+    use LifecycleActionStepKind as Step;
+    match kind {
+        Step::Unmonitor => Head::Unmonitor,
+        Step::DeleteFiles => Head::DeleteFiles,
+        Step::ChangeQualityProfile => Head::SetQualityProfile,
+        Step::Search => Head::Search,
+        Step::AddTags => Head::AddTags,
+        Step::RemoveTags => Head::RemoveTags,
+        Step::DeleteTitleAndFiles => Head::DeleteTitle,
+        Step::Monitor => Head::Monitor,
+        Step::FetchSubtitles => Head::FetchSubtitles,
+        Step::MoveToLibrary => Head::MoveToLibrary,
+        Step::MoveToRoot => Head::MoveToRoot,
+    }
+}
+
+/// Whether a session playing the title holds `sequence`: it does when any
+/// of its steps is held. `monitor_disturbs_playback` is whether monitoring
+/// the subject would newly monitor the episode being played, which decides
+/// a monitor.
+pub fn playback_holds_sequence(
+    sequence: &LifecycleActionSequence,
+    monitor_disturbs_playback: bool,
+) -> bool {
+    sequence
+        .steps
+        .iter()
+        .any(|step| match playback_hold_class(step_head(step.kind)) {
+            LifecyclePlaybackHoldClass::Held => true,
+            LifecyclePlaybackHoldClass::HeldWhenItMonitorsThePlayingEpisode => {
+                monitor_disturbs_playback
+            }
+            LifecyclePlaybackHoldClass::NotHeld => false,
+        })
+}
+
 /// One decided action in the place it runs: the head it shows as, and the step
 /// it runs as. A notification is not a step: it is sent once the whole
 /// sequence has succeeded, so it can follow even a title deletion.
@@ -382,6 +473,79 @@ pub fn build_declared_action_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every head is classified, and the delete heads are held exactly as
+    /// before: a playing session holds every delete.
+    #[test]
+    fn every_head_has_a_playback_hold_class() {
+        use LifecycleActionHead as Head;
+        use LifecyclePlaybackHoldClass as Class;
+        for head in LifecycleActionHead::ALL {
+            let expected = match head {
+                Head::DeleteFiles
+                | Head::DeleteSeasonFiles
+                | Head::DeleteEpisodeFiles
+                | Head::DeleteTitle
+                | Head::MoveToLibrary
+                | Head::MoveToRoot
+                | Head::SetQualityProfile
+                | Head::Search => Class::Held,
+                Head::Monitor | Head::MonitorSeason | Head::MonitorEpisode => {
+                    Class::HeldWhenItMonitorsThePlayingEpisode
+                }
+                _ => Class::NotHeld,
+            };
+            assert_eq!(playback_hold_class(head), expected, "{head:?}");
+            if head.is_destructive() {
+                assert_eq!(playback_hold_class(head), Class::Held, "{head:?}");
+            }
+        }
+        // A step is held as the head it runs for, at every level.
+        for kind in LifecycleActionStepKind::ALL {
+            let head = step_head(*kind);
+            for level_head in LifecycleActionHead::ALL
+                .into_iter()
+                .filter(|level_head| level_head.base() == head)
+            {
+                assert_eq!(
+                    playback_hold_class(level_head),
+                    playback_hold_class(head),
+                    "{kind:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_sequence_is_held_when_any_step_is() {
+        let sequence = |kinds: &[LifecycleActionStepKind]| {
+            LifecycleActionSequence::new(
+                kinds
+                    .iter()
+                    .map(|kind| step(*kind, LifecycleActionStepParameters::None))
+                    .collect(),
+            )
+        };
+        use LifecycleActionStepKind as Step;
+        assert!(!playback_holds_sequence(
+            &sequence(&[Step::AddTags, Step::Unmonitor, Step::FetchSubtitles]),
+            true
+        ));
+        assert!(playback_holds_sequence(
+            &sequence(&[Step::AddTags, Step::Search]),
+            false
+        ));
+        assert!(!playback_holds_sequence(&sequence(&[Step::Monitor]), false));
+        assert!(playback_holds_sequence(&sequence(&[Step::Monitor]), true));
+        assert!(playback_holds_sequence(
+            &sequence(&[Step::Unmonitor, Step::DeleteFiles]),
+            false
+        ));
+        assert!(playback_holds_sequence(
+            &sequence(&[Step::DeleteTitleAndFiles]),
+            false
+        ));
+    }
 
     fn kinds(sequence: &LifecycleActionSequence) -> Vec<LifecycleActionStepKind> {
         sequence.steps.iter().map(|step| step.kind).collect()

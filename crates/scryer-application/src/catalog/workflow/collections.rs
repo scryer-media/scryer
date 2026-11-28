@@ -617,6 +617,21 @@ impl AppUseCase {
         let mut pending_episode_writes: Vec<(EpisodeWrite, HydrationEpisodeWrite)> = Vec::new();
         let mut pending_created_episode_keys: HashSet<(String, String)> = HashSet::new();
 
+        // Under a pilot monitor type, a season someone has opened past its
+        // first episode follows the show: an episode discovered later is
+        // monitored like the rest of that season.
+        let opened_pilot_seasons: HashSet<String> =
+            if monitor_type == MONITOR_TYPE_PILOT || monitor_type == MONITOR_TYPE_ALL_SEASON_PILOTS
+            {
+                existing_episode_lookup
+                    .iter()
+                    .filter(|((_, number), episode)| episode.monitored && number.trim() != "1")
+                    .map(|((season, _), _)| season.clone())
+                    .collect()
+            } else {
+                HashSet::new()
+            };
+
         for ep in episodes {
             let season_number_key = ep.season_number.to_string();
             let episode_number_key = ep.episode_number.to_string();
@@ -657,11 +672,12 @@ impl AppUseCase {
                 should_monitor_episode(
                     &monitor_type,
                     ep.season_number,
+                    ep.episode_number,
                     air_date.as_deref(),
                     &today,
                     monitor_specials,
                     monitor_selection,
-                )
+                ) || (ep.season_number > 0 && opened_pilot_seasons.contains(&season_number_key))
             };
 
             let anime_media_type = if title.facet == MediaFacet::Anime {

@@ -230,6 +230,13 @@ impl AppUseCase {
             let clean = outcome.error.is_none();
             if clean {
                 report.connections_synced += 1;
+                // The sweep has read every play up to its start, so what the
+                // playback watcher saw this connection playing before then
+                // is now answered by the stored signals.
+                self.runtime
+                    .integrations
+                    .lifecycle_live_reach
+                    .clear_connection_seen_before(&connection.id, started_at);
             } else {
                 report.connections_failed += 1;
             }

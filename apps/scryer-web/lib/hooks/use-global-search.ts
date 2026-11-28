@@ -27,6 +27,7 @@ import {
   titlesByExternalIdsQuery,
 } from "@/lib/graphql/queries";
 import { isAbortError, makeAbortableFetch } from "@/lib/graphql/urql-client";
+import { filmLinkReasonText } from "@/lib/utils/film-link-error-message";
 import {
   addTitleMutation,
   submitMediaRequestMutation,
@@ -72,6 +73,8 @@ export type MetadataCatalogMonitorType =
   | "FUTURE_EPISODES"
   | "MISSING_AND_FUTURE_EPISODES"
   | "ALL_EPISODES"
+  | "PILOT"
+  | "ALL_SEASON_PILOTS"
   | "NONE"
   | "ADVANCED";
 
@@ -103,6 +106,8 @@ export type MetadataCatalogAddOptions = {
   requiredAudioLanguages?: string[];
   /** The title's own preferred audio languages, in order. Omitted inherits. */
   preferredAudioLanguages?: string[];
+  /** A series movie of the same film whose file the new movie shares on disk. */
+  linkSameFilm?: string;
 };
 
 export type CatalogAddFeedback = {
@@ -1793,11 +1798,16 @@ export function useGlobalSearch({
               runtimeMinutes: result.runtimeMinutes ?? undefined,
               language: result.language || undefined,
               contentStatus: result.status || undefined,
+              ...(facet === "MOVIE" && options.linkSameFilm
+                ? { linkSameFilm: options.linkSameFilm }
+                : {}),
             },
           })
           .toPromise();
         if (addError) throw addError;
         const addedName = addData.addTitle.title.name;
+        const linkRefusal: string | null =
+          addData.addTitle?.linkRefusal ?? null;
         // The status line keeps the full sentence; the toast carries the same
         // news with artwork, so it renders the card instead of the plain text.
         setGlobalStatus(
@@ -1827,6 +1837,16 @@ export function useGlobalSearch({
         // Whatever view is mounted behind the search panel still shows the
         // pre-add catalog, and nothing navigates now, so tell it to reload.
         dispatchCatalogTitlesRefresh({ facet, titleId });
+        if (linkRefusal) {
+          setGlobalStatus(
+            t("title.filmLink.addRefused", {
+              reason:
+                filmLinkReasonText(linkRefusal, t) ??
+                t("error.reason.FILM_LINK_PLACEMENT_FAILED"),
+            }),
+            { level: "WARNING" },
+          );
+        }
         void runMetadataAutocomplete(globalSearch.trim(), {
           surfaceErrors: false,
         });

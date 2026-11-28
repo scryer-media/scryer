@@ -159,6 +159,16 @@ impl TitleCompletionRecorder for LocationTitleHistory<'_> {
             .append_once(event)
             .await?;
         self.app.publish_stored_domain_event(&stored).await;
+        // A move that copied the film to another volume left a new file
+        // there: the paired title's name no longer holds the same bytes.
+        if planned.same_volume != Some(true) {
+            self.app
+                .break_film_links_moved_across_volumes(&[
+                    planned.title_id.clone(),
+                    surviving_id.to_owned(),
+                ])
+                .await;
+        }
         Ok(())
     }
 }

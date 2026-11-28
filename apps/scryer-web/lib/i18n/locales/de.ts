@@ -755,6 +755,23 @@ const de: LocaleDictionary = {
   "deletePreview.samplePaths": "Beispielpfade",
   "deletePreview.confirmPrompt":
     "Geben Sie DELETE ein, um den Löschvorgang zu bestätigen.",
+  "deletePreview.linkedFilm.heading":
+    "Diese Filmdatei wird mit {{names}} geteilt.",
+  "deletePreview.linkedFilm.anotherTitle": "einem anderen Titel",
+  "deletePreview.linkedFilm.thisNameOnly": "Nur diesen Namen entfernen",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} behält seinen Namen, und die Datei bleibt auf dem Datenträger.",
+  "deletePreview.linkedFilm.bothNames": "Beide Namen entfernen",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Löscht auch {{names}} mit seinen Dateien. Die Datei wird vom Datenträger entfernt.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Löscht auch die Filmdatei von {{names}}. Beide Titel bleiben erhalten.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · Dateien: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Sie können den Namen des anderen Titels nicht entfernen, daher kann nur der Name dieses Titels entfernt werden.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} Titel außerhalb dieser Auswahl",
   "settings.movieSettingsSaved": "Film-Einstellungen gespeichert.",
   "settings.seriesSettingsSaved": "Serien-Einstellungen gespeichert.",
   "settings.qualityProfileSection": "Qualitätsprofil",
@@ -4070,6 +4087,18 @@ const de: LocaleDictionary = {
   "tours.done": "Fertig",
   "tours.saveFailed":
     "Der Fortschritt der Tour konnte nicht gespeichert werden, daher erscheint sie möglicherweise erneut.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "Der andere Titel wird gerade anderweitig geändert. Versuche es erneut, wenn das abgeschlossen ist.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Es ließ sich nicht feststellen, ob beide Namen dieselbe Datei sind, daher wurde nichts geändert.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Du hast keine Berechtigung, den anderen Titel zu ändern.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "Der andere Titel oder seine Datei existiert nicht mehr.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Die gemeinsame Filmdatei konnte wegen eines unerwarteten Fehlers nicht verarbeitet werden.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Dadurch würde eine für den Titel als fehlerhaft markierte Datei ersetzt, daher wartet dies auf Prüfung.",
 };
 
 export default de;

@@ -201,6 +201,7 @@ pub(crate) fn map_add_input(
         runtime_minutes,
         language,
         content_status,
+        link_same_film: _,
     } = input;
 
     let parsed_facet = facet.into_domain();
@@ -299,6 +300,7 @@ mod tests {
             runtime_minutes: None,
             language: None,
             content_status: None,
+            link_same_film: None,
         }
     }
 

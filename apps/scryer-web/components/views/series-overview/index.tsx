@@ -1679,6 +1679,17 @@ function SeriesOverviewViewImpl({
                           sameFilmPlaces={sameFilmPlacesByLink.get(
                             item.link.id,
                           )}
+                          sameFilmPairings={title?.sameFilmElsewhere?.filter(
+                            (pairing) =>
+                              pairing.seriesMovieLinkId === item.link.id &&
+                              pairing.seriesTitleId === title.id &&
+                              pairing.movieTitleId !== null,
+                          )}
+                          onFilmLinkChanged={
+                            canManageTitle
+                              ? onSeriesMovieTagsChanged
+                              : undefined
+                          }
                           expanded={expandedKeys.has(item.key)}
                           onToggle={toggleActionByKey.get(item.key)!}
                           mediaFilesByEpisode={mediaFilesByEpisode}

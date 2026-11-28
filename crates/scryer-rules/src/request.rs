@@ -1835,10 +1835,13 @@ mod tests {
              \t\"set_quality_profile\": object.get(data.scryer.request.user.rule_1, \"set_quality_profile\", null),\n\
              \t\"set_lease_days\": object.get(data.scryer.request.user.rule_1, \"set_lease_days\", null),\n\
              \t\"set_monitor\": object.get(data.scryer.request.user.rule_1, \"set_monitor\", null),\n\
+             \t\"set_monitor_seasons\": object.get(data.scryer.request.user.rule_1, \"set_monitor_seasons\", null),\n\
              \t\"set_required_audio_languages\": object.get(data.scryer.request.user.rule_1, \"set_required_audio_languages\", null),\n\
              \t\"set_preferred_audio_languages\": object.get(data.scryer.request.user.rule_1, \"set_preferred_audio_languages\", null),\n\
              \t\"add_tags\": object.get(data.scryer.request.user.rule_1, \"add_tags\", []),\n\
              \t\"notify\": object.get(data.scryer.request.user.rule_1, \"notify\", null),\n\
+             \t\"mark_bad\": object.get(data.scryer.request.user.rule_1, \"mark_bad\", false),\n\
+             \t\"reject_report\": object.get(data.scryer.request.user.rule_1, \"reject_report\", false),\n\
              \t\"reasons\": object.get(data.scryer.request.user.rule_1, \"reasons\", []),\n\
              }\n"
         );

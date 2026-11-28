@@ -226,6 +226,46 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
     regoSource:
       'package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.lists_added_by_list == true\n\tis_number(input.facts.lists_days_on_list)\n\tinput.facts.lists_days_on_list > 90\n\tcount(input.facts.watched_by_user_ids) == 0\n}\n\nadd_tags := ["needs-review"] if rule_applies\n',
   },
+  {
+    id: "rolling-seasons",
+    name: "rolling_seasons",
+    titleKey: "settings.lifecycleTemplateRollingSeasonsTitle",
+    descriptionKey: "settings.lifecycleTemplateRollingSeasonsDescription",
+    graceDays: 0,
+    subjectFacets: ["show"],
+    regoSource:
+      "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tprevious_season_nearly_done\n\tnot leave_this_season_alone\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tis_number(cur.requester_watched_episode_count)\n\tcur.requester_watched_episode_count >= cur.aired_episode_count\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tis_number(cur.requester_furthest_episode_number)\n}\n",
+  },
+  {
+    id: "pulsarr-pilot-rolling",
+    name: "Pulsarr: Pilot Rolling",
+    titleKey: "settings.lifecycleTemplatePulsarrPilotRollingTitle",
+    descriptionKey: "settings.lifecycleTemplatePulsarrPilotRollingDescription",
+    graceDays: 0,
+    subjectFacets: ["show"],
+    regoSource:
+      "package rules\nimport rego.v1\n\nepisodes_remaining_before_next_season := 2\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tinput.season.season_number == 1\n\tpilot_watched\n\tnot someone_finished_this_season\n}\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tprevious_season_nearly_done\n\tnot someone_finished_this_season\n\tnot season_started_without_an_aired_count\n}\n\nhas_unmonitored_episode if {\n\tis_number(input.season.facts.episode_count)\n\tis_number(input.season.facts.monitored_episode_count)\n\tis_number(input.season.facts.policy_skipped_episode_count)\n\tinput.season.facts.monitored_episode_count + input.season.facts.policy_skipped_episode_count < input.season.facts.episode_count\n}\n\npilot_watched if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n\tviewer.furthest_episode_number >= 1\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == prev.season_number\n\tprev.aired_episode_count - viewer.furthest_episode_number <= episodes_remaining_before_next_season\n}\n\nprevious_season_nearly_done if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n}\n\nsomeone_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.anyone_linked_watched_episode_count >= cur.aired_episode_count\n}\n\nseason_started_without_an_aired_count if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number >= input.season.season_number\n}\n",
+  },
+  {
+    id: "pulsarr-first-season-rolling",
+    name: "Pulsarr: First Season Rolling",
+    titleKey: "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle",
+    descriptionKey: "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription",
+    graceDays: 0,
+    subjectFacets: ["show"],
+    regoSource:
+      "package rules\nimport rego.v1\n\nepisodes_remaining_before_next_season := 2\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tprevious_season_nearly_done\n\tnot someone_finished_this_season\n\tnot season_started_without_an_aired_count\n}\n\nhas_unmonitored_episode if {\n\tis_number(input.season.facts.episode_count)\n\tis_number(input.season.facts.monitored_episode_count)\n\tis_number(input.season.facts.policy_skipped_episode_count)\n\tinput.season.facts.monitored_episode_count + input.season.facts.policy_skipped_episode_count < input.season.facts.episode_count\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == prev.season_number\n\tprev.aired_episode_count - viewer.furthest_episode_number <= episodes_remaining_before_next_season\n}\n\nprevious_season_nearly_done if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n}\n\nsomeone_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.anyone_linked_watched_episode_count >= cur.aired_episode_count\n}\n\nseason_started_without_an_aired_count if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number >= input.season.season_number\n}\n",
+  },
+  {
+    id: "pulsarr-all-season-pilot-rolling",
+    name: "Pulsarr: All Season Pilot Rolling",
+    titleKey: "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle",
+    descriptionKey: "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription",
+    graceDays: 0,
+    subjectFacets: ["show"],
+    regoSource:
+      "package rules\nimport rego.v1\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tpilot_watched\n\tnot someone_finished_this_season\n}\n\nhas_unmonitored_episode if {\n\tis_number(input.season.facts.episode_count)\n\tis_number(input.season.facts.monitored_episode_count)\n\tis_number(input.season.facts.policy_skipped_episode_count)\n\tinput.season.facts.monitored_episode_count + input.season.facts.policy_skipped_episode_count < input.season.facts.episode_count\n}\n\npilot_watched if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n\tviewer.furthest_episode_number >= 1\n}\n\nsomeone_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.anyone_linked_watched_episode_count >= cur.aired_episode_count\n}\n",
+  },
 ];
 
 const FACET_LABEL_KEYS: Record<LifecycleTemplateFacet, string> = {

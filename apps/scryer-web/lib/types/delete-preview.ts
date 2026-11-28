@@ -10,7 +10,76 @@ export type DeletePreview = {
   typedConfirmationPrompt: string | null;
   targetLabel: string;
   samplePaths: string[];
+  /** Present when the film file is shared with another title; only selected where a choice is shown. */
+  linkedFilm?: LinkedFilmPreview | null;
 };
+
+/** How a delete treats a film file shared by a movie and a series movie. */
+export type LinkedFilmChoice = "THIS_NAME_ONLY" | "BOTH_NAMES";
+
+export type LinkedFilmOtherPreview = {
+  /** Null when the user cannot manage the other title. */
+  titleId: string | null;
+  titleName: string | null;
+  otherVisible: boolean;
+  fileId: string | null;
+  /** Null when the other title is hidden or its file could not be read. */
+  bytesShared: boolean | null;
+  previewFingerprint: string | null;
+};
+
+export type LinkedFilmRemoval = {
+  titleIds: string[];
+  paths: string[];
+};
+
+export type LinkedFilmPreview = {
+  others: LinkedFilmOtherPreview[];
+  thisNameOnly: LinkedFilmRemoval;
+  bothNames: LinkedFilmRemoval;
+};
+
+/** Whether every other side may be removed too, so `BOTH_NAMES` can be offered. */
+export function linkedFilmBothNamesAllowed(
+  linked: LinkedFilmPreview | null | undefined,
+): boolean {
+  return Boolean(
+    linked &&
+    linked.others.length > 0 &&
+    linked.others.every(
+      (other) => other.otherVisible && other.previewFingerprint !== null,
+    ),
+  );
+}
+
+/**
+ * The mutation fields for a linked-film choice. For a file delete the other
+ * side is the other film file; for a title delete it is the other title.
+ */
+export function linkedFilmDeleteInput(
+  linked: LinkedFilmPreview | null | undefined,
+  choice: LinkedFilmChoice | null,
+  target: "file" | "title",
+): {
+  linkedFilmChoice?: LinkedFilmChoice;
+  linkedFilmOthers?: { id: string; previewFingerprint: string }[];
+} {
+  if (!linked || !choice) {
+    return {};
+  }
+  if (choice === "THIS_NAME_ONLY") {
+    return { linkedFilmChoice: choice };
+  }
+  return {
+    linkedFilmChoice: choice,
+    linkedFilmOthers: linked.others.flatMap((other) => {
+      const id = target === "file" ? other.fileId : other.titleId;
+      return id && other.previewFingerprint
+        ? [{ id, previewFingerprint: other.previewFingerprint }]
+        : [];
+    }),
+  };
+}
 
 export type DeleteTitlePreviewResult = {
   titleId: string;
@@ -22,7 +91,39 @@ export type DeleteTitlesPreview = {
   preview: DeletePreview;
   items: DeleteTitlePreviewResult[];
   failedCount: number;
+  /** Requested titles whose film file is shared with a title outside the request. */
+  linkedFilmTitleIds?: string[];
+  /** The other titles a both-names delete also removes. */
+  linkedFilmOthers?: LinkedFilmOtherTitlePreview[];
+  /** Whether a both-names delete, counting the other titles' files, needs typed confirmation. */
+  bothNamesRequiresTypedConfirmation?: boolean;
 };
+
+/** One other title a multi-title both-names delete also removes. */
+export type LinkedFilmOtherTitlePreview = {
+  /** Null when the user cannot manage the other title. */
+  titleId: string | null;
+  titleName: string | null;
+  otherVisible: boolean;
+  fileCount: number | null;
+  sizeBytes: number | null;
+  previewFingerprint: string | null;
+};
+
+/**
+ * Both names is offered for a multi-title delete only when every other title
+ * is visible and has a fingerprint to confirm.
+ */
+export function linkedFilmOthersRemovable(
+  others: readonly LinkedFilmOtherTitlePreview[],
+): boolean {
+  return others.every(
+    (other) =>
+      other.otherVisible &&
+      other.titleId !== null &&
+      other.previewFingerprint !== null,
+  );
+}
 
 export type DeleteEpisodeFilePreviewResult = {
   fileId: string;

@@ -70,6 +70,18 @@ pub async fn bad_file_gate_refuses_for_test(
         .await
 }
 
+/// Whether an upgrade that would retire `incumbent` is held for its bad-file
+/// mark.
+pub async fn bad_file_upgrade_refused_for_test(
+    app: &AppUseCase,
+    incumbent: &crate::TitleMediaFile,
+) -> bool {
+    crate::post_download_gate::TitleBadFiles::for_title(&incumbent.title_id)
+        .upgrade_refusal(app, &[incumbent])
+        .await
+        .is_some()
+}
+
 pub async fn execute_upgrade_for_test(
     app: &AppUseCase,
     input: UpgradeForTestInput<'_>,

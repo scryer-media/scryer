@@ -4877,6 +4877,84 @@ const nl: LocaleDictionary = {
   "tours.done": "Klaar",
   "tours.saveFailed":
     "De voortgang van de rondleiding kon niet worden opgeslagen, dus deze kan opnieuw verschijnen.",
+  "deletePreview.linkedFilm.heading":
+    "Dit filmbestand wordt gedeeld met {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "een andere titel",
+  "deletePreview.linkedFilm.thisNameOnly": "Alleen deze naam verwijderen",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} houdt zijn naam en het bestand blijft op de schijf.",
+  "deletePreview.linkedFilm.bothNames": "Beide namen verwijderen",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Verwijdert ook {{names}} met de bestanden. Het bestand verdwijnt van de schijf.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Verwijdert ook het filmbestand van {{names}}. Beide titels blijven.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · bestanden: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Je kunt de naam van de andere titel niet verwijderen, dus alleen de naam van deze titel kan weg.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "Titels buiten deze selectie: {{count}}",
+  "title.filmLink.linked": "Beide titels delen één bestand op de schijf.",
+  "title.filmLink.broken":
+    "Deze titels delen niet langer één bestand op de schijf.",
+  "title.filmLink.none": "Elke titel heeft een eigen bestand op de schijf.",
+  "title.filmLink.link": "Eén bestand delen",
+  "title.filmLink.unlink": "Stoppen met delen",
+  "title.filmLink.linkedStatus": "De twee titels delen nu één bestand.",
+  "title.filmLink.unlinkedStatus":
+    "De twee titels delen geen bestand meer. Beide namen blijven.",
+  "title.filmLink.addRefused":
+    "De film is toegevoegd, maar het bestand is niet gedeeld: {{reason}}",
+  "title.filmLink.addHeading": "Een bestand delen dat al op de schijf staat",
+  "title.filmLink.addNone": "Geen bestand delen",
+  "title.filmLink.addShareWith": "Het bestand delen dat {{name}} al heeft",
+  "title.filmLink.addShareHint": "Eén bestand op de schijf dient beide titels.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "Deze film is niet de film die de seriefilm noemt.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "Een van deze titels is al gekoppeld aan een ander item voor deze film.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "Beide titels hebben al een eigen bestand.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "Een titel heeft meer dan één bestand voor deze film, dus het is niet duidelijk welke gedeeld moet worden.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "De twee titels staan op verschillende volumes, waar geen bestand gedeeld kan worden.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "De schijf met deze titels kan geen bestand onder twee namen delen.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "Het gedeelde bestand kon niet worden bevestigd en is weer verwijderd.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Een ander bestand heeft al de naam die het gedeelde bestand zou krijgen.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED":
+    "Het bestand kon niet worden gedeeld.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "Het bestand is op de schijf gedeeld, maar de registratie kon niet worden opgeslagen. De nieuwe naam is blijven staan.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "Het kwaliteitsprofiel van de andere titel accepteerde dit bestand niet, dus die hield zijn eigen bestand.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "Het facet van de andere titel staat uit, dus het bestand is gelaten zoals het was.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "Een titel is naar een ander volume verplaatst, dus ze delen geen bestand meer.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "De twee namen verwijzen niet meer naar hetzelfde bestand.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Kies of je alleen deze naam of beide namen wilt verwijderen.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Beide namen verwijderen vereist ook toestemming om de andere titel te beheren.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "De eerste naam is verwijderd, maar het bestand van de andere titel is behouden.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "De andere titel wordt nu op een andere manier gewijzigd. Probeer het opnieuw als dat klaar is.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Kon niet bepalen of beide namen hetzelfde bestand zijn, dus er is niets gewijzigd.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Je hebt geen toestemming om de andere titel te wijzigen.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "De andere titel of het bestand ervan bestaat niet meer.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Het gedeelde filmbestand kon door een onverwachte fout niet worden verwerkt.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Hiermee zou een bestand worden vervangen dat voor de titel als slecht is gemarkeerd, dus wacht dit op controle.",
 };
 
 export default nl;
