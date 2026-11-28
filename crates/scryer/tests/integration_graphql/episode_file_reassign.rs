@@ -275,7 +275,9 @@ async fn a_file_marked_bad_survives_the_wanted_pass_and_an_upgrade_import() {
 async fn a_wrong_content_report_marks_only_its_file_and_blocks_only_its_release() {
     use scryer_application::BlocklistRepository;
     use scryer_application::media_issues::SubmitMediaIssueInput;
-    use scryer_application::testing::bad_file_gate_refuses_for_test;
+    use scryer_application::testing::{
+        bad_file_gate_refuses_for_test, bad_file_upgrade_refused_for_test,
+    };
     use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
 
     let ctx = TestContext::new().await;
@@ -385,6 +387,26 @@ async fn a_wrong_content_report_marks_only_its_file_and_blocks_only_its_release(
             .await
             .expect("gate check"),
         "the same content still imports for another episode"
+    );
+    // The mark holds an upgrade even though its report blocks no content.
+    let stored = ctx
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .expect("title files");
+    let stored_file = |id: &str| {
+        stored
+            .iter()
+            .find(|file| file.id == id)
+            .expect("stored file")
+    };
+    assert!(
+        bad_file_upgrade_refused_for_test(&app, stored_file(&reported_id)).await,
+        "an upgrade must not retire the file marked wrong content"
+    );
+    assert!(
+        !bad_file_upgrade_refused_for_test(&app, stored_file(&sibling_id)).await,
+        "an upgrade of the unmarked sibling goes ahead"
     );
     assert!(
         store

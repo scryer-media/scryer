@@ -131,9 +131,10 @@ impl TitleBadFiles {
 
     /// Hold an upgrade that would replace a file marked bad.
     ///
-    /// `incumbents` are the files the upgrade would retire. A title with no
-    /// bad-file entries has no marked files, so this costs nothing beyond the
-    /// read the gate already made. A failed read holds the upgrade.
+    /// `incumbents` are the files the upgrade would retire. A mark holds the
+    /// upgrade whether or not its report blocks imports of the same content,
+    /// so the marks are read for every upgrade: one indexed read by file id.
+    /// A failed read holds the upgrade.
     pub(crate) async fn upgrade_refusal(
         &self,
         app: &AppUseCase,
@@ -143,11 +144,6 @@ impl TitleBadFiles {
             return None;
         };
         let first_path = crate::stored_paths::stored_path_to_path_buf(&first.file_path);
-        match self.identities(app).await {
-            Ok(identities) if identities.is_empty() => return None,
-            Ok(_) => {}
-            Err(error) => return Some(content_block_lookup_rejection(&first_path, error)),
-        }
         let ids: Vec<String> = incumbents.iter().map(|file| file.id.clone()).collect();
         match app
             .services
@@ -173,8 +169,8 @@ impl TitleBadFiles {
     /// it is marked bad, or place content this title refuses. A follow
     /// passes the same bad-file checks as an import into this title, and
     /// neither title's marks apply to the other. A title with no bad-file
-    /// entries costs the one indexed read; the new file is sampled only when
-    /// the title has entries.
+    /// entries costs one indexed read, and one more when the follow retires a
+    /// file; the new file is sampled only when the title has entries.
     pub(crate) async fn follow_refusal(
         &self,
         app: &AppUseCase,
@@ -182,15 +178,15 @@ impl TitleBadFiles {
         new_file: &Path,
     ) -> Option<&'static str> {
         use crate::error_reasons::media;
-        match self.identities(app).await {
-            Ok(identities) if identities.is_empty() => return None,
-            Ok(_) => {}
-            Err(_) => return Some(media::BAD_FILE_LOOKUP_FAILED),
-        }
         if let Some(incumbent) = incumbent
             && let Some(rejection) = self.upgrade_refusal(app, &[incumbent]).await
         {
             return Some(rejection.recycle_reason);
+        }
+        match self.identities(app).await {
+            Ok(identities) if identities.is_empty() => return None,
+            Ok(_) => {}
+            Err(_) => return Some(media::BAD_FILE_LOOKUP_FAILED),
         }
         let Ok(proof) = crate::fs_integrity::import_content_proof_async(new_file).await else {
             return Some(media::BAD_FILE_LOOKUP_FAILED);

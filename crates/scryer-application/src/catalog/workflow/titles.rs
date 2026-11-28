@@ -1097,6 +1097,10 @@ impl AppUseCase {
         library_id: String,
         pending_import_id: &str,
     ) -> AppResult<AddTitleOutcome> {
+        // Adding through a pending import is still adding a title, so a
+        // facet turned off for the instance refuses it like any other add.
+        self.ensure_facet_enabled(&request.facet, "Adding a title")
+            .await?;
         self.apply_library_default_monitor_type(&mut request, &library_id)
             .await?;
         self.apply_library_default_title_tags(&mut request, &library_id)

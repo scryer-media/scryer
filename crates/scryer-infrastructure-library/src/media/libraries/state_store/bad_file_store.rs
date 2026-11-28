@@ -362,7 +362,8 @@ pub(super) async fn list_media_issues(
     };
     args.push(SqlArg::I64(limit as i64));
     args.push(SqlArg::I64(i64::try_from(offset).unwrap_or(i64::MAX)));
-    // `idx_media_issues_library_status` serves the filter and the order.
+    // `idx_media_issues_library_status` serves a status filter and its
+    // order; `idx_media_issues_library_created` serves the unfiltered list.
     let sql = format!(
         "SELECT {MEDIA_ISSUE_COLUMNS}
            FROM media_issues
@@ -380,8 +381,9 @@ pub(super) async fn list_media_issues(
 }
 
 /// A report whose replacement search ran reads as imported once a file not
-/// marked bad was added for its media after the report last changed. One
-/// read covers the whole page.
+/// marked bad was added for its media after the report last changed: the
+/// report's episodes or series movies, or anything in the title when it names
+/// neither. One read covers the whole page.
 async fn mark_replacements_imported(
     datastore: &StoreDatastore,
     issues: &mut [MediaIssue],
@@ -412,17 +414,20 @@ async fn mark_replacements_imported(
         .into_iter()
         .collect();
     title_ids.sort_unstable();
-    // file id -> (title id, created at, episode ids)
-    let mut files: HashMap<String, (String, String, Vec<String>)> = HashMap::new();
+    // file id -> (title id, created at, episode ids, series movie link ids)
+    let mut files: HashMap<String, (String, String, HashSet<String>, HashSet<String>)> =
+        HashMap::new();
     let exec = datastore.read_exec();
     let (title_ids, per_statement) =
         id_list_statements(&title_ids, 1, 1, max_binds(&exec), ID_CHUNK);
     for chunk in title_ids.chunks(per_statement) {
         let sql = format!(
             "SELECT mf.id AS id, mf.title_id AS title_id, mf.created_at AS created_at,
-                    m.episode_id AS episode_id
+                    m.episode_id AS episode_id,
+                    l.series_movie_link_id AS series_movie_link_id
                FROM media_files mf
                LEFT JOIN file_episode_map m ON m.file_id = mf.id
+               LEFT JOIN file_series_movie_link_map l ON l.file_id = mf.id
               WHERE mf.title_id IN ({})
                 AND mf.created_at > {{}}
                 AND mf.bad_file_blocklist_id IS NULL",
@@ -433,20 +438,25 @@ async fn mark_replacements_imported(
         for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
             let entry = files
                 .entry(row.text("id")?)
-                .or_insert_with(|| (String::new(), String::new(), Vec::new()));
+                .or_insert_with(|| (String::new(), String::new(), HashSet::new(), HashSet::new()));
             entry.0 = row.text("title_id")?;
             entry.1 = row.timestamp_text("created_at")?;
             if let Some(episode_id) = row.opt_text("episode_id")? {
-                entry.2.push(episode_id);
+                entry.2.insert(episode_id);
+            }
+            if let Some(link_id) = row.opt_text("series_movie_link_id")? {
+                entry.3.insert(link_id);
             }
         }
     }
-    let mut by_title: HashMap<&str, Vec<(&str, &str, &[String])>> = HashMap::new();
-    for (file_id, (title_id, created_at, episodes)) in &files {
+    type Candidate<'a> = (&'a str, &'a str, &'a HashSet<String>, &'a HashSet<String>);
+    let mut by_title: HashMap<&str, Vec<Candidate<'_>>> = HashMap::new();
+    for (file_id, (title_id, created_at, episodes, links)) in &files {
         by_title.entry(title_id.as_str()).or_default().push((
             file_id.as_str(),
             created_at.as_str(),
-            episodes.as_slice(),
+            episodes,
+            links,
         ));
     }
     for index in waiting {
@@ -454,16 +464,23 @@ async fn mark_replacements_imported(
         let Some(candidates) = by_title.get(issue.title_id.as_str()) else {
             continue;
         };
-        let wanted: HashSet<&str> = issue
-            .affected_episode_ids
+        let title_wide = issue.affected_episode_ids.is_empty()
+            && issue.affected_series_movie_link_ids.is_empty();
+        let replaced = candidates
             .iter()
-            .map(String::as_str)
-            .collect();
-        let replaced = candidates.iter().any(|(file_id, created_at, episodes)| {
-            *file_id != issue.media_file_id
-                && *created_at > issue.updated_at.as_str()
-                && (wanted.is_empty() || episodes.iter().any(|id| wanted.contains(id.as_str())))
-        });
+            .any(|(file_id, created_at, episodes, links)| {
+                *file_id != issue.media_file_id
+                    && *created_at > issue.updated_at.as_str()
+                    && (title_wide
+                        || issue
+                            .affected_episode_ids
+                            .iter()
+                            .any(|id| episodes.contains(id))
+                        || issue
+                            .affected_series_movie_link_ids
+                            .iter()
+                            .any(|id| links.contains(id)))
+            });
         if replaced {
             issues[index].execution_status = MediaIssueExecutionStatus::ReplacementImported;
         }
