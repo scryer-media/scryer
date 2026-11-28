@@ -360,7 +360,12 @@ async fn seed_release_decisions(ctx: &TestContext, wanted: &[(String, String)]) 
             release_title: format!("Synthetic.Fixture.Release.{index:07}.1080p.WEB-DL-SYN"),
             release_url: None,
             release_size_bytes: Some(4_000_000_000),
-            decision_code: if index % 3 == 0 { "accepted" } else { "rejected" }.to_string(),
+            decision_code: if index % 3 == 0 {
+                "accepted"
+            } else {
+                "rejected"
+            }
+            .to_string(),
             candidate_score: 100 + (index % 50) as i32,
             current_score: None,
             score_delta: None,
@@ -368,7 +373,10 @@ async fn seed_release_decisions(ctx: &TestContext, wanted: &[(String, String)]) 
             created_at: (base - chrono::Duration::seconds(index as i64 * 60)).to_rfc3339(),
         });
         if batch.len() == 5_000 {
-            for result in store.insert_release_decisions(std::mem::take(&mut batch)).await {
+            for result in store
+                .insert_release_decisions(std::mem::take(&mut batch))
+                .await
+            {
                 result.expect("release decision");
             }
         }
@@ -545,7 +553,8 @@ const OVERVIEW_QUERY: &str = "query($id: ID!) { title(id: $id) { id name facet m
     videoHeight audioCodec } } }";
 const HISTORY_QUERY: &str = "query($offset: Int) { titleHistory(filter: {limit: 50, offset: $offset}) { \
     items { id titleId titleName facet episodeId eventType } } }";
-const SEARCH_QUERY: &str = "query($query: String) { titles(query: $query, limit: 20) { items { id name year facet } } }";
+const SEARCH_QUERY: &str =
+    "query($query: String) { titles(query: $query, limit: 20) { items { id name year facet } } }";
 
 struct Bench {
     ctx: TestContext,
@@ -671,9 +680,7 @@ impl Bench {
 }
 
 /// Every connection the pool can hold, checked out at once.
-async fn all_connections(
-    pool: &sqlx::SqlitePool,
-) -> Vec<sqlx::pool::PoolConnection<sqlx::Sqlite>> {
+async fn all_connections(pool: &sqlx::SqlitePool) -> Vec<sqlx::pool::PoolConnection<sqlx::Sqlite>> {
     let max = pool.options().get_max_connections() as usize;
     let mut held = Vec::with_capacity(max);
     for _ in 0..max {
@@ -779,7 +786,12 @@ async fn round(bench: &std::sync::Arc<Bench>, op: Op, concurrent: bool) -> Vec<D
             let bench = bench.clone();
             let stop = stop.clone();
             readers.spawn(async move {
-                let mix = [Op::CatalogPage, Op::TitleOverview, Op::History, Op::TitleSearch];
+                let mix = [
+                    Op::CatalogPage,
+                    Op::TitleOverview,
+                    Op::History,
+                    Op::TitleSearch,
+                ];
                 let mut turn = reader;
                 while !stop.load(std::sync::atomic::Ordering::SeqCst) {
                     bench.run(mix[turn % mix.len()], reader).await;
@@ -830,7 +842,10 @@ async fn sqlite_cache_bench_run() {
                 .fetch_one(&mut **conn)
                 .await
                 .expect("cache_size");
-            assert_eq!(size, -kib, "every pooled connection carries the bench cache size");
+            assert_eq!(
+                size, -kib,
+                "every pooled connection carries the bench cache size"
+            );
         }
     }
     on_every_connection(&pool, "PRAGMA shrink_memory").await;
