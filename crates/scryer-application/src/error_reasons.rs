@@ -6461,7 +6461,7 @@ pub mod media {
     pub const BAD_FILE_LOOKUP_FAILED: &str = "MEDIA_BAD_FILE_LOOKUP_FAILED";
     /// An upgrade would replace a file marked bad, so it waits for review.
     pub const UPGRADE_REPLACES_BAD_FILE: &str = "MEDIA_UPGRADE_REPLACES_BAD_FILE";
-    /// The report did not ask for this remediation, or its authorization is gone.
+    /// The report is not, or is no longer, an authorized recycle.
     pub const REMEDIATION_NOT_AVAILABLE: &str = "MEDIA_REMEDIATION_NOT_AVAILABLE";
     /// A confirmed recycle stopped before it finished.
     pub const RECYCLE_FAILED: &str = "MEDIA_RECYCLE_FAILED";

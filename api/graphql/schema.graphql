@@ -22497,12 +22497,14 @@ type MutationRoot {
 		input: SubmitMediaIssueInput!
 	): MediaIssuePayload!
 	"""
-	Explicitly confirm recycle-and-search for a pending media issue through
-	the existing preview and fingerprint deletion job.
+	Confirm recycle-and-search for a report through the existing preview
+	and fingerprint deletion job, whatever remediation the reporter asked
+	for. Takes a pending report, one already marked bad and kept, or one
+	whose recycle failed.
 	"""
 	approveMediaIssueRecycleSearch(
 		"""
-		Pending media-issue identity.
+		Media-issue identity.
 		"""
 		issueId: ID!,
 		"""

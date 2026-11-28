@@ -929,7 +929,7 @@ impl AppUseCase {
         let issue = self.load_media_issue(issue_id).await?;
         self.require_library_permission(actor, &issue.library_id, LibraryPermission::ManageTitles)
             .await?;
-        self.require_media_issue_recyclable(&issue)?;
+        Self::require_media_issue_recyclable()?;
         let path = crate::stored_paths::stored_path_to_path_buf(&issue.file_path_snapshot);
         let (_, library_mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
         let copy = self
@@ -1056,13 +1056,7 @@ impl AppUseCase {
         }))
     }
 
-    fn require_media_issue_recyclable(&self, issue: &MediaIssue) -> AppResult<()> {
-        if issue.remediation != MediaIssueRemediation::RecycleAndSearch {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::media::REMEDIATION_NOT_AVAILABLE,
-                "this media issue did not request recycle-and-search",
-            ));
-        }
+    fn require_media_issue_recyclable() -> AppResult<()> {
         if !cfg!(unix) {
             // The stored file version does not identify a file after a move
             // on this platform, so the move could not be verified.
@@ -1086,8 +1080,9 @@ impl AppUseCase {
 
     /// Mark the reported file bad, recycle it and search for a replacement,
     /// after the operator confirmed the preview. Also retries a failed
-    /// recycle, and recycles a file a rule already marked bad. A file
-    /// hard-linked to its download copy is recycled only with
+    /// recycle, and recycles a file already marked bad and kept. The operator
+    /// decides: a report that asked only to mark the file bad can be recycled
+    /// too. A file hard-linked to its download copy is recycled only with
     /// `recycle_both_names`, which then moves both names.
     pub async fn approve_media_issue_recycle_search(
         &self,
@@ -1099,7 +1094,7 @@ impl AppUseCase {
         let issue = self.load_media_issue(issue_id).await?;
         self.require_library_permission(actor, &issue.library_id, LibraryPermission::ManageTitles)
             .await?;
-        self.require_media_issue_recyclable(&issue)?;
+        Self::require_media_issue_recyclable()?;
         let retry = issue.status == MediaIssueStatus::Approved
             && issue.authorized_remediation == Some(MediaIssueRemediation::RecycleAndSearch)
             && issue.execution_status == MediaIssueExecutionStatus::RecycleFailed;
@@ -1383,7 +1378,7 @@ impl AppUseCase {
         let recycled = match recovered {
             Some(receipt) => receipt,
             None => {
-                self.require_media_issue_recyclable(&issue)?;
+                Self::require_media_issue_recyclable()?;
                 let file = self.revalidate_media_issue(&issue).await?;
                 let prepared = self
                     .recycle_reviewed_media_file(

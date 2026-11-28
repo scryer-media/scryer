@@ -525,8 +525,8 @@ pub(super) async fn confirm_media_issue(
         MediaIssueRemediation::MarkBad => MediaIssueExecutionStatus::Blocked,
         MediaIssueRemediation::RecycleAndSearch => MediaIssueExecutionStatus::Recycling,
     };
-    // A pending report, or one a rule marked bad whose reporter asked for a
-    // recycle that an operator now confirms.
+    // A pending report, or one already marked bad and kept whose recycle an
+    // operator now confirms.
     let review_args = vec![
         SqlArg::OptText(confirm.reviewer_user_id.map(str::to_string)),
         now.clone(),
@@ -576,7 +576,6 @@ pub(super) async fn confirm_media_issue(
                     AND (status = 'pending'
                          OR (status = 'approved'
                              AND {} = 'recycle_and_search'
-                             AND remediation = 'recycle_and_search'
                              AND authorized_remediation = 'mark_bad'
                              AND execution_status = 'blocked'))",
                 &review_args,

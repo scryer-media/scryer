@@ -3512,7 +3512,7 @@ const ru: LocaleDictionary = {
   "mediaIssue.recycleUnavailable":
     "Корзина отключена или недоступна. Файл всё равно можно пометить плохим и оставить.",
   "mediaIssue.remediationUnavailable":
-    "Требуется отдельное разрешение для перемещения и поиска",
+    "Этот отчёт не подходит для выбранного действия.",
   "mediaIssue.reportedFileChanged":
     "Заявленный файл изменился; повторите проверку",
   "mediaIssue.reject": "Отклонить",

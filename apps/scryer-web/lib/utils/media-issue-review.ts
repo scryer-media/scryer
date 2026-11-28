@@ -8,16 +8,15 @@ export const MEDIA_ISSUE_HARD_LINKED_COPY_REASON =
 
 type RecycleEligibility = Pick<
   MediaIssue,
-  "status" | "remediation" | "authorizedRemediation" | "executionStatus"
+  "status" | "authorizedRemediation" | "executionStatus"
 >;
 
 /**
  * Whether an operator can confirm recycle-and-search for the report: one
- * that asked for it and is still pending, one a rule already marked bad, or
- * one whose confirmed recycle failed.
+ * still pending, one already marked bad and kept, or one whose confirmed
+ * recycle failed. What the reporter asked for does not limit the operator.
  */
 export function mediaIssueRecycleOffered(issue: RecycleEligibility): boolean {
-  if (issue.remediation !== "RECYCLE_AND_SEARCH") return false;
   if (issue.status === "PENDING") return true;
   if (issue.status !== "APPROVED") return false;
   return (

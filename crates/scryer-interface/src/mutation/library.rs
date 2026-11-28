@@ -932,12 +932,14 @@ impl LibraryMutations {
         Ok(payload)
     }
 
-    /// Explicitly confirm recycle-and-search for a pending media issue through
-    /// the existing preview and fingerprint deletion job.
+    /// Confirm recycle-and-search for a report through the existing preview
+    /// and fingerprint deletion job, whatever remediation the reporter asked
+    /// for. Takes a pending report, one already marked bad and kept, or one
+    /// whose recycle failed.
     async fn approve_media_issue_recycle_search(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Pending media-issue identity.")] issue_id: ID,
+        #[graphql(desc = "Media-issue identity.")] issue_id: ID,
         #[graphql(desc = "Preview fingerprint from the deletion preview.")]
         preview_fingerprint: String,
         #[graphql(

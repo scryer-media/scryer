@@ -290,8 +290,8 @@ function IssueRow({
   const dateFormat = useUiDateTimeFormat();
   const [action, setAction] = useState<ReviewAction | null>(null);
   const pending = issue.status === "PENDING";
-  // A report a rule marked bad, or one whose recycle failed, is approved
-  // and can still be recycled.
+  // A file marked bad and kept, or one whose recycle failed, can still be
+  // recycled.
   const recycleOffered = mediaIssueRecycleOffered(issue);
 
   return (
@@ -323,14 +323,6 @@ function IssueRow({
             >
               {t("mediaIssue.recycle")}
             </Button>
-          ) : pending ? (
-            <Button
-              size="sm"
-              data-ui="media-issue-mark-bad"
-              onClick={() => setAction("approve")}
-            >
-              {t("mediaFile.markBad")}
-            </Button>
           ) : null}
           {pending ? (
             <Button
@@ -356,11 +348,9 @@ function IssueRow({
       {expanded ? (
         <ReportDetails
           issue={issue}
-          // The row offers the requested recycle; marking the file bad
-          // instead and keeping it is the less common choice.
-          onMarkBad={
-            pending && recycleOffered ? () => setAction("approve") : undefined
-          }
+          // The row offers the recycle; marking the file bad and keeping it
+          // is the less common choice.
+          onMarkBad={pending ? () => setAction("approve") : undefined}
         />
       ) : null}
       {action ? (
@@ -480,7 +470,7 @@ function ReviewConfirmation({
     !settingsError &&
     settings?.recycleBinSettings.enabled === true &&
     !settings.recycleBinSettings.validationError;
-  const { preview, payload, loading, error } = useDeletePreview<
+  const { preview, payload, loading, error, errorReason } = useDeletePreview<
     { issueId: string },
     MediaIssueRecyclePreviewPayload
   >(
@@ -499,6 +489,7 @@ function ReviewConfirmation({
     canRecycle,
     hardLinkReason,
   );
+  const previewRefusalKey = mediaIssueRefusalKey(errorReason);
   const { title, hint, confirm: confirmLabel } = confirmationKeys[action];
 
   async function confirm() {
@@ -600,13 +591,17 @@ function ReviewConfirmation({
             (preview.mediaCount < 1 || preview.mediaCount > 2) ? (
               <ReviewError message={t("mediaIssue.unexpectedPreviewScope")} />
             ) : null}
-            <DeletePreviewSummary
-              preview={preview}
-              loading={loading || (!preview && !error)}
-              error={error}
-              typedConfirmation=""
-              onTypedConfirmationChange={() => {}}
-            />
+            {previewRefusalKey ? (
+              <ReviewError message={t(previewRefusalKey)} />
+            ) : (
+              <DeletePreviewSummary
+                preview={preview}
+                loading={loading || (!preview && !error)}
+                error={error}
+                typedConfirmation=""
+                onTypedConfirmationChange={() => {}}
+              />
+            )}
           </>
         ) : null}
         {failure ? <ReviewError message={failure} /> : null}

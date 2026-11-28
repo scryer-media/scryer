@@ -12,7 +12,6 @@ import {
 const issue = {
   id: "report-1",
   status: "PENDING",
-  remediation: "RECYCLE_AND_SEARCH",
   authorizedRemediation: null,
   executionStatus: "NONE",
 } as const;
@@ -52,15 +51,7 @@ test("recycle submits the preview fingerprint", () => {
   }
 });
 
-test("recycle cannot be escalated from mark-only or used when the bin is unavailable", () => {
-  assert.equal(
-    mediaIssueRecycleApprovalVariables(
-      { ...issue, remediation: "MARK_BAD" },
-      preview,
-      true,
-    ),
-    null,
-  );
+test("recycle needs an open report and an available bin", () => {
   assert.equal(
     mediaIssueRecycleApprovalVariables(
       { ...issue, status: "APPROVED" },
@@ -72,8 +63,8 @@ test("recycle cannot be escalated from mark-only or used when the bin is unavail
   assert.equal(mediaIssueRecycleApprovalVariables(issue, preview, false), null);
 });
 
-test("recycle is offered for a rule-marked report and a failed recycle", () => {
-  const ruleMarked = {
+test("recycle is offered for a report already marked bad and a failed recycle", () => {
+  const markedBad = {
     ...issue,
     status: "APPROVED",
     authorizedRemediation: "MARK_BAD",
@@ -86,20 +77,16 @@ test("recycle is offered for a rule-marked report and a failed recycle", () => {
     executionStatus: "RECYCLE_FAILED",
   } as const;
   assert.equal(mediaIssueRecycleOffered(issue), true);
-  assert.equal(mediaIssueRecycleOffered(ruleMarked), true);
+  assert.equal(mediaIssueRecycleOffered(markedBad), true);
   assert.equal(mediaIssueRecycleOffered(failed), true);
   assert.deepEqual(
-    mediaIssueRecycleApprovalVariables(ruleMarked, preview, true),
+    mediaIssueRecycleApprovalVariables(markedBad, preview, true),
     {
       issueId: "report-1",
       previewFingerprint: "reviewed-fingerprint",
     },
   );
-  // The reporter asked only for a mark, or the recycle is already under way.
-  assert.equal(
-    mediaIssueRecycleOffered({ ...ruleMarked, remediation: "MARK_BAD" }),
-    false,
-  );
+  // The recycle is already under way, or the report was rejected.
   assert.equal(
     mediaIssueRecycleOffered({ ...failed, executionStatus: "SEARCHING" }),
     false,

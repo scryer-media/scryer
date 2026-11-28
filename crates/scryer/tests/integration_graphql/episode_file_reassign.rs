@@ -67,6 +67,100 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
     assert_eq!(std::fs::read(path).unwrap(), vec![b'x'; len]);
 }
 
+/// A Manage Titles operator recycles a report that asked only to mark the
+/// file bad, whether it is still pending or was already marked bad and kept.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_manager_can_recycle_a_mark_only_report() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_domain::{MediaIssueRemediation, MediaIssueStatus};
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Recycle Override Fixture", "97111").await;
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let mut requester = operator.clone();
+    requester.authorization = scryer_domain::UserAuthorization {
+        app: scryer_domain::AppPermissionMask::NONE,
+        libraries: std::collections::HashMap::from([(
+            fixture.title.library_id.clone(),
+            scryer_domain::LibraryPermissionMask::from_permissions([
+                LibraryPermission::View,
+                LibraryPermission::Request,
+            ]),
+        )]),
+        loaded: true,
+        ..Default::default()
+    };
+    for (index, mark_first) in [false, true].into_iter().enumerate() {
+        let (file_id, path) = seed_primary_file(
+            &ctx,
+            &fixture,
+            &format!("synthetic-{index}.mkv"),
+            &fixture.episodes[index],
+        )
+        .await;
+        let content = std::fs::read(&path).expect("read fixture");
+        let issue = app
+            .submit_media_issue(
+                &requester,
+                SubmitMediaIssueInput {
+                    media_file_id: file_id,
+                    reason: scryer_domain::MediaIssueReason::WrongContent,
+                    details: None,
+                    remediation: MediaIssueRemediation::MarkBad,
+                },
+            )
+            .await
+            .expect("submit report");
+        assert_eq!(issue.status, MediaIssueStatus::Pending);
+        if mark_first {
+            let marked = app
+                .approve_media_issue(&operator, &issue.id)
+                .await
+                .expect("mark bad");
+            assert_eq!(
+                marked.authorized_remediation,
+                Some(MediaIssueRemediation::MarkBad)
+            );
+        }
+        // Only Manage Titles may override the report.
+        app.preview_media_issue_recycle(&requester, &issue.id)
+            .await
+            .expect_err("the reporter cannot preview a recycle");
+        let preview = app
+            .preview_media_issue_recycle(&operator, &issue.id)
+            .await
+            .expect("preview");
+        let stale = app
+            .approve_media_issue_recycle_search(&operator, &issue.id, "stale", false)
+            .await
+            .expect_err("a stale preview is refused");
+        assert_eq!(stale.validation_reason(), Some("DELETE_PREVIEW_STALE"));
+        assert_eq!(std::fs::read(&path).expect("file kept"), content);
+
+        let recycled = app
+            .approve_media_issue_recycle_search(
+                &operator,
+                &issue.id,
+                &preview.preview.fingerprint,
+                false,
+            )
+            .await
+            .expect("confirm recycle");
+        assert_eq!(recycled.status, MediaIssueStatus::Approved);
+        assert_eq!(recycled.remediation, MediaIssueRemediation::MarkBad);
+        assert_eq!(
+            recycled.authorized_remediation,
+            Some(MediaIssueRemediation::RecycleAndSearch)
+        );
+    }
+}
+
 /// A member with Manage Titles reports a file wherever a member with Request
 /// can; a member who can only view the library still cannot.
 #[tokio::test]
