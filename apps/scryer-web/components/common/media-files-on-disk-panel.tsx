@@ -4,14 +4,14 @@ import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { ReportMediaIssueDialog } from "@/components/common/report-media-issue-dialog";
 import {
   Ban,
+  Captions,
   File as FileIcon,
   HardDrive,
   ListOrdered,
-  Search,
   Star,
   Trash2,
 } from "lucide-react";
-import { TextActionButton } from "@/components/ui/text-action-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { ExternalSubtitleSection } from "@/components/common/external-subtitle-section";
 import { DiscTitleButton } from "@/components/common/disc-title-dialog";
 import { hasDiscInventory } from "@/lib/utils/disc-review";
@@ -181,12 +181,6 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
     Boolean(onRefreshSubtitles) &&
     canManageLibrarySubtitles(user, libraryId);
   const selectedTitlePresentation = presentation === "selected-title";
-  const fileActionClassName = cn(
-    "w-full justify-center",
-    selectedTitlePresentation
-      ? "h-8 rounded-[8px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 text-[11.5px] font-medium text-[var(--scry-text2)] shadow-none hover:bg-[var(--scry-hover)]"
-      : undefined,
-  );
   const orderedMediaFiles = React.useMemo(
     () =>
       mediaFiles
@@ -220,17 +214,15 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
               ? entry
               : { ...entry, filePath: reportLabel };
             const reportAction = canReport ? (
-              <TextActionButton
-                size="sm"
-                className={fileActionClassName}
+              <IconButton
+                label={t("mediaFile.markBad")}
                 aria-label={t("mediaFile.markBadFile", { file: reportLabel })}
                 onClick={() =>
                   setReportedFile({ id: file.id, label: reportLabel })
                 }
-                leadingIcon={<Ban className="h-4 w-4" />}
               >
-                {t("mediaFile.markBad")}
-              </TextActionButton>
+                <Ban className="h-4 w-4" />
+              </IconButton>
             ) : null;
             const downloads = subtitleDownloadsByMediaFile[file.id] ?? [];
             const role = file.role?.toLowerCase() ?? "";
@@ -488,90 +480,62 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                     onDeleteFile ||
                     reportAction ||
                     discAnalysis ? (
-                      <div className="flex w-full flex-col items-stretch gap-2">
-                        <div className="flex w-full flex-col items-stretch gap-2">
-                          {canSearchSubtitles ? (
-                            <TextActionButton
-                              type="button"
-                              size="sm"
-                              tone="search"
-                              id={selectorId(subtitleSearchIdPrefix, file.id)}
-                              className={fileActionClassName}
-                              onClick={() =>
-                                setSubtitleSearchTarget({
-                                  mediaFileId: file.id,
-                                  filePath: file.filePath,
-                                })
-                              }
-                              title={t("subtitle.search")}
-                              aria-label={t("subtitle.search")}
-                              leadingIcon={<Search className="h-3.5 w-3.5" />}
-                            >
-                              {t("subtitle.search")}
-                            </TextActionButton>
-                          ) : null}
-                          {canRefreshScores ? (
-                            <RefreshScoresButton
-                              single
-                              appearance="action"
-                              id={selectorId(
-                                fileRowIdPrefix,
-                                "refresh-score",
-                                file.id,
-                              )}
-                              selection={{ fileIds: [file.id] }}
-                              className={fileActionClassName}
-                            />
-                          ) : null}
-                          {isAdditionalFile && onMakePrimaryFile ? (
-                            <TextActionButton
-                              type="button"
-                              size="sm"
-                              tone="search"
-                              id={selectorId(makePrimaryFileIdPrefix, file.id)}
-                              className={fileActionClassName}
-                              onClick={() => {
-                                void onMakePrimaryFile(file.id);
-                              }}
-                              disabled={isPromotingFile}
-                              title={t("mediaFile.makePrimary")}
-                              aria-label={t("mediaFile.makePrimary")}
-                              leadingIcon={
-                                isPromotingFile ? (
-                                  <LoadingMark className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Star className="h-3.5 w-3.5" />
-                                )
-                              }
-                            >
-                              {t("mediaFile.makePrimary")}
-                            </TextActionButton>
-                          ) : null}
-                          {onAssignFileToEpisode ? (
-                            <TextActionButton
-                              type="button"
-                              size="sm"
-                              tone="search"
-                              id={selectorId(assignFileIdPrefix, file.id)}
-                              className={fileActionClassName}
-                              onClick={() => onAssignFileToEpisode(file.id)}
-                              title={t("episodeAssign.action")}
-                              aria-label={t("episodeAssign.action")}
-                              leadingIcon={
-                                <ListOrdered className="h-3.5 w-3.5" />
-                              }
-                            >
-                              {t("episodeAssign.action")}
-                            </TextActionButton>
-                          ) : null}
-                        </div>
+                      <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+                        {canSearchSubtitles ? (
+                          <IconButton
+                            id={selectorId(subtitleSearchIdPrefix, file.id)}
+                            label={t("subtitle.search")}
+                            tone="search"
+                            onClick={() =>
+                              setSubtitleSearchTarget({
+                                mediaFileId: file.id,
+                                filePath: file.filePath,
+                              })
+                            }
+                          >
+                            <Captions className="h-4 w-4" />
+                          </IconButton>
+                        ) : null}
+                        {canRefreshScores ? (
+                          <RefreshScoresButton
+                            single
+                            appearance="icon"
+                            id={selectorId(
+                              fileRowIdPrefix,
+                              "refresh-score",
+                              file.id,
+                            )}
+                            selection={{ fileIds: [file.id] }}
+                          />
+                        ) : null}
+                        {isAdditionalFile && onMakePrimaryFile ? (
+                          <IconButton
+                            id={selectorId(makePrimaryFileIdPrefix, file.id)}
+                            label={t("mediaFile.makePrimary")}
+                            disabled={isPromotingFile}
+                            onClick={() => {
+                              void onMakePrimaryFile(file.id);
+                            }}
+                          >
+                            {isPromotingFile ? (
+                              <LoadingMark className="h-4 w-4" />
+                            ) : (
+                              <Star className="h-4 w-4" />
+                            )}
+                          </IconButton>
+                        ) : null}
+                        {onAssignFileToEpisode ? (
+                          <IconButton
+                            id={selectorId(assignFileIdPrefix, file.id)}
+                            label={t("episodeAssign.action")}
+                            onClick={() => onAssignFileToEpisode(file.id)}
+                          >
+                            <ListOrdered className="h-4 w-4" />
+                          </IconButton>
+                        ) : null}
                         {discAnalysis ? (
                           <DiscTitleButton
                             id={selectorId(discTitleIdPrefix, file.id)}
-                            className={cn(
-                              "w-full justify-center",
-                              selectedTitlePresentation ? "h-8" : undefined,
-                            )}
                             file={{
                               id: file.id,
                               filePath: file.filePath,
@@ -583,29 +547,19 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                         ) : null}
                         {reportAction}
                         {onDeleteFile ? (
-                          <TextActionButton
-                            size="sm"
-                            aria-label={t("mediaFile.delete")}
-                            tone="delete"
+                          <IconButton
                             id={selectorId(deleteFileIdPrefix, file.id)}
+                            label={t("mediaFile.delete")}
+                            tone="delete"
                             disabled={isDeletingFile}
                             onClick={() => onDeleteFile(file.id)}
-                            className={cn(
-                              "w-full justify-center",
-                              selectedTitlePresentation
-                                ? "h-8 rounded-[8px] text-[11.5px]"
-                                : undefined,
-                            )}
-                            leadingIcon={
-                              isDeletingFile ? (
-                                <LoadingMark className="h-4 w-4" />
-                              ) : (
-                                <Trash2 className="h-4 w-4" />
-                              )
-                            }
                           >
-                            {t("label.delete")}
-                          </TextActionButton>
+                            {isDeletingFile ? (
+                              <LoadingMark className="h-4 w-4" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </IconButton>
                         ) : null}
                       </div>
                     ) : null}
