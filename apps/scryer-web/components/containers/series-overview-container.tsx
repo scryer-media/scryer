@@ -2176,8 +2176,9 @@ export const SeriesOverviewContainer = React.memo(
       async (collection: TitleCollection, release: Release) => {
         if (!title) return;
         if (!release.candidateToken) {
-          setGlobalStatus(t("status.releaseMissingCandidateToken"));
-          return;
+          const message = t("status.releaseMissingCandidateToken");
+          setGlobalStatus(message);
+          throw new Error(message);
         }
         try {
           const input = {
@@ -2251,6 +2252,8 @@ export const SeriesOverviewContainer = React.memo(
           setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
             level: "ERROR",
           });
+          // The release row stays queueable only if it hears of the failure.
+          throw error;
         }
       },
       [

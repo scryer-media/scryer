@@ -949,8 +949,9 @@ function SeriesOverviewViewImpl({
       if (!title) return Promise.resolve();
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return Promise.resolve();
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        return Promise.reject(new Error(message));
       }
 
       const input = {
@@ -988,6 +989,8 @@ function SeriesOverviewViewImpl({
           setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
             level: "ERROR",
           });
+          // The release row stays queueable only if it hears of the failure.
+          throw error;
         });
     },
     [
@@ -1006,8 +1009,9 @@ function SeriesOverviewViewImpl({
       if (!title) return;
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return;
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        throw new Error(message);
       }
 
       try {
@@ -1032,6 +1036,7 @@ function SeriesOverviewViewImpl({
         setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
           level: "ERROR",
         });
+        throw error;
       }
     },
     [onTitleChanged, grab, setGlobalStatus, t, title],
@@ -1157,8 +1162,9 @@ function SeriesOverviewViewImpl({
       if (!title) return Promise.resolve();
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return Promise.resolve();
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        return Promise.reject(new Error(message));
       }
 
       const input = {
@@ -1198,6 +1204,8 @@ function SeriesOverviewViewImpl({
           setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
             level: "ERROR",
           });
+          // The release row stays queueable only if it hears of the failure.
+          throw error;
         });
     },
     [
@@ -1216,8 +1224,9 @@ function SeriesOverviewViewImpl({
       if (!title) return;
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return;
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        throw new Error(message);
       }
 
       try {
@@ -1242,6 +1251,7 @@ function SeriesOverviewViewImpl({
         setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
           level: "ERROR",
         });
+        throw error;
       }
     },
     [grab, onTitleChanged, setGlobalStatus, t, title],
