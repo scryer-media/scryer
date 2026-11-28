@@ -1419,16 +1419,63 @@ pub(crate) fn next_cleanup_failure_retry_seconds(previous: Option<i64>) -> i64 {
     }
 }
 
+/// The longest delay, in seconds, before a held download is looked at again:
+/// a seeding hold and a deferred cleanup claim. `None` keeps the shipped
+/// delays.
+///
+/// The `SCRYER_DOWNLOAD_HOLD_RECHECK_MAX_SECS` environment variable exists
+/// solely so the e2e harness can shorten those rechecks; production leaves it
+/// unset. Resolved once and cached for the process lifetime. Failure retries
+/// are not capped by it.
+pub fn held_download_recheck_max_seconds() -> Option<i64> {
+    static CACHED: std::sync::OnceLock<Option<i64>> = std::sync::OnceLock::new();
+    *CACHED.get_or_init(|| {
+        let raw = std::env::var("SCRYER_DOWNLOAD_HOLD_RECHECK_MAX_SECS").ok();
+        parse_hold_recheck_max_secs(raw.as_deref())
+    })
+}
+
+/// Parse a hold recheck cap expressed in whole seconds.
+///
+/// Returns `None` (no cap) when `raw` is unset, blank, unparsable, or zero, so
+/// a missing or malformed override never alters production timing; the
+/// minimum honored cap is one second.
+fn parse_hold_recheck_max_secs(raw: Option<&str>) -> Option<i64> {
+    raw.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|secs| *secs >= 1)
+        .and_then(|secs| i64::try_from(secs).ok())
+}
+
+/// The shipped delays, with no hold recheck cap.
+#[cfg(test)]
 pub(crate) fn cleanup_retry_delay_seconds(
     outcome: CleanupSettlement,
     record: &crate::DownloadCleanupRecord,
+) -> i64 {
+    capped_cleanup_retry_delay_seconds(outcome, record, None)
+}
+
+/// [`cleanup_retry_delay_seconds`] with a seeding hold's delay held to at
+/// most `hold_recheck_max_seconds`.
+fn capped_cleanup_retry_delay_seconds(
+    outcome: CleanupSettlement,
+    record: &crate::DownloadCleanupRecord,
+    hold_recheck_max_seconds: Option<i64>,
 ) -> i64 {
     match outcome {
         CleanupSettlement::CleanupFailed => {
             next_cleanup_failure_retry_seconds(record.previous_failure_retry_seconds)
         }
         CleanupSettlement::ClientDeleteInProgress => CLIENT_DELETE_IN_PROGRESS_RECHECK_SECONDS,
-        _ => (30_i64 * (1_i64 << record.attempts.saturating_sub(1).min(4))).min(300),
+        _ => {
+            let delay = (30_i64 * (1_i64 << record.attempts.saturating_sub(1).min(4))).min(300);
+            match (outcome, hold_recheck_max_seconds) {
+                (CleanupSettlement::SeedingHold, Some(max)) => delay.min(max),
+                _ => delay,
+            }
+        }
     }
 }
 
@@ -1440,7 +1487,8 @@ async fn finish_cleanup_attempt(
     offset: usize,
     error: Option<&str>,
 ) -> bool {
-    let delay = cleanup_retry_delay_seconds(outcome, record);
+    let delay =
+        capped_cleanup_retry_delay_seconds(outcome, record, held_download_recheck_max_seconds());
     match app
         .services
         .workflow
@@ -1565,6 +1613,56 @@ mod settlement_tests {
             cleanup_retry_delay_seconds(CleanupSettlement::ClientDeleteInProgress, &record(1, None)),
             CLIENT_DELETE_IN_PROGRESS_RECHECK_SECONDS
         );
+    }
+
+    #[test]
+    fn hold_recheck_cap_holds_the_seeding_ladder() {
+        let delays: Vec<_> = (1..=7)
+            .map(|attempts| {
+                capped_cleanup_retry_delay_seconds(
+                    CleanupSettlement::SeedingHold,
+                    &record(attempts, None),
+                    Some(5),
+                )
+            })
+            .collect();
+        assert_eq!(delays, [5, 5, 5, 5, 5, 5, 5]);
+    }
+
+    #[test]
+    fn hold_recheck_cap_leaves_failure_retries_alone() {
+        let mut previous = None;
+        let mut delays = Vec::new();
+        for attempts in 1..=9 {
+            let delay = capped_cleanup_retry_delay_seconds(
+                CleanupSettlement::CleanupFailed,
+                &record(attempts, previous),
+                Some(5),
+            );
+            delays.push(delay);
+            previous = Some(delay);
+        }
+        assert_eq!(delays, [30, 60, 120, 240, 300, 3_600, 21_600, 21_600, 21_600]);
+        assert_eq!(
+            capped_cleanup_retry_delay_seconds(
+                CleanupSettlement::ClientDeleteInProgress,
+                &record(1, None),
+                Some(5),
+            ),
+            CLIENT_DELETE_IN_PROGRESS_RECHECK_SECONDS
+        );
+    }
+
+    #[test]
+    fn hold_recheck_cap_parses_like_the_poll_interval() {
+        assert_eq!(parse_hold_recheck_max_secs(None), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("  ")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("abc")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("1.5")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("-1")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("0")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some(" 2 ")), Some(2));
     }
 
     // Sonarr 465b5192, Download/DownloadEventHub.cs distinguishes a removal
