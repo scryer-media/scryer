@@ -2678,8 +2678,10 @@ const cs: LocaleDictionary = {
   "settings.loginEnabled": "Přihlašování zapnuto",
   "settings.loginDisabled": "Přihlašování vypnuto",
   "settings.accountOrigin.scryer": "Účet Scryer",
-  "settings.accountOrigin.mediaServerLogin": "Vytvořeno přihlášením přes {{provider}}",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Vytvořeno přihlášením přes mediální server",
+  "settings.accountOrigin.mediaServerLogin":
+    "Vytvořeno přihlášením přes {{provider}}",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Vytvořeno přihlášením přes mediální server",
   "settings.linkedMediaServer": "Propojeno s {{provider}}",
   "settings.enableLogin": "Zapnout přihlašování",
   "settings.disableLogin": "Vypnout přihlašování",
@@ -8221,6 +8223,79 @@ const cs: LocaleDictionary = {
   "tours.done": "Hotovo",
   "tours.saveFailed":
     "Průběh prohlídky se nepodařilo uložit, takže se může zobrazit znovu.",
+  "deletePreview.linkedFilm.heading": "Tento soubor filmu sdílí i {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "jiný titul",
+  "deletePreview.linkedFilm.thisNameOnly": "Odebrat jen tento název",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} si ponechá svůj název a soubor zůstane na disku.",
+  "deletePreview.linkedFilm.bothNames": "Odebrat oba názvy",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Smaže také {{names}} i s jeho soubory. Soubor zmizí z disku.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Smaže také soubor filmu u {{names}}. Oba tituly zůstanou.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · soubory: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Název druhého titulu odebrat nemůžete, proto lze odebrat jen název tohoto titulu.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "Tituly mimo tento výběr: {{count}}",
+  "title.filmLink.linked": "Oba tituly sdílejí jeden soubor na disku.",
+  "title.filmLink.broken": "Tyto tituly už nesdílejí jeden soubor na disku.",
+  "title.filmLink.none": "Každý titul má na disku vlastní soubor.",
+  "title.filmLink.link": "Sdílet jeden soubor",
+  "title.filmLink.unlink": "Přestat sdílet",
+  "title.filmLink.linkedStatus": "Oba tituly nyní sdílejí jeden soubor.",
+  "title.filmLink.unlinkedStatus":
+    "Oba tituly už nesdílejí soubor. Oba názvy zůstávají.",
+  "title.filmLink.addRefused":
+    "Film byl přidán, ale jeho soubor nebyl sdílen: {{reason}}",
+  "title.filmLink.addHeading": "Sdílet soubor, který už je na disku",
+  "title.filmLink.addNone": "Nesdílet soubor",
+  "title.filmLink.addShareWith": "Sdílet soubor, který už má {{name}}",
+  "title.filmLink.addShareHint": "Jeden soubor na disku slouží oběma titulům.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "Tento film není ten film, který uvádí film seriálu.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "Jeden z těchto titulů je už spárován s jinou položkou tohoto filmu.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "Oba tituly už mají vlastní soubor.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "Titul má pro tento film více souborů, takže není jasné, který sdílet.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "Oba tituly jsou na různých svazcích, kde nelze sdílet jeden soubor.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "Disk s těmito tituly neumí sdílet jeden soubor mezi dvěma názvy.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "Sdílený soubor se nepodařilo ověřit, proto byl znovu odebrán.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Název, který by sdílený soubor dostal, už má jiný soubor.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "Soubor se nepodařilo sdílet.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "Soubor byl na disku sdílen, ale jeho záznam se nepodařilo uložit. Nový název zůstal na místě.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "Profil kvality druhého titulu tento soubor nepřijal, takže si ponechal vlastní.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "Facet druhého titulu je vypnutý, proto jeho soubor zůstal beze změny.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "Jeden titul se přesunul na jiný svazek, takže už nesdílejí soubor.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "Oba názvy už neodkazují na stejný soubor.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Vyberte, zda odebrat jen tento název, nebo oba názvy.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Odebrání obou názvů vyžaduje oprávnění spravovat i druhý titul.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "První název byl odebrán, ale soubor druhého titulu zůstal.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "Druhý titul právě prochází jinou změnou. Zkuste to znovu, až skončí.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Nelze určit, zda oba názvy patří jednomu souboru, proto se nic nezměnilo.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "Nemáte oprávnění měnit druhý titul.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "Druhý titul nebo jeho soubor už neexistuje.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Sdílený soubor filmu nelze zpracovat kvůli neočekávané chybě.",
 };
 
 export default cs;

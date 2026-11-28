@@ -1793,7 +1793,8 @@ const ru: LocaleDictionary = {
   "title.sortBy": "Сортировка",
   "title.sortAscending": "По возрастанию",
   "title.sortDescending": "По убыванию",
-  "title.sameFilmAsSeriesMovie": "Также отслеживается как фильм сериала {{titles}}.",
+  "title.sameFilmAsSeriesMovie":
+    "Также отслеживается как фильм сериала {{titles}}.",
   "title.sameFilmAsMovieTitle": "Также отслеживается как фильм: {{titles}}.",
   "title.sameFilmBeforeAdd": "Уже отслеживается как фильм сериала {{titles}}.",
   "title.sameFilmMarker": "Также отслеживается как фильм",
@@ -2615,8 +2616,10 @@ const ru: LocaleDictionary = {
   "settings.loginEnabled": "Вход разрешён",
   "settings.loginDisabled": "Вход запрещён",
   "settings.accountOrigin.scryer": "Учётная запись Scryer",
-  "settings.accountOrigin.mediaServerLogin": "Создана при входе через {{provider}}",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Создана при входе через медиасервер",
+  "settings.accountOrigin.mediaServerLogin":
+    "Создана при входе через {{provider}}",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Создана при входе через медиасервер",
   "settings.linkedMediaServer": "Связана с {{provider}}",
   "settings.enableLogin": "Разрешить вход",
   "settings.disableLogin": "Запретить вход",
@@ -4521,8 +4524,10 @@ const ru: LocaleDictionary = {
   "history.placementRenamed": "Перемещён на место",
   "history.placementAlreadyPresent": "Уже в библиотеке",
   "history.linkFallbackFailed": "Скопирован, так как жёсткая ссылка не удалась",
-  "history.linkFallbackNotPossible": "Скопирован, так как жёсткая ссылка здесь невозможна",
-  "history.linkFallbackUnverifiable": "Скопирован, так как жёсткую ссылку не удалось проверить",
+  "history.linkFallbackNotPossible":
+    "Скопирован, так как жёсткая ссылка здесь невозможна",
+  "history.linkFallbackUnverifiable":
+    "Скопирован, так как жёсткую ссылку не удалось проверить",
   "history.linkFallbackError": "ошибка {{code}}",
   "convenience.title": "Упрощённые правила",
   "convenience.requiredAudioLabel": "Обязательные языки аудиодорожек",
@@ -14654,6 +14659,80 @@ const ru: LocaleDictionary = {
   "tours.done": "Готово",
   "tours.saveFailed":
     "Не удалось сохранить прогресс обзора, поэтому он может появиться снова.",
+  "deletePreview.linkedFilm.heading": "Этот файл фильма общий с {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "другим тайтлом",
+  "deletePreview.linkedFilm.thisNameOnly": "Удалить только это имя",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} сохранит своё имя, а файл останется на диске.",
+  "deletePreview.linkedFilm.bothNames": "Удалить оба имени",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Также удалит {{names}} вместе с файлами. Файл будет удалён с диска.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Также удалит файл фильма у {{names}}. Оба тайтла останутся.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · файлы: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Вы не можете удалить имя другого тайтла, поэтому можно удалить только имя этого тайтла.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "Тайтлы вне этого выбора: {{count}}",
+  "title.filmLink.linked": "Оба тайтла используют один файл на диске.",
+  "title.filmLink.broken": "У этих тайтлов больше нет общего файла на диске.",
+  "title.filmLink.none": "У каждого тайтла свой файл на диске.",
+  "title.filmLink.link": "Использовать один файл",
+  "title.filmLink.unlink": "Перестать делить файл",
+  "title.filmLink.linkedStatus": "Теперь у двух тайтлов один общий файл.",
+  "title.filmLink.unlinkedStatus":
+    "У двух тайтлов больше нет общего файла. Оба имени остаются.",
+  "title.filmLink.addRefused":
+    "Фильм добавлен, но его файл не стал общим: {{reason}}",
+  "title.filmLink.addHeading": "Использовать файл, который уже есть на диске",
+  "title.filmLink.addNone": "Не делить файл",
+  "title.filmLink.addShareWith":
+    "Использовать файл, который уже есть у {{name}}",
+  "title.filmLink.addShareHint": "Один файл на диске служит обоим тайтлам.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "Этот фильм не тот, который указан в фильме сериала.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "Один из этих тайтлов уже связан с другой записью этого фильма.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "У обоих тайтлов уже есть собственные файлы.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "У тайтла несколько файлов этого фильма, поэтому непонятно, какой сделать общим.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "Тайтлы находятся на разных томах, где общий файл невозможен.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "Диск с этими тайтлами не поддерживает один файл под двумя именами.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "Общий файл не удалось подтвердить, поэтому он снова удалён.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Имя, которое получил бы общий файл, уже занято другим файлом.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "Не удалось сделать файл общим.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "Файл стал общим на диске, но его запись не удалось сохранить. Новое имя осталось на месте.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "Профиль качества другого тайтла не принял этот файл, поэтому у него остался свой.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "Фасет другого тайтла отключён, поэтому его файл оставлен как есть.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "Один тайтл перемещён на другой том, поэтому у них больше нет общего файла.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "Два имени больше не указывают на один и тот же файл.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Выберите, удалить только это имя или оба имени.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Для удаления обоих имён нужно право управлять и другим тайтлом.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "Первое имя удалено, но файл другого тайтла сохранён.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "Другой тайтл сейчас занят другим изменением. Повторите попытку, когда оно завершится.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Не удалось определить, один ли это файл под двумя именами, поэтому ничего не изменено.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "У вас нет прав на изменение другого тайтла.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "Другой тайтл или его файл больше не существует.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Общий файл фильма не удалось обработать из-за непредвиденной ошибки.",
 };
 
 export default ru;

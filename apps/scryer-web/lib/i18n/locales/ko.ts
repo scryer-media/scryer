@@ -738,6 +738,23 @@ const ko: LocaleDictionary = {
   "deletePreview.folders": "폴더",
   "deletePreview.samplePaths": "샘플 경로",
   "deletePreview.confirmPrompt": "삭제를 확인하려면 DELETE를 입력하세요.",
+  "deletePreview.linkedFilm.heading":
+    "이 영화 파일은 {{names}}와(과) 공유됩니다.",
+  "deletePreview.linkedFilm.anotherTitle": "다른 타이틀",
+  "deletePreview.linkedFilm.thisNameOnly": "이 이름만 제거",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}}은(는) 이름을 유지하며 파일은 디스크에 남습니다.",
+  "deletePreview.linkedFilm.bothNames": "두 이름 모두 제거",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "{{names}}도 해당 파일과 함께 삭제합니다. 파일이 디스크에서 제거됩니다.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "{{names}}의 영화 파일도 삭제합니다. 두 타이틀은 모두 유지됩니다.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · 파일 수: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "다른 타이틀의 이름은 제거할 수 없으므로 이 타이틀의 이름만 제거할 수 있습니다.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "이 선택 범위 밖의 타이틀 {{count}}개",
   "settings.movieSettingsSaved": "영화 설정이 저장되었습니다.",
   "settings.seriesSettingsSaved": "시리즈 설정이 저장되었습니다.",
   "settings.qualityProfileSection": "품질 프로필",
@@ -3901,6 +3918,16 @@ const ko: LocaleDictionary = {
   "tours.done": "완료",
   "tours.saveFailed":
     "둘러보기 진행 상황을 저장하지 못해 이 둘러보기가 다시 표시될 수 있습니다.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "다른 타이틀이 다른 변경을 처리하는 중입니다. 완료된 후 다시 시도하세요.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "두 이름이 같은 파일인지 확인할 수 없어 아무것도 변경하지 않았습니다.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "다른 타이틀을 변경할 권한이 없습니다.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "다른 타이틀 또는 그 파일이 더 이상 존재하지 않습니다.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "예기치 않은 오류로 공유된 영화 파일을 처리하지 못했습니다.",
 };
 
 export default ko;

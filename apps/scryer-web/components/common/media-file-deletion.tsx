@@ -10,6 +10,10 @@ import { deleteMediaFileMutation } from "@/lib/graphql/mutations";
 import { deleteMediaFilePreviewQuery } from "@/lib/graphql/queries";
 import { useDeletePreview } from "@/lib/hooks/use-delete-preview";
 import { useTrackedJobRuns } from "@/lib/hooks/use-tracked-job-runs";
+import {
+  linkedFilmDeleteInput,
+  type LinkedFilmChoice,
+} from "@/lib/types/delete-preview";
 import type { JobRun } from "@/lib/types/jobs";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
 
@@ -55,6 +59,8 @@ export function useMediaFileDeletion<
   const trackJobRun = useTrackedJobRuns();
   const [target, setTarget] = React.useState<TFile | null>(null);
   const [typedConfirmation, setTypedConfirmation] = React.useState("");
+  const [linkedFilmChoice, setLinkedFilmChoice] =
+    React.useState<LinkedFilmChoice | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [deletingFileIds, setDeletingFileIds] = React.useState<
     ReadonlySet<string>
@@ -95,6 +101,7 @@ export function useMediaFileDeletion<
       }
       setTarget(file);
       setTypedConfirmation("");
+      setLinkedFilmChoice(null);
     },
     [deletingFileIds],
   );
@@ -125,6 +132,11 @@ export function useMediaFileDeletion<
               deleteFromDisk: true,
               previewFingerprint: preview.fingerprint,
               typedConfirmation: typedConfirmation.trim() || undefined,
+              ...linkedFilmDeleteInput(
+                preview.linkedFilm,
+                linkedFilmChoice,
+                "file",
+              ),
             },
           },
         )
@@ -179,6 +191,7 @@ export function useMediaFileDeletion<
     }
   }, [
     client,
+    linkedFilmChoice,
     preview,
     setGlobalStatus,
     t,
@@ -191,6 +204,7 @@ export function useMediaFileDeletion<
     previewLoading ||
     Boolean(previewError) ||
     !preview ||
+    (Boolean(preview.linkedFilm) && linkedFilmChoice === null) ||
     (preview.requiresTypedConfirmation &&
       typedConfirmation.trim() !== "DELETE");
 
@@ -212,6 +226,11 @@ export function useMediaFileDeletion<
         error={previewError}
         typedConfirmation={typedConfirmation}
         onTypedConfirmationChange={setTypedConfirmation}
+        linkedFilm={{
+          target: "file",
+          choice: linkedFilmChoice,
+          onChoiceChange: setLinkedFilmChoice,
+        }}
       />
     </ConfirmDialog>
   );

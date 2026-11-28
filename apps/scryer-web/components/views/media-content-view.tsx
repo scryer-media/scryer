@@ -80,6 +80,7 @@ import {
   SAME_FILM_TITLES_SLOT,
   SameFilmNotice,
 } from "@/components/common/same-film-notice";
+import { FilmFileLinkControl } from "@/components/common/film-file-link-control";
 import { seriesMoviePlaces } from "@/lib/utils/same-film";
 import { HorizontalRailScrollGroup } from "@/components/common/horizontal-scroll-fade";
 import { TitleDubCastStrip } from "@/components/views/title-dub-cast-strip";
@@ -1547,6 +1548,19 @@ function TitleContextPanel({
                 })}
                 className="mt-2 text-[#b7c0dd]"
               />
+              {title.sameFilmElsewhere
+                ?.filter((pairing) => pairing.movieTitleId === title.id)
+                .map((pairing) => (
+                  <FilmFileLinkControl
+                    key={pairing.seriesMovieLinkId}
+                    pairing={pairing}
+                    onChanged={
+                      canManageThisTitle
+                        ? () => onTitleOptionsChanged(title)
+                        : undefined
+                    }
+                  />
+                ))}
               <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[12.5px] leading-5 text-[#b7c0dd]">
                 {overviewText}
               </p>

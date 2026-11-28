@@ -684,6 +684,21 @@ const zh_CN: LocaleDictionary = {
   "deletePreview.folders": "文件夹",
   "deletePreview.samplePaths": "示例路径",
   "deletePreview.confirmPrompt": "键入 DELETE 以确认此删除。",
+  "deletePreview.linkedFilm.heading": "此电影文件与 {{names}} 共享。",
+  "deletePreview.linkedFilm.anotherTitle": "另一个标题",
+  "deletePreview.linkedFilm.thisNameOnly": "仅移除此名称",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} 保留其名称，文件仍保留在磁盘上。",
+  "deletePreview.linkedFilm.bothNames": "移除两个名称",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "同时删除 {{names}} 及其文件。文件将从磁盘移除。",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "同时删除 {{names}} 的电影文件。两个标题都会保留。",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · 文件数：{{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "你无法移除另一个标题的名称，因此只能移除此标题的名称。",
+  "deletePreview.linkedFilm.outsideSelection": "此选择之外的 {{count}} 个标题",
   "settings.movieSettingsSaved": "电影设置已保存。",
   "settings.seriesSettingsSaved": "剧集设置已保存。",
   "settings.qualityProfileSection": "质量配置",
@@ -3668,6 +3683,14 @@ const zh_CN: LocaleDictionary = {
   "tours.next": "下一步",
   "tours.done": "完成",
   "tours.saveFailed": "无法保存导览进度，此导览可能会再次出现。",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "另一个标题正在进行其他更改。请在完成后重试。",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "无法判断两个名称是否为同一文件，因此未做任何更改。",
+  "error.reason.FILM_LINK_PERMISSION_DENIED": "你没有更改另一个标题的权限。",
+  "error.reason.FILM_LINK_NOT_FOUND": "另一个标题或其文件已不存在。",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "由于意外错误，无法处理共享的电影文件。",
 };
 
 export default zh_CN;

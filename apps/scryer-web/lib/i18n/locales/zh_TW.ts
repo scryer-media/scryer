@@ -6009,8 +6009,7 @@ const zh_TW: LocaleDictionary = {
   "indexerSearch.skipReason.backedOffUntil": "暫停至 {{time}}",
   "indexerSearch.skipReason.noTextSearch": "不支援文字搜尋",
   "indexerSearch.skipReason.queryBudget": "已超出查詢配額",
-  "indexerSearch.skipReason.queryBudgetUntil":
-    "已超出查詢配額，至 {{time}}",
+  "indexerSearch.skipReason.queryBudgetUntil": "已超出查詢配額，至 {{time}}",
   "indexerSearch.skipReason.queryBudgetRetryAfter":
     "已超出查詢配額，{{seconds}} 秒後可再次查詢",
   "indexerSearch.queryBudget.partlySearched":
@@ -6710,6 +6709,71 @@ const zh_TW: LocaleDictionary = {
   "tours.next": "下一步",
   "tours.done": "完成",
   "tours.saveFailed": "無法儲存導覽進度，此導覽可能會再次出現。",
+  "deletePreview.linkedFilm.heading": "此電影檔案與 {{names}} 共用。",
+  "deletePreview.linkedFilm.anotherTitle": "另一個項目",
+  "deletePreview.linkedFilm.thisNameOnly": "只移除此名稱",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} 會保留其名稱，檔案也會留在磁碟上。",
+  "deletePreview.linkedFilm.bothNames": "移除兩個名稱",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "同時刪除 {{names}} 及其檔案。檔案會從磁碟移除。",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "同時刪除 {{names}} 的電影檔案。兩個項目都會保留。",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · 檔案數：{{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "你無法移除另一個項目的名稱，因此只能移除此項目的名稱。",
+  "deletePreview.linkedFilm.outsideSelection":
+    "此選取範圍以外的項目：{{count}}",
+  "title.filmLink.linked": "兩個項目共用磁碟上的同一個檔案。",
+  "title.filmLink.broken": "這些項目不再共用磁碟上的同一個檔案。",
+  "title.filmLink.none": "每個項目在磁碟上都有自己的檔案。",
+  "title.filmLink.link": "共用一個檔案",
+  "title.filmLink.unlink": "停止共用",
+  "title.filmLink.linkedStatus": "兩個項目現在共用一個檔案。",
+  "title.filmLink.unlinkedStatus": "兩個項目不再共用檔案。兩個名稱都會保留。",
+  "title.filmLink.addRefused": "電影已加入，但其檔案未共用：{{reason}}",
+  "title.filmLink.addHeading": "共用磁碟上已有的檔案",
+  "title.filmLink.addNone": "不共用檔案",
+  "title.filmLink.addShareWith": "共用 {{name}} 已有的檔案",
+  "title.filmLink.addShareHint": "磁碟上的一個檔案供兩個項目使用。",
+  "error.reason.FILM_LINK_NOT_SAME_FILM": "此電影不是影集電影所指的那部電影。",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "其中一個項目已與此電影的另一個條目配對。",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES": "兩個項目都已有自己的檔案。",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "某項目有多個此電影的檔案，無法確定要共用哪一個。",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "兩個項目位於不同的磁碟區，無法共用一個檔案。",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "存放這些項目的磁碟不支援兩個名稱共用一個檔案。",
+  "error.reason.FILM_LINK_UNVERIFIABLE": "無法確認共用的檔案，因此已再次移除。",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "共用檔案將使用的名稱已被另一個檔案占用。",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "無法共用檔案。",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "檔案已在磁碟上共用，但其紀錄無法儲存。新名稱已保留。",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "另一個項目的品質設定檔不接受此檔案，因此保留了自己的檔案。",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "另一個項目的類別已關閉，因此其檔案保持不變。",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "其中一個項目已移至另一個磁碟區，因此不再共用檔案。",
+  "error.reason.FILM_LINK_NOT_SHARED": "兩個名稱已不再指向同一個檔案。",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "請選擇只移除此名稱，還是移除兩個名稱。",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "移除兩個名稱也需要管理另一個項目的權限。",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "第一個名稱已移除，但另一個項目的檔案已保留。",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "另一個標題正在進行其他變更。請在完成後再試。",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "無法判斷兩個名稱是否為同一檔案，因此未做任何變更。",
+  "error.reason.FILM_LINK_PERMISSION_DENIED": "你沒有變更另一個標題的權限。",
+  "error.reason.FILM_LINK_NOT_FOUND": "另一個標題或其檔案已不存在。",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "由於意外錯誤，無法處理共用的電影檔案。",
 };
 
 export default zh_TW;
