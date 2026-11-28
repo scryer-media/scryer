@@ -854,11 +854,17 @@ export function getCollectionEpisodeProgressPresentation(
   counts: EpisodeProgressCounts,
   t: Translate,
 ): EpisodeProgressPresentation {
-  return episodeProgressPresentation(
+  // A season is complete only when every one of its episodes is on disk; one
+  // with unaired or unmonitored episodes left is caught up, and one with
+  // nothing expected is empty.
+  const progress = episodeProgressPresentation(
     counts,
-    "bg-[var(--scry-success-solid)]",
+    counts.total === null || counts.onDisk >= counts.total
+      ? "bg-[var(--scry-success-solid)]"
+      : "bg-[var(--scry-info-solid)]",
     t,
   );
+  return counts.expected === 0 ? { ...progress, percent: 0 } : progress;
 }
 
 export function EpisodeProgressBar({
