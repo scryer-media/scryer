@@ -19,7 +19,7 @@ use super::client::{RuntimeParts, TorboxDownloadClient, TorboxRuntime, TorboxSet
 use super::fetch::{job_folder_for, link_key, parse_link_key, plan_fetch, sanitize_component};
 use super::records::{TorboxJobPhase, TorboxJobRecord, TorboxRecordStore};
 use crate::downloads::clients::http::owned::{
-    Egress, HttpJob, HttpJobState, STATE_DIR_NAME, unique_job_folder,
+    Egress, HttpJob, HttpJobState, HttpStateStore, STATE_DIR_NAME, unique_job_folder,
 };
 
 const TOKEN: &str = "tb-synthetic-token-0002";
@@ -1985,9 +1985,16 @@ async fn a_moved_download_directory_takes_the_jobs_along() {
         body(1)
     );
 
-    // Nothing in the old directory changed: no file, not the old records,
-    // not the old engine's queue.
-    assert_eq!(tree_of(&old_dir), old_tree);
+    // In the old directory only the state Scryer kept there went: the file
+    // another program left is untouched.
+    let state_dir = old_dir.join(STATE_DIR_NAME);
+    let expected: Vec<_> = old_tree
+        .into_iter()
+        .filter(|(path, _)| !path.starts_with(&state_dir))
+        .collect();
+    assert!(!expected.is_empty());
+    assert_eq!(tree_of(&old_dir), expected);
+    assert!(!state_dir.exists(), "the emptied state folder went too");
 }
 
 #[tokio::test]
@@ -2089,6 +2096,152 @@ async fn a_moved_download_directory_never_fetches_a_finished_job_again() {
     assert_eq!(
         record_of(&second, &finished.id).await.phase,
         TorboxJobPhase::Fetching
+    );
+}
+
+#[tokio::test]
+async fn a_moved_download_directory_cleans_up_only_what_scryer_made_there() {
+    let fixture = Fixture::new().await;
+    let old_dir = fixture.dir.path().join("synthetic-old");
+    let new_dir = fixture.dir.path().join("synthetic-new");
+    std::fs::create_dir_all(&old_dir).unwrap();
+    std::fs::create_dir_all(&new_dir).unwrap();
+    let mut finished = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    finished.seed_goal_seconds = Some(86_400);
+    let old_records = TorboxRecordStore::for_client(&old_dir, &fixture.client_id);
+    old_records
+        .save(std::slice::from_ref(&finished))
+        .await
+        .unwrap();
+    fixture
+        .mount_list("torrents", vec![item(101, "seeding", true, season_files())])
+        .await;
+    fixture.mount_links("torrents").await;
+
+    // The finished torrent is fetched in the old directory. Its record is
+    // written as an earlier version wrote it, without the finished mark.
+    let first = fixture.build_runtime_in(
+        &old_dir,
+        false,
+        false,
+        TorboxHourlyBudget::default(),
+        None,
+        None,
+    );
+    first.poll_once().await.unwrap();
+    let job = wait_for_engine_job(&first, &finished.id, |job| job.state.is_terminal()).await;
+    assert_eq!(job.state, HttpJobState::Completed, "{:?}", job.error);
+    let fetched = record_of(&first, &finished.id).await;
+    assert!(!fetched.fetch_completed);
+    let predecessor = first.retire();
+    drop(first);
+    predecessor.wait().await;
+    let payload_dir = old_dir.join("Synthetic.Show.S01.WEB");
+    let payload = tree_of(&payload_dir);
+    assert!(!payload.is_empty());
+
+    // A second job was mid-fetch there: its entry, a partial file in a
+    // folder of its own, and its progress file, as a stopped engine leaves
+    // them.
+    let old_queue = HttpStateStore::for_client(&old_dir, &fixture.client_id);
+    let mut document = old_queue.load().await.unwrap();
+    let movie_dir = old_dir.join("Synthetic.Movie.2001");
+    let extras_dir = movie_dir.join("Featurettes");
+    let part = extras_dir.join("Synthetic.Movie.2001.mkv.part");
+    let mut partial = document.jobs[0].clone();
+    partial.id = "synthetic-mid-fetch".into();
+    partial.download_id = None;
+    partial.state = HttpJobState::Queued;
+    partial.completed_at = None;
+    partial.output_dir = movie_dir.clone();
+    partial.files.truncate(1);
+    partial.files[0].final_path = extras_dir.join("Synthetic.Movie.2001.mkv");
+    partial.files[0].partial_path = Some(part.clone());
+    partial.files[0].publication = None;
+    partial.files[0].complete = false;
+    document.jobs.push(partial);
+    old_queue.save(&document).await.unwrap();
+    std::fs::create_dir_all(&extras_dir).unwrap();
+    std::fs::write(&part, b"synthetic partial bytes").unwrap();
+    let progress = old_queue.progress_path("synthetic-mid-fetch");
+    std::fs::create_dir_all(progress.parent().unwrap()).unwrap();
+    std::fs::write(&progress, b"{}").unwrap();
+    let mut mid_fetch = held(TorboxItemKind::Usenet, "Synthetic.Movie.2001", None, 202);
+    mid_fetch.phase = TorboxJobPhase::Fetching;
+    mid_fetch.engine_job_id = Some("synthetic-mid-fetch".into());
+    mid_fetch.job_folder = Some("Synthetic.Movie.2001".into());
+    let mut carried = old_records.load().await.unwrap();
+    carried.push(mid_fetch.clone());
+    old_records.save(&carried).await.unwrap();
+
+    // Files another program put beside each thing Scryer removes.
+    let strangers = [
+        old_dir.join(STATE_DIR_NAME).join("synthetic-stranger.json"),
+        progress.with_file_name("synthetic-stranger.json"),
+        movie_dir.join("synthetic-stranger.txt"),
+        payload_dir.join("synthetic-stranger.txt"),
+    ];
+    for stranger in &strangers {
+        std::fs::write(stranger, b"not Scryer's").unwrap();
+    }
+    fixture
+        .mount_list("usenet", vec![item(202, "downloading", false, vec![])])
+        .await;
+
+    let second = fixture.build_runtime_in(
+        &new_dir,
+        false,
+        false,
+        TorboxHourlyBudget::default(),
+        Some(predecessor),
+        Some(old_dir.clone()),
+    );
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&second));
+    client.list_queue().await.unwrap();
+
+    // Scryer's own state in the old directory is gone.
+    assert!(!old_records.path().exists(), "the old records file");
+    assert!(!old_queue.path().exists(), "the old queue, emptied");
+    assert!(!progress.exists(), "the moved job's progress file");
+    assert!(!part.exists(), "the partial of the job fetched again");
+    assert!(!extras_dir.exists(), "the folder the partial left empty");
+    // Everything else stays.
+    for stranger in &strangers {
+        assert_eq!(std::fs::read(stranger).unwrap(), b"not Scryer's");
+    }
+    assert!(movie_dir.is_dir(), "a folder with a stranger's file stays");
+    let mut payload_now = tree_of(&payload_dir);
+    payload_now.retain(|(path, _)| !strangers.contains(path));
+    assert_eq!(payload_now, payload, "the held job's files are untouched");
+
+    // The held job is still reported from where its files are, so the
+    // normal cleanup removes them from there when its hold ends.
+    let kept = record_of(&second, &finished.id).await;
+    assert!(kept.fetch_completed);
+    assert_eq!(kept.phase, TorboxJobPhase::Fetching);
+    assert_eq!(kept.engine_job_id, fetched.engine_job_id);
+    assert!(
+        client
+            .list_history()
+            .await
+            .unwrap()
+            .iter()
+            .any(|item| item.id == finished.id)
+    );
+    let completed = client.list_completed_downloads().await.unwrap();
+    let reported = completed
+        .iter()
+        .find(|download| download.download_client_item_id == finished.id)
+        .expect("the held job is still a completed download");
+    assert!(Path::new(&reported.dest_dir).starts_with(&payload_dir));
+    assert_eq!(
+        record_of(&second, &mid_fetch.id).await.phase,
+        TorboxJobPhase::Remote
     );
 }
 

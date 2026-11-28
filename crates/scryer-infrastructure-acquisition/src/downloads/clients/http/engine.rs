@@ -456,6 +456,37 @@ impl HttpEngine {
         Ok(())
     }
 
+    /// Take over finished jobs another engine of this client recorded, so
+    /// they are listed and reported here as they were there. Their files
+    /// stay where that engine wrote them. Only completed jobs are taken, and
+    /// none whose id this queue already holds. Returns how many were taken.
+    pub(crate) async fn adopt_finished(self: &Arc<Self>, jobs: Vec<HttpJob>) -> AppResult<usize> {
+        self.ensure_started().await?;
+        let (adopted, pruned) = {
+            let mut inner = self.inner.lock().await;
+            let held: std::collections::HashSet<String> = inner
+                .document
+                .jobs
+                .iter()
+                .map(|job| job.id.clone())
+                .collect();
+            let mut adopted = 0;
+            for job in jobs {
+                if job.state == HttpJobState::Completed && !held.contains(&job.id) {
+                    inner.document.jobs.push(job);
+                    adopted += 1;
+                }
+            }
+            if adopted == 0 {
+                return Ok(0);
+            }
+            (adopted, prune_finished(&mut inner.document))
+        };
+        self.persist().await?;
+        self.forget_progress(&pruned).await;
+        Ok(adopted)
+    }
+
     /// Queue a job its owner planned: files at relative paths under one job
     /// folder, each fetched from a link the engine's link source resolves.
     /// Returns the job's client item id.

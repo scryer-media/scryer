@@ -13,11 +13,18 @@
 //! the engine job, and it is what lets a restart pick up any phase.
 //!
 //! Removal deletes exactly the TorBox item this client created, by the id
-//! it recorded, and drops the engine job. No local file is ever deleted
-//! here; the files the engine wrote stay where they are.
+//! it recorded, and drops the engine job. Removal deletes no local file;
+//! the files the engine wrote stay where they are.
+//!
+//! After the download directory changes, the old directory keeps only what
+//! Scryer did not make there and the payloads of finished jobs still held.
+//! The old records file, the old engine's queue and progress entries for
+//! the carried jobs, and the `.part` files of jobs fetched again in the new
+//! directory are removed by exact path, regular files only, and folders only
+//! when they are empty afterwards.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -47,10 +54,11 @@ use super::fetch::{self, FetchRefusal};
 use super::records::{TorboxJobPhase, TorboxJobRecord, TorboxRecordStore};
 use super::state::TorboxRemoteState;
 use crate::downloads::clients::http::owned::{
-    CONNECTIONS_PER_LINK, HttpClientSettings, HttpEngine, HttpJob, HttpJobState, LinkOutcome,
-    LinkRequest, LinkSource, LinkedJobRequest, LiveSnapshot, MAX_RETAINED_FINISHED_JOBS,
-    ResolvedLink, check_download_dir, completed_download_for, egress_for, egress_key,
-    queue_item_for, unused_job_folder,
+    CONNECTIONS_PER_LINK, HttpClientSettings, HttpEngine, HttpJob, HttpJobState, HttpQueueDocument,
+    HttpStateStore, LinkOutcome, LinkRequest, LinkSource, LinkedJobRequest, LiveSnapshot,
+    MAX_RETAINED_FINISHED_JOBS, ResolvedLink, STATE_DIR_NAME, check_download_dir,
+    completed_download_for, egress_for, egress_key, queue_item_for, remove_empty_dir,
+    remove_job_partials, remove_regular_file, unused_job_folder,
 };
 use crate::downloads::clients::{
     MAX_NZB_BYTES, parse_download_client_config_json, read_config_bool, read_config_string,
@@ -541,9 +549,13 @@ impl TorboxRuntime {
                     .lock()
                     .unwrap_or_else(|p| p.into_inner())
                     .clone();
-                let carried_ids = match carry_from {
+                // A restart in the same directory carries nothing away.
+                let moved_from = carry_from
+                    .clone()
+                    .filter(|from| *from != self.download_dir);
+                let carried_ids = match carry_from.as_ref() {
                     Some(from) => {
-                        let previous = TorboxRecordStore::for_client(&from, &self.client_id)
+                        let previous = TorboxRecordStore::for_client(from, &self.client_id)
                             .load()
                             .await?;
                         carry_records(&mut records, previous)
@@ -551,15 +563,24 @@ impl TorboxRuntime {
                     None => HashSet::new(),
                 };
                 let carried = carried_ids.len();
+                let mut moved = None;
                 if carried > 0 {
+                    let old = match moved_from.as_deref() {
+                        Some(from) => Some(
+                            self.take_finished_fetches(from, &mut records, &carried_ids)
+                                .await?,
+                        ),
+                        None => None,
+                    };
                     let refetched = self.refetch_carried(&mut records, &carried_ids).await?;
-                    if refetched > 0 {
+                    if !refetched.is_empty() {
                         info!(
                             client_id = self.client_id.as_str(),
-                            refetched,
+                            refetched = refetched.len(),
                             "TorBox jobs whose fetch stayed in the old download directory are fetched again"
                         );
                     }
+                    moved = moved_from.zip(old).map(|(from, old)| (from, old, refetched));
                 }
                 self.state.lock().await.records = records;
                 if carried > 0 {
@@ -568,6 +589,9 @@ impl TorboxRuntime {
                         client_id = self.client_id.as_str(),
                         carried, "TorBox jobs carried to the new download directory"
                     );
+                }
+                if let Some((from, old, refetched)) = moved {
+                    self.clean_moved_directory(&from, old, &refetched).await;
                 }
                 self.carry_records_from
                     .lock()
@@ -612,12 +636,13 @@ impl TorboxRuntime {
     /// this directory's engine holds no job for it, so the poller fetches its
     /// files again here. A job whose fetch finished is never fetched again:
     /// it keeps its job folder in the old directory. Jobs that never moved
-    /// are not looked at. Returns how many went back.
+    /// are not looked at. Returns the engine job ids, in the old directory,
+    /// of the jobs that went back.
     async fn refetch_carried(
         self: &Arc<Self>,
         records: &mut [TorboxJobRecord],
         carried_ids: &HashSet<String>,
-    ) -> AppResult<usize> {
+    ) -> AppResult<Vec<String>> {
         let fetching: HashSet<String> = records
             .iter()
             .filter(|record| refetch_candidate(record, carried_ids))
@@ -635,7 +660,7 @@ impl TorboxRuntime {
                 .collect()
         };
         let now = Utc::now();
-        let mut refetched = 0;
+        let mut refetched = Vec::new();
         for record in records.iter_mut() {
             if !refetch_candidate(record, carried_ids) {
                 continue;
@@ -648,12 +673,90 @@ impl TorboxRuntime {
                 continue;
             }
             record.phase = TorboxJobPhase::Remote;
-            record.engine_job_id = None;
+            refetched.extend(record.engine_job_id.take());
             record.job_folder = None;
             record.updated_at = now;
-            refetched += 1;
         }
         Ok(refetched)
+    }
+
+    /// Read the old directory's engine queue once at a move. A carried job
+    /// whose fetch finished there is marked finished, whatever its record
+    /// said, and its engine job is taken over by this directory's engine, so
+    /// it is still listed and its files are still reported where they are.
+    /// An unreadable old queue is logged and taken as empty.
+    async fn take_finished_fetches(
+        self: &Arc<Self>,
+        from: &Path,
+        records: &mut [TorboxJobRecord],
+        carried_ids: &HashSet<String>,
+    ) -> AppResult<OldEngineQueue> {
+        let store = HttpStateStore::for_client(from, &self.client_id);
+        let document = match store.load().await {
+            Ok(document) => Some(document),
+            Err(error) => {
+                warn!(
+                    client_id = self.client_id.as_str(),
+                    error = %error,
+                    "the old download directory's HTTP queue could not be read; its jobs are left there"
+                );
+                None
+            }
+        };
+        let mut moved = HashSet::new();
+        let mut finished = Vec::new();
+        if let Some(document) = document.as_ref() {
+            let by_id: HashMap<&str, &HttpJob> = document
+                .jobs
+                .iter()
+                .map(|job| (job.id.as_str(), job))
+                .collect();
+            for record in records.iter_mut() {
+                if record.phase != TorboxJobPhase::Fetching || !carried_ids.contains(&record.id) {
+                    continue;
+                }
+                let Some(job) = record.engine_job_id.as_deref().and_then(|id| by_id.get(id)) else {
+                    continue;
+                };
+                moved.insert(job.id.clone());
+                if job.state == HttpJobState::Completed {
+                    record.fetch_completed = true;
+                    finished.push((*job).clone());
+                }
+            }
+        }
+        if !finished.is_empty() {
+            self.engine.adopt_finished(finished).await?;
+        }
+        Ok(OldEngineQueue {
+            store,
+            document,
+            moved,
+        })
+    }
+
+    /// Clean up what this client made in the download directory it moved
+    /// from, once the carried records are written in the new one: the old
+    /// records file, the old engine's entries and progress files for the
+    /// moved jobs, the partial files (and then empty folders) of the jobs
+    /// fetched again here, and the state folder when nothing is left in it.
+    /// Finished files stay, and so does everything Scryer did not make. A
+    /// failure is logged and changes nothing else.
+    async fn clean_moved_directory(&self, from: &Path, old: OldEngineQueue, refetched: &[String]) {
+        if let Some(document) = old.document.as_ref() {
+            for job in document
+                .jobs
+                .iter()
+                .filter(|job| refetched.contains(&job.id))
+            {
+                remove_job_partials(job, from).await;
+            }
+            old.store.forget_jobs(document, &old.moved).await;
+        }
+        let records = TorboxRecordStore::for_client(from, &self.client_id);
+        if remove_regular_file(records.path()).await.is_ok() {
+            remove_empty_dir(&from.join(STATE_DIR_NAME)).await;
+        }
     }
 
     fn start_poller(self: &Arc<Self>) {
@@ -1380,6 +1483,14 @@ pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>) {
 /// Add a predecessor's records to the ones already at this location. The
 /// predecessor's copy of a job wins; a job only this location knows is
 /// kept. Returns how many records came from the predecessor.
+/// The engine queue of the download directory a client moved from.
+struct OldEngineQueue {
+    store: HttpStateStore,
+    document: Option<HttpQueueDocument>,
+    /// Engine jobs of carried records that the old queue holds.
+    moved: HashSet<String>,
+}
+
 /// A carried job still fetching when its directory changed.
 fn refetch_candidate(record: &TorboxJobRecord, carried_ids: &HashSet<String>) -> bool {
     record.phase == TorboxJobPhase::Fetching

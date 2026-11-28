@@ -42,7 +42,8 @@ pub(crate) mod owned {
         ResolvedLink,
     };
     pub(crate) use super::state::{
-        HttpFileRole, HttpJob, HttpJobState, STATE_DIR_NAME, safe_file_stem,
+        HttpFileRole, HttpJob, HttpJobState, HttpQueueDocument, HttpStateStore, STATE_DIR_NAME,
+        remove_empty_dir, remove_job_partials, remove_regular_file, safe_file_stem,
     };
     pub(crate) use super::transfer::Egress;
     pub(crate) use super::{
