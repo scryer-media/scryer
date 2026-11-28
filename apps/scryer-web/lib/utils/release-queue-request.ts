@@ -27,3 +27,15 @@ export function runReleaseQueueAction(
     () => setState("idle"),
   );
 }
+
+/**
+ * Run a row's queue action only while no bulk action is running. A row asked
+ * to queue while one runs is refused with a throw, so
+ * [`runReleaseQueueAction`] puts it back to idle instead of marking it queued.
+ */
+export function queueUnlessBusy<T>(busy: boolean, action: () => T): T {
+  if (busy) {
+    throw new Error("a bulk action is running");
+  }
+  return action();
+}

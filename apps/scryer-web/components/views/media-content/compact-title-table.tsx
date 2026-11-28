@@ -35,6 +35,7 @@ import {
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
 import type { Release, TitleRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { queueUnlessBusy } from "@/lib/utils/release-queue-request";
 import {
   titleOverviewDeleteButtonId,
   titleOverviewInteractiveSearchButtonId,
@@ -109,7 +110,10 @@ type CompactTitleTableProps = {
     monitored: boolean,
   ) => Promise<void> | void;
   onInteractiveSearch: (title: TitleRecord) => Promise<Release[]> | Release[];
-  onQueueFromInteractive: (title: TitleRecord, release: Release) => void;
+  onQueueFromInteractive: (
+    title: TitleRecord,
+    release: Release,
+  ) => Promise<void> | void;
   onQueueAdditionalFromInteractive?: (
     title: TitleRecord,
     release: Release,
@@ -1048,23 +1052,17 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
                   <SearchResultBuckets
                     titleId={item.id}
                     results={interactiveSearchResults}
-                    onQueue={(release) => {
-                      if (bulkActionBusy) {
-                        return;
-                      }
-                      return onQueueFromInteractive(item, release);
-                    }}
+                    onQueue={(release) =>
+                      queueUnlessBusy(bulkActionBusy, () =>
+                        onQueueFromInteractive(item, release),
+                      )
+                    }
                     onQueueAdditional={
                       onQueueAdditionalFromInteractive
-                        ? (release) => {
-                            if (bulkActionBusy) {
-                              return;
-                            }
-                            return onQueueAdditionalFromInteractive(
-                              item,
-                              release,
-                            );
-                          }
+                        ? (release) =>
+                            queueUnlessBusy(bulkActionBusy, () =>
+                              onQueueAdditionalFromInteractive(item, release),
+                            )
                         : undefined
                     }
                     canQueueAdditional={(release) =>

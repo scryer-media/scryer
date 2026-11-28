@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  queueUnlessBusy,
   runReleaseQueueAction,
   type ReleaseQueueState,
 } from "./release-queue-request.ts";
@@ -44,4 +45,29 @@ test("the row is not queued while the grab is still running", async () => {
   finish();
   await running;
   assert.deepEqual(row.states, ["pending", "queued"]);
+});
+
+test("a row asked to queue while a bulk action runs stays queueable", async () => {
+  const row = recorder();
+  let ran = false;
+  await runReleaseQueueAction(
+    () =>
+      queueUnlessBusy(true, async () => {
+        ran = true;
+      }),
+    row.set,
+  );
+  assert.equal(ran, false, "nothing was grabbed");
+  assert.deepEqual(row.states, ["pending", "idle"]);
+
+  const free = recorder();
+  await runReleaseQueueAction(
+    () =>
+      queueUnlessBusy(false, async () => {
+        ran = true;
+      }),
+    free.set,
+  );
+  assert.equal(ran, true);
+  assert.deepEqual(free.states, ["pending", "queued"]);
 });
