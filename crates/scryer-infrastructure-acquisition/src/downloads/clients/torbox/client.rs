@@ -944,6 +944,8 @@ impl TorboxRuntime {
             }
         }
 
+        let index = ListedItems::new(&listed);
+
         // Items the list did not show are confirmed one by one before a job
         // is failed or its seeding is taken as ended; the list may be paged,
         // and otherwise this only happens to a job whose item vanished. A
@@ -958,11 +960,7 @@ impl TorboxRuntime {
                         || state.reads_fetching(record)
                 })
                 .filter_map(|record| Some((record.kind, record.torbox_id?)))
-                .filter(|(kind, id)| {
-                    listed
-                        .get(kind)
-                        .is_some_and(|items| !items.iter().any(|item| item.id == *id))
-                })
+                .filter(|(kind, id)| index.missing(*kind, *id))
                 .collect();
             if waiting.len() <= MAX_ITEM_READS_PER_TICK {
                 waiting
@@ -1002,7 +1000,7 @@ impl TorboxRuntime {
         // this poll learned nothing about it, `Some(None)` when TorBox
         // confirmed it holds no such item.
         let lookup = |kind: TorboxItemKind, id: i64| -> Option<Option<&TorboxItem>> {
-            if let Some(item) = listed.get(&kind)?.iter().find(|item| item.id == id) {
+            if let Some(item) = index.get(kind, id)? {
                 return Some(Some(item));
             }
             confirmed.get(&(kind, id)).map(Option::as_ref)
@@ -2298,6 +2296,40 @@ fn check_nzb_size(bytes: &[u8]) -> AppResult<()> {
         ));
     }
     Ok(())
+}
+
+/// One poll's listings, indexed by item id once per family so each waiting
+/// job finds its item without scanning the list. A repeated id keeps its
+/// first item, as a scan of the list would find it.
+pub(super) struct ListedItems<'a> {
+    by_kind: HashMap<TorboxItemKind, HashMap<i64, &'a TorboxItem>>,
+}
+
+impl<'a> ListedItems<'a> {
+    pub(super) fn new(listed: &'a HashMap<TorboxItemKind, Vec<TorboxItem>>) -> Self {
+        let by_kind = listed
+            .iter()
+            .map(|(kind, items)| {
+                let mut by_id = HashMap::with_capacity(items.len());
+                for item in items {
+                    by_id.entry(item.id).or_insert(item);
+                }
+                (*kind, by_id)
+            })
+            .collect();
+        Self { by_kind }
+    }
+
+    /// `None` when this poll did not list the family; otherwise the item
+    /// the list showed, if any.
+    pub(super) fn get(&self, kind: TorboxItemKind, id: i64) -> Option<Option<&'a TorboxItem>> {
+        self.by_kind.get(&kind).map(|by_id| by_id.get(&id).copied())
+    }
+
+    /// Whether the family was listed and the item was not on it.
+    pub(super) fn missing(&self, kind: TorboxItemKind, id: i64) -> bool {
+        matches!(self.get(kind, id), Some(None))
+    }
 }
 
 fn nzb_file_name(raw: Option<&str>) -> String {

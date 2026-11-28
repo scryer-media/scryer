@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,9 +13,11 @@ use serde_json::{Value, json};
 use wiremock::matchers::{body_json, method, path, query_param};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
-use super::api::{TorboxApi, TorboxItemKind};
+use super::api::{TorboxApi, TorboxItem, TorboxItemKind};
 use super::budget::{SystemTorboxClock, TorboxHourlyBudget};
-use super::client::{RuntimeParts, TorboxDownloadClient, TorboxRuntime, TorboxSettings};
+use super::client::{
+    ListedItems, RuntimeParts, TorboxDownloadClient, TorboxRuntime, TorboxSettings,
+};
 use super::fetch::{job_folder_for, link_key, parse_link_key, plan_fetch, sanitize_component};
 use super::records::{TorboxJobPhase, TorboxJobRecord, TorboxRecordStore};
 use crate::downloads::clients::http::owned::{
@@ -1170,6 +1172,49 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     assert_eq!(
         refusal.validation_reason(),
         Some(torbox_refusal::ACTION_UNSUPPORTED)
+    );
+}
+
+#[test]
+fn the_listing_index_answers_as_a_scan_of_the_list_would() {
+    let parse = |value: Value| -> TorboxItem { serde_json::from_value(value).unwrap() };
+    let mut repeated = item(1, "seeding", true, vec![]);
+    repeated["name"] = json!("Synthetic.Show.S09.WEB");
+    let torrents = vec![
+        parse(item(1, "downloading", false, vec![])),
+        parse(item(2, "seeding", true, vec![])),
+        parse(repeated),
+    ];
+    let mut listed = HashMap::new();
+    listed.insert(TorboxItemKind::Torrent, torrents);
+    let index = ListedItems::new(&listed);
+
+    for kind in [TorboxItemKind::Torrent, TorboxItemKind::Usenet] {
+        for id in 0..4 {
+            let scanned = listed
+                .get(&kind)
+                .map(|items| items.iter().find(|item| item.id == id));
+            let indexed = index.get(kind, id);
+            assert_eq!(
+                indexed.map(|item| item.map(|item| (item.id, item.name.clone()))),
+                scanned.map(|item| item.map(|item| (item.id, item.name.clone()))),
+                "{kind:?} {id}"
+            );
+            let scanned_missing = listed
+                .get(&kind)
+                .is_some_and(|items| !items.iter().any(|item| item.id == id));
+            assert_eq!(index.missing(kind, id), scanned_missing, "{kind:?} {id}");
+        }
+    }
+    assert_eq!(
+        index
+            .get(TorboxItemKind::Torrent, 1)
+            .unwrap()
+            .unwrap()
+            .name
+            .as_deref(),
+        Some("Synthetic.Show.S01.WEB"),
+        "a repeated id keeps its first item"
     );
 }
 
