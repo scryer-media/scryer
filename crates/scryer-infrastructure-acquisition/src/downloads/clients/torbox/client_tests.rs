@@ -1218,6 +1218,110 @@ fn the_listing_index_answers_as_a_scan_of_the_list_would() {
     );
 }
 
+#[tokio::test]
+async fn observing_one_job_answers_as_the_full_listing_does_in_every_phase() {
+    let fixture = Fixture::new().await;
+    let remote = held(TorboxItemKind::Torrent, "Synthetic.Show.S01.WEB", None, 101);
+    let finished = held(TorboxItemKind::Torrent, "Synthetic.Show.S02.WEB", None, 102);
+    save_records(&fixture, &[remote.clone(), finished.clone()]).await;
+    fixture
+        .mount_list(
+            "torrents",
+            vec![
+                item(101, "downloading", false, vec![]),
+                item(102, "seeding", true, season_files()),
+            ],
+        )
+        .await;
+    fixture.mount_links("torrents").await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    let done = wait_for_engine_job(&runtime, &finished.id, |job| job.state.is_terminal()).await;
+    assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    let predecessor = runtime.retire();
+    drop(runtime);
+    predecessor.wait().await;
+
+    // Seed every other phase beside them: a paused fetch, a fetch whose
+    // engine job is gone, a failed job, a create still waiting and a
+    // removed job.
+    let queue_store = HttpStateStore::for_client(fixture.dir.path(), &fixture.client_id);
+    let mut document = queue_store.load().await.unwrap();
+    let mut paused_job = document.jobs[0].clone();
+    paused_job.id = "synthetic-paused-fetch".into();
+    paused_job.state = HttpJobState::Paused;
+    paused_job.completed_at = None;
+    document.jobs.push(paused_job);
+    queue_store.save(&document).await.unwrap();
+    let store = TorboxRecordStore::for_client(fixture.dir.path(), &fixture.client_id);
+    let mut records = store.load().await.unwrap();
+    let mut paused = held(TorboxItemKind::Torrent, "Synthetic.Show.S03.WEB", None, 103);
+    paused.phase = TorboxJobPhase::Fetching;
+    paused.engine_job_id = Some("synthetic-paused-fetch".into());
+    paused.job_folder = Some("Synthetic.Show.S03.WEB".into());
+    let mut engine_gone = held(TorboxItemKind::Torrent, "Synthetic.Show.S04.WEB", None, 104);
+    engine_gone.phase = TorboxJobPhase::Fetching;
+    engine_gone.engine_job_id = Some("synthetic-engine-job-gone".into());
+    let mut failed = held(TorboxItemKind::Usenet, "Synthetic.Show.S05.WEB", None, 205);
+    failed.fail(torbox_refusal::ITEM_MISSING, "synthetic".into(), Utc::now());
+    let submitting = orphan(TorboxItemKind::Torrent, "Synthetic.Show.S06.WEB", None);
+    let mut removed = held(TorboxItemKind::Torrent, "Synthetic.Show.S07.WEB", None, 107);
+    removed.cancelled = true;
+    records.extend([
+        paused.clone(),
+        engine_gone.clone(),
+        failed.clone(),
+        submitting.clone(),
+        removed.clone(),
+    ]);
+    store.save(&records).await.unwrap();
+
+    let restarted = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&restarted));
+    let listed: Vec<scryer_domain::DownloadQueueItem> = client
+        .list_queue()
+        .await
+        .unwrap()
+        .into_iter()
+        .chain(client.list_history().await.unwrap())
+        .collect();
+    let ids = [
+        (&remote.id, true),
+        (&finished.id, true),
+        (&paused.id, true),
+        (&failed.id, true),
+        (&submitting.id, true),
+        (&engine_gone.id, false),
+        (&removed.id, false),
+        (&"synthetic-unknown-job".to_string(), false),
+    ];
+    for (id, present) in ids {
+        let observed = client
+            .observe_download(
+                &scryer_application::ClientJobLocator {
+                    client_id: None,
+                    client_type: "torbox".into(),
+                    item_id: id.clone(),
+                },
+                0,
+            )
+            .await
+            .unwrap();
+        let observed = match observed {
+            scryer_application::DownloadClientObservation::Present(item) => {
+                Some(serde_json::to_value(*item).unwrap())
+            }
+            _ => None,
+        };
+        let expected = listed
+            .iter()
+            .find(|item| item.id == *id)
+            .map(|item| serde_json::to_value(item).unwrap());
+        assert_eq!(observed, expected, "{id}");
+        assert_eq!(observed.is_some(), present, "{id}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // refusals while fetching
 

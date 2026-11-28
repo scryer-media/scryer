@@ -1740,16 +1740,8 @@ impl TorboxDownloadClient {
         };
         let mut items = Vec::new();
         for record in &records {
-            let engine = match record.phase {
-                TorboxJobPhase::Fetching => {
-                    // A fetch whose engine job is gone has nothing to show.
-                    let Some(found) = record.engine_job_id.as_deref().and_then(|id| jobs.get(id))
-                    else {
-                        continue;
-                    };
-                    Some(found)
-                }
-                _ => None,
+            let Some(engine) = shown_engine(record, |id| jobs.get(id)) else {
+                continue;
             };
             if !want(record, engine.map(|(job, _)| job)) {
                 continue;
@@ -1786,6 +1778,41 @@ impl TorboxDownloadClient {
         };
         self.items_for(records, &snapshots, &seeding_ended, want)
             .await
+    }
+
+    /// The queue item for one job, reading only its record and its engine
+    /// job; `None` when [`Self::listing`] would not show it either.
+    async fn observe(&self, id: &str) -> AppResult<Option<DownloadQueueItem>> {
+        self.runtime.ensure_loaded().await?;
+        let (record, snapshot, seeding_ended) = {
+            let state = self.runtime.state.lock().await;
+            let Some(record) = state
+                .records
+                .iter()
+                .find(|record| record.id == id && !record.cancelled)
+            else {
+                return Ok(None);
+            };
+            (
+                record.clone(),
+                state.snapshots.get(id).cloned(),
+                state.seeding_ended.get(id).copied(),
+            )
+        };
+        let job = match (record.phase, record.engine_job_id.as_deref()) {
+            (TorboxJobPhase::Fetching, Some(engine_id)) => {
+                self.runtime.engine.job_with_live(engine_id).await?
+            }
+            _ => None,
+        };
+        Ok(shown_engine(&record, |_| job.as_ref()).map(|engine| {
+            queue_item(
+                &record,
+                engine.map(|(job, live)| (job, *live)),
+                snapshot.as_ref(),
+                seeding_ended,
+            )
+        }))
     }
 
     async fn submit(&self, request: &DownloadClientAddRequest) -> AppResult<DownloadGrabResult> {
@@ -2342,6 +2369,20 @@ fn nzb_file_name(raw: Option<&str>) -> String {
 // ---------------------------------------------------------------------------
 // reporting
 
+/// What a job is shown with: `None` when it has nothing to show, otherwise
+/// its engine job when it is in the fetch phase. `find` reads an engine job
+/// by id.
+fn shown_engine<'a>(
+    record: &TorboxJobRecord,
+    find: impl FnOnce(&str) -> Option<&'a (HttpJob, Option<LiveSnapshot>)>,
+) -> Option<Option<&'a (HttpJob, Option<LiveSnapshot>)>> {
+    match record.phase {
+        // A fetch whose engine job is gone has nothing to show.
+        TorboxJobPhase::Fetching => record.engine_job_id.as_deref().and_then(find).map(Some),
+        _ => Some(None),
+    }
+}
+
 fn queue_item(
     record: &TorboxJobRecord,
     engine: Option<(&HttpJob, Option<LiveSnapshot>)>,
@@ -2568,9 +2609,7 @@ impl DownloadClient for TorboxDownloadClient {
         locator: &ClientJobLocator,
         _history_offset: usize,
     ) -> AppResult<DownloadClientObservation> {
-        let id = locator.item_id.as_str();
-        let mut items = self.listing(|record, _| record.id == id).await?;
-        Ok(match items.pop() {
+        Ok(match self.observe(locator.item_id.as_str()).await? {
             Some(item) => DownloadClientObservation::Present(Box::new(item)),
             None => DownloadClientObservation::Absent,
         })
