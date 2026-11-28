@@ -1537,6 +1537,48 @@ impl AppUseCase {
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
     ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_media_file_deletion_job(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            linked,
+            None,
+        )
+        .await
+    }
+
+    /// Start the recycle of an approved media issue's file. The recycle moves
+    /// only the reported file; a paired title's name for the same film is
+    /// left as it is.
+    pub(crate) async fn start_media_file_removal_job(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        recycle_issue: Option<scryer_domain::MediaIssue>,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_media_file_deletion_job(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            None,
+            recycle_issue,
+        )
+        .await
+    }
+
+    async fn start_media_file_deletion_job(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+        recycle_issue: Option<scryer_domain::MediaIssue>,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
         let guard_key = format!("media-file:{file_id}");
         let deletion_guard = self
             .runtime
@@ -1550,15 +1592,26 @@ impl AppUseCase {
                     format!("a media file deletion is already running for {file_id}"),
                 )
             })?;
-        let library_id = self
-            .validate_delete_media_file_job_request(
+        let library_id = if let Some(issue) = recycle_issue.as_ref() {
+            // Approved recycle work revalidates the confirmation under the
+            // execution lock, or proves from its receipt that the move ran.
+            self.require_library_permission(
+                actor,
+                &issue.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
+            issue.library_id.clone()
+        } else {
+            self.validate_delete_media_file_job_request(
                 actor,
                 file_id,
                 delete_from_disk,
                 delete_confirmation.as_ref(),
                 linked.as_ref(),
             )
-            .await?;
+            .await?
+        };
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
@@ -1617,6 +1670,7 @@ impl AppUseCase {
                 delete_from_disk,
                 delete_confirmation,
                 linked,
+                recycle_issue,
                 deletion_guard,
             )
             .await;
@@ -1694,17 +1748,22 @@ impl AppUseCase {
         delete_from_disk: bool,
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
+        recycle_issue: Option<scryer_domain::MediaIssue>,
         _deletion_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
-        let result = self
-            .delete_media_file_with_linked_film(
+        let result = if let Some(issue) = recycle_issue {
+            self.run_media_issue_recycle(&actor, &issue, delete_confirmation.as_ref())
+                .await
+        } else {
+            self.delete_media_file_with_linked_film(
                 &actor,
                 &file_id,
                 delete_from_disk,
                 delete_confirmation,
                 linked,
             )
-            .await;
+            .await
+        };
         let (status, summary_text, error_text) = match result {
             Ok(()) => (
                 JobRunStatus::Completed,

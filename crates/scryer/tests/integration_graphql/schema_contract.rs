@@ -820,10 +820,16 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // its TMDB id through `seriesMoviesTrackingFilm`: 205->206.
     assert!(query_field_names.contains(&"seriesMoviesTrackingFilm"));
     // The add dialog asks which series movies of the same film it can share a
-    // file with through `filmLinkAddCandidates`: 206->207.
+    // file with through `filmLinkAddCandidates`, and bad-media review adds the
+    // report queue and the recycle preview of a report, and manual import
+    // asks whether each file is an upgrade through `manualImportVerdicts`:
+    // 206->210.
     assert!(query_field_names.contains(&"filmLinkAddCandidates"));
+    assert!(query_field_names.contains(&"mediaIssueRecyclePreview"));
+    assert!(query_field_names.contains(&"mediaIssues"));
+    assert!(query_field_names.contains(&"manualImportVerdicts"));
     assert_eq!(
-        query_field_count, 207,
+        query_field_count, 210,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -960,11 +966,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `setEpisodesMonitored`, one call instead of one per episode: 301->302.
     assert!(mutation_field_names.contains(&"setEpisodesMonitored"));
     // Sharing one film file between a movie and a series movie adds
-    // `linkSameFilmFiles` and `unlinkSameFilmFiles`: 302->304.
-    assert!(mutation_field_names.contains(&"linkSameFilmFiles"));
-    assert!(mutation_field_names.contains(&"unlinkSameFilmFiles"));
+    // `linkSameFilmFiles` and `unlinkSameFilmFiles`, and bad-media reports are
+    // submitted, approved, approved for recycle and rejected: 302->308.
+    for name in [
+        "linkSameFilmFiles",
+        "unlinkSameFilmFiles",
+        "submitMediaIssue",
+        "approveMediaIssue",
+        "approveMediaIssueRecycleSearch",
+        "rejectMediaIssue",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 304,
+        mutation_field_count, 308,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1642,19 +1660,37 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert_eq!(
         public_types.len(),
-        1079,
+        1092,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 587);
+    // Bad-media reports add MediaIssuePayload and
+    // MediaIssueRecyclePreviewPayload: OBJECT 587->589. Manual-import
+    // verdicts add ManualImportVerdictPayload and
+    // ManualImportCurrentFilePayload (589->591), ManualImportVerdictRequestInput
+    // and ManualImportVerdictValue; request rule reports add
+    // RequestRuleReportSampleInput: public types 1088->1092.
+    for name in [
+        "ManualImportVerdictPayload",
+        "ManualImportCurrentFilePayload",
+        "ManualImportVerdictRequestInput",
+        "ManualImportVerdictValue",
+        "RequestRuleReportSampleInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 591);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 257);
+    assert_eq!(kind_count("INPUT_OBJECT"), 260);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
-    assert_eq!(kind_count("ENUM"), 223);
+    // Bad-media reports add three report enums and the two report rule
+    // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
+    // ENUM 223->229.
+    assert_eq!(kind_count("ENUM"), 229);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

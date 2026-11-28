@@ -760,7 +760,28 @@ async fn follow_inner(
         mark_film_link_broken(app, &record, reason::FACET_DISABLED).await;
         return Ok(());
     }
-    let outcome = match side_film_file(app, &pair, other_side).await? {
+    let current = side_film_file(app, &pair, other_side).await?;
+    let incumbent = match &current {
+        SideFile::One(current) if current.id == file.id => return Ok(()),
+        SideFile::One(current) => Some(current),
+        _ => None,
+    };
+    let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&pair.title(other_side).id);
+    if let Some(code) = bad_files
+        .follow_refusal(
+            app,
+            incumbent,
+            &crate::stored_paths::stored_path_to_path_buf(&file.file_path),
+        )
+        .await
+    {
+        mark_film_link_broken(app, &record, code).await;
+        return Err(AppError::validation_refused(
+            code,
+            "the paired title's bad files keep the film file from following",
+        ));
+    }
+    let outcome = match current {
         SideFile::None => {
             if side_admits_file(app, &pair, other_side, &file).await? {
                 link_into_other_side(app, actor, &pair, &file, side)

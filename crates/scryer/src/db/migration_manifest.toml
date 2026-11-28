@@ -4495,17 +4495,51 @@ scope = "all"
 
 [[migration]]
 version = 368
-description = "series movie link film file link"
+description = "manual import candidate size"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0368_series_movie_link_film_file_link.sql"
+file = "migrations/0368_manual_import_candidate_size.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0368_series_movie_link_film_file_link.sql"
+file = "postgres/migrations/0368_manual_import_candidate_size.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 369
+description = "bad file reports"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0369_bad_file_reports.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0369_bad_file_reports.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 370
+description = "series movie link film file link"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0370_series_movie_link_film_file_link.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0370_series_movie_link_film_file_link.sql"
 engine = "postgres"
 scope = "all"

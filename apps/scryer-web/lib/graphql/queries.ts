@@ -863,7 +863,9 @@ const TITLE_RELEASE_BLOCKLIST_FIELDS = `
     id
     releaseName
     errorMessage
-    attemptedAt`;
+    attemptedAt
+    markedBadFile
+    contentSizeBytes`;
 
 const EXTERNAL_SUBTITLE_FIELDS = `
     id
@@ -1371,6 +1373,14 @@ ${fields}
 
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
   deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
+  }
+}`;
+
+export const mediaIssueRecyclePreviewQuery = `query MediaIssueRecyclePreview($issueId: ID!) {
+  mediaIssueRecyclePreview(issueId: $issueId) {
+    preview {${DELETE_PREVIEW_FIELDS}
+    }
+    hardLinkReason
   }
 }`;
 
@@ -4014,6 +4024,7 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
     disabledFacets
+    viewableFacets
   }
 }`;
 
@@ -4250,6 +4261,7 @@ export const previewRestoreRecycledItemsQuery = `query PreviewRestoreRecycledIte
       id
       originalPath
       destinationOccupied
+      badFileEntryId
     }
   }
 }`;
@@ -4675,6 +4687,36 @@ export const requestRuleDecisionsQuery = `query RequestRuleDecisions($limit: Int
   }
 }`;
 
+export const mediaIssuesQuery = `query MediaIssues($libraryId: ID!, $status: MediaIssueStatusValue, $limit: Int, $offset: Int) {
+  mediaIssues(libraryId: $libraryId, status: $status, limit: $limit, offset: $offset) {
+    id
+    titleId
+    mediaFileId
+    affectedEpisodeIds
+    reasonCode
+    remediation
+    authorizedRemediation
+    status
+    executionStatus
+    executionErrorCode
+    details
+    createdAt
+  }
+}`;
+
+export const mediaIssueRecycleSettingsQuery = `query MediaIssueRecycleSettings {
+  recycleBinSettings {
+    enabled
+    validationError
+  }
+}`;
+
+export const mediaIssueTitleQuery = `query MediaIssueTitle($titleId: ID!) {
+  title(id: $titleId) {
+    name
+  }
+}`;
+
 /// The requester's own pre-flight. It takes the submit input verbatim, which is
 /// what makes the answer it gives the same one the submit path will reach, and
 /// it carries no field a vote could travel in.
@@ -4789,6 +4831,14 @@ export const notificationSubscriptionsQuery = `query NotificationSubscriptions {
 
 export const notificationProviderTypesQuery = `query NotificationProviderTypes {
   notificationProviderTypes {${PROVIDER_TYPE_FIELDS}
+  }
+}`;
+
+/** Installed notification providers and their events, for the media-server refresh offer. */
+export const mediaServerRefreshProvidersQuery = `query MediaServerRefreshProviders {
+  notificationProviderTypes {
+    providerType
+    supportedEvents
   }
 }`;
 
@@ -6475,5 +6525,13 @@ export const libraryFullHashBackfillQuery = `query LibraryFullHashBackfill {
   libraries(permission: MANAGE_LIBRARY) {
     id
     fullHashBackfillEnabled
+  }
+}`;
+
+export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionId: ID!, $files: [ManualImportVerdictRequestInput!]!) {
+  manualImportVerdicts(selectionId: $selectionId, files: $files) {
+    candidateId
+    episodeIds
+    verdict
   }
 }`;

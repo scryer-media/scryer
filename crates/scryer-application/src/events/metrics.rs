@@ -517,6 +517,7 @@ mod tests {
             reason: None,
             skip_reason,
             episode_ids: Vec::new(),
+            reason_code: None,
         }
     }
 
@@ -585,6 +586,7 @@ mod tests {
 
     fn queue_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            client_job_protocol: None,
             id: "queue-1".to_string(),
             title_id: None,
             episode_id: None,

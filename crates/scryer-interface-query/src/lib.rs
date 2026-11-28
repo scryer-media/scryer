@@ -2487,6 +2487,29 @@ impl CatalogQueries {
         Ok(from_delete_preview(preview))
     }
 
+    /// Preview what approving a bad-file report's recycle-and-search would
+    /// move into the recycle bin: the reported file, and a copy of the same
+    /// content still in the download folder it was imported from. A copy that
+    /// is the reported file's other hard-linked name is reported with
+    /// `hardLinkReason`. Changes nothing; approval must send this preview's
+    /// fingerprint.
+    async fn media_issue_recycle_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Bad-file report whose recycle would be previewed.")] issue_id: ID,
+    ) -> GqlResult<MediaIssueRecyclePreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_media_issue_recycle(&actor, issue_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(MediaIssueRecyclePreviewPayload {
+            preview: from_delete_preview(preview.preview),
+            hard_link_reason: preview.hard_link_reason.map(str::to_string),
+        })
+    }
+
     /// Preview deleting one external subtitle file without changing files.
     async fn delete_external_subtitle_preview(
         &self,
@@ -2748,6 +2771,52 @@ impl CatalogQueries {
             .into_iter()
             .map(from_title_release_blocklist_entry)
             .collect())
+    }
+
+    /// List bounded bad-media reports for a library.
+    async fn media_issues(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library identity whose bad-media reports are returned.")] library_id: ID,
+        #[graphql(desc = "Optional review status filter.")] status: Option<
+            scryer_interface_media::types::MediaIssueStatusValue,
+        >,
+        #[graphql(
+            desc = "Maximum entries to return; defaults to 100 and is clamped to 1 through 1000."
+        )]
+        limit: Option<i32>,
+        #[graphql(desc = "Rows to skip in newest-first report order.")] offset: Option<i32>,
+    ) -> GqlResult<Vec<scryer_interface_media::types::MediaIssuePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let status = status.map(|value| match value {
+            scryer_interface_media::types::MediaIssueStatusValue::Pending => {
+                scryer_domain::MediaIssueStatus::Pending
+            }
+            scryer_interface_media::types::MediaIssueStatusValue::Approved => {
+                scryer_domain::MediaIssueStatus::Approved
+            }
+            scryer_interface_media::types::MediaIssueStatusValue::Rejected => {
+                scryer_domain::MediaIssueStatus::Rejected
+            }
+            scryer_interface_media::types::MediaIssueStatusValue::Canceled => {
+                scryer_domain::MediaIssueStatus::Canceled
+            }
+        });
+        let issues = app
+            .list_media_issues(
+                &actor,
+                library_id.as_ref(),
+                status,
+                limit.unwrap_or(100).clamp(1, 1_000) as usize,
+                offset.unwrap_or(0).max(0) as usize,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        issues
+            .into_iter()
+            .map(scryer_interface_media::types::MediaIssuePayload::from_domain)
+            .collect::<GqlResult<Vec<_>>>()
     }
 }
 
@@ -3400,6 +3469,61 @@ impl JobAndDownloadQueries {
         Ok(graph.map(from_library_graph))
     }
 
+    /// Estimate whether each manual-import candidate would upgrade the episodes it is mapped to; requires the selection's owner with import resolution on its library. Read-only: nothing is queued or imported.
+    async fn manual_import_verdicts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Selection ID from beginManualImportSelection.")] selection_id: ID,
+        #[graphql(
+            desc = "Candidates and the episodes each is mapped to; at most 2000 candidates and 500 episodes per candidate."
+        )]
+        files: Vec<ManualImportVerdictRequestInput>,
+    ) -> GqlResult<Vec<ManualImportVerdictPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let rows = scryer_application::manual_import_verdicts(
+            &app,
+            &actor,
+            selection_id.as_str(),
+            files
+                .into_iter()
+                .map(|file| scryer_application::ManualImportVerdictRequest {
+                    candidate_id: file.candidate_id.to_string(),
+                    episode_ids: file.episode_ids.into_iter().map(String::from).collect(),
+                })
+                .collect(),
+        )
+        .await
+        .map_err(to_gql_error)?;
+        Ok(rows
+            .into_iter()
+            .map(|row| ManualImportVerdictPayload {
+                candidate_id: row.candidate_id.into(),
+                episode_ids: row.episode_ids.into_iter().map(Into::into).collect(),
+                verdict: row.verdict.map(|verdict| match verdict {
+                    scryer_application::ManualImportVerdict::Upgrade => {
+                        ManualImportVerdictValue::Upgrade
+                    }
+                    scryer_application::ManualImportVerdict::Equal => {
+                        ManualImportVerdictValue::Equal
+                    }
+                    scryer_application::ManualImportVerdict::Downgrade => {
+                        ManualImportVerdictValue::Downgrade
+                    }
+                    scryer_application::ManualImportVerdict::NoCurrentFile => {
+                        ManualImportVerdictValue::NoCurrentFile
+                    }
+                }),
+                estimated_score: row.estimated_score,
+                current_file: row.current_file.map(|file| ManualImportCurrentFilePayload {
+                    quality: file.quality,
+                    release_group: file.release_group,
+                    score: file.score,
+                }),
+            })
+            .collect())
+    }
+
     /// Return a bounded download queue page with readiness, revision, staleness, filters, and stable sorting metadata.
     async fn download_queue_page(
         &self,
@@ -3801,7 +3925,18 @@ impl SystemQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let features = app.instance_features(&actor).await.map_err(to_gql_error)?;
+        let viewable_facets = if ctx.look_ahead().field("viewableFacets").exists() {
+            app.viewable_facets(&actor)
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .map(MediaFacetValue::from_domain)
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(InstanceFeaturesPayload {
+            viewable_facets,
             api_explorer_enabled: features.api_explorer_enabled,
             experimental_features_enabled: features.experimental_features_enabled,
             personalized_discovery_enabled: features.personalized_discovery_enabled,
@@ -3989,6 +4124,7 @@ impl SystemQueries {
                     id: ID::from(item.id),
                     original_path: item.original_path,
                     destination_occupied: item.destination_occupied,
+                    bad_file_entry_id: item.bad_file_entry_id.map(ID::from),
                 })
                 .collect(),
         })

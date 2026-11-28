@@ -831,6 +831,8 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientPriority": "优先级",
   "settings.downloadClientRemoveCompleted": "移除已完成",
   "settings.downloadClientRemoveFailed": "移除失败项",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "“移除失败项”适用于在客户端中失败的下载。Scryer 拒绝导入的种子始终按已导入的方式处理：做种到目标后由客户端移除。",
   "settings.downloadClientUseSslInfo": "连接此下载客户端时使用 SSL/TLS。",
   "settings.downloadClientEnabledInfo":
     "禁用后，此客户端在下载路由中将被跳过。",
@@ -1418,6 +1420,20 @@ const zh_CN: LocaleDictionary = {
   "queue.manualImportMultipleEpisodes": "此文件包含多集",
   "queue.manualImportMultipleEpisodesLabel": "为此文件分配多集",
   "queue.manualImportApplySuggestions": "全部应用建议",
+  "queue.manualImportApplySuggestionsSelected": "对所选项应用建议",
+  "queue.manualImportSelectAll": "全选",
+  "queue.manualImportSelectNone": "全不选",
+  "queue.manualImportSelectInvert": "反选",
+  "queue.manualImportSelectMatching": "选择匹配项",
+  "queue.manualImportSelectMatchingLabel": "文件名包含…",
+  "queue.manualImportSelectedCount": "已选择 {{count}} 项",
+  "queue.manualImportSkipSelected": "跳过所选项",
+  "queue.manualImportAssignSelected": "为所选项指定目标…",
+  "queue.manualImportVerdict.UPGRADE": "升级",
+  "queue.manualImportVerdict.EQUAL": "质量相同",
+  "queue.manualImportVerdict.DOWNGRADE": "降级",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "新文件",
+  "queue.manualImportVerdictEstimated": "估计",
   "queue.removeFailed": "移除失败",
   "queue.manualImportTooltip": "手动导入可用于需要关注的队列项。",
   "queue.releaseTitle": "发布资源",
@@ -2112,7 +2128,7 @@ const zh_CN: LocaleDictionary = {
   "settings.notificationNoProviders":
     "未安装通知插件。请先在插件页面安装通知插件。",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
+    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "已抓取发布",
   "settings.notificationEvent.download": "下载失败",
   "settings.notificationEvent.upgrade": "升级进口",
@@ -3670,10 +3686,10 @@ const zh_CN: LocaleDictionary = {
     "规则为发布打分，让 Scryer 优先选择你想要的，跳过你不想要的。",
   "tours.onboarding.mediaServers.title": "媒体服务器",
   "tours.onboarding.mediaServers.body":
-    "连接 Jellyfin、Plex 或 Emby，Scryer 就能知道你看过什么。若要在 Scryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
+    "连接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看过什么。若要在 Scryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
-    "在你希望的地方获知抓取、导入以及需要处理的事项。服务可从这个“插件”面板添加。Jellyfin、Plex 和 Emby 也在这里：即使已在“媒体服务器”中连接，也要从这个面板安装该服务器的插件，导入后服务器才会刷新。",
+    "在你希望的地方获知抓取、导入以及需要处理的事项。服务可从这个“插件”面板添加。Jellyfin / Silo、Plex 和 Emby 也在这里：即使已在“媒体服务器”中连接，也要从这个面板安装该服务器的插件，导入后服务器才会刷新。",
   "tours.onboarding.plugins.title": "插件",
   "tours.onboarding.plugins.body":
     "插件可添加索引器、下载客户端和通知服务。在这里安装和更新它们。",

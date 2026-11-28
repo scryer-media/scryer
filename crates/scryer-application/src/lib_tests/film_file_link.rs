@@ -557,6 +557,59 @@ async fn a_follow_into_a_frozen_facet_marks_the_pair_broken_and_places_nothing()
 }
 
 #[tokio::test]
+async fn a_follow_of_content_the_paired_title_marked_bad_places_nothing_and_breaks_the_pair() {
+    let mut fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (series_id, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"film the movie title refuses",
+            "1080p",
+        )
+        .await;
+    let proof = crate::fs_integrity::import_content_proof_async(&series_path)
+        .await
+        .expect("sample the film");
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    blocklist.entries.lock().await.push(BlocklistEntry {
+        id: "movie-bad-film".to_string(),
+        title_id: fixture.movie.id.clone(),
+        release_name: String::new(),
+        normalized_release_name: String::new(),
+        indexer_id: String::new(),
+        info_hash: None,
+        reason: Some("corrupted".to_string()),
+        created_at: chrono::Utc::now().to_rfc3339(),
+        content: Some(crate::media_issues::content_identity(&proof)),
+    });
+    fixture.app = fixture
+        .app
+        .with_test_overrides(|services| services.with_blocklist_repo(blocklist.clone()));
+
+    crate::import_workflow::film_link::follow_film_file_into_paired_title(
+        &fixture.app,
+        &fixture.user,
+        "film-import",
+        &fixture.series,
+        &series_id,
+    )
+    .await;
+
+    assert!(fixture.files(&fixture.movie).await.is_empty());
+    let entries = std::fs::read_dir(&fixture.movie_folder)
+        .expect("list the movie folder")
+        .count();
+    assert_eq!(entries, 0, "nothing was placed in the movie title's folder");
+    let record = fixture.record().await.expect("the pair stays recorded");
+    assert_eq!(record.state, FilmFileLinkState::Broken);
+    assert_eq!(
+        record.reason.as_deref(),
+        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+    );
+}
+
+#[tokio::test]
 async fn a_follow_the_paired_profile_takes_replaces_its_file_with_a_link() {
     let fixture = PairFixture::new().await;
     fixture.record_linked().await;
@@ -1256,7 +1309,10 @@ async fn a_multi_title_delete_preview_lists_the_other_title_both_names_also_remo
         .await
         .expect("preview without the other titles");
     assert_eq!(lean.linked_film_title_ids, vec![fixture.movie.id.clone()]);
-    assert!(lean.linked_film_others.is_empty(), "computed only on demand");
+    assert!(
+        lean.linked_film_others.is_empty(),
+        "computed only on demand"
+    );
 
     let preview = fixture
         .app
@@ -1269,7 +1325,10 @@ async fn a_multi_title_delete_preview_lists_the_other_title_both_names_also_remo
     };
     assert!(other.visible);
     assert_eq!(other.title_id.as_deref(), Some(fixture.series.id.as_str()));
-    assert_eq!(other.title_name.as_deref(), Some(fixture.series.name.as_str()));
+    assert_eq!(
+        other.title_name.as_deref(),
+        Some(fixture.series.name.as_str())
+    );
     assert_eq!(
         other.preview_fingerprint.as_deref(),
         Some(fixture.title_fingerprint(&fixture.series).await.as_str()),

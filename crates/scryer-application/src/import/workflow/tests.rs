@@ -160,7 +160,7 @@ mod tests {
     }
 
     fn completed_download_with_parameters(parameters: Vec<(&str, &str)>) -> CompletedDownload {
-        CompletedDownload {
+        CompletedDownload { client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "sabnzbd".to_string(),
             client_id: "client-1".to_string(),
@@ -1169,6 +1169,7 @@ mod tests {
             link_type: None,
             error_message: None,
             release_burned: false,
+            release_refused: false,
             started_at: Utc::now(),
             completed_at: Utc::now(),
             upgrade: false,
@@ -1342,6 +1343,7 @@ mod tests {
             link_type: None,
             error_message: Some(message),
             release_burned: false,
+            release_refused: false,
             started_at: Utc::now(),
             completed_at: Utc::now(),
             upgrade: false,
@@ -1380,6 +1382,7 @@ mod tests {
             link_type: None,
             error_message: None,
             release_burned: false,
+            release_refused: false,
             started_at: Utc::now(),
             completed_at: Utc::now(),
             upgrade: false,
