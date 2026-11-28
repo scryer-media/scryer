@@ -846,6 +846,7 @@ impl AppUseCase {
                     false,
                 )
                 .await?;
+            self.clear_library_layout_choice(&title.id).await;
             return Ok(LibraryNumberingSwitchResult {
                 title,
                 rename: None,
@@ -895,6 +896,7 @@ impl AppUseCase {
                 true,
             )
             .await?;
+        self.clear_library_layout_choice(&title.id).await;
         let preview = self
             .preview_rename_for_title(actor, &title.id, facet.clone())
             .await?;

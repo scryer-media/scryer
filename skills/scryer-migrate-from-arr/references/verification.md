@@ -11,7 +11,7 @@ counts instead.
 | Libraries and roots | `Libraries.graphql`: every arr root has a Scryer root | `rootFolders` |
 | Titles | `TitleCounts.graphql` per facet | `titles.withFiles` right after import, `titles.total` once titles without files are added (Sonarr split by `anime`) |
 | Titles with files matched | scan `summary.matched` + `summary.imported` | `titles.withFiles` |
-| Unmatched files | scan `summary.unmatched` | 0 expected; list a sample to operator |
+| Unmatched files | scan `summary.unmatched` | 0 expected; list a sample to operator. A title held for a numbering choice counts all its files here and shows one pending import with reason `library_layout_choice_required` |
 | Monitored | `TitlesByExternalIds` on a sample of 50 ids, compare `monitored` | same ids in `series.json` / `movie.json` |
 | Download clients | `DownloadClientConfigs.graphql`: count and `isEnabled` | `downloadClients` |
 | Indexers | `Indexers.graphql`: count and enabled | `indexers` |

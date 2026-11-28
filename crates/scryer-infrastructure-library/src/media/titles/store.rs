@@ -7674,9 +7674,8 @@ fn apply_reused_title_options_patch(
 }
 
 /// Add or remove one title's [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]
-/// inside `tx`, writing the title only when the tag changes. The tag is only
-/// added while the title follows Community numbering. Returns whether the
-/// title now carries it.
+/// inside `tx`, writing the title only when the tag changes. Returns whether
+/// the title now carries it.
 pub(crate) async fn set_library_layout_applied_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
@@ -7692,11 +7691,6 @@ pub(crate) async fn set_library_layout_applied_tx(
         return Ok(present);
     }
     if applied {
-        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-            != scryer_domain::LibraryNumbering::Community
-        {
-            return Ok(false);
-        }
         title
             .tags
             .push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());

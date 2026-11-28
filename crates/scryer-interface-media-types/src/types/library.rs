@@ -720,6 +720,15 @@ pub struct BindPendingImportInput {
     pub episode_ids: Vec<ID>,
 }
 
+#[derive(InputObject)]
+/// Chooses the Library numbering a title's held first-scan files follow.
+pub struct ChoosePendingImportLibraryNumberingInput {
+    /// Pending-import item ID; its reason is `library_layout_choice_required`.
+    pub pending_import_id: ID,
+    /// The Library numbering the files were named in.
+    pub library_numbering: LibraryNumberingValue,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Result of ignoring one pending import.
 pub struct IgnorePendingImportPayload {

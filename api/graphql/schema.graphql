@@ -2083,6 +2083,20 @@ type ChangeTitleFolderPreviewPayload {
 }
 
 """
+Chooses the Library numbering a title's held first-scan files follow.
+"""
+input ChoosePendingImportLibraryNumberingInput {
+	"""
+	Pending-import item ID; its reason is `library_layout_choice_required`.
+	"""
+	pendingImportId: ID!
+	"""
+	The Library numbering the files were named in.
+	"""
+	libraryNumbering: LibraryNumberingValue!
+}
+
+"""
 Result of clearing the current user's external import secret draft.
 """
 type ClearExternalImportSetupSecretDraftPayload {
@@ -21687,6 +21701,22 @@ type MutationRoot {
 		input: BindPendingImportInput!
 	): ResolvePendingImportPayload!
 	"""
+	Choose the Library numbering of a title whose first scan held its files
+	because they could follow either its official or its community
+	numbering (pending reason `library_layout_choice_required`). The
+	numbering is saved and the title's folder scanned, which links the
+	files under it; nothing on disk moves. Any other pending import is
+	refused with `LIBRARY_NUMBERING_CHOICE_NOT_PENDING`, and a choice that
+	would change the numbering of a title that has files by now with
+	`LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`.
+	"""
+	choosePendingImportLibraryNumbering(
+		"""
+		Pending-import identity and the Library numbering its files follow.
+		"""
+		input: ChoosePendingImportLibraryNumberingInput!
+	): ResolvePendingImportPayload!
+	"""
 	Mark a pending import ignored without importing its files.
 	"""
 	ignorePendingImport(
@@ -34735,9 +34765,10 @@ type TitlePayload {
 	communityLayoutAvailable: Boolean!
 	"""
 	Whether this title's files are known to follow its library layout:
-	a rename put every laid-out file in place, or the title had no files
-	when it switched to `COMMUNITY`. False while a rename is pending, and
-	always false for a title on `OFFICIAL` numbering.
+	a rename put every laid-out file in place, the title had no files
+	when it switched to `COMMUNITY`, or its first scan found its files
+	already named that way. False while a rename is pending, and always
+	false for a title on `OFFICIAL` numbering.
 	"""
 	libraryLayoutApplied: Boolean!
 	"""

@@ -1236,16 +1236,100 @@ impl LibraryNumbering {
 }
 
 /// Reserved `Title::tags` entry saying the title's files follow its current
-/// library layout: a rename applied every layout move cleanly, or the title
-/// had no episode files when it switched to Community. Any change to an
-/// episode's layout numbers removes it, so while it is absent a name on disk
-/// may still carry the official numbers.
+/// library layout: a rename applied every layout move cleanly, the title had
+/// no episode files when it switched to Community, or its first scan found
+/// the files named in its numbering, by evidence or by a person's choice. Any
+/// change of numbering, and any change to the layout numbers of an episode
+/// with a file, removes it, so while it is absent a name on disk may still
+/// carry the other numbering. Only Community titles read it, when matching
+/// files and planning renames; on an Official title it changes nothing. A
+/// first scan judges the files' names whether or not it is present.
 pub const LIBRARY_LAYOUT_APPLIED_TAG: &str = "scryer:library-layout:applied";
 
 /// Whether a title's files are known to follow its current library layout.
 #[must_use]
 pub fn library_layout_applied(tags: &[String]) -> bool {
     tags.iter().any(|tag| tag == LIBRARY_LAYOUT_APPLIED_TAG)
+}
+
+/// What the files found on a title's first scan say about the numbering they
+/// were named in. See [`judge_library_layout_evidence`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LibraryLayoutEvidence {
+    /// Nothing tells the numberings apart; the scan goes on as it would
+    /// without a layout.
+    Unchanged,
+    /// The files follow this numbering.
+    Adopt(LibraryNumbering),
+    /// The files could follow either numbering; a person has to choose.
+    Ambiguous,
+}
+
+/// How many telling files one numbering needs per telling file of the other
+/// to be adopted over it. A single stray file cannot outvote this many, and
+/// cannot by itself decide against them either.
+pub const LIBRARY_LAYOUT_EVIDENCE_MARGIN: usize = 4;
+
+/// Judge, in memory, which numbering a title's files were named in.
+///
+/// `official` maps each official (season, episode) pair to its episode id and
+/// `layout` each pair under the community numbering to its episode id, an
+/// episode the layout leaves alone under its official pair. Each entry of
+/// `files` holds the pairs one file names. A pair is telling when it names an
+/// episode under exactly one numbering, colliding when the two name different
+/// episodes, and neutral when they name the same one. A file is telling for a
+/// numbering when every telling pair it names points the same way; a file
+/// that points both ways tells nothing.
+///
+/// With no layout, or no telling and no colliding file, the result is
+/// [`LibraryLayoutEvidence::Unchanged`]. Otherwise the numbering with more
+/// telling files is adopted when the other has none or it has at least
+/// [`LIBRARY_LAYOUT_EVIDENCE_MARGIN`] times as many; anything else, including
+/// colliding files with no telling one, is [`LibraryLayoutEvidence::Ambiguous`].
+#[must_use]
+pub fn judge_library_layout_evidence(
+    official: &std::collections::HashMap<(u32, u32), String>,
+    layout: &std::collections::HashMap<(u32, u32), String>,
+    files: &[Vec<(u32, u32)>],
+) -> LibraryLayoutEvidence {
+    if layout.is_empty() {
+        return LibraryLayoutEvidence::Unchanged;
+    }
+    let (mut official_files, mut community_files, mut colliding_files) = (0usize, 0usize, 0usize);
+    for pairs in files {
+        let (mut says_official, mut says_community, mut collides) = (false, false, false);
+        for pair in pairs {
+            match (official.get(pair), layout.get(pair)) {
+                (Some(by_official), Some(by_layout)) => collides |= by_official != by_layout,
+                (Some(_), None) => says_official = true,
+                (None, Some(_)) => says_community = true,
+                (None, None) => {}
+            }
+        }
+        match (says_official, says_community) {
+            (true, false) => official_files += 1,
+            (false, true) => community_files += 1,
+            (false, false) if collides => colliding_files += 1,
+            _ => {}
+        }
+    }
+    let (winner, more, fewer) = if community_files > official_files {
+        (LibraryNumbering::Community, community_files, official_files)
+    } else {
+        (LibraryNumbering::Official, official_files, community_files)
+    };
+    if more == 0 {
+        return if colliding_files > 0 {
+            LibraryLayoutEvidence::Ambiguous
+        } else {
+            LibraryLayoutEvidence::Unchanged
+        };
+    }
+    if fewer == 0 || more >= fewer.saturating_mul(LIBRARY_LAYOUT_EVIDENCE_MARGIN) {
+        LibraryLayoutEvidence::Adopt(winner)
+    } else {
+        LibraryLayoutEvidence::Ambiguous
+    }
 }
 
 /// An episode's official season and episode numbers, when both are positive
@@ -9371,6 +9455,104 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    mod layout_evidence {
+        use super::super::{
+            LibraryLayoutEvidence, LibraryNumbering, judge_library_layout_evidence,
+        };
+        use std::collections::HashMap;
+
+        /// Official S01E01..S01E24 as ep-1..ep-24; the layout puts ep-13..ep-24
+        /// in season 2 as S02E01..S02E12, and official season 2 is ep-s2e1.
+        fn catalog() -> (HashMap<(u32, u32), String>, HashMap<(u32, u32), String>) {
+            let mut official = HashMap::new();
+            let mut layout = HashMap::new();
+            for number in 1..=24u32 {
+                official.insert((1, number), format!("ep-{number}"));
+                let pair = if number <= 12 {
+                    (1, number)
+                } else {
+                    (2, number - 12)
+                };
+                layout.insert(pair, format!("ep-{number}"));
+            }
+            official.insert((2, 1), "ep-s2e1".to_string());
+            (official, layout)
+        }
+
+        fn judge(files: &[(u32, u32)]) -> LibraryLayoutEvidence {
+            let (official, layout) = catalog();
+            let files = files.iter().map(|pair| vec![*pair]).collect::<Vec<_>>();
+            judge_library_layout_evidence(&official, &layout, &files)
+        }
+
+        #[test]
+        fn official_only_pairs_adopt_official() {
+            assert_eq!(
+                judge(&[(1, 1), (1, 13), (1, 14)]),
+                LibraryLayoutEvidence::Adopt(LibraryNumbering::Official)
+            );
+        }
+
+        #[test]
+        fn community_only_pairs_adopt_community() {
+            assert_eq!(
+                judge(&[(1, 1), (2, 2), (2, 3)]),
+                LibraryLayoutEvidence::Adopt(LibraryNumbering::Community)
+            );
+        }
+
+        #[test]
+        fn telling_files_that_disagree_are_ambiguous() {
+            assert_eq!(
+                judge(&[(1, 13), (1, 14), (2, 2), (2, 3)]),
+                LibraryLayoutEvidence::Ambiguous
+            );
+        }
+
+        #[test]
+        fn a_colliding_pair_with_no_telling_file_is_ambiguous() {
+            assert_eq!(judge(&[(1, 1), (2, 1)]), LibraryLayoutEvidence::Ambiguous);
+        }
+
+        #[test]
+        fn neutral_pairs_alone_change_nothing() {
+            assert_eq!(judge(&[(1, 1), (1, 2)]), LibraryLayoutEvidence::Unchanged);
+            assert_eq!(judge(&[]), LibraryLayoutEvidence::Unchanged);
+        }
+
+        #[test]
+        fn no_layout_changes_nothing() {
+            let (official, _) = catalog();
+            assert_eq!(
+                judge_library_layout_evidence(&official, &HashMap::new(), &[vec![(2, 1)]]),
+                LibraryLayoutEvidence::Unchanged
+            );
+        }
+
+        #[test]
+        fn one_stray_file_neither_decides_nor_outvotes_the_margin() {
+            // Four community files outweigh one official stray...
+            assert_eq!(
+                judge(&[(1, 13), (2, 2), (2, 3), (2, 4), (2, 5)]),
+                LibraryLayoutEvidence::Adopt(LibraryNumbering::Community)
+            );
+            // ...three do not.
+            assert_eq!(
+                judge(&[(1, 13), (2, 2), (2, 3), (2, 4)]),
+                LibraryLayoutEvidence::Ambiguous
+            );
+        }
+
+        #[test]
+        fn a_file_pointing_both_ways_tells_nothing() {
+            let (official, layout) = catalog();
+            assert_eq!(
+                judge_library_layout_evidence(&official, &layout, &[vec![(1, 13), (2, 2)]]),
+                LibraryLayoutEvidence::Unchanged
+            );
+        }
+    }
+
     #[test]
     fn http_client_accepts_indexer_by_transport_and_provider() {
         use super::{

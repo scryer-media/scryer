@@ -7095,6 +7095,12 @@ const ru: LocaleDictionary = {
     "Не удалось переместить файл под новое имя. Файл и его эпизоды остались без изменений.",
   "pendingImports.reason.anime_numbering_ambiguous":
     "Нумерация эпизодов неоднозначна",
+  "pendingImports.reason.library_layout_choice_required":
+    "Эти файлы могут следовать либо официальным сезонам, либо сезонам сообщества",
+  "pendingImports.layoutChoice.official": "Файлы используют официальные сезоны",
+  "pendingImports.layoutChoice.community": "Файлы используют сезоны сообщества",
+  "pendingImports.layoutChoice.failed":
+    "Не удалось сохранить нумерацию библиотеки.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Отложено: этот тайтл воспроизводится на медиасервере.",
   "settings.lifecycleExecutionCause.staleMovePlan":
@@ -9158,6 +9164,8 @@ const ru: LocaleDictionary = {
     "Нет настроенных корневых папок, доступных для безопасного удаления.",
   "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
     "У этого тайтла есть файлы, поэтому его нумерация в библиотеке меняется только вместе с переименованием, которое их перемещает.",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "Этот ожидающий импорт не ждёт выбора нумерации библиотеки.",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "Некоторые файлы нельзя переместить под новую нумерацию, поэтому она не изменена.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":

@@ -9,8 +9,8 @@ use crate::library_filename_parser::{
 };
 use crate::library_scan_unmatched::{
     ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-    LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE, build_title_bound_unmatched_scan_item,
-    persist_ignored_library_scan_item,
+    LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+    build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 
@@ -1300,6 +1300,7 @@ struct LibraryScanTitleWalkOptions<'a> {
     file_total_mode: LibraryScanFileTotalMode,
     full_folder_scan: bool,
     file_analysis_concurrency: usize,
+    judge_library_layout: bool,
 }
 
 impl LibraryScanMediaAnalysisPool {
@@ -2319,6 +2320,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::ScopedFiles(files),
             mode: LibraryScanTitleWalkMode::FolderReconciliation,
             created_in_scan: false,
+            judge_library_layout: true,
         };
         let result = self
             .walk_library_title(
@@ -2372,6 +2374,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::FullFolder,
             mode: LibraryScanTitleWalkMode::OneOff,
             created_in_scan: false,
+            judge_library_layout: true,
         };
 
         let summary = self.execute_user_title_refresh_work(actor, work).await?;
@@ -2447,6 +2450,30 @@ impl AppUseCase {
         title: Title,
         discovered_files: Vec<LibraryFile>,
     ) -> AppResult<LibraryScanSummary> {
+        self.scan_title_library_with_discovered_files_judged(actor, title, discovered_files, true)
+            .await
+    }
+
+    /// Links a file Scryer itself put back, such as a restored recycled file.
+    /// Its name is Scryer's own, so the scan does not judge the title's
+    /// Library numbering from it.
+    pub(crate) async fn scan_title_library_with_restored_files(
+        &self,
+        actor: &User,
+        title: Title,
+        discovered_files: Vec<LibraryFile>,
+    ) -> AppResult<LibraryScanSummary> {
+        self.scan_title_library_with_discovered_files_judged(actor, title, discovered_files, false)
+            .await
+    }
+
+    pub(crate) async fn scan_title_library_with_discovered_files_judged(
+        &self,
+        actor: &User,
+        title: Title,
+        discovered_files: Vec<LibraryFile>,
+        judge_library_layout: bool,
+    ) -> AppResult<LibraryScanSummary> {
         if let Err(error) = self
             .require_library_management_permission(actor, &title.library_id)
             .await
@@ -2470,6 +2497,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::ScopedFiles(discovered_files),
             mode: LibraryScanTitleWalkMode::OneOff,
             created_in_scan: false,
+            judge_library_layout,
         };
         self.execute_scoped_media_scan_work(actor, work).await
     }
@@ -2494,6 +2522,7 @@ impl AppUseCase {
             scope,
             mode,
             created_in_scan: _,
+            judge_library_layout,
         } = work;
         let pre_scanned_files = scope.into_discovered_files();
         match facet_plan {
@@ -2506,6 +2535,7 @@ impl AppUseCase {
                     file_total_mode,
                     full_folder_scan,
                     file_analysis_concurrency,
+                    judge_library_layout,
                 };
                 self.walk_movie_library_title(title, cleanup, options).await
             }
@@ -2518,6 +2548,7 @@ impl AppUseCase {
                     file_total_mode,
                     full_folder_scan,
                     file_analysis_concurrency,
+                    judge_library_layout,
                 };
                 // Rows the walk cleared are removed together when it ends, and
                 // its file progress gets a final flush, on every way out of it.
@@ -2555,6 +2586,7 @@ impl AppUseCase {
             file_total_mode,
             full_folder_scan,
             file_analysis_concurrency: _,
+            judge_library_layout: _,
         } = options;
         let started_at = Instant::now();
         let session_coordinator =
@@ -2700,6 +2732,7 @@ impl AppUseCase {
             file_total_mode,
             full_folder_scan,
             file_analysis_concurrency,
+            judge_library_layout,
         } = options;
         let started_at = Instant::now();
         let session_coordinator =
@@ -2959,7 +2992,7 @@ impl AppUseCase {
         }
         let collections = collections.unwrap_or_default();
         let series_movie_links = series_movie_links.unwrap_or_default();
-        let title_episodes = title_episodes.unwrap_or_default();
+        let mut title_episodes = title_episodes.unwrap_or_default();
         let anime_numbering_bridge = anime_numbering_bridge.unwrap_or_default();
         db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
         debug!(
@@ -3069,6 +3102,103 @@ impl AppUseCase {
         let mut analysis_set = tokio::task::JoinSet::new();
         let mut pending_analysis_plans = std::collections::VecDeque::new();
         let mut title_updated_since_emit = false;
+
+        // The first scan of a title that has a community layout settles which
+        // numbering its files were named in, from the names alone. Files that
+        // agree adopt their numbering and link; files that could follow either
+        // wait, unlinked, for a person to choose. "First" means the title has
+        // no linked files: the stored setting and its mark describe files
+        // that are not there, so the names decide.
+        if judge_library_layout
+            && existing_files.is_empty()
+            && !discovered_files.is_empty()
+            && catalog_context_complete
+        {
+            match self
+                .judge_first_scan_library_layout(
+                    &title,
+                    &title_episodes,
+                    anime_numbering_bridge.as_ref(),
+                    &discovered_files,
+                )
+                .await
+            {
+                scryer_domain::LibraryLayoutEvidence::Unchanged => {}
+                scryer_domain::LibraryLayoutEvidence::Adopt(numbering) => {
+                    let db_started = Instant::now();
+                    match self
+                        .adopt_first_scan_library_numbering(actor_event.clone(), &title, numbering)
+                        .await
+                    {
+                        Ok((adopted, episodes)) => {
+                            title = adopted;
+                            if let Some(episodes) = episodes {
+                                title_episodes = episodes;
+                            }
+                        }
+                        Err(error) => {
+                            warn!(
+                                title_id = %title.id,
+                                numbering = numbering.as_str(),
+                                error = %error,
+                                "could not save the library numbering the title's files follow; linking them under the current one"
+                            );
+                        }
+                    }
+                    db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
+                }
+                scryer_domain::LibraryLayoutEvidence::Ambiguous => {
+                    let held = std::mem::take(&mut discovered_files);
+                    for file in &held {
+                        if !file.path.trim().is_empty() {
+                            seen_paths.insert(file.path.clone());
+                        }
+                    }
+                    // The held files are one pending item: one row, one choice.
+                    summary.scanned += held.len();
+                    summary.unmatched += 1;
+                    warn!(
+                        title_id = %title.id,
+                        title_name = %title.name,
+                        title_dir = %title_dir_str,
+                        held_files = held.len(),
+                        "title scan: the files could follow either library numbering; holding them until one is chosen"
+                    );
+                    if let Some(anchor) =
+                        held.iter().min_by(|left, right| left.path.cmp(&right.path))
+                    {
+                        let unmatched_item = build_title_bound_unmatched_scan_item(
+                            &title.facet,
+                            &title.library_id,
+                            &title.id,
+                            session_id,
+                            &title_dir_str,
+                            &anchor.path,
+                            &anchor.display_name,
+                            &title.name,
+                            title.year.map(|value| value as u32),
+                            LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED,
+                            anchor.size_bytes,
+                        );
+                        cleared_unmatched
+                            .clear_before_persist(&title.facet, &title.library_id, &anchor.path)
+                            .await;
+                        if let Err(error) =
+                            persist_library_scan_unmatched_item(self, &unmatched_item).await
+                        {
+                            warn!(
+                                error = %error,
+                                title_id = %title.id,
+                                file_path = %anchor.path,
+                                "failed to persist the library numbering choice"
+                            );
+                        }
+                    }
+                    pending_progress.absorb(TitleScanProgressDelta::failed(held.len()));
+                    flush_title_scan_progress_batch(self, session_id, &mut *pending_progress).await;
+                }
+            }
+        }
 
         'file_chunks: for file_chunk in discovered_files.chunks(TITLE_SCAN_FILE_BATCH_SIZE) {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -3774,6 +3904,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::PreEnumeratedFullFolder(files),
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
+            judge_library_layout: true,
         };
         self.walk_library_title(
             actor,
@@ -3898,6 +4029,7 @@ mod tests {
             scope,
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
+            judge_library_layout: true,
         };
         let coverage = LibraryScanWorkCoverage::from_work(&work);
         QueuedLibraryScanTitleAnalysisWork { work, coverage }
@@ -3964,6 +4096,7 @@ mod tests {
             scope: LibraryScanTitleWorkScope::PreEnumeratedFullFolder(Vec::new()),
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
+            judge_library_layout: true,
         };
 
         let coverage = LibraryScanWorkCoverage::from_work(&work);

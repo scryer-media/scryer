@@ -38,6 +38,8 @@ mod folder_match;
 mod indexer_configs;
 #[path = "integration_graphql/library_graph.rs"]
 mod library_graph;
+#[path = "integration_graphql/library_layout_detection.rs"]
+mod library_layout_detection;
 #[path = "integration_graphql/library_numbering_switch.rs"]
 mod library_numbering_switch;
 #[path = "integration_graphql/library_scan.rs"]

@@ -3957,12 +3957,15 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
     .await
     .expect("official should save");
     assert!(!applied().await);
+    // An Official title carries it too once its numbering is settled, and
+    // any change of numbering drops it again.
     assert!(
-        !TitleRepository::set_library_layout_applied(&catalog, &title.id)
+        TitleRepository::set_library_layout_applied(&catalog, &title.id)
             .await
             .expect("set on an official title"),
-        "only a Community title carries the tag"
+        "an Official title can record a settled numbering"
     );
+    assert!(applied().await);
     TitleRepository::update_metadata_for_numbering_switch(
         &catalog,
         &title.id,

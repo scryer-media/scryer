@@ -2023,6 +2023,8 @@ const en: LocaleDictionary = {
     "No configured root folders are available for safe deletion.",
   "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
     "This title has files, so its library numbering changes only together with the rename that moves them.",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "This pending import is not waiting for a library numbering choice.",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "Some files cannot be moved to the new numbering, so it was not changed.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
@@ -12875,6 +12877,11 @@ const en: LocaleDictionary = {
     "Moving the file to its new name failed. The file and its episodes were left as they were.",
   "pendingImports.reason.anime_numbering_ambiguous":
     "Episode numbering is ambiguous",
+  "pendingImports.reason.library_layout_choice_required":
+    "These files could follow either the official or the community seasons",
+  "pendingImports.layoutChoice.official": "Files use official seasons",
+  "pendingImports.layoutChoice.community": "Files use community seasons",
+  "pendingImports.layoutChoice.failed": "Failed to save the library numbering.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Held: this title is playing on a media server.",
   "settings.lifecycleExecutionReason.playbackUnknown":

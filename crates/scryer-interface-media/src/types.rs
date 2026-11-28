@@ -242,9 +242,10 @@ pub struct TitlePayload {
     /// means the community layout is the same as the official one.
     pub community_layout_available: bool,
     /// Whether this title's files are known to follow its library layout:
-    /// a rename put every laid-out file in place, or the title had no files
-    /// when it switched to `COMMUNITY`. False while a rename is pending, and
-    /// always false for a title on `OFFICIAL` numbering.
+    /// a rename put every laid-out file in place, the title had no files
+    /// when it switched to `COMMUNITY`, or its first scan found its files
+    /// already named that way. False while a rename is pending, and always
+    /// false for a title on `OFFICIAL` numbering.
     pub library_layout_applied: bool,
 }
 

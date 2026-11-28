@@ -188,6 +188,9 @@ pub mod library {
     /// The rename for the new Library numbering has a file it cannot move, so
     /// the numbering is left as it was.
     pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str = "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED";
+    /// The pending import is not a first scan waiting for its Library
+    /// numbering to be chosen.
+    pub const NUMBERING_CHOICE_NOT_PENDING: &str = "LIBRARY_NUMBERING_CHOICE_NOT_PENDING";
     /// Destination folder already contains other title folders; it is an organizing folder, not a title folder.
     pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY";
     /// Refusing to delete or restore this path because it is outside the configured media roots.
@@ -401,6 +404,7 @@ pub mod library {
         RENAME_STALE_PLAN,
         NUMBERING_CHANGE_REQUIRES_RENAME,
         NUMBERING_SWITCH_PLAN_BLOCKED,
+        NUMBERING_CHOICE_NOT_PENDING,
         FOLDER_NOT_TITLE_BOUNDARY,
         PATH_OUTSIDE_LIBRARY_ROOT,
         PATH_COMPONENT_INVALID,

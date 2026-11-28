@@ -2579,7 +2579,7 @@ impl AppUseCase {
             }
         };
         if let Err(error) = self
-            .scan_title_library_with_discovered_files(
+            .scan_title_library_with_restored_files(
                 actor,
                 title.clone(),
                 vec![restored_library_file],

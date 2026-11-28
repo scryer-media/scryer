@@ -2038,8 +2038,8 @@ pub trait TitleRepository: Send + Sync {
 
     /// Record that a title's files now follow its current library layout,
     /// by adding [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]. Writes nothing
-    /// when the tag is already there or the title no longer follows Community
-    /// numbering. Returns whether the title carries the tag afterwards.
+    /// when the tag is already there. Returns whether the title carries the
+    /// tag afterwards.
     async fn set_library_layout_applied(&self, title_id: &str) -> AppResult<bool> {
         let _ = title_id;
         Ok(false)
@@ -8781,6 +8781,17 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
     async fn delete_for_library(&self, library_id: &str) -> AppResult<u32>;
     /// Remove every row bound to `title_id`; the title they point at is gone.
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
+
+    /// Remove the pending rows bound to `title_id` whose reason is
+    /// `reason_code`, and return how many went. Only catalog rows; no file is
+    /// touched. Stores without the rows remove nothing.
+    async fn delete_pending_for_title_with_reason(
+        &self,
+        _title_id: &str,
+        _reason_code: &str,
+    ) -> AppResult<u32> {
+        Ok(0)
+    }
 
     /// Pending duplicate folders for one title, bounded independently of unrelated imports.
     async fn list_pending_folder_conflicts_for_title(

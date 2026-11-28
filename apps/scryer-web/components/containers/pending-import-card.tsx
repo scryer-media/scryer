@@ -81,6 +81,11 @@ export type PendingImportCardProps = {
   ) => void;
   /** Opens the episode picker for an import whose numbering was ambiguous. */
   onAssignEpisode?: (item: PendingImportItem) => void;
+  /** Saves the Library numbering a title's held first-scan files follow. */
+  onChooseLibraryNumbering?: (
+    item: PendingImportItem,
+    numbering: "OFFICIAL" | "COMMUNITY",
+  ) => void;
   onResolve: (
     result: MetadataSearchResult,
     options?: { attachToExistingTitle?: boolean },
@@ -120,6 +125,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
   onRequestIgnore,
   onBind,
   onAssignEpisode,
+  onChooseLibraryNumbering,
   selected,
   conflictBusy,
   onSelectedChange,
@@ -142,8 +148,14 @@ export const PendingImportCard = React.memo(function PendingImportCard({
     item.reason === "title_already_owns_another_folder" ||
     isFolderOwnershipChange ||
     isInvalidOwnership;
+  // The title's first scan held its files until someone says which
+  // numbering they were named in; the choice links them all at once.
+  const isLayoutChoice =
+    item.reason === "library_layout_choice_required" && Boolean(item.titleId);
   const canSearchOrBind =
-    !isOwnershipConflict && !(item.titleId && item.facet === "MOVIE");
+    !isOwnershipConflict &&
+    !isLayoutChoice &&
+    !(item.titleId && item.facet === "MOVIE");
   // A movie bound to a title that already owns another folder can be matched
   // again to the right title; the search replaces that binding.
   const canFixMatch = canFixConflictMatch(item);
@@ -226,6 +238,32 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                 <Search className="mr-2 h-4 w-4" />
                 {t("title.fixMatchAction")}
               </Button>
+            ) : null}
+            {isLayoutChoice &&
+            item.status === "PENDING" &&
+            onChooseLibraryNumbering ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  id={`pending-import-layout-official-${item.id}`}
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={() => onChooseLibraryNumbering(item, "OFFICIAL")}
+                >
+                  {t("pendingImports.layoutChoice.official")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  id={`pending-import-layout-community-${item.id}`}
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={() => onChooseLibraryNumbering(item, "COMMUNITY")}
+                >
+                  {t("pendingImports.layoutChoice.community")}
+                </Button>
+              </>
             ) : null}
             {canAssignEpisode ? (
               <Button

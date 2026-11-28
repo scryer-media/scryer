@@ -31,6 +31,11 @@ pub(crate) const LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER: &str =
 /// with a reason that says a person did this, not a failed match.
 pub(crate) const LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER: &str =
     "folder_ownership_changed_by_user";
+/// A title's first scan found files that could be named in either its
+/// official or its community numbering. Its files wait, unlinked, until a
+/// person chooses the numbering they follow.
+pub(crate) const LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED: &str =
+    "library_layout_choice_required";
 
 #[derive(Clone, Debug)]
 struct MovieUnmatchedScanRecord {

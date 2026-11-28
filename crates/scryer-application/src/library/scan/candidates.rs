@@ -770,6 +770,7 @@ pub(super) fn movie_title_work(
         scope: LibraryScanTitleWorkScope::ScopedFiles(pre_scanned_files),
         mode,
         created_in_scan,
+        judge_library_layout: true,
     }
 }
 
@@ -815,6 +816,7 @@ fn merge_movie_refresh_title_work(
         scope,
         mode,
         created_in_scan,
+        judge_library_layout: true,
     })
 }
 
@@ -841,6 +843,7 @@ pub(super) fn episodic_title_work(
         scope: LibraryScanTitleWorkScope::ScopedFiles(pre_scanned_files),
         mode,
         created_in_scan,
+        judge_library_layout: true,
     }
 }
 
@@ -855,6 +858,7 @@ fn deferred_episodic_title_work(
         scope: LibraryScanTitleWorkScope::FullFolder,
         mode,
         created_in_scan,
+        judge_library_layout: true,
     }
 }
 

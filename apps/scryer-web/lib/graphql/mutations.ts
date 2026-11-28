@@ -888,6 +888,15 @@ export const bindPendingImportMutation = `mutation BindPendingImport($input: Bin
   }
 }`;
 
+export const choosePendingImportLibraryNumberingMutation = `mutation ChoosePendingImportLibraryNumbering($input: ChoosePendingImportLibraryNumberingInput!) {
+  choosePendingImportLibraryNumbering(input: $input) {
+    title {
+      id
+      name
+    }
+  }
+}`;
+
 export const ignorePendingImportsMutation = `mutation IgnorePendingImports($pendingImportIds: [ID!]!) {
   ignorePendingImports(pendingImportIds: $pendingImportIds) {
     ignored {

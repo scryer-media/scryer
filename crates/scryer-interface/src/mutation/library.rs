@@ -375,6 +375,33 @@ impl LibraryMutations {
         Ok(from_resolve_pending_import_result(&app, result))
     }
 
+    /// Choose the Library numbering of a title whose first scan held its files
+    /// because they could follow either its official or its community
+    /// numbering (pending reason `library_layout_choice_required`). The
+    /// numbering is saved and the title's folder scanned, which links the
+    /// files under it; nothing on disk moves. Any other pending import is
+    /// refused with `LIBRARY_NUMBERING_CHOICE_NOT_PENDING`, and a choice that
+    /// would change the numbering of a title that has files by now with
+    /// `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`.
+    async fn choose_pending_import_library_numbering(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Pending-import identity and the Library numbering its files follow.")]
+        input: ChoosePendingImportLibraryNumberingInput,
+    ) -> GqlResult<ResolvePendingImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let pending_import_id = input.pending_import_id.to_string();
+        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
+            input.library_numbering.as_app_str(),
+        );
+        let result = app
+            .choose_pending_import_library_numbering(&actor, &pending_import_id, numbering)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_resolve_pending_import_result(&app, result))
+    }
+
     /// Mark a pending import ignored without importing its files.
     async fn ignore_pending_import(
         &self,
