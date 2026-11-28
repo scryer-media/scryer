@@ -4735,7 +4735,16 @@ async fn series_movie_wanted_subject_uses_parent_owner_when_title_facet_is_missi
 
     assert_eq!(search_title.facet, MediaFacet::Movie);
     assert_eq!(subject.title_id, title.id);
-    assert_eq!(subject.title_tags, vec!["anime-hd".to_string()]);
+    // The subject carries the parent title's own tags: the label it was added
+    // with and the library's default monitoring.
+    assert_eq!(
+        subject.title_tags,
+        vec![
+            "anime-hd".to_string(),
+            "scryer:monitor-type:futureepisodes".to_string(),
+        ]
+    );
+    assert_eq!(subject.title_tags, title.tags);
     assert_eq!(subject.owner_facet, MediaFacet::Anime);
     assert_eq!(subject.search_facet, MediaFacet::Movie);
     assert_eq!(subject.category, "movie");

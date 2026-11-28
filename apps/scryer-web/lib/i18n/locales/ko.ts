@@ -3946,6 +3946,8 @@ const ko: LocaleDictionary = {
     "다른 타이틀 또는 그 파일이 더 이상 존재하지 않습니다.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "예기치 않은 오류로 공유된 영화 파일을 처리하지 못했습니다.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "타이틀에서 불량으로 표시된 파일을 교체하게 되므로 검토를 기다립니다.",
 };
 
 export default ko;

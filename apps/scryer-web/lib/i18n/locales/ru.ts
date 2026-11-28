@@ -68,6 +68,8 @@ const ru: LocaleDictionary = {
     "Этот файл помечен плохим для тайтла, поэтому он не импортирован.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "Не удалось проверить плохие файлы тайтла, поэтому импорт ждёт проверки.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Это заменило бы файл, помеченный плохим для тайтла, поэтому действие ждёт проверки.",
   "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
     "Этот отчёт не подходит для выбранного действия.",
   "error.reason.MEDIA_RECYCLE_FAILED": "Не удалось переместить файл в корзину.",

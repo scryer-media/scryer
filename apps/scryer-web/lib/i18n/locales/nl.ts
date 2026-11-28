@@ -4952,6 +4952,8 @@ const nl: LocaleDictionary = {
     "De andere titel of het bestand ervan bestaat niet meer.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Het gedeelde filmbestand kon door een onverwachte fout niet worden verwerkt.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Hiermee zou een bestand worden vervangen dat voor de titel als slecht is gemarkeerd, dus wacht dit op controle.",
 };
 
 export default nl;

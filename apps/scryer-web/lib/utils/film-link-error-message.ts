@@ -30,6 +30,12 @@ export const FILM_LINK_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   FILM_LINK_PERMISSION_DENIED: "error.reason.FILM_LINK_PERMISSION_DENIED",
   FILM_LINK_NOT_FOUND: "error.reason.FILM_LINK_NOT_FOUND",
   FILM_LINK_UNEXPECTED_FAILURE: "error.reason.FILM_LINK_UNEXPECTED_FAILURE",
+  // A follow into the paired title stops at that title's bad files, and the
+  // pair is broken with the bad-file workflow's own reason.
+  MEDIA_UPGRADE_REPLACES_BAD_FILE:
+    "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE",
+  MEDIA_IMPORT_MATCHES_BAD_FILE: "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE",
+  MEDIA_BAD_FILE_LOOKUP_FAILED: "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED",
 };
 
 /** The localized sentence for a stored or refused film-link reason, or null for one this client does not know. */

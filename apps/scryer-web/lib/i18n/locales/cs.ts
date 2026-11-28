@@ -8324,6 +8324,8 @@ const cs: LocaleDictionary = {
     "Druhý titul nebo jeho soubor už neexistuje.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Sdílený soubor filmu nelze zpracovat kvůli neočekávané chybě.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Tím by se nahradil soubor označený u titulu jako vadný, proto čeká na kontrolu.",
 };
 
 export default cs;

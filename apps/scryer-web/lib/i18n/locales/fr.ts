@@ -4207,6 +4207,8 @@ const fr: LocaleDictionary = {
     "L'autre titre ou son fichier n'existe plus.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Le fichier de film partagé n'a pas pu être traité en raison d'une erreur inattendue.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Cela remplacerait un fichier marqué comme défectueux pour le titre, l'opération attend donc une vérification.",
 };
 
 export default fr;

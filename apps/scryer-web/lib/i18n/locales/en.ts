@@ -118,6 +118,8 @@ const en: LocaleDictionary = {
     "This file is marked bad for the title, so it was not imported.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "The title’s bad files could not be checked, so the import waits for review.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "This would replace a file marked bad for the title, so it waits for review.",
   "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
     "This report is not eligible for the selected action.",
   "error.reason.MEDIA_RECYCLE_FAILED": "The file could not be recycled.",
