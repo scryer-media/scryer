@@ -2441,10 +2441,32 @@ fn shown_engine<'a>(
     find: impl FnOnce(&str) -> Option<&'a (HttpJob, Option<LiveSnapshot>)>,
 ) -> Option<Option<&'a (HttpJob, Option<LiveSnapshot>)>> {
     match record.phase {
-        // A fetch whose engine job is gone has nothing to show.
-        TorboxJobPhase::Fetching => record.engine_job_id.as_deref().and_then(find).map(Some),
+        TorboxJobPhase::Fetching => match record.engine_job_id.as_deref().and_then(find) {
+            Some(found) => Some(Some(found)),
+            // A finished fetch is shown from its record alone once the
+            // engine has let its job go.
+            None if record.fetch_completed => Some(None),
+            // A fetch under way whose engine job is gone has nothing to show.
+            None => None,
+        },
         _ => Some(None),
     }
+}
+
+/// A finished fetch whose engine job is gone, from its record alone.
+fn fetched_queue_item(
+    record: &TorboxJobRecord,
+    snapshot: Option<&RemoteSnapshot>,
+) -> DownloadQueueItem {
+    let mut item = remote_queue_item(record, snapshot);
+    item.state = DownloadQueueState::Completed;
+    item.progress_percent = 100;
+    item.remaining_seconds = None;
+    item.attention_required = false;
+    item.attention_reason = None;
+    item.attention_reason_code = None;
+    item.tracked_status_messages = Vec::new();
+    item
 }
 
 fn queue_item(
@@ -2453,11 +2475,15 @@ fn queue_item(
     snapshot: Option<&RemoteSnapshot>,
     seeding_ended: Option<SeedingEnd>,
 ) -> DownloadQueueItem {
+    // Only a finished fetch reaches here in the fetch phase without its
+    // engine job (see `shown_engine`).
+    let local = engine.is_some() || record.phase == TorboxJobPhase::Fetching;
     let mut item = match engine {
         Some((job, live)) => queue_item_for(job, live, CLIENT_TYPE),
+        None if local => fetched_queue_item(record, snapshot),
         None => remote_queue_item(record, snapshot),
     };
-    item.progress_percent = overall_percent(engine.is_some(), item.progress_percent);
+    item.progress_percent = overall_percent(local, item.progress_percent);
     let (supports_pause, supports_resume) =
         pause_capability(record, engine.map(|(job, _)| job.state));
     item.supports_pause = supports_pause;
@@ -2632,7 +2658,9 @@ fn seeding_snapshot(
     };
     DownloadSeedingSnapshot {
         can_remove,
-        can_move_files: engine.map(|job| job.state == HttpJobState::Completed),
+        can_move_files: engine
+            .map(|job| job.state == HttpJobState::Completed)
+            .or(record.fetch_completed.then_some(true)),
         seed_ratio: snapshot.and_then(|snapshot| snapshot.ratio),
         seed_time_seconds: None,
         is_private,
@@ -2698,7 +2726,9 @@ impl DownloadClient for TorboxDownloadClient {
         let mut items = self
             .listing(|record, job| match record.phase {
                 TorboxJobPhase::Failed => true,
-                TorboxJobPhase::Fetching => job.is_some_and(|job| job.state.is_terminal()),
+                TorboxJobPhase::Fetching => {
+                    job.map_or(record.fetch_completed, |job| job.state.is_terminal())
+                }
                 _ => false,
             })
             .await?;

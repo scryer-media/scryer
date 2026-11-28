@@ -1673,6 +1673,92 @@ async fn seeding_torrent_reports_ratio_until_torbox_stops_seeding() {
 }
 
 #[tokio::test]
+async fn a_finished_fetch_stays_listed_after_the_engine_forgets_its_job() {
+    let fixture = Fixture::new().await;
+    fixture.mount_torrent_create(101).await;
+    fixture
+        .mount_list(
+            "torrents",
+            vec![item(101, "uploading", true, season_files())],
+        )
+        .await;
+    fixture.mount_links("torrents").await;
+    let runtime = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let mut request = magnet_request("Synthetic.Show.S01.WEB");
+    request.seed_goal_ratio = Some(1.0);
+    let job_id = run_torrent_to_completion(&fixture, &runtime, &request).await;
+    assert_eq!(client.list_completed_downloads().await.unwrap().len(), 1);
+    let before = client.list_history().await.unwrap().remove(0);
+    let record = record_of(&runtime, &job_id).await;
+    assert!(record.fetch_completed);
+    let predecessor = runtime.retire();
+    drop(client);
+    drop(runtime);
+    predecessor.wait().await;
+
+    // The engine drops the finished job, as pruning past its cap does.
+    let queue_store = HttpStateStore::for_client(fixture.dir.path(), &fixture.client_id);
+    let mut document = queue_store.load().await.unwrap();
+    document.jobs.clear();
+    queue_store.save(&document).await.unwrap();
+    // A fetch still under way whose engine job is gone is not this case.
+    let store = TorboxRecordStore::for_client(fixture.dir.path(), &fixture.client_id);
+    let mut records = store.load().await.unwrap();
+    let mut mid_fetch = held(TorboxItemKind::Torrent, "Synthetic.Show.S02.WEB", None, 102);
+    mid_fetch.phase = TorboxJobPhase::Fetching;
+    mid_fetch.engine_job_id = Some("synthetic-engine-job-gone".into());
+    mid_fetch.job_folder = Some("Synthetic.Show.S02.WEB".into());
+    records.push(mid_fetch.clone());
+    store.save(&records).await.unwrap();
+
+    let restarted = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&restarted));
+    assert!(client.list_queue().await.unwrap().is_empty());
+    let history = client.list_history().await.unwrap();
+    assert_eq!(history.len(), 1, "only the finished fetch is listed");
+    let after = &history[0];
+    assert_eq!(after.id, job_id);
+    assert_eq!(after.state, DownloadQueueState::Completed);
+    assert_eq!(after.progress_percent, 100);
+    assert_eq!(after.title_name, before.title_name);
+    assert_eq!(after.download_id, before.download_id);
+    let seeding = after.seeding.clone().unwrap();
+    assert_eq!(seeding.can_move_files, Some(true), "the local copy is done");
+    assert_eq!(seeding.seed_goal_ratio, Some(1.0));
+    assert_eq!(
+        record_of(&restarted, &job_id).await.job_folder,
+        record.job_folder
+    );
+    let observe = |id: String| {
+        let client = &client;
+        async move {
+            client
+                .observe_download(
+                    &scryer_application::ClientJobLocator {
+                        client_id: None,
+                        client_type: "torbox".into(),
+                        item_id: id,
+                    },
+                    0,
+                )
+                .await
+                .unwrap()
+        }
+    };
+    match observe(job_id.clone()).await {
+        scryer_application::DownloadClientObservation::Present(item) => {
+            assert_eq!(item.state, DownloadQueueState::Completed);
+        }
+        _ => panic!("a held finished fetch is present"),
+    }
+    assert!(matches!(
+        observe(mid_fetch.id.clone()).await,
+        scryer_application::DownloadClientObservation::Absent
+    ));
+}
+
+#[tokio::test]
 async fn a_paused_or_checking_torrent_stays_watched_and_its_ratio_keeps_refreshing() {
     let fixture = Fixture::new().await;
     fixture.mount_torrent_create(101).await;
