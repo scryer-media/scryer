@@ -842,6 +842,97 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
     assert!(media_files.is_empty());
 }
 
+/// Resolving a pending import into a new title is still adding a title, so a
+/// facet turned off for the instance refuses it and leaves the row waiting.
+#[tokio::test]
+async fn resolve_pending_import_refuses_a_new_title_in_a_disabled_facet() {
+    let ctx = TestContext::new().await;
+    seed_media_path_settings(&ctx).await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "general".into(),
+            scope: "system".into(),
+            key_name: "ui.disabled_facets".into(),
+            data_type: "json".into(),
+            default_value_json: "[]".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed disabled facets definition");
+
+    let media_root = tempfile::tempdir().expect("movie root");
+    set_media_path(
+        &ctx,
+        "movies.path",
+        media_root.path().to_string_lossy().as_ref(),
+    )
+    .await;
+    set_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+
+    let now = chrono::Utc::now().to_rfc3339();
+    let pending_item = LibraryScanUnmatchedItem {
+        id: Id::new().0,
+        library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        facet: MediaFacet::Movie,
+        status: PendingImportStatus::Ignored,
+        title_id: None,
+        scan_session_id: "test-session".to_string(),
+        scan_root: media_root.path().to_string_lossy().to_string(),
+        item_path: media_root
+            .path()
+            .join("Frozen.Facet.2026.mkv")
+            .to_string_lossy()
+            .to_string(),
+        display_name: "Frozen.Facet.2026".to_string(),
+        query: "Frozen Facet".to_string(),
+        year_hint: Some(2026),
+        reason_code: "test_match_without_scan".to_string(),
+        error_message: None,
+        search_attempts: Vec::new(),
+        size_bytes: None,
+        created_at: now.clone(),
+        updated_at: now,
+    };
+    let pending_id = ctx
+        .library_scan_unmatched
+        .upsert_library_scan_unmatched_item(&pending_item)
+        .await
+        .expect("insert pending import");
+
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            "ui.disabled_facets",
+            None,
+            r#"["movie"]"#.to_string(),
+            "integration_test",
+            None,
+        )
+        .await
+        .expect("turn the movie facet off");
+
+    let error = ctx
+        .app
+        .resolve_pending_import(
+            &admin(),
+            &pending_id,
+            pending_import_title_request(MediaFacet::Movie, "Frozen Facet", "987655"),
+            false,
+        )
+        .await
+        .expect_err("a disabled facet takes no new title");
+    assert_eq!(error.validation_reason(), Some("SETTINGS_FACET_DISABLED"));
+    assert!(
+        ctx.library_scan_unmatched
+            .get_library_scan_unmatched_item(&pending_id)
+            .await
+            .expect("load pending import after refusal")
+            .is_some(),
+        "the pending import stays for when the facet is back on"
+    );
+}
+
 #[tokio::test]
 async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title() {
     let ctx = TestContext::new().await;

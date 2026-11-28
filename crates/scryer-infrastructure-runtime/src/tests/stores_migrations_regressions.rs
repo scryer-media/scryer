@@ -2013,3 +2013,109 @@ async fn housekeeping_retention_keeps_blocklist_rows_and_still_prunes_history() 
 
     let _ = std::fs::remove_file(db);
 }
+
+/// A report on a series movie's file waits for a new file of that series
+/// movie. A file added for anything else in the series does not read as its
+/// replacement.
+#[tokio::test]
+async fn a_series_movie_report_reads_replaced_only_by_a_file_of_that_series_movie() {
+    use crate::BlocklistStore;
+    use scryer_application::BlocklistRepository;
+    use scryer_domain::{MediaIssueExecutionStatus, MediaIssueStatus};
+
+    let (services, db) = temp_services("scryer_series_movie_report_replacement").await;
+    let title = make_test_title("title-harbor-series", None);
+    title_store(&services)
+        .create(title.clone())
+        .await
+        .expect("seed title");
+    let media_files = media_file_store(&services);
+    let insert_file = |name: &'static str| {
+        let media_files = &media_files;
+        async move {
+            media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: "title-harbor-series".to_string(),
+                    file_path: format!("/library/Harbor Series/{name}"),
+                    size_bytes: 4_096,
+                    ..Default::default()
+                })
+                .await
+                .expect("media file should insert")
+        }
+    };
+    let reported_file = insert_file("Harbor.Film.mkv").await;
+
+    let long_ago = (Utc::now() - chrono::Duration::days(1)).to_rfc3339();
+    sqlx::query(
+        "INSERT INTO movie_entities (id, title, created_at, updated_at)
+         VALUES ('movie-entity-harbor', 'Harbor Film', ?, ?)",
+    )
+    .bind(&long_ago)
+    .bind(&long_ago)
+    .execute(services.pool())
+    .await
+    .expect("seed movie entity");
+    sqlx::query(
+        "INSERT INTO series_movie_links
+             (id, series_title_id, movie_entity_id, created_at, updated_at)
+         VALUES ('link-harbor-film', 'title-harbor-series', 'movie-entity-harbor', ?, ?)",
+    )
+    .bind(&long_ago)
+    .bind(&long_ago)
+    .execute(services.pool())
+    .await
+    .expect("seed series movie link");
+    sqlx::query(
+        "INSERT INTO media_issues
+             (id, library_id, title_id, media_file_id, file_path_snapshot, file_version,
+              content_scheme, size_bytes, sample_bytes, sample_blake3, reporter_user_id,
+              reason, remediation, authorized_remediation, status,
+              affected_series_movie_link_ids_json, execution_status, created_at, updated_at)
+         VALUES ('issue-harbor-film', ?, 'title-harbor-series', ?, '/library/Harbor.Film.mkv',
+                 'v1', 'blake3-sample-v1', 4096, 1024, 'synthetic-sample-hash', 'user-1',
+                 'corrupted', 'recycle_and_search', 'recycle_and_search', 'approved',
+                 '[\"link-harbor-film\"]', 'searching', ?, ?)",
+    )
+    .bind(&title.library_id)
+    .bind(&reported_file)
+    .bind(&long_ago)
+    .bind(&long_ago)
+    .execute(services.pool())
+    .await
+    .expect("seed report");
+
+    let store = BlocklistStore::new(services.datastore());
+    let execution_status = || async {
+        let issues = store
+            .list_media_issues(&title.library_id, Some(MediaIssueStatus::Approved), 10, 0)
+            .await
+            .expect("list reports");
+        assert_eq!(issues.len(), 1);
+        issues[0].execution_status
+    };
+
+    insert_file("Harbor.Series.S01E01.mkv").await;
+    assert_eq!(
+        execution_status().await,
+        MediaIssueExecutionStatus::Searching,
+        "a file for something else in the series is not the replacement"
+    );
+
+    let replacement = insert_file("Harbor.Film.Replacement.mkv").await;
+    sqlx::query(
+        "INSERT INTO file_series_movie_link_map (file_id, series_movie_link_id)
+         VALUES (?, 'link-harbor-film')",
+    )
+    .bind(&replacement)
+    .execute(services.pool())
+    .await
+    .expect("map the replacement to the series movie");
+    assert_eq!(
+        execution_status().await,
+        MediaIssueExecutionStatus::ReplacementImported,
+        "a new file of the reported series movie is the replacement"
+    );
+
+    let _ = std::fs::remove_file(db);
+}
