@@ -780,6 +780,7 @@ impl AppUseCase {
             }
 
             let episode = Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id,
@@ -1774,6 +1775,7 @@ impl AppUseCase {
                     AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_UNKNOWN, format!("unknown episode type: {}", episode_type))
                 })?;
         let episode = Episode {
+            layout: None,
             id: Id::new().0,
             title_id,
             collection_id,

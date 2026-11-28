@@ -672,28 +672,28 @@ fn render_episode_folder_name_selects_regular_and_specials_templates() {
     let title = test_movie_title("Neon Cipher");
 
     assert_eq!(
-        render_episode_folder_name(&title, 0, "Season {season}", "{tvdb_id}"),
+        render_episode_folder_name(&title, 0, None, "Season {season}", "{tvdb_id}"),
         "Specials"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 0, "Season {season}", "_"),
+        render_episode_folder_name(&title, 0, None, "Season {season}", "_"),
         "_"
     );
 
     assert_eq!(
-        render_episode_folder_name(&title, 3, "Season {season}", "Specials"),
+        render_episode_folder_name(&title, 3, None, "Season {season}", "Specials"),
         "Season 3"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 12, "{title|space:.}.S{season:3}", "Specials"),
+        render_episode_folder_name(&title, 12, None, "{title|space:.}.S{season:3}", "Specials"),
         "Neon.Cipher.S012"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 3, "{{S{season}}}", "Specials"),
+        render_episode_folder_name(&title, 3, None, "{{S{season}}}", "Specials"),
         "{S3}"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 0, "Season {season}", "{title} Specials"),
+        render_episode_folder_name(&title, 0, None, "Season {season}", "{title} Specials"),
         "Neon Cipher Specials"
     );
 }
@@ -890,6 +890,7 @@ fn every_planned_rename_parent_lies_under_the_configured_title_folder() {
                             media_root,
                             folder_template,
                             season,
+                            None,
                             "Season {season:2}",
                             "Specials",
                         );
@@ -1055,6 +1056,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
         "/library/series",
         "{title}",
         Some(3),
+        None,
         "{title|space:.}.S{season:2}",
         "Extras",
     );
@@ -1070,6 +1072,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
         "/library/series",
         "{title}",
         Some(0),
+        None,
         "Season {season}",
         "Extras",
     );
@@ -1083,6 +1086,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
         "/library/series",
         "{title}",
         Some(3),
+        None,
         "Season {season}",
         "Extras",
     );
@@ -1189,6 +1193,8 @@ fn fingerprint_deterministic() {
         source_size_bytes: Some(1024),
         source_mtime_unix_ms: Some(1000),
         companion_of: None,
+        episode_collision: None,
+        moves_after: None,
     }];
     let fp1 = build_rename_plan_fingerprint(
         &items,
@@ -1696,6 +1702,7 @@ fn media_file_recorded_from_analysis(
 
 fn test_series_episode() -> Episode {
     Episode {
+        layout: None,
         id: "episode-1".to_string(),
         title_id: "title-1".to_string(),
         collection_id: None,
@@ -1732,8 +1739,14 @@ fn library_series_tokens(
         file: media_file.clone(),
         episode_ids: vec![episode.id.clone()],
     };
-    let rename_metadata =
-        resolve_series_rename_metadata(&[], &HashMap::new(), &episodes_by_id, &source, parsed);
+    let rename_metadata = resolve_series_rename_metadata(
+        &[],
+        &HashMap::new(),
+        &episodes_by_id,
+        &source,
+        parsed,
+        scryer_domain::LibraryNumbering::Official,
+    );
     series_media_file_rename_tokens(title, media_file, parsed, "mkv", &rename_metadata)
 }
 
@@ -1763,6 +1776,7 @@ fn import_and_library_rename_render_identical_series_tokens() {
             "1",
             episode.absolute_number.as_deref(),
             episode.title.as_deref(),
+            None,
             None,
         );
         let library_tokens = library_series_tokens(&title, &media_file, &episode, &parsed);
@@ -1821,6 +1835,7 @@ fn import_and_library_rename_keep_the_year_in_series_file_titles() {
             "1",
             episode.absolute_number.as_deref(),
             episode.title.as_deref(),
+            None,
             None,
         );
         let library_tokens = library_series_tokens(&title, &media_file, &episode, &parsed);
@@ -1908,6 +1923,7 @@ fn file_rename_tokens_for(title: &Title) -> BTreeMap<String, String> {
         "1",
         episode.absolute_number.as_deref(),
         episode.title.as_deref(),
+        None,
         None,
     );
     let library_tokens = library_series_tokens(title, &media_file, &episode, &parsed);
@@ -2031,7 +2047,13 @@ fn folder_templates_accept_title_year_tokens() {
                 "{case}"
             );
             assert_eq!(
-                render_episode_folder_name(&title, 2, "{title_with_year} S{season:2}", "Specials"),
+                render_episode_folder_name(
+                    &title,
+                    2,
+                    None,
+                    "{title_with_year} S{season:2}",
+                    "Specials"
+                ),
                 format!("{with_year} S02"),
                 "{case}"
             );

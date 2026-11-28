@@ -429,6 +429,7 @@ async fn graphql_media_rename_preview_for_anime_uses_media_file_rows() {
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -586,6 +587,7 @@ async fn graphql_media_rename_preview_for_anime_uses_saved_anime_template() {
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),
@@ -882,6 +884,7 @@ async fn apply_media_rename_for_anime_updates_media_files_and_series_movie_speci
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_collection.id.clone()),
@@ -1417,6 +1420,7 @@ async fn graphql_media_rename_preview_for_anime_tracked_destination_returns_erro
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -1915,6 +1919,7 @@ async fn apply_media_rename_for_anime_rolls_back_when_media_file_update_fails() 
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -2079,6 +2084,7 @@ async fn graphql_media_rename_preview_scopes_returned_items_without_changing_cou
         async move {
             ctx.shows
                 .create_episode(Episode {
+                    layout: None,
                     id: Id::new().0,
                     title_id,
                     collection_id: Some(collection_id),
@@ -2373,6 +2379,7 @@ async fn graphql_media_rename_preview_bulk_matches_per_title_previews() {
         let episode = ctx
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),
@@ -4995,4 +5002,185 @@ async fn a_facet_rename_blocks_only_the_title_whose_additional_would_be_stranded
     assert_eq!(free_media.len(), 1);
     assert!(std::path::Path::new(&free_media[0].file_path).starts_with(&free_destination));
     assert!(std::path::Path::new(&free_media[0].file_path).is_file());
+}
+
+/// A Community anime title whose official S01E13 and S01E14 are laid out as
+/// S02E01 and S02E02, with both files still named by official numbers.
+/// Returns the title id.
+async fn seed_laid_out_cour(ctx: &TestContext, media_root: &std::path::Path) -> String {
+    let title = create_catalog_title(
+        ctx,
+        "Lantern Harbor",
+        MediaFacet::Anime,
+        vec![ExternalId::new("tvdb".to_string(), "93031".to_string())],
+        vec!["scryer:library-numbering:community".to_string()],
+        true,
+    )
+    .await;
+    let season_dir = media_root.join("Lantern Harbor").join("Season 01");
+    std::fs::create_dir_all(&season_dir).expect("create season dir");
+    set_title_folder_path(ctx, &title.id, season_dir.parent().expect("title folder")).await;
+
+    let frozen = scryer_domain::LayoutSeasonAssignment {
+        entry_key: "anidb:83031".to_string(),
+        season_number: 2,
+        anidb_id: Some(83_031),
+        ..Default::default()
+    };
+    let mut layouts = Vec::new();
+    for (number, layout_number) in [(13, 1), (14, 2)] {
+        let episode = ctx
+            .shows
+            .create_episode(Episode {
+                layout: None,
+                id: Id::new().0,
+                title_id: title.id.clone(),
+                collection_id: None,
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(number.to_string()),
+                season_number: Some("1".to_string()),
+                episode_label: None,
+                title: Some(format!("Tide {number}")),
+                air_date: None,
+                duration_seconds: Some(1440),
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: Some(number.to_string()),
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: Some(format!("93031{number}")),
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: chrono::Utc::now(),
+            })
+            .await
+            .expect("create episode");
+        let file_path = season_dir.join(format!("Lantern.Harbor.S01E{number}.1080p.mkv"));
+        std::fs::write(&file_path, format!("tide {number}")).expect("write episode file");
+        let file_id = ctx
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: file_path.to_string_lossy().to_string(),
+                size_bytes: 7,
+                quality_label: Some("1080p".to_string()),
+                ..Default::default()
+            })
+            .await
+            .expect("insert episode file");
+        ctx.link_primary_file_to_episode(&title.id, &file_id, &episode.id)
+            .await
+            .expect("link episode file");
+        layouts.push(scryer_application::EpisodeLayoutWrite {
+            episode_id: episode.id.clone(),
+            layout: Some(scryer_domain::EpisodeLayout {
+                season_number: 2,
+                episode_number: layout_number,
+                season_name: None,
+            }),
+            entry_key: Some(frozen.entry_key.clone()),
+        });
+    }
+    ShowRepository::apply_episode_layouts(
+        &ctx.shows,
+        &title.id,
+        "community",
+        &[],
+        std::slice::from_ref(&frozen),
+        &layouts,
+    )
+    .await
+    .expect("lay the cour out");
+    title.id
+}
+
+async fn layout_applied(ctx: &TestContext, title_id: &str) -> bool {
+    let title = ctx
+        .titles
+        .get_by_id(title_id)
+        .await
+        .expect("load title")
+        .expect("title exists");
+    scryer_domain::library_layout_applied(&title.tags)
+}
+
+#[tokio::test]
+async fn a_clean_rename_apply_marks_the_files_as_following_the_layout() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Anime, media_root.path()).await;
+    let title_id = seed_laid_out_cour(&ctx, media_root.path()).await;
+    assert!(!layout_applied(&ctx, &title_id).await);
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title_id, MediaFacet::Anime)
+        .await
+        .expect("preview rename plan");
+    assert_eq!(preview.renamable, 2);
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title_id, MediaFacet::Anime, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!((result.applied, result.failed), (2, 0));
+    assert!(layout_applied(&ctx, &title_id).await);
+}
+
+#[tokio::test]
+async fn a_rename_apply_that_leaves_a_laid_out_file_behind_keeps_the_rename_pending() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Anime, media_root.path()).await;
+    let title_id = seed_laid_out_cour(&ctx, media_root.path()).await;
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title_id, MediaFacet::Anime)
+        .await
+        .expect("preview rename plan");
+    // Planning reads only the catalog, so a file that appears at one
+    // destination afterwards is found at apply and that item does not move.
+    let blocked = preview
+        .items
+        .iter()
+        .find(|item| item.current_path.contains("S01E14"))
+        .and_then(|item| item.proposed_path.clone())
+        .expect("the second episode is planned to move");
+    let blocked = std::path::PathBuf::from(blocked);
+    std::fs::create_dir_all(blocked.parent().expect("layout season")).expect("create season");
+    std::fs::write(&blocked, b"untracked").expect("write untracked file");
+
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title_id, MediaFacet::Anime, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!((result.applied, result.failed), (1, 1));
+    assert_eq!(
+        std::fs::read(&blocked).expect("read untracked file"),
+        b"untracked"
+    );
+    assert!(!layout_applied(&ctx, &title_id).await);
 }

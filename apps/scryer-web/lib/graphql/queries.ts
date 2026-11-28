@@ -363,6 +363,9 @@ const SERIES_SIDE_PANEL_EPISODE_ROW_FIELDS = `
       isFiller
       isRecap
       absoluteNumber
+      layoutSeasonNumber
+      layoutEpisodeNumber
+      layoutSeasonName
       monitored
       mediaAvailability {
         state
@@ -760,6 +763,8 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     fillerPolicy
     recapPolicy
     releaseNumbering
+    libraryNumbering
+    communityLayoutAvailable
     effectiveFillerPolicy
     effectiveRecapPolicy
     renameEnabled
@@ -2437,6 +2442,28 @@ export const mediaRenamePreviewQuery = `query MediaRenamePreview($input: MediaRe
       writeAction
       sourceSizeBytes
       sourceMtimeUnixMs
+    }
+  }
+}`;
+
+// Only what the rename plan panel shows, for a Library numbering switch.
+export const libraryNumberingSwitchPreviewQuery = `query LibraryNumberingSwitchPreview($input: LibraryNumberingSwitchPreviewInput!) {
+  libraryNumberingSwitchPreview(input: $input) {
+    fingerprint
+    total
+    renamable
+    noop
+    conflicts
+    errors
+    organizingFolderChanges
+    namingContext { titleId language currentRelativePath proposedRelativePath organizingFolderChanged }
+    items {
+      collectionId
+      currentPath
+      proposedPath
+      collision
+      reasonCode
+      writeAction
     }
   }
 }`;

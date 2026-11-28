@@ -292,6 +292,7 @@ async fn graphql_title_history_includes_download_failed_and_blocklisted_events()
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -491,6 +492,7 @@ async fn graphql_title_history_filters_by_episode_id() {
     let episode_one = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -519,6 +521,7 @@ async fn graphql_title_history_filters_by_episode_id() {
     let episode_two = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -699,6 +702,7 @@ async fn graphql_title_history_filters_skipped_import_by_episode_id() {
     let episode = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -836,6 +840,7 @@ async fn graphql_episode_history_omits_ambiguous_source_path_for_multi_file_even
     let episode_one = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -864,6 +869,7 @@ async fn graphql_episode_history_omits_ambiguous_source_path_for_multi_file_even
     let episode_two = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -1030,6 +1036,7 @@ async fn graphql_season_history_scopes_packs_and_pagination() {
     let episode_one = ctx
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),

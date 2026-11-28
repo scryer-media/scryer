@@ -2362,6 +2362,7 @@ async fn queued_manual_import_rejects_observed_targets_before_consuming_or_queue
         .await
         .expect("create observed title");
     let observed_episode = scryer_domain::Episode {
+        layout: None,
         id: Id::new().0,
         title_id: observed_title.id.clone(),
         collection_id: None,
@@ -5664,6 +5665,7 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         None,
         episode.title.as_deref(),
         parsed.quality.as_deref(),
+        None,
     );
     tokio::fs::create_dir_all(dest_path.parent().expect("destination parent"))
         .await
@@ -11219,6 +11221,8 @@ async fn automatic_single_file_import_uses_its_filename_title_evidence_for_anime
         .into_iter()
         .map(
             |(index, official_start, length, name)| scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index,
                 anidb_id: None,
                 anilist_id: None,
@@ -11799,6 +11803,8 @@ async fn manual_import_preview_keeps_catalog_numbering_inside_grabbed_episode_se
         generated_on: "2026-09-26".into(),
         corroborating_order: None,
         seasons: vec![scryer_domain::AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index: 3,
             anidb_id: None,
             anilist_id: None,
@@ -21399,6 +21405,8 @@ async fn automatic_import_maps_a_double_episode_through_an_alternate_order_bridg
         generated_on: "alternate".to_string(),
         corroborating_order: Some("alternate".to_string()),
         seasons: vec![scryer_domain::AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index: 1,
             anidb_id: None,
             anilist_id: None,

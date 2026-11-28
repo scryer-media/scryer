@@ -67,7 +67,7 @@ import {
   sortDbCollections,
   seasonHeading,
   findLatestSeasonKey,
-  episodeSortValue,
+  compareEpisodesNewestFirst,
   isSpecialsCollection,
   formatDate,
   formatFileSize,
@@ -333,7 +333,7 @@ function SeriesOverviewViewImpl({
         sortedCollections.map((collection) => [
           collection.id,
           [...(episodesByCollection[collection.id] ?? emptyEpisodes)].sort(
-            (left, right) => episodeSortValue(right) - episodeSortValue(left),
+            compareEpisodesNewestFirst,
           ),
         ]),
       ) as Record<string, CollectionEpisode[]>,

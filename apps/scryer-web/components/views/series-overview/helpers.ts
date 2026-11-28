@@ -142,6 +142,88 @@ export function episodeSortValue(episode: CollectionEpisode) {
   return Number.parseInt(match[0], 10);
 }
 
+/** True when the episode carries a library layout position. */
+export function hasEpisodeLayout(episode: CollectionEpisode) {
+  return (
+    episode.layoutSeasonNumber != null && episode.layoutEpisodeNumber != null
+  );
+}
+
+/**
+ * Orders a season's episodes newest first, by their official number. A
+ * community layout splits an official season into consecutive runs, so this
+ * is also newest first by layout, and an episode aired after the last laid-out
+ * one (not mapped yet) still comes first. Layout numbers only break ties.
+ */
+export function compareEpisodesNewestFirst(
+  left: CollectionEpisode,
+  right: CollectionEpisode,
+) {
+  return (
+    episodeSortValue(right) - episodeSortValue(left) ||
+    (right.layoutSeasonNumber ?? 0) - (left.layoutSeasonNumber ?? 0) ||
+    (right.layoutEpisodeNumber ?? 0) - (left.layoutEpisodeNumber ?? 0)
+  );
+}
+
+/**
+ * The episodes that open a new library layout season within an ordered list,
+ * mapped to that season's heading. Empty when no episode has a layout, so a
+ * season without one renders as before.
+ */
+export function layoutSeasonHeadings(
+  episodes: readonly CollectionEpisode[],
+  t: (
+    key: string,
+    values?: Record<string, string | number | boolean | null | undefined>,
+  ) => string,
+) {
+  const headings = new Map<string, string>();
+  if (!episodes.some(hasEpisodeLayout)) {
+    return headings;
+  }
+  let previous: string | null = null;
+  for (const episode of episodes) {
+    const key = hasEpisodeLayout(episode)
+      ? String(episode.layoutSeasonNumber)
+      : "";
+    if (key === previous) {
+      continue;
+    }
+    previous = key;
+    if (!key) {
+      headings.set(episode.id, t("seriesOverview.layoutSeasonOther"));
+      continue;
+    }
+    const number = t("title.seasonNumber", {
+      number: episode.layoutSeasonNumber,
+    });
+    const name = episode.layoutSeasonName?.trim();
+    headings.set(episode.id, name ? `${number}: ${name}` : number);
+  }
+  return headings;
+}
+
+/**
+ * The number an episode row shows, and the official number for its tooltip
+ * when the row shows a library layout number instead.
+ */
+export function episodeDisplayNumber(episode: CollectionEpisode) {
+  const official = episode.episodeNumber ?? episode.episodeLabel ?? "—";
+  if (!hasEpisodeLayout(episode)) {
+    return { shown: official, official: null };
+  }
+  const season = episode.seasonNumber?.trim();
+  const number = episode.episodeNumber?.trim();
+  return {
+    shown: String(episode.layoutEpisodeNumber),
+    official:
+      season && number
+        ? `S${season.padStart(2, "0")}E${number.padStart(2, "0")}`
+        : official,
+  };
+}
+
 /**
  * The name an episode row shows. Upstream metadata can drop an episode's
  * title, which then reads as a translated "TBA" rather than a blank.

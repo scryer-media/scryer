@@ -138,6 +138,8 @@ async fn rename_fixture() -> RenameFixture {
             source_size_bytes: None,
             source_mtime_unix_ms: None,
             companion_of: None,
+            episode_collision: None,
+            moves_after: None,
         }],
     );
     plan.title_folders = vec![RenamePlanTitleFolder {
@@ -322,6 +324,8 @@ async fn apply_three_file_rename(
             source_size_bytes: None,
             source_mtime_unix_ms: None,
             companion_of: None,
+            episode_collision: None,
+            moves_after: None,
         });
     }
     let mut plan = crate::library::rename::build_rename_plan_from_items(

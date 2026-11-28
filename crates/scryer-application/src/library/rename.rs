@@ -131,7 +131,30 @@ pub struct RenamePlanItem {
     /// still round-trips.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub companion_of: Option<String>,
+    /// Set when the item is skipped because its destination is where another
+    /// episode's file of the same title sits: the episodes of each file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_collision: Option<RenameEpisodeCollision>,
+    /// Set on a move whose destination is where another file of the same plan
+    /// sits today and that file moves elsewhere first: the occupant's
+    /// `current_path`. The plan lists the occupant earlier, and apply moves
+    /// this item only once the occupant has moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moves_after: Option<String>,
 }
+
+/// The two files of a destination collision between episodes of one title.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RenameEpisodeCollision {
+    /// The episodes of the file that was to move.
+    pub episode_ids: Vec<String>,
+    /// The episodes of the file already at the destination.
+    pub occupant_episode_ids: Vec<String>,
+}
+
+/// Reason code of an item skipped because another episode's file of the same
+/// title sits at its destination.
+pub const RENAME_COLLISION_WITH_OTHER_EPISODE: &str = "collision_with_other_episode";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenamePlan {
@@ -163,6 +186,128 @@ pub struct RenamePlan {
     pub folder_repairs: Vec<RenamePlanTitleFolder>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub naming_context: Vec<RenameNamingContext>,
+    /// The Community titles of the plan whose files are not yet known to
+    /// follow their layout. Never serialized and never part of the
+    /// fingerprint: it only decides, once the plan is applied, which titles
+    /// now follow their layout.
+    #[serde(skip)]
+    pub layout_checks: Vec<RenameLayoutCheck>,
+}
+
+/// Episode layouts a plan is built from in place of the stored ones, by
+/// episode id: the layout a Library numbering switch would write. An episode
+/// missing from the map has no layout.
+pub(crate) type ProposedEpisodeLayouts = HashMap<String, Option<scryer_domain::EpisodeLayout>>;
+
+/// What a Library numbering switch did: the saved title, and the rename that
+/// moved its files. `rename` is `None` for a title without files, which is
+/// saved directly.
+#[derive(Debug, Clone)]
+pub struct LibraryNumberingSwitchResult {
+    pub title: Title,
+    pub rename: Option<RenameApplyResult>,
+}
+
+/// `tags` carrying `numbering`. Official is the default and is stored as no
+/// tag, as the title options store it.
+pub(crate) fn tags_with_library_numbering(
+    tags: &[String],
+    numbering: scryer_domain::LibraryNumbering,
+) -> Vec<String> {
+    let mut tags = tags
+        .iter()
+        .filter(|tag| !tag.starts_with(scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX))
+        .cloned()
+        .collect::<Vec<_>>();
+    if numbering != scryer_domain::LibraryNumbering::Official {
+        tags.push(format!(
+            "{}{}",
+            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
+            numbering.as_str()
+        ));
+    }
+    tags
+}
+
+/// Whether a plan item keeps a numbering switch from going ahead: a file the
+/// rename cannot place, a destination another file holds, or a chain of moves
+/// that cannot settle.
+fn rename_item_blocks_numbering_switch(item: &RenamePlanItem) -> bool {
+    item.write_action == RenameWriteAction::Error
+        || item.collision
+        || item.episode_collision.is_some()
+}
+
+/// What a plan was built from for one Community title, so applying it can
+/// tell whether the title's files now follow its layout.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RenameLayoutCheck {
+    pub title_id: String,
+    /// Every episode of the title with the layout it had, by episode id.
+    pub layouts: Vec<(String, Option<scryer_domain::EpisodeLayout>)>,
+    /// The current paths of the title's files that hold a laid-out episode.
+    pub layout_file_paths: HashSet<String>,
+}
+
+impl RenameLayoutCheck {
+    fn from_episodes(title_id: &str, episodes: &[Episode], media_files: &[TitleMediaFile]) -> Self {
+        let mut layouts = episodes
+            .iter()
+            .map(|episode| (episode.id.clone(), episode.layout.clone()))
+            .collect::<Vec<_>>();
+        layouts.sort_by(|left, right| left.0.cmp(&right.0));
+        let laid_out = episodes
+            .iter()
+            .filter(|episode| episode.layout.is_some())
+            .map(|episode| episode.id.as_str())
+            .collect::<HashSet<_>>();
+        let layout_file_paths = media_files
+            .iter()
+            .filter(|file| {
+                file.episode_id
+                    .as_deref()
+                    .is_some_and(|episode_id| laid_out.contains(episode_id))
+            })
+            .map(|file| file.file_path.clone())
+            .collect();
+        Self {
+            title_id: title_id.to_string(),
+            layouts,
+            layout_file_paths,
+        }
+    }
+
+    /// Whether every file holding a laid-out episode now sits where the
+    /// layout puts it: moved there by this apply, or already there.
+    fn files_follow_layout(&self, results: &[RenameApplyItemResult]) -> bool {
+        let mut settled = HashSet::new();
+        for result in results {
+            if !self.layout_file_paths.contains(&result.current_path) {
+                continue;
+            }
+            let in_place = result.status == RenameApplyStatus::Applied
+                || (result.write_action == RenameWriteAction::Noop
+                    && result.status != RenameApplyStatus::Failed);
+            if !in_place {
+                return false;
+            }
+            settled.insert(result.current_path.as_str());
+        }
+        settled.len() == self.layout_file_paths.len()
+    }
+
+    fn layouts_unchanged(&self, episodes: &[Episode]) -> bool {
+        let mut current = episodes
+            .iter()
+            .map(|episode| (episode.id.as_str(), episode.layout.as_ref()))
+            .collect::<Vec<_>>();
+        current.sort_by(|left, right| left.0.cmp(right.0));
+        current.len() == self.layouts.len()
+            && current
+                .iter()
+                .zip(&self.layouts)
+                .all(|(current, planned)| current.0 == planned.0 && current.1 == planned.1.as_ref())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -426,6 +571,7 @@ impl AppUseCase {
             Some(title.id.clone()),
             settings,
             &effective_languages,
+            None,
         )
         .await
     }
@@ -497,6 +643,7 @@ impl AppUseCase {
                     Some(title.id.clone()),
                     settings,
                     &effective_languages,
+                    None,
                 )
                 .await
             }
@@ -524,8 +671,15 @@ impl AppUseCase {
         let mut titles = self.facet_rename_manageable_titles(actor, &facet).await?;
         titles.sort_by(|left, right| left.id.cmp(&right.id));
         let effective_languages = self.resolve_metadata_languages_for_titles(&titles).await;
-        self.build_rename_plan_for_titles(facet, &titles, None, settings, &effective_languages)
-            .await
+        self.build_rename_plan_for_titles(
+            facet,
+            &titles,
+            None,
+            settings,
+            &effective_languages,
+            None,
+        )
+        .await
     }
 
     /// The facet's titles the actor may manage, in catalog list order.
@@ -630,6 +784,228 @@ impl AppUseCase {
             .await
     }
 
+    /// The rename a switch of the title's Library numbering to `numbering`
+    /// would apply, planned against the layout that numbering would leave.
+    /// Reads only; the setting and the layout stay as they are.
+    pub async fn preview_library_numbering_switch(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: MediaFacet,
+        numbering: scryer_domain::LibraryNumbering,
+    ) -> AppResult<RenamePlan> {
+        let (_, plan) = self
+            .library_numbering_switch_plan(actor, title_id, facet, numbering)
+            .await?;
+        Ok(plan)
+    }
+
+    /// Change a title's Library numbering together with the rename that moves
+    /// its files to it.
+    ///
+    /// The plan is rebuilt for `numbering` and must match `plan_fingerprint`,
+    /// or the switch is refused with `LIBRARY_RENAME_STALE_PLAN`. A plan with
+    /// a file it cannot move, a destination collision or a chain that cannot
+    /// settle is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Either
+    /// way nothing changes.
+    ///
+    /// Otherwise the setting and its layout are saved first, and the rename
+    /// is then built from the stored state and applied against the same
+    /// fingerprint. A rename that fails or is refused at that point leaves the
+    /// setting saved and the title not marked as following its layout; a later
+    /// rename finishes it. A title without files is saved with no rename.
+    pub async fn apply_library_numbering_switch(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: MediaFacet,
+        numbering: scryer_domain::LibraryNumbering,
+        plan_fingerprint: &str,
+    ) -> AppResult<LibraryNumberingSwitchResult> {
+        let title = self
+            .load_title_for_numbering_switch(actor, title_id, &facet)
+            .await?;
+        if !self
+            .services
+            .library
+            .media_files
+            .title_has_media_files(&title.id)
+            .await?
+        {
+            // Not the switch's allowance: a file linked since the read above
+            // makes the store refuse, rather than leave it named for the old
+            // numbering.
+            let title = self
+                .update_title_metadata_checked(
+                    actor,
+                    &title.id,
+                    None,
+                    None,
+                    Some(tags_with_library_numbering(&title.tags, numbering)),
+                    None,
+                    false,
+                )
+                .await?;
+            self.clear_library_layout_choice(&title.id).await;
+            return Ok(LibraryNumberingSwitchResult {
+                title,
+                rename: None,
+            });
+        }
+        // Held for the whole switch, so no rename job moves this title's files
+        // between the plan and the apply.
+        let _rename_guard = self
+            .runtime
+            .jobs
+            .interactive_operation_guards
+            .try_acquire(&title_rename_guard_key(&title.id))
+            .await
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::error_reasons::library::RENAME_ALREADY_RUNNING,
+                    format!("a rename is already running for {}", title.name),
+                )
+            })?;
+        let (title, proposed) = self
+            .library_numbering_switch_plan(actor, title_id, facet.clone(), numbering)
+            .await?;
+        if proposed.fingerprint != plan_fingerprint {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::RENAME_STALE_PLAN,
+                "rename_stale_plan",
+            ));
+        }
+        if proposed
+            .items
+            .iter()
+            .any(rename_item_blocks_numbering_switch)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::NUMBERING_SWITCH_PLAN_BLOCKED,
+                "the rename for this numbering has files it cannot move; the numbering was not changed",
+            ));
+        }
+        let title = self
+            .update_title_metadata_checked(
+                actor,
+                &title.id,
+                None,
+                None,
+                Some(tags_with_library_numbering(&title.tags, numbering)),
+                None,
+                true,
+            )
+            .await?;
+        self.clear_library_layout_choice(&title.id).await;
+        let preview = self
+            .preview_rename_for_title(actor, &title.id, facet.clone())
+            .await?;
+        let rename = self
+            .apply_rename_for_title_after_preview(
+                actor,
+                &title.id,
+                facet,
+                preview,
+                plan_fingerprint,
+            )
+            .await?;
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&title.id)
+            .await?
+            .unwrap_or(title);
+        Ok(LibraryNumberingSwitchResult {
+            title,
+            rename: Some(rename),
+        })
+    }
+
+    async fn load_title_for_numbering_switch(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: &MediaFacet,
+    ) -> AppResult<Title> {
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {}", title_id),
+                )
+            })?;
+        self.require_library_permission(
+            actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        if &title.facet != facet {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                "requested facet does not match title facet",
+            ));
+        }
+        Ok(title)
+    }
+
+    /// The title as it stands and the rename plan for it under `numbering`.
+    async fn library_numbering_switch_plan(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: MediaFacet,
+        numbering: scryer_domain::LibraryNumbering,
+    ) -> AppResult<(Title, RenamePlan)> {
+        let title = self
+            .load_title_for_numbering_switch(actor, title_id, &facet)
+            .await?;
+        // A title without files switches with no rename, so the renamer being
+        // off does not stand in its way; its plan is simply empty.
+        if !self.resolve_rename_enabled(&facet).await?
+            && self
+                .services
+                .library
+                .media_files
+                .title_has_media_files(&title.id)
+                .await?
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::RENAMER_DISABLED,
+                "renamer_disabled",
+            ));
+        }
+        let mut proposed_title = title.clone();
+        proposed_title.tags = tags_with_library_numbering(&title.tags, numbering);
+        // A switch drops the mark, so the plan is the one a title without it
+        // gets.
+        proposed_title
+            .tags
+            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+        let layouts = self.proposed_library_layouts(&title, numbering).await?;
+        let settings = self.read_rename_plan_settings(&facet).await?;
+        let effective_languages = self
+            .resolve_metadata_languages_for_titles(std::slice::from_ref(&title))
+            .await;
+        let plan = self
+            .build_rename_plan_for_titles(
+                facet,
+                std::slice::from_ref(&proposed_title),
+                Some(title.id.clone()),
+                settings,
+                &effective_languages,
+                Some(&layouts),
+            )
+            .await?;
+        Ok((title, plan))
+    }
+
     pub async fn apply_rename_for_facet(
         &self,
         actor: &User,
@@ -660,6 +1036,7 @@ impl AppUseCase {
                 None,
                 settings,
                 &effective_languages,
+                None,
             )
             .await?;
 
@@ -826,7 +1203,57 @@ impl AppUseCase {
             ));
         }
 
-        self.apply_rename_plan(actor, preview).await
+        let layout_checks = preview.layout_checks.clone();
+        let result = self.apply_rename_plan(actor, preview).await?;
+        self.record_layouts_applied(&layout_checks, &result.items)
+            .await;
+        Ok(result)
+    }
+
+    /// Tag each Community title whose files this apply left following its
+    /// layout: every file holding a laid-out episode moved or already sat in
+    /// place, and no episode's layout changed since the plan was built. The
+    /// layout check and the tag write hold the layout write lock, so a layout
+    /// written meanwhile either shows up in the check or clears the tag after
+    /// it. Reads the episodes once per such title; touches no file.
+    async fn record_layouts_applied(
+        &self,
+        checks: &[RenameLayoutCheck],
+        results: &[RenameApplyItemResult],
+    ) {
+        for check in checks {
+            if !check.files_follow_layout(results) {
+                continue;
+            }
+            let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
+                .lock()
+                .await;
+            let episodes = match self
+                .services
+                .catalog
+                .shows
+                .list_episodes_for_title(&check.title_id)
+                .await
+            {
+                Ok(episodes) => episodes,
+                Err(error) => {
+                    warn!(title_id = %check.title_id, %error, "could not re-read the layout after a rename");
+                    continue;
+                }
+            };
+            if !check.layouts_unchanged(&episodes) {
+                continue;
+            }
+            if let Err(error) = self
+                .services
+                .catalog
+                .titles
+                .set_library_layout_applied(&check.title_id)
+                .await
+            {
+                warn!(title_id = %check.title_id, %error, "could not record that the files follow the layout");
+            }
+        }
     }
 
     /// Give one media file the name its current episode links render, the way
@@ -879,6 +1306,7 @@ impl AppUseCase {
                 Some(title.id.clone()),
                 settings,
                 &effective_languages,
+                None,
             )
             .await?;
         let Some(mut item) = plan
@@ -1072,61 +1500,70 @@ impl AppUseCase {
             .resolve_import_file_permissions(library_id.as_deref(), &preview.facet)
             .await?;
 
-        let mut item_results = self
-            .services
-            .library
-            .library_renamer
-            .apply_plan(&preview, &permissions)
-            .await?;
         // Which planned companions belong to which media file, so a media file
         // that has to be rolled back takes its sidecars back with it (#224).
         let companions_by_primary = rename_companions_by_primary(&preview);
 
-        // The new paths of applied media files are written a chunk at a time,
-        // each chunk in one transaction. A chunk that fails keeps nothing and
-        // its items go through the item-by-item write below, which handles a
-        // failure by rolling that item back exactly as before.
-        let persisted = self.persist_rename_media_paths_batched(&item_results).await;
-
-        // Indexed rather than iterated: rolling a primary back also rewrites
-        // its companions' results, which sit elsewhere in the same vector.
-        for index in 0..item_results.len() {
-            if item_results[index].status != RenameApplyStatus::Applied || persisted[index] {
+        // A move onto the path another file of the plan holds runs in a later
+        // stage than that file, and only once that file has moved and its new
+        // path is recorded. An occupant whose path could not be recorded is
+        // still where its rollback can put it back, because nothing has taken
+        // its old path. A plan without such moves is one stage.
+        let primary_paths = preview
+            .items
+            .iter()
+            .filter(|item| item.companion_of.is_none())
+            .map(|item| item.current_path.as_str())
+            .collect::<HashSet<_>>();
+        let stages = rename_apply_stages(&preview.items);
+        let mut slots: Vec<Option<RenameApplyItemResult>> =
+            (0..preview.items.len()).map(|_| None).collect();
+        let mut settled_occupants = HashSet::<String>::new();
+        let stage_template = RenamePlan {
+            items: Vec::new(),
+            ..preview.clone()
+        };
+        for stage in stages {
+            let mut stage_plan = stage_template.clone();
+            let mut indexes = Vec::with_capacity(stage.len());
+            stage_plan.items = Vec::with_capacity(stage.len());
+            for index in stage {
+                let item = &preview.items[index];
+                match item.moves_after.as_deref() {
+                    Some(occupant) if primary_paths.contains(occupant) => {
+                        if !settled_occupants.contains(occupant) {
+                            slots[index] = Some(rename_item_left_for_occupant(item));
+                            continue;
+                        }
+                        let mut item = item.clone();
+                        item.moves_after = None;
+                        stage_plan.items.push(item);
+                    }
+                    _ => stage_plan.items.push(item.clone()),
+                }
+                indexes.push(index);
+            }
+            if stage_plan.items.is_empty() {
                 continue;
             }
-            let Some(final_path) = item_results[index].final_path.clone() else {
-                continue;
-            };
-            let Err(failure) = self
-                .persist_rename_item_paths(&item_results[index], &final_path)
-                .await
-            else {
-                continue;
-            };
-
-            let rollback = self
-                .rollback_rename_item_after_db_failure(&item_results[index], &failure.state)
+            let mut stage_results = self
+                .services
+                .library
+                .library_renamer
+                .apply_plan(&stage_plan, &permissions)
+                .await?;
+            self.persist_rename_stage_paths(&mut stage_results, &companions_by_primary)
                 .await;
-            let current_path = item_results[index].current_path.clone();
-            let companion_detail = self
-                .rollback_rename_companions_for_primary(
-                    &current_path,
-                    companions_by_primary.get(current_path.as_str()),
-                    &mut item_results,
-                )
-                .await;
-
-            let item = &mut item_results[index];
-            item.status = RenameApplyStatus::Failed;
-            item.reason_code = "db_update_failed".into();
-            item.error_message = Some(format!(
-                "{}; {}{companion_detail}",
-                failure.error, rollback.detail
-            ));
-            if rollback.fully_restored {
-                item.final_path = Some(item.current_path.clone());
+            for (index, result) in indexes.into_iter().zip(stage_results) {
+                if preview.items[index].companion_of.is_none()
+                    && result.status == RenameApplyStatus::Applied
+                {
+                    settled_occupants.insert(result.current_path.clone());
+                }
+                slots[index] = Some(result);
             }
         }
+        let mut item_results = slots.into_iter().flatten().collect::<Vec<_>>();
 
         let unrecorded_titles = self
             .persist_rename_title_folders(&preview, &item_results, item_title_ids)
@@ -1195,6 +1632,58 @@ impl AppUseCase {
         }
 
         Ok(result)
+    }
+
+    /// Record the new paths of one stage's applied media files. The paths are
+    /// written a chunk at a time, each chunk in one transaction. A chunk that
+    /// fails keeps nothing and its items go through the item-by-item write,
+    /// which handles a failure by rolling that item back.
+    async fn persist_rename_stage_paths(
+        &self,
+        stage_results: &mut [RenameApplyItemResult],
+        companions_by_primary: &HashMap<&str, Vec<String>>,
+    ) {
+        let persisted = self.persist_rename_media_paths_batched(stage_results).await;
+
+        // Indexed rather than iterated: rolling a primary back also rewrites
+        // its companions' results, which sit elsewhere in the same vector.
+        for index in 0..stage_results.len() {
+            if stage_results[index].status != RenameApplyStatus::Applied || persisted[index] {
+                continue;
+            }
+            let Some(final_path) = stage_results[index].final_path.clone() else {
+                continue;
+            };
+            let Err(failure) = self
+                .persist_rename_item_paths(&stage_results[index], &final_path)
+                .await
+            else {
+                continue;
+            };
+
+            let rollback = self
+                .rollback_rename_item_after_db_failure(&stage_results[index], &failure.state)
+                .await;
+            let current_path = stage_results[index].current_path.clone();
+            let companion_detail = self
+                .rollback_rename_companions_for_primary(
+                    &current_path,
+                    companions_by_primary.get(current_path.as_str()),
+                    stage_results,
+                )
+                .await;
+
+            let item = &mut stage_results[index];
+            item.status = RenameApplyStatus::Failed;
+            item.reason_code = "db_update_failed".into();
+            item.error_message = Some(format!(
+                "{}; {}{companion_detail}",
+                failure.error, rollback.detail
+            ));
+            if rollback.fully_restored {
+                item.final_path = Some(item.current_path.clone());
+            }
+        }
     }
 
     /// Rename the paired title's name of every renamed file that shares its
@@ -2748,11 +3237,13 @@ impl AppUseCase {
         title_id: Option<String>,
         settings: RenamePlanSettings,
         effective_languages: &HashMap<String, String>,
+        proposed_layouts: Option<&ProposedEpisodeLayouts>,
     ) -> AppResult<RenamePlan> {
         let mut planning = RenamePlanningState::default();
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
+        let mut layout_checks = Vec::new();
         for title in titles {
             let effective_language = effective_languages
                 .get(&title.id)
@@ -2764,6 +3255,8 @@ impl AppUseCase {
                     effective_language,
                     &settings,
                     &mut planning,
+                    &mut layout_checks,
+                    proposed_layouts,
                 )
                 .await?;
             // A movie whose folder move would strand an Additional is blocked
@@ -2809,6 +3302,7 @@ impl AppUseCase {
         );
         plan.title_folders = title_folders;
         plan.folder_repairs = folder_repairs;
+        plan.layout_checks = layout_checks;
         // First title wins for a repeated id, as a linear search would.
         let mut titles_by_id = HashMap::with_capacity(titles.len());
         for title in titles {
@@ -2947,6 +3441,8 @@ impl AppUseCase {
         effective_language: &str,
         settings: &RenamePlanSettings,
         planning: &mut RenamePlanningState,
+        layout_checks: &mut Vec<RenameLayoutCheck>,
+        proposed_layouts: Option<&ProposedEpisodeLayouts>,
     ) -> AppResult<(Vec<RenamePlanItem>, Option<RenamePlanTitleFolder>)> {
         let mut title = title.clone();
         if title
@@ -3008,7 +3504,7 @@ impl AppUseCase {
                 title.year,
             )),
         };
-        let episodes = match title.facet {
+        let mut episodes = match title.facet {
             MediaFacet::Movie => Vec::new(),
             MediaFacet::Series | MediaFacet::Anime => {
                 self.services
@@ -3018,6 +3514,30 @@ impl AppUseCase {
                     .await?
             }
         };
+        // A numbering switch plans against the layout it would write.
+        if let Some(proposed) = proposed_layouts {
+            for episode in &mut episodes {
+                episode.layout = proposed.get(&episode.id).cloned().flatten();
+            }
+        }
+
+        // The episodes of each file, for a move that waits on another file and
+        // has to be skipped once the plan settles. Only the community layout
+        // plans such moves.
+        let community = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+            == scryer_domain::LibraryNumbering::Community;
+        let chain_episode_ids = if community {
+            episode_ids_by_media_file(&media_files)
+        } else {
+            HashMap::new()
+        };
+        if community && !scryer_domain::library_layout_applied(&title.tags) {
+            layout_checks.push(RenameLayoutCheck::from_episodes(
+                &title.id,
+                &episodes,
+                &media_files,
+            ));
+        }
 
         // Item building stats every source file and probes every destination,
         // so it runs on the blocking pool instead of stalling a runtime worker
@@ -3071,7 +3591,8 @@ impl AppUseCase {
         };
 
         let items = self.normalize_existing_rename_collisions(items).await?;
-        let items = self.refuse_cross_root_rename_items(&title, items).await?;
+        let mut items = self.refuse_cross_root_rename_items(&title, items).await?;
+        settle_chained_moves(&mut items, &chain_episode_ids);
         let items = self.plan_rename_companions(items, planning).await?;
         Ok((items, Some(title_folder)))
     }
@@ -3439,6 +3960,18 @@ impl AppUseCase {
             }
         }
 
+        // A move that waits on its occupant lands where the catalog tracks
+        // that occupant today; the occupant moves first, so it is no conflict.
+        let occupant_file_ids = items
+            .iter()
+            .filter_map(|item| item.moves_after.clone())
+            .collect::<HashSet<_>>();
+        let occupant_file_ids = items
+            .iter()
+            .filter(|item| occupant_file_ids.contains(&item.current_path))
+            .filter_map(|item| Some((item.current_path.clone(), item.media_file_id.clone()?)))
+            .collect::<HashMap<_, _>>();
+
         let mut out = Vec::with_capacity(items.len());
 
         for mut item in items {
@@ -3457,6 +3990,11 @@ impl AppUseCase {
 
             let tracked_media_conflict = tracked_media_file.as_ref().is_some_and(|media_file| {
                 item.media_file_id.as_deref() != Some(media_file.id.as_str())
+                    && item
+                        .moves_after
+                        .as_ref()
+                        .and_then(|occupant| occupant_file_ids.get(occupant))
+                        != Some(&media_file.id)
             });
             let tracked_collection_conflict =
                 tracked_collection.as_ref().is_some_and(|collection| {
@@ -4467,6 +5005,7 @@ fn insert_title_order_tokens(
 pub(crate) fn render_episode_folder_name(
     title: &Title,
     season: u32,
+    season_name: Option<&str>,
     season_template: &str,
     specials_template: &str,
 ) -> String {
@@ -4477,6 +5016,10 @@ pub(crate) fn render_episode_folder_name(
     };
     let mut tokens = build_title_folder_tokens(title, title.year);
     tokens.insert("season".to_string(), season.to_string());
+    tokens.insert(
+        "season_name".to_string(),
+        season_name.unwrap_or_default().to_string(),
+    );
     let rendered = render_title_folder_template_components(template, &tokens);
     if rendered.is_empty() {
         render_title_folder_template(default_template, &tokens)
@@ -4569,6 +5112,7 @@ fn episode_parent_path_for_renamed_file(
     media_root: &str,
     folder_template: &str,
     season: Option<u32>,
+    season_name: Option<&str>,
     season_folder_template: &str,
     specials_folder_template: &str,
 ) -> PathBuf {
@@ -4587,6 +5131,7 @@ fn episode_parent_path_for_renamed_file(
     desired_root.join(render_episode_folder_name(
         title,
         season,
+        season_name,
         season_folder_template,
         specials_folder_template,
     ))
@@ -4651,6 +5196,9 @@ struct ResolvedSeriesRenameMetadata {
     episode: String,
     absolute_episode: String,
     episode_title: String,
+    /// The layout season's name, when the file sits in a community layout
+    /// season that has one; empty otherwise.
+    season_name: String,
 }
 
 #[derive(Clone)]
@@ -4740,6 +5288,8 @@ fn rename_plan_item(
         source_size_bytes,
         source_mtime_unix_ms,
         companion_of: None,
+        episode_collision: None,
+        moves_after: None,
     }
 }
 
@@ -4928,6 +5478,87 @@ fn title_folder_overlap_in<'a>(
         }
     }
     None
+}
+
+/// The plan's items in the stages they apply in, each in plan order. A move
+/// that waits on another primary of the plan applies one stage after it; a
+/// companion applies with its media file; everything else is stage zero.
+fn rename_apply_stages(items: &[RenamePlanItem]) -> Vec<Vec<usize>> {
+    let primaries = items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| item.companion_of.is_none())
+        .map(|(index, item)| (item.current_path.as_str(), index))
+        .collect::<HashMap<_, _>>();
+    let mut stage_of = vec![None::<usize>; items.len()];
+    let mut walk = Vec::new();
+    for start in 0..items.len() {
+        if items[start].companion_of.is_some() || stage_of[start].is_some() {
+            continue;
+        }
+        // Walk to the first occupant whose stage is known or that waits on
+        // nothing, then number the walk back up. Planning breaks cycles, and
+        // a revisit on this walk is treated as waiting on nothing.
+        let mut current = start;
+        let base = loop {
+            if let Some(stage) = stage_of[current] {
+                break stage + 1;
+            }
+            if walk.contains(&current) {
+                break 0;
+            }
+            walk.push(current);
+            match items[current]
+                .moves_after
+                .as_deref()
+                .and_then(|occupant| primaries.get(occupant))
+            {
+                Some(&occupant) => current = occupant,
+                None => break 0,
+            }
+        };
+        let mut stage = base;
+        while let Some(index) = walk.pop() {
+            if stage_of[index].is_none() {
+                stage_of[index] = Some(stage);
+            }
+            stage = stage_of[index].unwrap_or(stage) + 1;
+        }
+    }
+    let mut stages = Vec::<Vec<usize>>::new();
+    for (index, item) in items.iter().enumerate() {
+        let stage = match item.companion_of.as_deref() {
+            Some(primary) => primaries
+                .get(primary)
+                .and_then(|&primary| stage_of[primary])
+                .unwrap_or(0),
+            None => stage_of[index].unwrap_or(0),
+        };
+        if stages.len() <= stage {
+            stages.resize_with(stage + 1, Vec::new);
+        }
+        stages[stage].push(index);
+    }
+    stages
+}
+
+/// The result of a move left in place because the file at its destination
+/// did not move, or moved without its new path being recorded.
+fn rename_item_left_for_occupant(item: &RenamePlanItem) -> RenameApplyItemResult {
+    RenameApplyItemResult {
+        collection_id: item.collection_id.clone(),
+        media_file_id: item.media_file_id.clone(),
+        series_movie_link_ids: item.series_movie_link_ids.clone(),
+        current_path: item.current_path.clone(),
+        proposed_path: item.proposed_path.clone(),
+        final_path: None,
+        write_action: item.write_action.clone(),
+        status: RenameApplyStatus::Skipped,
+        reason_code: RENAME_COLLISION_WITH_OTHER_EPISODE.to_string(),
+        error_message: Some(
+            "left in place because the file at its destination did not move".to_string(),
+        ),
+    }
 }
 
 /// Planned companions grouped by the `current_path` of the media file they
@@ -5137,6 +5768,7 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "episode"
             | "episode_title"
             | "absolute_episode"
+            | "season_name"
     ) || TITLE_EXTERNAL_ID_TOKENS
         .iter()
         .any(|(token_name, _)| *token_name == token)
@@ -5169,7 +5801,12 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             MediaFacet::Movie => token == "edition",
             MediaFacet::Series | MediaFacet::Anime => matches!(
                 token,
-                "season" | "season_order" | "episode" | "episode_title" | "absolute_episode"
+                "season"
+                    | "season_order"
+                    | "episode"
+                    | "episode_title"
+                    | "absolute_episode"
+                    | "season_name"
             ),
         }
 }
@@ -5189,7 +5826,7 @@ fn is_supported_title_folder_token(token: &str) -> bool {
 }
 
 fn is_supported_season_folder_token(token: &str) -> bool {
-    token == "season" || is_supported_title_folder_token(token)
+    matches!(token, "season" | "season_name") || is_supported_title_folder_token(token)
 }
 
 fn insert_title_external_id_tokens(tokens: &mut BTreeMap<String, String>, title: &Title) {
@@ -5604,6 +6241,8 @@ pub(crate) struct SeriesRenameNumbering<'a> {
     pub(crate) episode: &'a str,
     pub(crate) absolute_episode: &'a str,
     pub(crate) episode_title: &'a str,
+    /// The layout season's name; empty for a file under official numbers.
+    pub(crate) season_name: &'a str,
 }
 
 pub(crate) fn insert_series_rename_tokens(
@@ -5624,6 +6263,7 @@ pub(crate) fn insert_series_rename_tokens(
         "episode_title".to_string(),
         numbering.episode_title.to_string(),
     );
+    tokens.insert("season_name".to_string(), numbering.season_name.to_string());
 }
 
 fn resolve_rendered_rename_filename(
@@ -5764,7 +6404,20 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
             .then_with(|| left.file.id.cmp(&right.file.id))
     });
 
-    grouped_files
+    // Under the community layout a file's destination can be where another
+    // episode's file sits today; that file's episodes are recorded beside the
+    // skip so the collision can be shown.
+    let guard_episode_collisions = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        == scryer_domain::LibraryNumbering::Community
+        && episodes_by_id
+            .values()
+            .any(|episode| episode.layout.is_some());
+    let source_episode_ids = grouped_files
+        .iter()
+        .map(|source| source.episode_ids.clone())
+        .collect::<Vec<_>>();
+
+    let mut items = grouped_files
         .into_iter()
         .map(|source| {
             build_series_media_file_rename_plan_item(
@@ -5783,7 +6436,213 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
                 planning,
             )
         })
+        .collect::<Vec<_>>();
+    if guard_episode_collisions {
+        mark_episode_destination_collisions(&mut items, &source_episode_ids);
+    }
+    items
+}
+
+/// Resolve each move whose destination is the current path of another file in
+/// the same title's plan. When that occupant itself moves elsewhere, the move
+/// waits for it: it records the occupant in `moves_after`, and the plan is
+/// reordered so every occupant comes before the moves that wait on it. When
+/// the occupant stays, is skipped, or the moves form a cycle, the move is
+/// skipped with the episodes of both files. The disk never overwrites, so a
+/// destination still taken at apply fails on its own.
+fn mark_episode_destination_collisions(
+    items: &mut Vec<RenamePlanItem>,
+    episode_ids: &[Vec<String>],
+) {
+    let current_paths = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| (rename_planning_path_key(&item.current_path), index))
+        .collect::<HashMap<_, _>>();
+    let occupants = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            if item.write_action != RenameWriteAction::Move {
+                return None;
+            }
+            let proposed = item.proposed_path.as_deref()?;
+            current_paths
+                .get(&rename_planning_path_key(proposed))
+                .copied()
+                .filter(|&occupant| occupant != index)
+        })
+        .collect::<Vec<_>>();
+    if occupants.iter().all(Option::is_none) {
+        return;
+    }
+
+    let moves = resolve_chained_moves(items, &occupants);
+    for (index, occupant) in occupants.iter().enumerate() {
+        let Some(occupant) = *occupant else {
+            continue;
+        };
+        if moves[index] {
+            items[index].moves_after = Some(items[occupant].current_path.clone());
+            continue;
+        }
+        let collision = RenameEpisodeCollision {
+            episode_ids: episode_ids.get(index).cloned().unwrap_or_default(),
+            occupant_episode_ids: episode_ids.get(occupant).cloned().unwrap_or_default(),
+        };
+        skip_for_episode_collision(&mut items[index], collision);
+    }
+
+    order_occupants_first(items, &occupants);
+}
+
+fn skip_for_episode_collision(item: &mut RenamePlanItem, collision: RenameEpisodeCollision) {
+    item.collision = true;
+    item.reason_code = RENAME_COLLISION_WITH_OTHER_EPISODE.to_string();
+    item.write_action = RenameWriteAction::Skip;
+    item.episode_collision = Some(collision);
+    item.moves_after = None;
+}
+
+fn episode_ids_by_media_file(media_files: &[TitleMediaFile]) -> HashMap<String, Vec<String>> {
+    let mut episode_ids = HashMap::<String, Vec<String>>::new();
+    for file in media_files {
+        let ids = episode_ids.entry(file.id.clone()).or_default();
+        if let Some(episode_id) = file.episode_id.as_ref()
+            && !ids.contains(episode_id)
+        {
+            ids.push(episode_id.clone());
+        }
+    }
+    episode_ids
+}
+
+/// Re-check every move that waits on an occupant once the later planning
+/// steps have run: an occupant those steps refused no longer moves, so the
+/// moves waiting on it are skipped as a collision too. Occupants precede the
+/// moves that wait on them, so one forward pass settles whole chains.
+fn settle_chained_moves(
+    items: &mut [RenamePlanItem],
+    episode_ids_by_file: &HashMap<String, Vec<String>>,
+) {
+    if items.iter().all(|item| item.moves_after.is_none()) {
+        return;
+    }
+    let positions = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| (item.current_path.clone(), index))
+        .collect::<HashMap<_, _>>();
+    for index in 0..items.len() {
+        let Some(occupant_path) = items[index].moves_after.clone() else {
+            continue;
+        };
+        if items[index].write_action != RenameWriteAction::Move {
+            items[index].moves_after = None;
+            continue;
+        }
+        let occupant = positions.get(&occupant_path).copied();
+        if occupant.is_some_and(|occupant| {
+            occupant < index && items[occupant].write_action == RenameWriteAction::Move
+        }) {
+            continue;
+        }
+        let episodes_of = |item: Option<&RenamePlanItem>| {
+            item.and_then(|item| item.media_file_id.as_ref())
+                .and_then(|file_id| episode_ids_by_file.get(file_id))
+                .cloned()
+                .unwrap_or_default()
+        };
+        let collision = RenameEpisodeCollision {
+            episode_ids: episodes_of(Some(&items[index])),
+            occupant_episode_ids: episodes_of(occupant.map(|occupant| &items[occupant])),
+        };
+        skip_for_episode_collision(&mut items[index], collision);
+    }
+}
+
+/// Whether each item will move: a move with no occupant does, and a move
+/// whose occupant moves does too. An occupant that stays, and every member of
+/// a cycle, blocks the moves that wait on it. Each item is walked once.
+fn resolve_chained_moves(items: &[RenamePlanItem], occupants: &[Option<usize>]) -> Vec<bool> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum State {
+        Unknown,
+        Visiting,
+        Done(bool),
+    }
+    let mut states = vec![State::Unknown; items.len()];
+    let mut stack = Vec::new();
+    for start in 0..items.len() {
+        let mut current = start;
+        let outcome = loop {
+            match states[current] {
+                State::Done(outcome) => break outcome,
+                // Back at a move already on this walk: every move from there
+                // on is in the cycle and none of them can go first.
+                State::Visiting => break false,
+                State::Unknown => {}
+            }
+            if items[current].write_action != RenameWriteAction::Move {
+                states[current] = State::Done(false);
+                break false;
+            }
+            states[current] = State::Visiting;
+            stack.push(current);
+            match occupants[current] {
+                Some(occupant) => current = occupant,
+                None => break true,
+            }
+        };
+        // The last move on the walk is free when it has no occupant; every
+        // move before it follows the outcome of the one it waits on.
+        let mut next_outcome = outcome;
+        while let Some(index) = stack.pop() {
+            let outcome = if occupants[index].is_none() {
+                true
+            } else {
+                next_outcome
+            };
+            states[index] = State::Done(outcome);
+            next_outcome = outcome;
+        }
+    }
+    states
+        .into_iter()
+        .map(|state| matches!(state, State::Done(true)))
         .collect()
+}
+
+/// Reorder the plan so each occupant comes before the move that waits on it,
+/// keeping every other item where it was relative to the rest.
+fn order_occupants_first(items: &mut Vec<RenamePlanItem>, occupants: &[Option<usize>]) {
+    let waits_on = |index: usize, items: &[RenamePlanItem]| {
+        items[index]
+            .moves_after
+            .is_some()
+            .then(|| occupants[index])
+            .flatten()
+    };
+    let mut emitted = vec![false; items.len()];
+    let mut order = Vec::with_capacity(items.len());
+    let mut chain = Vec::new();
+    for start in 0..items.len() {
+        let mut current = Some(start);
+        while let Some(index) = current {
+            if emitted[index] {
+                break;
+            }
+            emitted[index] = true;
+            chain.push(index);
+            current = waits_on(index, items);
+        }
+        order.extend(chain.drain(..).rev());
+    }
+    let mut slots = std::mem::take(items)
+        .into_iter()
+        .map(Some)
+        .collect::<Vec<_>>();
+    items.extend(order.into_iter().filter_map(|index| slots[index].take()));
 }
 
 fn group_title_media_files(media_files: Vec<TitleMediaFile>) -> Vec<GroupedTitleMediaFile> {
@@ -5863,6 +6722,7 @@ fn build_series_media_file_rename_plan_item(
         episodes_by_id,
         &source,
         &parsed,
+        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
     );
     let tokens = series_media_file_rename_tokens(
         title,
@@ -5896,6 +6756,7 @@ fn build_series_media_file_rename_plan_item(
         media_root,
         folder_template,
         rename_metadata.season.parse::<u32>().ok(),
+        Some(rename_metadata.season_name.as_str()).filter(|name| !name.is_empty()),
         season_folder_template,
         specials_folder_template,
     );
@@ -5924,6 +6785,7 @@ fn series_media_file_rename_tokens(
             episode: &rename_metadata.episode,
             absolute_episode: &rename_metadata.absolute_episode,
             episode_title: &rename_metadata.episode_title,
+            season_name: &rename_metadata.season_name,
         },
     );
     tokens
@@ -5935,9 +6797,36 @@ fn resolve_series_rename_metadata(
     episodes_by_id: &HashMap<String, Episode>,
     source: &GroupedTitleMediaFile,
     parsed: &ParsedReleaseMetadata,
+    numbering: scryer_domain::LibraryNumbering,
 ) -> ResolvedSeriesRenameMetadata {
     let linked_episodes =
         select_sorted_episodes(&source.episode_ids, episodes_by_id, collections_by_id);
+    if let Some(placement) = scryer_domain::layout_placement(numbering, &linked_episodes) {
+        // The layout season is the file's season and its order alike, so a
+        // template on either token places the file in the layout season.
+        let season = placement.season_number.to_string();
+        let episode = layout_episode_token(&placement);
+        return ResolvedSeriesRenameMetadata {
+            collection_id: None,
+            season_order: season.clone(),
+            absolute_episode: format_number_token(
+                collect_absolute_episode_numbers(&linked_episodes),
+                3,
+                true,
+            )
+            .or_else(|| {
+                parsed
+                    .episode
+                    .as_ref()
+                    .and_then(parsed_absolute_episode_token)
+            })
+            .unwrap_or_else(|| episode.clone()),
+            episode_title: join_episode_titles(&linked_episodes).unwrap_or_default(),
+            season_name: placement.season_name.unwrap_or_default().to_string(),
+            season,
+            episode,
+        };
+    }
     if let Some(primary_episode) = linked_episodes.first().copied() {
         let collection = primary_episode
             .collection_id
@@ -5974,6 +6863,7 @@ fn resolve_series_rename_metadata(
                 .or_else(|| parsed_episode.and_then(parsed_absolute_episode_token))
                 .unwrap_or_else(|| episode.clone()),
             episode_title: span.episode_title.unwrap_or_default(),
+            season_name: String::new(),
             season,
             episode,
         };
@@ -5999,6 +6889,7 @@ fn resolve_series_rename_metadata(
             .and_then(parsed_absolute_episode_token)
             .unwrap_or_else(|| episode.clone()),
         episode_title: String::new(),
+        season_name: String::new(),
         season,
         episode,
     }
@@ -6128,6 +7019,12 @@ fn join_episode_titles(episodes: &[&Episode]) -> Option<String> {
     } else {
         Some(titles.join(" + "))
     }
+}
+
+/// The `{episode}` token of a file placed by the library layout: its layout
+/// episode numbers, rendered the way rename renders official ones.
+pub(crate) fn layout_episode_token(placement: &scryer_domain::LayoutPlacement<'_>) -> String {
+    format_number_token(placement.episode_numbers.clone(), 2, false).unwrap_or_default()
 }
 
 fn format_number_token(mut numbers: Vec<u32>, width: usize, pad_single: bool) -> Option<String> {
@@ -6277,6 +7174,7 @@ pub(crate) fn build_rename_plan_from_items(
         title_folders: Vec::new(),
         folder_repairs: Vec::new(),
         naming_context: Vec::new(),
+        layout_checks: Vec::new(),
     }
 }
 

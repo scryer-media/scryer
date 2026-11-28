@@ -3085,3 +3085,397 @@ async fn default_recycle_bins_recycle_from_each_library_into_their_own_root() {
         recycle_from_root_and_expect_success(&ctx, root, name).await;
     }
 }
+
+fn layout_fixture_episode(
+    id: &str,
+    title_id: &str,
+    season: &str,
+    number: &str,
+) -> scryer_domain::Episode {
+    scryer_domain::Episode {
+        layout: None,
+        id: id.to_string(),
+        title_id: title_id.to_string(),
+        collection_id: None,
+        episode_type: scryer_domain::EpisodeType::Standard,
+        episode_number: Some(number.to_string()),
+        season_number: Some(season.to_string()),
+        episode_label: None,
+        title: Some(format!("Fixture Episode {number}")),
+        air_date: None,
+        duration_seconds: None,
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: None,
+        tmdb_id: None,
+        image_url: None,
+        monitored: true,
+        created_at: Utc::now(),
+    }
+}
+
+/// A recycled episode file of a Community title whose episode is laid out in
+/// season 2, so its restore destination differs from its original path.
+struct LaidOutRecycleEntry {
+    ctx: TestContext,
+    _root: tempfile::TempDir,
+    title_id: String,
+    entry_id: String,
+    entry_dir: std::path::PathBuf,
+    original_path: std::path::PathBuf,
+    destination: std::path::PathBuf,
+    manager: User,
+}
+
+async fn laid_out_recycle_entry(name: &str) -> LaidOutRecycleEntry {
+    let ctx = TestContext::new().await;
+    seed_recycle_bin_setting_definition(&ctx).await;
+    let root = tempfile::tempdir().expect("library root");
+    let title_dir = root.path().join("Lantern Harbor (2031)");
+    let official_season = title_dir.join("Season 01");
+    std::fs::create_dir_all(&official_season).expect("create official season folder");
+    let library = seed_library_with_facet(&ctx, name, root.path(), MediaFacet::Anime).await;
+    let title_id = format!("title-{name}");
+    seed_title_with_facet(
+        &ctx,
+        &title_id,
+        &library,
+        Some(title_dir.to_string_lossy().to_string()),
+        MediaFacet::Anime,
+    )
+    .await;
+    TitleRepository::update_metadata(
+        &ctx.titles,
+        &title_id,
+        None,
+        None,
+        Some(vec!["scryer:library-numbering:community".to_string()]),
+        None,
+    )
+    .await
+    .expect("set community numbering");
+
+    let episode = layout_fixture_episode(&format!("{name}-s01e13"), &title_id, "1", "13");
+    ShowRepository::create_episode(&ctx.shows, episode.clone())
+        .await
+        .expect("create episode");
+    let frozen = scryer_domain::LayoutSeasonAssignment {
+        entry_key: "anidb:73002".to_string(),
+        season_number: 2,
+        anidb_id: Some(73_002),
+        ..Default::default()
+    };
+    ShowRepository::apply_episode_layouts(
+        &ctx.shows,
+        &title_id,
+        "community",
+        &[],
+        std::slice::from_ref(&frozen),
+        &[scryer_application::EpisodeLayoutWrite {
+            episode_id: episode.id.clone(),
+            layout: Some(scryer_domain::EpisodeLayout {
+                season_number: 2,
+                episode_number: 1,
+                season_name: None,
+            }),
+            entry_key: Some(frozen.entry_key.clone()),
+        }],
+    )
+    .await
+    .expect("lay the episode out");
+
+    let file_name = "Lantern.Harbor.S01E13.1080p.WEB-DL.mkv";
+    let original_path = official_season.join(file_name);
+    std::fs::write(&original_path, b"laid out episode").expect("write episode file");
+    let recycle_result = recycle_file(
+        &RecycleBinConfig {
+            enabled: true,
+            base_path: root.path().join(".scryer-recycle"),
+            retention_days: 7,
+            cleanup_enabled: true,
+            validation_error: None,
+            source_roots: vec![root.path().to_path_buf()],
+        },
+        &original_path,
+        RecycleManifest {
+            schema: None,
+            entry_id: None,
+            source_operation_id: None,
+            recycled_at: Utc::now().to_rfc3339(),
+            original_path: original_path.to_string_lossy().to_string(),
+            original_file_id: None,
+            size_bytes: 16,
+            title_id: Some(title_id.clone()),
+            media_root: None,
+            reason: "user_deleted".to_string(),
+            status: None,
+            replacement_file_id: None,
+            replacement_path: None,
+            episode_ids: Some(vec![episode.id.clone()]),
+            media_row: None,
+        },
+        scryer_domain::VerificationDepth::Quick,
+    )
+    .await
+    .expect("recycle episode file")
+    .expect("file should be recycled");
+
+    let manager = persisted_manage_titles_actor(
+        &ctx,
+        &format!("{name}-manager"),
+        std::slice::from_ref(&library.id),
+    )
+    .await;
+    let entry_dir = root
+        .path()
+        .join(".scryer-recycle")
+        .join(&recycle_result.entry_id);
+    LaidOutRecycleEntry {
+        ctx,
+        title_id,
+        entry_id: recycle_result.entry_id,
+        entry_dir,
+        original_path,
+        destination: title_dir.join("Season 2").join(file_name),
+        manager,
+        _root: root,
+    }
+}
+
+impl LaidOutRecycleEntry {
+    /// Put a tracked file of the same title at the layout destination.
+    async fn seed_incumbent(&self) -> String {
+        std::fs::create_dir_all(self.destination.parent().expect("season folder"))
+            .expect("create layout season folder");
+        std::fs::write(&self.destination, b"incumbent at layout path").expect("write incumbent");
+        self.ctx
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: self.title_id.clone(),
+                file_path: self.destination.to_string_lossy().to_string(),
+                size_bytes: 24,
+                role: MediaFileRole::Primary,
+                ..Default::default()
+            })
+            .await
+            .expect("insert incumbent media file")
+    }
+
+    async fn preview(&self) -> scryer_application::RecycleRestorePreview {
+        self.ctx
+            .app
+            .preview_restore_recycled_items(&self.manager, vec![self.entry_id.clone()])
+            .await
+            .expect("preview restore")
+    }
+
+    async fn replace(&self, fingerprint: &str) -> Result<JobRunStatus, AppError> {
+        let accepted = self
+            .ctx
+            .app
+            .start_restore_recycled_items_job(
+                &self.manager,
+                vec![self.entry_id.clone()],
+                scryer_application::RecycleRestoreConflictPolicy::ReplaceExisting,
+                fingerprint,
+                false,
+            )
+            .await?;
+        Ok(wait_for_terminal_job(
+            &self.ctx,
+            &self.manager,
+            JobKey::RecycleBinRestore,
+            &accepted.job_run.id,
+        )
+        .await
+        .status)
+    }
+
+    async fn displaced_entries(&self) -> Vec<scryer_application::RecycledItem> {
+        self.ctx
+            .app
+            .list_recycled_items(&self.manager, None)
+            .await
+            .expect("list recycled items")
+            .into_iter()
+            .filter(|item| item.id != self.entry_id)
+            .collect()
+    }
+}
+
+#[tokio::test]
+async fn a_laid_out_episode_restores_into_its_layout_season_folder() {
+    let fixture = laid_out_recycle_entry("layout-restore").await;
+    let preview = fixture.preview().await;
+    assert_eq!(
+        preview.items[0].destination_path,
+        fixture.destination.to_string_lossy()
+    );
+    assert_eq!(
+        preview.items[0].original_path,
+        fixture.original_path.to_string_lossy()
+    );
+    assert!(!preview.items[0].destination_occupied);
+
+    let status = fixture
+        .replace(&preview.fingerprint)
+        .await
+        .expect("replace-existing restores to the layout destination");
+    assert_eq!(status, JobRunStatus::Completed);
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("restored into the layout season"),
+        b"laid out episode"
+    );
+    assert!(
+        !fixture.original_path.exists(),
+        "the official season folder gets nothing back"
+    );
+    assert!(
+        fixture.displaced_entries().await.is_empty(),
+        "nothing was at the destination, so nothing is recycled"
+    );
+}
+
+#[tokio::test]
+async fn replace_at_a_layout_destination_recycles_the_incumbent_and_restores_there() {
+    let fixture = laid_out_recycle_entry("layout-replace").await;
+    let incumbent_id = fixture.seed_incumbent().await;
+    let season_two = fixture.destination.parent().expect("season folder");
+    let unrelated = season_two.join("Lantern.Harbor.S02E02.1080p.WEB-DL.mkv");
+    std::fs::write(&unrelated, b"unrelated season file").expect("write unrelated file");
+    std::fs::write(&fixture.original_path, b"file at the original path")
+        .expect("write file at the original path");
+
+    let preview = fixture.preview().await;
+    assert!(preview.items[0].destination_occupied);
+    let status = fixture
+        .replace(&preview.fingerprint)
+        .await
+        .expect("replace-existing at the layout destination is accepted");
+    assert_eq!(status, JobRunStatus::Completed);
+
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("read restored file"),
+        b"laid out episode"
+    );
+    assert_eq!(
+        std::fs::read(&unrelated).expect("read unrelated file"),
+        b"unrelated season file"
+    );
+    assert_eq!(
+        std::fs::read(&fixture.original_path).expect("read file at the original path"),
+        b"file at the original path"
+    );
+
+    let displaced = fixture.displaced_entries().await;
+    assert_eq!(displaced.len(), 1, "only the incumbent is recycled");
+    assert_eq!(displaced[0].reason, "restore_replaced");
+    assert_eq!(
+        displaced[0].original_path,
+        fixture.destination.to_string_lossy()
+    );
+    let displaced_file = fixture
+        .entry_dir
+        .parent()
+        .expect("recycle root")
+        .join(&displaced[0].id)
+        .join(
+            fixture
+                .destination
+                .file_name()
+                .expect("destination file name"),
+        );
+    assert_eq!(
+        std::fs::read(displaced_file).expect("read recycled incumbent"),
+        b"incumbent at layout path"
+    );
+    let tracked = fixture
+        .ctx
+        .media_files
+        .get_media_file_by_path(&fixture.destination.to_string_lossy())
+        .await
+        .expect("load destination row");
+    assert!(
+        tracked.is_none_or(|file| file.id != incumbent_id),
+        "the incumbent's record leaves with its file"
+    );
+}
+
+#[tokio::test]
+async fn replace_at_a_layout_destination_refuses_a_destination_changed_after_preview() {
+    let fixture = laid_out_recycle_entry("layout-replace-stale").await;
+    let preview = fixture.preview().await;
+    assert!(!preview.items[0].destination_occupied);
+    fixture.seed_incumbent().await;
+
+    let refused = fixture
+        .replace(&preview.fingerprint)
+        .await
+        .expect_err("a destination filled after preview is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(scryer_application::error_reasons::jobs::RECYCLE_RESTORE_PREVIEW_STALE)
+    );
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("read untouched incumbent"),
+        b"incumbent at layout path"
+    );
+    assert!(
+        fixture.entry_dir.exists(),
+        "a refused restore keeps its recycle entry"
+    );
+    assert!(fixture.displaced_entries().await.is_empty());
+}
+
+#[tokio::test]
+async fn replace_at_a_layout_destination_that_fails_after_recycling_puts_the_incumbent_back() {
+    let fixture = laid_out_recycle_entry("layout-replace-fails").await;
+    let incumbent_id = fixture.seed_incumbent().await;
+    assert!(
+        incumbent_id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-'),
+        "unexpected media file id {incumbent_id}"
+    );
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TRIGGER reject_incumbent_record_delete BEFORE DELETE ON media_files WHEN OLD.id = '{incumbent_id}' BEGIN SELECT RAISE(ABORT, 'fixture record delete failure'); END"
+    )))
+    .execute(fixture.ctx.db.pool())
+    .await
+    .expect("install record delete failure");
+
+    let preview = fixture.preview().await;
+    let status = fixture
+        .replace(&preview.fingerprint)
+        .await
+        .expect("replace-existing is accepted");
+    assert_eq!(status, JobRunStatus::Failed);
+
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("read incumbent"),
+        b"incumbent at layout path",
+        "the incumbent is back at its path"
+    );
+    let tracked = fixture
+        .ctx
+        .media_files
+        .get_media_file_by_path(&fixture.destination.to_string_lossy())
+        .await
+        .expect("load destination row")
+        .expect("the incumbent keeps its record");
+    assert_eq!(tracked.id, incumbent_id);
+    assert!(
+        fixture.displaced_entries().await.is_empty(),
+        "the incumbent's temporary recycle entry is gone once it is back"
+    );
+    assert!(
+        fixture.entry_dir.exists(),
+        "the failed restore keeps its own recycle entry"
+    );
+    assert!(!fixture.original_path.exists());
+}

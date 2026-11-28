@@ -2659,6 +2659,7 @@ async fn series_title_scan_imports_episode_file_as_primary() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season.id.clone()),
@@ -2798,6 +2799,7 @@ async fn series_title_scan_reopens_coverage_only_for_monitored_episodes_whose_fi
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -2968,6 +2970,7 @@ async fn series_title_scan_isolates_one_files_analysis_failure_from_the_rest_of_
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -3103,6 +3106,7 @@ async fn series_library_scan_marks_duplicate_episode_files_as_additional() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season.id.clone()),
@@ -3332,6 +3336,7 @@ async fn lantern_vale_series(names: &[(&str, usize)]) -> LanternValeSeries {
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),
@@ -3880,6 +3885,7 @@ async fn series_scan_roles_of_an_additional_only_episode(
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season.id.clone()),
@@ -7214,6 +7220,7 @@ async fn series_full_scan_marks_media_total_known_after_enumeration_before_analy
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season.id.clone()),
@@ -7385,6 +7392,7 @@ async fn series_full_scan_starts_media_analysis_while_later_enumeration_is_pendi
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -11004,6 +11012,7 @@ async fn resolve_pending_import_attaches_series_folder_to_existing_title() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: existing_title.id.clone(),
             collection_id: Some(season.id.clone()),
@@ -12773,6 +12782,7 @@ async fn episode_relink_fixture_in(
                 .catalog
                 .shows
                 .create_episode(Episode {
+                    layout: None,
                     id: Id::new().0,
                     title_id: title.id.clone(),
                     collection_id: Some(season.id.clone()),
@@ -13673,6 +13683,7 @@ async fn series_library_scan_roles_after_primary_vanishes_for(
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),

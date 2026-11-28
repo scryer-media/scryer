@@ -3727,6 +3727,76 @@ mod tests {
     }
 
     #[test]
+    fn series_mapper_carries_the_community_layout_fields() {
+        let payload = merge_json(
+            minimal_series_item_fields(),
+            json!({
+                "episodes": [],
+                "anime_numbering_bridge": {
+                    "generated_on": "2026-11-20",
+                    "seasons": [
+                        {
+                            "index": 1, "anidb_id": 9101,
+                            "titles": ["Fixture Saga"],
+                            "ranges": [{ "community_episode_start": 1, "community_episode_end": 12, "tvdb_season": 1, "tvdb_episode_start": 1, "tvdb_episode_end": 12 }],
+                            "season_number": 1,
+                            "display_title": "Fixture Saga"
+                        },
+                        {
+                            "index": 2, "anidb_id": 9102,
+                            "titles": ["Fixture Saga Part Two"],
+                            "ranges": [{ "community_episode_start": 1, "tvdb_season": 1, "tvdb_episode_start": 13 }],
+                            "season_number": 2,
+                            "display_title": "  "
+                        },
+                        {
+                            "index": 3, "anidb_id": 9103,
+                            "titles": [],
+                            "ranges": [{ "community_episode_start": 1, "tvdb_season": 2, "tvdb_episode_start": 1 }]
+                        }
+                    ]
+                }
+            }),
+        );
+        let item: SeriesItem = serde_json::from_value(payload).expect("series item should decode");
+
+        let bridge = series_metadata_from_item(item)
+            .anime_numbering_bridge
+            .expect("bridge should survive the mapper");
+
+        let fields = bridge
+            .seasons
+            .iter()
+            .map(|season| (season.season_number, season.display_title.as_deref()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            fields,
+            vec![
+                (Some(1), Some("Fixture Saga")),
+                (Some(2), None),
+                (None, None)
+            ]
+        );
+        assert!(bridge.has_community_layout());
+    }
+
+    #[test]
+    fn series_queries_select_the_community_layout_fields() {
+        for query in [
+            graphql_docs::TITLES_QUERY,
+            graphql_docs::METADATA_BULK_QUERY,
+        ] {
+            let bridge = query
+                .split("anime_numbering_bridge")
+                .nth(1)
+                .expect("query selects the bridge");
+            let seasons = bridge.split("anime_movies").next().expect("bridge block");
+            assert!(seasons.contains("season_number"));
+            assert!(seasons.contains("display_title"));
+        }
+    }
+
+    #[test]
     fn series_queries_select_the_contiguous_absolute_scale() {
         for query in [
             graphql_docs::TITLES_QUERY,
@@ -7137,6 +7207,10 @@ struct AnimeCommunitySeasonItem {
     contiguous_absolute_start: Option<i32>,
     #[serde(default)]
     episode_count: Option<i32>,
+    #[serde(default)]
+    season_number: Option<i32>,
+    #[serde(default)]
+    display_title: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -7186,6 +7260,11 @@ fn anime_numbering_bridge_from_gateway(
                 absolute_start: season.absolute_start,
                 contiguous_absolute_start: season.contiguous_absolute_start,
                 episode_count: season.episode_count,
+                season_number: season.season_number,
+                display_title: season
+                    .display_title
+                    .map(|title| title.trim().to_string())
+                    .filter(|title| !title.is_empty()),
             })
             .collect(),
     };

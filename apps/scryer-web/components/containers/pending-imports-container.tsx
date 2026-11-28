@@ -41,6 +41,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { facetForView } from "@/lib/facets/registry";
 import {
   bindPendingImportMutation,
+  choosePendingImportLibraryNumberingMutation,
   ignorePendingImportsMutation,
   resolvePendingImportMutation,
 } from "@/lib/graphql/mutations";
@@ -1251,6 +1252,48 @@ export const PendingImportsContainer = React.memo(
       [assignItem, client, refreshAll, setGlobalStatus, t],
     );
 
+    const handleChooseLibraryNumbering = React.useCallback(
+      async (item: PendingImportItem, numbering: "OFFICIAL" | "COMMUNITY") => {
+        if (inFlightPendingImportActionsRef.current.has(item.id)) return;
+        inFlightPendingImportActionsRef.current.add(item.id);
+        setResolvingItemId(item.id);
+        try {
+          const { data, error: mutationError } = await client
+            .mutation(choosePendingImportLibraryNumberingMutation, {
+              input: { pendingImportId: item.id, libraryNumbering: numbering },
+            })
+            .toPromise();
+          if (mutationError) {
+            throw mutationError;
+          }
+          const result = data?.choosePendingImportLibraryNumbering as
+            { title?: { name?: string | null } | null } | undefined;
+          dispatchNavigationBadgesRefresh();
+          await refreshAll();
+          setGlobalStatus(
+            t("pendingImports.resolveSuccess", {
+              name: result?.title?.name?.trim() || item.displayName,
+            }),
+          );
+        } catch (err) {
+          setGlobalStatus(
+            userFacingGraphQlErrorMessage(
+              err,
+              t("pendingImports.layoutChoice.failed"),
+              t,
+            ),
+            { level: "ERROR" },
+          );
+        } finally {
+          inFlightPendingImportActionsRef.current.delete(item.id);
+          setResolvingItemId((current) =>
+            current === item.id ? null : current,
+          );
+        }
+      },
+      [client, refreshAll, setGlobalStatus, t],
+    );
+
     const handleIgnore = React.useCallback(async () => {
       const targets = ignoreTargetItems.filter(
         (item) => item.status === "PENDING",
@@ -1475,6 +1518,7 @@ export const PendingImportsContainer = React.memo(
                 onRequestIgnore={handleRequestIgnore}
                 onBind={handleBind}
                 onAssignEpisode={handleOpenAssignEpisode}
+                onChooseLibraryNumbering={handleChooseLibraryNumbering}
                 onResolve={handleResolve}
                 onToggleEpisodeSelection={toggleEpisodeSelection}
                 onSetSelectedEpisodeIds={setSelectedEpisodeIds}
@@ -1501,6 +1545,7 @@ export const PendingImportsContainer = React.memo(
         clearActiveItem,
         expandedBindingSeasonKeys,
         handleBind,
+        handleChooseLibraryNumbering,
         handleOpenAssignEpisode,
         handleOpenSearch,
         handleRequestIgnore,

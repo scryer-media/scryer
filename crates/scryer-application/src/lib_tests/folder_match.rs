@@ -359,6 +359,7 @@ impl FolderMatchFixture {
                 .catalog
                 .shows
                 .create_episode(Episode {
+                    layout: None,
                     id: Id::new().0,
                     title_id: title_id.to_string(),
                     collection_id: Some(season.id.clone()),

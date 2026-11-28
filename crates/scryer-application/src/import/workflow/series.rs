@@ -2367,11 +2367,13 @@ pub(crate) fn episodic_import_parent_path(
     season_folder_template: &str,
     specials_folder_template: &str,
     season_num: u32,
+    season_name: Option<&str>,
 ) -> PathBuf {
     if use_season_folders {
         let season_folder = crate::render_episode_folder_name(
             title,
             season_num,
+            season_name,
             season_folder_template,
             specials_folder_template,
         );
@@ -2447,6 +2449,7 @@ pub(crate) fn episode_import_dest_path(
     absolute_number: Option<&str>,
     episode_title: Option<&str>,
     quality_override: Option<&str>,
+    season_name: Option<&str>,
 ) -> PathBuf {
     let rendered = if rename_enabled {
         let tokens = episode_import_rename_tokens(
@@ -2459,6 +2462,7 @@ pub(crate) fn episode_import_dest_path(
             absolute_number,
             episode_title,
             quality_override,
+            season_name,
         );
         render_rename_template(rename_template, &tokens)
     } else {
@@ -2471,6 +2475,7 @@ pub(crate) fn episode_import_dest_path(
         season_folder_template,
         specials_folder_template,
         season_num,
+        season_name,
     )
     .join(rendered)
 }
@@ -2490,6 +2495,7 @@ pub(crate) fn episode_import_rename_tokens(
     absolute_number: Option<&str>,
     episode_title: Option<&str>,
     quality_override: Option<&str>,
+    season_name: Option<&str>,
 ) -> BTreeMap<String, String> {
     let mut tokens = build_rename_tokens(title, parsed, analysis, ext);
     let season = season_num.to_string();
@@ -2505,6 +2511,7 @@ pub(crate) fn episode_import_rename_tokens(
             episode: ep_num_str,
             absolute_episode: &absolute_episode,
             episode_title: episode_title.unwrap_or(""),
+            season_name: season_name.unwrap_or(""),
         },
     );
     if let Some(q) = quality_override {

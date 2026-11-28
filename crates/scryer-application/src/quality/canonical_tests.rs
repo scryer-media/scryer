@@ -905,6 +905,7 @@ fn episode_ctx<'a>(
 
 fn feature_length_episode(id: &str, duration_seconds: i64) -> scryer_domain::Episode {
     scryer_domain::Episode {
+        layout: None,
         id: id.to_string(),
         title_id: "title-1".to_string(),
         collection_id: Some("season-1".to_string()),

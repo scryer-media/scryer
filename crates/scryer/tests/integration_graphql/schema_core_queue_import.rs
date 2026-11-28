@@ -1458,6 +1458,7 @@ async fn graphql_traverses_core_graph_relationships() {
         .expect("create collection");
 
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),

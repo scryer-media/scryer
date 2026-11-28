@@ -828,8 +828,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"mediaIssueRecyclePreview"));
     assert!(query_field_names.contains(&"mediaIssues"));
     assert!(query_field_names.contains(&"manualImportVerdicts"));
+    // Switching a title's library numbering previews its moves through
+    // `libraryNumberingSwitchPreview`: 210->211.
+    assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
     assert_eq!(
-        query_field_count, 210,
+        query_field_count, 211,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -981,8 +984,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Library numbering adds two mutations: switchLibraryNumbering and the
+    // pending layout choice, choosePendingImportLibraryNumbering. 308->310.
+    for name in [
+        "switchLibraryNumbering",
+        "choosePendingImportLibraryNumbering",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 308,
+        mutation_field_count, 310,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1661,9 +1675,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT +1, public
     // types 1092->1093.
     assert!(public_type_names.contains(&"RequestShapedNumberList"));
+    // Library numbering adds LibraryNumberingValue, the switch and its
+    // preview (SwitchLibraryNumberingInput, LibraryNumberingSwitchPreviewInput,
+    // SwitchLibraryNumberingPayload) and the pending layout choice
+    // (ChoosePendingImportLibraryNumberingInput): public types 1093->1098.
+    for name in [
+        "LibraryNumberingValue",
+        "SwitchLibraryNumberingInput",
+        "LibraryNumberingSwitchPreviewInput",
+        "SwitchLibraryNumberingPayload",
+        "ChoosePendingImportLibraryNumberingInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1093,
+        1098,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1682,19 +1709,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
-    assert_eq!(kind_count("OBJECT"), 592);
+    // The library numbering switch adds SwitchLibraryNumberingPayload:
+    // OBJECT 592->593.
+    assert_eq!(kind_count("OBJECT"), 593);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 260);
+    // Library numbering adds its switch, preview and pending-choice inputs:
+    // INPUT_OBJECT 260->263.
+    assert_eq!(kind_count("INPUT_OBJECT"), 263);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
     // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
     // ENUM 223->229.
-    assert_eq!(kind_count("ENUM"), 229);
+    // Library numbering adds LibraryNumberingValue: ENUM 229->230.
+    assert_eq!(kind_count("ENUM"), 230);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

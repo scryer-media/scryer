@@ -320,6 +320,7 @@ mod tests {
         duration_seconds: Option<i64>,
     ) -> Episode {
         Episode {
+            layout: None,
             id: id.to_string(),
             title_id: "title-1".to_string(),
             collection_id: collection_id.map(str::to_string),

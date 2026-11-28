@@ -121,6 +121,7 @@ async fn title_folder_recovery_preserves_seventeen_originals_and_catalog_identit
         let episode = ctx
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: None,

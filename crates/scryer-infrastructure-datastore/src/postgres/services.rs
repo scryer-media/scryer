@@ -308,6 +308,7 @@ mod tests {
                         awards: None,
                         extra_external_ids: Vec::new(),
                         extra_tags: Vec::new(),
+                        removed_tag_prefixes: Vec::new(),
                     },
                 )
                 .await?;

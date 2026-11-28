@@ -2604,6 +2604,7 @@ mod series_plan_tests {
 
     fn catalog_episode(id: &str, episode: u32, absolute: u32) -> scryer_domain::Episode {
         scryer_domain::Episode {
+            layout: None,
             id: id.to_string(),
             title_id: "title-1".to_string(),
             collection_id: Some("season-1".to_string()),
@@ -2946,6 +2947,8 @@ mod series_plan_tests {
         for (offset, length) in [14, 12, 10, 24].iter().enumerate() {
             let index = i32::try_from(offset).expect("small index") + 1;
             seasons.push(scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index,
                 anidb_id: None,
                 anilist_id: None,
@@ -3011,6 +3014,8 @@ mod series_plan_tests {
             generated_on: "alternate".to_string(),
             corroborating_order: Some("alternate".to_string()),
             seasons: vec![scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index: 1,
                 anidb_id: None,
                 anilist_id: None,
@@ -3118,6 +3123,8 @@ mod series_plan_tests {
             generated_on: "2026-10-23".to_string(),
             corroborating_order: None,
             seasons: vec![scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index: 3,
                 anidb_id: None,
                 anilist_id: None,

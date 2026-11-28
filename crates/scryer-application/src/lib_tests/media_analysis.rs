@@ -332,6 +332,7 @@ async fn disc_episode_mapping_validates_each_authored_runtime_and_episode_owner(
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: "mapped-episode".into(),
             title_id: series.id.clone(),
             collection_id: None,

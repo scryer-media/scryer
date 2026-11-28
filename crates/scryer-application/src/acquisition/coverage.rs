@@ -730,6 +730,7 @@ mod tests {
 
     fn episode(id: &str, season: &str, number: &str, absolute: Option<&str>) -> Episode {
         Episode {
+            layout: None,
             id: id.to_string(),
             title_id: "title-1".to_string(),
             collection_id: Some(format!("season-{season}")),

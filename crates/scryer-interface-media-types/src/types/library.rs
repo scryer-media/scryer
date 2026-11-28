@@ -2,9 +2,10 @@ use super::{
     DownloadClientRoutingEntryInput, DownloadClientRoutingEntryPayload, DownloadSourceKindValue,
     FillerPolicyValue, ImportDecisionValue, ImportModeValue, ImportSkipReasonValue,
     ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput, IndexerRoutingEntryPayload,
-    JobRunPayload, Long, ManualImportCandidateMappingInput, MediaFacetValue, MonitorSelectionInput,
-    MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue, ReleaseNumberingValue,
-    RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue, ScoringPersonaValue,
+    JobRunPayload, LibraryNumberingValue, Long, ManualImportCandidateMappingInput, MediaFacetValue,
+    MonitorSelectionInput, MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue,
+    ReleaseNumberingValue, RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue,
+    ScoringPersonaValue,
 };
 use async_graphql::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -719,6 +720,15 @@ pub struct BindPendingImportInput {
     pub episode_ids: Vec<ID>,
 }
 
+#[derive(InputObject)]
+/// Chooses the Library numbering a title's held first-scan files follow.
+pub struct ChoosePendingImportLibraryNumberingInput {
+    /// Pending-import item ID; its reason is `library_layout_choice_required`.
+    pub pending_import_id: ID,
+    /// The Library numbering the files were named in.
+    pub library_numbering: LibraryNumberingValue,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Result of ignoring one pending import.
 pub struct IgnorePendingImportPayload {
@@ -983,6 +993,12 @@ pub struct MediaRenamePlanItemPayload {
     pub source_size_bytes: Option<Long>,
     /// Source modification time as Unix milliseconds, or null when unavailable.
     pub source_mtime_unix_ms: Option<Long>,
+    /// Episodes of this file, set when the item is skipped because another
+    /// episode's file of the same title sits at its destination.
+    pub collision_episode_ids: Vec<ID>,
+    /// Episodes of the file already at the destination, set with
+    /// `collisionEpisodeIds`.
+    pub collision_occupant_episode_ids: Vec<ID>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1136,6 +1152,8 @@ pub struct TitleOptionsInput {
     pub recap_policy: MaybeUndefined<RecapPolicyValue>,
     /// Which episode numbering this title's releases are read in; omission preserves the current value, null clears it (back to `AUTO`), and a value replaces it. Movies reject this field.
     pub release_numbering: MaybeUndefined<ReleaseNumberingValue>,
+    /// How this title's episodes are laid out in the library; omission preserves the current value, null clears it (back to `OFFICIAL`), and a value replaces it. Independent of `releaseNumbering`, which only governs how release names are read. Movies reject this field with `INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED`.
+    pub library_numbering: MaybeUndefined<LibraryNumberingValue>,
     /// Seasons and series movies to monitor under `ADVANCED`; omission preserves the current selection, null clears it, and a value replaces it. Required with `ADVANCED`, and rejected for movies.
     pub monitor_selection: MaybeUndefined<MonitorSelectionInput>,
     /// The title's own required audio languages; omission preserves them, null clears them so the title inherits its library's and then its facet's, an empty list requires no language, and a value replaces them. The `original` token stands for the title's original language. An unknown code is refused with `SETTINGS_AUDIO_LANGUAGE_UNKNOWN`. Needs the Manage titles grant, as `setTitleRequiredAudio` does.
@@ -1280,6 +1298,37 @@ pub struct MediaRenameApplyInput {
     pub fingerprint: String,
     /// Optional caller key preventing duplicate application of the same request.
     pub idempotency_key: Option<String>,
+}
+
+#[derive(InputObject, Clone)]
+/// A title and the Library numbering it would switch to, for previewing the
+/// rename that switch applies.
+pub struct LibraryNumberingSwitchPreviewInput {
+    /// Facet containing the title; series or anime.
+    pub facet: MediaFacetValue,
+    /// Title whose numbering would change.
+    pub title_id: ID,
+    /// The Library numbering to preview.
+    pub library_numbering: LibraryNumberingValue,
+    /// Whether to return only the items counted by `renamable`; counts and fingerprint still describe the whole plan.
+    pub renamable_only: Option<bool>,
+    /// Maximum number of `items` returned; counts and fingerprint still describe the whole plan.
+    pub max_items: Option<i32>,
+}
+
+#[derive(InputObject, Clone)]
+/// Change a title's Library numbering together with the rename that moves its
+/// files to it.
+pub struct SwitchLibraryNumberingInput {
+    /// Facet containing the title; series or anime.
+    pub facet: MediaFacetValue,
+    /// Title whose numbering changes.
+    pub title_id: ID,
+    /// The Library numbering to save.
+    pub library_numbering: LibraryNumberingValue,
+    /// Fingerprint of the `libraryNumberingSwitchPreview` plan being applied.
+    /// Ignored for a title without files, which is saved with no rename.
+    pub fingerprint: String,
 }
 
 #[derive(InputObject, Clone)]

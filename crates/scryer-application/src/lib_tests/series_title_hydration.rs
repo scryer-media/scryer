@@ -91,6 +91,9 @@ struct SeriesTitleGateway {
     /// Series TVDB ids asked of the TVDB-keyed `metadataBulk` document.
     /// Series hydration never uses it, so every test expects this to stay empty.
     metadata_bulk_calls: Mutex<Vec<i64>>,
+    /// When set, every served series carries this community bridge instead of
+    /// its own, so a test can change what SMG numbers between hydrations.
+    served_bridge: std::sync::Mutex<Option<scryer_domain::AnimeNumberingBridge>>,
 }
 
 #[async_trait]
@@ -194,7 +197,16 @@ impl MetadataGateway for SeriesTitleGateway {
             });
             match series {
                 Some(series) => {
-                    result.by_ref_index.insert(ref_index, series.clone());
+                    let mut series = series.clone();
+                    if let Some(bridge) = self
+                        .served_bridge
+                        .lock()
+                        .expect("served bridge lock")
+                        .clone()
+                    {
+                        series.anime_numbering_bridge = Some(bridge);
+                    }
+                    result.by_ref_index.insert(ref_index, series);
                 }
                 None => result.missing_ref_indexes.push(ref_index),
             }
@@ -649,4 +661,200 @@ async fn series_hydration_fails_clearly_when_the_title_surface_errors() {
         assert!(reason.contains("fixture title surface failure"), "{reason}");
     }
     assert!(gateway.metadata_bulk_calls.lock().await.is_empty());
+}
+
+// Library numbering through real hydration: the availability tag follows
+// what SMG numbers (or what the title froze), and a Community title is laid
+// out from the bridge the hydration carried, single or bulk.
+
+const LAYOUT_AVAILABLE_TAG: &str = "scryer:community-layout:available";
+const COMMUNITY_NUMBERING_TAG: &str = "scryer:library-numbering:community";
+
+fn split_cour_bridge(second_season: Option<i32>) -> scryer_domain::AnimeNumberingBridge {
+    let cour =
+        |anidb_id: i64, season_number, start: i32, end: i32| scryer_domain::AnimeCommunitySeason {
+            index: 1,
+            anidb_id: Some(anidb_id),
+            ranges: vec![scryer_domain::AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(end - start + 1),
+                tvdb_season: 1,
+                tvdb_episode_start: start,
+                tvdb_episode_end: Some(end),
+            }],
+            season_number,
+            display_title: Some("Fixture Cour".into()),
+            ..Default::default()
+        };
+    scryer_domain::AnimeNumberingBridge {
+        generated_on: "2026-01-01".into(),
+        seasons: vec![cour(62_001, None, 1, 2), cour(62_002, second_season, 3, 4)],
+        ..Default::default()
+    }
+}
+
+/// An anime TVDB season of four episodes the community splits in two.
+fn split_cour_series(tvdb_id: i64) -> SeriesMetadata {
+    let mut series = tvdb_series(tvdb_id, Some(tvdb_id + 1_000_000), "Fixture Cour Show");
+    series.episodes = (1..=4)
+        .map(|number| episode(1, number, tvdb_id * 100 + i64::from(number), None))
+        .collect();
+    series.anime_numbering_bridge = Some(split_cour_bridge(Some(2)));
+    series
+}
+
+async fn layout_hydration_fixture(
+    tvdb_id: i64,
+    tags: Vec<String>,
+) -> (
+    AppUseCase,
+    Arc<SeriesTitleGateway>,
+    Arc<MockShowRepo>,
+    Title,
+) {
+    let gateway = Arc::new(SeriesTitleGateway {
+        titles: vec![split_cour_series(tvdb_id)],
+        ..Default::default()
+    });
+    let (app, user, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let shows = Arc::new(MockShowRepo {
+        titles: Some(titles),
+        ..MockShowRepo::default()
+    });
+    let app = app.with_test_overrides(|services| services.with_shows(shows.clone()));
+    let mut request = series_title(
+        "Fixture Cour Show",
+        vec![ExternalId::new("tvdb".to_string(), tvdb_id.to_string())],
+    );
+    request.facet = MediaFacet::Anime;
+    request.tags = tags;
+    let created = app
+        .add_title_with_outcome(&user, request)
+        .await
+        .expect("title should be created")
+        .title;
+    (app, gateway, shows, created)
+}
+
+async fn episode_layouts(shows: &MockShowRepo) -> Vec<(String, Option<(i32, i32)>)> {
+    let mut rows = shows
+        .episodes
+        .lock()
+        .await
+        .iter()
+        .map(|episode| {
+            (
+                episode.episode_number.clone().unwrap_or_default(),
+                episode
+                    .layout
+                    .as_ref()
+                    .map(|layout| (layout.season_number, layout.episode_number)),
+            )
+        })
+        .collect::<Vec<_>>();
+    rows.sort();
+    rows
+}
+
+fn has_tag(title: &Title, tag: &str) -> bool {
+    title.tags.iter().any(|candidate| candidate == tag)
+}
+
+#[tokio::test]
+async fn single_hydration_lays_out_a_community_title_and_marks_it_available() {
+    let (app, _gateway, shows, created) =
+        layout_hydration_fixture(82_001, vec![COMMUNITY_NUMBERING_TAG.into()]).await;
+
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&created), "eng")
+        .await
+        .expect("hydrate");
+
+    assert!(has_tag(&hydrated, LAYOUT_AVAILABLE_TAG));
+    assert_eq!(
+        episode_layouts(&shows).await,
+        vec![
+            ("1".into(), None),
+            ("2".into(), None),
+            ("3".into(), Some((2, 1))),
+            ("4".into(), Some((2, 2))),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn bulk_hydration_lays_out_a_community_title() {
+    let (app, _gateway, shows, created) =
+        layout_hydration_fixture(82_002, vec![COMMUNITY_NUMBERING_TAG.into()]).await;
+
+    let outcome = app
+        .hydrate_titles_bulk(vec![target(&created)])
+        .await
+        .expect("hydrate");
+
+    assert!(has_tag(
+        &outcome.hydrated_titles[&created.id],
+        LAYOUT_AVAILABLE_TAG
+    ));
+    assert_eq!(
+        episode_layouts(&shows).await,
+        vec![
+            ("1".into(), None),
+            ("2".into(), None),
+            ("3".into(), Some((2, 1))),
+            ("4".into(), Some((2, 2))),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn an_official_title_is_marked_available_and_never_laid_out() {
+    let (app, gateway, shows, created) = layout_hydration_fixture(82_003, vec![]).await;
+
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&created), "eng")
+        .await
+        .expect("hydrate");
+    assert!(has_tag(&hydrated, LAYOUT_AVAILABLE_TAG));
+    assert_eq!(
+        shows
+            .layout_writes
+            .load(std::sync::atomic::Ordering::SeqCst),
+        0
+    );
+
+    // SMG stops numbering every entry and nothing is frozen: no longer
+    // available.
+    *gateway.served_bridge.lock().expect("served bridge lock") = Some(split_cour_bridge(None));
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&hydrated), "eng")
+        .await
+        .expect("hydrate again");
+    assert!(!has_tag(&hydrated, LAYOUT_AVAILABLE_TAG));
+    assert!(
+        episode_layouts(&shows)
+            .await
+            .iter()
+            .all(|(_, layout)| layout.is_none())
+    );
+}
+
+#[tokio::test]
+async fn a_withdrawn_numbering_keeps_the_frozen_layout_and_its_availability() {
+    let (app, gateway, shows, created) =
+        layout_hydration_fixture(82_004, vec![COMMUNITY_NUMBERING_TAG.into()]).await;
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&created), "eng")
+        .await
+        .expect("hydrate");
+    let laid_out = episode_layouts(&shows).await;
+
+    *gateway.served_bridge.lock().expect("served bridge lock") = Some(split_cour_bridge(None));
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&hydrated), "eng")
+        .await
+        .expect("hydrate again");
+
+    assert!(has_tag(&hydrated, LAYOUT_AVAILABLE_TAG));
+    assert_eq!(episode_layouts(&shows).await, laid_out);
 }

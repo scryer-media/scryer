@@ -232,6 +232,25 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         .map(|rows| rows as u32)
     }
 
+    async fn delete_pending_for_title_with_reason(
+        &self,
+        title_id: &str,
+        reason_code: &str,
+    ) -> AppResult<u32> {
+        execute_write(
+            &self.datastore,
+            "delete_pending_library_scan_unmatched_items_for_title_with_reason",
+            "DELETE FROM library_scan_unmatched_items WHERE title_id = {} AND status = {} AND reason_code = {}",
+            vec![
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(PendingImportStatus::Pending.as_str().to_string()),
+                SqlArg::Text(reason_code.to_string()),
+            ],
+        )
+        .await
+        .map(|rows| rows as u32)
+    }
+
     async fn list_pending_folder_conflicts_for_title(
         &self,
         library_id: &str,

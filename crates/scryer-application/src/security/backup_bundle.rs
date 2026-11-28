@@ -1349,6 +1349,12 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "title_recommendation_cards",
         classification: BackupTableClassification::ResetOnRestore,
     },
+    // Frozen community season numbers: a restore must keep them, or the next
+    // hydration could lay an existing library out under different seasons.
+    BackupTableCatalogEntry {
+        table: "title_library_layout_assignments",
+        classification: BackupTableClassification::Export,
+    },
     // Pending cleanup work, like `download_cleanup`: the deletes it records
     // are already in the exported catalog, and only these rows lead
     // housekeeping to their recycle-bin entries.

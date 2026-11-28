@@ -3333,6 +3333,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -4219,6 +4220,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -4462,6 +4464,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_one.id.clone()),
@@ -4493,6 +4496,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_two.id.clone()),
@@ -4733,6 +4737,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),
@@ -5077,6 +5082,7 @@ async fn acquisition_cycle_submits_one_hundred_episode_fallbacks_after_empty_pac
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -5300,6 +5306,7 @@ async fn seed_series_scope_fixture(
                 .catalog
                 .shows
                 .create_episode(Episode {
+                    layout: None,
                     id: Id::new().0,
                     title_id: title.id.clone(),
                     collection_id: Some(season.id.clone()),
@@ -5642,6 +5649,7 @@ async fn in_flight_series_episodes_count_as_owned_for_the_pack_ratio_gate() {
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season_one_collection_id.clone()),
@@ -6410,6 +6418,7 @@ async fn a_minimum_of_three_takes_the_season_pack_lane_at_three_due_episodes() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_id),
@@ -6698,6 +6707,7 @@ async fn seed_recent_failed_season_pack_fixture_with_client(
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -8432,6 +8442,7 @@ async fn acquisition_cycle_skips_recently_failed_season_pack_from_submission_rel
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -12124,6 +12135,7 @@ async fn acquisition_cycle_submits_bluey_episode_media_request_candidate() {
         .expect("create Bluey season");
 
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(season.id.clone()),
@@ -12626,6 +12638,7 @@ async fn acquisition_cycle_active_movie_scan_does_not_block_due_series_search() 
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_one.id.clone()),
@@ -12767,6 +12780,7 @@ async fn acquisition_cycle_active_series_scan_defers_due_series_search() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_one.id.clone()),
@@ -20622,6 +20636,7 @@ async fn seed_season_eight_scopes(app: &AppUseCase, title: &Title) -> Vec<String
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season_eight.id.clone()),

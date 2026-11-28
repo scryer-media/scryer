@@ -258,6 +258,7 @@ async fn seed_episode(
     episode_number: u32,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),

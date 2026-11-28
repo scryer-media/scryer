@@ -1633,7 +1633,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
 
     assert_eq!(
@@ -1664,7 +1664,7 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
 
     assert_eq!(
@@ -1697,7 +1697,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
     assert_eq!(
         regular,
@@ -1720,7 +1720,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
     assert_eq!(
         specials,
@@ -1744,7 +1744,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
     assert_eq!(
         flat,
@@ -1766,7 +1766,7 @@ fn episode_import_rename_tokens_use_the_resolved_episode_numbering() {
     let title = test_title(MediaFacet::Series);
     let parsed = crate::parse_release_metadata("Show.S02E05.720p.HDTV.mkv");
     let tokens =
-        episode_import_rename_tokens(&title, &parsed, None, "mkv", 2, "5", None, None, None);
+        episode_import_rename_tokens(&title, &parsed, None, "mkv", 2, "5", None, None, None, None);
     assert_eq!(tokens.get("season").map(String::as_str), Some("2"));
     assert_eq!(tokens.get("episode").map(String::as_str), Some("5"));
 }
@@ -1824,7 +1824,7 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             "1",
             Some("1"),
             None,
-            None,
+            None, None,
         );
 
         assert_eq!(

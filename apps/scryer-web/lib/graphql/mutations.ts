@@ -387,6 +387,13 @@ export const deleteTitlesMutation = `mutation DeleteTitles($input: DeleteTitlesI
   }
 }`;
 
+export const switchLibraryNumberingMutation = `mutation SwitchLibraryNumbering($input: SwitchLibraryNumberingInput!) {
+  switchLibraryNumbering(input: $input) {
+    title { id }
+    rename { applied failed }
+  }
+}`;
+
 export const renameTitlesMutation = `mutation RenameTitles($input: RenameTitlesInput!) {
   renameTitles(input: $input) {
     acceptedTitleIds
@@ -879,6 +886,15 @@ export const bindPendingImportMutation = `mutation BindPendingImport($input: Bin
       name
       facet
       monitored
+    }
+  }
+}`;
+
+export const choosePendingImportLibraryNumberingMutation = `mutation ChoosePendingImportLibraryNumbering($input: ChoosePendingImportLibraryNumberingInput!) {
+  choosePendingImportLibraryNumbering(input: $input) {
+    title {
+      id
+      name
     }
   }
 }`;

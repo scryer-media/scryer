@@ -2043,6 +2043,12 @@ const en: LocaleDictionary = {
   "error.reason.LIBRARY_NAME_REQUIRED": "Library name is required.",
   "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
     "No configured root folders are available for safe deletion.",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "This title has files, so its library numbering changes only together with the rename that moves them.",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "This pending import is not waiting for a library numbering choice.",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "Some files cannot be moved to the new numbering, so it was not changed.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "One or more selected episodes do not belong to the target title.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -4157,6 +4163,8 @@ const en: LocaleDictionary = {
     "Season folders can only be set for series or anime.",
   "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
     "Release numbering can only be set for series or anime.",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "Library numbering can only be set for series or anime.",
   "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
     "Advanced monitoring can only be set for series or anime.",
   "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
@@ -8384,6 +8392,8 @@ const en: LocaleDictionary = {
   "seasonSection.seasonSearchResults": "{{season}} search results",
   "seasonSection.noEpisodeRecords": "No episode records for this season.",
   "seriesOverview.selectColumn": "Select",
+  "seriesOverview.layoutSeasonOther": "Other episodes",
+  "seriesOverview.officialEpisodeNumber": "Official number: {{number}}",
   "seriesOverview.selectEpisodeForDelete": "Select {{name}}",
   "seriesOverview.selectSeasonForDelete": "Select all episodes in {{name}}",
   "seriesOverview.clearEpisodeSelection": "Clear selection",
@@ -8669,6 +8679,17 @@ const en: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Official order",
   "settings.releaseNumberingAlternate": "Alternate order",
   "settings.releaseNumberingDvd": "DVD order",
+  "settings.releaseNumberingHelper":
+    "How episode numbers in release names are read.",
+  "settings.libraryNumberingLabel": "Library numbering",
+  "settings.libraryNumberingOfficial": "Official seasons",
+  "settings.libraryNumberingCommunity": "Community seasons",
+  "settings.libraryNumberingSameAsOfficial": "Same as official for this series",
+  "settings.libraryNumberingHelper":
+    "How this title's seasons are numbered in your library. Changing it on a title with files shows the rename that moves them first, and saves only when you apply it.",
+  "settings.libraryNumberingSwitchTitle":
+    "Rename files for the new library numbering",
+  "settings.libraryNumberingSwitched": "Library numbering changed",
   "settings.monitorSpecialsLabel": "Monitor Specials & OVAs",
   "settings.monitorSpecialsDescription":
     "Automatically monitor special episodes and OVAs when adding anime",
@@ -13105,6 +13126,11 @@ const en: LocaleDictionary = {
     "Moving the file to its new name failed. The file and its episodes were left as they were.",
   "pendingImports.reason.anime_numbering_ambiguous":
     "Episode numbering is ambiguous",
+  "pendingImports.reason.library_layout_choice_required":
+    "These files could follow either the official or the community seasons",
+  "pendingImports.layoutChoice.official": "Files use official seasons",
+  "pendingImports.layoutChoice.community": "Files use community seasons",
+  "pendingImports.layoutChoice.failed": "Failed to save the library numbering.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Held: this title is playing on a media server.",
   "settings.lifecycleExecutionReason.playbackUnknown":

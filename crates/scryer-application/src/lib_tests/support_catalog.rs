@@ -1596,6 +1596,26 @@ impl TitleRepository for MockTitleRepo {
                 .retain(|candidate| candidate.source != external_id.source);
             title.external_ids.push(external_id);
         }
+        // The community layout availability tag is the one hydration-derived
+        // reserved tag tests read back, so only it is merged here.
+        let layout_prefix = scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX;
+        if metadata
+            .removed_tag_prefixes
+            .iter()
+            .any(|prefix| prefix == layout_prefix)
+        {
+            title.tags.retain(|tag| !tag.starts_with(layout_prefix));
+        }
+        for tag in metadata
+            .extra_tags
+            .iter()
+            .filter(|tag| tag.starts_with(layout_prefix))
+        {
+            title
+                .tags
+                .retain(|existing| !existing.starts_with(layout_prefix));
+            title.tags.push(tag.clone());
+        }
         Ok(title.clone())
     }
 

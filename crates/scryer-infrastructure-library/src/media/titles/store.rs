@@ -348,11 +348,27 @@ impl TitleStore {
                         &requested_root_folder_id,
                     )
                     .await?;
+                    let previous_tags = title.tags.clone();
                     apply_reused_title_options_patch(
                         &mut title,
                         &options_patch,
                         &requested_root_folder_id,
                     );
+                    keep_numbering_for_reused_title_with_files_tx(
+                        tx,
+                        &title.id,
+                        &previous_tags,
+                        &mut title.tags,
+                    )
+                    .await?;
+                    reconcile_library_numbering_change_tx(
+                        tx,
+                        &title.id,
+                        &previous_tags,
+                        &mut title.tags,
+                        NumberingChange::NoFiles,
+                    )
+                    .await?;
                     persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
                     let title = load_title_tx_or_not_found(tx, &title.id, true).await?;
                     Ok(CreateTitleOutcome {
@@ -849,6 +865,69 @@ impl TitleStore {
     }
 }
 
+impl TitleStore {
+    async fn update_metadata_with(
+        &self,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<String>,
+        numbering_change: NumberingChange,
+    ) -> AppResult<Title> {
+        if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::MEDIA_TITLE_UPDATE_EMPTY,
+                "at least one title field must be provided".to_string(),
+            ));
+        }
+
+        // A title edit restates the title's search projection from the stored
+        // bridge, so it drops the cached bridge as well. The e2e numbering
+        // fixture writes the bridge row from outside the process and then
+        // edits the title to make the app pick it up; this keeps the cache on
+        // the same contract as the projection.
+        self.invalidate_anime_numbering_bridge(id);
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "update_title_metadata", move |tx| {
+            let id = id.clone();
+            let name = name.clone();
+            let facet = facet.clone();
+            let tags = tags.clone();
+            let root_folder_id = root_folder_id.clone();
+            Box::pin(async move {
+                let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
+                if let Some(name) = name {
+                    let normalized = name.trim();
+                    if normalized.is_empty() {
+                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_NAME_EMPTY, "title name cannot be empty".to_string()));
+                    }
+                    title.name = normalized.to_string();
+                }
+                if let Some(facet) = facet {
+                    if facet != title.facet {
+                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED, "changing a title facet is not supported because titles cannot move between libraries"
+                                .to_string()));
+                    }
+                    title.facet = facet;
+                }
+                let previous_tags = title.tags.clone();
+                if let Some(tags) = tags {
+                    title.tags = tags;
+                }
+                if let Some(root_folder_id) = root_folder_id {
+                    title.root_folder_id = root_folder_id;
+                }
+                reconcile_library_numbering_change_tx(tx, &title.id, &previous_tags, &mut title.tags, numbering_change)
+                    .await?;
+                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                load_title_tx_or_not_found(tx, &id, true).await
+            })
+        })
+        .await
+    }
+}
+
 #[async_trait]
 impl TitleRepository for TitleStore {
     async fn discovery_affinity_revision(&self) -> AppResult<Option<String>> {
@@ -1282,10 +1361,28 @@ impl TitleRepository for TitleStore {
                 // that rewrote a `scryer:` entry between the two must not be
                 // clobbered by a tag save, and vice versa.
                 let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
+                let previous_tags = title.tags.clone();
                 apply_user_tag_patch(&mut title.tags, &add, &remove)?;
+                reconcile_library_numbering_change_tx(
+                    tx,
+                    &title.id,
+                    &previous_tags,
+                    &mut title.tags,
+                    NumberingChange::NoFiles,
+                )
+                .await?;
                 persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
+        })
+        .await
+    }
+
+    async fn set_library_layout_applied(&self, title_id: &str) -> AppResult<bool> {
+        let title_id = title_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "set_library_layout_applied", move |tx| {
+            let title_id = title_id.clone();
+            Box::pin(async move { set_library_layout_applied_tx(tx, &title_id, true).await })
         })
         .await
     }
@@ -3564,52 +3661,33 @@ impl TitleRepository for TitleStore {
         tags: Option<Vec<String>>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
-        if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_TITLE_UPDATE_EMPTY,
-                "at least one title field must be provided".to_string(),
-            ));
-        }
+        self.update_metadata_with(
+            id,
+            name,
+            facet,
+            tags,
+            root_folder_id,
+            NumberingChange::NoFiles,
+        )
+        .await
+    }
 
-        // A title edit restates the title's search projection from the stored
-        // bridge, so it drops the cached bridge as well. The e2e numbering
-        // fixture writes the bridge row from outside the process and then
-        // edits the title to make the app pick it up; this keeps the cache on
-        // the same contract as the projection.
-        self.invalidate_anime_numbering_bridge(id);
-        let id = id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "update_title_metadata", move |tx| {
-            let id = id.clone();
-            let name = name.clone();
-            let facet = facet.clone();
-            let tags = tags.clone();
-            let root_folder_id = root_folder_id.clone();
-            Box::pin(async move {
-                let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
-                if let Some(name) = name {
-                    let normalized = name.trim();
-                    if normalized.is_empty() {
-                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_NAME_EMPTY, "title name cannot be empty".to_string()));
-                    }
-                    title.name = normalized.to_string();
-                }
-                if let Some(facet) = facet {
-                    if facet != title.facet {
-                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED, "changing a title facet is not supported because titles cannot move between libraries"
-                                .to_string()));
-                    }
-                    title.facet = facet;
-                }
-                if let Some(tags) = tags {
-                    title.tags = tags;
-                }
-                if let Some(root_folder_id) = root_folder_id {
-                    title.root_folder_id = root_folder_id;
-                }
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
-                load_title_tx_or_not_found(tx, &id, true).await
-            })
-        })
+    async fn update_metadata_for_numbering_switch(
+        &self,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<String>,
+    ) -> AppResult<Title> {
+        self.update_metadata_with(
+            id,
+            name,
+            facet,
+            tags,
+            root_folder_id,
+            NumberingChange::Switch,
+        )
         .await
     }
 
@@ -3743,6 +3821,13 @@ impl TitleRepository for TitleStore {
                 crate::media::title_content_ratings::clear_title_content_ratings_tx(tx, &title.id)
                     .await?;
                 crate::media::title_awards::clear_title_awards_tx(tx, &title.id).await?;
+                // Frozen layout seasons belong to the old match's entries.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM title_library_layout_assignments WHERE title_id = {}",
+                    &[SqlArg::Text(title.id.clone())],
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -4793,6 +4878,13 @@ fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate)
         title.movie_release_dates = Some(movie_release_dates);
     }
     merge_title_external_ids(&mut title.external_ids, metadata.extra_external_ids);
+    for prefix in metadata
+        .removed_tag_prefixes
+        .iter()
+        .filter(|prefix| is_reserved_title_tag(prefix))
+    {
+        title.tags.retain(|tag| !tag.starts_with(prefix.as_str()));
+    }
     merge_title_tags(&mut title.tags, metadata.extra_tags);
     Ok(())
 }
@@ -7105,7 +7197,23 @@ pub(crate) async fn create_or_get_title_tx(
             &title.root_folder_id,
         )
         .await?;
+        let previous_tags = existing.tags.clone();
         apply_reused_title_options_patch(&mut existing, options_patch, &title.root_folder_id);
+        keep_numbering_for_reused_title_with_files_tx(
+            tx,
+            &existing.id,
+            &previous_tags,
+            &mut existing.tags,
+        )
+        .await?;
+        reconcile_library_numbering_change_tx(
+            tx,
+            &existing.id,
+            &previous_tags,
+            &mut existing.tags,
+            NumberingChange::NoFiles,
+        )
+        .await?;
         persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
         return Ok(CreateTitleOutcome {
             title: load_title_tx_or_not_found(tx, &existing.id, true).await?,
@@ -7530,6 +7638,15 @@ fn apply_reused_title_options_patch(
             value.clone(),
         );
     }
+    if let Some(value) = &patch.library_numbering {
+        set_reused_title_option_tag(
+            &mut title.tags,
+            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
+            value
+                .clone()
+                .filter(|value| value != scryer_domain::LibraryNumbering::Official.as_str()),
+        );
+    }
     if let Some(value) = patch.use_season_folders {
         set_reused_title_option_tag(
             &mut title.tags,
@@ -7554,6 +7671,153 @@ fn apply_reused_title_options_patch(
     if patch.root_folder_id.is_some() {
         title.root_folder_id = requested_root_folder_id.to_string();
     }
+}
+
+/// Add or remove one title's [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]
+/// inside `tx`, writing the title only when the tag changes. Returns whether
+/// the title now carries it.
+pub(crate) async fn set_library_layout_applied_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    applied: bool,
+) -> AppResult<bool> {
+    let Some(mut title) =
+        load_title_tx_with_mode(tx, title_id, true, PersistedTitleReadMode::Canonical).await?
+    else {
+        return Ok(false);
+    };
+    let present = scryer_domain::library_layout_applied(&title.tags);
+    if applied == present {
+        return Ok(present);
+    }
+    if applied {
+        title
+            .tags
+            .push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+    } else {
+        title
+            .tags
+            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+    }
+    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+    Ok(applied)
+}
+
+/// Keep the stored Library numbering when re-adding an existing title would
+/// change it while the title has files. Only the numbering switch, which
+/// renames the files with it, changes the numbering of such a title; a re-add
+/// carrying another numbering leaves it as it was. Reads nothing unless the
+/// numbering would change.
+async fn keep_numbering_for_reused_title_with_files_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    previous_tags: &[String],
+    tags: &mut Vec<String>,
+) -> AppResult<()> {
+    use scryer_domain::LibraryNumbering;
+    if LibraryNumbering::from_title_tags(previous_tags) == LibraryNumbering::from_title_tags(tags) {
+        return Ok(());
+    }
+    let has_files = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    .is_some();
+    if has_files {
+        let prefix = scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX;
+        tags.retain(|tag| !tag.starts_with(prefix));
+        tags.extend(
+            previous_tags
+                .iter()
+                .filter(|tag| tag.starts_with(prefix))
+                .cloned(),
+        );
+    }
+    Ok(())
+}
+
+/// Who may change a title's Library numbering in a write.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NumberingChange {
+    /// Only while the title has no files.
+    NoFiles,
+    /// The numbering switch, which renames the title's files with it.
+    Switch,
+}
+
+/// Keep a title's library layout in step with a library numbering change, in
+/// the transaction that saves it, before the title is written. A write that
+/// does not change the numbering issues nothing.
+///
+/// Any change of numbering moves every laid-out episode's numbers, so the
+/// files no longer follow the layout and the applied tag is removed. A switch
+/// to Community while the title has no files at all leaves nothing to rename,
+/// so the tag is set. Leaving Community puts every episode back on its
+/// official numbers, so a title is never stored on another numbering with
+/// layout numbers left behind. The frozen season numbers stay, so switching
+/// back lays the same seasons out.
+///
+/// A change of numbering on a title that has files is refused unless
+/// `numbering_change` is [`NumberingChange::Switch`]; the read that decides it
+/// is the one that decides the tag, inside the write's transaction.
+///
+/// Only the store decides the applied tag. Whatever bag the caller wrote,
+/// the tag's presence is first put back to what the stored row had, so a
+/// whole-bag `tags` write can neither add nor drop it.
+async fn reconcile_library_numbering_change_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    previous_tags: &[String],
+    tags: &mut Vec<String>,
+    numbering_change: NumberingChange,
+) -> AppResult<()> {
+    use scryer_domain::LibraryNumbering;
+    tags.retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+    let previous = LibraryNumbering::from_title_tags(previous_tags);
+    let next = LibraryNumbering::from_title_tags(tags);
+    if previous == next {
+        if scryer_domain::library_layout_applied(previous_tags) {
+            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+        }
+        return Ok(());
+    }
+    let has_files = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    .is_some();
+    // Files named for the old numbering would no longer match it; only the
+    // switch, which renames them, may change the numbering of such a title.
+    if has_files && numbering_change == NumberingChange::NoFiles {
+        return Err(AppError::validation_refused(
+            scryer_application::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+            "this title has files; change its library numbering from the rename preview",
+        ));
+    }
+    if next == LibraryNumbering::Community {
+        if !has_files {
+            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+        }
+        return Ok(());
+    }
+    if previous != LibraryNumbering::Community {
+        return Ok(());
+    }
+    tx.execute(
+        "UPDATE episodes \
+            SET layout_season_number = NULL, layout_episode_number = NULL, \
+                layout_season_name = NULL \
+          WHERE title_id = {} \
+            AND (layout_season_number IS NOT NULL OR layout_episode_number IS NOT NULL \
+                 OR layout_season_name IS NOT NULL)",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    Ok(())
 }
 
 async fn persist_title_tx(

@@ -518,6 +518,7 @@ mod tests {
 
     fn test_episode(season_number: &str) -> Episode {
         Episode {
+            layout: None,
             id: "episode-1".into(),
             title_id: "title-1".into(),
             collection_id: None,
@@ -854,6 +855,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let first = Episode {
+            layout: None,
             id: "episode-a".into(),
             title_id: "title-1".into(),
             collection_id: Some(collection.id.clone()),
@@ -914,6 +916,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode = Episode {
+            layout: None,
             id: "episode-29".into(),
             title_id: "title-1".into(),
             collection_id: Some(collection.id.clone()),
