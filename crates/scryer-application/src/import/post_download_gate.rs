@@ -167,6 +167,40 @@ impl TitleBadFiles {
             Err(error) => Some(content_block_lookup_rejection(&first_path, error)),
         }
     }
+
+    /// Why a film file must not follow into this title, which shares the
+    /// film with its paired title: the follow would retire `incumbent` while
+    /// it is marked bad, or place content this title refuses. A follow
+    /// passes the same bad-file checks as an import into this title, and
+    /// neither title's marks apply to the other. A title with no bad-file
+    /// entries costs the one indexed read; the new file is sampled only when
+    /// the title has entries.
+    pub(crate) async fn follow_refusal(
+        &self,
+        app: &AppUseCase,
+        incumbent: Option<&crate::TitleMediaFile>,
+        new_file: &Path,
+    ) -> Option<&'static str> {
+        use crate::error_reasons::media;
+        match self.identities(app).await {
+            Ok(identities) if identities.is_empty() => return None,
+            Ok(_) => {}
+            Err(_) => return Some(media::BAD_FILE_LOOKUP_FAILED),
+        }
+        if let Some(incumbent) = incumbent
+            && let Some(rejection) = self.upgrade_refusal(app, &[incumbent]).await
+        {
+            return Some(rejection.recycle_reason);
+        }
+        let Ok(proof) = crate::fs_integrity::import_content_proof_async(new_file).await else {
+            return Some(media::BAD_FILE_LOOKUP_FAILED);
+        };
+        match self.matches(app, &self.title_id, &proof).await {
+            Ok(true) => Some(media::IMPORT_MATCHES_BAD_FILE),
+            Ok(false) => None,
+            Err(_) => Some(media::BAD_FILE_LOOKUP_FAILED),
+        }
+    }
 }
 
 #[derive(Debug)]

@@ -789,11 +789,18 @@ impl AppUseCase {
         transitions: &mut TargetTransitions,
     ) -> AppResult<Vec<AcquisitionTarget>> {
         let movie_availability = self.movie_availability_policies().await?;
+        // Read once per derivation: while the Movie facet is off, its titles
+        // are frozen and a series movie paired with one searches for itself.
+        let follow_linked_movies = !self.disabled_facets().await?.contains(&MediaFacet::Movie);
         let candidates = self
             .services
             .library
             .media_files
-            .list_missing_scope_candidates_for_search(title_id, respect_title_monitoring)
+            .list_missing_scope_candidates_for_search(
+                title_id,
+                respect_title_monitoring,
+                follow_linked_movies,
+            )
             .await?;
         let mut targets = Vec::new();
 

@@ -1284,6 +1284,27 @@ impl AppUseCase {
     ) -> IncumbentFacts {
         incumbent_facts(file, context, size_basis, episode_ids)
     }
+
+    /// Whether `context`'s profile allows `file`: the profile decision a grab
+    /// of the file's release would get, from the file's analyzed facts when
+    /// it has them. Scored through the same derivation as
+    /// [`Self::incumbent_bar`].
+    pub(crate) fn profile_allows_file(
+        &self,
+        file: &crate::TitleMediaFile,
+        context: &ResolvedScoringContext,
+        size_basis: CoverageSizeBasis,
+    ) -> bool {
+        let view = context.view(size_basis, false).without_rules();
+        let scored = context.with_rule_batch(|rules| {
+            crate::canonical_scoring::score_media_file_in_batch(file, &[], &view, rules)
+        });
+        scored
+            .analyzed_decision
+            .as_ref()
+            .unwrap_or(&scored.announced_decision)
+            .allowed
+    }
 }
 
 /// The body of [`AppUseCase::incumbent_bar_for_episodes`], which reads nothing

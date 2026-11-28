@@ -1506,7 +1506,9 @@ impl AppUseCase {
             }
             (LifecycleActionStepKind::DeleteTitleAndFiles, LifecycleActionStepParameters::None) => {
                 let actor = scryer_domain::User::system_execution_actor();
-                let preview = self.preview_delete_title_files(&actor, &title.id).await?;
+                let preview = self
+                    .preview_delete_title_files_unpaired(&actor, &title.id)
+                    .await?;
                 run.target_identity_json = sequence_target_with(
                     run,
                     serde_json::json!({

@@ -621,6 +621,8 @@ export const addTitleMutation = `mutation AddTitle($input: AddTitleInput!) {
   addTitle(input: $input) {
       title {${TITLE_MUTATION_RESULT_FIELDS}
     }
+    fileLink { state reason linkedAt }
+    linkRefusal
     metadataHydrationState
     reusedExistingTitle
     reusedQueuedDownload
@@ -1809,6 +1811,14 @@ export const setCollectionMonitoredMutation = `mutation SetCollectionMonitored($
 
 export const setEpisodeMonitoredMutation = `mutation SetEpisodeMonitored($input: SetEpisodeMonitoredInput!) {
   setEpisodeMonitored(input: $input) { id monitored }
+}`;
+
+export const linkSameFilmFilesMutation = `mutation LinkSameFilmFiles($input: LinkSameFilmFilesInput!) {
+  linkSameFilmFiles(input: $input) { state reason linkedAt }
+}`;
+
+export const unlinkSameFilmFilesMutation = `mutation UnlinkSameFilmFiles($input: UnlinkSameFilmFilesInput!) {
+  unlinkSameFilmFiles(input: $input)
 }`;
 
 export const setSeriesMovieMonitoredMutation = `mutation SetSeriesMovieMonitored($input: SetSeriesMovieMonitoredInput!) {

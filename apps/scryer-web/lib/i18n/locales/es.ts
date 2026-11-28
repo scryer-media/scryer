@@ -760,6 +760,23 @@ const es: LocaleDictionary = {
   "deletePreview.samplePaths": "Rutas de muestra",
   "deletePreview.confirmPrompt":
     "Escriba DELETE para confirmar esta eliminación.",
+  "deletePreview.linkedFilm.heading":
+    "Este archivo de película se comparte con {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "otro título",
+  "deletePreview.linkedFilm.thisNameOnly": "Quitar solo este nombre",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} conserva su nombre y el archivo permanece en el disco.",
+  "deletePreview.linkedFilm.bothNames": "Quitar ambos nombres",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "También elimina {{names}} con sus archivos. El archivo sale del disco.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "También elimina el archivo de película de {{names}}. Ambos títulos se mantienen.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · archivos: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "No puedes quitar el nombre del otro título, así que solo se puede quitar el de este título.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "{{count}} títulos fuera de esta selección",
   "settings.movieSettingsSaved": "Ajustes de películas guardados.",
   "settings.seriesSettingsSaved": "Ajustes de series guardados.",
   "settings.qualityProfileSection": "Perfil de calidad",
@@ -4108,6 +4125,16 @@ const es: LocaleDictionary = {
   "tours.done": "Listo",
   "tours.saveFailed":
     "No se pudo guardar el progreso del recorrido, así que podría volver a aparecer.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "El otro título está ocupado con otro cambio. Inténtalo de nuevo cuando termine.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "No se pudo saber si los dos nombres son un mismo archivo, así que no se cambió nada.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "No tienes permiso para cambiar el otro título.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "El otro título o su archivo ya no existe.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "No se pudo gestionar el archivo de película compartido por un error inesperado.",
 };
 
 export default es;
