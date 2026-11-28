@@ -374,6 +374,16 @@ pub(crate) struct TorboxRuntime {
     tasks: TaskTracker,
     #[cfg(test)]
     record_writes: std::sync::atomic::AtomicU64,
+    /// Holds the next fetch start between adding its engine job and
+    /// recording it on the job.
+    #[cfg(test)]
+    fetch_attach_gate: std::sync::Mutex<Option<FetchAttachGate>>,
+}
+
+#[cfg(test)]
+struct FetchAttachGate {
+    reached: tokio::sync::oneshot::Sender<()>,
+    release: tokio::sync::oneshot::Receiver<()>,
 }
 
 impl std::fmt::Debug for TorboxRuntime {
@@ -433,6 +443,8 @@ impl TorboxRuntime {
             tasks: TaskTracker::new(),
             #[cfg(test)]
             record_writes: std::sync::atomic::AtomicU64::new(0),
+            #[cfg(test)]
+            fetch_attach_gate: std::sync::Mutex::new(None),
         })
     }
 
@@ -488,6 +500,25 @@ impl TorboxRuntime {
     pub(crate) fn retire(&self) -> TaskTracker {
         self.begin_shutdown();
         self.all_tasks()
+    }
+
+    /// Hold the next fetch start once its engine job is added and before
+    /// the job records it. Returns a receiver that fires when the start is
+    /// held, and the sender that lets it go on.
+    #[cfg(test)]
+    pub(crate) fn hold_next_fetch_attach(
+        &self,
+    ) -> (
+        tokio::sync::oneshot::Receiver<()>,
+        tokio::sync::oneshot::Sender<()>,
+    ) {
+        let (reached, reached_rx) = tokio::sync::oneshot::channel();
+        let (release_tx, release) = tokio::sync::oneshot::channel();
+        *self
+            .fetch_attach_gate
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = Some(FetchAttachGate { reached, release });
+        (reached_rx, release_tx)
     }
 
     /// Records written since the runtime started.
@@ -1297,10 +1328,15 @@ impl TorboxRuntime {
             Some(folder) => folder,
             None => {
                 let folder = self.choose_job_folder(&record).await?;
-                self.update_record(record_id, |record| {
-                    record.job_folder = Some(folder.clone());
-                })
-                .await?;
+                let present = self
+                    .update_record(record_id, |record| {
+                        record.job_folder = Some(folder.clone());
+                    })
+                    .await?;
+                if !present {
+                    // Removed while its folder was chosen: nothing to fetch.
+                    return Ok(());
+                }
                 folder
             }
         };
@@ -1358,14 +1394,36 @@ impl TorboxRuntime {
             .await
             .fetch_start_failures
             .remove(record_id);
+        #[cfg(test)]
+        {
+            let gate = self
+                .fetch_attach_gate
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .take();
+            if let Some(gate) = gate {
+                let _ = gate.reached.send(());
+                let _ = gate.release.await;
+            }
+        }
         let now = Utc::now();
-        self.update_record(record_id, |record| {
-            record.engine_job_id = Some(engine_job_id.clone());
-            record.phase = TorboxJobPhase::Fetching;
-            record.remote_finished_at.get_or_insert(now);
-            record.updated_at = now;
-        })
-        .await?;
+        let present = self
+            .update_record(record_id, |record| {
+                record.engine_job_id = Some(engine_job_id.clone());
+                record.phase = TorboxJobPhase::Fetching;
+                record.remote_finished_at.get_or_insert(now);
+                record.updated_at = now;
+            })
+            .await?;
+        if !present {
+            // Removed while its engine job was added: no job points at that
+            // engine job, so it goes too, by the engine's own removal.
+            return match self.engine.remove(&engine_job_id, false).await {
+                Ok(()) => Ok(()),
+                Err(error) if is_engine_not_found(&error) => Ok(()),
+                Err(error) => Err(error),
+            };
+        }
         info!(
             client_id = self.client_id.as_str(),
             item_id = record_id,
@@ -1414,19 +1472,22 @@ impl TorboxRuntime {
             .cloned()
     }
 
+    /// Change one job's record and persist it. Returns whether the job still
+    /// exists; a removed job is left removed.
     async fn update_record(
         &self,
         id: &str,
         change: impl FnOnce(&mut TorboxJobRecord),
-    ) -> AppResult<()> {
+    ) -> AppResult<bool> {
         {
             let mut state = self.state.lock().await;
             let Some(record) = state.records.iter_mut().find(|record| record.id == id) else {
-                return Ok(());
+                return Ok(false);
             };
             change(record);
         }
-        self.persist().await
+        self.persist().await?;
+        Ok(true)
     }
 
     async fn fail_record(&self, id: &str, reason: &'static str, message: String) -> AppResult<()> {

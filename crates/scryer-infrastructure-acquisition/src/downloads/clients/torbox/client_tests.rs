@@ -1456,6 +1456,57 @@ fn file_names_are_sanitized_deterministically() {
 // removal, seeding and secrets
 
 #[tokio::test]
+async fn a_job_removed_while_its_fetch_starts_leaves_no_engine_job_behind() {
+    let fixture = Fixture::new().await;
+    let record = held(TorboxItemKind::Torrent, "Synthetic.Show.S01.WEB", None, 101);
+    save_records(&fixture, std::slice::from_ref(&record)).await;
+    fixture
+        .mount_list(
+            "torrents",
+            vec![item(101, "completed", true, season_files())],
+        )
+        .await;
+    fixture.mount_links("torrents").await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/controltorrent"))
+        .and(body_json(
+            json!({ "torrent_id": 101, "operation": "delete" }),
+        ))
+        .respond_with(ok(Value::Null))
+        .expect(1)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let (held_at_attach, release) = runtime.hold_next_fetch_attach();
+    let poll = tokio::spawn({
+        let runtime = Arc::clone(&runtime);
+        async move { runtime.poll_once().await }
+    });
+
+    // The engine job is added; the job is removed before it records it.
+    held_at_attach.await.unwrap();
+    assert_eq!(runtime.engine.jobs_where(|_| true).await.unwrap().len(), 1);
+    client
+        .delete_queue_item(&record.id, false, false)
+        .await
+        .unwrap();
+    release.send(()).unwrap();
+    poll.await.unwrap().unwrap();
+
+    assert!(runtime.records().await.is_empty());
+    assert!(
+        runtime
+            .engine
+            .jobs_where(|_| true)
+            .await
+            .unwrap()
+            .is_empty(),
+        "no engine job is left that no job points at"
+    );
+}
+
+#[tokio::test]
 async fn removal_deletes_exactly_the_recorded_item() {
     let fixture = Fixture::new().await;
     fixture.mount_torrent_create(101).await;
