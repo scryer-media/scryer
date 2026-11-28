@@ -6805,6 +6805,8 @@ mod tests {
 
     fn test_queue_item(id: &str) -> DownloadQueueItem {
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             attention_reason_code: None,
             id: format!("queue-{id}"),

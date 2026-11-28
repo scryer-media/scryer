@@ -831,6 +831,10 @@ pub struct DownloadQueueItemPayload {
     pub display_state: DownloadDisplayStateValue,
     /// Download progress percentage from 0 through 100.
     pub progress_percent: i32,
+    /// Whether the download client can pause this item as it stands.
+    pub supports_pause: bool,
+    /// Whether the download client can resume this item once it is paused.
+    pub supports_resume: bool,
     /// Import transfer stage, or null when no import transfer is active.
     pub import_transfer_phase: Option<ImportTransferPhaseValue>,
     /// Bytes transferred during import, or null when transfer accounting is unavailable.

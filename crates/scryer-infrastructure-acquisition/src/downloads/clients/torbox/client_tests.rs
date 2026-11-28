@@ -1115,6 +1115,64 @@ async fn the_progress_figure_never_goes_backwards_when_the_local_fetch_starts() 
     assert_eq!(percent_of(&history, &finished.id), 100);
 }
 
+#[tokio::test]
+async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
+    let fixture = Fixture::new().await;
+    let torrent = held(TorboxItemKind::Torrent, "Synthetic.Show.S01.WEB", None, 101);
+    let finished = held(TorboxItemKind::Torrent, "Synthetic.Show.S02.WEB", None, 102);
+    let usenet = held(TorboxItemKind::Usenet, "Synthetic.Show.S03.WEB", None, 202);
+    save_records(
+        &fixture,
+        &[torrent.clone(), finished.clone(), usenet.clone()],
+    )
+    .await;
+    fixture
+        .mount_list(
+            "torrents",
+            vec![
+                item(101, "downloading", false, vec![]),
+                item(102, "seeding", true, season_files()),
+            ],
+        )
+        .await;
+    fixture
+        .mount_list("usenet", vec![item(202, "downloading", false, vec![])])
+        .await;
+    fixture.mount_links("torrents").await;
+
+    let runtime = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    runtime.poll_once().await.unwrap();
+    let done = wait_for_engine_job(&runtime, &finished.id, |job| job.state.is_terminal()).await;
+    assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    let queue = client.list_queue().await.unwrap();
+    let history = client.list_history().await.unwrap();
+    let capability = |id: &str| {
+        queue
+            .iter()
+            .chain(history.iter())
+            .find(|item| item.id == id)
+            .map(|item| (item.supports_pause, item.supports_resume))
+            .unwrap()
+    };
+    assert_eq!(
+        capability(&torrent.id),
+        (false, true),
+        "TorBox resumes a torrent but offers no pause for one"
+    );
+    assert_eq!(capability(&usenet.id), (true, true));
+    assert_eq!(
+        capability(&finished.id),
+        (false, false),
+        "a finished fetch has nothing left to pause or resume"
+    );
+    let refusal = client.pause_queue_item(&torrent.id).await.unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(torbox_refusal::ACTION_UNSUPPORTED)
+    );
+}
+
 // ---------------------------------------------------------------------------
 // refusals while fetching
 

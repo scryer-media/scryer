@@ -574,6 +574,8 @@ impl SabnzbdDownloadClient {
                 let category = extract_sabnzbd_category(slot);
 
                 Some(DownloadQueueItem {
+                    supports_pause: true,
+                    supports_resume: true,
                     client_job_protocol: None,
                     attention_reason_code: None,
                     id: nzo_id.clone(),
@@ -650,6 +652,8 @@ impl SabnzbdDownloadClient {
                 let category = extract_sabnzbd_category(slot);
 
                 Some(DownloadQueueItem {
+                    supports_pause: true,
+                    supports_resume: true,
                     client_job_protocol: None,
                     attention_reason_code: None,
                     id: nzo_id.clone(),
@@ -2652,6 +2656,8 @@ fn history_queue_item_from_sab_slot(slot: &Value) -> Option<DownloadQueueItem> {
     let (state, attention_reason) = sabnzbd_history_state(status, fail_message)?;
     let category = extract_sabnzbd_category(slot);
     Some(DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         attention_reason_code: None,
         id: nzo_id.clone(),

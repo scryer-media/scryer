@@ -160,6 +160,10 @@ export type DownloadQueueItem = {
   state: DownloadQueueState;
   displayState: DownloadDisplayState;
   progressPercent: number;
+  /** Whether the download client can pause this item as it stands. */
+  supportsPause: boolean;
+  /** Whether the download client can resume this item once it is paused. */
+  supportsResume: boolean;
   importTransferPhase:
     "WAITING" | "EXTRACTING" | "COPYING" | "VERIFYING" | "FINALIZING" | null;
   importTransferBytes: number | null;

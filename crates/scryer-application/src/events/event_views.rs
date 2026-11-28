@@ -2119,6 +2119,8 @@ mod tests {
         last_updated_at: i64,
     ) -> DownloadQueueItem {
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: id.to_string(),
             title_id: None,

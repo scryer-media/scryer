@@ -15,6 +15,8 @@ type QueueRowResult = {
   statusLabel: string;
   canDismissImport: boolean;
   canResumeImportTracking: boolean;
+  canPause: boolean;
+  canResume: boolean;
 };
 
 type DeriveQueueRowPresentation = (
@@ -73,6 +75,8 @@ function blockedItem(
     state: "COMPLETED",
     displayState: "IMPORT_BLOCKED",
     progressPercent: 100,
+    supportsPause: true,
+    supportsResume: true,
     importTransferPhase: null,
     importTransferBytes: null,
     importTransferTotalBytes: null,
@@ -114,6 +118,32 @@ function blockedItem(
     ...overrides,
   };
 }
+
+test("pause and resume are offered only where the client can do them", () => {
+  const downloading = {
+    state: "DOWNLOADING",
+    displayState: "DOWNLOADING",
+  } as const;
+  const paused = { state: "PAUSED", displayState: "PAUSED" } as const;
+  const offered = (overrides: Partial<DownloadQueueItem>) => {
+    const row = deriveQueueRowPresentation(blockedItem(overrides), translate);
+    return { pause: row.canPause, resume: row.canResume };
+  };
+
+  assert.deepEqual(offered({ ...downloading }), {
+    pause: true,
+    resume: false,
+  });
+  assert.deepEqual(offered({ ...downloading, supportsPause: false }), {
+    pause: false,
+    resume: false,
+  });
+  assert.deepEqual(offered({ ...paused }), { pause: false, resume: true });
+  assert.deepEqual(offered({ ...paused, supportsResume: false }), {
+    pause: false,
+    resume: false,
+  });
+});
 
 test("password retry recovery rows show localized actionable detail", () => {
   const recoveryMessage =

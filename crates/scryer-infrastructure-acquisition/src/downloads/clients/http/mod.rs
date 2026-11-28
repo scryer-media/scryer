@@ -744,6 +744,8 @@ pub(crate) fn queue_item_for(
     };
     let failed = job.state == HttpJobState::Failed;
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         attention_reason_code: if failed {
             job.error_reason.clone()

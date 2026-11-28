@@ -4834,6 +4834,8 @@ mod tests {
 
     fn build_client_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: Id::new().0,
             title_id: None,

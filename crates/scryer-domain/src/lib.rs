@@ -3115,6 +3115,14 @@ pub struct DownloadQueueItem {
     /// for every other client.
     #[serde(default)]
     pub client_job_protocol: Option<ClientJobProtocol>,
+    /// Whether the client can pause this item, as it stands. Each client
+    /// answers for its own items; the queue offers Pause only when this
+    /// holds and the item is downloading or queued.
+    #[serde(default = "default_true")]
+    pub supports_pause: bool,
+    /// Whether the client can resume this item once it is paused.
+    #[serde(default = "default_true")]
+    pub supports_resume: bool,
 }
 
 /// A job's protocol as the download client reports it.

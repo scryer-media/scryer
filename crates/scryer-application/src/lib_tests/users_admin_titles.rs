@@ -1177,6 +1177,8 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
 
     *download_client.queue_items.lock().await = vec![
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: "queue-direct".to_string(),
             title_id: Some(created.id.clone()),
@@ -1219,6 +1221,8 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             seeding: None,
         },
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: "queue-fallback".to_string(),
             title_id: None,
@@ -1261,6 +1265,8 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             seeding: None,
         },
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: "queue-unrelated".to_string(),
             title_id: None,

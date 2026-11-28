@@ -2080,6 +2080,8 @@ pub(super) fn queue_history_fixture_item(
     last_updated_at: i64,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         id: download_client_item_id.to_string(),
         title_id: Some("title-1".to_string()),
@@ -2238,6 +2240,8 @@ pub(super) fn failed_history_item(
     title_name: &str,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         id: download_client_item_id.to_string(),
         title_id: None,

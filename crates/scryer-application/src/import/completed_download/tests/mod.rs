@@ -1998,6 +1998,8 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         client_id: "client-1".to_string(),
         client_type: "nzbget".to_string(),
         client_item: DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: Id::new().0,
             title_id: Some(title_id.to_string()),

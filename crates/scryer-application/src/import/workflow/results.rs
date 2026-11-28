@@ -333,6 +333,8 @@ async fn retry_tracked_snapshot(
         &completed.download_client_item_id,
     );
     let item = scryer_domain::DownloadQueueItem { client_job_protocol: None,
+        supports_pause: true,
+        supports_resume: true,
         id: id.clone(),
         title_id: None,
         episode_id: None,

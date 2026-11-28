@@ -669,6 +669,8 @@ mod download_queue_snapshot_cache_tests {
     fn item(index: usize) -> DownloadQueueItem {
         let id = format!("item-{index}");
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: id.clone(),
             title_id: None,

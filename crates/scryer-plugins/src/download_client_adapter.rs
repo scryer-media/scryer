@@ -607,6 +607,8 @@ fn map_queue_item(
     );
     let seeding = seeding_snapshot_for_item(&item);
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         attention_reason_code: None,
         id: format!(
@@ -756,6 +758,8 @@ fn map_history_item_from_completed(
     );
     let download_client_item_id = info_hash.unwrap_or_else(|| item.client_item_id.clone());
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         attention_reason_code: None,
         id: format!("{client_type}:{download_client_item_id}"),

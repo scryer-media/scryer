@@ -198,6 +198,8 @@ impl RaceHarness {
         ];
         let name = "Race.Fixture.Movie.2024.Extras.1080p.WEB-DL".to_string();
         let item = DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             attention_reason_code: None,
             id: RACE_JOB_ID.to_string(),

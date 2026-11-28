@@ -1968,6 +1968,8 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
     // Calculate remaining seconds from progress and download speed.
     // We don't have per-job speed, so leave it as None.
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         attention_reason_code,
         id: job.id.to_string(),
         title_id: scryer_metadata.title_id,

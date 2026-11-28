@@ -351,6 +351,8 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
         title_name: item.title_name,
         facet: item.facet.as_deref().and_then(MediaFacetValue::parse),
         is_scryer_origin: item.is_scryer_origin,
+        supports_pause: item.supports_pause,
+        supports_resume: item.supports_resume,
         source_provider: item.source_provider,
         tracked_state: item
             .tracked_state

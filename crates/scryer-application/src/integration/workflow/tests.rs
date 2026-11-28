@@ -159,6 +159,8 @@ mod tests {
 
     fn item(id: &str, state: DownloadQueueState) -> DownloadQueueItem {
         DownloadQueueItem { client_job_protocol: None,
+            supports_pause: true,
+            supports_resume: true,
             id: id.to_string(),
             title_id: None,
             episode_id: None,

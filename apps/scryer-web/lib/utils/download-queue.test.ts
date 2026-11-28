@@ -20,6 +20,8 @@ function queueItem(
     state: "DOWNLOADING",
     displayState: "DOWNLOADING",
     progressPercent: 42,
+    supportsPause: true,
+    supportsResume: true,
     importTransferPhase: null,
     importTransferBytes: null,
     importTransferTotalBytes: null,

@@ -752,6 +752,8 @@ impl NzbgetDownloadClient {
                 let remaining_seconds = extract_remaining_seconds_from_entry(group);
 
                 Some(DownloadQueueItem {
+                    supports_pause: true,
+                    supports_resume: true,
                     client_job_protocol: None,
                     attention_reason_code: None,
                     id: nzb_id.to_string(),
@@ -966,6 +968,8 @@ impl NzbgetDownloadClient {
                 }
 
                 items.push(DownloadQueueItem {
+                    supports_pause: true,
+                    supports_resume: true,
                     client_job_protocol: None,
                     attention_reason_code: None,
                     id: id.clone(),
@@ -1189,6 +1193,8 @@ fn history_queue_item_from_nzbget_entry(entry: &Value) -> Option<DownloadQueueIt
     let scryer_parameters = extract_nzbget_parameters(entry);
 
     Some(DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         attention_reason_code: password_failure.map(|failure| failure.reason_code().to_string()),
         id: nzb_id.to_string(),
@@ -3310,6 +3316,8 @@ mod tests {
         };
 
         let matching = DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             attention_reason_code: None,
             id: "queue-1".to_string(),

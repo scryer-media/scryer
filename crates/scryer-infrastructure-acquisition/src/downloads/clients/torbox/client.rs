@@ -2321,6 +2321,10 @@ fn queue_item(
         None => remote_queue_item(record, snapshot),
     };
     item.progress_percent = overall_percent(engine.is_some(), item.progress_percent);
+    let (supports_pause, supports_resume) =
+        pause_capability(record, engine.map(|(job, _)| job.state));
+    item.supports_pause = supports_pause;
+    item.supports_resume = supports_resume;
     item.id = record.id.clone();
     item.download_client_item_id = record.id.clone();
     item.download_id = record.download_id.clone();
@@ -2334,6 +2338,21 @@ fn queue_item(
         ));
     }
     item
+}
+
+/// Whether `pause_queue_item` and `resume_queue_item` act on this job as it
+/// stands: the local fetch pauses and resumes in the engine until it ends;
+/// on TorBox's side a usenet download pauses and any item resumes, and
+/// TorBox offers no pause for torrents.
+fn pause_capability(record: &TorboxJobRecord, engine_state: Option<HttpJobState>) -> (bool, bool) {
+    match (record.phase, record.torbox_id) {
+        (TorboxJobPhase::Fetching, _) => {
+            let open = engine_state.is_some_and(|state| !state.is_terminal());
+            (open, open)
+        }
+        (TorboxJobPhase::Remote, Some(_)) => (record.kind == TorboxItemKind::Usenet, true),
+        _ => (false, false),
+    }
 }
 
 /// Why the poller stopped watching a finished torrent.
@@ -2389,6 +2408,8 @@ fn remote_queue_item(
         .map(|progress| (progress * 100.0).floor().clamp(0.0, 99.0) as u8)
         .unwrap_or(0);
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         client_job_protocol: None,
         id: record.id.clone(),
         title_id: Some(record.title_id.clone()).filter(|id| !id.is_empty()),

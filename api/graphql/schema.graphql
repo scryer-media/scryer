@@ -6184,6 +6184,14 @@ type DownloadQueueItemPayload {
 	"""
 	progressPercent: Int!
 	"""
+	Whether the download client can pause this item as it stands.
+	"""
+	supportsPause: Boolean!
+	"""
+	Whether the download client can resume this item once it is paused.
+	"""
+	supportsResume: Boolean!
+	"""
 	Import transfer stage, or null when no import transfer is active.
 	"""
 	importTransferPhase: ImportTransferPhaseValue

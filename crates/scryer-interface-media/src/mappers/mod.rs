@@ -578,6 +578,8 @@ mod tests {
 
     fn torrent_queue_item() -> scryer_domain::DownloadQueueItem {
         scryer_domain::DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: "qbittorrent:abc".to_string(),
             title_id: None,

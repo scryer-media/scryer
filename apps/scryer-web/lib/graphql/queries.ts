@@ -524,6 +524,8 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
     state
     displayState
     progressPercent
+    supportsPause
+    supportsResume
     importTransferPhase
     importTransferBytes
     importTransferTotalBytes

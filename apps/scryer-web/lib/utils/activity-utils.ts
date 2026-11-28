@@ -254,8 +254,10 @@ export function deriveQueueRowPresentation(
     hasExpandableDetails,
     displayTitle,
     releaseTitle,
-    canPause: stateKey === "downloading" || stateKey === "queued",
-    canResume: stateKey === "paused",
+    canPause:
+      queueItem.supportsPause &&
+      (stateKey === "downloading" || stateKey === "queued"),
+    canResume: queueItem.supportsResume && stateKey === "paused",
     canAssignTitle: actions.assignTitle,
     canIgnore: actions.ignore,
     canDismissImport:

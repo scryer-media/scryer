@@ -583,6 +583,8 @@ mod tests {
 
     fn queue_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
             client_job_protocol: None,
             id: "queue-1".to_string(),
             title_id: None,
