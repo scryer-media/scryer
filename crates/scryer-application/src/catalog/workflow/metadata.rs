@@ -378,57 +378,84 @@ impl AppUseCase {
         &self,
         title_id: &str,
     ) -> AppResult<Option<String>> {
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
-        if title.facet != MediaFacet::Anime {
-            return Ok(None);
-        }
-
-        let policy = extract_tag_string(&title.tags, "scryer:filler-policy:")
-            .filter(|value| matches!(*value, "download_all" | "skip_filler"))
-            .map(str::to_owned);
-        Ok(Some(match policy {
-            Some(policy) => policy,
-            None => {
-                self.resolve_library_string_setting(
-                    "anime.filler_policy",
-                    Some(&title.library_id),
-                    Some(title.facet.as_str()),
-                    "download_all",
-                )
-                .await?
-            }
-        }))
+        let title = self.policy_title(title_id).await?;
+        self.effective_filler_policy(&title).await
     }
 
     pub async fn effective_recap_policy_for_title(
         &self,
         title_id: &str,
     ) -> AppResult<Option<String>> {
-        let title = self
-            .services
+        let title = self.policy_title(title_id).await?;
+        self.effective_recap_policy(&title).await
+    }
+
+    async fn policy_title(&self, title_id: &str) -> AppResult<Title> {
+        self.services
             .catalog
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))
+    }
+
+    /// `title`'s filler policy: its own tag, else the library setting.
+    /// `None` for a title that is not anime, which reads no setting.
+    pub(crate) async fn effective_filler_policy(&self, title: &Title) -> AppResult<Option<String>> {
+        self.effective_anime_episode_policy(
+            title,
+            "scryer:filler-policy:",
+            "skip_filler",
+            "anime.filler_policy",
+        )
+        .await
+    }
+
+    /// `title`'s recap policy, resolved as [`Self::effective_filler_policy`].
+    pub(crate) async fn effective_recap_policy(&self, title: &Title) -> AppResult<Option<String>> {
+        self.effective_anime_episode_policy(
+            title,
+            "scryer:recap-policy:",
+            "skip_recap",
+            "anime.recap_policy",
+        )
+        .await
+    }
+
+    /// Which episodes `title`'s filler and recap policies leave
+    /// unmonitored. Skips nothing, and reads no setting, for a title that is
+    /// not anime.
+    pub(crate) async fn episode_skip_policy(
+        &self,
+        title: &Title,
+    ) -> AppResult<scryer_domain::EpisodeSkipPolicy> {
+        if title.facet != MediaFacet::Anime {
+            return Ok(scryer_domain::EpisodeSkipPolicy::NONE);
+        }
+        Ok(scryer_domain::EpisodeSkipPolicy {
+            filler: self.effective_filler_policy(title).await?.as_deref() == Some("skip_filler"),
+            recap: self.effective_recap_policy(title).await?.as_deref() == Some("skip_recap"),
+        })
+    }
+
+    async fn effective_anime_episode_policy(
+        &self,
+        title: &Title,
+        tag_prefix: &str,
+        skip_value: &str,
+        setting_key: &str,
+    ) -> AppResult<Option<String>> {
         if title.facet != MediaFacet::Anime {
             return Ok(None);
         }
-
-        let policy = extract_tag_string(&title.tags, "scryer:recap-policy:")
-            .filter(|value| matches!(*value, "download_all" | "skip_recap"))
+        let policy = extract_tag_string(&title.tags, tag_prefix)
+            .filter(|value| *value == "download_all" || *value == skip_value)
             .map(str::to_owned);
         Ok(Some(match policy {
             Some(policy) => policy,
             None => {
                 self.resolve_library_string_setting(
-                    "anime.recap_policy",
+                    setting_key,
                     Some(&title.library_id),
                     Some(title.facet.as_str()),
                     "download_all",

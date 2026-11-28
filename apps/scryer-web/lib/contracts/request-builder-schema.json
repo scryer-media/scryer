@@ -123,6 +123,29 @@
       "destructive": false,
       "variants": null,
       "conflictsWith": [
+        "SET_MONITOR_SEASONS",
+        "MARK_BAD",
+        "REJECT_REPORT"
+      ]
+    },
+    {
+      "id": "SET_MONITOR_SEASONS",
+      "head": "set_monitor_seasons",
+      "labelKey": "ruleOutput.request.set_monitor_seasons",
+      "helpKey": null,
+      "valueKind": "NUMBER_LIST",
+      "options": null,
+      "min": 0,
+      "max": 2147483647,
+      "maxItems": 1000,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := [{items}] if {helper}",
+      "perItem": false,
+      "destructive": false,
+      "variants": null,
+      "conflictsWith": [
+        "SET_MONITOR",
         "MARK_BAD",
         "REJECT_REPORT"
       ]
@@ -231,6 +254,7 @@
         "SET_QUALITY_PROFILE",
         "SET_LEASE_DAYS",
         "SET_MONITOR",
+        "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
         "SET_PREFERRED_AUDIO_LANGUAGES",
         "ADD_TAGS"
@@ -259,6 +283,7 @@
         "SET_QUALITY_PROFILE",
         "SET_LEASE_DAYS",
         "SET_MONITOR",
+        "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
         "SET_PREFERRED_AUDIO_LANGUAGES",
         "ADD_TAGS"
@@ -308,6 +333,7 @@
         "SET_QUALITY_PROFILE",
         "SET_LEASE_DAYS",
         "SET_MONITOR",
+        "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
         "SET_PREFERRED_AUDIO_LANGUAGES",
         "ADD_TAGS",

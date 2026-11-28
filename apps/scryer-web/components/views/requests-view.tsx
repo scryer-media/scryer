@@ -171,6 +171,8 @@ type RequestMonitorType =
   | "FUTURE_EPISODES"
   | "MISSING_AND_FUTURE_EPISODES"
   | "ALL_EPISODES"
+  | "PILOT"
+  | "ALL_SEASON_PILOTS"
   | "NONE"
   | "ADVANCED";
 
@@ -334,6 +336,10 @@ function monitorTypeLabel(
       return t("search.monitorType.missingAndFutureEpisodes");
     case "allepisodes":
       return t("search.monitorType.allEpisodes");
+    case "pilot":
+      return t("search.monitorType.pilot");
+    case "allseasonpilots":
+      return t("search.monitorType.allSeasonPilots");
     case "none":
       return t("search.monitorType.none");
     case "advanced":
@@ -357,6 +363,10 @@ function monitorTypeSelectValue(
       return "MISSING_AND_FUTURE_EPISODES";
     case "allepisodes":
       return "ALL_EPISODES";
+    case "pilot":
+      return "PILOT";
+    case "allseasonpilots":
+      return "ALL_SEASON_PILOTS";
     case "none":
       return "NONE";
     case "advanced":
@@ -377,6 +387,11 @@ function monitorOptions(
       label: t("search.monitorType.missingAndFutureEpisodes"),
     },
     { value: "ALL_EPISODES", label: t("search.monitorType.allEpisodes") },
+    { value: "PILOT", label: t("search.monitorType.pilot") },
+    {
+      value: "ALL_SEASON_PILOTS",
+      label: t("search.monitorType.allSeasonPilots"),
+    },
     { value: "NONE", label: t("search.monitorType.none") },
     { value: "ADVANCED", label: t("search.monitorType.advanced") },
   ];
@@ -945,6 +960,13 @@ export function RequestsView({
     if (prefill.monitorType && approvalRequest.facet !== "MOVIE") {
       setApprovalMonitorType(prefill.monitorType as RequestMonitorType);
       setApprovalMonitorSelection(EMPTY_MONITOR_SELECTION);
+    }
+    if (prefill.monitorSeasons) {
+      setApprovalMonitorType("ADVANCED");
+      setApprovalMonitorSelection({
+        seasonNumbers: prefill.monitorSeasons,
+        seriesMovies: [],
+      });
     }
     if (prefill.lease) {
       if (prefill.lease.forever) setApprovalLeaseChoice("forever");
@@ -1827,6 +1849,12 @@ export function RequestsView({
               onLoadingChange={setApprovalSelectionLoading}
               disabled={actionRequestId !== null}
               idPrefix="approve-media-request"
+            />
+          ) : null}
+          {approvalRequest && approvalAdvancedSelected ? (
+            <ShapingSuggestedMarker
+              suggested={approvalSuggested}
+              head="SET_MONITOR_SEASONS"
             />
           ) : null}
           {approvalRequest ? (

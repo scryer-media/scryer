@@ -72,6 +72,8 @@ export type MetadataCatalogMonitorType =
   | "FUTURE_EPISODES"
   | "MISSING_AND_FUTURE_EPISODES"
   | "ALL_EPISODES"
+  | "PILOT"
+  | "ALL_SEASON_PILOTS"
   | "NONE"
   | "ADVANCED";
 

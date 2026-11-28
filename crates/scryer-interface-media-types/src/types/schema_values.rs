@@ -499,6 +499,10 @@ pub enum MonitorTypeValue {
     AllEpisodes,
     /// Monitor exactly the seasons and canon series movies the user selected.
     Advanced,
+    /// Monitor the first episode of season 1 only.
+    Pilot,
+    /// Monitor the first episode of every season.
+    AllSeasonPilots,
     /// Explicitly select no episodes; exposed as `NONE` in GraphQL.
     #[graphql(name = "NONE")]
     NoneSelected,
@@ -513,6 +517,8 @@ impl MonitorTypeValue {
             Self::MissingAndFutureEpisodes => "missingandfutureepisodes",
             Self::AllEpisodes => "allepisodes",
             Self::Advanced => "advanced",
+            Self::Pilot => "pilot",
+            Self::AllSeasonPilots => "allseasonpilots",
             Self::NoneSelected => "none",
         }
     }
@@ -527,6 +533,8 @@ impl MonitorTypeValue {
             }
             "allepisodes" | "allEpisodes" => Some(Self::AllEpisodes),
             "advanced" => Some(Self::Advanced),
+            "pilot" => Some(Self::Pilot),
+            "allseasonpilots" | "allSeasonPilots" => Some(Self::AllSeasonPilots),
             "none" => Some(Self::NoneSelected),
             _ => None,
         }

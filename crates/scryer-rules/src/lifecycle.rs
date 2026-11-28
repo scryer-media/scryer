@@ -247,6 +247,12 @@ pub struct LifecycleFactsDoc {
     pub episode_count: Observation<i64>,
     pub episode_file_count: Observation<i64>,
     pub monitored_episode_count: Observation<i64>,
+    /// The subject's unmonitored episodes that the title's filler or recap
+    /// policy skips: filler under `skip_filler`, recaps under `skip_recap`.
+    /// Always 0 for a title that is not anime. A season counts as fully
+    /// monitored when this plus `monitored_episode_count` is
+    /// `episode_count`. Absent for a movie, like `episode_count`.
+    pub policy_skipped_episode_count: Observation<i64>,
     /// One-based retention positions within the parent show. Rank 1 is newest
     /// by air date; unavailable/ineligible coverage is unknown rather than
     /// absent so `not input.facts.<rank>` cannot authorize deletion.
@@ -468,6 +474,78 @@ pub struct LifecycleFactsDoc {
     pub favorited_by_usernames: Observation<Vec<String>>,
     pub favorited_by_anyone: Observation<bool>,
     pub favorited_by_any_requester: Observation<bool>,
+    /// How far through a show its watchers have got, from the linked users'
+    /// plays. On the title they cover the whole show; on a season or an
+    /// episode, that subject's own episodes. Specials are left out, as is an
+    /// episode with no season or episode number. A played episode counts
+    /// toward how far someone has got whatever its air date says, and so
+    /// does an episode a linked user is playing now, which also counts as
+    /// their most recent play but never as watched; air dates
+    /// only decide the aired counts, which are null for a season with an
+    /// episode whose airing cannot be told. Unknown while the watch picture
+    /// is incomplete or a played row has no user. Absent (`not_a_series`)
+    /// for a movie.
+    ///
+    /// `season_progress` has one row per season in scope, by season number.
+    /// Its requester figures are the best single requester's, not a union of
+    /// them, and are null for a title no request created. The whole list is
+    /// unknown when a requester cannot be observed, like
+    /// `watched_by_any_requester`.
+    pub season_progress: Observation<Vec<LifecycleSeasonProgressDoc>>,
+    /// The highest season and episode any requester has played or is
+    /// playing now. A rewatch of an earlier episode never lowers it.
+    pub requester_furthest_season_number: Observation<i64>,
+    pub requester_furthest_episode_number: Observation<i64>,
+    /// The share of that season's aired episodes the requester at that
+    /// furthest point has played, from 0 to 100. Unknown
+    /// (`episode_air_date_unresolved`) when that season's aired count is
+    /// null.
+    pub requester_furthest_season_progress_percent: Observation<f64>,
+    /// The episode of a requester's most recent play, an episode playing
+    /// now included. Unknown when one of their plays carries no time, as
+    /// `last_watched_at` is.
+    pub requester_last_watched_season_number: Observation<i64>,
+    pub requester_last_watched_episode_number: Observation<i64>,
+    /// One entry per linked user who played, or is playing, an episode in
+    /// scope, by user id.
+    pub watch_progress_by_user: Observation<Vec<LifecycleWatchProgressDoc>>,
+}
+
+/// One season of a show, as the progress facts see it.
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct LifecycleSeasonProgressDoc {
+    pub season_number: i64,
+    /// Episodes of the season that have aired; null when one of its
+    /// episodes has an airing that cannot be told, as are the other counts.
+    pub aired_episode_count: Option<i64>,
+    /// The most aired episodes of the season one requester has played; null
+    /// for a title no request created, or when the aired count is null.
+    pub requester_watched_episode_count: Option<i64>,
+    /// The highest episode of the season one requester has played or is
+    /// playing now, aired or not; null when none has, or no request created
+    /// the title.
+    pub requester_furthest_episode_number: Option<i64>,
+    /// Aired episodes of the season any linked user has played; null when
+    /// the aired count is null.
+    pub anyone_linked_watched_episode_count: Option<i64>,
+}
+
+/// One linked user's progress through a show, as a rule sees it.
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct LifecycleWatchProgressDoc {
+    pub user_id: String,
+    pub username: String,
+    pub is_requester: bool,
+    pub watched_episode_count: i64,
+    /// The furthest episode the user has played or is playing now.
+    pub furthest_season_number: i64,
+    pub furthest_episode_number: i64,
+    /// The episode of the user's most recent play, and its time (RFC3339);
+    /// an episode playing now counts, at the time it was last seen playing.
+    /// All three are null when one of the user's plays carries no time.
+    pub last_watched_season_number: Option<i64>,
+    pub last_watched_episode_number: Option<i64>,
+    pub last_played_at: Option<String>,
 }
 
 /// One configured root a subject's files are on, as a rule sees it.
@@ -520,7 +598,7 @@ pub type LifecycleAwardDoc = crate::request::RequestAwardDoc;
 /// `watchlist_added_at`, `watchlist_origins` and `favorited_by_anyone` are
 /// deliberately absent: they are anonymous aggregates that say something
 /// happened, never who did it.
-pub const PERSON_TARGETED_LIFECYCLE_FACTS: [&str; 15] = [
+pub const PERSON_TARGETED_LIFECYCLE_FACTS: [&str; 22] = [
     "added_by_user_id",
     "added_by_username",
     "requested_by_user_ids",
@@ -536,6 +614,13 @@ pub const PERSON_TARGETED_LIFECYCLE_FACTS: [&str; 15] = [
     "favorited_by_user_ids",
     "favorited_by_usernames",
     "favorited_by_any_requester",
+    "season_progress",
+    "requester_furthest_season_number",
+    "requester_furthest_episode_number",
+    "requester_furthest_season_progress_percent",
+    "requester_last_watched_season_number",
+    "requester_last_watched_episode_number",
+    "watch_progress_by_user",
 ];
 
 /// Facts read from members' Jellyfin and Emby favourites. The host reads the
@@ -594,7 +679,7 @@ pub const EPISODE_SHAPE_LIFECYCLE_FACTS: [&str; 8] = [
 /// executor reads the server again before acting on it: a play since that
 /// sweep is evidence the stored facts do not have yet. The favourites are in
 /// this group too: they come from the same sweep.
-pub const WATCH_LIFECYCLE_FACTS: [&str; 13] = [
+pub const WATCH_LIFECYCLE_FACTS: [&str; 20] = [
     "watched_by_user_ids",
     "watched_by_usernames",
     "watched_by_users",
@@ -608,6 +693,13 @@ pub const WATCH_LIFECYCLE_FACTS: [&str; 13] = [
     "favorited_by_usernames",
     "favorited_by_anyone",
     "favorited_by_any_requester",
+    "season_progress",
+    "requester_furthest_season_number",
+    "requester_furthest_episode_number",
+    "requester_furthest_season_progress_percent",
+    "requester_last_watched_season_number",
+    "requester_last_watched_episode_number",
+    "watch_progress_by_user",
 ];
 
 /// One series movie as a rule sees it.
@@ -1171,6 +1263,7 @@ pub fn synthetic_title_input() -> LifecycleInput {
             episode_count: Observation::known(0),
             episode_file_count: Observation::known(0),
             monitored_episode_count: Observation::known(0),
+            policy_skipped_episode_count: Observation::known(0),
             episode_position_by_air_date: Observation::known(1),
             season_position_by_air_date: Observation::known(1),
             active_downloads: Observation::known(false),
@@ -1280,6 +1373,13 @@ pub fn synthetic_title_input() -> LifecycleInput {
             favorited_by_usernames: Observation::known(vec!["member".to_string()]),
             favorited_by_anyone: Observation::known(true),
             favorited_by_any_requester: Observation::absent(),
+            season_progress: Observation::absent(),
+            requester_furthest_season_number: Observation::absent(),
+            requester_furthest_episode_number: Observation::absent(),
+            requester_furthest_season_progress_percent: Observation::absent(),
+            requester_last_watched_season_number: Observation::absent(),
+            requester_last_watched_episode_number: Observation::absent(),
+            watch_progress_by_user: Observation::absent(),
         },
         season: None,
         episode: None,

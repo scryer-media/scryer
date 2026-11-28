@@ -1629,14 +1629,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode monitoring for a selection adds SetEpisodesMonitoredInput:
     // INPUT_OBJECT 253->254, public types 1067->1068.
     assert!(public_type_names.contains(&"SetEpisodesMonitoredInput"));
+    // Rule-picked seasons add RequestShapedNumberList: OBJECT +1, public
+    // types 1077->1078.
+    assert!(public_type_names.contains(&"RequestShapedNumberList"));
     assert_eq!(
         public_types.len(),
-        1077,
+        1078,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
-    // MediaIssueRecyclePreviewPayload: OBJECT 581->583.
-    assert_eq!(kind_count("OBJECT"), 583);
+    // MediaIssueRecyclePreviewPayload: OBJECT 581->583. Rule-picked seasons
+    // add RequestShapedNumberList: OBJECT 583->584.
+    assert_eq!(kind_count("OBJECT"), 584);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

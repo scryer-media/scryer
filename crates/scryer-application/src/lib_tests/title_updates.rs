@@ -76,8 +76,13 @@ async fn location_locked_title_refuses_metadata_monitoring_and_episode_edits() {
             .await,
     );
     blocked(
-        app.set_collection_monitored(&user, &collection.id, false)
-            .await,
+        app.set_collection_monitored(
+            &user,
+            &collection.id,
+            false,
+            scryer_domain::EpisodeSkipPolicy::NONE,
+        )
+        .await,
     );
     blocked(app.set_episode_monitored(&user, &episode.id, false).await);
     blocked(
@@ -899,7 +904,12 @@ async fn set_collection_monitored_emits_one_title_updated_with_actor() {
         create_series_with_collection_and_episode(&app, &user, "Collection Monitor Fixture").await;
 
     let updated = app
-        .set_collection_monitored(&user, &collection.id, false)
+        .set_collection_monitored(
+            &user,
+            &collection.id,
+            false,
+            scryer_domain::EpisodeSkipPolicy::NONE,
+        )
         .await
         .expect("update collection monitoring");
 
@@ -2218,9 +2228,14 @@ async fn external_import_monitor_snapshot_enables_collection_for_monitored_episo
         )
         .await
         .expect("create episode");
-    app.set_collection_monitored(&user, &collection.id, false)
-        .await
-        .expect("disable collection");
+    app.set_collection_monitored(
+        &user,
+        &collection.id,
+        false,
+        scryer_domain::EpisodeSkipPolicy::NONE,
+    )
+    .await
+    .expect("disable collection");
 
     append_series_monitor_snapshot_chunk(
         &app,
@@ -3912,9 +3927,14 @@ async fn series_with_season_episodes(
         );
     }
     if !monitored {
-        app.set_collection_monitored(user, &collection.id, false)
-            .await
-            .expect("season should be unmonitored");
+        app.set_collection_monitored(
+            user,
+            &collection.id,
+            false,
+            scryer_domain::EpisodeSkipPolicy::NONE,
+        )
+        .await
+        .expect("season should be unmonitored");
         app.set_title_monitored(user, &title.id, false)
             .await
             .expect("title should be unmonitored");

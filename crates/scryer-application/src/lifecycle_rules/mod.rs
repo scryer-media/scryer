@@ -25,7 +25,9 @@ pub mod declared_actions;
 pub mod evaluation;
 pub mod facts;
 pub(crate) mod list_facts;
+pub(crate) mod live_reach;
 pub mod maintainerr;
+pub(crate) mod playback_watch;
 pub mod safety;
 pub(crate) mod scoped_deletion;
 pub(crate) mod sequence_execution;
@@ -50,8 +52,9 @@ pub use action_sequence::{
 };
 pub use declared_actions::{
     LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION, LifecycleDeclaredActions,
-    build_declared_action_sequence, decided_actions_from_json, decided_actions_include_head,
-    decided_actions_to_json, decided_heads_in_execution_order,
+    LifecyclePlaybackHoldClass, build_declared_action_sequence, decided_actions_from_json,
+    decided_actions_include_head, decided_actions_to_json, decided_heads_in_execution_order,
+    playback_hold_class, playback_holds_sequence, step_head,
 };
 pub use evaluation::{
     LIFECYCLE_EVALUATION_TITLE_CHUNK, LifecycleCandidateFilter, LifecycleCandidateView,

@@ -230,7 +230,7 @@ fn valued_heads_take_plain_literals_in_range() {
     let too_many = (0..=16)
         .map(|i| format!("\"tag{i}\""))
         .collect::<Vec<_>>()
-        .join(", ");
+        .join(",\n");
     let result = validate(&format!("add_tags := [{too_many}]\n"));
     assert_eq!(
         codes(&result),
@@ -282,6 +282,7 @@ fn the_scan_declares_every_literal_a_rule_can_produce() {
             quality_profiles: vec!["HD".to_string(), "SD".to_string()],
             lease_days: vec![0, 14],
             monitors: vec!["futureEpisodes".to_string()],
+            monitor_seasons: Vec::new(),
             required_audio_languages: vec!["eng".to_string()],
             preferred_audio_languages: vec!["jpn".to_string(), "eng".to_string()],
             add_tags: vec!["family".to_string()],
@@ -311,6 +312,7 @@ fn a_rule_that_ran_carries_its_shaping_tags_and_notification() {
             quality_profile: Some("SD".to_string()),
             lease_days: Some(0),
             monitor: Some("none".to_string()),
+            monitor_seasons: None,
             required_audio_languages: Some(Vec::new()),
             preferred_audio_languages: Some(vec!["jpn".to_string()]),
         }
@@ -469,6 +471,7 @@ fn the_heads_keep_their_order() {
             SetQualityProfile,
             SetLeaseDays,
             SetMonitor,
+            SetMonitorSeasons,
             SetRequiredAudioLanguages,
             SetPreferredAudioLanguages,
             AddTags,
@@ -552,6 +555,12 @@ fn the_shaping_and_declared_consumers_cover_every_valued_head() {
             RequestValueKind::TextList => Some(RequestHeadValue::List(
                 spec.sample.iter().map(|item| item.to_string()).collect(),
             )),
+            RequestValueKind::NumberList => Some(RequestHeadValue::Numbers(
+                spec.sample
+                    .iter()
+                    .map(|item| item.parse().expect("number sample"))
+                    .collect(),
+            )),
         };
         let mut shaping = RequestShaping::default();
         shaping.set(head, sample.clone());
@@ -575,7 +584,10 @@ fn the_shaping_and_declared_consumers_cover_every_valued_head() {
         let slot = declared.slot_mut(head);
         match (spec.value_kind, slot) {
             (RequestValueKind::Flag, None)
-            | (RequestValueKind::Number, Some(DeclaredSlot::Numbers(_)))
+            | (
+                RequestValueKind::Number | RequestValueKind::NumberList,
+                Some(DeclaredSlot::Numbers(_)),
+            )
             | (
                 RequestValueKind::Text | RequestValueKind::Choice | RequestValueKind::TextList,
                 Some(DeclaredSlot::Texts(_)),
@@ -764,4 +776,95 @@ fn the_title_builder_schema_copies_are_byte_identical() {
         "crates/scryer-rules/lifecycle-builder-schema.json and \
          apps/scryer-web/lib/contracts/lifecycle-builder-schema.json must stay byte-identical"
     );
+}
+
+// ── set_monitor_seasons ──
+
+#[test]
+fn a_season_list_is_sorted_without_repeats() {
+    let decision = decide("approve := true\nset_monitor_seasons := [3, 1, 1]\n");
+    assert_eq!(decision.shaping.monitor_seasons, Some(vec![1, 3]));
+    assert_eq!(
+        decision.shaping.get(RequestActionHead::SetMonitorSeasons),
+        Some(crate::request_actions::RequestHeadValue::Numbers(vec![
+            1, 3
+        ]))
+    );
+
+    let scan = scan_request_action_heads(
+        &source("approve := true\nset_monitor_seasons := [3, 1, 1]\n"),
+        RULE_ID,
+    )
+    .expect("parses");
+    assert!(scan.errors.is_empty(), "{:?}", scan.errors);
+    let declared = scan.declared_actions();
+    assert!(
+        declared
+            .heads
+            .contains(&RequestActionHead::SetMonitorSeasons)
+    );
+    assert_eq!(declared.monitor_seasons, vec![3, 1]);
+}
+
+#[test]
+fn a_season_list_reads_back_as_numbers_not_text() {
+    use crate::request_actions::RequestHeadValue;
+    let value: RequestHeadValue = serde_json::from_str("[1, 2]").expect("reads back");
+    assert_eq!(value, RequestHeadValue::Numbers(vec![1, 2]));
+    let shaping = RequestShaping {
+        monitor_seasons: Some(vec![2]),
+        ..RequestShaping::default()
+    };
+    let json = serde_json::to_string(&shaping).expect("serializes");
+    assert_eq!(
+        serde_json::from_str::<RequestShaping>(&json).expect("reads back"),
+        shaping
+    );
+    // Shaping stored before the head existed still reads.
+    let old = r#"{"quality_profile":null,"lease_days":null,"monitor":"none","required_audio_languages":null,"preferred_audio_languages":null}"#;
+    assert_eq!(
+        serde_json::from_str::<RequestShaping>(old)
+            .expect("reads back")
+            .monitor_seasons,
+        None
+    );
+}
+
+#[test]
+fn an_empty_negative_or_oversized_season_list_is_refused() {
+    use crate::diagnostic_codes::{RULE_ACTION_VALUE_NOT_LITERAL, RULE_MONITOR_SEASONS_INVALID};
+    use crate::request_actions::MAX_MONITOR_SEASONS;
+    let too_many = (1..=MAX_MONITOR_SEASONS + 1)
+        .map(|season| season.to_string())
+        .collect::<Vec<_>>()
+        .join(",\n");
+    for (list, code) in [
+        ("[]".to_string(), RULE_MONITOR_SEASONS_INVALID),
+        ("[-1]".to_string(), RULE_MONITOR_SEASONS_INVALID),
+        ("[1.5]".to_string(), RULE_MONITOR_SEASONS_INVALID),
+        ("[2147483648]".to_string(), RULE_MONITOR_SEASONS_INVALID),
+        (format!("[{too_many}]"), RULE_MONITOR_SEASONS_INVALID),
+        ("[\"1\"]".to_string(), RULE_ACTION_VALUE_NOT_LITERAL),
+        ("1".to_string(), RULE_ACTION_VALUE_NOT_LITERAL),
+    ] {
+        let result = validate(&format!("approve := true\nset_monitor_seasons := {list}\n"));
+        assert!(!result.valid, "{list}");
+        assert!(
+            codes(&result).contains(&code),
+            "{list}: {:?}",
+            result.diagnostics
+        );
+    }
+    let exactly = (1..=MAX_MONITOR_SEASONS)
+        .map(|season| season.to_string())
+        .collect::<Vec<_>>()
+        .join(",\n");
+    let result = validate(&format!(
+        "approve := true\nset_monitor_seasons := [0,\n{exactly}]\n"
+    ));
+    assert!(!result.valid, "one past the limit with season 0");
+    let result = validate(&format!(
+        "approve := true\nset_monitor_seasons := [{exactly}]\n"
+    ));
+    assert!(result.valid, "{:?}", result.diagnostics);
 }

@@ -669,6 +669,8 @@ pub enum RuleBuilderValueKind {
     Number,
     /// A list of short text entries.
     TextList,
+    /// A list of whole numbers.
+    NumberList,
 }
 
 impl From<scryer_application::RuleBuilderValueKind> for RuleBuilderValueKind {
@@ -680,6 +682,7 @@ impl From<scryer_application::RuleBuilderValueKind> for RuleBuilderValueKind {
             Kind::Choice => Self::Choice,
             Kind::Number => Self::Number,
             Kind::TextList => Self::TextList,
+            Kind::NumberList => Self::NumberList,
         }
     }
 }

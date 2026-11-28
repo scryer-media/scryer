@@ -373,8 +373,13 @@ impl AppUseCase {
             self.set_title_monitored(&actor, &title.id, false).await?;
         }
         for collection in collections.iter().filter(|collection| collection.monitored) {
-            self.set_collection_monitored(&actor, &collection.id, false)
-                .await?;
+            self.set_collection_monitored(
+                &actor,
+                &collection.id,
+                false,
+                scryer_domain::EpisodeSkipPolicy::NONE,
+            )
+            .await?;
         }
         for episode in episodes.iter().filter(|episode| episode.monitored) {
             self.set_episode_monitored(&actor, &episode.id, false)
@@ -554,8 +559,13 @@ impl AppUseCase {
                     .await?;
             }
             Scope::Season => {
-                self.set_collection_monitored(&actor, &subject.id, false)
-                    .await?;
+                self.set_collection_monitored(
+                    &actor,
+                    &subject.id,
+                    false,
+                    scryer_domain::EpisodeSkipPolicy::NONE,
+                )
+                .await?;
             }
             Scope::Title => {
                 return Err(AppError::validation_refused(

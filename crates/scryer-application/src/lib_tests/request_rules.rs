@@ -2919,8 +2919,8 @@ async fn a_shaping_value_this_instance_cannot_apply_is_refused_at_save_with_its_
 
 #[tokio::test]
 async fn a_monitor_no_scoped_library_accepts_is_refused_at_save() {
-    // `advanced` needs a season selection a rule cannot make, so no facet
-    // accepts it from a rule.
+    // `advanced` needs a season selection, which a rule makes only through
+    // `set_monitor_seasons`, so no facet accepts it from `set_monitor`.
     let harness = bootstrap_media_request_app();
     let movie_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let source = "package rules\nimport rego.v1\n\napprove if { input.request.origin == \"manual\" }\n\nset_monitor := \"advanced\" if { input.request.origin == \"manual\" }\n";
@@ -3634,4 +3634,267 @@ approve if {
             .copied(),
         Some(1)
     );
+}
+
+#[test]
+fn a_season_list_beside_a_monitor_type_needs_a_person() {
+    let votes = vec![
+        shaping_vote(
+            "a",
+            RequestVote::Approve,
+            RequestActionHead::SetMonitor,
+            RequestHeadValue::Text("allEpisodes".to_string()),
+        ),
+        shaping_vote(
+            "b",
+            RequestVote::Approve,
+            RequestActionHead::SetMonitorSeasons,
+            RequestHeadValue::Numbers(vec![1]),
+        ),
+    ];
+    let arbitration = arbitrate(&votes, &[], true);
+    assert_eq!(
+        arbitration.policy_outcome,
+        RequestDecisionOutcome::ManualReview
+    );
+    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    for head in [
+        RequestActionHead::SetMonitor,
+        RequestActionHead::SetMonitorSeasons,
+    ] {
+        assert!(arbitration.shaping.value(head).is_none(), "{head:?}");
+        let conflict = arbitration
+            .shaping
+            .conflicts
+            .iter()
+            .find(|conflict| conflict.head == head)
+            .unwrap_or_else(|| panic!("{head:?} is refused"));
+        assert_eq!(conflict.rule_set_ids, vec!["a", "b"]);
+    }
+}
+
+#[test]
+fn one_rule_setting_both_monitor_heads_needs_a_person() {
+    let mut scoped = shaping_vote(
+        "a",
+        RequestVote::Approve,
+        RequestActionHead::SetMonitor,
+        RequestHeadValue::Text("allEpisodes".to_string()),
+    );
+    scoped.decision.shaping.set(
+        RequestActionHead::SetMonitorSeasons,
+        Some(RequestHeadValue::Numbers(vec![1])),
+    );
+    let arbitration = arbitrate(&[scoped], &[], true);
+    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(arbitration.shaping.conflicts.len(), 2);
+    assert!(arbitration.shaping.values.is_empty());
+}
+
+#[test]
+fn two_different_season_lists_need_a_person() {
+    let votes = vec![
+        shaping_vote(
+            "a",
+            RequestVote::Approve,
+            RequestActionHead::SetMonitorSeasons,
+            RequestHeadValue::Numbers(vec![1]),
+        ),
+        shaping_vote(
+            "b",
+            RequestVote::Approve,
+            RequestActionHead::SetMonitorSeasons,
+            RequestHeadValue::Numbers(vec![1, 2]),
+        ),
+    ];
+    let arbitration = arbitrate(&votes, &[], true);
+    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(arbitration.shaping.conflicts.len(), 1);
+    assert_eq!(
+        arbitration.shaping.conflicts[0].head,
+        RequestActionHead::SetMonitorSeasons
+    );
+}
+
+#[test]
+fn rules_that_agree_on_a_season_list_still_approve() {
+    let votes = vec![
+        shaping_vote(
+            "a",
+            RequestVote::Approve,
+            RequestActionHead::SetMonitorSeasons,
+            RequestHeadValue::Numbers(vec![1]),
+        ),
+        shaping_vote(
+            "b",
+            RequestVote::Abstain,
+            RequestActionHead::SetMonitorSeasons,
+            RequestHeadValue::Numbers(vec![1]),
+        ),
+    ];
+    let arbitration = arbitrate(&votes, &[], true);
+    assert_eq!(
+        arbitration.policy_outcome,
+        RequestDecisionOutcome::AutoApprove
+    );
+    assert_eq!(
+        arbitration
+            .shaping
+            .value(RequestActionHead::SetMonitorSeasons)
+            .map(|shaped| shaped.value.clone()),
+        Some(RequestHeadValue::Numbers(vec![1]))
+    );
+}
+
+const APPROVE_FIRST_SEASON: &str = "package rules\nimport rego.v1\n\napprove if { input.request.origin == \"manual\" }\n\nset_monitor_seasons := [1] if { input.request.origin == \"manual\" }\n";
+
+#[tokio::test]
+async fn an_automatic_approval_monitors_only_the_seasons_a_rule_picked() {
+    let harness = bootstrap_media_request_app();
+    let detail = create_rule(&harness, "First season", APPROVE_FIRST_SEASON).await;
+    enable(&harness, &detail.rule_set.id).await;
+
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, 9321);
+    input.facet = MediaFacet::Series;
+    // The requester's own pick is replaced by the rule's seasons.
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![2, 3],
+        series_movies: vec![scryer_domain::MonitorSelectionMovie {
+            name: "Harbor Movie".to_string(),
+            external_ids: vec![ExternalId::new("tvdb".to_string(), "555".to_string())],
+        }],
+    });
+    let request_id = harness
+        .app
+        .submit_media_request(&harness.user, input)
+        .await
+        .expect("submit")
+        .request_id;
+
+    let request = harness
+        .media_requests
+        .requests
+        .lock()
+        .await
+        .iter()
+        .find(|request| request.id == request_id)
+        .cloned()
+        .expect("request stored");
+    assert_eq!(request.status, MediaRequestStatus::Approved);
+    let title_id = request.created_title_id.expect("a title was created");
+    let title = harness
+        .titles
+        .store
+        .lock()
+        .await
+        .iter()
+        .find(|title| title.id == title_id)
+        .cloned()
+        .expect("title stored");
+    assert!(
+        title
+            .tags
+            .iter()
+            .any(|tag| tag == "scryer:monitor-type:advanced"),
+        "{:?}",
+        title.tags
+    );
+    let selection = harness
+        .titles
+        .monitor_selections
+        .lock()
+        .await
+        .get(&title_id)
+        .cloned()
+        .expect("the rule's selection is stored");
+    assert_eq!(selection.seasons, vec![1]);
+    assert!(selection.series_movies.is_empty());
+    // Of a three-season show, only the first is monitored.
+    assert!(selection.monitors_season(1));
+    assert!(!selection.monitors_season(2));
+    assert!(!selection.monitors_season(3));
+}
+
+#[tokio::test]
+async fn a_season_list_on_a_movie_request_goes_to_manual_review() {
+    // Unscoped, so the series libraries let it save; the movie request it
+    // meets has no seasons.
+    let harness = bootstrap_media_request_app();
+    let detail = create_rule(&harness, "First season", APPROVE_FIRST_SEASON).await;
+    enable(&harness, &detail.rule_set.id).await;
+
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let request_id = submit(&harness, &library_id, 9322, None).await;
+
+    let request = harness
+        .media_requests
+        .requests
+        .lock()
+        .await
+        .iter()
+        .find(|request| request.id == request_id)
+        .cloned()
+        .expect("request stored");
+    assert_eq!(request.status, MediaRequestStatus::Pending);
+    assert!(request.created_title_id.is_none());
+
+    let decisions = harness.request_rule_decisions.recorded().await;
+    assert_eq!(
+        decisions[0].fallback_reason.as_deref(),
+        Some(FALLBACK_SHAPING_INVALID)
+    );
+    let shaping: crate::request_rules::ArbitratedShaping =
+        serde_json::from_str(decisions[0].shaping_json.as_deref().expect("stored"))
+            .expect("the shaping reads back");
+    assert_eq!(shaping.invalid.len(), 1);
+    assert_eq!(
+        shaping.invalid[0].head,
+        RequestActionHead::SetMonitorSeasons
+    );
+}
+
+#[tokio::test]
+async fn a_season_list_scoped_only_to_movie_libraries_is_refused_at_save() {
+    let harness = bootstrap_media_request_app();
+    let movie_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let series_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let refusal = create_scoped_rule(
+        &harness,
+        "Seasons on movies",
+        APPROVE_FIRST_SEASON,
+        vec![movie_library],
+    )
+    .await
+    .expect_err("a movie library has no seasons");
+    assert!(
+        diagnostic_codes(&refusal)
+            .contains(&scryer_rules::diagnostic_codes::RULE_MONITOR_SEASONS_UNSUPPORTED),
+        "{refusal:?}"
+    );
+    create_scoped_rule(
+        &harness,
+        "Seasons on series",
+        APPROVE_FIRST_SEASON,
+        vec![series_library],
+    )
+    .await
+    .expect("a series library takes a season list");
+}
+
+#[tokio::test]
+async fn a_bad_season_list_is_refused_at_save() {
+    let harness = bootstrap_media_request_app();
+    for list in ["[]", "[-1]", "[1.5]"] {
+        let source = APPROVE_FIRST_SEASON.replace("[1]", list);
+        let refusal = create_rule_result(&harness, "Bad seasons", &source)
+            .await
+            .expect_err("the list is not a season selection");
+        assert!(
+            diagnostic_codes(&refusal)
+                .contains(&scryer_rules::diagnostic_codes::RULE_MONITOR_SEASONS_INVALID),
+            "{list}: {refusal:?}"
+        );
+    }
 }
