@@ -3193,11 +3193,23 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                             "mapped_submit_failure",
                         )
                         .await;
-                        // The mapped client was reached and refused the
-                        // release under a named condition. The caller gets
-                        // that refusal, code and facts intact, as an automatic
-                        // route returns it; the route is in the log line above.
-                        if error.validation_reason().is_some() {
+                        // The mapped client was reached and answered under a
+                        // named condition: a refusal, a limit that clears
+                        // with time, a missing item or a rejected key. The
+                        // caller gets that answer, code and facts intact, as
+                        // an automatic route returns it; the route is in the
+                        // log line above.
+                        if error.validation_reason().is_some()
+                            || matches!(
+                                error,
+                                AppError::NotFoundReason { .. }
+                                    | AppError::UnauthorizedReason { .. }
+                                    | AppError::TemporaryUnavailable {
+                                        reason: Some(_),
+                                        ..
+                                    }
+                            )
+                        {
                             return Err(error);
                         }
                         let indexer = indexer_config
@@ -4784,6 +4796,10 @@ mod tests {
         Refused(&'static str),
         /// A reached client's limit that clears with time.
         TemporaryLimit(&'static str),
+        /// A reached client's answer that an item it needs does not exist.
+        Missing(&'static str),
+        /// A reached client's rejection of its key.
+        KeyRejected(&'static str),
     }
 
     #[async_trait]
@@ -4818,6 +4834,18 @@ mod tests {
                         reason,
                         "the client asks to wait",
                         None,
+                    ));
+                }
+                Some(MockSubmitError::Missing(reason)) => {
+                    return Err(AppError::not_found_reason(
+                        reason,
+                        "the client has no such item",
+                    ));
+                }
+                Some(MockSubmitError::KeyRejected(reason)) => {
+                    return Err(AppError::unauthorized_reason(
+                        reason,
+                        "the client rejected its key",
                     ));
                 }
                 Some(MockSubmitError::SubmitUnavailable) => {
@@ -6462,11 +6490,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_mapped_client_answer_under_a_named_condition_keeps_its_code() {
+        use scryer_application::torbox_refusal::{ACTIVE_LIMIT, ITEM_NOT_FOUND, TOKEN_REJECTED};
+        for (failure, reason) in [
+            (MockSubmitError::TemporaryLimit(ACTIVE_LIMIT), ACTIVE_LIMIT),
+            (MockSubmitError::Missing(ITEM_NOT_FOUND), ITEM_NOT_FOUND),
+            (MockSubmitError::KeyRejected(TOKEN_REJECTED), TOKEN_REJECTED),
+        ] {
+            let mapped = Arc::new(MockDownloadClient {
+                submit_error: Mutex::new(Some(failure)),
+                ..Default::default()
+            });
+            let fallback = Arc::new(MockDownloadClient::default());
+            let router = mapped_router(mapped.clone(), fallback.clone());
+
+            let error = router
+                .submit_download(&mapped_request("Named Mapped Release"))
+                .await
+                .expect_err("the mapped client's answer fails the grab");
+            assert_eq!(error.reason(), Some(reason), "{error}");
+            assert!(!error.is_download_submit_unavailable(), "{error}");
+            assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
+            assert!(fallback.submissions.lock().unwrap().is_empty());
+        }
+    }
+
+    #[tokio::test]
     async fn mapped_client_failures_without_a_refusal_stay_unavailable() {
         for failure in [
             MockSubmitError::Repository,
             MockSubmitError::SubmitUnavailable,
-            MockSubmitError::TemporaryLimit(scryer_application::torbox_refusal::ACTIVE_LIMIT),
         ] {
             let mapped = Arc::new(MockDownloadClient {
                 submit_error: Mutex::new(Some(failure)),
