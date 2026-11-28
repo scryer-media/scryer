@@ -1929,6 +1929,28 @@ impl EpisodeType {
     }
 }
 
+/// Which anime episodes a title's filler and recap policies leave
+/// unmonitored: filler under `skip_filler`, recaps under `skip_recap`. A
+/// title that is not anime skips nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EpisodeSkipPolicy {
+    pub filler: bool,
+    pub recap: bool,
+}
+
+impl EpisodeSkipPolicy {
+    /// Skips nothing.
+    pub const NONE: Self = Self {
+        filler: false,
+        recap: false,
+    };
+
+    /// Whether the policy leaves `episode` unmonitored.
+    pub fn skips(&self, episode: &Episode) -> bool {
+        (self.filler && episode.is_filler) || (self.recap && episode.is_recap)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Episode {
     pub id: String,

@@ -238,6 +238,7 @@ impl AppUseCase {
         collection_id: &str,
         monitored: bool,
         propagate_to_episodes: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<Collection> {
         let collection = self
             .services
@@ -260,7 +261,7 @@ impl AppUseCase {
             self.services
                 .catalog
                 .shows
-                .set_collection_episodes_monitored(collection_id, monitored)
+                .set_collection_episodes_monitored(collection_id, monitored, skips)
                 .await?;
         }
 
@@ -751,6 +752,9 @@ impl AppUseCase {
     /// Canonical owner for collection monitoring orchestration. Dedicated
     /// monitor mutations and generic collection updates must both delegate here
     /// so propagation and immediate acquisition behavior cannot drift.
+    /// `skips` names the episodes propagation leaves as they are; only the
+    /// lifecycle season monitor passes anything but
+    /// [`scryer_domain::EpisodeSkipPolicy::NONE`].
     async fn apply_collection_monitoring_change(
         &self,
         actor: impl Into<DomainEventActor>,
@@ -758,6 +762,7 @@ impl AppUseCase {
         monitored: bool,
         propagate_to_episodes: bool,
         sync_title_if_already_monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<Collection> {
         let current_collection = self
             .services
@@ -774,14 +779,19 @@ impl AppUseCase {
                 .list_episodes_for_collection(collection_id)
                 .await?
                 .iter()
-                .any(|episode| episode.monitored != monitored)
+                .any(|episode| episode.monitored != monitored && !skips.skips(episode))
         } else {
             false
         };
         let effective_collection_change = collection_changed || episode_propagation_changed;
         let collection = if effective_collection_change {
-            self.persist_collection_monitoring(collection_id, monitored, propagate_to_episodes)
-                .await?
+            self.persist_collection_monitoring(
+                collection_id,
+                monitored,
+                propagate_to_episodes,
+                skips,
+            )
+            .await?
         } else {
             current_collection
         };
@@ -869,8 +879,13 @@ impl AppUseCase {
                     .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {}", collection_id)))?;
 
                 if !collection.monitored {
-                    self.persist_collection_monitoring(collection_id, true, false)
-                        .await?;
+                    self.persist_collection_monitoring(
+                        collection_id,
+                        true,
+                        false,
+                        scryer_domain::EpisodeSkipPolicy::NONE,
+                    )
+                    .await?;
                     collection_changed = true;
                     tracing::info!(
                         collection_id = %collection_id,
@@ -1032,11 +1047,15 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// Sets the season's flag and, with it, every episode of the season,
+    /// except the ones `skips` names, which keep their flag. A person's
+    /// season toggle passes [`scryer_domain::EpisodeSkipPolicy::NONE`].
     pub async fn set_collection_monitored(
         &self,
         actor: &User,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<Collection> {
         let collection = self
             .services
@@ -1066,7 +1085,7 @@ impl AppUseCase {
             )
             .await?;
         let collection = self
-            .apply_collection_monitoring_change(actor, collection_id, monitored, true, true)
+            .apply_collection_monitoring_change(actor, collection_id, monitored, true, true, skips)
             .await?;
         Ok(collection)
     }
@@ -1206,6 +1225,7 @@ impl AppUseCase {
                     monitored,
                     true,
                     true,
+                    scryer_domain::EpisodeSkipPolicy::NONE,
                 )
                 .await?,
             );

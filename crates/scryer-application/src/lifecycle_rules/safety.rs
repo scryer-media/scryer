@@ -283,8 +283,12 @@ pub(crate) fn monitor_disturbs_playback(
     if subject.kind == Scope::Title {
         return false;
     }
+    // An episode the filler or recap policy skips stays unmonitored, so the
+    // monitor never touches it.
+    let skips = subject.episode_skips();
     subject.episodes.iter().any(|episode| {
         !episode.monitored
+            && !skips.skips(episode)
             && catalog_place(episode).is_some_and(|place| playing.places.contains(&place))
     })
 }

@@ -247,6 +247,12 @@ pub struct LifecycleFactsDoc {
     pub episode_count: Observation<i64>,
     pub episode_file_count: Observation<i64>,
     pub monitored_episode_count: Observation<i64>,
+    /// The subject's unmonitored episodes that the title's filler or recap
+    /// policy skips: filler under `skip_filler`, recaps under `skip_recap`.
+    /// Always 0 for a title that is not anime. A season counts as fully
+    /// monitored when this plus `monitored_episode_count` is
+    /// `episode_count`. Absent for a movie, like `episode_count`.
+    pub policy_skipped_episode_count: Observation<i64>,
     /// One-based retention positions within the parent show. Rank 1 is newest
     /// by air date; unavailable/ineligible coverage is unknown rather than
     /// absent so `not input.facts.<rank>` cannot authorize deletion.
@@ -1257,6 +1263,7 @@ pub fn synthetic_title_input() -> LifecycleInput {
             episode_count: Observation::known(0),
             episode_file_count: Observation::known(0),
             monitored_episode_count: Observation::known(0),
+            policy_skipped_episode_count: Observation::known(0),
             episode_position_by_air_date: Observation::known(1),
             season_position_by_air_date: Observation::known(1),
             active_downloads: Observation::known(false),

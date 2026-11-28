@@ -185,7 +185,8 @@ impl AppUseCase {
                     .await?;
             }
             Scope::Season => {
-                self.set_collection_monitored(&actor, &subject.id, true)
+                // The title's filler and recap skips stay unmonitored.
+                self.set_collection_monitored(&actor, &subject.id, true, subject.episode_skips())
                     .await?;
             }
             Scope::Title => {

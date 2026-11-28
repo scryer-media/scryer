@@ -762,6 +762,7 @@ fn build_facts(
         episode_count: episode_count_observation(&title.facet),
         episode_file_count: episode_count_observation(&title.facet),
         monitored_episode_count: episode_count_observation(&title.facet),
+        policy_skipped_episode_count: episode_count_observation(&title.facet),
         episode_position_by_air_date: Observation::unknown(
             unknown_reason::RETENTION_RANK_UNAVAILABLE,
         ),
@@ -1746,6 +1747,14 @@ pub(crate) fn build_subject_input_with_episode_watch(
                 .episodes
                 .iter()
                 .filter(|episode| episode.monitored)
+                .count() as i64,
+        );
+        let skips = subject.episode_skips();
+        input.facts.policy_skipped_episode_count = Observation::known(
+            subject
+                .episodes
+                .iter()
+                .filter(|episode| !episode.monitored && skips.skips(episode))
                 .count() as i64,
         );
         input.facts.episode_file_count = if subject.episode_file_count_unresolved {
@@ -4764,6 +4773,7 @@ pub(crate) mod tests {
         subject.id = format!("season-{season}");
         subject.label = format!("Season {season}");
         subject.monitored = monitored;
+        subject.inventory = title.inventory.clone();
         subject.episodes = title
             .episodes
             .iter()
@@ -5247,6 +5257,80 @@ pub(crate) mod tests {
                 .collect();
             assert_eq!(opened, vec![false, false, true], "{id}");
         }
+    }
+
+    /// Three seasons, season 2 monitored but for its filler S2E2, under
+    /// `skips`.
+    fn season_two_short_of_its_filler(
+        skips: scryer_domain::EpisodeSkipPolicy,
+    ) -> super::super::subjects::LifecycleSubject {
+        let mut title = partly_monitored_title(3, |season, episode| {
+            season == 1 || (season == 2 && episode != 2)
+        });
+        for episode in &mut title.episodes {
+            episode.is_filler = episode.id == "s2e2";
+        }
+        title.inventory = Some(
+            super::super::subjects::LifecycleTitleEpisodeInventory::skipping_for_tests(
+                "title-1", skips,
+            ),
+        );
+        title
+    }
+
+    /// A season the policy leaves short of its filler counts the filler as
+    /// skipped, not as missing: no Pulsarr template monitors it again, while
+    /// the same season with nothing skipped is still monitored.
+    #[test]
+    fn pulsarr_templates_leave_a_season_short_only_of_its_skipped_filler() {
+        let skip_filler = scryer_domain::EpisodeSkipPolicy {
+            filler: true,
+            recap: false,
+        };
+        let skipped = season_two_short_of_its_filler(skip_filler);
+        let unskipped = season_two_short_of_its_filler(scryer_domain::EpisodeSkipPolicy::NONE);
+        let mut signals = plays_through("bob", 1, 8);
+        signals.push(play("bob", "s2e1", 9));
+        for id in [
+            "pulsarr-pilot-rolling",
+            "pulsarr-first-season-rolling",
+            "pulsarr-all-season-pilot-rolling",
+        ] {
+            let engine = web_template_engine(id);
+            assert!(!bob_monitors(&engine, &skipped, &signals, 2), "{id}");
+            assert!(bob_monitors(&engine, &unskipped, &signals, 2), "{id}");
+        }
+    }
+
+    /// The fact counts the season's unmonitored episodes the policy skips:
+    /// a monitored filler, an unmonitored ordinary episode and another
+    /// season's filler are not one.
+    #[test]
+    fn policy_skipped_episode_count_counts_unmonitored_skipped_episodes() {
+        let skip_filler = scryer_domain::EpisodeSkipPolicy {
+            filler: true,
+            recap: false,
+        };
+        let count = |skips, monitored_filler: bool| {
+            let mut title = season_two_short_of_its_filler(skips);
+            for episode in &mut title.episodes {
+                if episode.id == "s1e1" {
+                    episode.is_filler = true;
+                }
+                if episode.id == "s2e3" {
+                    episode.monitored = false;
+                }
+                if episode.id == "s2e2" {
+                    episode.monitored = monitored_filler;
+                }
+            }
+            let season = progress_season_subject(&title, 2, true);
+            let doc = progress_doc(&season, &fresh_context(&["bob"]), None, &[]);
+            doc["facts"]["policy_skipped_episode_count"].clone()
+        };
+        assert_eq!(count(skip_filler, false), 1);
+        assert_eq!(count(skip_filler, true), 0);
+        assert_eq!(count(scryer_domain::EpisodeSkipPolicy::NONE, false), 0);
     }
 
     /// Each Pulsarr template holds while the watch picture is incomplete,

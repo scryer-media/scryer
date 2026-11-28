@@ -5048,6 +5048,8 @@ const ru: LocaleDictionary = {
     "Сколько из этих эпизодов имеют файл",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "Сколько из этих эпизодов отслеживается",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "Сколько из этих эпизодов не отслеживается, потому что их пропускает политика филлеров или рекапов",
   "settings.refLifecycleFactsActiveDownloads":
     "Есть ли у субъекта активная загрузка. Пока не собирается, поэтому всегда неизвестно.",
   "settings.refLifecycleFactsWatchedByUserIds":
@@ -5163,6 +5165,8 @@ const ru: LocaleDictionary = {
     "Количество этих эпизодов, у которых есть файл",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Количество этих эпизодов, которые отслеживаются",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "Количество этих эпизодов, оставленных без отслеживания политикой филлеров или рекапов; для тайтла, который не является аниме, всегда 0",
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Всегда unknown с причиной not_yet_collected: состояние загрузок пока не считывается, поэтому правило, которое читает это значение, откладывается",
   "settings.refLifecycleFactsWatchedByUserIdsValue":

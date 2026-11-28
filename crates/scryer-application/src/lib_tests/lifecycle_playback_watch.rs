@@ -159,14 +159,20 @@ fn episode_session(season: i64, episode: i64, account: &str) -> PlayingMedia {
 
 impl WatcherFixture {
     async fn seed_show(&self) -> Show {
+        self.seed_show_as(MediaFacet::Series, Vec::new()).await
+    }
+
+    /// [`Self::seed_show`] in `facet`, tagged with `tags`.
+    async fn seed_show_as(&self, facet: MediaFacet, tags: Vec<String>) -> Show {
         let title = self
             .app
             .add_title(
                 &self.user,
                 NewTitle {
                     name: "Synthetic Rolling Show".to_string(),
-                    facet: MediaFacet::Series,
+                    facet,
                     monitored: true,
+                    tags,
                     external_ids: vec![ExternalId::new("tvdb".to_string(), TVDB.to_string())],
                     ..Default::default()
                 },
@@ -215,7 +221,12 @@ impl WatcherFixture {
             }
             if season_number == 2 {
                 self.app
-                    .set_collection_monitored(&self.user, &season.id, false)
+                    .set_collection_monitored(
+                        &self.user,
+                        &season.id,
+                        false,
+                        scryer_domain::EpisodeSkipPolicy::NONE,
+                    )
                     .await
                     .expect("unmonitor season 2");
                 season_two = Some(season.id);
@@ -1043,7 +1054,12 @@ async fn monitoring_a_fully_monitored_season_changes_nothing() {
     let (report, monitored, season, steps) = monitor_season_two_after(async |fixture, show| {
         fixture
             .app
-            .set_collection_monitored(&fixture.user, &show.season_two, true)
+            .set_collection_monitored(
+                &fixture.user,
+                &show.season_two,
+                true,
+                scryer_domain::EpisodeSkipPolicy::NONE,
+            )
             .await
             .expect("monitor season 2");
     })
@@ -1055,4 +1071,305 @@ async fn monitoring_a_fully_monitored_season_changes_nothing() {
     );
     assert_eq!(monitored, 10);
     assert!(season);
+}
+
+/// Which of season 2's episodes the policy should skip in [`skips_season`].
+#[derive(Clone, Copy)]
+enum SkippedKind {
+    Filler,
+    Recap,
+}
+
+/// An Anime show tagged `tag`, its season 2 flagged monitored with only
+/// S2E1 monitored and S2E2 marked `kind`.
+async fn anime_show_with_marked_episode(
+    fixture: &WatcherFixture,
+    tag: &str,
+    kind: SkippedKind,
+) -> (Show, String) {
+    let show = fixture
+        .seed_show_as(MediaFacet::Anime, vec![tag.to_string()])
+        .await;
+    let shows = &fixture.app.services.catalog.shows;
+    shows
+        .update_collection(
+            &show.season_two,
+            crate::contracts::CollectionUpdate {
+                monitored: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("flag season 2");
+    shows
+        .update_episode(
+            &show.season_two_episode,
+            crate::contracts::EpisodeUpdate {
+                monitored: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("monitor S2E1");
+    let marked = shows
+        .list_episodes_for_collection(&show.season_two)
+        .await
+        .expect("season 2 episodes")
+        .into_iter()
+        .find(|episode| episode.episode_number.as_deref() == Some("2"))
+        .expect("S2E2");
+    shows
+        .update_episode(
+            &marked.id,
+            crate::contracts::EpisodeUpdate {
+                is_filler: Some(matches!(kind, SkippedKind::Filler)),
+                is_recap: Some(matches!(kind, SkippedKind::Recap)),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("mark S2E2");
+    (show, marked.id)
+}
+
+/// Season 2's episodes, by id, with whether each is monitored.
+async fn season_two_monitoring(fixture: &WatcherFixture, show: &Show) -> BTreeMap<String, bool> {
+    fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_collection(&show.season_two)
+        .await
+        .expect("season 2 episodes")
+        .into_iter()
+        .map(|episode| (episode.id, episode.monitored))
+        .collect()
+}
+
+/// One evaluation and one action pass of every armed rule.
+async fn evaluate_and_act(
+    fixture: &WatcherFixture,
+) -> crate::lifecycle_rules::LifecycleActionHandlingReport {
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass")
+}
+
+/// Each candidate's id, state, match generation and revision.
+async fn candidate_revisions(
+    fixture: &WatcherFixture,
+) -> Vec<(String, scryer_domain::LifecycleCandidateState, i64, i64)> {
+    fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
+        .map(|candidate| {
+            (
+                candidate.id,
+                candidate.state,
+                candidate.match_generation,
+                candidate.revision_number,
+            )
+        })
+        .collect()
+}
+
+/// The states of the steps of season 2's candidate.
+async fn season_two_steps(
+    fixture: &WatcherFixture,
+    show: &Show,
+) -> Vec<scryer_domain::LifecycleActionStepState> {
+    let candidate = fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
+        .find(|candidate| candidate.subject_id == show.season_two)
+        .expect("season 2 candidate");
+    fixture
+        .evaluation
+        .list_action_steps(
+            &candidate.id,
+            candidate.match_generation,
+            candidate.revision_number,
+        )
+        .await
+        .expect("read steps")
+        .into_iter()
+        .map(|step| step.state)
+        .collect()
+}
+
+/// A rule's season monitor on an Anime show whose policy skips S2E2 leaves
+/// S2E2 unmonitored and monitors the rest; the step reads satisfied, and a
+/// second pass writes nothing and makes no new run.
+async fn a_season_monitor_keeps_the_skip(tag: &str, kind: SkippedKind) {
+    let fixture = watcher_app();
+    let (show, marked) = anime_show_with_marked_episode(&fixture, tag, kind).await;
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(Vec::new());
+
+    let report = evaluate_and_act(&fixture).await;
+    assert_eq!((report.executed, report.failed), (1, 0), "{report:?}");
+    assert_eq!(
+        season_two_steps(&fixture, &show).await,
+        vec![scryer_domain::LifecycleActionStepState::Succeeded]
+    );
+    let monitoring = season_two_monitoring(&fixture, &show).await;
+    assert!(!monitoring[&marked], "{tag}: the skipped episode stays");
+    assert_eq!(
+        monitoring.values().filter(|monitored| **monitored).count(),
+        9,
+        "{tag}"
+    );
+    assert!(fixture.season_monitored(&show.season_two).await);
+
+    let candidates = candidate_revisions(&fixture).await;
+    let runs = fixture.evaluation.all_action_runs().await.len();
+    let attempts = fixture.evaluation.all_step_attempts().await.len();
+    let report = evaluate_and_act(&fixture).await;
+    assert_eq!((report.executed, report.failed), (0, 0), "{report:?}");
+    assert_eq!(season_two_monitoring(&fixture, &show).await, monitoring);
+    assert_eq!(candidate_revisions(&fixture).await, candidates);
+    assert_eq!(
+        fixture.evaluation.all_action_runs().await.len(),
+        runs,
+        "{tag}"
+    );
+    assert_eq!(
+        fixture.evaluation.all_step_attempts().await.len(),
+        attempts,
+        "{tag}"
+    );
+}
+
+#[tokio::test]
+async fn a_season_monitor_leaves_skipped_filler_unmonitored() {
+    a_season_monitor_keeps_the_skip("scryer:filler-policy:skip_filler", SkippedKind::Filler).await;
+}
+
+#[tokio::test]
+async fn a_season_monitor_leaves_skipped_recaps_unmonitored() {
+    a_season_monitor_keeps_the_skip("scryer:recap-policy:skip_recap", SkippedKind::Recap).await;
+}
+
+/// Under download_all the filler is an ordinary episode: the season monitor
+/// monitors it with the rest.
+#[tokio::test]
+async fn a_season_monitor_monitors_filler_under_download_all() {
+    let fixture = watcher_app();
+    let (show, marked) = anime_show_with_marked_episode(
+        &fixture,
+        "scryer:filler-policy:download_all",
+        SkippedKind::Filler,
+    )
+    .await;
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(Vec::new());
+
+    let report = evaluate_and_act(&fixture).await;
+    assert_eq!((report.executed, report.failed), (1, 0), "{report:?}");
+    let monitoring = season_two_monitoring(&fixture, &show).await;
+    assert!(monitoring[&marked]);
+    assert!(monitoring.values().all(|monitored| *monitored));
+}
+
+/// A person's own season toggle monitors every episode, the skipped filler
+/// too, as it did before.
+#[tokio::test]
+async fn the_season_toggle_still_monitors_skipped_filler() {
+    let fixture = watcher_app();
+    let (show, marked) = anime_show_with_marked_episode(
+        &fixture,
+        "scryer:filler-policy:skip_filler",
+        SkippedKind::Filler,
+    )
+    .await;
+    fixture
+        .app
+        .set_collection_monitored(
+            &fixture.user,
+            &show.season_two,
+            true,
+            scryer_domain::EpisodeSkipPolicy::NONE,
+        )
+        .await
+        .expect("monitor season 2");
+    let monitoring = season_two_monitoring(&fixture, &show).await;
+    assert!(monitoring[&marked]);
+    assert!(monitoring.values().all(|monitored| *monitored));
+}
+
+/// Matches season 2 while its policy-skipped count reads `{count}`.
+fn skipped_count_probe(count: i64) -> String {
+    format!(
+        "package rules\nimport rego.v1\n\nmonitor_season if {{\n\tinput.subject.season_number == 2\n\tinput.season.facts.policy_skipped_episode_count == {count}\n}}\n"
+    )
+}
+
+/// Whether a rule reading season 2's policy-skipped count as `count`
+/// matches season 2 of a `facet` show tagged `tag`, its S2E2 filler.
+async fn season_two_reads_skipped(facet: MediaFacet, tag: &str, count: i64) -> bool {
+    let fixture = watcher_app();
+    let show = fixture.seed_show_as(facet, vec![tag.to_string()]).await;
+    let marked = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_collection(&show.season_two)
+        .await
+        .expect("season 2 episodes")
+        .into_iter()
+        .find(|episode| episode.episode_number.as_deref() == Some("2"))
+        .expect("S2E2");
+    fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .update_episode(
+            &marked.id,
+            crate::contracts::EpisodeUpdate {
+                is_filler: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("mark S2E2 filler");
+    fixture.live_rule(&skipped_count_probe(count)).await;
+    fixture.play(Vec::new());
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .iter()
+        .any(|candidate| candidate.subject_id == show.season_two)
+}
+
+/// The unmonitored filler of an unmonitored season reads 1 under
+/// skip_filler, and 0 under download_all or on a Series show, whose tag no
+/// policy reads.
+#[tokio::test]
+async fn policy_skipped_episode_count_follows_the_policy() {
+    let skip = "scryer:filler-policy:skip_filler";
+    assert!(season_two_reads_skipped(MediaFacet::Anime, skip, 1).await);
+    assert!(!season_two_reads_skipped(MediaFacet::Anime, skip, 0).await);
+    let download_all = "scryer:filler-policy:download_all";
+    assert!(season_two_reads_skipped(MediaFacet::Anime, download_all, 0).await);
+    assert!(season_two_reads_skipped(MediaFacet::Series, skip, 0).await);
 }

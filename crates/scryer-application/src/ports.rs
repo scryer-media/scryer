@@ -4556,10 +4556,13 @@ pub trait ShowRepository: Send + Sync {
         collection_id: &str,
         update: CollectionUpdate,
     ) -> AppResult<Collection>;
+    /// Sets every episode of the collection to `monitored`, except the ones
+    /// `skips` leaves unmonitored, which keep their flag.
     async fn set_collection_episodes_monitored(
         &self,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<()>;
     async fn set_collections_monitored(
         &self,

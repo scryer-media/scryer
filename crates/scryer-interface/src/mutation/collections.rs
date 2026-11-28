@@ -19,7 +19,12 @@ impl CollectionMutations {
         let actor = actor_from_ctx(ctx)?;
         let collection_id = input.collection_id.to_string();
         let collection = app
-            .set_collection_monitored(&actor, &collection_id, input.monitored)
+            .set_collection_monitored(
+                &actor,
+                &collection_id,
+                input.monitored,
+                scryer_domain::EpisodeSkipPolicy::NONE,
+            )
             .await
             .map_err(to_gql_error)?;
         let episodes = app

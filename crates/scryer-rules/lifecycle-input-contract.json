@@ -250,6 +250,11 @@
           "descKey": "settings.refLifecycleFactsMonitoredEpisodeCount"
         },
         {
+          "field": "policy_skipped_episode_count",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsPolicySkippedEpisodeCount"
+        },
+        {
           "field": "episode_position_by_air_date",
           "type": "number",
           "descKey": "settings.refLifecycleFactsEpisodePositionByAirDate"
@@ -1088,6 +1093,11 @@
           "field": "monitored_episode_count",
           "type": "object",
           "descKey": "settings.refLifecycleFactsMonitoredEpisodeCount"
+        },
+        {
+          "field": "policy_skipped_episode_count",
+          "type": "object",
+          "descKey": "settings.refLifecycleFactsPolicySkippedEpisodeCount"
         },
         {
           "field": "episode_position_by_air_date",
@@ -1972,6 +1982,32 @@
           "field": "value",
           "type": "number",
           "descKey": "settings.refLifecycleFactsMonitoredEpisodeCountValue"
+        },
+        {
+          "field": "observed_at",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsObservedAt"
+        },
+        {
+          "field": "reason",
+          "type": "string?",
+          "descKey": "settings.refLifecycleObsReason"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleFactsPolicySkippedEpisodeCount",
+      "path": "input.observations.policy_skipped_episode_count",
+      "fields": [
+        {
+          "field": "status",
+          "type": "string",
+          "descKey": "settings.refLifecycleObsStatus"
+        },
+        {
+          "field": "value",
+          "type": "number",
+          "descKey": "settings.refLifecycleFactsPolicySkippedEpisodeCountValue"
         },
         {
           "field": "observed_at",

@@ -10296,6 +10296,8 @@ const en: LocaleDictionary = {
     "How many of those episodes have a file",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "How many of those episodes are monitored",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "How many of those episodes are unmonitored because the filler or recap policy skips them",
   "settings.refLifecycleFactsEpisodePositionByAirDate":
     "Episode rank by air date within its show",
   "settings.refLifecycleFactsSeasonPositionByAirDate":
@@ -10402,6 +10404,8 @@ const en: LocaleDictionary = {
     "Number of those episodes that have a file",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Number of those episodes that are monitored",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "Number of those episodes left unmonitored by the filler or recap policy; always 0 for a title that is not anime",
   "settings.refLifecycleFactsEpisodePositionByAirDateValue":
     "Rank 1 is the newest eligible downloaded, aired non-special episode. Equal air dates use season and episode numbers, then stable IDs.",
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
