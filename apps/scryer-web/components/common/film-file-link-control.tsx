@@ -101,8 +101,8 @@ export function FilmFileLinkControl({
         link?.state === "LINKED" ? (
           <Button
             type="button"
-            size="sm"
-            variant="ghost"
+            size="xs"
+            variant="outline"
             disabled={busy}
             onClick={() => void run("unlink")}
           >
@@ -111,8 +111,8 @@ export function FilmFileLinkControl({
         ) : (
           <Button
             type="button"
-            size="sm"
-            variant="secondary"
+            size="xs"
+            variant="outline"
             disabled={busy}
             onClick={() => void run("link")}
           >

@@ -40,7 +40,7 @@ export function SameFilmNotice({
             {place.href ? (
               <a
                 href={place.href}
-                className="font-semibold text-[var(--scry-ink2)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+                className="font-semibold text-[var(--scry-accent-text)] underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
               >
                 {place.name}
               </a>
