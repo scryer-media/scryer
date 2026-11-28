@@ -35,6 +35,21 @@ export function isBuiltInDownloadClientType(
   );
 }
 
+/**
+ * Download clients whose routing takes a seeding profile: every torrent
+ * client, and the clients that take torrents beside NZBs.
+ */
+export function supportsRoutingSeedingProfile(clientType: string): boolean {
+  return [
+    "qbittorrent",
+    "deluge",
+    "transmission",
+    "rtorrent",
+    "torbox",
+    "weaver",
+  ].includes(clientType.trim().toLowerCase());
+}
+
 /// A built-in client with no server address (Scryer's own HTTP downloader).
 export function isHostlessDownloadClientType(value: string): boolean {
   return HOSTLESS_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());

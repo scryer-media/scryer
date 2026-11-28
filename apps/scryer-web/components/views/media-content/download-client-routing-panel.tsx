@@ -18,6 +18,7 @@ import type {
   DownloadClientRoutingSettings,
 } from "@/lib/types";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { supportsRoutingSeedingProfile } from "@/lib/utils/download-clients";
 import { DOWNLOAD_CLIENT_ROUTING_EMPTY } from "@/lib/constants/nzbget";
 import { type BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { useSeedingProfileOptions } from "@/lib/hooks/use-seeding-profile-options";
@@ -85,12 +86,6 @@ function normalizePriorityValueForSave(rawValue: string): string {
 
   const aliased = normalized.replace(/_/g, " ");
   return PRIORITY_VALUES.has(aliased) ? aliased : "normal";
-}
-
-function supportsRoutingSeedingProfile(clientType: string): boolean {
-  return ["qbittorrent", "deluge", "transmission", "rtorrent"].includes(
-    clientType.trim().toLowerCase(),
-  );
 }
 
 function RoutingField({

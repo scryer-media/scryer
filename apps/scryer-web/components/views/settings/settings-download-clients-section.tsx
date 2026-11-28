@@ -42,6 +42,7 @@ import {
   isBetaDownloadClientType,
   isHostlessDownloadClientType,
   localizedDownloadClientConfigFields,
+  supportsRoutingSeedingProfile,
 } from "@/lib/utils/download-clients";
 import { DEFAULT_PORT_FOR_CLIENT_TYPE } from "@/lib/constants/download-clients";
 import {
@@ -218,19 +219,6 @@ function normalizeDownloadClientRoutingPriority(value: string): string {
     : "normal";
 }
 
-function supportsDownloadClientRoutingSeedingProfile(
-  clientType: string,
-): boolean {
-  return [
-    "qbittorrent",
-    "deluge",
-    "transmission",
-    "rtorrent",
-    "torbox",
-    "weaver",
-  ].includes(clientType.trim().toLowerCase());
-}
-
 function DownloadClientRoutingDisclosure({
   downloadClient,
   routingByScope,
@@ -252,7 +240,7 @@ function DownloadClientRoutingDisclosure({
   const t = useTranslate();
   const { filter: visibleFacetItems } = useFacets();
   const { options: seedingProfileOptions } = useSeedingProfileOptions();
-  const supportsSeedingProfile = supportsDownloadClientRoutingSeedingProfile(
+  const supportsSeedingProfile = supportsRoutingSeedingProfile(
     downloadClient.clientType,
   );
 
