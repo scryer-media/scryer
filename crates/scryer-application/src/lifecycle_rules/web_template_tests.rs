@@ -79,11 +79,32 @@ const WEB_TEMPLATES: &[(&str, &str)] = &[
         "rolling-seasons",
         "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tprevious_season_nearly_done\n\tnot leave_this_season_alone\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tis_number(cur.requester_watched_episode_count)\n\tcur.requester_watched_episode_count >= cur.aired_episode_count\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tis_number(cur.requester_furthest_episode_number)\n}\n",
     ),
+    (
+        "pulsarr-pilot-rolling",
+        "package rules\nimport rego.v1\n\nepisodes_remaining_before_next_season := 2\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tinput.season.season_number == 1\n\tpilot_watched\n\tnot someone_finished_this_season\n}\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tprevious_season_nearly_done\n\tnot someone_finished_this_season\n\tnot season_started_without_an_aired_count\n}\n\nhas_unmonitored_episode if {\n\tis_number(input.season.facts.episode_count)\n\tis_number(input.season.facts.monitored_episode_count)\n\tinput.season.facts.monitored_episode_count < input.season.facts.episode_count\n}\n\npilot_watched if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n\tviewer.furthest_episode_number >= 1\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == prev.season_number\n\tprev.aired_episode_count - viewer.furthest_episode_number <= episodes_remaining_before_next_season\n}\n\nprevious_season_nearly_done if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n}\n\nsomeone_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.anyone_linked_watched_episode_count >= cur.aired_episode_count\n}\n\nseason_started_without_an_aired_count if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number >= input.season.season_number\n}\n",
+    ),
+    (
+        "pulsarr-first-season-rolling",
+        "package rules\nimport rego.v1\n\nepisodes_remaining_before_next_season := 2\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tprevious_season_nearly_done\n\tnot someone_finished_this_season\n\tnot season_started_without_an_aired_count\n}\n\nhas_unmonitored_episode if {\n\tis_number(input.season.facts.episode_count)\n\tis_number(input.season.facts.monitored_episode_count)\n\tinput.season.facts.monitored_episode_count < input.season.facts.episode_count\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == prev.season_number\n\tprev.aired_episode_count - viewer.furthest_episode_number <= episodes_remaining_before_next_season\n}\n\nprevious_season_nearly_done if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n}\n\nsomeone_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.anyone_linked_watched_episode_count >= cur.aired_episode_count\n}\n\nseason_started_without_an_aired_count if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number >= input.season.season_number\n}\n",
+    ),
+    (
+        "pulsarr-all-season-pilot-rolling",
+        "package rules\nimport rego.v1\n\nmonitor_season if {\n\thas_unmonitored_episode\n\tpilot_watched\n\tnot someone_finished_this_season\n}\n\nhas_unmonitored_episode if {\n\tis_number(input.season.facts.episode_count)\n\tis_number(input.season.facts.monitored_episode_count)\n\tinput.season.facts.monitored_episode_count < input.season.facts.episode_count\n}\n\npilot_watched if {\n\tsome viewer in input.facts.watch_progress_by_user\n\tviewer.furthest_season_number == input.season.season_number\n\tviewer.furthest_episode_number >= 1\n}\n\nsomeone_finished_this_season if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tcur.anyone_linked_watched_episode_count >= cur.aired_episode_count\n}\n",
+    ),
 ];
+
+/// The source the web ships for template `id`.
+pub(in crate::lifecycle_rules) fn web_template_source(id: &str) -> &'static str {
+    WEB_TEMPLATES
+        .iter()
+        .find(|(template, _)| *template == id)
+        .map(|(_, source)| *source)
+        .expect("web template is pinned")
+}
 
 #[test]
 fn every_web_template_saves_without_errors_or_warnings() {
-    assert_eq!(WEB_TEMPLATES.len(), 18);
+    assert_eq!(WEB_TEMPLATES.len(), 21);
     for (template, source) in WEB_TEMPLATES {
         let rule_id = format!("template_{}", template.replace('-', "_"));
         let rewritten = rewrite_package_declaration(source, &rule_id);

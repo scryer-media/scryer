@@ -2100,7 +2100,7 @@ fn format_lifecycle_validation_errors(validation: &ValidationResult) -> String {
 
 #[cfg(test)]
 #[path = "web_template_tests.rs"]
-mod web_template_tests;
+pub(in crate::lifecycle_rules) mod web_template_tests;
 
 /// A rule that ships with Scryer is read-only: it can be viewed and its state
 /// changed, but nothing else about it is edited. Startup brings its source up

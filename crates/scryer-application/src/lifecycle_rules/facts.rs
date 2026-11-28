@@ -4881,13 +4881,34 @@ pub(crate) mod tests {
         season: i64,
         monitored: bool,
     ) -> scryer_rules::lifecycle::LifecycleDecision {
-        let context = fresh_context(&["alice"]);
-        let requesters = alice_requested();
-        let title_input = progress_input(title, &context, Some(&requesters), signals);
+        season_decision(
+            engine,
+            title,
+            signals,
+            season,
+            monitored,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+        )
+    }
+
+    /// `engine`'s decision for one season of `title` under `context`, with
+    /// `requesters` the title's requesters (`None` for a title no request
+    /// created), through the same beside-the-title path a pass takes.
+    fn season_decision(
+        engine: &scryer_rules::lifecycle::LifecycleRulesEngine,
+        title: &super::super::subjects::LifecycleSubject,
+        signals: &[UserMediaSignal],
+        season: i64,
+        monitored: bool,
+        context: &LifecycleWatchContext,
+        requesters: Option<&[String]>,
+    ) -> scryer_rules::lifecycle::LifecycleDecision {
+        let title_input = progress_input(title, context, requesters, signals);
         let document = scryer_rules::lifecycle::LifecycleTitleDocument::prepare(&title_input)
             .expect("title document prepares");
         let subject = progress_season_subject(title, season, monitored);
-        let season_input = progress_input(&subject, &context, Some(&requesters), signals);
+        let season_input = progress_input(&subject, context, requesters, signals);
         let (subject_doc, narrow) = narrow_subject_parts(season_input, &subject);
         let result = engine
             .evaluator()
@@ -5054,6 +5075,216 @@ pub(crate) mod tests {
             scryer_rules::lifecycle::LifecycleOutcome::NoMatch
         );
         assert!(!decision.actions.monitor);
+    }
+
+    fn web_template_engine(id: &str) -> scryer_rules::lifecycle::LifecycleRulesEngine {
+        let source = super::super::service::web_template_tests::web_template_source(id);
+        scryer_rules::lifecycle::LifecycleRulesEngine::build(&[
+            scryer_rules::lifecycle::LifecyclePolicy {
+                id: id.replace('-', "_"),
+                name: id.to_string(),
+                rego_source: scryer_rules::lifecycle::rewrite_package_declaration(
+                    source,
+                    &id.replace('-', "_"),
+                ),
+            },
+        ])
+        .expect("template compiles")
+    }
+
+    /// Ten aired episodes in each of `seasons` seasons, monitored only where
+    /// `monitored(season, episode)` says so.
+    fn partly_monitored_title(
+        seasons: usize,
+        monitored: impl Fn(i64, i64) -> bool,
+    ) -> super::super::subjects::LifecycleSubject {
+        let mut episodes = aired_seasons(&vec![10; seasons]);
+        for episode in &mut episodes {
+            let season: i64 = episode.season_number.as_deref().unwrap().parse().unwrap();
+            let number: i64 = episode.episode_number.as_deref().unwrap().parse().unwrap();
+            episode.monitored = monitored(season, number);
+        }
+        progress_title_subject(episodes)
+    }
+
+    /// Whether `engine` monitors `season` of `title` while bob, a linked
+    /// viewer, has played `signals`, for a title no request created.
+    fn bob_monitors(
+        engine: &scryer_rules::lifecycle::LifecycleRulesEngine,
+        title: &super::super::subjects::LifecycleSubject,
+        signals: &[UserMediaSignal],
+        season: i64,
+    ) -> bool {
+        season_decision(
+            engine,
+            title,
+            signals,
+            season,
+            true,
+            &fresh_context(&["bob"]),
+            None,
+        )
+        .actions
+        .monitor
+    }
+
+    /// Pilot Rolling: a show added with only its pilot monitored gets the
+    /// rest of season 1 once anyone starts the pilot, and season 2 once a
+    /// viewer is two episodes from the end of season 1. A fully monitored or
+    /// finished season is left alone.
+    #[test]
+    fn pulsarr_pilot_rolling_follows_the_pilot_then_the_seasons() {
+        let engine = web_template_engine("pulsarr-pilot-rolling");
+        let pilot_only = partly_monitored_title(3, |season, episode| season == 1 && episode == 1);
+
+        assert!(!bob_monitors(&engine, &pilot_only, &[], 1));
+        assert!(bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 1),
+            1
+        ));
+        assert!(!bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 1),
+            2
+        ));
+        assert!(bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 8),
+            2
+        ));
+        assert!(!bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 7),
+            2
+        ));
+        assert!(!bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 10),
+            1
+        ));
+
+        let season_one_monitored = partly_monitored_title(3, |season, _| season == 1);
+        assert!(!bob_monitors(
+            &engine,
+            &season_one_monitored,
+            &plays_through("bob", 1, 1),
+            1
+        ));
+    }
+
+    /// First Season Rolling: season 2 follows a viewer two episodes from the
+    /// end of season 1, by episode counts rather than the season's flag, and
+    /// a fully monitored or finished season is left alone.
+    #[test]
+    fn pulsarr_first_season_rolling_uses_episode_counts_not_the_flag() {
+        let engine = web_template_engine("pulsarr-first-season-rolling");
+        let season_one = partly_monitored_title(3, |season, _| season == 1);
+        let at = |through| plays_through("bob", 1, through);
+
+        assert!(bob_monitors(&engine, &season_one, &at(8), 2));
+        assert!(!bob_monitors(&engine, &season_one, &at(7), 2));
+        assert!(!bob_monitors(&engine, &season_one, &at(8), 3));
+        assert!(!bob_monitors(
+            &engine,
+            &partly_monitored_title(3, |season, _| season < 3),
+            &at(8),
+            2
+        ));
+        let mut finished = at(10);
+        finished.extend(plays_through("bob", 2, 10));
+        assert!(!bob_monitors(&engine, &season_one, &finished, 2));
+        assert!(bob_monitors(&engine, &season_one, &finished, 3));
+    }
+
+    /// All Season Pilot Rolling: each season with only its first episode
+    /// monitored gets the rest once anyone starts that episode.
+    #[test]
+    fn pulsarr_all_season_pilot_rolling_follows_each_seasons_first_episode() {
+        let engine = web_template_engine("pulsarr-all-season-pilot-rolling");
+        let pilots = partly_monitored_title(3, |_, episode| episode == 1);
+        let mut signals = plays_through("bob", 1, 10);
+        signals.push(play("bob", "s2e1", 11));
+
+        assert!(!bob_monitors(&engine, &pilots, &signals, 1));
+        assert!(bob_monitors(&engine, &pilots, &signals, 2));
+        assert!(!bob_monitors(&engine, &pilots, &signals, 3));
+        assert!(!bob_monitors(
+            &engine,
+            &partly_monitored_title(3, |_, _| true),
+            &signals,
+            2
+        ));
+    }
+
+    /// A viewer who starts at season 3 opens season 3 only: no template
+    /// fetches the seasons they skipped.
+    #[test]
+    fn pulsarr_templates_leave_skipped_seasons_alone() {
+        let signals = plays_through("bob", 3, 1);
+        for (id, title) in [
+            (
+                "pulsarr-pilot-rolling",
+                partly_monitored_title(3, |season, episode| season == 1 && episode == 1),
+            ),
+            (
+                "pulsarr-first-season-rolling",
+                partly_monitored_title(3, |season, episode| season == 1 && episode == 1),
+            ),
+            (
+                "pulsarr-all-season-pilot-rolling",
+                partly_monitored_title(3, |_, episode| episode == 1),
+            ),
+        ] {
+            let engine = web_template_engine(id);
+            let opened: Vec<bool> = (1..=3)
+                .map(|season| bob_monitors(&engine, &title, &signals, season))
+                .collect();
+            assert_eq!(opened, vec![false, false, true], "{id}");
+        }
+    }
+
+    /// Each Pulsarr template holds while the watch picture is incomplete,
+    /// and while a request's requester cannot be observed, since that blanks
+    /// `season_progress`; it never acts on what it cannot see.
+    #[test]
+    fn pulsarr_templates_hold_on_an_incomplete_watch_picture() {
+        let pilots = partly_monitored_title(3, |_, episode| episode == 1);
+        let mut signals = plays_through("bob", 1, 8);
+        signals.push(play("bob", "s2e1", 9));
+        let unavailable = LifecycleWatchContext {
+            freshness: WatchSignalFreshness::Unavailable(unknown_reason::NOT_YET_COLLECTED),
+            ..fresh_context(&["bob"])
+        };
+        let unlinked_requester = vec!["carol".to_string()];
+        for id in [
+            "pulsarr-pilot-rolling",
+            "pulsarr-first-season-rolling",
+            "pulsarr-all-season-pilot-rolling",
+        ] {
+            let engine = web_template_engine(id);
+            for (context, requesters) in [
+                (&unavailable, None),
+                (
+                    &fresh_context(&["bob"]),
+                    Some(unlinked_requester.as_slice()),
+                ),
+            ] {
+                let decision =
+                    season_decision(&engine, &pilots, &signals, 2, true, context, requesters);
+                assert_eq!(
+                    decision.outcome,
+                    scryer_rules::lifecycle::LifecycleOutcome::Unknown,
+                    "{id}"
+                );
+                assert!(!decision.actions.monitor, "{id}");
+            }
+        }
     }
 
     /// A played episode needs no air date: one dated in the future and one

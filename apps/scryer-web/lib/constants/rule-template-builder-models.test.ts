@@ -114,6 +114,11 @@ const FAMILIES: Family[] = [
       "expired-request-leases",
       // Reads the season before this one through `some prev in input.facts.season_progress`.
       "rolling-seasons",
+      // Each reads its own season or the one before it through
+      // `some cur in input.facts.season_progress`.
+      "pulsarr-pilot-rolling",
+      "pulsarr-first-season-rolling",
+      "pulsarr-all-season-pilot-rolling",
     ],
   }),
   family({
