@@ -2319,6 +2319,7 @@ fn queue_item(
         Some((job, live)) => queue_item_for(job, live, CLIENT_TYPE),
         None => remote_queue_item(record, snapshot),
     };
+    item.progress_percent = overall_percent(engine.is_some(), item.progress_percent);
     item.id = record.id.clone();
     item.download_client_item_id = record.id.clone();
     item.download_id = record.download_id.clone();
@@ -2332,6 +2333,17 @@ fn queue_item(
         ));
     }
     item
+}
+
+/// One figure across both phases that never goes backwards: TorBox's own
+/// download fills 0-49, the local fetch 50-99, and a finished fetch is 100.
+/// `phase_percent` is the phase's own figure, 0-99 until the job completes.
+fn overall_percent(fetching: bool, phase_percent: u8) -> u8 {
+    match (fetching, phase_percent) {
+        (true, 100..) => 100,
+        (true, percent) => 50 + percent / 2,
+        (false, percent) => percent.min(99) / 2,
+    }
 }
 
 /// A job TorBox still works on, before any file is fetched.

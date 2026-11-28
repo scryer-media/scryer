@@ -1022,8 +1022,97 @@ async fn one_list_call_per_family_per_tick_and_no_write_without_change() {
         .iter()
         .find(|item| item.state == DownloadQueueState::Downloading)
         .unwrap();
-    assert_eq!(downloading.progress_percent, 42);
+    // TorBox's own download fills the first half of the figure.
+    assert_eq!(downloading.progress_percent, 21);
     assert_eq!(downloading.remaining_seconds, Some(120));
+}
+
+#[tokio::test]
+async fn the_progress_figure_never_goes_backwards_when_the_local_fetch_starts() {
+    let fixture = Fixture::new().await;
+    let nearly = held(TorboxItemKind::Torrent, "Synthetic.Show.S01.WEB", None, 101);
+    let finished = held(TorboxItemKind::Torrent, "Synthetic.Show.S02.WEB", None, 102);
+    save_records(&fixture, &[nearly.clone(), finished.clone()]).await;
+    let mut remote = item(101, "downloading", false, vec![]);
+    remote["progress"] = json!(0.98);
+    fixture
+        .mount_list(
+            "torrents",
+            vec![remote, item(102, "seeding", true, season_files())],
+        )
+        .await;
+    fixture.mount_links("torrents").await;
+
+    let runtime = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    runtime.poll_once().await.unwrap();
+    let done = wait_for_engine_job(&runtime, &finished.id, |job| job.state.is_terminal()).await;
+    assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    let percent_of = |queue: &[scryer_domain::DownloadQueueItem], id: &str| {
+        queue
+            .iter()
+            .find(|item| item.id == id)
+            .map(|item| item.progress_percent)
+            .unwrap()
+    };
+    let queue = client.list_queue().await.unwrap();
+    let remote_percent = percent_of(&queue, &nearly.id);
+    assert_eq!(remote_percent, 49, "TorBox at 98% is just short of half");
+    let history = client.list_history().await.unwrap();
+    assert_eq!(percent_of(&history, &finished.id), 100);
+
+    // The first job's fetch then stands a quarter done, paused, as a
+    // stopped engine leaves it.
+    let predecessor = runtime.retire();
+    drop(client);
+    drop(runtime);
+    predecessor.wait().await;
+    let queue_store = HttpStateStore::for_client(fixture.dir.path(), &fixture.client_id);
+    let mut document = queue_store.load().await.unwrap();
+    let mut fetching = document.jobs[0].clone();
+    fetching.id = "synthetic-quarter-fetched".into();
+    fetching.download_id = nearly.download_id.clone();
+    fetching.state = HttpJobState::Paused;
+    fetching.completed_at = None;
+    fetching.output_dir = fixture.dir.path().join("Synthetic.Show.S01.WEB");
+    for file in &mut fetching.files {
+        let total = file.total_bytes.unwrap();
+        file.bytes_done = total / 4;
+        file.complete = false;
+        file.publication = None;
+        file.partial_path = None;
+    }
+    let total: u64 = fetching
+        .files
+        .iter()
+        .map(|file| file.total_bytes.unwrap())
+        .sum();
+    let done: u64 = fetching.files.iter().map(|file| file.bytes_done).sum();
+    document.jobs.push(fetching);
+    queue_store.save(&document).await.unwrap();
+    let store = TorboxRecordStore::for_client(fixture.dir.path(), &fixture.client_id);
+    let mut records = store.load().await.unwrap();
+    let record = records
+        .iter_mut()
+        .find(|record| record.id == nearly.id)
+        .unwrap();
+    record.phase = TorboxJobPhase::Fetching;
+    record.engine_job_id = Some("synthetic-quarter-fetched".into());
+    record.job_folder = Some("Synthetic.Show.S01.WEB".into());
+    store.save(&records).await.unwrap();
+
+    let restarted = fixture.runtime();
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&restarted));
+    let queue = client.list_queue().await.unwrap();
+    let fetch_percent = percent_of(&queue, &nearly.id);
+    let phase_percent = (done * 100 / total) as u8;
+    assert_eq!(fetch_percent, 50 + phase_percent / 2);
+    assert!(
+        fetch_percent > remote_percent,
+        "{fetch_percent} after {remote_percent}"
+    );
+    let history = client.list_history().await.unwrap();
+    assert_eq!(percent_of(&history, &finished.id), 100);
 }
 
 // ---------------------------------------------------------------------------
