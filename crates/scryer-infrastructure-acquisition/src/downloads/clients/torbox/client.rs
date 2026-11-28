@@ -581,12 +581,38 @@ impl TorboxRuntime {
         Ok(())
     }
 
+    /// Mark the records whose fetch the engine finished, once, and write
+    /// them only when one changed.
+    async fn note_fetches_completed(&self, record_ids: &[&str]) -> AppResult<()> {
+        if record_ids.is_empty() {
+            return Ok(());
+        }
+        let changed = {
+            let ids: HashSet<&str> = record_ids.iter().copied().collect();
+            let mut state = self.state.lock().await;
+            let mut changed = false;
+            for record in state.records.iter_mut() {
+                if !record.fetch_completed
+                    && record.phase == TorboxJobPhase::Fetching
+                    && ids.contains(record.id.as_str())
+                {
+                    record.fetch_completed = true;
+                    changed = true;
+                }
+            }
+            changed
+        };
+        if changed {
+            self.persist().await?;
+        }
+        Ok(())
+    }
+
     /// Send each carried job that was fetching back to TorBox's side when
     /// this directory's engine holds no job for it, so the poller fetches its
-    /// files again here. Its fetch stayed with the old directory's engine,
-    /// which is left as it is: no file there and none of its records is
-    /// touched. Jobs that never moved are not looked at. Returns how many
-    /// went back.
+    /// files again here. A job whose fetch finished is never fetched again:
+    /// it keeps its job folder in the old directory. Jobs that never moved
+    /// are not looked at. Returns how many went back.
     async fn refetch_carried(
         self: &Arc<Self>,
         records: &mut [TorboxJobRecord],
@@ -594,9 +620,7 @@ impl TorboxRuntime {
     ) -> AppResult<usize> {
         let fetching: HashSet<String> = records
             .iter()
-            .filter(|record| {
-                record.phase == TorboxJobPhase::Fetching && carried_ids.contains(&record.id)
-            })
+            .filter(|record| refetch_candidate(record, carried_ids))
             .filter_map(|record| record.engine_job_id.clone())
             .collect();
         let held: HashSet<String> = if fetching.is_empty() {
@@ -613,7 +637,7 @@ impl TorboxRuntime {
         let now = Utc::now();
         let mut refetched = 0;
         for record in records.iter_mut() {
-            if record.phase != TorboxJobPhase::Fetching || !carried_ids.contains(&record.id) {
+            if !refetch_candidate(record, carried_ids) {
                 continue;
             }
             if record
@@ -1356,6 +1380,13 @@ pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>) {
 /// Add a predecessor's records to the ones already at this location. The
 /// predecessor's copy of a job wins; a job only this location knows is
 /// kept. Returns how many records came from the predecessor.
+/// A carried job still fetching when its directory changed.
+fn refetch_candidate(record: &TorboxJobRecord, carried_ids: &HashSet<String>) -> bool {
+    record.phase == TorboxJobPhase::Fetching
+        && !record.fetch_completed
+        && carried_ids.contains(&record.id)
+}
+
 fn carry_records(
     records: &mut Vec<TorboxJobRecord>,
     previous: Vec<TorboxJobRecord>,
@@ -1708,6 +1739,7 @@ impl TorboxDownloadClient {
             phase: TorboxJobPhase::Submitting,
             job_folder: None,
             engine_job_id: None,
+            fetch_completed: false,
             seed_goal_ratio: request.seed_goal_ratio,
             seed_goal_seconds: request.seed_goal_seconds,
             never_remove: request.seed_never_remove,
@@ -2409,6 +2441,11 @@ impl DownloadClient for TorboxDownloadClient {
             .map(|(job, _)| job)
             .collect();
         jobs.sort_by_key(|job| std::cmp::Reverse(job.completed_at));
+        let finished: Vec<&str> = jobs
+            .iter()
+            .filter_map(|job| fetching.get(&job.id).map(String::as_str))
+            .collect();
+        self.runtime.note_fetches_completed(&finished).await?;
         Ok(jobs
             .iter()
             .filter_map(|job| {

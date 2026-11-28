@@ -83,6 +83,10 @@ pub(crate) struct TorboxJobRecord {
     pub job_folder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine_job_id: Option<String>,
+    /// The fetch's engine job finished with every file. A job carried to a
+    /// new download directory is then never fetched again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fetch_completed: bool,
     /// Resolved seeding goals of the grab, reported back with the queue item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed_goal_ratio: Option<f64>,

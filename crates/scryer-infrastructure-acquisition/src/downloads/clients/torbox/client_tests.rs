@@ -749,6 +749,7 @@ fn orphan(kind: TorboxItemKind, name: &str, info_hash: Option<&str>) -> TorboxJo
         phase: TorboxJobPhase::Submitting,
         job_folder: None,
         engine_job_id: None,
+        fetch_completed: false,
         seed_goal_ratio: None,
         seed_goal_seconds: None,
         never_remove: false,
@@ -1987,6 +1988,108 @@ async fn a_moved_download_directory_takes_the_jobs_along() {
     // Nothing in the old directory changed: no file, not the old records,
     // not the old engine's queue.
     assert_eq!(tree_of(&old_dir), old_tree);
+}
+
+#[tokio::test]
+async fn a_moved_download_directory_never_fetches_a_finished_job_again() {
+    let fixture = Fixture::new().await;
+    let old_dir = fixture.dir.path().join("synthetic-old");
+    let new_dir = fixture.dir.path().join("synthetic-new");
+    std::fs::create_dir_all(&old_dir).unwrap();
+    std::fs::create_dir_all(&new_dir).unwrap();
+    let mut finished = held(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+        101,
+    );
+    finished.seed_goal_seconds = Some(86_400);
+    TorboxRecordStore::for_client(&old_dir, &fixture.client_id)
+        .save(std::slice::from_ref(&finished))
+        .await
+        .unwrap();
+    fixture
+        .mount_list("torrents", vec![item(101, "seeding", true, season_files())])
+        .await;
+    fixture.mount_links("torrents").await;
+
+    // The finished job is fetched in the old directory and imported from
+    // there, and stays held for its seed goal.
+    let first = fixture.build_runtime_in(
+        &old_dir,
+        false,
+        false,
+        TorboxHourlyBudget::default(),
+        None,
+        None,
+    );
+    first.poll_once().await.unwrap();
+    let job = wait_for_engine_job(&first, &finished.id, |job| job.state.is_terminal()).await;
+    assert_eq!(job.state, HttpJobState::Completed, "{:?}", job.error);
+    let completed = TorboxDownloadClient::with_runtime(Arc::clone(&first))
+        .list_completed_downloads()
+        .await
+        .unwrap();
+    assert_eq!(completed.len(), 1);
+    let fetched = record_of(&first, &finished.id).await;
+    assert!(fetched.fetch_completed);
+    let predecessor = first.retire();
+    drop(first);
+    predecessor.wait().await;
+
+    // A second job was mid-fetch in the old directory.
+    let mut mid_fetch = held(TorboxItemKind::Usenet, "Synthetic.Movie.2001", None, 202);
+    mid_fetch.phase = TorboxJobPhase::Fetching;
+    mid_fetch.engine_job_id = Some("synthetic-mid-fetch".into());
+    mid_fetch.job_folder = Some("Synthetic.Movie.2001".into());
+    let old_store = TorboxRecordStore::for_client(&old_dir, &fixture.client_id);
+    let mut old_records = old_store.load().await.unwrap();
+    old_records.push(mid_fetch.clone());
+    old_store.save(&old_records).await.unwrap();
+    let links_before = fixture
+        .requests_to("/v1/api/torrents/requestdl")
+        .await
+        .len();
+    fixture
+        .mount_list("usenet", vec![item(202, "downloading", false, vec![])])
+        .await;
+
+    let second = fixture.build_runtime_in(
+        &new_dir,
+        false,
+        false,
+        TorboxHourlyBudget::default(),
+        Some(predecessor),
+        Some(old_dir.clone()),
+    );
+    TorboxDownloadClient::with_runtime(Arc::clone(&second))
+        .list_queue()
+        .await
+        .unwrap();
+
+    let kept = record_of(&second, &finished.id).await;
+    assert_eq!(kept.phase, TorboxJobPhase::Fetching);
+    assert!(kept.fetch_completed);
+    assert_eq!(kept.engine_job_id, fetched.engine_job_id);
+    assert_eq!(kept.job_folder, fetched.job_folder);
+    let moved = record_of(&second, &mid_fetch.id).await;
+    assert_eq!(moved.phase, TorboxJobPhase::Remote);
+    assert_eq!(moved.engine_job_id, None);
+    assert_eq!(moved.job_folder, None);
+
+    second.poll_once().await.unwrap();
+    assert_eq!(
+        fixture
+            .requests_to("/v1/api/torrents/requestdl")
+            .await
+            .len(),
+        links_before,
+        "the finished torrent is not fetched again"
+    );
+    assert_eq!(
+        record_of(&second, &finished.id).await.phase,
+        TorboxJobPhase::Fetching
+    );
 }
 
 #[tokio::test]
