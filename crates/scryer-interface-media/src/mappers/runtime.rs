@@ -706,6 +706,8 @@ pub(super) fn monitor_type_value_from_normalized(value: &str) -> Option<MonitorT
         "missingandfutureepisodes" => Some(MonitorTypeValue::MissingAndFutureEpisodes),
         "allepisodes" => Some(MonitorTypeValue::AllEpisodes),
         "advanced" => Some(MonitorTypeValue::Advanced),
+        "pilot" => Some(MonitorTypeValue::Pilot),
+        "allseasonpilots" => Some(MonitorTypeValue::AllSeasonPilots),
         "none" => Some(MonitorTypeValue::NoneSelected),
         _ => None,
     }

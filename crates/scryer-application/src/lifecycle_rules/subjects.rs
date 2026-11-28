@@ -349,6 +349,15 @@ pub(crate) struct LifecycleSubject {
 }
 
 impl LifecycleSubject {
+    /// Whether monitoring this subject has nothing left to do. A season
+    /// counts only when its flag and every one of its episodes are
+    /// monitored, the same as the season toggle: a season added under a
+    /// pilot monitor type reads monitored with one monitored episode.
+    pub fn monitoring_complete(&self) -> bool {
+        self.monitored
+            && (self.kind != Scope::Season || self.episodes.iter().all(|episode| episode.monitored))
+    }
+
     pub fn excluded_by(&self, title_id: &str, exclusions: &[LifecycleRuleExclusion]) -> bool {
         exclusions.iter().any(|exclusion| {
             exclusion.title_id == title_id

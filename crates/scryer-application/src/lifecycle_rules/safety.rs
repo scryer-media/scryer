@@ -280,7 +280,7 @@ pub(crate) fn monitor_disturbs_playback(
     if playing.unplaced {
         return subject_has_files;
     }
-    if subject.monitored || subject.kind == Scope::Title {
+    if subject.kind == Scope::Title {
         return false;
     }
     subject.episodes.iter().any(|episode| {

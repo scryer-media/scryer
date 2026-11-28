@@ -254,6 +254,12 @@ pub struct MediaRequestRequester {
 /// Monitor type tag value that turns on explicit season/series-movie selection.
 pub const MONITOR_TYPE_ADVANCED: &str = "advanced";
 
+/// Monitor type tag value that monitors the first episode of season 1 only.
+pub const MONITOR_TYPE_PILOT: &str = "pilot";
+
+/// Monitor type tag value that monitors the first episode of every season.
+pub const MONITOR_TYPE_ALL_SEASON_PILOTS: &str = "allseasonpilots";
+
 /// External-id sources consulted, in order, when deriving a stable key for a
 /// selected series movie.
 const MONITOR_SELECTION_MOVIE_KEY_SOURCES: [&str; 5] = ["tvdb", "tmdb", "imdb", "anidb", "mal"];

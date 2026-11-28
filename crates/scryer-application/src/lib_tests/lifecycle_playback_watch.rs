@@ -836,3 +836,223 @@ async fn a_disabled_facets_title_is_not_evaluated() {
     assert!(!fixture.season_monitored(&show.season_two).await);
     assert!(fixture.evaluation.all_runs().await.is_empty());
 }
+
+/// Monitors season 2 whatever it holds, so a monitored season is matched too.
+const MONITOR_SEASON_TWO: &str =
+    "package rules\nimport rego.v1\n\nmonitor_season if input.subject.season_number == 2\n";
+
+/// Season 2's episode monitoring after one evaluation and one action pass of
+/// [`MONITOR_SEASON_TWO`], with nothing playing, once `prepare` has set the
+/// season up. Returns the pass report, the monitored episode count, the
+/// season's flag and the states of the candidate's steps.
+async fn monitor_season_two_after(
+    prepare: impl AsyncFnOnce(&WatcherFixture, &Show),
+) -> (
+    crate::lifecycle_rules::LifecycleActionHandlingReport,
+    usize,
+    bool,
+    Vec<scryer_domain::LifecycleActionStepState>,
+) {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    prepare(&fixture, &show).await;
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(Vec::new());
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    let report = fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+    let monitored = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_collection(&show.season_two)
+        .await
+        .expect("season 2 episodes")
+        .iter()
+        .filter(|episode| episode.monitored)
+        .count();
+    let candidate = fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
+        .find(|candidate| candidate.subject_id == show.season_two)
+        .expect("season 2 candidate");
+    let steps = fixture
+        .evaluation
+        .list_action_steps(
+            &candidate.id,
+            candidate.match_generation,
+            candidate.revision_number,
+        )
+        .await
+        .expect("read steps")
+        .into_iter()
+        .map(|step| step.state)
+        .collect();
+    (
+        report,
+        monitored,
+        fixture.season_monitored(&show.season_two).await,
+        steps,
+    )
+}
+
+/// Season 2 flagged monitored with only S2E1 monitored, as a pilot monitor
+/// type leaves it, and a file on the unmonitored S2E2, through one
+/// evaluation and one action pass of [`MONITOR_SEASON_TWO`] while `playing`
+/// plays. Returns the held count and season 2's monitored episode count.
+async fn pilot_season_two_under_playback(playing: PlayingMedia) -> (usize, usize) {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let shows = &fixture.app.services.catalog.shows;
+    shows
+        .update_collection(
+            &show.season_two,
+            crate::contracts::CollectionUpdate {
+                monitored: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("flag season 2");
+    shows
+        .update_episode(
+            &show.season_two_episode,
+            crate::contracts::EpisodeUpdate {
+                monitored: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("monitor S2E1");
+    let second = shows
+        .list_episodes_for_collection(&show.season_two)
+        .await
+        .expect("season 2 episodes")
+        .into_iter()
+        .find(|episode| episode.episode_number.as_deref() == Some("2"))
+        .expect("S2E2");
+    let media_files = &fixture.app.services.library.media_files;
+    let file_id = media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: show.title.id.clone(),
+            file_path: "/media/rolling/Season 02/S02E02.mkv".to_string(),
+            size_bytes: 5,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("insert media file");
+    media_files
+        .link_file_to_episode(&file_id, &second.id)
+        .await
+        .expect("link file");
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(vec![playing]);
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    let report = fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+    let monitored = shows
+        .list_episodes_for_collection(&show.season_two)
+        .await
+        .expect("season 2 episodes")
+        .iter()
+        .filter(|episode| episode.monitored)
+        .count();
+    (report.held, monitored)
+}
+
+/// A season whose flag is already set still holds for an unmonitored
+/// episode it would monitor: with the monitored pilot playing, the rest of
+/// the season is monitored at once.
+#[tokio::test]
+async fn a_flagged_season_runs_while_its_monitored_pilot_plays() {
+    let (held, monitored) =
+        pilot_season_two_under_playback(episode_session(2, 1, REQUESTER_ACCOUNT)).await;
+    assert_eq!(held, 0);
+    assert_eq!(monitored, 10);
+}
+
+/// The same season is held while its unmonitored S2E2 plays, though the
+/// season's flag reads monitored.
+#[tokio::test]
+async fn a_flagged_season_is_held_while_an_unmonitored_episode_plays() {
+    let (held, monitored) =
+        pilot_season_two_under_playback(episode_session(2, 2, REQUESTER_ACCOUNT)).await;
+    assert_eq!(held, 1);
+    assert_eq!(monitored, 1);
+}
+
+/// A season that reads monitored with only its first episode monitored, as
+/// a pilot monitor type leaves it, is finished by a season monitor.
+#[tokio::test]
+async fn monitoring_a_partly_monitored_season_monitors_the_rest() {
+    let (report, monitored, season, steps) = monitor_season_two_after(async |fixture, show| {
+        let shows = &fixture.app.services.catalog.shows;
+        shows
+            .update_collection(
+                &show.season_two,
+                crate::contracts::CollectionUpdate {
+                    monitored: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("flag season 2");
+        shows
+            .update_episode(
+                &show.season_two_episode,
+                crate::contracts::EpisodeUpdate {
+                    monitored: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("monitor S2E1");
+    })
+    .await;
+    assert_eq!((report.executed, report.failed), (1, 0), "{report:?}");
+    assert_eq!(
+        steps,
+        vec![scryer_domain::LifecycleActionStepState::Succeeded]
+    );
+    assert_eq!(monitored, 10);
+    assert!(season);
+}
+
+/// A season monitored with every episode has nothing left to monitor: the
+/// step is already satisfied and writes nothing.
+#[tokio::test]
+async fn monitoring_a_fully_monitored_season_changes_nothing() {
+    let (report, monitored, season, steps) = monitor_season_two_after(async |fixture, show| {
+        fixture
+            .app
+            .set_collection_monitored(&fixture.user, &show.season_two, true)
+            .await
+            .expect("monitor season 2");
+    })
+    .await;
+    assert_eq!(report.failed, 0, "{report:?}");
+    assert_eq!(
+        steps,
+        vec![scryer_domain::LifecycleActionStepState::AlreadySatisfied]
+    );
+    assert_eq!(monitored, 10);
+    assert!(season);
+}

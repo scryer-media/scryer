@@ -176,7 +176,7 @@ impl AppUseCase {
         let subject = self
             .lifecycle_resolve_subject(&candidate.subject_kind, &candidate.subject_id, title, &[])
             .await?;
-        if subject.monitored {
+        if subject.monitoring_complete() {
             return Ok(());
         }
         match subject.kind {
@@ -197,7 +197,8 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Whether the candidate's subject is monitored now, read fresh.
+    /// Whether the candidate's subject is monitored now, read fresh: a season
+    /// only once every one of its episodes is too.
     pub(super) async fn lifecycle_monitoring_is_confirmed(
         &self,
         candidate: &LifecycleCandidate,
@@ -215,7 +216,7 @@ impl AppUseCase {
         let fresh = self
             .lifecycle_resolve_subject(&candidate.subject_kind, &candidate.subject_id, title, &[])
             .await?;
-        Ok(fresh.monitored)
+        Ok(fresh.monitoring_complete())
     }
 
     /// Start a subtitle search for every file of the candidate's subject,

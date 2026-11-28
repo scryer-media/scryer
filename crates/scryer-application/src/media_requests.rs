@@ -8,8 +8,9 @@ use crate::ports::MediaRequestResolution;
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType, LibraryPermission,
     LifecycleClaim, LifecycleClaimKind, LifecycleClaimProducer, LifecycleClaimState,
-    MONITOR_TYPE_ADVANCED, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
-    MediaRequestSubmittedEventData, MonitorSelection, RequestDecisionOutcome,
+    MONITOR_TYPE_ADVANCED, MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_PILOT, MediaRequestOrigin,
+    MediaRequestResolvedEventData, MediaRequestStatus, MediaRequestSubmittedEventData,
+    MonitorSelection, RequestDecisionOutcome,
 };
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
@@ -3086,6 +3087,8 @@ pub(crate) fn normalize_requested_monitor_type(
         | "futureepisodes"
         | "missingandfutureepisodes"
         | "allepisodes"
+        | MONITOR_TYPE_PILOT
+        | MONITOR_TYPE_ALL_SEASON_PILOTS
         | "none"
         | MONITOR_TYPE_ADVANCED => Ok(Some(normalized)),
         _ => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(

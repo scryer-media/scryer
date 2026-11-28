@@ -2507,6 +2507,14 @@ impl AppUseCase {
                                 input.subject_facts_mut().monitored =
                                     scryer_rules::lifecycle::Observation::known(before_monitored);
                             }
+                            if let Some(before_count) = before
+                                .as_ref()
+                                .and_then(|value| value.get("facts_monitored_episode_count"))
+                                .and_then(serde_json::Value::as_i64)
+                            {
+                                input.subject_facts_mut().monitored_episode_count =
+                                    scryer_rules::lifecycle::Observation::known(before_count);
+                            }
                         }
                         Ok(false) => {}
                         Err(_) => {
@@ -2773,7 +2781,7 @@ impl AppUseCase {
                 Ok(if title_kind {
                     title.monitored
                 } else {
-                    subject.monitored
+                    subject.monitoring_complete()
                 })
             }
             OwnMonitoringEvidence::Catalog if title_kind => {
@@ -2792,7 +2800,7 @@ impl AppUseCase {
                     title,
                 )
                 .await?
-                .monitored),
+                .monitoring_complete()),
         }
     }
 

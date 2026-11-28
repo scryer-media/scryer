@@ -20099,6 +20099,14 @@ enum MonitorTypeValue {
 	"""
 	ADVANCED
 	"""
+	Monitor the first episode of season 1 only.
+	"""
+	PILOT
+	"""
+	Monitor the first episode of every season.
+	"""
+	ALL_SEASON_PILOTS
+	"""
 	Explicitly select no episodes; exposed as `NONE` in GraphQL.
 	"""
 	NONE

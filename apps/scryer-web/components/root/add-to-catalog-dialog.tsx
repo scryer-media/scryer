@@ -340,6 +340,11 @@ export function AddToCatalogDialog({
             label: t("search.monitorType.missingAndFutureEpisodes"),
           },
           { value: "ALL_EPISODES", label: t("search.monitorType.allEpisodes") },
+          { value: "PILOT", label: t("search.monitorType.pilot") },
+          {
+            value: "ALL_SEASON_PILOTS",
+            label: t("search.monitorType.allSeasonPilots"),
+          },
           { value: "NONE", label: t("search.monitorType.none") },
           { value: "ADVANCED", label: t("search.monitorType.advanced") },
         ];

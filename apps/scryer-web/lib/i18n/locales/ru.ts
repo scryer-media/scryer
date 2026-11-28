@@ -1727,6 +1727,8 @@ const ru: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Отсутствующие и будущие эпизоды",
   "search.monitorType.allEpisodes": "Все эпизоды",
+  "search.monitorType.pilot": "Пилотный эпизод",
+  "search.monitorType.allSeasonPilots": "Первый эпизод каждого сезона",
   "search.monitorType.none": "Нет",
   "search.adding": "Добавление…",
   "search.request": "Запрос",
@@ -5746,7 +5748,7 @@ const ru: LocaleDictionary = {
   "settings.refReqOutputSetLeaseDays":
     "set_lease_days := 30 — одобрить с этим сроком хранения. 0 — хранить вечно; иначе от 1 до 3650 дней.",
   "settings.refReqOutputSetMonitor":
-    'set_monitor := "FUTURE_EPISODES" — одобрить с этим отслеживанием: MONITORED или UNMONITORED для фильмов; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES или NONE для сериалов и аниме.',
+    'set_monitor := "FUTURE_EPISODES" — одобрить с этим отслеживанием: MONITORED или UNMONITORED для фильмов; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS или NONE для сериалов и аниме.',
   "settings.refReqOutputSetMonitorSeasons":
     "set_monitor_seasons := [1] — одобрить с отслеживанием только этих сезонов, для сериалов и аниме. Заменяет запрошенное отслеживание и не сочетается с set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
