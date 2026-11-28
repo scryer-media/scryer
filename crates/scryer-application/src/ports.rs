@@ -3060,6 +3060,10 @@ pub trait TitleRepository: Send + Sync {
         }
         Ok(())
     }
+    /// A write that changes the Library numbering of a title with files is
+    /// refused with `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`, decided in the
+    /// same transaction as the write; such a title changes it only through
+    /// [`Self::update_metadata_for_numbering_switch`].
     async fn update_metadata(
         &self,
         id: &str,
@@ -3068,6 +3072,20 @@ pub trait TitleRepository: Send + Sync {
         tags: Option<Vec<String>>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title>;
+    /// [`Self::update_metadata`] for the Library numbering switch, which
+    /// renames the title's files with it and so may change the numbering of
+    /// a title that has files.
+    async fn update_metadata_for_numbering_switch(
+        &self,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<String>,
+    ) -> AppResult<Title> {
+        self.update_metadata(id, name, facet, tags, root_folder_id)
+            .await
+    }
     async fn update_title_hydrated_metadata(
         &self,
         id: &str,

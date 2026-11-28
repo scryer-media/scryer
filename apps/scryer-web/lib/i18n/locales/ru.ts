@@ -1793,7 +1793,8 @@ const ru: LocaleDictionary = {
   "title.sortBy": "Сортировка",
   "title.sortAscending": "По возрастанию",
   "title.sortDescending": "По убыванию",
-  "title.sameFilmAsSeriesMovie": "Также отслеживается как фильм сериала {{titles}}.",
+  "title.sameFilmAsSeriesMovie":
+    "Также отслеживается как фильм сериала {{titles}}.",
   "title.sameFilmAsMovieTitle": "Также отслеживается как фильм: {{titles}}.",
   "title.sameFilmBeforeAdd": "Уже отслеживается как фильм сериала {{titles}}.",
   "title.sameFilmMarker": "Также отслеживается как фильм",
@@ -2615,8 +2616,10 @@ const ru: LocaleDictionary = {
   "settings.loginEnabled": "Вход разрешён",
   "settings.loginDisabled": "Вход запрещён",
   "settings.accountOrigin.scryer": "Учётная запись Scryer",
-  "settings.accountOrigin.mediaServerLogin": "Создана при входе через {{provider}}",
-  "settings.accountOrigin.mediaServerLoginUnknown": "Создана при входе через медиасервер",
+  "settings.accountOrigin.mediaServerLogin":
+    "Создана при входе через {{provider}}",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Создана при входе через медиасервер",
   "settings.linkedMediaServer": "Связана с {{provider}}",
   "settings.enableLogin": "Разрешить вход",
   "settings.disableLogin": "Запретить вход",
@@ -4521,8 +4524,10 @@ const ru: LocaleDictionary = {
   "history.placementRenamed": "Перемещён на место",
   "history.placementAlreadyPresent": "Уже в библиотеке",
   "history.linkFallbackFailed": "Скопирован, так как жёсткая ссылка не удалась",
-  "history.linkFallbackNotPossible": "Скопирован, так как жёсткая ссылка здесь невозможна",
-  "history.linkFallbackUnverifiable": "Скопирован, так как жёсткую ссылку не удалось проверить",
+  "history.linkFallbackNotPossible":
+    "Скопирован, так как жёсткая ссылка здесь невозможна",
+  "history.linkFallbackUnverifiable":
+    "Скопирован, так как жёсткую ссылку не удалось проверить",
   "history.linkFallbackError": "ошибка {{code}}",
   "convenience.title": "Упрощённые правила",
   "convenience.requiredAudioLabel": "Обязательные языки аудиодорожек",
@@ -9141,6 +9146,10 @@ const ru: LocaleDictionary = {
   "error.reason.LIBRARY_NAME_REQUIRED": "Требуется имя библиотеки.",
   "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
     "Нет настроенных корневых папок, доступных для безопасного удаления.",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "У этого тайтла есть файлы, поэтому его нумерация в библиотеке меняется только вместе с переименованием, которое их перемещает.",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "Некоторые файлы нельзя переместить под новую нумерацию, поэтому она не изменена.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Один или несколько выбранных эпизодов не принадлежат целевому тайтлу.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -12672,6 +12681,11 @@ const ru: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Официальный порядок",
   "settings.releaseNumberingAlternate": "Альтернативный порядок",
   "settings.releaseNumberingDvd": "Порядок DVD",
+  "settings.libraryNumberingHelper":
+    "Как нумеруются сезоны этого тайтла в вашей библиотеке. Если у тайтла есть файлы, сначала показывается переименование, которое их переместит, и настройка сохраняется только после его применения.",
+  "settings.libraryNumberingSwitchTitle":
+    "Переименование файлов под новую нумерацию в библиотеке",
+  "settings.libraryNumberingSwitched": "Нумерация в библиотеке изменена",
   "settings.minAvailability.default":
     "Использовать значение библиотеки по умолчанию",
   "status.blocklistEntryCleared": "Релиз убран из списка блокировки",

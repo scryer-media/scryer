@@ -387,6 +387,13 @@ export const deleteTitlesMutation = `mutation DeleteTitles($input: DeleteTitlesI
   }
 }`;
 
+export const switchLibraryNumberingMutation = `mutation SwitchLibraryNumbering($input: SwitchLibraryNumberingInput!) {
+  switchLibraryNumbering(input: $input) {
+    title { id }
+    rename { applied failed }
+  }
+}`;
+
 export const renameTitlesMutation = `mutation RenameTitles($input: RenameTitlesInput!) {
   renameTitles(input: $input) {
     acceptedTitleIds

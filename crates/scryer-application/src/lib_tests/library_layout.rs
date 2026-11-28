@@ -81,7 +81,12 @@ async fn layout_fixture_with_user(
 ) -> (AppUseCase, Arc<MockShowRepo>, Title, User) {
     let (app, user) = bootstrap();
     let shows = Arc::new(MockShowRepo::default());
-    let app = app.with_test_overrides(|services| services.with_shows(shows.clone()));
+    // A title without files: a numbering save checks for them first.
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_shows(shows.clone())
+            .with_media_files(Arc::new(MockMediaFileRepo::default()))
+    });
     let title = app
         .add_title(
             &user,

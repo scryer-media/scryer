@@ -2388,6 +2388,28 @@ export const mediaRenamePreviewQuery = `query MediaRenamePreview($input: MediaRe
   }
 }`;
 
+// Only what the rename plan panel shows, for a Library numbering switch.
+export const libraryNumberingSwitchPreviewQuery = `query LibraryNumberingSwitchPreview($input: LibraryNumberingSwitchPreviewInput!) {
+  libraryNumberingSwitchPreview(input: $input) {
+    fingerprint
+    total
+    renamable
+    noop
+    conflicts
+    errors
+    organizingFolderChanges
+    namingContext { titleId language currentRelativePath proposedRelativePath organizingFolderChanged }
+    items {
+      collectionId
+      currentPath
+      proposedPath
+      collision
+      reasonCode
+      writeAction
+    }
+  }
+}`;
+
 export const activityQuery = `query Activity($limit: Int, $offset: Int) {
   activityEvents(limit: $limit, offset: $offset) {
     id

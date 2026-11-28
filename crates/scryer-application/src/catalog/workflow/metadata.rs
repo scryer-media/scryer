@@ -737,6 +737,10 @@ impl AppUseCase {
         Err(AppError::direct_root_write_retired(&title.name, &title.id))
     }
 
+    /// A save that changes Library numbering on a title with files is refused
+    /// with `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`: the numbering of such a
+    /// title changes only through [`Self::apply_library_numbering_switch`],
+    /// which moves its files with it.
     pub async fn update_title_metadata_with_root_folder_id(
         &self,
         actor: &User,
@@ -745,6 +749,24 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         tags: Option<Vec<String>>,
         root_folder_id: Option<Option<String>>,
+    ) -> AppResult<Title> {
+        self.update_title_metadata_checked(actor, id, name, facet, tags, root_folder_id, false)
+            .await
+    }
+
+    /// The metadata save behind both the plain update and the numbering
+    /// switch. Only the switch passes `numbering_switch`, which lets a title
+    /// with files change its Library numbering.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn update_title_metadata_checked(
+        &self,
+        actor: &User,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<Option<String>>,
+        numbering_switch: bool,
     ) -> AppResult<Title> {
         if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_FIELD_REQUIRED, "at least one title field must be provided"));
@@ -819,24 +841,46 @@ impl AppUseCase {
             self.require_registered_title_tags(tags).await?;
         }
 
+        let numbering_changes = tags.as_deref().is_some_and(|tags| {
+            title.facet != MediaFacet::Movie
+                && scryer_domain::LibraryNumbering::from_title_tags(tags)
+                    != previous_library_numbering
+        });
+        // Changing the numbering of a title with files would leave every file
+        // named for the old one, so that goes through the switch, which
+        // renames them. The store decides this again inside the write; this
+        // read only refuses early, before any lock is taken.
+        if numbering_changes
+            && !numbering_switch
+            && self
+                .services
+                .library
+                .media_files
+                .title_has_media_files(&title.id)
+                .await?
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+                "this title has files; change its library numbering from the rename preview",
+            ));
+        }
         // A save that changes Library numbering waits for any layout write in
         // flight, so no layout planned under the old setting lands after it.
-        let layout_writes = match tags.as_deref() {
-            Some(tags)
-                if title.facet != MediaFacet::Movie
-                    && scryer_domain::LibraryNumbering::from_title_tags(tags)
-                        != previous_library_numbering =>
-            {
-                Some(library_layout_write_lock().lock().await)
-            }
-            _ => None,
+        let layout_writes = if numbering_changes {
+            Some(library_layout_write_lock().lock().await)
+        } else {
+            None
         };
-        let title = self
-            .services
-            .catalog
-            .titles
-            .update_metadata(id, name, facet, tags, resolved_root_folder_id)
-            .await?;
+        let titles = &self.services.catalog.titles;
+        let title = if numbering_switch {
+            titles
+                .update_metadata_for_numbering_switch(id, name, facet, tags, resolved_root_folder_id)
+                .await?
+        } else {
+            titles
+                .update_metadata(id, name, facet, tags, resolved_root_folder_id)
+                .await?
+        };
         drop(layout_writes);
         // See `apply_title_metadata_update`.
         self.invalidate_monitored_title_matcher().await;

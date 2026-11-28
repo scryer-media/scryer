@@ -486,6 +486,56 @@ impl LibraryMutations {
         Ok(from_media_rename_apply(result))
     }
 
+    /// Change a title's Library numbering and rename its files to it.
+    ///
+    /// The plan from `libraryNumberingSwitchPreview` is rebuilt and must match
+    /// `fingerprint` (`LIBRARY_RENAME_STALE_PLAN`); a plan with a file it cannot
+    /// move is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Both leave
+    /// the numbering unchanged. Otherwise the numbering is saved first and the
+    /// rename applied after it, so an error from the rename itself leaves the
+    /// new numbering saved. A title without files is saved with no rename.
+    async fn switch_library_numbering(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title, the Library numbering to save, and the preview fingerprint.")]
+        input: SwitchLibraryNumberingInput,
+    ) -> GqlResult<SwitchLibraryNumberingPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let facet = input.facet.into_domain();
+        if facet == scryer_domain::MediaFacet::Movie {
+            return Err(to_gql_error(AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
+                "libraryNumbering is only valid for series and anime titles",
+            )));
+        }
+        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
+            input.library_numbering.as_app_str(),
+        );
+        let title_id = input.title_id.to_string();
+        let facet_name = facet.as_str();
+        let result = app
+            .apply_library_numbering_switch(&actor, &title_id, facet, numbering, &input.fingerprint)
+            .await
+            .map_err(to_gql_error)?;
+        if let Some(rename) = result.rename.as_ref() {
+            let _ = app
+                .record_rename_apply_audit(
+                    &actor,
+                    "rename_apply_title",
+                    facet_name,
+                    Some(&title_id),
+                    None,
+                    rename,
+                )
+                .await;
+        }
+        Ok(SwitchLibraryNumberingPayload {
+            title: crate::mappers::from_title(&app, result.title),
+            rename: result.rename.map(from_media_rename_apply),
+        })
+    }
+
     /// List catalogued episodes eligible for explicit mapping to this registered disc image.
     async fn media_file_disc_episode_targets(
         &self,

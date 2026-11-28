@@ -194,6 +194,50 @@ pub struct RenamePlan {
     pub layout_checks: Vec<RenameLayoutCheck>,
 }
 
+/// Episode layouts a plan is built from in place of the stored ones, by
+/// episode id: the layout a Library numbering switch would write. An episode
+/// missing from the map has no layout.
+pub(crate) type ProposedEpisodeLayouts = HashMap<String, Option<scryer_domain::EpisodeLayout>>;
+
+/// What a Library numbering switch did: the saved title, and the rename that
+/// moved its files. `rename` is `None` for a title without files, which is
+/// saved directly.
+#[derive(Debug, Clone)]
+pub struct LibraryNumberingSwitchResult {
+    pub title: Title,
+    pub rename: Option<RenameApplyResult>,
+}
+
+/// `tags` carrying `numbering`. Official is the default and is stored as no
+/// tag, as the title options store it.
+pub(crate) fn tags_with_library_numbering(
+    tags: &[String],
+    numbering: scryer_domain::LibraryNumbering,
+) -> Vec<String> {
+    let mut tags = tags
+        .iter()
+        .filter(|tag| !tag.starts_with(scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX))
+        .cloned()
+        .collect::<Vec<_>>();
+    if numbering != scryer_domain::LibraryNumbering::Official {
+        tags.push(format!(
+            "{}{}",
+            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
+            numbering.as_str()
+        ));
+    }
+    tags
+}
+
+/// Whether a plan item keeps a numbering switch from going ahead: a file the
+/// rename cannot place, a destination another file holds, or a chain of moves
+/// that cannot settle.
+fn rename_item_blocks_numbering_switch(item: &RenamePlanItem) -> bool {
+    item.write_action == RenameWriteAction::Error
+        || item.collision
+        || item.episode_collision.is_some()
+}
+
 /// What a plan was built from for one Community title, so applying it can
 /// tell whether the title's files now follow its layout.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -527,6 +571,7 @@ impl AppUseCase {
             Some(title.id.clone()),
             settings,
             &effective_languages,
+            None,
         )
         .await
     }
@@ -598,6 +643,7 @@ impl AppUseCase {
                     Some(title.id.clone()),
                     settings,
                     &effective_languages,
+                    None,
                 )
                 .await
             }
@@ -625,8 +671,15 @@ impl AppUseCase {
         let mut titles = self.facet_rename_manageable_titles(actor, &facet).await?;
         titles.sort_by(|left, right| left.id.cmp(&right.id));
         let effective_languages = self.resolve_metadata_languages_for_titles(&titles).await;
-        self.build_rename_plan_for_titles(facet, &titles, None, settings, &effective_languages)
-            .await
+        self.build_rename_plan_for_titles(
+            facet,
+            &titles,
+            None,
+            settings,
+            &effective_languages,
+            None,
+        )
+        .await
     }
 
     /// The facet's titles the actor may manage, in catalog list order.
@@ -731,6 +784,226 @@ impl AppUseCase {
             .await
     }
 
+    /// The rename a switch of the title's Library numbering to `numbering`
+    /// would apply, planned against the layout that numbering would leave.
+    /// Reads only; the setting and the layout stay as they are.
+    pub async fn preview_library_numbering_switch(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: MediaFacet,
+        numbering: scryer_domain::LibraryNumbering,
+    ) -> AppResult<RenamePlan> {
+        let (_, plan) = self
+            .library_numbering_switch_plan(actor, title_id, facet, numbering)
+            .await?;
+        Ok(plan)
+    }
+
+    /// Change a title's Library numbering together with the rename that moves
+    /// its files to it.
+    ///
+    /// The plan is rebuilt for `numbering` and must match `plan_fingerprint`,
+    /// or the switch is refused with `LIBRARY_RENAME_STALE_PLAN`. A plan with
+    /// a file it cannot move, a destination collision or a chain that cannot
+    /// settle is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Either
+    /// way nothing changes.
+    ///
+    /// Otherwise the setting and its layout are saved first, and the rename
+    /// is then built from the stored state and applied against the same
+    /// fingerprint. A rename that fails or is refused at that point leaves the
+    /// setting saved and the title not marked as following its layout; a later
+    /// rename finishes it. A title without files is saved with no rename.
+    pub async fn apply_library_numbering_switch(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: MediaFacet,
+        numbering: scryer_domain::LibraryNumbering,
+        plan_fingerprint: &str,
+    ) -> AppResult<LibraryNumberingSwitchResult> {
+        let title = self
+            .load_title_for_numbering_switch(actor, title_id, &facet)
+            .await?;
+        if !self
+            .services
+            .library
+            .media_files
+            .title_has_media_files(&title.id)
+            .await?
+        {
+            // Not the switch's allowance: a file linked since the read above
+            // makes the store refuse, rather than leave it named for the old
+            // numbering.
+            let title = self
+                .update_title_metadata_checked(
+                    actor,
+                    &title.id,
+                    None,
+                    None,
+                    Some(tags_with_library_numbering(&title.tags, numbering)),
+                    None,
+                    false,
+                )
+                .await?;
+            return Ok(LibraryNumberingSwitchResult {
+                title,
+                rename: None,
+            });
+        }
+        // Held for the whole switch, so no rename job moves this title's files
+        // between the plan and the apply.
+        let _rename_guard = self
+            .runtime
+            .jobs
+            .interactive_operation_guards
+            .try_acquire(&title_rename_guard_key(&title.id))
+            .await
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::error_reasons::library::RENAME_ALREADY_RUNNING,
+                    format!("a rename is already running for {}", title.name),
+                )
+            })?;
+        let (title, proposed) = self
+            .library_numbering_switch_plan(actor, title_id, facet.clone(), numbering)
+            .await?;
+        if proposed.fingerprint != plan_fingerprint {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::RENAME_STALE_PLAN,
+                "rename_stale_plan",
+            ));
+        }
+        if proposed
+            .items
+            .iter()
+            .any(rename_item_blocks_numbering_switch)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::NUMBERING_SWITCH_PLAN_BLOCKED,
+                "the rename for this numbering has files it cannot move; the numbering was not changed",
+            ));
+        }
+        let title = self
+            .update_title_metadata_checked(
+                actor,
+                &title.id,
+                None,
+                None,
+                Some(tags_with_library_numbering(&title.tags, numbering)),
+                None,
+                true,
+            )
+            .await?;
+        let preview = self
+            .preview_rename_for_title(actor, &title.id, facet.clone())
+            .await?;
+        let rename = self
+            .apply_rename_for_title_after_preview(
+                actor,
+                &title.id,
+                facet,
+                preview,
+                plan_fingerprint,
+            )
+            .await?;
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&title.id)
+            .await?
+            .unwrap_or(title);
+        Ok(LibraryNumberingSwitchResult {
+            title,
+            rename: Some(rename),
+        })
+    }
+
+    async fn load_title_for_numbering_switch(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: &MediaFacet,
+    ) -> AppResult<Title> {
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {}", title_id),
+                )
+            })?;
+        self.require_library_permission(
+            actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        if &title.facet != facet {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                "requested facet does not match title facet",
+            ));
+        }
+        Ok(title)
+    }
+
+    /// The title as it stands and the rename plan for it under `numbering`.
+    async fn library_numbering_switch_plan(
+        &self,
+        actor: &User,
+        title_id: &str,
+        facet: MediaFacet,
+        numbering: scryer_domain::LibraryNumbering,
+    ) -> AppResult<(Title, RenamePlan)> {
+        let title = self
+            .load_title_for_numbering_switch(actor, title_id, &facet)
+            .await?;
+        // A title without files switches with no rename, so the renamer being
+        // off does not stand in its way; its plan is simply empty.
+        if !self.resolve_rename_enabled(&facet).await?
+            && self
+                .services
+                .library
+                .media_files
+                .title_has_media_files(&title.id)
+                .await?
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::RENAMER_DISABLED,
+                "renamer_disabled",
+            ));
+        }
+        let mut proposed_title = title.clone();
+        proposed_title.tags = tags_with_library_numbering(&title.tags, numbering);
+        // A switch drops the mark, so the plan is the one a title without it
+        // gets.
+        proposed_title
+            .tags
+            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+        let layouts = self.proposed_library_layouts(&title, numbering).await?;
+        let settings = self.read_rename_plan_settings(&facet).await?;
+        let effective_languages = self
+            .resolve_metadata_languages_for_titles(std::slice::from_ref(&title))
+            .await;
+        let plan = self
+            .build_rename_plan_for_titles(
+                facet,
+                std::slice::from_ref(&proposed_title),
+                Some(title.id.clone()),
+                settings,
+                &effective_languages,
+                Some(&layouts),
+            )
+            .await?;
+        Ok((title, plan))
+    }
+
     pub async fn apply_rename_for_facet(
         &self,
         actor: &User,
@@ -761,6 +1034,7 @@ impl AppUseCase {
                 None,
                 settings,
                 &effective_languages,
+                None,
             )
             .await?;
 
@@ -1007,6 +1281,7 @@ impl AppUseCase {
                 Some(title.id.clone()),
                 settings,
                 &effective_languages,
+                None,
             )
             .await?;
         let Some(mut item) = plan
@@ -2700,6 +2975,7 @@ impl AppUseCase {
         title_id: Option<String>,
         settings: RenamePlanSettings,
         effective_languages: &HashMap<String, String>,
+        proposed_layouts: Option<&ProposedEpisodeLayouts>,
     ) -> AppResult<RenamePlan> {
         let mut planning = RenamePlanningState::default();
         let mut items = Vec::new();
@@ -2718,6 +2994,7 @@ impl AppUseCase {
                     &settings,
                     &mut planning,
                     &mut layout_checks,
+                    proposed_layouts,
                 )
                 .await?;
             // A movie whose folder move would strand an Additional is blocked
@@ -2903,6 +3180,7 @@ impl AppUseCase {
         settings: &RenamePlanSettings,
         planning: &mut RenamePlanningState,
         layout_checks: &mut Vec<RenameLayoutCheck>,
+        proposed_layouts: Option<&ProposedEpisodeLayouts>,
     ) -> AppResult<(Vec<RenamePlanItem>, Option<RenamePlanTitleFolder>)> {
         let mut title = title.clone();
         if title
@@ -2964,7 +3242,7 @@ impl AppUseCase {
                 title.year,
             )),
         };
-        let episodes = match title.facet {
+        let mut episodes = match title.facet {
             MediaFacet::Movie => Vec::new(),
             MediaFacet::Series | MediaFacet::Anime => {
                 self.services
@@ -2974,6 +3252,12 @@ impl AppUseCase {
                     .await?
             }
         };
+        // A numbering switch plans against the layout it would write.
+        if let Some(proposed) = proposed_layouts {
+            for episode in &mut episodes {
+                episode.layout = proposed.get(&episode.id).cloned().flatten();
+            }
+        }
 
         // The episodes of each file, for a move that waits on another file and
         // has to be skipped once the plan settles. Only the community layout

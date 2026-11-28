@@ -182,6 +182,12 @@ pub mod library {
     pub const RENAMER_DISABLED: &str = "LIBRARY_RENAMER_DISABLED";
     /// Rename_stale_plan.
     pub const RENAME_STALE_PLAN: &str = "LIBRARY_RENAME_STALE_PLAN";
+    /// A title with files changes Library numbering only together with the
+    /// rename that moves its files to the new numbering.
+    pub const NUMBERING_CHANGE_REQUIRES_RENAME: &str = "LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME";
+    /// The rename for the new Library numbering has a file it cannot move, so
+    /// the numbering is left as it was.
+    pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str = "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED";
     /// Destination folder already contains other title folders; it is an organizing folder, not a title folder.
     pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY";
     /// Refusing to delete or restore this path because it is outside the configured media roots.
@@ -393,6 +399,8 @@ pub mod library {
         REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
         RENAMER_DISABLED,
         RENAME_STALE_PLAN,
+        NUMBERING_CHANGE_REQUIRES_RENAME,
+        NUMBERING_SWITCH_PLAN_BLOCKED,
         FOLDER_NOT_TITLE_BOUNDARY,
         PATH_OUTSIDE_LIBRARY_ROOT,
         PATH_COMPONENT_INVALID,

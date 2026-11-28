@@ -1194,6 +1194,37 @@ pub struct MediaRenameApplyInput {
 }
 
 #[derive(InputObject, Clone)]
+/// A title and the Library numbering it would switch to, for previewing the
+/// rename that switch applies.
+pub struct LibraryNumberingSwitchPreviewInput {
+    /// Facet containing the title; series or anime.
+    pub facet: MediaFacetValue,
+    /// Title whose numbering would change.
+    pub title_id: ID,
+    /// The Library numbering to preview.
+    pub library_numbering: LibraryNumberingValue,
+    /// Whether to return only the items counted by `renamable`; counts and fingerprint still describe the whole plan.
+    pub renamable_only: Option<bool>,
+    /// Maximum number of `items` returned; counts and fingerprint still describe the whole plan.
+    pub max_items: Option<i32>,
+}
+
+#[derive(InputObject, Clone)]
+/// Change a title's Library numbering together with the rename that moves its
+/// files to it.
+pub struct SwitchLibraryNumberingInput {
+    /// Facet containing the title; series or anime.
+    pub facet: MediaFacetValue,
+    /// Title whose numbering changes.
+    pub title_id: ID,
+    /// The Library numbering to save.
+    pub library_numbering: LibraryNumberingValue,
+    /// Fingerprint of the `libraryNumberingSwitchPreview` plan being applied.
+    /// Ignored for a title without files, which is saved with no rename.
+    pub fingerprint: String,
+}
+
+#[derive(InputObject, Clone)]
 /// Idempotent request to apply a bulk rename plan.
 pub struct MediaRenameBulkApplyInput {
     /// Facet containing the titles.

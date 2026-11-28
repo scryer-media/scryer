@@ -11300,6 +11300,33 @@ type LibraryGraphNode {
 }
 
 """
+A title and the Library numbering it would switch to, for previewing the
+rename that switch applies.
+"""
+input LibraryNumberingSwitchPreviewInput {
+	"""
+	Facet containing the title; series or anime.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Title whose numbering would change.
+	"""
+	titleId: ID!
+	"""
+	The Library numbering to preview.
+	"""
+	libraryNumbering: LibraryNumberingValue!
+	"""
+	Whether to return only the items counted by `renamable`; counts and fingerprint still describe the whole plan.
+	"""
+	renamableOnly: Boolean
+	"""
+	Maximum number of `items` returned; counts and fingerprint still describe the whole plan.
+	"""
+	maxItems: Int
+}
+
+"""
 How a title's episodes are laid out in the library.
 """
 enum LibraryNumberingValue {
@@ -21693,6 +21720,22 @@ type MutationRoot {
 		input: MediaRenameApplyInput!
 	): MediaRenameApplyPayload! @deprecated(reason: "use renameTitles, which runs the work as a job")
 	"""
+	Change a title's Library numbering and rename its files to it.
+	
+	The plan from `libraryNumberingSwitchPreview` is rebuilt and must match
+	`fingerprint` (`LIBRARY_RENAME_STALE_PLAN`); a plan with a file it cannot
+	move is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Both leave
+	the numbering unchanged. Otherwise the numbering is saved first and the
+	rename applied after it, so an error from the rename itself leaves the
+	new numbering saved. A title without files is saved with no rename.
+	"""
+	switchLibraryNumbering(
+		"""
+		Title, the Library numbering to save, and the preview fingerprint.
+		"""
+		input: SwitchLibraryNumberingInput!
+	): SwitchLibraryNumberingPayload!
+	"""
 	List catalogued episodes eligible for explicit mapping to this registered disc image.
 	"""
 	mediaFileDiscEpisodeTargets(
@@ -26274,6 +26317,18 @@ type QueryRoot {
 		Title or facet whose rename plan is returned; no files are changed.
 		"""
 		input: MediaRenamePreviewInput!
+	): MediaRenamePlanPayload!
+	"""
+	Preview the rename a Library numbering switch would apply, planned
+	against the layout that numbering would leave. Nothing is saved and no
+	files are changed; pass the returned fingerprint to
+	`switchLibraryNumbering`.
+	"""
+	libraryNumberingSwitchPreview(
+		"""
+		Title and the Library numbering to preview.
+		"""
+		input: LibraryNumberingSwitchPreviewInput!
 	): MediaRenamePlanPayload!
 	"""
 	Preview rename plans for several titles of one facet without changing files.
@@ -32999,6 +33054,44 @@ type SubtitleStreamDetailPayload {
 	Whether the subtitle is the default stream.
 	"""
 	default: Boolean!
+}
+
+"""
+Change a title's Library numbering together with the rename that moves its
+files to it.
+"""
+input SwitchLibraryNumberingInput {
+	"""
+	Facet containing the title; series or anime.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Title whose numbering changes.
+	"""
+	titleId: ID!
+	"""
+	The Library numbering to save.
+	"""
+	libraryNumbering: LibraryNumberingValue!
+	"""
+	Fingerprint of the `libraryNumberingSwitchPreview` plan being applied.
+	Ignored for a title without files, which is saved with no rename.
+	"""
+	fingerprint: String!
+}
+
+"""
+The saved title and the rename that moved its files.
+"""
+type SwitchLibraryNumberingPayload {
+	"""
+	The title with its new Library numbering.
+	"""
+	title: TitlePayload!
+	"""
+	The rename that was applied; null for a title without files.
+	"""
+	rename: MediaRenameApplyPayload
 }
 
 """

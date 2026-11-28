@@ -2021,6 +2021,10 @@ const en: LocaleDictionary = {
   "error.reason.LIBRARY_NAME_REQUIRED": "Library name is required.",
   "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
     "No configured root folders are available for safe deletion.",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "This title has files, so its library numbering changes only together with the rename that moves them.",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "Some files cannot be moved to the new numbering, so it was not changed.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "One or more selected episodes do not belong to the target title.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -6662,7 +6666,8 @@ const en: LocaleDictionary = {
   "title.sortBy": "Sort by",
   "title.sortAscending": "Ascending",
   "title.sortDescending": "Descending",
-  "title.sameFilmAsSeriesMovie": "Also tracked as a series movie of {{titles}}.",
+  "title.sameFilmAsSeriesMovie":
+    "Also tracked as a series movie of {{titles}}.",
   "title.sameFilmAsMovieTitle": "Also tracked as a movie: {{titles}}.",
   "title.sameFilmBeforeAdd": "Already tracked as a series movie of {{titles}}.",
   "title.sameFilmMarker": "Also tracked as a movie",
@@ -8551,7 +8556,10 @@ const en: LocaleDictionary = {
   "settings.libraryNumberingCommunity": "Community seasons",
   "settings.libraryNumberingSameAsOfficial": "Same as official for this series",
   "settings.libraryNumberingHelper":
-    "How this title's seasons are numbered in your library. Changing it never moves files; use Preview rename to move existing files to the new numbering.",
+    "How this title's seasons are numbered in your library. Changing it on a title with files shows the rename that moves them first, and saves only when you apply it.",
+  "settings.libraryNumberingSwitchTitle":
+    "Rename files for the new library numbering",
+  "settings.libraryNumberingSwitched": "Library numbering changed",
   "settings.monitorSpecialsLabel": "Monitor Specials & OVAs",
   "settings.monitorSpecialsDescription":
     "Automatically monitor special episodes and OVAs when adding anime",

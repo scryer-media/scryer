@@ -17,6 +17,15 @@ pub enum FileScoreSelectionInput {
     TitleIds(Vec<ID>),
 }
 
+/// The saved title and the rename that moved its files.
+#[derive(SimpleObject, Clone)]
+pub struct SwitchLibraryNumberingPayload {
+    /// The title with its new Library numbering.
+    pub title: TitlePayload,
+    /// The rename that was applied; null for a title without files.
+    pub rename: Option<MediaRenameApplyPayload>,
+}
+
 /// Current-rule evaluation, separate from the score recorded on acquisition.
 #[derive(SimpleObject, Clone)]
 pub struct FileScoreEvaluationPayload {

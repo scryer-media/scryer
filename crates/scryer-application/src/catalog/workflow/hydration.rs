@@ -1823,6 +1823,51 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// The episode layouts saving `numbering` on `title` would leave, computed
+    /// in memory from the stored bridge, episodes and frozen seasons, exactly
+    /// as the save and [`Self::write_community_layout`] would write them.
+    /// Official leaves no layout. Community without a stored community bridge
+    /// keeps the stored layout, as the save does until hydration serves one.
+    /// Writes nothing.
+    pub(crate) async fn proposed_library_layouts(
+        &self,
+        title: &Title,
+        numbering: scryer_domain::LibraryNumbering,
+    ) -> AppResult<crate::library::rename::ProposedEpisodeLayouts> {
+        use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
+        if numbering != LibraryNumbering::Community {
+            return Ok(Default::default());
+        }
+        let shows = &self.services.catalog.shows;
+        let episodes = shows.list_episodes_for_title(&title.id).await?;
+        let bridge = shows
+            .get_anime_numbering_bridge(&title.id)
+            .await?
+            .filter(|bridge| {
+                bridge.source == NumberingBridgeSource::AnimeCommunity
+                    && bridge.has_community_layout()
+                    && !bridge.source.is_tvdb_alternate_order()
+            });
+        let Some(bridge) = bridge else {
+            return Ok(episodes
+                .into_iter()
+                .map(|episode| (episode.id, episode.layout))
+                .collect());
+        };
+        let frozen = shows
+            .list_layout_season_assignments(&title.id, numbering.as_str())
+            .await?;
+        let planned = episodes
+            .iter()
+            .map(|episode| scryer_domain::CommunityLayoutEpisode {
+                id: &episode.id,
+                season_number: episode.season_number.as_deref(),
+                episode_number: episode.episode_number.as_deref(),
+            })
+            .collect::<Vec<_>>();
+        Ok(scryer_domain::plan_community_layout(Some(&bridge), &planned, &frozen).layouts)
+    }
+
     /// Whether the title keeps frozen community seasons, which keeps its
     /// community layout available even after SMG stops numbering any entry.
     /// A failed read answers yes, so the choice is never withdrawn by mistake.

@@ -3926,12 +3926,30 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
             .expect("second set is a no-op"),
         "an applied title stays applied"
     );
+    // A plain write cannot change the numbering of a title with files; the
+    // refusal is decided inside the write and leaves the title as it was.
+    let refused =
+        TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(vec![]), None)
+            .await
+            .expect_err("a title with files keeps its numbering");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME")
+    );
+    assert!(applied().await);
 
-    // Leaving Community drops it, and coming back with files on disk does not
-    // set it again.
-    TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(vec![]), None)
-        .await
-        .expect("official should save");
+    // Leaving Community through the switch drops it, and coming back with
+    // files on disk does not set it again.
+    TitleRepository::update_metadata_for_numbering_switch(
+        &catalog,
+        &title.id,
+        None,
+        None,
+        Some(vec![]),
+        None,
+    )
+    .await
+    .expect("official should save");
     assert!(!applied().await);
     assert!(
         !TitleRepository::set_library_layout_applied(&catalog, &title.id)
@@ -3939,9 +3957,16 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
             .expect("set on an official title"),
         "only a Community title carries the tag"
     );
-    TitleRepository::update_metadata(&catalog, &title.id, None, None, community(), None)
-        .await
-        .expect("community should save again");
+    TitleRepository::update_metadata_for_numbering_switch(
+        &catalog,
+        &title.id,
+        None,
+        None,
+        community(),
+        None,
+    )
+    .await
+    .expect("community should save again");
     assert!(!applied().await);
 
     let _ = std::fs::remove_file(db);
