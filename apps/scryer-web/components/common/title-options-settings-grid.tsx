@@ -38,8 +38,9 @@ import {
 } from "@/lib/graphql/mutations";
 import { libraryNumberingSwitchPreviewQuery } from "@/lib/graphql/queries";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
-  MediaRenamePlanPanel,
+  MediaRenamePlanDetails,
   type MediaRenamePlan,
 } from "@/components/common/media-rename-plan-panel";
 import { METADATA_LANGUAGES, getLanguageLabel } from "@/lib/i18n";
@@ -817,18 +818,11 @@ export function TitleOptionsSettingsGrid({
               icon={Folders}
               label={t("settings.libraryNumberingLabel")}
               effective={
-                <div className="space-y-1">
-                  <div>
-                    {communityLayoutOffered
-                      ? currentLibraryNumbering === "COMMUNITY"
-                        ? t("settings.libraryNumberingCommunity")
-                        : t("settings.libraryNumberingOfficial")
-                      : t("settings.libraryNumberingSameAsOfficial")}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {t("settings.libraryNumberingHelper")}
-                  </div>
-                </div>
+                communityLayoutOffered
+                  ? currentLibraryNumbering === "COMMUNITY"
+                    ? t("settings.libraryNumberingCommunity")
+                    : t("settings.libraryNumberingOfficial")
+                  : t("settings.libraryNumberingSameAsOfficial")
               }
             >
               <Select
@@ -864,24 +858,6 @@ export function TitleOptionsSettingsGrid({
               </Select>
             </SettingsRow>
           )}
-
-          {numberingSwitch ? (
-            <tr className="border-b border-border/70 last:border-b-0">
-              <td colSpan={3} className="px-4 py-3 sm:px-5">
-                <p className="text-sm font-medium">
-                  {t("settings.libraryNumberingSwitchTitle")}
-                </p>
-                <MediaRenamePlanPanel
-                  plan={numberingSwitch.plan}
-                  applying={numberingBusy}
-                  applyDisabled={numberingBusy}
-                  onApply={() => void handleApplyNumberingSwitch()}
-                  onCancel={() => setNumberingSwitch(null)}
-                  applyButtonId={`${idPrefix}-library-numbering-switch-apply`}
-                />
-              </td>
-            </tr>
-          ) : null}
 
           {title.facet === "ANIME" ? (
             <>
@@ -980,6 +956,31 @@ export function TitleOptionsSettingsGrid({
       {footer ? (
         <div className="border-t border-border/70">{footer}</div>
       ) : null}
+      <ConfirmDialog
+        open={numberingSwitch !== null}
+        title={t("settings.libraryNumberingSwitchTitle")}
+        description=""
+        contentClassName="max-w-2xl"
+        contentId={`${idPrefix}-library-numbering-switch-apply-plan`}
+        confirmButtonId={`${idPrefix}-library-numbering-switch-apply`}
+        cancelButtonId={`${idPrefix}-library-numbering-switch-apply-cancel`}
+        confirmButtonVariant="default"
+        confirmLabel={
+          numberingBusy ? t("rename.applying") : t("rename.applyButton")
+        }
+        cancelLabel={t("label.cancel")}
+        isBusy={numberingBusy}
+        onConfirm={() => void handleApplyNumberingSwitch()}
+        onCancel={() => {
+          if (!numberingBusy) {
+            setNumberingSwitch(null);
+          }
+        }}
+      >
+        {numberingSwitch ? (
+          <MediaRenamePlanDetails plan={numberingSwitch.plan} changesOnly />
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

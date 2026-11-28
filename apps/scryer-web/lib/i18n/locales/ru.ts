@@ -12958,8 +12958,6 @@ const ru: LocaleDictionary = {
   "settings.libraryNumberingCommunity": "Сезоны сообщества",
   "settings.libraryNumberingSameAsOfficial":
     "Совпадает с официальной для этого сериала",
-  "settings.libraryNumberingHelper":
-    "Как нумеруются сезоны этого тайтла в вашей библиотеке. Если у тайтла есть файлы, сначала показывается переименование, которое их переместит, и настройка сохраняется только после его применения.",
   "settings.libraryNumberingSwitchTitle":
     "Переименование файлов под новую нумерацию в библиотеке",
   "settings.libraryNumberingSwitched": "Нумерация в библиотеке изменена",

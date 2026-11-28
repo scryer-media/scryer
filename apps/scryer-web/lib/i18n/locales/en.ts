@@ -8686,8 +8686,6 @@ const en: LocaleDictionary = {
   "settings.libraryNumberingOfficial": "Official seasons",
   "settings.libraryNumberingCommunity": "Community seasons",
   "settings.libraryNumberingSameAsOfficial": "Same as official for this series",
-  "settings.libraryNumberingHelper":
-    "How this title's seasons are numbered in your library. Changing it on a title with files shows the rename that moves them first, and saves only when you apply it.",
   "settings.libraryNumberingSwitchTitle":
     "Rename files for the new library numbering",
   "settings.libraryNumberingSwitched": "Library numbering changed",
