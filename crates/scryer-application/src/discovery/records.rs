@@ -84,6 +84,8 @@ pub(super) fn discovery_item_record(
         resolved_title_id: None,
         display_title: discovery_display_title(item).unwrap_or_default(),
         original_title: non_identifier_discovery_title(&item.original_title).map(str::to_string),
+        original_language: item.original_language.as_deref().and_then(non_empty_string),
+        origin_country: item.origin_country.as_deref().and_then(non_empty_string),
         sort_title: discovery_sort_title(item),
         year: item.year,
         poster_path: non_empty_string(&item.poster_path),

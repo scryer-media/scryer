@@ -911,6 +911,14 @@ pub struct DiscoveryItemRecord {
     pub resolved_title_id: Option<String>,
     pub display_title: String,
     pub original_title: Option<String>,
+    /// The target's original language as SMG reported it, unnormalized.
+    /// Absent on rows stored before SMG served it and on cards from documents
+    /// that do not request it.
+    #[serde(default)]
+    pub original_language: Option<String>,
+    /// The target's origin country (ISO 3166-1 alpha-2) as SMG reported it.
+    #[serde(default)]
+    pub origin_country: Option<String>,
     pub sort_title: Option<String>,
     pub year: Option<i32>,
     pub poster_path: Option<String>,
@@ -1884,6 +1892,10 @@ pub struct DiscoveryAffinityTitle {
     pub id: String,
     pub facet: MediaFacet,
     pub canonical_tags: Vec<CanonicalMediaTag>,
+    /// The title's original language as hydrated, unnormalized.
+    pub language: Option<String>,
+    /// The title's origin country as hydrated, unnormalized.
+    pub country: Option<String>,
 }
 
 /// A deleted title whose recycle-bin entries housekeeping still has to remove
@@ -1928,6 +1940,8 @@ pub trait TitleRepository: Send + Sync {
                 id: title.id,
                 facet: title.facet,
                 canonical_tags: title.canonical_tags,
+                language: title.language,
+                country: title.country,
             })
             .collect())
     }

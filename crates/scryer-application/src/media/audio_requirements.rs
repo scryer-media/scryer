@@ -191,6 +191,25 @@ pub(crate) fn title_audio_language_context(
     }
 }
 
+/// A title's original language as a normalized code: the stated language,
+/// else the language its origin country implies. Unlike
+/// [`title_audio_language_context`] it never falls back to a default, so
+/// `None` means neither the language nor the country says.
+pub(crate) fn known_original_language(
+    title_language: Option<&str>,
+    title_country: Option<&str>,
+) -> Option<String> {
+    title_language
+        .and_then(normalize_detected_audio_language_code)
+        .or_else(|| {
+            title_country
+                .and_then(normalize_title_country_code)
+                .as_deref()
+                .and_then(inferred_audio_language_for_country)
+                .map(str::to_string)
+        })
+}
+
 fn push_language(normalized: &mut Vec<String>, language: &str) {
     if !normalized.iter().any(|existing| existing == language) {
         normalized.push(language.to_string());

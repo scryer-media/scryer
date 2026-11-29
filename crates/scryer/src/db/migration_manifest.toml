@@ -4577,3 +4577,20 @@ kind = "sql"
 file = "postgres/migrations/0372_episode_library_layout.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 373
+description = "discovery title origin language"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0373_discovery_title_origin_language.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0373_discovery_title_origin_language.sql"
+engine = "postgres"
+scope = "all"

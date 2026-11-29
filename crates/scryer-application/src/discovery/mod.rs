@@ -241,6 +241,7 @@ mod affinity_cache;
 mod catalog;
 mod context;
 mod home;
+mod language;
 mod library_graph;
 mod medium;
 mod neighbors;
@@ -253,6 +254,7 @@ pub(crate) use watchlist::discovery_watchlist_source_matches;
 use catalog::*;
 use context::*;
 use home::*;
+use language::*;
 use medium::*;
 use rail_labels::*;
 use records::*;
@@ -604,6 +606,30 @@ impl AppUseCase {
         let mut personalized_candidate_count = 0usize;
         let mut complete_collection_candidate_count = 0usize;
 
+        // One library profile serves every rail of this home: the personalized
+        // rails compose from it, and the public rails read its language
+        // profile. It is read only when some rail will use it.
+        let personalized_context_run_id = (can_view_personalized && query.include_personalized)
+            .then_some(status.state.last_success_generation_id.as_deref())
+            .flatten();
+        let library_profile_needed = !readable_library_ids.is_empty()
+            && (query.include_public || personalized_context_run_id.is_some());
+        let rail_settings = if library_profile_needed {
+            self.discovery_rail_composition_settings().await
+        } else {
+            DiscoveryRailCompositionSettings::default()
+        };
+        let library_profile = if library_profile_needed {
+            self.discovery_library_affinity_profile(
+                readable_library_ids,
+                personalized_context_run_id,
+                rail_settings.genre_rail_corroboration,
+            )
+            .await?
+        } else {
+            DiscoveryLibraryAffinityProfile::default()
+        };
+
         let mut public_sections = Vec::<DiscoverySectionResult>::new();
         if query.include_public {
             let public_candidate_limit = public_home_candidate_limit(limit);
@@ -716,14 +742,6 @@ impl AppUseCase {
                 )
                 .await?;
             resolve_discovery_matched_subjects(&mut personalized_items, &home_submitted_subjects)?;
-            let rail_settings = self.discovery_rail_composition_settings().await;
-            let library_profile = self
-                .discovery_library_affinity_profile(
-                    readable_library_ids,
-                    Some(context_run_id),
-                    rail_settings.genre_rail_corroboration,
-                )
-                .await?;
             resolve_discovery_matched_subjects(
                 &mut complete_collection_items,
                 &home_submitted_subjects,
@@ -830,13 +848,20 @@ impl AppUseCase {
 
         let section_selection_started_at = Instant::now();
 
-        if let Some(top_rated_section) = top_rated_discovery_home_section_with_candidates(
+        for section in &mut public_sections {
+            demote_out_of_profile_items(&mut section.items, &library_profile.language_profile);
+        }
+        if let Some(mut top_rated_section) = top_rated_discovery_home_section_with_candidates(
             &top_rated_items,
             &[],
             &candidates_by_id,
             include_unresolved,
             limit,
         ) {
+            demote_out_of_profile_items(
+                &mut top_rated_section.items,
+                &library_profile.language_profile,
+            );
             if top_rated_section
                 .items
                 .iter()
@@ -1250,6 +1275,30 @@ impl AppUseCase {
             personalized_candidates = candidates;
         }
 
+        // One library profile serves every group: the personalized groups
+        // compose from it, and every group reads its language profile. It is
+        // read only when some group can use it.
+        let library_profile_needed = !effective_library_ids.is_empty()
+            && (!personalized_candidates.is_empty()
+                || public_sections
+                    .iter()
+                    .any(|section| !section.items.is_empty()));
+        let rail_settings = if library_profile_needed {
+            self.discovery_rail_composition_settings().await
+        } else {
+            DiscoveryRailCompositionSettings::default()
+        };
+        let library_profile = if library_profile_needed {
+            self.discovery_library_affinity_profile(
+                &effective_library_ids,
+                affinity_run_id,
+                rail_settings.genre_rail_corroboration,
+            )
+            .await?
+        } else {
+            DiscoveryLibraryAffinityProfile::default()
+        };
+
         let mut groups = Vec::new();
         let mut emitted_item_keys = HashSet::new();
         if media_kind == "anime" {
@@ -1284,14 +1333,6 @@ impl AppUseCase {
         let remaining_public_sections = public_sections;
 
         if !personalized_candidates.is_empty() && groups.len() < max_groups {
-            let rail_settings = self.discovery_rail_composition_settings().await;
-            let library_profile = self
-                .discovery_library_affinity_profile(
-                    &effective_library_ids,
-                    affinity_run_id,
-                    rail_settings.genre_rail_corroboration,
-                )
-                .await?;
             catalog_personalized_groups(
                 &mut groups,
                 &personalized_candidates,
@@ -1312,6 +1353,12 @@ impl AppUseCase {
             {
                 groups.push(group);
             }
+        }
+
+        // Demoted, never removed: a group keeps every item it chose, with the
+        // ones in a language the library holds little or none of last.
+        for group in &mut groups {
+            demote_out_of_profile_items(&mut group.items, &library_profile.language_profile);
         }
 
         let mut selected_items = groups
@@ -1732,6 +1779,8 @@ pub(super) fn discovery_library_affinity_profile_from_titles(
             id: title.id.clone(),
             facet: title.facet.clone(),
             canonical_tags: title.canonical_tags.clone(),
+            language: title.language.clone(),
+            country: title.country.clone(),
         })
         .collect::<Vec<_>>();
     discovery_library_affinity_profile_from_projection(&titles, genre_rail_corroboration)
@@ -1778,6 +1827,7 @@ fn discovery_library_affinity_profile_from_projection(
             }
             mix
         },
+        language_profile: DiscoveryLibraryLanguageProfile::from_affinity_titles(titles),
         owned_title_count: titles.len(),
     }
 }

@@ -755,6 +755,7 @@ pub(super) struct DiscoveryRailContext<'a> {
     pub(super) candidates_by_id: &'a HashMap<String, DiscoveryHomeCandidate>,
     pub(super) settings: DiscoveryRailCompositionSettings,
     pub(super) medium_mix: DiscoveryLibraryMediumMix,
+    pub(super) language_profile: &'a DiscoveryLibraryLanguageProfile,
     pub(super) median_base_rank: Option<f64>,
     pub(super) limit: usize,
 }
@@ -763,7 +764,7 @@ impl<'a> DiscoveryRailContext<'a> {
     pub(super) fn new(
         candidates_by_id: &'a HashMap<String, DiscoveryHomeCandidate>,
         settings: DiscoveryRailCompositionSettings,
-        library_profile: &DiscoveryLibraryAffinityProfile,
+        library_profile: &'a DiscoveryLibraryAffinityProfile,
         visible_items: &[DiscoveryItemRecord],
         limit: usize,
     ) -> Self {
@@ -771,6 +772,7 @@ impl<'a> DiscoveryRailContext<'a> {
             candidates_by_id,
             settings,
             medium_mix: library_profile.medium_mix,
+            language_profile: &library_profile.language_profile,
             // The evidence floor's popularity arm is relative to the pool it
             // is filtering, so the median is taken once over everything
             // visible, not per rail: a rail must not lower its own bar by
@@ -935,6 +937,7 @@ fn eligible_discovery_rail_items(
                 &item,
                 context.candidates_by_id,
                 context.median_base_rank,
+                context.language_profile,
             )
         {
             stats.evidence_floor_dropped += 1;
@@ -1078,13 +1081,20 @@ pub(super) fn discovery_item_has_edge_evidence(item: &DiscoveryItemRecord) -> bo
 /// or above the pool's median. What it may never show is the evidence-less
 /// band — items that arrived with a bare semantic or affiliation-key match, no
 /// ratings and no standing, which is precisely the alphabetical tail.
+///
+/// Rating and popularity vouch only for an item in a language the library
+/// holds. An item in a language it holds little or none of needs a real edge.
 pub(super) fn discovery_home_item_passes_evidence_floor(
     item: &DiscoveryItemRecord,
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     median_base_rank: Option<f64>,
+    language_profile: &DiscoveryLibraryLanguageProfile,
 ) -> bool {
     if discovery_item_has_edge_evidence(item) {
         return true;
+    }
+    if language_profile.item_is_out_of_profile(item) {
+        return false;
     }
     if discovery_home_item_has_credible_rating_evidence(item, candidates_by_id) {
         return true;
@@ -1285,6 +1295,10 @@ pub(crate) struct DiscoveryLibraryAffinityProfile {
     /// This is the whole medium law in one field: zero excludes, and the share
     /// caps.
     pub(super) medium_mix: DiscoveryLibraryMediumMix,
+    /// Owned titles per original language, per movie, series and anime. An
+    /// item in a language the library holds little or none of loses the
+    /// standing popularity and ratings would otherwise give it.
+    pub(super) language_profile: DiscoveryLibraryLanguageProfile,
     /// Owned titles considered when the profile was built. Sets both the label
     /// support floor and the rail budget, so a small library cannot talk as if
     /// it were a large one.

@@ -960,8 +960,8 @@ impl TitleRepository for TitleStore {
         args.push(SqlArg::OptText(run_id.map(str::to_owned)));
         args.extend(library_ids.iter().cloned().map(SqlArg::Text));
         let scope = format!(
-            "WITH scoped AS (SELECT id, facet FROM titles WHERE library_id IN ({libraries})),
-             submitted AS (SELECT DISTINCT t.id, t.facet FROM scoped t
+            "WITH scoped AS (SELECT id, facet, language, country FROM titles WHERE library_id IN ({libraries})),
+             submitted AS (SELECT DISTINCT t.id, t.facet, t.language, t.country FROM scoped t
                  JOIN discovery_submitted_subjects s ON s.title_id = t.id
                  WHERE s.run_id = {{}} AND s.library_id IN ({libraries})),
              selected AS (SELECT * FROM submitted UNION ALL
@@ -969,15 +969,17 @@ impl TitleRepository for TitleStore {
         );
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            &format!("{scope} SELECT s.id, s.facet FROM selected s"),
+            &format!("{scope} SELECT s.id, s.facet, s.language, s.country FROM selected s"),
             &args,
         )
         .await?;
         let mut identities = BTreeMap::new();
         for row in &rows {
-            identities
-                .entry(row.text("id")?)
-                .or_insert(row.text("facet")?);
+            identities.entry(row.text("id")?).or_insert((
+                row.text("facet")?,
+                row.opt_text("language")?,
+                row.opt_text("country")?,
+            ));
         }
         if identities.is_empty() {
             return Ok(Vec::new());
@@ -997,11 +999,15 @@ impl TitleRepository for TitleStore {
             .await?;
         Ok(identities
             .into_iter()
-            .map(|(id, facet)| scryer_application::DiscoveryAffinityTitle {
-                canonical_tags: tags.remove(&id).unwrap_or_default(),
-                id,
-                facet: parse_facet(&facet),
-            })
+            .map(
+                |(id, (facet, language, country))| scryer_application::DiscoveryAffinityTitle {
+                    canonical_tags: tags.remove(&id).unwrap_or_default(),
+                    id,
+                    facet: parse_facet(&facet),
+                    language,
+                    country,
+                },
+            )
             .collect())
     }
 
@@ -8688,13 +8694,13 @@ mod tests {
             .unwrap();
         // Presentation columns are intentionally absent: full-title hydration must fail.
         sqlx::raw_sql("
-            CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT);
+            CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT, language TEXT, country TEXT);
             CREATE TABLE discovery_submitted_subjects (run_id TEXT, title_id TEXT, library_id TEXT);
             CREATE TABLE title_metadata_tags (title_id TEXT, tag_key TEXT, category TEXT, name TEXT,
                 confidence REAL, affinity_signals_json TEXT, is_adult INTEGER, is_spoiler INTEGER, sort_index INTEGER);
             CREATE TABLE title_metadata_tag_sources (title_id TEXT, tag_key TEXT, source TEXT, sort_index INTEGER);
             CREATE TABLE title_metadata_tag_source_keys (title_id TEXT, tag_key TEXT, source_tag_key TEXT, sort_index INTEGER);
-            INSERT INTO titles VALUES ('a','visible','movie'), ('b','visible','anime'), ('c','private','movie');
+            INSERT INTO titles (id, library_id, facet) VALUES ('a','visible','movie'), ('b','visible','anime'), ('c','private','movie');
             INSERT INTO discovery_submitted_subjects VALUES ('run','b','visible'), ('run','b','visible'), ('run','c','private');
             INSERT INTO title_metadata_tags VALUES ('b','canonical:genre:animation','genre','Animation',0.9,'[]',0,0,0);
             INSERT INTO title_metadata_tag_sources VALUES ('b','canonical:genre:animation','provider',0);
@@ -8844,9 +8850,9 @@ mod tests {
     async fn discovery_affinity_split_tag_read_matches_the_joined_read() {
         let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
         sqlx::raw_sql(
-            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT);
+            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT, language TEXT, country TEXT);
              CREATE TABLE discovery_submitted_subjects (run_id TEXT, title_id TEXT, library_id TEXT);
-             INSERT INTO titles VALUES ('emberfall','visible','movie'), ('cinderwake','visible','anime'),
+             INSERT INTO titles (id, library_id, facet) VALUES ('emberfall','visible','movie'), ('cinderwake','visible','anime'),
                  ('ashgrove','visible','series'), ('ashgrove-private','private','movie');
              INSERT INTO discovery_submitted_subjects VALUES ('run','emberfall','visible'),
                  ('run','cinderwake','visible'), ('run','cinderwake','visible'),
@@ -8997,7 +9003,7 @@ mod tests {
         // without tags. The run submits about 1,200 visible titles (some twice)
         // and a few private ones, so every selection spans several id chunks.
         sqlx::raw_sql(
-            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT);
+            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT, language TEXT, country TEXT);
              CREATE TABLE discovery_submitted_subjects (run_id TEXT, title_id TEXT, library_id TEXT);
              INSERT INTO titles (id, library_id, facet)
                  WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1950)

@@ -529,6 +529,8 @@ fn pool_item(
         resolved_title_id: None,
         display_title: display_title.clone(),
         original_title: None,
+        original_language: None,
+        origin_country: None,
         sort_title: Some(display_title),
         year: Some(1980 + (index % 45) as i32),
         poster_path: None,

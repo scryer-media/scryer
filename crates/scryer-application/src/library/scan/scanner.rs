@@ -585,6 +585,15 @@ pub struct DiscoveryTitle {
     pub resolved_title_id: String,
     pub display_title: String,
     pub original_title: String,
+    /// The target's original language as SMG reports it. Only the public
+    /// feed, context snapshot and context changes documents request it; the
+    /// other documents sharing this struct leave it absent.
+    #[serde(default)]
+    pub original_language: Option<String>,
+    /// The target's origin country (ISO 3166-1 alpha-2). Same contract and
+    /// same absence rule as `original_language`.
+    #[serde(default)]
+    pub origin_country: Option<String>,
     pub year: Option<i32>,
     pub poster_path: String,
     pub poster_url: String,

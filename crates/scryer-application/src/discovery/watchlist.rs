@@ -833,6 +833,8 @@ fn discovery_watchlist_row_card(
         sort_title: Some(display_title.clone()),
         display_title,
         original_title: None,
+        original_language: None,
+        origin_country: None,
         year: title.year(),
         poster_path: None,
         poster_url: None,
