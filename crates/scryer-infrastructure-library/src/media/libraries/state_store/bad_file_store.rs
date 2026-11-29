@@ -909,7 +909,7 @@ pub(super) async fn get_media_issue_recycle_receipt(
     datastore: &StoreDatastore,
     id: &str,
 ) -> AppResult<Option<String>> {
-    Ok(SqlRuntime::fetch_optional(
+    SqlRuntime::fetch_optional(
         datastore.read_exec(),
         "SELECT recycle_receipt_json FROM media_issues
           WHERE id = {} AND recycle_receipt_json IS NOT NULL",
@@ -917,14 +917,14 @@ pub(super) async fn get_media_issue_recycle_receipt(
     )
     .await?
     .map(|row| row.text("recycle_receipt_json"))
-    .transpose()?)
+    .transpose()
 }
 
 pub(super) async fn get_media_issue_recycle_fingerprint(
     datastore: &StoreDatastore,
     id: &str,
 ) -> AppResult<Option<String>> {
-    Ok(SqlRuntime::fetch_optional(
+    SqlRuntime::fetch_optional(
         datastore.read_exec(),
         "SELECT recycle_preview_fingerprint FROM media_issues
           WHERE id = {} AND recycle_preview_fingerprint IS NOT NULL",
@@ -932,5 +932,5 @@ pub(super) async fn get_media_issue_recycle_fingerprint(
     )
     .await?
     .map(|row| row.text("recycle_preview_fingerprint"))
-    .transpose()?)
+    .transpose()
 }

@@ -83,6 +83,82 @@ fn fixture(persona: &str, category: &str) -> Value {
 }
 
 #[test]
+fn group_table_preload_preserves_copied_rules_and_edits() {
+    let pack: Value = serde_json::from_str(include_str!(
+        "../../scryer-application/src/rules/builtin_trash.json"
+    ))
+    .unwrap();
+    let source = pack["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|rule| rule["id"] == "trash-guides-groups")
+        .unwrap()["regoSource"]
+        .as_str()
+        .unwrap();
+    let policy = |id: &str, source: &str| UserPolicy {
+        id: id.into(),
+        name: id.into(),
+        rego_source: rewrite_package_declaration(source, id),
+        origin: PolicyOrigin::User,
+        applied_facets: vec![],
+    };
+    let edited_source = source.replace("\"ABBIE\"", "\"REPLACEMENT\"");
+    assert_ne!(edited_source, source);
+    let policies = [
+        policy("groups", source),
+        policy("copied", source),
+        policy("edited", &edited_source),
+        policy(
+            "reader",
+            "score_entry[\"cross_rule\"] := 1 if { data.scryer.rules.user.copied.trash_group_exact.movie.web.ABBIE.t == \"gold\" }",
+        ),
+    ];
+    let mut evaluator = UserRulesEngine::build(&policies).unwrap().evaluator();
+    let data = evaluator.engine.get_data();
+    let mut reference = regorus::Engine::new();
+    for p in &policies {
+        reference
+            .add_policy(p.id.clone(), p.rego_source.clone())
+            .unwrap();
+        reference
+            .add_policy(
+                crate::score_entry_wrapper_policy_path(&p.id),
+                crate::score_entry_wrapper_source(&p.id),
+            )
+            .unwrap();
+    }
+    for id in ["groups", "copied", "edited"] {
+        let table = format!("data.scryer.rules.user.{id}.trash_group_exact");
+        let original = reference.eval_rule(table.clone()).unwrap();
+        // A base-data import is read as a query; it is no longer a virtual rule head.
+        let result = evaluator.engine.eval_query(table, false).unwrap();
+        assert_eq!(result.result[0].expressions[0].value, original);
+        let preloaded = &data["scryer"]["rules"]["user"][id]["trash_group_exact"];
+        if id == "edited" {
+            assert_eq!(preloaded, &regorus::Value::Undefined);
+        } else {
+            assert_eq!(preloaded, &original);
+        }
+    }
+    for group in ["abbie", "replacement", "Unknown", "ßミックス"] {
+        let mut input = fixture("balanced", "movie");
+        input["release"]["release_group"] = json!(group);
+        evaluator.engine.set_input(input.clone().into());
+        reference.set_input(input.into());
+        for p in &policies {
+            let path = crate::score_entry_wrapper_rule_path(&p.id);
+            assert_eq!(
+                evaluator.engine.eval_rule(path.clone()).unwrap(),
+                reference.eval_rule(path).unwrap(),
+                "{group}/{}",
+                p.id
+            );
+        }
+    }
+}
+
+#[test]
 #[ignore = "explicit generated-pack validation; requires SCRYER_TRASH_PACK"]
 fn trash_pack_sources_evaluate_on_production_runtime() {
     let policies = pack_policies();

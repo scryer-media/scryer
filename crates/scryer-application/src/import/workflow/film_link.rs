@@ -225,8 +225,7 @@ pub(crate) async fn place_film_link(source: &Path, destination: &Path) -> AppRes
                 format!("cannot read {}: {}", source.display(), reading.absence()),
             )
         })?;
-    if seen.kind() != Some(crate::disk::EntryKind::File) || seen.same_file(&seen) != Sameness::Same
-    {
+    if seen.same_regular_file(&seen) != Sameness::Same {
         return Err(AppError::validation_refused(
             reason::PLACEMENT_FAILED,
             format!("{} cannot be proven as one file", source.display()),
@@ -646,10 +645,7 @@ pub(crate) async fn names_share_file(first: &str, second: &str) -> Option<bool> 
     let (Some(first), Some(second)) = (first, second) else {
         return Some(false);
     };
-    if first.kind() != Some(crate::disk::EntryKind::File) {
-        return Some(false);
-    }
-    match first.same_file(&second) {
+    match first.same_regular_file(&second) {
         Sameness::Same => Some(true),
         Sameness::Different => Some(false),
         Sameness::CannotTell => None,

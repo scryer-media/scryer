@@ -1069,11 +1069,7 @@ impl AppUseCase {
         }
         let linked = if mark.has_one_name() {
             false
-        } else if other_name.is_some_and(|other| {
-            mark.has_two_names()
-                && other.has_two_names()
-                && mark.same_file(other) == crate::disk::Sameness::Same
-        }) {
+        } else if other_name.is_some_and(|other| mark.proves_two_names_with(other)) {
             true
         } else {
             return Ok(None);

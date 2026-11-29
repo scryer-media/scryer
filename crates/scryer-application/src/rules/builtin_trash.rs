@@ -13,7 +13,7 @@ use std::sync::LazyLock;
 
 pub(crate) const BUILTIN_TRASH_PACK_ID: &str = "trash-guides-scoring-pack";
 const BUILTIN_TRASH_SHA256: &str =
-    "245d4ae106017a422d041d4f2a4313e50e0ed8fb2f1d95b4d55292bf3f1ef6ec";
+    "fbeb175ddbdc04c1fcf583dac8625044bfbf63799922ef5109a06a0f87f28bcb";
 
 #[derive(Deserialize)]
 struct BuiltinPackManifest {
@@ -82,6 +82,10 @@ pub(crate) fn default_template_ids(pack: &VerifiedRulePack) -> Vec<String> {
 /// template id. Each historical source is an immutable matcher; a template may
 /// list several, and an installed rule matches at most one of them.
 const SUPERSEDED_TEMPLATE_SOURCES: &[(&str, &str)] = &[
+    (
+        "trash-guides-groups",
+        include_str!("legacy_group_scoring.rego"),
+    ),
     (
         "trash-guides-size",
         include_str!("legacy_size_scoring.rego"),
@@ -236,16 +240,31 @@ mod tests {
     }
 
     #[test]
-    fn size_policy_correction_preserves_settings_and_custom_rules() {
+    fn shipped_policy_corrections_preserve_settings_and_custom_rules() {
+        for (template, id, legacy) in [
+            (
+                "trash-guides-size",
+                "trash_guides_size",
+                include_str!("legacy_size_scoring.rego"),
+            ),
+            (
+                "trash-guides-groups",
+                "trash_guides_groups",
+                include_str!("legacy_group_scoring.rego"),
+            ),
+        ] {
+            assert_policy_correction(template, id, legacy);
+        }
+    }
+
+    fn assert_policy_correction(template: &str, id: &str, legacy: &str) {
         let pack = verified_pack().unwrap();
-        let mut original = baseline_rule_sets()
+        let bundled = baseline_rule_sets()
             .into_iter()
-            .find(|r| r.id == "trash_guides_size")
+            .find(|r| r.id == id)
             .unwrap();
-        original.rego_source = scryer_rules::rewrite_package_declaration(
-            include_str!("legacy_size_scoring.rego"),
-            &original.id,
-        );
+        let mut original = bundled.clone();
+        original.rego_source = scryer_rules::rewrite_package_declaration(legacy, id);
         original.enabled = false;
         original.priority = 37;
         original.applied_facets = vec![MediaFacet::Series];
@@ -260,7 +279,7 @@ mod tests {
             last_updated: Utc::now(),
             last_error: None,
             members: vec![scryer_domain::RulePackMember {
-                template_id: "trash-guides-size".into(),
+                template_id: template.into(),
                 rule_set_id: original.id.clone(),
                 removed: false,
             }],
@@ -272,7 +291,7 @@ mod tests {
         assert_eq!(changed.priority, 37);
         assert_eq!(changed.applied_facets, original.applied_facets);
         assert_eq!(changed.created_at, original.created_at);
-        assert_ne!(changed.rego_source, original.rego_source);
+        assert_eq!(changed.rego_source, bundled.rego_source);
         assert!(superseded_template_updates(&pack, &installation, &changes).is_empty());
 
         let mut custom = original.clone();

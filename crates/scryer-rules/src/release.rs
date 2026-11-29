@@ -442,6 +442,52 @@ impl PolicyRecord for UserPolicy {
     fn rego_source(&self) -> &str {
         &self.rego_source
     }
+
+    fn engine_source(&self, engine: &mut regorus::Engine) -> Result<String, RulesError> {
+        // Optimize only the shipped module, including copies with a different
+        // package name. An operator edit takes the ordinary compilation path.
+        const GROUP_RULE_BODY_HASH: &str =
+            "f97a5f1dab5b4a746748df46545b8aaa4c2706a23757fed6904dff9f35eaf7a2";
+        let source = &self.rego_source;
+        let Some((package, body)) = source.split_once('\n') else {
+            return Ok(source.clone());
+        };
+        if !body.starts_with("import rego.v1\n\n\n# Generated from compiled TRaSH group rows;")
+            || runtime::content_hash(body.trim_end_matches('\n')) != GROUP_RULE_BODY_HASH
+            || package != format!("package {USER_PACKAGE_PREFIX}.{}", self.id)
+            || !self
+                .id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Ok(source.clone());
+        }
+
+        // Apply the engine's parser and source limits to the full authored
+        // module before removing the constant from the executable module.
+        engine
+            .clone()
+            .add_policy(ReleaseFamily::user_policy_path(&self.id), source.clone())
+            .map_err(|e| RulesError::Compilation(format!("{}: {e}", self.id)))?;
+        let (header, rest) = source
+            .split_once("trash_group_exact := ")
+            .expect("verified group rule");
+        let (literal, tail) = rest
+            .split_once("\ntrash_group_prefix :=")
+            .expect("verified group table");
+        let table: serde_json::Value = serde_json::from_str(literal)?;
+        let data = serde_json::json!({"scryer":{"rules":{"user":{(&self.id):{"trash_group_exact":table}}}}});
+        engine
+            .add_data(data.into())
+            .map_err(|e| RulesError::Compilation(format!("{}: {e}", self.id)))?;
+        // Import at the original public path. Other rules can still read the
+        // table, and diagnostics below it retain their original line numbers.
+        let padding = "\n".repeat(literal.bytes().filter(|&byte| byte == b'\n').count());
+        Ok(format!(
+            "{header}import data.{USER_PACKAGE_PREFIX}.{}.trash_group_exact{padding}\ntrash_group_prefix :={tail}",
+            self.id
+        ))
+    }
 }
 
 impl PolicyFamily for ReleaseFamily {

@@ -1123,18 +1123,17 @@ enum LinkAnswer {
     NotPossible(i32),
 }
 
-/// The answer a test made the disk service give, as the refusal's parts.
 #[cfg(test)]
-fn forced_link_answer(
-    answer: LinkAnswer,
-    source: &Path,
-    dest: &Path,
-) -> Option<(
+type ForcedLinkRefusal = (
     Refused,
     String,
     Option<Unproven>,
     (io::ErrorKind, Option<i32>),
-)> {
+);
+
+/// The answer a test made the disk service give, as the refusal's parts.
+#[cfg(test)]
+fn forced_link_answer(answer: LinkAnswer, source: &Path, dest: &Path) -> Option<ForcedLinkRefusal> {
     let after = match answer {
         LinkAnswer::Real => return None,
         LinkAnswer::Fails(code) => {

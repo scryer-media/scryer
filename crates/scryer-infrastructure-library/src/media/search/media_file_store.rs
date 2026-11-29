@@ -6530,7 +6530,15 @@ mod tests {
         }
 
         // (id, title, collection, air date, monitored, has a file)
-        let episodes: [(&str, &Title, &Collection, Option<&str>, bool, bool); 15] = [
+        type EpisodeFixture<'a> = (
+            &'a str,
+            &'a Title,
+            &'a Collection,
+            Option<&'a str>,
+            bool,
+            bool,
+        );
+        let episodes: [EpisodeFixture<'_>; 15] = [
             (
                 "progress-e1",
                 &title,

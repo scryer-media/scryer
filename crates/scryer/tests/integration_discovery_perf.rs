@@ -1204,8 +1204,8 @@ const POOL_BOUNDED_ENDPOINTS: [Endpoint; 5] = [
 /// The library affinity read's statements: the one read that summarizes the
 /// whole readable catalog, and the one the affinity cache keeps off later calls.
 fn is_affinity_read(sql: &str) -> bool {
-    sql.trim_start()
-        .starts_with("WITH scoped AS (SELECT id, facet FROM titles")
+    sql.trim_start().starts_with("WITH scoped AS (")
+        && sql.contains("JOIN discovery_submitted_subjects s ON s.title_id = t.id")
 }
 
 /// The full title projection the catalog list reads. Discovery must never

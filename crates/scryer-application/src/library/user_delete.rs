@@ -1152,7 +1152,7 @@ impl AppUseCase {
                 }
             }
             // Read last: what is unlinked is the file that was reviewed.
-            if crate::location::resolution::file_version(&path).await? != version {
+            if !crate::recycle_bin::source_version_matches(&path, &version).await? {
                 return Err(changed());
             }
             crate::fs_safety::remove_file_safely(&path).await?;
@@ -1269,7 +1269,7 @@ impl AppUseCase {
         config.source_roots = vec![copy.download_dir.clone()];
         crate::recycle_bin::ensure_source_within_roots(&config, &copy.path)?;
         // Read last: what is unlinked is the file that was just proven.
-        if crate::location::resolution::file_version(&copy.path).await? != copy.version {
+        if !crate::recycle_bin::source_version_matches(&copy.path, &copy.version).await? {
             return Err(AppError::validation_refused(
                 crate::delete_refusal::PREVIEW_STALE,
                 "the download copy changed before it was deleted; it was left in place",

@@ -3111,10 +3111,7 @@ async fn notification_dispatcher_prefers_local_catalog_metadata_over_snapshot() 
     let metadata = &captured[0].metadata;
     assert_eq!(metadata.get("title_name"), Some(&json!("Canonical Show")));
     assert_eq!(metadata.get("title_year"), Some(&json!(2024)));
-    assert_eq!(
-        metadata.get("title_tags"),
-        Some(&json!(vec!["local-tag".to_string()]))
-    );
+    assert_eq!(metadata.get("title_tags"), Some(&json!(title.tags)));
     assert_eq!(
         metadata.get("external_ids"),
         Some(&json!({

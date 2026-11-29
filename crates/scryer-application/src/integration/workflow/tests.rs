@@ -2355,6 +2355,7 @@ mod tests {
             );
             let mut runtime = super::TrackedDownloadRuntimeState::new();
             let mut tracked = reconcile_row(Some(&title.id), TrackedDownloadState::Importing);
+            tracked.job_protocol = crate::tracked_downloads::DownloadJobProtocol::Usenet;
             tracked.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from("worker in progress")];
             let download_id = runtime.tracker.insert_for_tests(tracked);
             let mut finished = runtime
@@ -2781,6 +2782,8 @@ mod tests {
 
             // Ignore.
             let (mut tracker, settled, live) = settled_and_live_siblings();
+            tracker.get_mut_by_download_id(live).unwrap().job_protocol =
+                crate::tracked_downloads::DownloadJobProtocol::Usenet;
             let settled_before = row_debug(&tracker, settled);
             let (reply, response) = tokio::sync::oneshot::channel();
             run_tracked_command(

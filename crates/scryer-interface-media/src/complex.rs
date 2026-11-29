@@ -176,10 +176,10 @@ async fn title_episode_progress(
     title_id: &str,
 ) -> GqlResult<Option<scryer_application::TitleEpisodeProgressSummary>> {
     if let Some(loaders) = loaders_from_ctx(ctx) {
-        return Ok(loaders
+        return loaders
             .episode_progress_summary
             .load_one(title_id.to_string())
-            .await?);
+            .await;
     }
     let app = app_from_ctx(ctx)?;
     let actor = actor_from_ctx(ctx)?;
@@ -210,10 +210,10 @@ async fn collection_episode_progress(
     collection_id: &str,
 ) -> GqlResult<Option<scryer_application::CollectionEpisodeProgressSummary>> {
     if let Some(loaders) = loaders_from_ctx(ctx) {
-        return Ok(loaders
+        return loaders
             .collection_episode_progress
             .load_one((title_id.to_string(), collection_id.to_string()))
-            .await?);
+            .await;
     }
     let app = app_from_ctx(ctx)?;
     let actor = actor_from_ctx(ctx)?;

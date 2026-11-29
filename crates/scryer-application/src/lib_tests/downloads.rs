@@ -8070,10 +8070,22 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
         .list_media_files_for_title(&title.id)
         .await
         .unwrap();
+    assert_eq!(files.len(), mapped.len(), "one row per mapped episode");
+    let image = &files[0];
+    assert!(
+        files
+            .iter()
+            .all(|row| row.id == image.id && row.file_path == image.file_path)
+    );
     assert_eq!(
-        files.len(),
-        1,
-        "one physical image must serve every mapped episode"
+        files
+            .iter()
+            .map(|row| row.episode_id.as_deref())
+            .collect::<std::collections::BTreeSet<_>>(),
+        mapped
+            .iter()
+            .map(|episode| Some(episode.id.as_str()))
+            .collect()
     );
     assert_eq!(files[0].size_bytes, PACK_VIDEO_SIZE_BYTES as i64);
     assert_eq!(
@@ -8789,7 +8801,7 @@ async fn manual_import_one_file_for_episodes(
     }
 
     let source_dir = tempfile::tempdir().expect("source tempdir");
-    let release_title = "Fail.Closed.Pack.Joined.1080p.WEB-DL";
+    let release_title = "Fail.Closed.Pack.Joined.480p.WEB-DL";
     let source_file = write_pack_video(source_dir.path(), &format!("{release_title}.mkv"));
     let item_id = format!("manual-import-one-file-{episode_count}-episodes");
     let completed =
@@ -8869,7 +8881,7 @@ async fn manual_import_names_a_two_episode_file_with_the_rename_range() {
     let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(2).await;
 
     assert_eq!(
-        file_name, "Fail Closed Pack - S01E01-02 - Pilot + Season 1 Episode 2 - 1080p.mkv",
+        file_name, "Fail Closed Pack - S01E01-02 - Pilot + Season 1 Episode 2 - 480p.mkv",
         "{file_name}"
     );
     assert_rename_proposes_nothing(&preview, &media_file_id);
@@ -8881,7 +8893,7 @@ async fn manual_import_names_a_three_episode_file_with_the_rename_range() {
 
     assert_eq!(
         file_name,
-        "Fail Closed Pack - S01E01-02-03 - Pilot + Season 1 Episode 2 + Season 1 Episode 3 - 1080p.mkv",
+        "Fail Closed Pack - S01E01-02-03 - Pilot + Season 1 Episode 2 + Season 1 Episode 3 - 480p.mkv",
         "{file_name}"
     );
     assert_rename_proposes_nothing(&preview, &media_file_id);
@@ -8892,7 +8904,7 @@ async fn manual_import_names_a_single_episode_file_from_that_episode_alone() {
     let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(1).await;
 
     assert_eq!(
-        file_name, "Fail Closed Pack - S01E01 - Pilot - 1080p.mkv",
+        file_name, "Fail Closed Pack - S01E01 - Pilot - 480p.mkv",
         "{file_name}"
     );
     assert_rename_proposes_nothing(&preview, &media_file_id);
@@ -8961,7 +8973,7 @@ async fn manual_import_orders_a_file_spanning_collections_the_way_rename_does() 
     let episode_ids = vec![episode.id.clone(), arc_episode.id.clone()];
 
     let source_dir = tempfile::tempdir().expect("source tempdir");
-    let release_title = "Fail.Closed.Pack.Arc.1080p.WEB-DL";
+    let release_title = "Fail.Closed.Pack.Arc.480p.WEB-DL";
     let source_file = write_pack_video(source_dir.path(), &format!("{release_title}.mkv"));
     let item_id = "manual-import-one-file-across-collections";
     let completed =
@@ -8999,7 +9011,7 @@ async fn manual_import_orders_a_file_spanning_collections_the_way_rename_does() 
         .expect("library file name")
         .to_string();
     assert_eq!(
-        file_name, "Fail Closed Pack - S01E01-02 - Arc Opener + Pilot - 1080p.mkv",
+        file_name, "Fail Closed Pack - S01E01-02 - Arc Opener + Pilot - 480p.mkv",
         "{file_name}"
     );
     let preview = app

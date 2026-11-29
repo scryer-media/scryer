@@ -853,6 +853,11 @@ pub(crate) async fn renew_conflict_recycle(
     }
 }
 
+/// Re-read the source immediately before removal and require its full recorded version.
+pub(crate) async fn source_version_matches(path: &Path, expected: &str) -> AppResult<bool> {
+    Ok(crate::location::resolution::file_version(path).await? == expected)
+}
+
 pub(crate) async fn execute_conflict_recycle(
     config: &RecycleBinConfig,
     source: &Path,
@@ -874,7 +879,7 @@ pub(crate) async fn execute_conflict_recycle(
     if Disk::process().uncached(&partial).await.exists() != Some(false) {
         return Err(invalid());
     }
-    if crate::location::resolution::file_version(source).await? != expected_source_version {
+    if !source_version_matches(source, expected_source_version).await? {
         return Err(invalid());
     }
     let reading = Disk::process().uncached(&payload).await;
@@ -1041,9 +1046,7 @@ async fn reviewed_recycle_identity_matches(
         return Ok(false);
     };
     Ok(match Disk::process().fingerprint(copy).await {
-        Ok(copy_mark) => {
-            copy_mark.has_two_names() && copy_mark.same_file(&mark) == crate::disk::Sameness::Same
-        }
+        Ok(copy_mark) => mark.proves_two_names_with(&copy_mark),
         Err(_) => false,
     })
 }

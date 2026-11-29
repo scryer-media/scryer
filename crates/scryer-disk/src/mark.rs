@@ -441,6 +441,20 @@ impl Mark {
         self.facts.and_then(|facts| facts.modified)
     }
 
+    /// Whether a regular file and another mark identify the same file. Uses only the two reads.
+    pub fn same_regular_file(&self, other: &Self) -> Sameness {
+        if self.kind() == Some(EntryKind::File) {
+            self.same_file(other)
+        } else {
+            Sameness::Different
+        }
+    }
+
+    /// Whether both reads identify one file and each reports exactly two names.
+    pub fn proves_two_names_with(&self, other: &Self) -> bool {
+        self.has_two_names() && other.has_two_names() && self.same_file(other) == Sameness::Same
+    }
+
     /// Whether the read said the file has a name besides this one.
     pub fn has_other_names(&self) -> bool {
         self.facts
