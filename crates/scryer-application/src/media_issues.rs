@@ -9,6 +9,7 @@ use scryer_domain::{
 };
 use scryer_rules::request::Observation;
 
+use crate::recycle_bin::MediaIssueRemovalReceipt;
 use crate::{AppError, AppResult, AppUseCase, NewMediaIssue, TitleMediaFile, UnmarkedMediaIssue};
 
 #[derive(Clone, Debug)]
@@ -34,6 +35,10 @@ const DOWNLOAD_COPY_FINGERPRINT_SEPARATOR: &str = "|download:";
 /// Joins the reported file's preview fingerprint and the version of the
 /// download copy that is the reported file's other hard-linked name.
 const LINKED_COPY_FINGERPRINT_SEPARATOR: &str = "|linked:";
+
+/// Ends a fingerprint confirmed while the recycle bin was turned off, so the
+/// removal it confirms is permanent.
+const PERMANENT_FINGERPRINT_SUFFIX: &str = "|permanent";
 
 /// A copy of a reported file's content left in the download folder it was
 /// imported from.
@@ -71,6 +76,24 @@ impl ConfirmedDownloadCopy<'_> {
             !copy.linked && copy.version == self.version
         }
     }
+
+    /// [`Self::still_names`] once the reported file was deleted outright. A
+    /// linked copy has one name left by then, found as a separate file.
+    pub(crate) fn is_last_name(&self, copy: &MediaIssueDownloadCopy) -> bool {
+        if self.linked {
+            !copy.linked
+                && crate::disk::StoredVersion::new(&copy.version)
+                    .same_content(crate::disk::StoredVersion::new(self.version))
+                    == crate::disk::Sameness::Same
+        } else {
+            self.still_names(copy)
+        }
+    }
+}
+
+/// Whether a confirmed removal fingerprint confirms a permanent delete.
+pub(crate) fn media_issue_fingerprint_is_permanent(fingerprint: &str) -> bool {
+    fingerprint.ends_with(PERMANENT_FINGERPRINT_SUFFIX)
 }
 
 /// The reported file's part of a confirmed recycle fingerprint, and the
@@ -78,6 +101,9 @@ impl ConfirmedDownloadCopy<'_> {
 pub(crate) fn split_media_issue_recycle_fingerprint(
     fingerprint: &str,
 ) -> (&str, Option<ConfirmedDownloadCopy<'_>>) {
+    let fingerprint = fingerprint
+        .strip_suffix(PERMANENT_FINGERPRINT_SUFFIX)
+        .unwrap_or(fingerprint);
     if let Some((file, version)) = fingerprint.split_once(LINKED_COPY_FINGERPRINT_SEPARATOR) {
         return (
             file,
@@ -113,7 +139,7 @@ pub(crate) fn require_linked_copy_choice(
     ) {
         (true, false) => Err(AppError::validation_refused(
             crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY,
-            "the reported file is hard-linked to its download copy; recycle both names or cancel",
+            "the reported file is hard-linked to its download copy; delete both names or cancel",
         )),
         (false, true) => Err(AppError::validation_refused(
             crate::delete_refusal::PREVIEW_STALE,
@@ -123,14 +149,16 @@ pub(crate) fn require_linked_copy_choice(
     }
 }
 
-/// What an operator confirms before a reported file is recycled.
+/// What an operator confirms before a reported file is deleted.
 #[derive(Clone, Debug)]
 pub struct MediaIssueRecyclePreview {
     pub preview: crate::DeletePreview,
     /// [`crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY`] when
-    /// the reported file's only other name is its download copy, so the
-    /// recycle moves both names or nothing.
+    /// the reported file's only other name is its download copy, so
+    /// both names go or neither does.
     pub hard_link_reason: Option<&'static str>,
+    /// The recycle bin is turned off, so the files are deleted for good.
+    pub permanent: bool,
 }
 
 /// The recorded source path inside its download folder. A relative path that
@@ -915,12 +943,13 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// The preview an operator confirms before a reported file is recycled.
-    /// It names exactly what the recycle moves: the reported file, and a copy
-    /// of the same content still in the download folder it was imported
-    /// from. A reported file whose only other name is that copy is reported
-    /// as a linked pair, which moves both names or nothing. It refuses any
-    /// other file the recycle cannot move safely.
+    /// The preview an operator confirms before a reported file is deleted: to
+    /// the recycle bin, or for good when the bin is turned off. It names
+    /// exactly what is removed: the reported file, and a copy of the same
+    /// content still in the download folder it was imported from. A reported
+    /// file whose only other name is that copy is reported as a linked pair,
+    /// which loses both names or neither. It refuses any other file that
+    /// cannot be removed safely.
     pub async fn preview_media_issue_recycle(
         &self,
         actor: &User,
@@ -953,6 +982,19 @@ impl AppUseCase {
             };
             fingerprint = format!("{fingerprint}{separator}{}", copy.version);
         }
+        // A bin that is on but cannot be used refuses; only a bin the
+        // operator turned off makes the removal permanent.
+        let (config, _) = self.media_issue_bin_config(&issue).await?;
+        if config.enabled && !config.cleanup_enabled {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+                "the recycle bin is turned on but cannot be used",
+            ));
+        }
+        let permanent = !config.enabled;
+        if permanent {
+            fingerprint.push_str(PERMANENT_FINGERPRINT_SUFFIX);
+        }
         let file_count = if copy.is_some() { 2 } else { 1 };
         Ok(MediaIssueRecyclePreview {
             preview: crate::DeletePreview {
@@ -976,6 +1018,7 @@ impl AppUseCase {
             },
             hard_link_reason: linked
                 .then_some(crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY),
+            permanent,
         })
     }
 
@@ -1062,7 +1105,7 @@ impl AppUseCase {
             // on this platform, so the move could not be verified.
             return Err(AppError::validation_refused(
                 crate::error_reasons::media::RECYCLE_UNSUPPORTED_PLATFORM,
-                "recycling a reported file is not available on this platform",
+                "deleting a reported file is not available on this platform",
             ));
         }
         Ok(())
@@ -1074,16 +1117,18 @@ impl AppUseCase {
     pub(crate) fn hardlinked_file_refusal() -> AppError {
         AppError::validation_refused(
             crate::error_reasons::media::RECYCLE_HARDLINKED_FILE,
-            "the reported file has other hard links; recycling it would leave the content in place",
+            "the reported file has other hard links; deleting it would leave the content in place",
         )
     }
 
-    /// Mark the reported file bad, recycle it and search for a replacement,
+    /// Mark the reported file bad, delete it and search for a replacement,
     /// after the operator confirmed the preview. Also retries a failed
-    /// recycle, and recycles a file already marked bad and kept. The operator
-    /// decides: a report that asked only to mark the file bad can be recycled
-    /// too. A file hard-linked to its download copy is recycled only with
-    /// `recycle_both_names`, which then moves both names.
+    /// delete, and deletes a file already marked bad and kept. The operator
+    /// decides: a report that asked only to mark the file bad can be deleted
+    /// too. A file hard-linked to its download copy is deleted only with
+    /// `recycle_both_names`, which then removes both names. The file goes to
+    /// the recycle bin, or is deleted for good when the bin is turned off, as
+    /// the confirmed preview said.
     pub async fn approve_media_issue_recycle_search(
         &self,
         actor: &User,
@@ -1108,32 +1153,21 @@ impl AppUseCase {
             split_media_issue_recycle_fingerprint(preview_fingerprint).1,
             recycle_both_names,
         )?;
-        // A retry whose move already ran finishes from its receipt; the
-        // reported path is empty by then, so there is nothing to preview.
-        let moved = retry
-            && self
-                .services
-                .workflow
-                .blocklist_repo
+        // A retry of the same confirmation with a receipt finishes from it:
+        // the removal may already have run, and the reported path is empty
+        // by then, so there is nothing to preview.
+        let repo = &self.services.workflow.blocklist_repo;
+        let finish = retry
+            && repo
                 .get_media_issue_recycle_receipt(issue_id)
                 .await?
-                .is_some();
-        if moved {
-            // The move ran under the fingerprint confirmed then; a retry
-            // finishes only that confirmation.
-            let confirmed = self
-                .services
-                .workflow
-                .blocklist_repo
+                .is_some()
+            && repo
                 .get_media_issue_recycle_fingerprint(issue_id)
-                .await?;
-            if confirmed.as_deref() != Some(preview_fingerprint) {
-                return Err(AppError::validation_refused(
-                    crate::delete_refusal::PREVIEW_STALE,
-                    "the recycle preview changed before confirmation",
-                ));
-            }
-        } else {
+                .await?
+                .as_deref()
+                == Some(preview_fingerprint);
+        if !finish {
             let preview = self.preview_media_issue_recycle(actor, issue_id).await?;
             if preview_fingerprint != preview.preview.fingerprint {
                 return Err(AppError::validation_refused(
@@ -1149,17 +1183,23 @@ impl AppUseCase {
             .await?;
         }
         if retry {
-            if !self
-                .services
-                .workflow
-                .blocklist_repo
-                .set_media_issue_execution_status(
+            let restarted = if finish {
+                repo.set_media_issue_execution_status(
                     &issue.id,
                     MediaIssueExecutionStatus::Recycling,
                     None,
                 )
                 .await?
-            {
+            } else {
+                // A new confirmation replaces the failed one, for example
+                // after the recycle bin was turned on or off. Only while the
+                // reported file itself is proven to be in place: its receipt
+                // is what a removal that ran is finished from.
+                self.revalidate_media_issue(&issue).await?;
+                repo.restart_media_issue_recycle(&issue.id, preview_fingerprint)
+                    .await?
+            };
+            if !restarted {
                 return self.load_media_issue(issue_id).await;
             }
         } else {
@@ -1361,45 +1401,47 @@ impl AppUseCase {
             .get_media_issue_recycle_receipt(issue_id)
             .await?
             .map(|json| {
-                serde_json::from_str::<crate::recycle_bin::MediaIssueRecycleReceipt>(&json).map_err(
-                    |error| AppError::Repository(format!("invalid recycle receipt: {error}")),
-                )
+                serde_json::from_str::<MediaIssueRemovalReceipt>(&json).map_err(|error| {
+                    AppError::Repository(format!("invalid recycle receipt: {error}"))
+                })
             })
             .transpose()?;
         let confirmed_copy =
             split_media_issue_recycle_fingerprint(&confirmation.preview_fingerprint).1;
-        let recovered = match receipt.as_ref() {
-            Some(receipt) => self
-                .finish_recovered_media_issue_recycle(&issue, receipt, confirmed_copy)
-                .await?
-                .then(|| receipt.clone()),
-            None => None,
+        let removed = match receipt.as_ref() {
+            Some(MediaIssueRemovalReceipt::Recycle(receipt)) => {
+                self.finish_recovered_media_issue_recycle(&issue, receipt, confirmed_copy)
+                    .await?
+            }
+            Some(MediaIssueRemovalReceipt::Permanent(receipt)) => {
+                self.finish_media_issue_permanent_delete(&issue, receipt)
+                    .await?
+            }
+            None => false,
         };
-        let recycled = match recovered {
-            Some(receipt) => receipt,
-            None => {
+        let receipt = match receipt {
+            Some(receipt) if removed => receipt,
+            receipt => {
                 Self::require_media_issue_recyclable()?;
                 let file = self.revalidate_media_issue(&issue).await?;
-                let prepared = self
-                    .recycle_reviewed_media_file(
-                        &issue,
-                        &file,
-                        confirmation,
-                        receipt.map(|receipt| receipt.file),
-                    )
-                    .await?;
-                crate::recycle_bin::MediaIssueRecycleReceipt {
-                    file: prepared,
-                    linked_copy: None,
-                }
+                self.remove_reviewed_media_file(&issue, &file, confirmation, receipt)
+                    .await?
             }
         };
         // Before the row goes: the import record finds the copy through it.
-        // A failure here leaves the reported file in the bin under its
-        // receipt and the copy in place, and a retry finishes from both.
+        // A failure here leaves the reported file removed under its receipt
+        // and the copy in place, and a retry finishes from both.
         if let Some(confirmed_copy) = confirmed_copy {
-            self.recycle_media_issue_download_copy(&issue, confirmed_copy, &recycled)
-                .await?;
+            match &receipt {
+                MediaIssueRemovalReceipt::Recycle(receipt) => {
+                    self.recycle_media_issue_download_copy(&issue, confirmed_copy, receipt)
+                        .await?;
+                }
+                MediaIssueRemovalReceipt::Permanent(_) => {
+                    self.delete_media_issue_download_copy(&issue, confirmed_copy)
+                        .await?;
+                }
+            }
         }
         if let Some(file) = self
             .services
@@ -1619,6 +1661,19 @@ mod tests {
                 })
             )
         );
+        for fingerprint in [
+            "file-fp",
+            "file-fp|download:1:2:3:4:5:6:7",
+            "file-fp|linked:1:2:3:4:5:6:7",
+        ] {
+            let permanent = format!("{fingerprint}{PERMANENT_FINGERPRINT_SUFFIX}");
+            assert!(media_issue_fingerprint_is_permanent(&permanent));
+            assert!(!media_issue_fingerprint_is_permanent(fingerprint));
+            assert_eq!(
+                split_media_issue_recycle_fingerprint(&permanent),
+                split_media_issue_recycle_fingerprint(fingerprint)
+            );
+        }
     }
 
     /// A linked pair is recycled only when the operator chose both names, and

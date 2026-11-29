@@ -2,21 +2,21 @@ import type { DeletePreview } from "../types/delete-preview.ts";
 import type { MediaIssue, MediaIssueReason } from "../types/media-issues.ts";
 
 /** The preview's reason when the reported file's only other name is its
- * download copy: the confirm then recycles both names, or is cancelled. */
+ * download copy: the confirm then deletes both names, or is cancelled. */
 export const MEDIA_ISSUE_HARD_LINKED_COPY_REASON =
   "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
 
-type RecycleEligibility = Pick<
+type DeleteEligibility = Pick<
   MediaIssue,
   "status" | "authorizedRemediation" | "executionStatus"
 >;
 
 /**
- * Whether an operator can confirm recycle-and-search for the report: one
+ * Whether an operator can confirm delete-and-search for the report: one
  * still pending, one already marked bad and kept, or one whose confirmed
- * recycle failed. What the reporter asked for does not limit the operator.
+ * delete failed. What the reporter asked for does not limit the operator.
  */
-export function mediaIssueRecycleOffered(issue: RecycleEligibility): boolean {
+export function mediaIssueDeleteOffered(issue: DeleteEligibility): boolean {
   if (issue.status === "PENDING") return true;
   if (issue.status !== "APPROVED") return false;
   return (
@@ -27,16 +27,14 @@ export function mediaIssueRecycleOffered(issue: RecycleEligibility): boolean {
   );
 }
 
-export function mediaIssueRecycleApprovalVariables(
-  issue: Pick<MediaIssue, "id"> & RecycleEligibility,
+export function mediaIssueDeleteVariables(
+  issue: Pick<MediaIssue, "id"> & DeleteEligibility,
   preview: Pick<DeletePreview, "fingerprint" | "mediaCount"> | null,
-  canRecycle: boolean,
   hardLinkReason: string | null = null,
 ) {
   const linkedPair = hardLinkReason === MEDIA_ISSUE_HARD_LINKED_COPY_REASON;
   if (
-    !canRecycle ||
-    !mediaIssueRecycleOffered(issue) ||
+    !mediaIssueDeleteOffered(issue) ||
     // The reported file, and at most its copy in the download folder.
     !preview ||
     preview.mediaCount < 1 ||
@@ -85,7 +83,8 @@ const mediaIssueRefusalKeys: Readonly<Record<string, string>> = {
   MEDIA_REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION:
     "mediaIssue.reportedFileChanged",
   MEDIA_SOURCE_CHANGED_DURING_INSPECTION: "mediaIssue.reportedFileChanged",
-  MEDIA_RECYCLE_FAILED: "mediaIssue.recycleFailed",
+  LIBRARY_RECYCLE_BIN_PATH_UNSAFE: "mediaIssue.recycleBinUnavailable",
+  MEDIA_RECYCLE_FAILED: "mediaIssue.deleteFailed",
   MEDIA_RECYCLE_HARDLINKED_FILE: "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE",
   MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY:
     "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY",

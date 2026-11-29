@@ -880,6 +880,31 @@ pub(super) async fn save_media_issue_recycle_receipt(
     Ok(())
 }
 
+pub(super) async fn restart_media_issue_recycle(
+    datastore: &StoreDatastore,
+    id: &str,
+    preview_fingerprint: &str,
+) -> AppResult<bool> {
+    let now = datastore.timestamp_text_arg(&Utc::now().to_rfc3339())?;
+    let changed = SqlRuntime::execute_write(
+        datastore,
+        "restart_media_issue_recycle",
+        "UPDATE media_issues
+            SET execution_status = 'recycling', execution_error_code = NULL,
+                recycle_preview_fingerprint = {}, recycle_receipt_json = NULL, updated_at = {}
+          WHERE id = {} AND status = 'approved'
+            AND authorized_remediation = 'recycle_and_search'
+            AND execution_status = 'recycle_failed'",
+        vec![
+            SqlArg::Text(preview_fingerprint.to_string()),
+            now,
+            SqlArg::Text(id.to_string()),
+        ],
+    )
+    .await?;
+    Ok(changed > 0)
+}
+
 pub(super) async fn get_media_issue_recycle_receipt(
     datastore: &StoreDatastore,
     id: &str,

@@ -120,8 +120,8 @@ export function ReportMediaIssueDialog({
             [
               [
                 "RECYCLE_AND_SEARCH",
-                "mediaFile.markBadRecycleSearch",
-                "mediaFile.markBadRecycleSearchHint",
+                "mediaFile.markBadDeleteSearch",
+                "mediaFile.markBadDeleteSearchHint",
               ],
               [
                 "MARK_BAD",

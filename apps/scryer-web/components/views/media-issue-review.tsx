@@ -23,7 +23,6 @@ import {
 } from "@/lib/graphql/mutations";
 import {
   mediaIssueRecyclePreviewQuery,
-  mediaIssueRecycleSettingsQuery,
   mediaIssuesQuery,
 } from "@/lib/graphql/queries";
 import {
@@ -46,8 +45,8 @@ import {
   MEDIA_ISSUE_HARD_LINKED_COPY_REASON,
   mediaIssueReasonKey,
   mediaIssueRefusalKey,
-  mediaIssueRecycleApprovalVariables,
-  mediaIssueRecycleOffered,
+  mediaIssueDeleteVariables,
+  mediaIssueDeleteOffered,
 } from "@/lib/utils/media-issue-review";
 
 function selectMediaIssueRecyclePreview(
@@ -70,8 +69,8 @@ const reviewStatusKeys = {
 const executionKeys = {
   NONE: "mediaIssue.notStarted",
   BLOCKED: "mediaIssue.blocked",
-  RECYCLING: "mediaIssue.recycling",
-  RECYCLE_FAILED: "mediaIssue.recycleFailed",
+  RECYCLING: "mediaIssue.deleting",
+  RECYCLE_FAILED: "mediaIssue.deleteFailed",
   NO_ELIGIBLE_RELEASE: "mediaIssue.noEligibleRelease",
   DOWNLOAD_QUEUED: "mediaIssue.downloadQueued",
   REPLACEMENT_IMPORTED: "mediaIssue.replacementImported",
@@ -80,16 +79,16 @@ const executionKeys = {
 
 const remediationKeys = {
   MARK_BAD: "mediaFile.markBadOnly",
-  RECYCLE_AND_SEARCH: "mediaFile.markBadRecycleSearch",
+  RECYCLE_AND_SEARCH: "mediaFile.markBadDeleteSearch",
 } as const satisfies Record<MediaIssueRemediation, string>;
 
-type ReviewAction = "approve" | "recycle" | "reject";
+type ReviewAction = "approve" | "delete" | "reject";
 
 const confirmationKeys = {
-  recycle: {
-    title: "mediaIssue.recycleTitle",
-    hint: "mediaIssue.recycleHint",
-    confirm: "mediaIssue.recycleAndSearch",
+  delete: {
+    title: "mediaIssue.deleteTitle",
+    hint: "mediaIssue.deleteHint",
+    confirm: "mediaIssue.deleteAndSearch",
   },
   approve: {
     title: "mediaIssue.markBadTitle",
@@ -272,7 +271,7 @@ function LibraryIssueReview({ libraryId }: { libraryId: string }) {
   );
 }
 
-/** A report with its actions: the file it names, then recycle, reject or read it. */
+/** A report with its actions: the file it names, then delete, reject or read it. */
 function IssueRow({
   issue,
   expanded,
@@ -290,9 +289,9 @@ function IssueRow({
   const dateFormat = useUiDateTimeFormat();
   const [action, setAction] = useState<ReviewAction | null>(null);
   const pending = issue.status === "PENDING";
-  // A file marked bad and kept, or one whose recycle failed, can still be
-  // recycled.
-  const recycleOffered = mediaIssueRecycleOffered(issue);
+  // A file marked bad and kept, or one whose delete failed, can still be
+  // deleted.
+  const deleteOffered = mediaIssueDeleteOffered(issue);
 
   return (
     <li className="p-3" data-ui="media-issue-row">
@@ -315,13 +314,13 @@ function IssueRow({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {recycleOffered ? (
+          {deleteOffered ? (
             <Button
               size="sm"
-              data-ui="media-issue-recycle"
-              onClick={() => setAction("recycle")}
+              data-ui="media-issue-delete"
+              onClick={() => setAction("delete")}
             >
-              {t("mediaIssue.recycle")}
+              {t("mediaIssue.delete")}
             </Button>
           ) : null}
           {pending ? (
@@ -348,7 +347,7 @@ function IssueRow({
       {expanded ? (
         <ReportDetails
           issue={issue}
-          // The row offers the recycle; marking the file bad and keeping it
+          // The row offers the delete; marking the file bad and keeping it
           // is the less common choice.
           onMarkBad={pending ? () => setAction("approve") : undefined}
         />
@@ -453,61 +452,54 @@ function ReviewConfirmation({
   const setGlobalStatus = useGlobalStatus();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const recycle = action === "recycle";
-  const actionOpen = recycle
-    ? mediaIssueRecycleOffered(issue)
+  const remove = action === "delete";
+  const actionOpen = remove
+    ? mediaIssueDeleteOffered(issue)
     : issue.status === "PENDING";
-  const [{ data: settings, fetching: settingsLoading, error: settingsError }] =
-    useQuery<{
-      recycleBinSettings: { enabled: boolean; validationError: string | null };
-    }>({
-      query: mediaIssueRecycleSettingsQuery,
-      pause: !recycle,
-      requestPolicy: "network-only",
-    });
-  const canRecycle =
-    !settingsLoading &&
-    !settingsError &&
-    settings?.recycleBinSettings.enabled === true &&
-    !settings.recycleBinSettings.validationError;
   const { preview, payload, loading, error, errorReason } = useDeletePreview<
     { issueId: string },
     MediaIssueRecyclePreviewPayload
   >(
     mediaIssueRecyclePreviewQuery,
     "mediaIssueRecyclePreview",
-    recycle ? { issueId: issue.id } : null,
-    recycle && canRecycle,
+    remove ? { issueId: issue.id } : null,
+    remove,
     selectMediaIssueRecyclePreview,
   );
   const hardLinkReason =
     loading || error ? null : (payload?.hardLinkReason ?? null);
   const linkedPair = hardLinkReason === MEDIA_ISSUE_HARD_LINKED_COPY_REASON;
-  const recycleVariables = mediaIssueRecycleApprovalVariables(
+  const deleteVariables = mediaIssueDeleteVariables(
     issue,
     loading || error ? null : preview,
-    canRecycle,
     hardLinkReason,
   );
   const previewRefusalKey = mediaIssueRefusalKey(errorReason);
   const { title, hint, confirm: confirmLabel } = confirmationKeys[action];
+  // Where the files go is known once the preview answers.
+  const removalHint =
+    payload && !loading && !error
+      ? payload.permanent
+        ? "mediaIssue.deletePermanentHint"
+        : "mediaIssue.deleteRecycleHint"
+      : null;
 
   async function confirm() {
-    if (busy || !actionOpen || (recycle && !recycleVariables)) {
+    if (busy || !actionOpen || (remove && !deleteVariables)) {
       return;
     }
     setBusy(true);
     setFailure(null);
     try {
       const mutation =
-        action === "recycle"
+        action === "delete"
           ? approveMediaIssueRecycleSearchMutation
           : action === "approve"
             ? approveMediaIssueMutation
             : rejectMediaIssueMutation;
       const { data, error: mutationError } = await client
         .mutation<Record<string, { id: string } | null>>(mutation, {
-          ...(recycleVariables ?? { issueId: issue.id }),
+          ...(deleteVariables ?? { issueId: issue.id }),
         })
         .toPromise();
       const updated =
@@ -538,15 +530,13 @@ function ReviewConfirmation({
     <ConfirmDialog
       open
       title={t(title)}
-      description={t(hint)}
+      description={t(removalHint ?? hint)}
       cancelLabel={t("label.cancel")}
-      confirmLabel={t(
-        linkedPair ? "mediaIssue.recycleBothNames" : confirmLabel,
-      )}
+      confirmLabel={t(linkedPair ? "mediaIssue.deleteBothNames" : confirmLabel)}
       confirmButtonVariant={action === "approve" ? "default" : "destructive"}
       isBusy={busy}
       confirmDisabled={
-        !actionOpen || (recycle && (!recycleVariables || failure !== null))
+        !actionOpen || (remove && (!deleteVariables || failure !== null))
       }
       onConfirm={confirm}
       onCancel={() => {
@@ -557,28 +547,10 @@ function ReviewConfirmation({
       }}
     >
       <div className="space-y-3">
-        {issue.fileName && !recycle ? (
+        {issue.fileName && !remove ? (
           <p className="break-words text-sm font-medium">{issue.fileName}</p>
         ) : null}
-        {recycle && settingsLoading ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t("label.loading")}
-          </p>
-        ) : null}
-        {recycle && !settingsLoading && !canRecycle ? (
-          <ReviewError
-            message={
-              settingsError
-                ? userFacingGraphQlErrorMessage(
-                    settingsError,
-                    t("mediaIssue.recycleUnavailable"),
-                    t,
-                  )
-                : t("mediaIssue.recycleUnavailable")
-            }
-          />
-        ) : null}
-        {recycle && canRecycle ? (
+        {remove ? (
           <>
             {linkedPair ? (
               <p role="alert" className="text-sm text-destructive">

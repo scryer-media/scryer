@@ -3873,6 +3873,15 @@ impl BlocklistRepository for BlocklistStore {
         super::bad_file_store::get_media_issue_recycle_receipt(&self.datastore, id).await
     }
 
+    async fn restart_media_issue_recycle(
+        &self,
+        id: &str,
+        preview_fingerprint: &str,
+    ) -> AppResult<bool> {
+        super::bad_file_store::restart_media_issue_recycle(&self.datastore, id, preview_fingerprint)
+            .await
+    }
+
     async fn get_media_issue_recycle_fingerprint(&self, id: &str) -> AppResult<Option<String>> {
         super::bad_file_store::get_media_issue_recycle_fingerprint(&self.datastore, id).await
     }

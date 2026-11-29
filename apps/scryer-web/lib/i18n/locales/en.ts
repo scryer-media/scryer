@@ -122,18 +122,18 @@ const en: LocaleDictionary = {
     "This would replace a file marked bad for the title, so it waits for review.",
   "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
     "This report is not eligible for the selected action.",
-  "error.reason.MEDIA_RECYCLE_FAILED": "The file could not be recycled.",
+  "error.reason.MEDIA_RECYCLE_FAILED": "The file could not be deleted.",
   "error.reason.MEDIA_DETAILS_TOO_LONG":
     "The details are too long. Use at most 4096 characters.",
   "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
     "Describe the problem when the reason is Something else.",
   "error.reason.MEDIA_REASON_UNKNOWN": "That report reason is not recognized.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
-    "This file has other hard links, so recycling it would not free it. Mark it bad instead.",
+    "This file has other hard links, so deleting it would not free it. Mark it bad instead.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
-    "This file is hard-linked to its download copy. Recycle both names, or cancel.",
+    "This file is hard-linked to its download copy. Delete both names, or cancel.",
   "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
-    "Recycling a reported file is not supported on this platform. Mark it bad instead.",
+    "Deleting a reported file is not supported on this platform. Mark it bad instead.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "This item is a file marked bad for its title. Confirm to restore it and unmark it.",
 
@@ -8547,9 +8547,9 @@ const en: LocaleDictionary = {
   "mediaFile.markBadOnly": "Mark bad only",
   "mediaFile.markBadOnlyHint":
     "Keep the file on disk and mark it bad, so the same file is not imported again for this title.",
-  "mediaFile.markBadRecycleSearch": "Mark bad, recycle, and search",
-  "mediaFile.markBadRecycleSearchHint":
-    "Also ask an operator to recycle the file and search for a replacement.",
+  "mediaFile.markBadDeleteSearch": "Mark bad, delete, and search",
+  "mediaFile.markBadDeleteSearchHint":
+    "Also ask an operator to delete the file and search for a replacement.",
   "mediaFile.markBadReason": "What’s wrong with this file?",
   "mediaIssue.reasonLabel": "Reason",
   "mediaIssue.reason.corrupted": "Does not play, or plays damaged",
@@ -8586,31 +8586,35 @@ const en: LocaleDictionary = {
   "mediaIssue.executionError": "Execution error",
   "mediaIssue.notStarted": "No action started",
   "mediaIssue.blocked": "Marked bad",
-  "mediaIssue.recycling": "Recycling",
-  "mediaIssue.recycleFailed": "Recycle failed",
+  "mediaIssue.deleting": "Deleting",
+  "mediaIssue.deleteFailed": "Delete failed",
   "mediaIssue.noEligibleRelease": "No eligible replacement release",
   "mediaIssue.downloadQueued": "Replacement download queued",
   "mediaIssue.replacementImported": "Replacement imported",
   "mediaIssue.searching": "Replacement search",
-  "mediaIssue.recycle": "Recycle",
-  "mediaIssue.recycleTitle": "Recycle this file and search again?",
-  "mediaIssue.recycleHint":
+  "mediaIssue.delete": "Delete",
+  "mediaIssue.deleteTitle": "Delete this file and search again?",
+  "mediaIssue.deleteHint":
+    "The file is marked bad and deleted, along with any copy left in its download folder. Scryer then searches for a replacement.",
+  "mediaIssue.deleteRecycleHint":
     "The file is marked bad and moved to the recycle bin, along with any copy left in its download folder. Scryer then searches for a replacement.",
-  "mediaIssue.recycleAndSearch": "Recycle and search",
+  "mediaIssue.deletePermanentHint":
+    "The recycle bin is turned off. The file is marked bad and permanently deleted, along with any copy left in its download folder. Scryer then searches for a replacement.",
+  "mediaIssue.deleteAndSearch": "Delete and search",
   "mediaIssue.markBadKeepFile": "Mark bad, keep file",
   "mediaIssue.markBadTitle": "Mark this file bad?",
   "mediaIssue.markBadHint":
     "The file stays on disk. The same file is not imported again for this title.",
   "mediaIssue.rejectTitle": "Reject this report?",
   "mediaIssue.hardLinkedPair":
-    "This file is hard-linked to its copy in the download folder, so both names point to the same data. Recycling frees the space only if both names go to the recycle bin. Recycle both names, or cancel.",
-  "mediaIssue.recycleBothNames": "Recycle both names",
+    "This file is hard-linked to its copy in the download folder, so both names point to the same data. Deleting frees the space only if both names go. Delete both names, or cancel.",
+  "mediaIssue.deleteBothNames": "Delete both names",
   "mediaIssue.unexpectedPreviewScope":
-    "The preview does not identify exactly one media file, so this file cannot be recycled.",
+    "The preview does not identify exactly one media file, so this file cannot be deleted.",
   "mediaIssue.reviewSaved":
     "Review saved. Switch to All reports to see its execution status.",
-  "mediaIssue.recycleUnavailable":
-    "The recycle bin is disabled or unavailable. You can still mark the file bad and keep it.",
+  "mediaIssue.recycleBinUnavailable":
+    "The recycle bin is turned on but cannot be used, so nothing was deleted. Check its settings, or mark the file bad and keep it.",
   "mediaIssue.remediationUnavailable":
     "This report is not eligible for the selected action.",
   "mediaIssue.reportedFileChanged":
@@ -11346,7 +11350,7 @@ const en: LocaleDictionary = {
   "settings.requestPreviewReportReject":
     "Submitting this sample report would reject it.",
   "settings.requestPreviewReportMarkBad":
-    "Submitting this sample report would mark the file bad. A requested recycle and search would still wait for an operator.",
+    "Submitting this sample report would mark the file bad. A requested delete and search would still wait for an operator.",
   "requests.preflightReason": "Reason: {{reason}}.",
   "requests.preflightMetadataPartial":
     "Scryer could not read everything about this title, so a person will decide.",

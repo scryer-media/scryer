@@ -18494,20 +18494,25 @@ type MediaIssuePayload {
 }
 
 """
-What approving a bad-file report's recycle-and-search would move.
+What approving a bad-file report's delete-and-search would remove.
 """
 type MediaIssueRecyclePreviewPayload {
 	"""
-	The files the recycle moves, and the fingerprint approval must send.
+	The files that are removed, and the fingerprint approval must send.
 	"""
 	preview: DeletePreviewPayload!
 	"""
 	`MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY` when the reported file's only
 	other name is its copy in the download folder: approval must then set
-	`recycleBothNames` to recycle both names, or be cancelled. Null
+	`recycleBothNames` to remove both names, or be cancelled. Null
 	otherwise.
 	"""
 	hardLinkReason: String
+	"""
+	True when the recycle bin is turned off, so the files are deleted for
+	good. False when they go to the recycle bin.
+	"""
+	permanent: Boolean!
 }
 
 """
@@ -22497,10 +22502,11 @@ type MutationRoot {
 		input: SubmitMediaIssueInput!
 	): MediaIssuePayload!
 	"""
-	Confirm recycle-and-search for a report through the existing preview
+	Confirm delete-and-search for a report through the existing preview
 	and fingerprint deletion job, whatever remediation the reporter asked
-	for. Takes a pending report, one already marked bad and kept, or one
-	whose recycle failed.
+	for. The file goes to the recycle bin, or is deleted for good when the
+	bin is turned off, as the preview's `permanent` says. Takes a pending
+	report, one already marked bad and kept, or one whose delete failed.
 	"""
 	approveMediaIssueRecycleSearch(
 		"""
@@ -22512,7 +22518,7 @@ type MutationRoot {
 		"""
 		previewFingerprint: String!,
 		"""
-		Recycle both names of a reported file hard-linked to its download copy. Required when the preview's `hardLinkReason` is set, and refused otherwise.
+		Remove both names of a reported file hard-linked to its download copy. Required when the preview's `hardLinkReason` is set, and refused otherwise.
 		"""
 		recycleBothNames: Boolean
 	): MediaIssuePayload!
@@ -27239,9 +27245,10 @@ type QueryRoot {
 		fileId: ID!
 	): DeletePreviewPayload!
 	"""
-	Preview what approving a bad-file report's recycle-and-search would
-	move into the recycle bin: the reported file, and a copy of the same
-	content still in the download folder it was imported from. A copy that
+	Preview what approving a bad-file report's delete-and-search would
+	remove, and whether it goes to the recycle bin or is deleted for good
+	because the bin is turned off: the reported file, and a copy of the
+	same content still in the download folder it was imported from. A copy that
 	is the reported file's other hard-linked name is reported with
 	`hardLinkReason`. Changes nothing; approval must send this preview's
 	fingerprint.

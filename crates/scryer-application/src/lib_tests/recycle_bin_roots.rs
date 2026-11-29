@@ -2533,6 +2533,25 @@ impl DownloadCopyFixture {
         app
     }
 
+    /// [`Self::app`] with the recycle bin turned off.
+    fn app_without_bin(&self) -> AppUseCase {
+        let settings = settings_with_bin(None);
+        settings
+            .values
+            .try_lock()
+            .expect("fresh settings store")
+            .insert(
+                (
+                    SETTINGS_SCOPE_MEDIA.to_string(),
+                    RECYCLE_BIN_ENABLED_KEY.to_string(),
+                    None,
+                ),
+                "false".to_string(),
+            );
+        self.app(None)
+            .with_test_overrides(|services| services.with_settings(settings))
+    }
+
     fn assert_neighbours_kept(&self) {
         assert_eq!(
             std::fs::read_to_string(&self.library_neighbour).unwrap(),
@@ -2988,4 +3007,114 @@ async fn a_failed_linked_copy_step_leaves_a_state_the_retry_finishes() {
     assert!(!fixture.copy.exists() && !fixture.library_file.exists());
     assert_eq!(fixture.recycled_copies(), 2);
     fixture.assert_neighbours_kept();
+}
+
+/// With the recycle bin off, the confirmed download copy is deleted and
+/// nothing beside it. A copy that changed since the preview stays, and every
+/// copy stays once the bin is on.
+#[tokio::test]
+async fn a_permanent_delete_removes_only_the_confirmed_download_copy() {
+    let fixture = DownloadCopyFixture::new().await;
+    let app = fixture.app_without_bin();
+    let copy = app
+        .media_issue_download_copy(&fixture.issue, None)
+        .await
+        .unwrap()
+        .expect("copy found");
+
+    app.delete_media_issue_download_copy(&fixture.issue, separate("synthetic-stale-version"))
+        .await
+        .unwrap();
+    assert!(fixture.copy.exists(), "a stale version leaves the copy");
+    fixture
+        .app(None)
+        .delete_media_issue_download_copy(&fixture.issue, separate(&copy.version))
+        .await
+        .unwrap();
+    assert!(fixture.copy.exists(), "a bin that is on leaves the copy");
+
+    app.delete_media_issue_download_copy(&fixture.issue, separate(&copy.version))
+        .await
+        .unwrap();
+    assert!(!fixture.copy.exists());
+    assert!(!fixture.bin().exists());
+    assert_eq!(
+        std::fs::read_to_string(&fixture.library_file).unwrap(),
+        "synthetic reported content"
+    );
+    fixture.assert_neighbours_kept();
+}
+
+/// The download copy of a confirmed linked pair is deleted only as the last
+/// name of the file that was confirmed.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_permanent_delete_removes_a_linked_copy_only_as_the_files_last_name() {
+    let fixture = DownloadCopyFixture::new().await;
+    let issue = fixture.link_copy().await;
+    let app = fixture.app_without_bin();
+    let (_, mark) = crate::location::resolution::regular_file_snapshot(&fixture.library_file)
+        .await
+        .unwrap();
+    let copy = app
+        .media_issue_download_copy(&issue, Some(&mark))
+        .await
+        .unwrap()
+        .expect("linked copy");
+
+    app.delete_media_issue_download_copy(&issue, linked(&copy.version))
+        .await
+        .unwrap();
+    assert!(fixture.copy.exists(), "the reported name is still in place");
+
+    std::fs::remove_file(&fixture.library_file).unwrap();
+    app.delete_media_issue_download_copy(&issue, linked("0:0:0:0:0:0:0"))
+        .await
+        .unwrap();
+    assert!(
+        fixture.copy.exists(),
+        "another file is not the confirmed one"
+    );
+
+    app.delete_media_issue_download_copy(&issue, linked(&copy.version))
+        .await
+        .unwrap();
+    assert!(!fixture.copy.exists());
+    fixture.assert_neighbours_kept();
+}
+
+/// A permanent delete counts as done only when the reported file is gone
+/// from an available root, under that report's own receipt.
+#[tokio::test]
+async fn a_permanent_delete_is_finished_only_for_its_own_missing_file() {
+    let fixture = DownloadCopyFixture::new().await;
+    let app = fixture.app_without_bin();
+    let receipt = crate::recycle_bin::MediaIssueDeleteReceipt {
+        deleted_path: fixture.issue.file_path_snapshot.clone(),
+        source_operation_id: fixture.issue.id.clone(),
+    };
+    assert!(
+        !app.finish_media_issue_permanent_delete(&fixture.issue, &receipt)
+            .await
+            .unwrap(),
+        "the file is still in place"
+    );
+    let mut other = receipt.clone();
+    other.source_operation_id = "another-report".to_string();
+    app.finish_media_issue_permanent_delete(&fixture.issue, &other)
+        .await
+        .expect_err("another report's receipt");
+
+    std::fs::remove_file(&fixture.library_file).unwrap();
+    assert!(
+        app.finish_media_issue_permanent_delete(&fixture.issue, &receipt)
+            .await
+            .unwrap()
+    );
+    // A root that went away also reads as a missing file.
+    let away = fixture.title.fixture.temp.path().join("synthetic-away");
+    std::fs::rename(fixture.title.fixture.root_a(), &away).unwrap();
+    app.finish_media_issue_permanent_delete(&fixture.issue, &receipt)
+        .await
+        .expect_err("an unavailable root proves nothing");
 }

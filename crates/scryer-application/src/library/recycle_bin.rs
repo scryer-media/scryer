@@ -178,6 +178,25 @@ pub struct MediaIssueRecycleReceipt {
     pub linked_copy: Option<PreparedRecycleFile>,
 }
 
+/// The receipt of an operator-confirmed removal of a reported file, saved
+/// before the first file is touched, so a retry knows what may already be
+/// done. A recycle keeps the form it was first saved in.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum MediaIssueRemovalReceipt {
+    Recycle(MediaIssueRecycleReceipt),
+    /// A permanent delete, confirmed while the recycle bin was turned off.
+    Permanent(MediaIssueDeleteReceipt),
+}
+
+/// A permanent delete leaves nothing to find again; the receipt names the
+/// report and the one path it covers.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaIssueDeleteReceipt {
+    pub deleted_path: String,
+    pub source_operation_id: String,
+}
+
 pub(crate) struct ReplacedMediaRecycleMetadata<'a> {
     pub original_path: &'a str,
     pub original_file_id: &'a str,
@@ -4338,6 +4357,23 @@ mod tests {
         assert_eq!(read.file, file);
         assert_eq!(read.linked_copy, None);
         assert_eq!(serde_json::to_string(&read).unwrap(), saved);
+        let removal: MediaIssueRemovalReceipt = serde_json::from_str(&saved).unwrap();
+        assert_eq!(removal, MediaIssueRemovalReceipt::Recycle(read));
+        assert_eq!(serde_json::to_string(&removal).unwrap(), saved);
+    }
+
+    /// A permanent delete's receipt is never read as a recycle.
+    #[test]
+    fn a_permanent_delete_receipt_reads_back_as_itself() {
+        let receipt = MediaIssueRemovalReceipt::Permanent(MediaIssueDeleteReceipt {
+            deleted_path: "/synthetic/reported.mkv".to_string(),
+            source_operation_id: "synthetic-media-issue".to_string(),
+        });
+        let saved = serde_json::to_string(&receipt).unwrap();
+        assert_eq!(
+            serde_json::from_str::<MediaIssueRemovalReceipt>(&saved).unwrap(),
+            receipt
+        );
     }
 
     /// A reported file whose other name is a proven linked copy moves into

@@ -780,15 +780,18 @@ pub struct CancelLibraryScanPayload {
 }
 
 #[derive(SimpleObject, Clone)]
-/// What approving a bad-file report's recycle-and-search would move.
+/// What approving a bad-file report's delete-and-search would remove.
 pub struct MediaIssueRecyclePreviewPayload {
-    /// The files the recycle moves, and the fingerprint approval must send.
+    /// The files that are removed, and the fingerprint approval must send.
     pub preview: DeletePreviewPayload,
     /// `MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY` when the reported file's only
     /// other name is its copy in the download folder: approval must then set
-    /// `recycleBothNames` to recycle both names, or be cancelled. Null
+    /// `recycleBothNames` to remove both names, or be cancelled. Null
     /// otherwise.
     pub hard_link_reason: Option<String>,
+    /// True when the recycle bin is turned off, so the files are deleted for
+    /// good. False when they go to the recycle bin.
+    pub permanent: bool,
 }
 
 #[derive(SimpleObject, Clone)]

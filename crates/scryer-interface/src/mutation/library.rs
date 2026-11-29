@@ -932,10 +932,11 @@ impl LibraryMutations {
         Ok(payload)
     }
 
-    /// Confirm recycle-and-search for a report through the existing preview
+    /// Confirm delete-and-search for a report through the existing preview
     /// and fingerprint deletion job, whatever remediation the reporter asked
-    /// for. Takes a pending report, one already marked bad and kept, or one
-    /// whose recycle failed.
+    /// for. The file goes to the recycle bin, or is deleted for good when the
+    /// bin is turned off, as the preview's `permanent` says. Takes a pending
+    /// report, one already marked bad and kept, or one whose delete failed.
     async fn approve_media_issue_recycle_search(
         &self,
         ctx: &Context<'_>,
@@ -943,7 +944,7 @@ impl LibraryMutations {
         #[graphql(desc = "Preview fingerprint from the deletion preview.")]
         preview_fingerprint: String,
         #[graphql(
-            desc = "Recycle both names of a reported file hard-linked to its download copy. Required when the preview's `hardLinkReason` is set, and refused otherwise."
+            desc = "Remove both names of a reported file hard-linked to its download copy. Required when the preview's `hardLinkReason` is set, and refused otherwise."
         )]
         recycle_both_names: Option<bool>,
     ) -> GqlResult<crate::types::MediaIssuePayload> {

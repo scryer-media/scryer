@@ -161,6 +161,386 @@ async fn a_title_manager_can_recycle_a_mark_only_report() {
     }
 }
 
+/// The recycle bin setting the fixture turns on and off.
+#[cfg(unix)]
+async fn seed_recycle_bin_setting(ctx: &TestContext) {
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "media".into(),
+            scope: scryer_application::SETTINGS_SCOPE_MEDIA.into(),
+            key_name: scryer_application::RECYCLE_BIN_ENABLED_KEY.into(),
+            data_type: "boolean".into(),
+            default_value_json: "true".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed the recycle bin setting");
+}
+
+/// Turn the recycle bin on or off.
+#[cfg(unix)]
+async fn set_recycle_bin(app: &scryer_application::AppUseCase, operator: &User, enabled: bool) {
+    app.update_recycle_bin_settings(
+        operator,
+        scryer_application::UpdateRecycleBinSettings {
+            enabled: Some(enabled),
+            path: None,
+            retention_days: None,
+        },
+    )
+    .await
+    .expect("set the recycle bin");
+}
+
+/// The report once its removal is no longer running, waited for by its id.
+#[cfg(unix)]
+async fn settled_media_issue(
+    store: &scryer_infrastructure_library::media::libraries::state_store::BlocklistStore,
+    issue_id: &str,
+) -> scryer_domain::MediaIssue {
+    use scryer_application::BlocklistRepository;
+
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let issue = store
+                .get_media_issue(issue_id)
+                .await
+                .expect("read report")
+                .expect("report exists");
+            if issue.execution_status != scryer_domain::MediaIssueExecutionStatus::Recycling {
+                return issue;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("the removal settles")
+}
+
+/// How many files under `dir` hold `content`, at any depth.
+#[cfg(unix)]
+fn files_holding(dir: &std::path::Path, content: &[u8]) -> usize {
+    std::fs::read_dir(dir)
+        .expect("read folder")
+        .map(|entry| entry.expect("entry").path())
+        .map(|path| {
+            if path.is_dir() {
+                files_holding(&path, content)
+            } else {
+                usize::from(std::fs::read(&path).expect("read file") == content)
+            }
+        })
+        .sum()
+}
+
+/// With the recycle bin on, the reported file goes to the bin; with it off,
+/// the file is deleted outright. Either way its neighbours stay, and a
+/// preview from before the bin was turned on or off removes nothing.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_reported_file_is_recycled_or_deleted_outright_by_the_recycle_bin_setting() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Delete Mode Fixture", "97112").await;
+    seed_recycle_bin_setting(&ctx).await;
+    let root = fixture.season_dir.parent().unwrap().parent().unwrap();
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store.clone()));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let neighbour = fixture.season_dir.join("synthetic-neighbour.mkv");
+    std::fs::write(&neighbour, b"synthetic neighbour").expect("neighbour");
+
+    for (index, bin_on) in [true, false].into_iter().enumerate() {
+        set_recycle_bin(&app, &operator, bin_on).await;
+        let (file_id, path) = seed_primary_file(
+            &ctx,
+            &fixture,
+            &format!("synthetic-mode-{index}.mkv"),
+            &fixture.episodes[index],
+        )
+        .await;
+        let content = std::fs::read(&path).expect("read fixture");
+        let issue = app
+            .submit_media_issue(
+                &operator,
+                SubmitMediaIssueInput {
+                    media_file_id: file_id.clone(),
+                    reason: scryer_domain::MediaIssueReason::WrongContent,
+                    details: None,
+                    remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+                },
+            )
+            .await
+            .expect("submit report");
+        let preview = app
+            .preview_media_issue_recycle(&operator, &issue.id)
+            .await
+            .expect("preview");
+        assert_eq!(preview.permanent, !bin_on);
+
+        set_recycle_bin(&app, &operator, !bin_on).await;
+        let stale = app
+            .approve_media_issue_recycle_search(
+                &operator,
+                &issue.id,
+                &preview.preview.fingerprint,
+                false,
+            )
+            .await
+            .expect_err("the bin changed after the preview");
+        assert_eq!(stale.validation_reason(), Some("DELETE_PREVIEW_STALE"));
+        assert_eq!(std::fs::read(&path).expect("file kept"), content);
+        set_recycle_bin(&app, &operator, bin_on).await;
+
+        app.approve_media_issue_recycle_search(
+            &operator,
+            &issue.id,
+            &preview.preview.fingerprint,
+            false,
+        )
+        .await
+        .expect("confirm");
+        let settled = settled_media_issue(&store, &issue.id).await;
+        assert_eq!(settled.execution_error_code, None, "{settled:?}");
+        assert!(!path.exists());
+        assert_eq!(files_holding(root, &content), usize::from(bin_on));
+        assert!(
+            ctx.media_files
+                .get_media_file_by_id(&file_id)
+                .await
+                .expect("read file row")
+                .is_none()
+        );
+        assert_eq!(
+            std::fs::read(&neighbour).expect("neighbour kept"),
+            b"synthetic neighbour"
+        );
+    }
+}
+
+/// A recycle bin that is on but whose folder sits inside the library cannot
+/// be used: the preview refuses, and the file is not deleted outright instead.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_reported_file_is_kept_while_the_recycle_bin_is_on_but_unusable() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Unusable Bin Fixture", "97114").await;
+    seed_recycle_bin_setting(&ctx).await;
+    let root = fixture.season_dir.parent().unwrap().parent().unwrap();
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "media".into(),
+            scope: scryer_application::SETTINGS_SCOPE_MEDIA.into(),
+            key_name: scryer_application::RECYCLE_BIN_PATH_KEY.into(),
+            data_type: "string".into(),
+            default_value_json: json!(root.join("bin").to_string_lossy()).to_string(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed an unusable recycle bin path");
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let (file_id, path) = seed_primary_file(
+        &ctx,
+        &fixture,
+        "synthetic-unusable-bin.mkv",
+        &fixture.episodes[0],
+    )
+    .await;
+    let content = std::fs::read(&path).expect("read fixture");
+    let issue = app
+        .submit_media_issue(
+            &operator,
+            SubmitMediaIssueInput {
+                media_file_id: file_id,
+                reason: scryer_domain::MediaIssueReason::WrongContent,
+                details: None,
+                remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+            },
+        )
+        .await
+        .expect("submit report");
+
+    let refused = app
+        .preview_media_issue_recycle(&operator, &issue.id)
+        .await
+        .expect_err("the bin cannot be used");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("LIBRARY_RECYCLE_BIN_PATH_UNSAFE")
+    );
+    assert_eq!(std::fs::read(&path).expect("file kept"), content);
+}
+
+/// A permanent delete a restart interrupted keeps the file when the recycle
+/// bin was turned on meanwhile, can be confirmed again as a recycle, and
+/// finishes from its receipt when the file was already deleted.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_interrupted_permanent_delete_follows_its_receipt_and_the_bin_setting() {
+    use scryer_application::BlocklistRepository;
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_domain::{MediaIssueExecutionStatus, MediaIssueRemediation};
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Interrupted Delete Fixture", "97113").await;
+    seed_recycle_bin_setting(&ctx).await;
+    let root = fixture.season_dir.parent().unwrap().parent().unwrap();
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store.clone()));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+
+    #[derive(PartialEq)]
+    enum After {
+        BinTurnedOn,
+        AlreadyDeleted,
+        ConfirmedAgain,
+    }
+    for (index, after) in [
+        After::BinTurnedOn,
+        After::AlreadyDeleted,
+        After::ConfirmedAgain,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        set_recycle_bin(&app, &operator, false).await;
+        let (file_id, path) = seed_primary_file(
+            &ctx,
+            &fixture,
+            &format!("synthetic-interrupted-{index}.mkv"),
+            &fixture.episodes[index],
+        )
+        .await;
+        let content = std::fs::read(&path).expect("read fixture");
+        let issue = app
+            .submit_media_issue(
+                &operator,
+                SubmitMediaIssueInput {
+                    media_file_id: file_id.clone(),
+                    reason: scryer_domain::MediaIssueReason::WrongContent,
+                    details: None,
+                    remediation: MediaIssueRemediation::MarkBad,
+                },
+            )
+            .await
+            .expect("submit report");
+        let preview = app
+            .preview_media_issue_recycle(&operator, &issue.id)
+            .await
+            .expect("preview");
+        assert!(preview.permanent);
+        // The state a restart finds: confirmed, its receipt saved, and the
+        // file deleted or not yet.
+        assert!(
+            store
+                .confirm_media_issue(scryer_application::ConfirmMediaIssue {
+                    issue_id: &issue.id,
+                    reviewer_user_id: Some(&operator.id),
+                    remediation: MediaIssueRemediation::RecycleAndSearch,
+                    title_id: &issue.title_id,
+                    content: &issue.content,
+                    release: None,
+                    reason: issue.reason.as_str(),
+                    blocks_imports: false,
+                    recycle_fingerprint: Some(&preview.preview.fingerprint),
+                    matching_media_file_ids: std::slice::from_ref(&file_id),
+                })
+                .await
+                .expect("confirm")
+        );
+        store
+            .save_media_issue_recycle_receipt(
+                &issue.id,
+                &json!({
+                    "deleted_path": issue.file_path_snapshot,
+                    "source_operation_id": issue.id,
+                })
+                .to_string(),
+            )
+            .await
+            .expect("save receipt");
+        match after {
+            After::BinTurnedOn => {
+                set_recycle_bin(&app, &operator, true).await;
+                app.resume_interrupted_media_issue_recycles()
+                    .await
+                    .expect("resume");
+                let settled = settled_media_issue(&store, &issue.id).await;
+                assert_eq!(
+                    settled.execution_status,
+                    MediaIssueExecutionStatus::RecycleFailed
+                );
+                assert_eq!(
+                    settled.execution_error_code.as_deref(),
+                    Some("DELETE_PREVIEW_STALE")
+                );
+                assert_eq!(std::fs::read(&path).expect("file kept"), content);
+                continue;
+            }
+            After::AlreadyDeleted => {
+                std::fs::remove_file(&path).expect("delete before the restart");
+                app.resume_interrupted_media_issue_recycles()
+                    .await
+                    .expect("resume");
+            }
+            After::ConfirmedAgain => {
+                store
+                    .set_media_issue_execution_status(
+                        &issue.id,
+                        MediaIssueExecutionStatus::RecycleFailed,
+                        None,
+                    )
+                    .await
+                    .expect("failed removal");
+                set_recycle_bin(&app, &operator, true).await;
+                let preview = app
+                    .preview_media_issue_recycle(&operator, &issue.id)
+                    .await
+                    .expect("preview again");
+                assert!(!preview.permanent);
+                app.approve_media_issue_recycle_search(
+                    &operator,
+                    &issue.id,
+                    &preview.preview.fingerprint,
+                    false,
+                )
+                .await
+                .expect("confirm as a recycle");
+            }
+        }
+        let settled = settled_media_issue(&store, &issue.id).await;
+        assert_eq!(settled.execution_error_code, None, "{settled:?}");
+        assert!(!path.exists());
+        assert_eq!(
+            files_holding(root, &content),
+            usize::from(after == After::ConfirmedAgain)
+        );
+        assert!(
+            ctx.media_files
+                .get_media_file_by_id(&file_id)
+                .await
+                .expect("read file row")
+                .is_none()
+        );
+    }
+}
+
 /// A member with Manage Titles reports a file wherever a member with Request
 /// can; a member who can only view the library still cannot.
 #[tokio::test]
@@ -768,7 +1148,10 @@ async fn series_with_three_episodes(
 
 async fn reassign_fixture(ctx: &TestContext, name: &str, tvdb_id: &str) -> ReassignFixture {
     seed_typed_settings_definitions(ctx).await;
-    let media_root = tempfile::tempdir().expect("media root tempdir");
+    // Removing a reported file refuses symlinked ancestors, and macOS links
+    // its temp folder.
+    let base = std::fs::canonicalize(std::env::temp_dir()).expect("temp dir");
+    let media_root = tempfile::tempdir_in(base).expect("media root tempdir");
     configure_default_library_root(ctx, MediaFacet::Series, media_root.path()).await;
     let (title, episodes) = series_with_three_episodes(ctx, name, tvdb_id).await;
     let title_dir = media_root.path().join(format!("{name} (2024)"));

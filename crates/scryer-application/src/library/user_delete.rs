@@ -1047,19 +1047,22 @@ impl AppUseCase {
         .map(|_| ())
     }
 
-    /// Move the one reported file into the recycle bin after the operator
-    /// confirmed its preview, and return its receipt. Nothing else is moved
-    /// here. The receipt is saved before the move so a retry can finish from
-    /// it. A file with another name is moved only when the confirmation
-    /// chose to recycle both names of a linked pair and that other name is
+    /// Remove the one reported file after the operator confirmed its preview,
+    /// and return its receipt: into the recycle bin, or outright when the bin
+    /// is turned off and the confirmation says so. A confirmation made while
+    /// the bin was the other way is refused. Nothing else is removed here.
+    /// The receipt is saved before the file is touched so a retry can finish
+    /// from it. A file with another name is removed only when the
+    /// confirmation chose both names of a linked pair and that other name is
     /// still the download copy the preview showed.
-    pub(crate) async fn recycle_reviewed_media_file(
+    pub(crate) async fn remove_reviewed_media_file(
         &self,
         issue: &scryer_domain::MediaIssue,
         file: &crate::TitleMediaFile,
         confirmation: &crate::DeleteExecutionConfirmation,
-        saved_receipt: Option<crate::recycle_bin::PreparedRecycleFile>,
-    ) -> AppResult<crate::recycle_bin::PreparedRecycleFile> {
+        saved_receipt: Option<crate::recycle_bin::MediaIssueRemovalReceipt>,
+    ) -> AppResult<crate::recycle_bin::MediaIssueRemovalReceipt> {
+        use crate::recycle_bin::MediaIssueRemovalReceipt;
         let (file_fingerprint, confirmed_copy) =
             crate::media_issues::split_media_issue_recycle_fingerprint(
                 &confirmation.preview_fingerprint,
@@ -1083,7 +1086,7 @@ impl AppUseCase {
         let changed = || {
             AppError::validation_refused(
                 crate::delete_refusal::PREVIEW_STALE,
-                "the reviewed primary file changed; nothing was recycled",
+                "the reviewed primary file changed; nothing was removed",
             )
         };
         if context.title_id != issue.title_id
@@ -1099,6 +1102,12 @@ impl AppUseCase {
         let config = self
             .recycle_bin_config_for_media_root_path(Some(&root))
             .await;
+        let permanent = crate::media_issues::media_issue_fingerprint_is_permanent(
+            &confirmation.preview_fingerprint,
+        );
+        if permanent == config.enabled {
+            return Err(Self::recycle_bin_changed_refusal());
+        }
         let (version, mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
         if !cfg!(unix) {
             // The persisted non-Unix version does not identify a file after a move.
@@ -1128,8 +1137,30 @@ impl AppUseCase {
             return Err(changed());
         }
         crate::location::title_folder_recovery::inspect_path(&path, false).await?;
+        if permanent {
+            let receipt =
+                MediaIssueRemovalReceipt::Permanent(crate::recycle_bin::MediaIssueDeleteReceipt {
+                    deleted_path: issue.file_path_snapshot.clone(),
+                    source_operation_id: issue.id.clone(),
+                });
+            match saved_receipt {
+                Some(saved) if saved == receipt => {}
+                Some(_) => return Err(changed()),
+                None => {
+                    self.store_media_issue_recycle_receipt(&issue.id, &receipt)
+                        .await?;
+                }
+            }
+            // Read last: what is unlinked is the file that was reviewed.
+            if crate::location::resolution::file_version(&path).await? != version {
+                return Err(changed());
+            }
+            crate::fs_safety::remove_file_safely(&path).await?;
+            return Ok(receipt);
+        }
         let prepared = match saved_receipt {
-            Some(prepared) => prepared,
+            Some(MediaIssueRemovalReceipt::Recycle(saved)) => saved.file,
+            Some(MediaIssueRemovalReceipt::Permanent(_)) => return Err(changed()),
             None => {
                 let mut receipt = crate::recycle_bin::RecycleManifest::pending_upgrade(
                     file.file_path.clone(),
@@ -1146,10 +1177,12 @@ impl AppUseCase {
                     crate::recycle_bin::prepare_conflict_recycle(&config, &path, receipt).await?;
                 self.store_media_issue_recycle_receipt(
                     &issue.id,
-                    &crate::recycle_bin::MediaIssueRecycleReceipt {
-                        file: prepared.clone(),
-                        linked_copy: None,
-                    },
+                    &MediaIssueRemovalReceipt::Recycle(
+                        crate::recycle_bin::MediaIssueRecycleReceipt {
+                            file: prepared.clone(),
+                            linked_copy: None,
+                        },
+                    ),
                 )
                 .await?;
                 prepared
@@ -1163,13 +1196,92 @@ impl AppUseCase {
             linked_copy.as_deref(),
         )
         .await?;
-        Ok(prepared)
+        Ok(MediaIssueRemovalReceipt::Recycle(
+            crate::recycle_bin::MediaIssueRecycleReceipt {
+                file: prepared,
+                linked_copy: None,
+            },
+        ))
+    }
+
+    /// The refusal of a confirmation made before the recycle bin was turned
+    /// on or off: the operator confirmed the other way of removing the file.
+    pub(crate) fn recycle_bin_changed_refusal() -> AppError {
+        AppError::validation_refused(
+            crate::delete_refusal::PREVIEW_STALE,
+            "the recycle bin was turned on or off after the preview; nothing was removed",
+        )
+    }
+
+    /// Whether a permanent delete whose receipt was saved already ran: the
+    /// reported path is gone from a library root that is available. `false`
+    /// when the reported file is still in place.
+    pub(crate) async fn finish_media_issue_permanent_delete(
+        &self,
+        issue: &scryer_domain::MediaIssue,
+        receipt: &crate::recycle_bin::MediaIssueDeleteReceipt,
+    ) -> AppResult<bool> {
+        if receipt.source_operation_id != issue.id
+            || receipt.deleted_path != issue.file_path_snapshot
+        {
+            return Err(AppError::validation_refused(
+                crate::delete_refusal::PREVIEW_STALE,
+                "the delete receipt no longer matches the reviewed file",
+            ));
+        }
+        let path = stored_path_to_path_buf(&issue.file_path_snapshot);
+        // An unmounted root also reads as a missing file.
+        let (_, root) = self.media_issue_bin_config(issue).await?;
+        tokio::task::spawn_blocking(move || crate::fs_safety::ensure_root_available(&root))
+            .await
+            .map_err(|error| AppError::Repository(error.to_string()))??;
+        let reading = Disk::process().uncached(&path).await;
+        reading
+            .exists()
+            .map(|exists| !exists)
+            .ok_or_else(|| AppError::Repository(reading.absence().to_string()))
+    }
+
+    /// Permanently delete the download copy the operator confirmed, after
+    /// the reported file itself was deleted. A copy that is gone, no longer
+    /// holds the reported content, or changed since the preview is left in
+    /// place, and so is every copy once the recycle bin is turned on. A
+    /// linked copy must be the last name of the file the preview showed.
+    pub(crate) async fn delete_media_issue_download_copy(
+        &self,
+        issue: &scryer_domain::MediaIssue,
+        confirmed: crate::media_issues::ConfirmedDownloadCopy<'_>,
+    ) -> AppResult<()> {
+        let Some(copy) = self.media_issue_download_copy(issue, None).await? else {
+            return Ok(());
+        };
+        let (mut config, _) = self.media_issue_bin_config(issue).await?;
+        if config.enabled || !confirmed.is_last_name(&copy) {
+            tracing::warn!(
+                issue_id = %issue.id,
+                path = %copy.path.display(),
+                "the download copy or the recycle bin changed after the delete preview; the copy was left in place"
+            );
+            return Ok(());
+        }
+        // The copy is only ever deleted inside the download folder the
+        // import recorded.
+        config.source_roots = vec![copy.download_dir.clone()];
+        crate::recycle_bin::ensure_source_within_roots(&config, &copy.path)?;
+        // Read last: what is unlinked is the file that was just proven.
+        if crate::location::resolution::file_version(&copy.path).await? != copy.version {
+            return Err(AppError::validation_refused(
+                crate::delete_refusal::PREVIEW_STALE,
+                "the download copy changed before it was deleted; it was left in place",
+            ));
+        }
+        crate::fs_safety::remove_file_safely_if_exists(&copy.path).await
     }
 
     async fn store_media_issue_recycle_receipt(
         &self,
         issue_id: &str,
-        receipt: &crate::recycle_bin::MediaIssueRecycleReceipt,
+        receipt: &crate::recycle_bin::MediaIssueRemovalReceipt,
     ) -> AppResult<()> {
         let json = serde_json::to_string(receipt).map_err(|error| {
             AppError::Repository(format!("could not encode the recycle receipt: {error}"))
@@ -1334,10 +1446,12 @@ impl AppUseCase {
                         .await?;
                 self.store_media_issue_recycle_receipt(
                     &issue.id,
-                    &crate::recycle_bin::MediaIssueRecycleReceipt {
-                        file: receipt.file.clone(),
-                        linked_copy: Some(reserved.clone()),
-                    },
+                    &crate::recycle_bin::MediaIssueRemovalReceipt::Recycle(
+                        crate::recycle_bin::MediaIssueRecycleReceipt {
+                            file: receipt.file.clone(),
+                            linked_copy: Some(reserved.clone()),
+                        },
+                    ),
                 )
                 .await?;
                 reserved

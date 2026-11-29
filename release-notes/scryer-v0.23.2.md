@@ -44,14 +44,14 @@ These changes are relative to v0.23.1.
 ## Bad-file reports
 
 - Mark bad on a media file reports it as corrupted, wrong content, wrong language, audio out of sync, poor quality or something else. Reporting needs Request or Manage Titles on the library.
-- A report asks either to mark the file bad, or to mark it bad, recycle it and search for a replacement.
-- Report rules use the `mark_bad` and `reject_report` heads and read `input.report`. They cannot approve a recycle. A report waits for review when no rule decides it, rules disagree, a rule is held or evaluation fails. One rule cannot mix request and report heads.
+- A report asks either to mark the file bad, or to mark it bad, delete it and search for a replacement.
+- Report rules use the `mark_bad` and `reject_report` heads and read `input.report`. They cannot approve a delete. A report waits for review when no rule decides it, rules disagree, a rule is held or evaluation fails. One rule cannot mix request and report heads.
 - Reports are reviewed per library on the Requests page. Resolving one needs Manage Titles.
 - A marked file stays in place and is not counted as missing. An upgrade that would replace it is held for review.
 - An import whose content matches a file marked bad for the title is refused. A wrong-content report marks only its own file and blocks only that release.
-- Recycling always needs an operator's confirmation, and takes the file's copy in the download folder with it. When that copy is a hard link of the file, both names go only after a separate confirmation. A file with any other hard link cannot be recycled this way, nor can any reported file on Windows.
+- Deleting a reported file always needs an operator's confirmation, whatever the report asked for, and takes the file's copy in the download folder with it. Both go to the recycle bin, or are deleted permanently when the recycle bin is off. When that copy is a hard link of the file, both names go only after a separate confirmation. A file with any other hard link cannot be deleted this way, nor can any reported file on Windows.
 - Restoring a recycled file that matches a bad file needs confirmation, which also unmarks it.
-- A bad file appears in its title's blocked releases. Removing it there unmarks the file. Reports and blocklist entries are kept.
+- A bad file appears in its title's blocked releases. Unmark as bad there clears the mark. Reports and blocklist entries are kept.
 
 ## Download clients
 

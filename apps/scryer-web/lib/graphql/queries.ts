@@ -1389,6 +1389,7 @@ export const mediaIssueRecyclePreviewQuery = `query MediaIssueRecyclePreview($is
     preview {${DELETE_PREVIEW_FIELDS}
     }
     hardLinkReason
+    permanent
   }
 }`;
 
@@ -4744,13 +4745,6 @@ export const mediaIssuesQuery = `query MediaIssues($libraryId: ID!, $status: Med
     executionErrorCode
     details
     createdAt
-  }
-}`;
-
-export const mediaIssueRecycleSettingsQuery = `query MediaIssueRecycleSettings {
-  recycleBinSettings {
-    enabled
-    validationError
   }
 }`;
 

@@ -72,7 +72,7 @@ const ru: LocaleDictionary = {
     "Это заменило бы файл, помеченный плохим для тайтла, поэтому действие ждёт проверки.",
   "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
     "Этот отчёт не подходит для выбранного действия.",
-  "error.reason.MEDIA_RECYCLE_FAILED": "Не удалось переместить файл в корзину.",
+  "error.reason.MEDIA_RECYCLE_FAILED": "Не удалось удалить файл.",
   "error.reason.MEDIA_DETAILS_TOO_LONG":
     "Описание слишком длинное. Не более 4096 символов.",
   "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
@@ -81,7 +81,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
     "У файла есть другие жёсткие ссылки, поэтому удаление его не освободит. Пометьте его плохим.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
-    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки. Переместите в корзину оба имени или отмените.",
+    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки. Удалите оба имени или отмените.",
   "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
     "Удаление файла по отчёту не поддерживается на этой платформе. Пометьте его плохим.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
@@ -3449,9 +3449,9 @@ const ru: LocaleDictionary = {
   "mediaFile.markBadOnly": "Только пометить",
   "mediaFile.markBadOnlyHint":
     "Оставить файл на диске и пометить его как плохой, чтобы тот же файл больше не импортировался для этого тайтла.",
-  "mediaFile.markBadRecycleSearch": "Пометить, переместить и искать замену",
-  "mediaFile.markBadRecycleSearchHint":
-    "Также попросить оператора переместить файл в корзину и найти замену.",
+  "mediaFile.markBadDeleteSearch": "Пометить, удалить и искать замену",
+  "mediaFile.markBadDeleteSearchHint":
+    "Также попросить оператора удалить файл и найти замену.",
   "mediaFile.markBadReason": "Что не так с этим файлом?",
   "mediaIssue.reasonLabel": "Причина",
   "mediaIssue.reason.corrupted":
@@ -3487,30 +3487,34 @@ const ru: LocaleDictionary = {
   "mediaIssue.executionError": "Ошибка выполнения",
   "mediaIssue.notStarted": "Не начато",
   "mediaIssue.blocked": "Помечен плохим",
-  "mediaIssue.recycling": "Перемещение",
-  "mediaIssue.recycleFailed": "Перемещение не выполнено",
+  "mediaIssue.deleting": "Удаление",
+  "mediaIssue.deleteFailed": "Удаление не выполнено",
   "mediaIssue.noEligibleRelease": "Нет подходящего релиза",
   "mediaIssue.downloadQueued": "Загрузка поставлена в очередь",
   "mediaIssue.replacementImported": "Замена импортирована",
   "mediaIssue.searching": "Поиск замены",
-  "mediaIssue.recycle": "В корзину",
-  "mediaIssue.recycleTitle": "Переместить файл в корзину и искать замену?",
-  "mediaIssue.recycleHint":
+  "mediaIssue.delete": "Удалить",
+  "mediaIssue.deleteTitle": "Удалить файл и искать замену?",
+  "mediaIssue.deleteHint":
+    "Файл помечается плохим и удаляется вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+  "mediaIssue.deleteRecycleHint":
     "Файл помечается плохим и перемещается в корзину вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
-  "mediaIssue.recycleAndSearch": "В корзину и искать",
+  "mediaIssue.deletePermanentHint":
+    "Корзина отключена. Файл помечается плохим и удаляется безвозвратно вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+  "mediaIssue.deleteAndSearch": "Удалить и искать",
   "mediaIssue.markBadKeepFile": "Пометить и оставить файл",
   "mediaIssue.markBadTitle": "Пометить этот файл плохим?",
   "mediaIssue.markBadHint":
     "Файл остаётся на диске. Тот же файл больше не импортируется для этого тайтла.",
   "mediaIssue.rejectTitle": "Отклонить этот отчёт?",
   "mediaIssue.hardLinkedPair":
-    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки: оба имени указывают на одни и те же данные. Место освободится, только если оба имени попадут в корзину. Переместите в корзину оба имени или отмените.",
-  "mediaIssue.recycleBothNames": "Переместить оба имени в корзину",
+    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки: оба имени указывают на одни и те же данные. Место освободится, только если удалить оба имени. Удалите оба имени или отмените.",
+  "mediaIssue.deleteBothNames": "Удалить оба имени",
   "mediaIssue.unexpectedPreviewScope":
     "Предварительный просмотр затрагивает неожидаемый набор файлов.",
   "mediaIssue.reviewSaved": "Проверка сохранена",
-  "mediaIssue.recycleUnavailable":
-    "Корзина отключена или недоступна. Файл всё равно можно пометить плохим и оставить.",
+  "mediaIssue.recycleBinUnavailable":
+    "Корзина включена, но недоступна, поэтому ничего не удалено. Проверьте её настройки или пометьте файл плохим и оставьте.",
   "mediaIssue.remediationUnavailable":
     "Этот отчёт не подходит для выбранного действия.",
   "mediaIssue.reportedFileChanged":

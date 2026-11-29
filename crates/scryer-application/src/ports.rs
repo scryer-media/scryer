@@ -11952,6 +11952,20 @@ pub trait BlocklistRepository: Send + Sync {
         Ok(None)
     }
 
+    /// Start a failed removal again under a newly confirmed fingerprint, and
+    /// drop the receipt of the removal it replaces. The caller has proven the
+    /// reported file is still in place. `Ok(false)` when the removal was no
+    /// longer a failed one.
+    async fn restart_media_issue_recycle(
+        &self,
+        _id: &str,
+        _preview_fingerprint: &str,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
     /// The preview fingerprint the operator confirmed for the report's recycle.
     async fn get_media_issue_recycle_fingerprint(&self, _id: &str) -> AppResult<Option<String>> {
         Ok(None)

@@ -7,6 +7,8 @@ export type MediaIssueRemediation = "MARK_BAD" | "RECYCLE_AND_SEARCH";
 export type MediaIssueRecyclePreviewPayload = {
   preview: DeletePreview;
   hardLinkReason: string | null;
+  /** The recycle bin is turned off, so the files are deleted for good. */
+  permanent: boolean;
 };
 
 export type MediaIssueReason =

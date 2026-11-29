@@ -2522,9 +2522,10 @@ impl CatalogQueries {
         Ok(from_delete_preview(preview))
     }
 
-    /// Preview what approving a bad-file report's recycle-and-search would
-    /// move into the recycle bin: the reported file, and a copy of the same
-    /// content still in the download folder it was imported from. A copy that
+    /// Preview what approving a bad-file report's delete-and-search would
+    /// remove, and whether it goes to the recycle bin or is deleted for good
+    /// because the bin is turned off: the reported file, and a copy of the
+    /// same content still in the download folder it was imported from. A copy that
     /// is the reported file's other hard-linked name is reported with
     /// `hardLinkReason`. Changes nothing; approval must send this preview's
     /// fingerprint.
@@ -2542,6 +2543,7 @@ impl CatalogQueries {
         Ok(MediaIssueRecyclePreviewPayload {
             preview: from_delete_preview(preview.preview),
             hard_link_reason: preview.hard_link_reason.map(str::to_string),
+            permanent: preview.permanent,
         })
     }
 

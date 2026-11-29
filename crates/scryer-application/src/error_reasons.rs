@@ -6461,9 +6461,9 @@ pub mod media {
     pub const BAD_FILE_LOOKUP_FAILED: &str = "MEDIA_BAD_FILE_LOOKUP_FAILED";
     /// An upgrade would replace a file marked bad, so it waits for review.
     pub const UPGRADE_REPLACES_BAD_FILE: &str = "MEDIA_UPGRADE_REPLACES_BAD_FILE";
-    /// The report is not, or is no longer, an authorized recycle.
+    /// The report is not, or is no longer, an authorized delete.
     pub const REMEDIATION_NOT_AVAILABLE: &str = "MEDIA_REMEDIATION_NOT_AVAILABLE";
-    /// A confirmed recycle stopped before it finished.
+    /// A confirmed delete stopped before it finished.
     pub const RECYCLE_FAILED: &str = "MEDIA_RECYCLE_FAILED";
     /// A report's details are longer than the limit.
     pub const DETAILS_TOO_LONG: &str = "MEDIA_DETAILS_TOO_LONG";
@@ -6471,12 +6471,12 @@ pub mod media {
     pub const REASON_REQUIRES_DETAILS: &str = "MEDIA_REASON_REQUIRES_DETAILS";
     /// A report reason is not one of the known reasons.
     pub const REASON_UNKNOWN: &str = "MEDIA_REASON_UNKNOWN";
-    /// The reported file has other hard links, so recycling it would not free it.
+    /// The reported file has other hard links, so deleting it would not free it.
     pub const RECYCLE_HARDLINKED_FILE: &str = "MEDIA_RECYCLE_HARDLINKED_FILE";
     /// The reported file's only other name is its copy in the download folder;
-    /// the recycle moves both names only when the operator chooses that.
+    /// the delete takes both names only when the operator chooses that.
     pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str = "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
-    /// Recycling a reported file is not supported on this platform.
+    /// Deleting a reported file is not supported on this platform.
     pub const RECYCLE_UNSUPPORTED_PLATFORM: &str = "MEDIA_RECYCLE_UNSUPPORTED_PLATFORM";
     /// The recycled item is a file marked bad; confirm to restore it and clear the mark.
     pub const RESTORE_MATCHES_BAD_FILE: &str = "MEDIA_RESTORE_MATCHES_BAD_FILE";
