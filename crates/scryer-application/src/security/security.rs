@@ -1054,7 +1054,8 @@ impl AppUseCase {
 
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
         let signing_key = self.derive_jwt_key(&signing_seed, &authorization_fingerprint);
-        let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+        let key = jsonwebtoken::EncodingKey::from_secret(&signing_key)
+            .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
 
         let token = jsonwebtoken::encode(&header, &claims, &key)
             .map_err(|err| AppError::Repository(format!("failed to issue token: {err}")))?;
@@ -1260,7 +1261,8 @@ impl AppUseCase {
             seeders: selection.seeders,
         };
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-        let key = jsonwebtoken::EncodingKey::from_secret(signing_key);
+        let key = jsonwebtoken::EncodingKey::from_secret(signing_key)
+            .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
 
         jsonwebtoken::encode(&header, &claims, &key).map_err(|err| {
             AppError::Repository(format!("failed to issue release candidate token: {err}"))
@@ -1285,7 +1287,8 @@ impl AppUseCase {
             filename: filename.to_string(),
         };
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-        let key = jsonwebtoken::EncodingKey::from_secret(signing_key);
+        let key = jsonwebtoken::EncodingKey::from_secret(signing_key)
+            .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
         let token = jsonwebtoken::encode(&header, &claims, &key).map_err(|err| {
             AppError::Repository(format!("failed to issue backup download token: {err}"))
         })?;
@@ -1371,7 +1374,8 @@ impl AppUseCase {
         let mut validation = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::HS256);
         validation.validate_exp = true;
         validation.set_issuer(&[self.auth.issuer.as_str()]);
-        let key = jsonwebtoken::DecodingKey::from_secret(&signing_key);
+        let key = jsonwebtoken::DecodingKey::from_secret(&signing_key)
+            .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
         let claims = jsonwebtoken::decode::<BackupDownloadTokenClaims>(token, &key, &validation)
             .map_err(|err| {
                 AppError::unauthorized_reason(
@@ -1450,7 +1454,8 @@ impl AppUseCase {
         let mut validation = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::HS256);
         validation.validate_exp = true;
         validation.set_issuer(&[self.auth.issuer.as_str()]);
-        let key = jsonwebtoken::DecodingKey::from_secret(&signing_key);
+        let key = jsonwebtoken::DecodingKey::from_secret(&signing_key)
+            .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
         let claims = jsonwebtoken::decode::<ReleaseCandidateTokenClaims>(token, &key, &validation)
             .map_err(|err| {
                 if matches!(
@@ -1581,7 +1586,8 @@ impl AppUseCase {
                     "unknown token subject",
                 )
             })?;
-        let key = jsonwebtoken::DecodingKey::from_secret(&signing_key);
+        let key = jsonwebtoken::DecodingKey::from_secret(&signing_key)
+            .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
 
         let verified =
             jsonwebtoken::decode::<JwtClaims>(token, &key, &validation).map_err(|err| {

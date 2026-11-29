@@ -94,8 +94,8 @@ wiremock = { workspace = true }
 # Fixed IANA zones so schedule tests can exercise daylight-saving transitions
 # regardless of the host time zone.
 chrono-tz = "0.10.4"
-# Reference implementation the in-house cron evaluator is compared against.
-croner = "4.0.0"
+# Test-only reference for the in-house schedule evaluator.
+croner = "5.0.1"
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
 metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
@@ -110,5 +110,5 @@ bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
-h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.0" }
-h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.0" }
+h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
+h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }

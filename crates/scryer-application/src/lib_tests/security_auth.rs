@@ -588,7 +588,7 @@ async fn token_signed_without_auth_session_version_authenticates() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
     let decoded = app
@@ -642,7 +642,7 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
         jsonwebtoken::encode(
             &header,
             &claims,
-            &jsonwebtoken::EncodingKey::from_secret(&signing_key),
+            &jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key"),
         )
         .expect("encode token")
     };
@@ -829,7 +829,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode legacy token");
 
     let (decoded, token_claims) = app
@@ -1069,7 +1069,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
     let error = app
@@ -1130,7 +1130,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
     let error = app
@@ -1787,7 +1787,7 @@ async fn backup_download_token_rejects_wrong_kind_and_expired_claims() {
         .await
         .expect("signing key should resolve");
     let now = Utc::now();
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
 
     let wrong_kind = crate::types::BackupDownloadTokenClaims {
@@ -1914,7 +1914,7 @@ async fn expired_token_returns_unauthorized() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let expired_token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
     let result = app.authenticate_token(&expired_token).await;
     assert!(result.is_err(), "expired token should be rejected");
@@ -1959,7 +1959,7 @@ async fn wrong_issuer_token_returns_unauthorized() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let bad_token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
     let result = app.authenticate_token(&bad_token).await;
     assert!(
@@ -2611,7 +2611,7 @@ async fn token_permission_claims_do_not_override_database_authorization() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
-    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
+    let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
 
     let authenticated = app

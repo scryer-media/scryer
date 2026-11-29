@@ -1,9 +1,7 @@
 //! Five-field crontab expressions: parsing and next-occurrence search.
 //!
 //! The grammar and the search reproduce the `croner` crate, configured with
-//! seconds and years disallowed, rule for rule. Saved schedules were written
-//! against those rules, so every quirk is kept on purpose; the differential
-//! test at the bottom of this file runs both implementations side by side.
+//! seconds and years disallowed. Differential tests compare the two implementations.
 //!
 //! Grammar, per whitespace-separated field (minute, hour, day of month,
 //! month, day of week):
@@ -25,7 +23,7 @@
 //! The search walks the wall clock of the given time zone. An expression
 //! whose minute and hour are each one plain value is a fixed-time job: it
 //! fires once, at the earlier instant, on a repeated wall-clock time, and at
-//! the first real instant after a gap that swallows it. Any other expression
+//! the first real instant after a gap that swallows it if the date still matches. Any other expression
 //! fires on both instants of a repeated time and skips times inside a gap.
 
 // The parser and the search are ported from croner 4.0.3
@@ -80,9 +78,6 @@ const YEAR_LOWER_LIMIT: i32 = 1;
 
 /// Upper bound on search passes for one occurrence.
 const MAX_SEARCH_ITERATIONS: u32 = 366 * 24 * 60 * 60;
-/// How far past a nonexistent wall-clock time a fixed-time job looks for the
-/// first real instant.
-const MAX_GAP_SEARCH_SECONDS: u32 = 3600 * 2;
 /// The widest stretch of repeated wall-clock time the search allows for.
 const MAX_OVERLAP_SECONDS: i64 = 86_400;
 
@@ -239,6 +234,11 @@ impl Field {
             } else if part.contains('W') {
                 self.parse_closest_weekday(part)?;
             } else if part == "L" {
+                if self.allows(NTH_ALL) {
+                    return Err(component_error(
+                        "L in the day-of-week field must follow a weekday, like 5L or 5#L.",
+                    ));
+                }
                 self.enable_feature(LAST_BIT)?;
             } else {
                 // "5L" is shorthand for "5#L".
@@ -433,19 +433,21 @@ impl CronExpression {
         if pattern.contains('@') {
             pattern = expand_nickname(&pattern).to_string();
         }
-        // Names are replaced across the whole expression, not per field.
-        for (name, value) in WEEKDAY_NAMES.iter().chain(MONTH_NAMES.iter()) {
-            pattern = pattern.replace(name, value);
-        }
-
         let parts: Vec<&str> = pattern.split_whitespace().collect();
         let [minute, hour, day, month, day_of_week] = parts[..] else {
             return Err(CronError::InvalidPattern(
                 "Pattern must have 5 fields when seconds are disallowed.".to_string(),
             ));
         };
+        let mut month = month.to_string();
+        for (name, value) in MONTH_NAMES {
+            month = month.replace(name, value);
+        }
         let day = day.replace('?', "*");
-        let mut day_of_week = day_of_week.replace('?', "*");
+        let mut day_of_week = day_of_week.replace('?', "*").replace("SUN-SUN", "0-0");
+        for (name, value) in WEEKDAY_NAMES {
+            day_of_week = day_of_week.replace(name, value);
+        }
         let dom_and_dow = day_of_week.starts_with('+');
         if dom_and_dow {
             day_of_week.remove(0);
@@ -454,14 +456,14 @@ impl CronExpression {
         reject_illegal_characters(minute, &[])?;
         reject_illegal_characters(hour, &[])?;
         reject_illegal_characters(&day, &['L', 'W', '?'])?;
-        reject_illegal_characters(month, &[])?;
+        reject_illegal_characters(&month, &[])?;
         reject_illegal_characters(&day_of_week, &['#', 'L', '?'])?;
 
         let seconds = Field::parsed(0, 59, 0, "0")?;
         let minutes = Field::parsed(0, 59, 0, minute)?;
         let hours = Field::parsed(0, 23, 0, hour)?;
         let days = Field::parsed(1, 31, LAST_BIT | CLOSEST_WEEKDAY_BIT, &day)?;
-        let months = Field::parsed(1, 12, 0, month)?;
+        let months = Field::parsed(1, 12, 0, &month)?;
         let mut days_of_week = Field::parsed(0, 7, LAST_BIT | NTH_ALL, &day_of_week)?;
 
         // 7 is Sunday too; fold it onto 0.
@@ -697,20 +699,8 @@ impl CronExpression {
                     }
                     // A fixed-time job swallowed by the gap runs at the
                     // first real instant after it.
-                    let mut after_gap = cursor;
-                    let mut searched = 0;
-                    let resolved = loop {
-                        after_gap = add_seconds(after_gap, 1)?;
-                        searched += 1;
-                        if searched > MAX_GAP_SEARCH_SECONDS {
-                            return Err(CronError::TimeSearchLimitExceeded);
-                        }
-                        match tz.from_local_datetime(&after_gap) {
-                            LocalResult::Single(instant) => break instant,
-                            LocalResult::Ambiguous(earlier, _) => break earlier,
-                            LocalResult::None => {}
-                        }
-                    };
+                    let resolved = first_after_gap(&tz, cursor)?;
+                    let after_gap = resolved.naive_local();
                     // The date must still be a scheduled one; the hour and
                     // minute are the ones that went missing.
                     if self.day_matches(after_gap.date())
@@ -828,6 +818,36 @@ fn add_seconds(cursor: NaiveDateTime, seconds: i64) -> Result<NaiveDateTime, Cro
     cursor
         .checked_add_signed(TimeDelta::seconds(seconds))
         .ok_or(CronError::InvalidTime)
+}
+
+/// Bracket the end of a wall-clock gap and bisect to its first valid second.
+fn first_after_gap<Tz: TimeZone>(tz: &Tz, start: NaiveDateTime) -> Result<DateTime<Tz>, CronError> {
+    let mut missing = 0;
+    let mut probe = 1;
+    let mut valid = loop {
+        if let Some(instant) = tz
+            .from_local_datetime(&add_seconds(start, probe)?)
+            .earliest()
+        {
+            break instant;
+        }
+        missing = probe;
+        // Chrono offsets are less than 24 hours in either direction.
+        if probe == 2 * 86_400 {
+            return Err(CronError::TimeSearchLimitExceeded);
+        }
+        probe = (2 * probe).min(2 * 86_400);
+    };
+    while probe - missing > 1 {
+        let mid = missing + (probe - missing) / 2;
+        if let Some(instant) = tz.from_local_datetime(&add_seconds(start, mid)?).earliest() {
+            probe = mid;
+            valid = instant;
+        } else {
+            missing = mid;
+        }
+    }
+    Ok(valid)
 }
 
 /// Whether `instant` is the earlier instance of a repeated wall-clock time.
@@ -1223,8 +1243,6 @@ mod tests {
         "0, 0 * * *",
         "0 0 1 DEC *",
         "0 0 1 sep,OCT,nov *",
-        "JAN FEB * * *",
-        "MON TUE * * *",
         "0 0 * JAN-MAR MON-WED",
         "0 0 * * sat-SUN",
         "  0   0  *  *  *  ",
@@ -1370,8 +1388,6 @@ mod tests {
         "0 0 30 2 *",
         "0 0 31 2,4,6,9,11 *",
         "0 0 31 4 *",
-        "0 0 * * L",
-        "0 0 1 * +L",
         "0 0 1 * +5#5",
         "0 0 , * *",
         "0 0 * * ,",
@@ -1382,6 +1398,57 @@ mod tests {
     /// Accepted expressions whose minute or hour field selects nothing, so
     /// the search steps an hour or a day at a time to the year limit.
     const NEVER_BY_TIME: &[&str] = &[", * * * *", "* , * * *", ", , * * *", ",, 3 1 1 *"];
+
+    #[test]
+    fn corrected_schedule_boundaries() {
+        for expression in [
+            "JAN FEB * * *",
+            "MON TUE * * *",
+            "0 0 * * JAN",
+            "0 0 * * L",
+            "0 0 1 * +L",
+            "0 0 * * 1,L",
+        ] {
+            assert!(assert_same_parse(expression).is_none(), "{expression}");
+        }
+        for (expression, zone, start, expected) in [
+            (
+                "0 0 * * sun-SUN",
+                Tz::UTC,
+                "2026-11-29T00:00:00Z",
+                "2026-12-06T00:00:00Z",
+            ),
+            (
+                "0 0 * * FRI-SUN",
+                Tz::UTC,
+                "2026-11-27T00:00:00Z",
+                "2026-11-28T00:00:00Z",
+            ),
+            (
+                "0 12 * * *",
+                Tz::Pacific__Apia,
+                "2011-12-30T09:59:59Z",
+                "2011-12-30T10:00:00Z",
+            ),
+            (
+                "0 0 31W * *",
+                Tz::Pacific__Apia,
+                "2011-12-29T09:00:00Z",
+                "2012-01-30T10:00:00Z",
+            ),
+        ] {
+            let start = instant(start).with_timezone(&zone);
+            let actual = CronExpression::parse(expression)
+                .unwrap()
+                .next_after(&start)
+                .unwrap();
+            assert_eq!(
+                actual.with_timezone(&Utc),
+                instant(expected),
+                "{expression}"
+            );
+        }
+    }
 
     #[test]
     fn clock_sensitive_expressions_match_croner_in_every_zone_at_every_instant() {

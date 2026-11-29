@@ -8003,7 +8003,7 @@ async fn a_token_whose_listing_ticket_fails_its_binding_persists_no_listing() {
     let rebound_token = jsonwebtoken::encode(
         &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
         &claims,
-        &jsonwebtoken::EncodingKey::from_secret(&signing_key),
+        &jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key"),
     )
     .expect("sign rebound token");
 
