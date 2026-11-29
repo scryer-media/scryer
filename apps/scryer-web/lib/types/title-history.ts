@@ -1,11 +1,8 @@
 export type ImportPlacement =
-  | "HARD_LINK"
-  | "COPY"
-  | "SYMLINK"
-  | "RENAMED"
-  | "ALREADY_PRESENT";
+  "HARD_LINK" | "COPY" | "SYMLINK" | "RENAMED" | "ALREADY_PRESENT";
 
-export type ImportLinkFallbackCause = "FAILED" | "NOT_POSSIBLE" | "UNVERIFIABLE";
+export type ImportLinkFallbackCause =
+  "FAILED" | "NOT_POSSIBLE" | "UNVERIFIABLE";
 
 export type ImportFilePlacement = {
   path: string;

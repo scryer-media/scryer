@@ -64,8 +64,5 @@ test("the calendar day is the UTC date", () => {
     utcCalendarDay(new Date("2026-01-05T23:30:00-07:00")),
     "2026-01-06",
   );
-  assert.equal(
-    utcCalendarDay(new Date("2026-01-05T23:30:00Z")),
-    "2026-01-05",
-  );
+  assert.equal(utcCalendarDay(new Date("2026-01-05T23:30:00Z")), "2026-01-05");
 });

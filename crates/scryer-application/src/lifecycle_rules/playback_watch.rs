@@ -46,10 +46,12 @@ pub const LIFECYCLE_PROGRESS_FACTS: &[&str] = &[
     "watch_progress_by_user",
 ];
 
+type TimedRuleIds = (Instant, Arc<Vec<String>>);
+
 /// The enabled rules that read a progress fact, kept between ticks.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LifecycleProgressRuleCache {
-    kept: Arc<Mutex<Option<(Instant, Arc<Vec<String>>)>>>,
+    kept: Arc<Mutex<Option<TimedRuleIds>>>,
 }
 
 impl LifecycleProgressRuleCache {

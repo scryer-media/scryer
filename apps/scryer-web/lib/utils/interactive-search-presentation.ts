@@ -5,7 +5,8 @@ import {
 } from "./unroutable-results.ts";
 
 /** `failureReasonCode` of an indexer its query budget stopped part way through. */
-export const QUERY_BUDGET_PARTLY_SEARCHED = "INDEXER_QUERY_BUDGET_PARTLY_SEARCHED";
+export const QUERY_BUDGET_PARTLY_SEARCHED =
+  "INDEXER_QUERY_BUDGET_PARTLY_SEARCHED";
 
 /**
  * Why an indexer's query budget cut a search short, as the server sends it in

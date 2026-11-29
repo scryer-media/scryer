@@ -37,11 +37,7 @@ test("a waiting movie shows its state, effective date and reason", () => {
 
 test("an estimated date carries the Calendar's estimate label", () => {
   assert.equal(
-    movieAvailabilityHold(
-      { ...waiting, estimated: true },
-      translate,
-      searched,
-    )
+    movieAvailabilityHold({ ...waiting, estimated: true }, translate, searched)
       ?.dateLabel,
     "Dec 1, 2026 (Estimated date)",
   );

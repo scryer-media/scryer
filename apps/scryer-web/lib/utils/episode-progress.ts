@@ -44,7 +44,10 @@ export function episodeProgressPercent({
   return expected > 0 ? Math.min(100, (onDisk / expected) * 100) : 100;
 }
 
-export function episodeProgressText({ onDisk, expected }: EpisodeProgressCounts) {
+export function episodeProgressText({
+  onDisk,
+  expected,
+}: EpisodeProgressCounts) {
   return `${onDisk} / ${expected}`;
 }
 

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { indexerSkipReasonText, type IndexerSkipFacts } from "./indexer-skip-reason.ts";
+import {
+  indexerSkipReasonText,
+  type IndexerSkipFacts,
+} from "./indexer-skip-reason.ts";
 
 // Echoes the key and its values, so a test sees what would be translated.
 const t = (key: string, values?: Record<string, unknown>) =>
@@ -11,7 +14,8 @@ const localTime = (instant: string) => `local(${instant})`;
 const budgetSkip: IndexerSkipFacts = {
   skipReason: "QUERY_BUDGET",
   skippedUntil: null,
-  failureReason: "not asked: over its query budget until 2026-01-01T00:00:40+00:00",
+  failureReason:
+    "not asked: over its query budget until 2026-01-01T00:00:40+00:00",
   failureReasonCode: "INDEXER_QUERY_BUDGET_NOT_SEARCHED",
   retryAfterSeconds: null,
 };
@@ -19,7 +23,11 @@ const budgetSkip: IndexerSkipFacts = {
 test("a query budget skip reads in the viewer's local time, not the server sentence", () => {
   assert.equal(
     indexerSkipReasonText(
-      { ...budgetSkip, skippedUntil: "2026-01-01T00:00:40Z", retryAfterSeconds: 40 },
+      {
+        ...budgetSkip,
+        skippedUntil: "2026-01-01T00:00:40Z",
+        retryAfterSeconds: 40,
+      },
       t,
       localTime,
     ),
@@ -29,7 +37,11 @@ test("a query budget skip reads in the viewer's local time, not the server sente
 
 test("a query budget skip with only a delay reads as a duration", () => {
   assert.equal(
-    indexerSkipReasonText({ ...budgetSkip, retryAfterSeconds: 40 }, t, localTime),
+    indexerSkipReasonText(
+      { ...budgetSkip, retryAfterSeconds: 40 },
+      t,
+      localTime,
+    ),
     'indexerSearch.skipReason.queryBudgetRetryAfter {"seconds":40}',
   );
   assert.equal(

@@ -8135,7 +8135,7 @@ async fn rejected_torrent_fixture(
 }
 
 fn deleted_items(
-    requests: &[(Option<String>, Option<String>, String, bool, bool)],
+    requests: &[super::support_catalog::DeletedDownloadRequest],
 ) -> Vec<(String, bool)> {
     requests
         .iter()
@@ -8470,7 +8470,6 @@ async fn durable_cleanup_of_a_rejected_torrent_ignores_remove_failed() {
         );
         let identity = crate::DownloadSubmissionIdentity {
             download_id: Some(tracked.download_id.to_wire()),
-            ..Default::default()
         };
         repository
             .record_identity_tracked_state(

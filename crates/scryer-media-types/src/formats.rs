@@ -181,6 +181,8 @@ mod tests {
     }
 
     #[test]
+    // disk-guard: this generator test verifies and optionally updates a checked-in source file.
+    #[allow(clippy::disallowed_methods)]
     fn web_media_formats_match_the_registry() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../apps/scryer-web/lib/utils/media-formats.generated.ts");

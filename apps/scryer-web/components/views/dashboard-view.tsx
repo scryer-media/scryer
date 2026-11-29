@@ -1703,7 +1703,11 @@ export function StoragePanel({
 }
 
 /** A library's own size beside its heading, when the server reported it. */
-function StorageLibrarySize({ root }: { root: DashboardStorageRoot | undefined }) {
+function StorageLibrarySize({
+  root,
+}: {
+  root: DashboardStorageRoot | undefined;
+}) {
   const t = useTranslate();
   const size = formatStorageSize(root?.libraryBytes);
   if (!size) {

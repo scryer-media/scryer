@@ -69,7 +69,7 @@ pub(crate) fn is_film_file(
 /// The film's file on one side, as the catalog holds it.
 pub(crate) enum SideFile {
     None,
-    One(TitleMediaFile),
+    One(Box<TitleMediaFile>),
     Many,
 }
 
@@ -96,7 +96,7 @@ pub(crate) async fn side_film_file(
     if files.next().is_some() {
         return Ok(SideFile::Many);
     }
-    Ok(SideFile::One(first))
+    Ok(SideFile::One(Box::new(first)))
 }
 
 /// The series movies of `series_title_id` whose film file follows a
@@ -346,7 +346,7 @@ pub(crate) fn linked_row_input(
         file_path: path_to_stored_string(path),
         size_bytes: source.size_bytes,
         announced_size_bytes: source.announced_size_bytes,
-        role: source.role.clone(),
+        role: source.role,
         // One file under two names: the same length and modification time.
         source_signature_scheme: source.source_signature_scheme.clone(),
         source_signature_value: source.source_signature_value.clone(),
@@ -764,7 +764,7 @@ async fn follow_inner(
     let current = side_film_file(app, &pair, other_side).await?;
     let incumbent = match &current {
         SideFile::One(current) if current.id == file.id => return Ok(()),
-        SideFile::One(current) => Some(current),
+        SideFile::One(current) => Some(current.as_ref()),
         _ => None,
     };
     let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&pair.title(other_side).id);
@@ -1196,7 +1196,7 @@ impl AppUseCase {
             load_film_pair(self, &record.series_movie_link_id, &record.movie_title_id).await?;
         let other = match side_film_file(self, &pair, side.other()).await? {
             SideFile::None => return Ok(None),
-            SideFile::One(other) => Some(other),
+            SideFile::One(other) => Some(*other),
             SideFile::Many => None,
         };
         let linked = linked.ok_or_else(delete_choice_required)?;

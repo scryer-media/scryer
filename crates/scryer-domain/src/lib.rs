@@ -9831,7 +9831,9 @@ mod tests {
 
         /// Official S01E01..S01E24 as ep-1..ep-24; the layout puts ep-13..ep-24
         /// in season 2 as S02E01..S02E12, and official season 2 is ep-s2e1.
-        fn catalog() -> (HashMap<(u32, u32), String>, HashMap<(u32, u32), String>) {
+        type EpisodeMap = HashMap<(u32, u32), String>;
+
+        fn catalog() -> (EpisodeMap, EpisodeMap) {
             let mut official = HashMap::new();
             let mut layout = HashMap::new();
             for number in 1..=24u32 {

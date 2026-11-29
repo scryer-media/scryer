@@ -1305,7 +1305,7 @@ async fn a_multi_title_delete_preview_lists_the_other_title_both_names_also_remo
 
     let lean = fixture
         .app
-        .preview_delete_titles_files(&fixture.user, &[fixture.movie.id.clone()])
+        .preview_delete_titles_files(&fixture.user, std::slice::from_ref(&fixture.movie.id))
         .await
         .expect("preview without the other titles");
     assert_eq!(lean.linked_film_title_ids, vec![fixture.movie.id.clone()]);
@@ -1316,7 +1316,11 @@ async fn a_multi_title_delete_preview_lists_the_other_title_both_names_also_remo
 
     let preview = fixture
         .app
-        .preview_delete_titles_files_with(&fixture.user, &[fixture.movie.id.clone()], true)
+        .preview_delete_titles_files_with(
+            &fixture.user,
+            std::slice::from_ref(&fixture.movie.id),
+            true,
+        )
         .await
         .expect("preview with the other titles");
     assert_eq!(preview.items.len(), 1, "the requested titles only");

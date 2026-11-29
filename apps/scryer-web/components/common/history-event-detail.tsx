@@ -261,7 +261,9 @@ export function HistoryEventDetailContent({
           id={selectorId("history-event-placements", event.id)}
           className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
         >
-          <span className="text-muted-foreground">{t("history.placement")}</span>
+          <span className="text-muted-foreground">
+            {t("history.placement")}
+          </span>
           <ul className="min-w-0 space-y-0.5">
             {event.filePlacements.map((placement) => {
               const placementKey = importPlacementLabelKey(placement.placement);
@@ -322,10 +324,11 @@ export function HistoryEventDetailContent({
             {key === "reason" && code && REASON_CODE_KEYS[code]
               ? t(REASON_CODE_KEYS[code])
               : key === "reason" && DOWNLOAD_REASON_KEYS[value]
-              ? t(DOWNLOAD_REASON_KEYS[value])
-              : key === "skip_reason" && importSkipReasonLabelKey(String(value))
-                ? t(importSkipReasonLabelKey(String(value))!)
-                : formatValue(value, key)}
+                ? t(DOWNLOAD_REASON_KEYS[value])
+                : key === "skip_reason" &&
+                    importSkipReasonLabelKey(String(value))
+                  ? t(importSkipReasonLabelKey(String(value))!)
+                  : formatValue(value, key)}
           </span>
         </div>
       ))}

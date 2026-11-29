@@ -250,7 +250,8 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
     id: "pulsarr-first-season-rolling",
     name: "Pulsarr: First Season Rolling",
     titleKey: "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle",
-    descriptionKey: "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription",
+    descriptionKey:
+      "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription",
     graceDays: 0,
     subjectFacets: ["show"],
     regoSource:
@@ -260,7 +261,8 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
     id: "pulsarr-all-season-pilot-rolling",
     name: "Pulsarr: All Season Pilot Rolling",
     titleKey: "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle",
-    descriptionKey: "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription",
+    descriptionKey:
+      "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription",
     graceDays: 0,
     subjectFacets: ["show"],
     regoSource:

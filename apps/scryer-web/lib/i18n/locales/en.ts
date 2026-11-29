@@ -11149,13 +11149,16 @@ const en: LocaleDictionary = {
     "Next season once a requester is 80% through",
   "settings.lifecycleTemplateRollingSeasonsDescription":
     "Monitors a season once a requester has reached 80% of the way through the previous season's aired episodes, such as episode 8 of 10, which also searches for it. This happens within about 15 minutes of the requester starting that episode. Request only the first season and each later one follows as it is watched. A season the requester has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
-  "settings.lifecycleTemplatePulsarrPilotRollingTitle": "Pulsarr: Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle":
+    "Pulsarr: Pilot Rolling",
   "settings.lifecycleTemplatePulsarrPilotRollingDescription":
     "For shows added with the Pilot episode monitor type. Once anyone watching starts the pilot, the rest of season 1 is monitored, and each later season is monitored once anyone watching is two episodes from the end of the season before it. Monitoring a season also searches for it. This happens within about 15 minutes of that episode starting. A season someone has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
-  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle": "Pulsarr: First Season Rolling",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
+    "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
     "For shows added with only season 1 monitored. Each later season is monitored once anyone watching is two episodes from the end of the season before it, which also searches for it. This happens within about 15 minutes of that episode starting. A season that is already fully monitored, or that someone has already finished, is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
-  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle": "Pulsarr: All Season Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
+    "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
     "For shows added with the First episode of every season monitor type. Once anyone watching starts a season's first episode, the rest of that season is monitored, which also searches for it. This happens within about 15 minutes of that episode starting. A season someone has already finished is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
 

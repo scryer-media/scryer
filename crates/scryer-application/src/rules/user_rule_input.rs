@@ -639,7 +639,7 @@ mod tests {
     #[test]
     fn build_rule_input_populates_post_download_file_doc() {
         let details = mediaprobe::probe(
-            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("test-fixtures")
                 .join("media")
                 .join("h264_aac.mkv"),

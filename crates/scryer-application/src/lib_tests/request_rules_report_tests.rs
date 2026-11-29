@@ -130,11 +130,11 @@ fn report_arbitration_follows_its_table() {
     let held = vote("h", RequestVote::Manual, true, &[]);
 
     assert_eq!(
-        arbitrate_report(&[mark.clone()], &[]).verdict,
+        arbitrate_report(std::slice::from_ref(&mark), &[]).verdict,
         ReportVerdict::MarkBad
     );
     assert_eq!(
-        arbitrate_report(&[reject.clone()], &[]).verdict,
+        arbitrate_report(std::slice::from_ref(&reject), &[]).verdict,
         ReportVerdict::Reject
     );
 

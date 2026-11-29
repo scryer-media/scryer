@@ -140,9 +140,7 @@ impl TitleBadFiles {
         app: &AppUseCase,
         incumbents: &[&crate::TitleMediaFile],
     ) -> Option<ImportedFileRejection> {
-        let Some(first) = incumbents.first() else {
-            return None;
-        };
+        let first = incumbents.first()?;
         let first_path = crate::stored_paths::stored_path_to_path_buf(&first.file_path);
         let ids: Vec<String> = incumbents.iter().map(|file| file.id.clone()).collect();
         match app
@@ -184,7 +182,7 @@ impl TitleBadFiles {
             return Some(rejection.recycle_reason);
         }
         match self.identities(app).await {
-            Ok(identities) if identities.is_empty() => return None,
+            Ok([]) => return None,
             Ok(_) => {}
             Err(_) => return Some(media::BAD_FILE_LOOKUP_FAILED),
         }
