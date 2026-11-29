@@ -77,6 +77,20 @@ impl AppUseCase {
             .await
     }
 
+    pub async fn append_external_import_monitor_snapshot_chunks(
+        &self,
+        actor: &User,
+        chunks: &[ExternalImportMonitorSnapshotChunk],
+    ) -> AppResult<()> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
+            .await?;
+        self.services
+            .workflow
+            .external_import_monitor_snapshots
+            .append_external_import_monitor_snapshot_chunks(chunks)
+            .await
+    }
+
     pub async fn clear_external_import_monitor_snapshot_chunks(
         &self,
         actor: &User,

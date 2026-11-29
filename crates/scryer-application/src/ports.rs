@@ -9886,6 +9886,17 @@ pub trait ExternalImportMonitorSnapshotRepository: Send + Sync {
         chunk: &crate::ExternalImportMonitorSnapshotChunk,
     ) -> AppResult<()>;
 
+    async fn append_external_import_monitor_snapshot_chunks(
+        &self,
+        chunks: &[crate::ExternalImportMonitorSnapshotChunk],
+    ) -> AppResult<()> {
+        for chunk in chunks {
+            self.append_external_import_monitor_snapshot_chunk(chunk)
+                .await?;
+        }
+        Ok(())
+    }
+
     async fn list_external_import_monitor_snapshot_chunk_batch(
         &self,
         session_id: &str,
@@ -9894,6 +9905,16 @@ pub trait ExternalImportMonitorSnapshotRepository: Send + Sync {
         after_chunk_index: Option<i32>,
         limit: i32,
     ) -> AppResult<Vec<crate::ExternalImportMonitorSnapshotChunk>>;
+
+    async fn list_external_import_monitor_snapshot_chunks_by_index(
+        &self,
+        _session_id: &str,
+        _facet: MediaFacet,
+        _entry_kind: crate::ExternalImportMonitorSnapshotEntryKind,
+        _indices: &[i32],
+    ) -> AppResult<Vec<crate::ExternalImportMonitorSnapshotChunk>> {
+        Ok(Vec::new())
+    }
 
     async fn delete_external_import_monitor_snapshot_chunks(
         &self,
@@ -10464,6 +10485,18 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     async fn insert_media_file(&self, input: &InsertMediaFileInput) -> AppResult<String>;
+
+    /// Insert a new file and its verified episode links atomically. A path
+    /// already in the catalog returns None without changing any rows.
+    async fn insert_scanned_media_file_if_missing(
+        &self,
+        _input: &InsertMediaFileInput,
+        _verified_episode_ids: &[String],
+    ) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "atomic scanned media file insertion is unavailable".into(),
+        ))
+    }
 
     async fn score_evaluation_episode_ids(&self, file: &TitleMediaFile) -> AppResult<Vec<String>> {
         let mut ids: Vec<_> = self

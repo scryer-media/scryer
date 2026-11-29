@@ -13950,6 +13950,424 @@ async fn scheduled_library_refresh_waits_for_pending_import_after_setup() {
 }
 
 #[tokio::test]
+async fn arr_snapshot_scan_retries_verified_movie_insert_failure() {
+    use crate::arr_file_snapshot::{
+        ARR_FILE_SNAPSHOT_READY_CHUNK, ArrSnapshotFile, ArrSnapshotFileOwner, ArrSnapshotLine,
+        arr_snapshot_path_key,
+    };
+
+    let directory = tempfile::tempdir().expect("temporary library");
+    let folder = directory.path().join("Harbor Signal (2024)");
+    std::fs::create_dir(&folder).expect("create movie folder");
+    let file = folder.join("Harbor Signal.mkv");
+    std::fs::write(&file, b"synthetic media").expect("create movie");
+    let (mut app, user, _) = bootstrap_movie_scan_app(
+        directory.path(),
+        build_test_library_files(&[file.as_path()]),
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let files = Arc::new(MockMediaFileRepo::default());
+    app.services.library.media_files = files.clone();
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+    app.services.workflow.external_import_monitor_snapshots = snapshots.clone();
+
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Harbor Signal".into(),
+                facet: MediaFacet::Movie,
+                year: Some(2024),
+                external_ids: vec![ExternalId::new("tmdb", "901")],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create movie title");
+    app.services
+        .catalog
+        .titles
+        .set_folder_path(&title.id, folder.to_str().expect("movie folder path"))
+        .await
+        .expect("record movie folder");
+    app.services
+        .catalog
+        .titles
+        .update_title_hydrated_metadata(
+            &title.id,
+            crate::TitleMetadataUpdate {
+                metadata_language: Some(app.metadata_language().await),
+                metadata_fetched_at: Some(Utc::now().to_rfc3339()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("mark movie metadata current");
+
+    let movie = ArrSnapshotFile {
+        run_id: "finalized-radarr-run".into(),
+        path: arr_snapshot_path_key(file.to_str().expect("movie path")).expect("path key"),
+        size_bytes: None,
+        owner: ArrSnapshotFileOwner::Movie {
+            tmdb_id: Some("901".into()),
+            imdb_id: None,
+        },
+        history_enriched: false,
+        facts: crate::ArrFileEvidence {
+            origin: crate::ArrFileOrigin::Radarr,
+            release_group: Some("HarborGroup".into()),
+            ..Default::default()
+        },
+    };
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let session_id = crate::external_import_monitor_apply_session_id_for_library(&library_id);
+    for (chunk_index, line) in [
+        (0, ArrSnapshotLine::ArrFile(&movie)),
+        (
+            ARR_FILE_SNAPSHOT_READY_CHUNK,
+            ArrSnapshotLine::ArrFilesReady(&movie.run_id),
+        ),
+    ] {
+        snapshots
+            .append_external_import_monitor_snapshot_chunk(&ExternalImportMonitorSnapshotChunk {
+                session_id: session_id.clone(),
+                facet: MediaFacet::Movie,
+                entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
+                chunk_index,
+                payload_ndjson: serde_json::to_string(&line).expect("snapshot line"),
+                created_at: Utc::now().to_rfc3339(),
+            })
+            .await
+            .expect("store finalized snapshot");
+    }
+
+    files
+        .fail_verified_scan_insert
+        .store(true, Ordering::SeqCst);
+    let failed = app
+        .trigger_library_scan_by_id(&user, &library_id)
+        .await
+        .expect("accept scan");
+    wait_for_projected_library_scan_session_matching(&app, &failed.session_id, |session| {
+        session.status == LibraryScanStatus::Failed
+    })
+    .await;
+    assert!(files.store.lock().await.is_empty());
+    assert_eq!(snapshots.chunks.lock().await.len(), 2);
+
+    files
+        .fail_verified_scan_insert
+        .store(false, Ordering::SeqCst);
+    let retried = app
+        .trigger_library_scan_by_id(&user, &library_id)
+        .await
+        .expect("accept retry");
+    let completed =
+        wait_for_projected_library_scan_session_matching(&app, &retried.session_id, |session| {
+            matches!(
+                session.status,
+                LibraryScanStatus::Completed | LibraryScanStatus::Warning
+            )
+        })
+        .await;
+    assert_eq!(completed.summary.expect("scan summary").arr_files_direct, 1);
+    let rows = files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("catalogued movie");
+    let [row] = rows.as_slice() else {
+        panic!("expected one catalogued movie file")
+    };
+    assert_eq!(row.release_group.as_deref(), Some("HarborGroup"));
+    assert!(row.arr_file_evidence.is_some());
+    assert!(snapshots.chunks.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() {
+    use crate::arr_file_snapshot::{
+        ARR_FILE_SNAPSHOT_READY_CHUNK, ArrSnapshotEpisode, ArrSnapshotFile, ArrSnapshotFileOwner,
+        ArrSnapshotLine, arr_snapshot_path_key,
+    };
+    use crate::stored_paths::stored_path_to_path_buf;
+
+    for facet in [MediaFacet::Series, MediaFacet::Anime] {
+        let directory = tempfile::tempdir().expect("temporary library");
+        let show_folder = directory.path().join("Beacon Signal");
+        std::fs::create_dir(&show_folder).expect("create title folder");
+        let pack = show_folder.join("Beacon.Signal.S01E01.mkv");
+        let mismatch = show_folder.join("Beacon.Signal.S01E03.mkv");
+        let ambiguous = show_folder.join("Beacon.Signal.S01E04.mkv");
+        std::fs::write(&pack, b"synthetic media").expect("create pack media");
+
+        let scanner = Arc::new(MutableLibraryScanner::default());
+        scanner
+            .set_library_files(build_test_library_files(&[pack.as_path()]))
+            .await;
+        let (mut app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
+            Arc::new(StoredSettingsRepo::default()),
+            scanner.clone(),
+            Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+            Arc::new(EmptySearchMetadataGateway),
+        );
+        let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+        let files = Arc::new(MockMediaFileRepo::default());
+        app.services.library.media_files = files.clone();
+        app.services.workflow.external_import_monitor_snapshots = snapshots.clone();
+        update_default_library_roots(
+            &app,
+            &user,
+            facet.clone(),
+            vec![build_root_folder_entry(directory.path(), true)],
+        )
+        .await
+        .expect("configure the library root");
+
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Beacon Signal".into(),
+                    facet: facet.clone(),
+                    external_ids: vec![ExternalId::new("tvdb", "900001")],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create the owned title");
+        app.services
+            .catalog
+            .titles
+            .set_folder_path(&title.id, show_folder.to_str().expect("title path"))
+            .await
+            .expect("set title folder");
+        let season = app
+            .services
+            .catalog
+            .shows
+            .create_collection(Collection {
+                id: Id::new().0,
+                title_id: title.id.clone(),
+                collection_type: CollectionType::Season,
+                collection_index: "1".into(),
+                label: Some("Season 1".into()),
+                ordered_path: None,
+                narrative_order: Some("1".into()),
+                first_episode_number: Some("1".into()),
+                last_episode_number: Some("4".into()),
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .expect("create season");
+        let mut episode_ids = Vec::new();
+        for number in 1..=4 {
+            let episode = app
+                .services
+                .catalog
+                .shows
+                .create_episode(Episode {
+                    id: Id::new().0,
+                    title_id: title.id.clone(),
+                    collection_id: Some(season.id.clone()),
+                    episode_type: scryer_domain::EpisodeType::Standard,
+                    episode_number: Some(number.to_string()),
+                    season_number: Some("1".into()),
+                    episode_label: None,
+                    title: None,
+                    air_date: None,
+                    duration_seconds: None,
+                    has_multi_audio: false,
+                    has_subtitle: false,
+                    is_filler: false,
+                    is_recap: false,
+                    absolute_number: None,
+                    contiguous_absolute_number: None,
+                    overview: None,
+                    tvdb_id: Some((920000 + number).to_string()),
+                    tmdb_id: None,
+                    image_url: None,
+                    monitored: true,
+                    created_at: Utc::now(),
+                    layout: None,
+                })
+                .await
+                .expect("create episode");
+            episode_ids.push(episode.id);
+        }
+
+        let file = |path: &Path, numbers: &[i32], size_bytes| ArrSnapshotFile {
+            run_id: "finalized-arr-run".into(),
+            path: arr_snapshot_path_key(path.to_str().expect("media path")).expect("path key"),
+            size_bytes,
+            owner: ArrSnapshotFileOwner::Series {
+                tvdb_id: "900001".into(),
+                episodes: numbers
+                    .iter()
+                    .map(|number| ArrSnapshotEpisode {
+                        tvdb_id: Some((920000 + number).to_string()),
+                        season_number: 1,
+                        episode_number: *number,
+                    })
+                    .collect(),
+            },
+            history_enriched: false,
+            facts: crate::ArrFileEvidence {
+                release_group: Some("BeaconGroup".into()),
+                ..Default::default()
+            },
+        };
+        let records = [
+            file(&pack, &[1, 2], None),
+            file(&mismatch, &[3], Some(999)),
+            file(&ambiguous, &[4], None),
+            file(&ambiguous, &[4], None),
+        ];
+        let data = records
+            .iter()
+            .map(|record| {
+                serde_json::to_string(&ArrSnapshotLine::ArrFile(record)).expect("file record")
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let marker = serde_json::to_string(&ArrSnapshotLine::ArrFilesReady("finalized-arr-run"))
+            .expect("generation marker");
+        let library_id = scryer_domain::default_library_id_for_facet(&facet);
+        let snapshot_id = crate::external_import_monitor_apply_session_id_for_library(&library_id);
+        for (index, payload) in [(0, data), (ARR_FILE_SNAPSHOT_READY_CHUNK, marker)] {
+            snapshots
+                .append_external_import_monitor_snapshot_chunk(
+                    &ExternalImportMonitorSnapshotChunk {
+                        session_id: snapshot_id.clone(),
+                        facet: facet.clone(),
+                        entry_kind: ExternalImportMonitorSnapshotEntryKind::Series,
+                        chunk_index: index,
+                        payload_ndjson: payload,
+                        created_at: Utc::now().to_rfc3339(),
+                    },
+                )
+                .await
+                .expect("store finalized snapshot");
+        }
+
+        let failed_hydration = app
+            .trigger_library_scan_by_id(&user, &library_id)
+            .await
+            .expect("accept scan with unavailable metadata");
+        wait_for_projected_library_scan_session_matching(
+            &app,
+            &failed_hydration.session_id,
+            |session| session.status == LibraryScanStatus::Failed,
+        )
+        .await;
+        assert_eq!(snapshots.chunks.lock().await.len(), 2);
+        assert!(files.store.lock().await.is_empty());
+        app.services
+            .catalog
+            .titles
+            .update_title_hydrated_metadata(
+                &title.id,
+                crate::TitleMetadataUpdate {
+                    metadata_language: Some(app.metadata_language().await),
+                    metadata_fetched_at: Some(Utc::now().to_rfc3339()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("mark catalog metadata current");
+
+        *snapshots.fail_reads_after.lock().await = Some(-1);
+        let failed = app
+            .trigger_library_scan_by_id(&user, &library_id)
+            .await
+            .expect("accept scan");
+        wait_for_projected_library_scan_session_matching(&app, &failed.session_id, |session| {
+            session.status == LibraryScanStatus::Failed
+        })
+        .await;
+        assert_eq!(snapshots.chunks.lock().await.len(), 2);
+        *snapshots.fail_reads_after.lock().await = None;
+        files
+            .fail_verified_scan_insert
+            .store(true, Ordering::SeqCst);
+        let failed_link = app
+            .trigger_library_scan_by_id(&user, &library_id)
+            .await
+            .expect("accept scan with injected link failure");
+        wait_for_projected_library_scan_session_matching(
+            &app,
+            &failed_link.session_id,
+            |session| session.status == LibraryScanStatus::Failed,
+        )
+        .await;
+        assert_eq!(snapshots.chunks.lock().await.len(), 2);
+        assert!(files.store.lock().await.is_empty());
+        files
+            .fail_verified_scan_insert
+            .store(false, Ordering::SeqCst);
+        for file in [&mismatch, &ambiguous] {
+            std::fs::write(file, b"synthetic media").expect("create media without usable evidence");
+        }
+        scanner
+            .set_library_files(build_test_library_files(&[
+                pack.as_path(),
+                mismatch.as_path(),
+                ambiguous.as_path(),
+            ]))
+            .await;
+
+        let retried = app
+            .trigger_library_scan_by_id(&user, &library_id)
+            .await
+            .expect("accept retry");
+        let completed = wait_for_projected_library_scan_session_matching(
+            &app,
+            &retried.session_id,
+            |session| {
+                matches!(
+                    session.status,
+                    LibraryScanStatus::Completed | LibraryScanStatus::Warning
+                )
+            },
+        )
+        .await;
+        let summary = completed.summary.expect("scan summary");
+        assert_eq!(summary.arr_files_direct, 1);
+        assert_eq!(summary.arr_files_conflicted, 2);
+        assert!(snapshots.chunks.lock().await.is_empty());
+
+        let rows = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("catalogued files");
+        let pack_rows = rows
+            .iter()
+            .filter(|row| stored_path_to_path_buf(&row.file_path) == pack)
+            .collect::<Vec<_>>();
+        let linked = pack_rows
+            .iter()
+            .filter_map(|row| row.episode_id.as_deref())
+            .collect::<HashSet<_>>();
+        assert_eq!(
+            linked,
+            HashSet::from([episode_ids[0].as_str(), episode_ids[1].as_str()])
+        );
+        assert!(pack_rows.iter().all(|row| {
+            row.release_group.as_deref() == Some("BeaconGroup") && row.arr_file_evidence.is_some()
+        }));
+        assert!(
+            rows.iter()
+                .filter(|row| stored_path_to_path_buf(&row.file_path) != pack)
+                .all(|row| row.arr_file_evidence.is_none())
+        );
+    }
+}
+
+#[tokio::test]
 async fn cleared_unmatched_rows_are_removed_together_and_failures_are_only_warned() {
     use crate::library_scan_unmatched::{
         ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,

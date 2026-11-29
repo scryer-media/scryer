@@ -271,6 +271,9 @@ async fn run_library_scan_pipeline_with_discovery(
     let started_at = Instant::now();
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     require_directory_library_path(library_path)?;
+    let arr_files = scan_hints
+        .as_ref()
+        .and_then(|hints| hints.arr_files.clone());
 
     let (candidate_events_tx, mut candidate_events_rx) = tokio::sync::mpsc::unbounded_channel();
     let (inventory_events_tx, mut inventory_events_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -333,6 +336,7 @@ async fn run_library_scan_pipeline_with_discovery(
     )
     .await;
     let mut pool = LibraryScanMediaAnalysisPool::for_policy(app, actor, pool_policy).await?;
+    pool.set_arr_files(arr_files);
     let analysis_profile = pool.analysis_profile();
     debug!(
         path = %library_path,
@@ -1435,7 +1439,7 @@ async fn commit_hydration_batch(
     batch: ScanHydrationBatchResult,
 ) -> AppResult<()> {
     for (reservation, reason) in batch.failed {
-        pool.fail_reserved(reservation, &reason.message).await;
+        pool.fail_reserved(reservation, reason).await;
     }
     for reservation in batch.ready {
         pool.commit_reserved(reservation);

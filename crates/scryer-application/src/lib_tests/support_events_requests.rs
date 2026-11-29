@@ -147,6 +147,28 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         Ok(matched)
     }
 
+    async fn list_external_import_monitor_snapshot_chunks_by_index(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+        entry_kind: ExternalImportMonitorSnapshotEntryKind,
+        indices: &[i32],
+    ) -> AppResult<Vec<ExternalImportMonitorSnapshotChunk>> {
+        Ok(self
+            .chunks
+            .lock()
+            .await
+            .iter()
+            .filter(|chunk| {
+                chunk.session_id == session_id
+                    && chunk.facet == facet
+                    && chunk.entry_kind == entry_kind
+                    && indices.contains(&chunk.chunk_index)
+            })
+            .cloned()
+            .collect())
+    }
+
     async fn delete_external_import_monitor_snapshot_chunks(
         &self,
         session_id: &str,

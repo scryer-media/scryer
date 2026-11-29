@@ -467,7 +467,7 @@ impl AppUseCase {
                 after_chunk_index = Some(chunk.chunk_index);
                 for (line_index, line) in chunk.payload_ndjson.lines().enumerate() {
                     let line = line.trim();
-                    if line.is_empty() {
+                    if line.is_empty() || crate::arr_file_snapshot::is_arr_snapshot_line(line) {
                         continue;
                     }
                     let mut external_id = None;
@@ -713,12 +713,31 @@ impl AppUseCase {
         Ok(!chunks.is_empty())
     }
 
+    #[cfg(test)]
     pub(crate) async fn apply_pending_external_import_monitor_snapshot_for_library(
         &self,
         facet: &MediaFacet,
         library_id: &str,
     ) -> AppResult<MonitorSnapshotApplyReport> {
+        self.consume_external_import_monitor_snapshot_after_scan(facet, library_id, None)
+            .await
+    }
+
+    pub(crate) async fn consume_external_import_monitor_snapshot_after_scan(
+        &self,
+        facet: &MediaFacet,
+        library_id: &str,
+        expected_run_id: Option<&str>,
+    ) -> AppResult<MonitorSnapshotApplyReport> {
         let _apply_guard = self.acquire_external_import_apply_guard().await;
+        if self
+            .pending_arr_file_snapshot_run(library_id, facet)
+            .await?
+            .as_deref()
+            != expected_run_id
+        {
+            return Ok(MonitorSnapshotApplyReport::default());
+        }
         let repo = &self.services.workflow.external_import_monitor_snapshots;
         let apply_session_id =
             crate::external_import_monitor_apply_session_id_for_library(library_id);

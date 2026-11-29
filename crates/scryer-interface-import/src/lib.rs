@@ -4,9 +4,13 @@ use std::time::Instant;
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use chrono::Utc;
+use scryer_application::arr_file_snapshot::{
+    ARR_FILE_SNAPSHOT_READY_CHUNK, ArrSnapshotEpisode, ArrSnapshotFile, ArrSnapshotFileOwner,
+    ArrSnapshotLine, arr_snapshot_path_key,
+};
 use scryer_application::external_import::{
-    self, ArrDownloadClient, ArrEpisode, ArrIndexer, ArrMovie, ArrSeries, DetectedProwlarrIndexer,
-    ExternalArrClient,
+    self, ArrDownloadClient, ArrEpisode, ArrIndexer, ArrMovie, ArrSeries, ArrSourceFile,
+    DetectedProwlarrIndexer, ExternalArrClient,
 };
 use scryer_application::{
     ANIME_MONITOR_SPECIALS_KEY, AppError, CHOWN_GROUP_KEY, ExternalIdHint, ExternalIdProvider,
@@ -47,7 +51,7 @@ pub struct ExternalImportMutations;
 const SONARR_EPISODE_FETCH_CONCURRENCY_PER_INSTANCE: usize = 16;
 const SONARR_ACTIVE_EPISODE_INSTANCE_CONCURRENCY: usize = 2;
 const SNAPSHOT_CHUNK_FLUSH_BYTES: usize = 4 * 1024 * 1024;
-const SOURCE_CHUNK_READ_BATCH_SIZE: i32 = 32;
+const SOURCE_CHUNK_READ_BATCH_SIZE: i32 = 4;
 /// Entries applied between finalize progress publishes. Whichever of this and
 /// [`APPLY_PROGRESS_PUBLISH_INTERVAL`] comes first wins, so a 100k-title apply
 /// costs ~100 progress upserts rather than one per 25 entries.
@@ -121,30 +125,120 @@ impl SnapshotChunkWriter {
     }
 
     async fn flush(&mut self) -> scryer_application::AppResult<()> {
-        if self.buffered_ndjson.is_empty() {
-            return Ok(());
+        if let Some(chunk) = self.take_chunk() {
+            self.app
+                .append_external_import_monitor_snapshot_chunk(&self.actor, chunk)
+                .await?;
         }
+        Ok(())
+    }
 
-        let payload_ndjson = std::mem::take(&mut self.buffered_ndjson);
+    fn take_chunk(&mut self) -> Option<ExternalImportMonitorSnapshotChunk> {
+        if self.buffered_ndjson.is_empty() {
+            return None;
+        }
         let chunk = ExternalImportMonitorSnapshotChunk {
             session_id: self.session_id.clone(),
             facet: self.facet.clone(),
             entry_kind: self.entry_kind.clone(),
             chunk_index: self.chunk_index,
-            payload_ndjson,
+            payload_ndjson: std::mem::take(&mut self.buffered_ndjson),
             created_at: Utc::now().to_rfc3339(),
         };
-        self.app
-            .append_external_import_monitor_snapshot_chunk(&self.actor, chunk)
-            .await?;
-
-        self.chunk_index += 1;
-        Ok(())
+        self.chunk_index = self.chunk_index.saturating_add(1);
+        Some(chunk)
     }
 
     async fn finish(&mut self) -> scryer_application::AppResult<()> {
         self.flush().await?;
         Ok(())
+    }
+}
+
+type ApplyingFileChunk = BTreeMap<String, (MediaFacet, Vec<ArrSnapshotFile>)>;
+
+#[derive(Default)]
+struct ApplyFileChunks {
+    /// Next slot after the file records already written for each library.
+    libraries: BTreeMap<String, (MediaFacet, i32)>,
+}
+
+fn apply_chunk_writer(
+    app: &scryer_application::AppUseCase,
+    actor: &scryer_domain::User,
+    library_id: &str,
+    facet: MediaFacet,
+    chunk_index: i32,
+) -> SnapshotChunkWriter {
+    let kind = if facet == MediaFacet::Movie {
+        ExternalImportMonitorSnapshotEntryKind::Movie
+    } else {
+        ExternalImportMonitorSnapshotEntryKind::Series
+    };
+    let mut writer = SnapshotChunkWriter::new(
+        app.clone(),
+        actor.clone(),
+        scryer_application::external_import_monitor_apply_session_id_for_library(library_id),
+        facet,
+        kind,
+    );
+    writer.chunk_index = chunk_index;
+    writer
+}
+
+impl ApplyFileChunks {
+    async fn write(
+        &mut self,
+        app: &scryer_application::AppUseCase,
+        actor: &scryer_domain::User,
+        chunk: ApplyingFileChunk,
+    ) -> scryer_application::AppResult<()> {
+        for (library_id, (facet, files)) in chunk {
+            let (_, index) = self
+                .libraries
+                .entry(library_id.clone())
+                .or_insert((facet.clone(), 0));
+            let mut writer = apply_chunk_writer(app, actor, &library_id, facet, *index);
+            for file in files {
+                writer.push(&ArrSnapshotLine::ArrFile(&file)).await?;
+            }
+            writer.finish().await?;
+            *index = writer.chunk_index;
+        }
+        Ok(())
+    }
+
+    fn next_index(&self, library_id: &str) -> i32 {
+        self.libraries
+            .get(library_id)
+            .map_or(0, |(_, index)| *index)
+    }
+
+    async fn mark_ready(
+        self,
+        app: &scryer_application::AppUseCase,
+        actor: &scryer_domain::User,
+        run_id: &str,
+    ) -> scryer_application::AppResult<()> {
+        let mut markers = Vec::with_capacity(self.libraries.len());
+        for (library_id, (facet, _)) in self.libraries {
+            let mut writer = apply_chunk_writer(
+                app,
+                actor,
+                &library_id,
+                facet,
+                ARR_FILE_SNAPSHOT_READY_CHUNK,
+            );
+            writer.push(&ArrSnapshotLine::ArrFilesReady(run_id)).await?;
+            if let Some(marker) = writer.take_chunk() {
+                markers.push(marker);
+            }
+        }
+        if markers.is_empty() {
+            return Ok(());
+        }
+        app.append_external_import_monitor_snapshot_chunks(actor, &markers)
+            .await
     }
 }
 
@@ -194,11 +288,12 @@ async fn process_external_import_source_chunk_entries<T, F>(
     entry_kind: ExternalImportMonitorSnapshotEntryKind,
     cancel_token: &CancellationToken,
     progress: &mut ExternalImportApplyProgress<'_>,
+    file_chunks: &mut ApplyFileChunks,
     mut process_entry: F,
 ) -> scryer_application::AppResult<()>
 where
     T: DeserializeOwned,
-    F: FnMut(T) -> scryer_application::AppResult<()>,
+    F: FnMut(T, &mut ApplyingFileChunk) -> scryer_application::AppResult<()>,
 {
     let mut after_chunk_index = None;
 
@@ -223,6 +318,7 @@ where
             }
             after_chunk_index = Some(chunk.chunk_index);
             let mut chunk_entries = 0i32;
+            let mut files = ApplyingFileChunk::new();
             for line in chunk
                 .payload_ndjson
                 .lines()
@@ -234,9 +330,10 @@ where
                         "failed to parse external import source chunk entry: {err}"
                     ))
                 })?;
-                process_entry(entry)?;
+                process_entry(entry, &mut files)?;
                 chunk_entries = chunk_entries.saturating_add(1);
             }
+            file_chunks.write(app, actor, files).await?;
             progress.advance(chunk_entries).await;
             // Deserializing and merging a chunk is pure CPU work on a tokio
             // worker; hand the runtime back between chunks so a 27k-title apply
@@ -2919,6 +3016,223 @@ fn push_sonarr_scan_hints_for_mapping(
     }
 }
 
+fn source_path_parts(path: &str, windows: bool, absolute: bool) -> Option<Vec<&str>> {
+    let is_absolute = path.starts_with('/')
+        || (windows
+            && (path.starts_with("\\\\")
+                || (path.as_bytes().get(1) == Some(&b':')
+                    && matches!(path.as_bytes().get(2), Some(b'/' | b'\\')))));
+    if absolute != is_absolute
+        || (!absolute && windows && (path.starts_with('\\') || path.contains(':')))
+    {
+        return None;
+    }
+    let separators: &[_] = if windows { &['/', '\\'] } else { &['/'] };
+    let mut parts = Vec::new();
+    for part in path.split(separators) {
+        match part {
+            ".." => return None,
+            "" | "." => {}
+            _ => parts.push(part),
+        }
+    }
+    Some(parts)
+}
+
+fn mapped_arr_file_path(
+    file: &ArrSourceFile,
+    owner_path: Option<&str>,
+    mapping: &ResolvedSourceMapping,
+) -> Option<String> {
+    let root = mapping.arr_root_path.trim();
+    let windows =
+        root.starts_with("\\\\") || root.starts_with("//") || root.as_bytes().get(1) == Some(&b':');
+    let root = source_path_parts(root, windows, true)?;
+    let owner = source_path_parts(owner_path?, windows, true)?;
+    let same_parts = |left: &[&str], right: &[&str]| {
+        left.len() == right.len()
+            && left.iter().zip(right).all(|(left, right)| {
+                if windows {
+                    left.eq_ignore_ascii_case(right)
+                } else {
+                    left == right
+                }
+            })
+    };
+    if !same_parts(owner.get(..root.len())?, &root) {
+        return None;
+    }
+    let relative = file
+        .relative_path
+        .as_deref()
+        .map(|path| source_path_parts(path, windows, false))
+        .unwrap_or_else(|| Some(Vec::new()))?;
+    let file_parts = if let Some(path) = file.path.as_deref() {
+        let parts = source_path_parts(path, windows, true)?;
+        let file_relative = parts.get(owner.len()..)?;
+        if !same_parts(parts.get(..owner.len())?, &owner)
+            || (!relative.is_empty() && !same_parts(file_relative, &relative))
+            || file_relative.is_empty()
+        {
+            return None;
+        }
+        parts
+    } else {
+        if relative.is_empty() {
+            return None;
+        }
+        owner.into_iter().chain(relative).collect()
+    };
+    let mut mapped = std::path::PathBuf::from(&mapping.scryer_root_path);
+    for part in file_parts.get(root.len()..)? {
+        mapped.push(part);
+    }
+    arr_snapshot_path_key(mapped.to_str()?)
+}
+
+fn stage_arr_file(
+    run_id: &str,
+    mapping: &ResolvedSourceMapping,
+    expected_owner: i64,
+    owner_path: Option<&str>,
+    owner: ArrSnapshotFileOwner,
+    file: ArrSourceFile,
+) -> Option<ArrSnapshotFile> {
+    if !file.details_loaded || file.owner_id != expected_owner {
+        return None;
+    }
+    let size_bytes = match file.size_bytes.filter(|size| *size > 0) {
+        Some(size) => Some(i64::try_from(size).ok()?),
+        None => None,
+    };
+    let path = mapped_arr_file_path(&file, owner_path, mapping)?;
+    Some(ArrSnapshotFile {
+        run_id: run_id.to_owned(),
+        path,
+        size_bytes,
+        owner,
+        history_enriched: file.history_enriched,
+        facts: file.facts,
+    })
+}
+
+fn stage_sonarr_files(
+    run_id: &str,
+    mapping: &ResolvedSourceMapping,
+    series: &ArrSeries,
+    episodes: &mut [ArrEpisode],
+) -> Vec<ArrSnapshotFile> {
+    let Some(tvdb_id) = series
+        .tvdb_id
+        .as_deref()
+        .and_then(|id| ExternalIdHint::normalized(ExternalIdProvider::Tvdb, id))
+        .map(|id| id.value)
+    else {
+        return Vec::new();
+    };
+    let mut files = BTreeMap::new();
+    for episode in episodes
+        .iter_mut()
+        .filter(|episode| episode.series_id == series.id)
+    {
+        let Some(file) = episode.file_evidence.take() else {
+            continue;
+        };
+        let file_id = file.id;
+        let owner = ArrSnapshotFileOwner::Series {
+            tvdb_id: tvdb_id.clone(),
+            episodes: vec![ArrSnapshotEpisode {
+                tvdb_id: episode.tvdb_id.clone(),
+                season_number: episode.season_number,
+                episode_number: episode.episode_number,
+            }],
+        };
+        let Some(staged) = stage_arr_file(
+            run_id,
+            mapping,
+            series.id,
+            series.path.as_deref(),
+            owner,
+            file,
+        ) else {
+            continue;
+        };
+        if episode.file_path.is_none() {
+            episode.file_path = Some(staged.path.clone());
+        }
+        match files.entry(file_id) {
+            std::collections::btree_map::Entry::Vacant(slot) => {
+                slot.insert(Some(staged));
+            }
+            std::collections::btree_map::Entry::Occupied(mut slot) => {
+                let Some(existing): Option<&mut ArrSnapshotFile> = slot.get_mut().as_mut() else {
+                    continue;
+                };
+                if existing.path != staged.path
+                    || matches!((existing.size_bytes, staged.size_bytes), (Some(a), Some(b)) if a != b)
+                {
+                    slot.insert(None);
+                } else if let (
+                    ArrSnapshotFileOwner::Series {
+                        episodes: existing_episodes,
+                        ..
+                    },
+                    ArrSnapshotFileOwner::Series {
+                        episodes: incoming_episodes,
+                        ..
+                    },
+                ) = (&mut existing.owner, staged.owner)
+                {
+                    existing_episodes.extend(incoming_episodes);
+                    existing.size_bytes = existing.size_bytes.or(staged.size_bytes);
+                    if !existing.facts.has_facts()
+                        || (staged.history_enriched && !existing.history_enriched)
+                    {
+                        existing.facts = staged.facts;
+                        existing.history_enriched = staged.history_enriched;
+                    }
+                }
+            }
+        }
+    }
+    files
+        .into_values()
+        .flatten()
+        .filter(|file| file.facts.has_facts())
+        .collect()
+}
+
+fn record_warmed_file_evidence(
+    result: &mut ExternalImportArrSourceWarmupResult,
+    file: &ArrSourceFile,
+) {
+    if !file.details_loaded || (file.path.is_none() && file.relative_path.is_none()) {
+        result.file_evidence_partial = true;
+        return;
+    }
+    if !file.facts.has_facts() {
+        return;
+    }
+    let count = if file.history_enriched {
+        &mut result.file_evidence_from_history
+    } else {
+        &mut result.file_evidence_direct
+    };
+    *count = count.saturating_add(1);
+}
+
+fn record_file_evidence_warnings(
+    result: &mut ExternalImportArrSourceWarmupResult,
+    warnings: Vec<String>,
+) {
+    result.file_evidence_partial |= !warnings.is_empty();
+    for warning in warnings {
+        if result.signal_warnings.len() < 32 {
+            push_unique(&mut result.signal_warnings, &warning);
+        }
+    }
+}
+
 fn movie_monitor_entry_from_arr(movie: &ArrMovie) -> ExternalImportMonitorMovieEntry {
     ExternalImportMonitorMovieEntry {
         tmdb_id: movie.tmdb_id.clone(),
@@ -3112,16 +3426,25 @@ async fn capture_external_import_arr_source_warmup(
                 MediaFacet::Movie,
                 ExternalImportMonitorSnapshotEntryKind::Movie,
             );
-            let movies = client.list_movies().await?;
+            let mut movies = client.list_movies().await?;
             let total = i32::try_from(movies.len()).unwrap_or(i32::MAX);
             snapshot.movies_total_known = true;
             snapshot.movies_progress.total = total;
             snapshot.matched_movie_count = total;
             publish_warmup_progress(app, session_id, snapshot).await;
+            let warnings = tokio::select! {
+                biased;
+                () = cancel_token.cancelled() => return Ok(()),
+                warnings = client.enrich_movie_files(&mut movies) => warnings,
+            };
+            record_file_evidence_warnings(&mut result, warnings);
 
             for movie in movies {
                 if cancel_token.is_cancelled() {
                     return Ok(());
+                }
+                if let Some(file) = &movie.file_evidence {
+                    record_warmed_file_evidence(&mut result, file);
                 }
                 movie_writer.push(&movie).await?;
                 push_unique(&mut result.title_root_paths, &movie.root_folder_path);
@@ -3197,6 +3520,8 @@ async fn capture_external_import_arr_source_warmup(
                 spawn_episode_fetch(&mut join_set, &client, series);
             }
 
+            let mut fetched_series = Vec::new();
+            let mut fetched_episodes = Vec::new();
             while let Some(join_result) = join_set.join_next().await {
                 if cancel_token.is_cancelled() {
                     return Ok(());
@@ -3205,16 +3530,52 @@ async fn capture_external_import_arr_source_warmup(
                     AppError::Repository(format!("failed to join Sonarr episode fetch task: {err}"))
                 })?;
                 let episodes = episodes_result?;
-                push_unique(&mut result.title_root_paths, &series.root_folder_path);
-                let entry = ExternalImportArrSourceSeriesEntry { series, episodes };
-                series_writer.push(&entry).await?;
-                snapshot.series_progress.completed =
-                    snapshot.series_progress.completed.saturating_add(1);
-                if should_publish_progress(snapshot.series_progress.completed) {
-                    publish_warmup_progress(app, session_id, snapshot).await;
-                }
+                fetched_series.push((series, episodes.len()));
+                fetched_episodes.extend(episodes);
                 if let Some(next_series) = pending_series.next() {
                     spawn_episode_fetch(&mut join_set, &client, next_series);
+                }
+                if fetched_series.len() < SONARR_EPISODE_FETCH_CONCURRENCY_PER_INSTANCE
+                    && !join_set.is_empty()
+                {
+                    continue;
+                }
+                let warnings = tokio::select! {
+                    biased;
+                    () = cancel_token.cancelled() => return Ok(()),
+                    warnings = client.enrich_episode_files(&mut fetched_episodes) => warnings,
+                };
+                record_file_evidence_warnings(&mut result, warnings);
+                let mut episodes = std::mem::take(&mut fetched_episodes).into_iter();
+                for (series, count) in fetched_series.drain(..) {
+                    let episodes = episodes.by_ref().take(count).collect::<Vec<_>>();
+                    let mut unique_files: HashMap<i64, &ArrSourceFile> = HashMap::new();
+                    for file in episodes
+                        .iter()
+                        .filter_map(|episode| episode.file_evidence.as_ref())
+                    {
+                        unique_files
+                            .entry(file.id)
+                            .and_modify(|prior| {
+                                if file.history_enriched
+                                    || (!prior.facts.has_facts() && file.facts.has_facts())
+                                {
+                                    *prior = file;
+                                }
+                            })
+                            .or_insert(file);
+                    }
+                    for file in unique_files.into_values() {
+                        record_warmed_file_evidence(&mut result, file);
+                    }
+                    push_unique(&mut result.title_root_paths, &series.root_folder_path);
+                    let entry = ExternalImportArrSourceSeriesEntry { series, episodes };
+                    series_writer.push(&entry).await?;
+                    snapshot.series_progress.completed =
+                        snapshot.series_progress.completed.saturating_add(1);
+                    if should_publish_progress(snapshot.series_progress.completed) {
+                        publish_warmup_progress(app, session_id, snapshot).await;
+                    }
                 }
             }
             series_writer.finish().await?;
@@ -3265,16 +3626,16 @@ async fn run_external_import_finalize_job(
     let canceled = cancel_token.is_cancelled();
     snapshot.phase = ExternalImportMonitorWarmupPhase::Ready;
     match outcome {
-        _ if canceled => {
-            snapshot.status = ExternalImportMonitorWarmupStatus::Canceled;
-            snapshot.error_message = None;
-        }
         Ok(()) => {
             snapshot.status = ExternalImportMonitorWarmupStatus::Completed;
             snapshot.error_message = None;
             // The denominator was an estimate from the source warmups; on
             // success the real count is authoritative.
             snapshot.snapshot_build_progress.total = snapshot.snapshot_build_progress.completed;
+        }
+        Err(_) if canceled => {
+            snapshot.status = ExternalImportMonitorWarmupStatus::Canceled;
+            snapshot.error_message = None;
         }
         Err(error) => {
             snapshot.status = ExternalImportMonitorWarmupStatus::Failed;
@@ -3314,6 +3675,7 @@ async fn apply_external_import_finalize(
     clear_external_import_monitor_apply_targets(app, actor).await?;
     let apply_session_id = scryer_application::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID;
     let mut scan_hints = LibraryScanHintSet::new();
+    let mut file_chunks = ApplyFileChunks::default();
     // Merge maps: the only reason entries are held in memory at all is the
     // cross-source merge (the same title warmed from two instances must collapse
     // into one monitored state). They are keyed so one library's entries are
@@ -3332,23 +3694,24 @@ async fn apply_external_import_finalize(
             published_instant: std::time::Instant::now(),
         };
 
-        for session_id in source_order {
+        for source_session_id in source_order {
             let source_result = source_results
-                .get(session_id)
+                .get(source_session_id)
                 .expect("source order references loaded source");
             match source_result.kind {
                 AppArrSourceKind::Radarr => {
                     process_external_import_source_chunk_entries::<ArrMovie, _>(
                         app,
                         actor,
-                        session_id,
+                        source_session_id,
                         MediaFacet::Movie,
                         ExternalImportMonitorSnapshotEntryKind::Movie,
                         cancel_token,
                         &mut progress,
-                        |movie| {
+                        &mut file_chunks,
+                        |movie, files| {
                             let key = mapping_key(
-                                session_id,
+                                source_session_id,
                                 &source_result.source_key,
                                 &movie.root_folder_path,
                             );
@@ -3368,6 +3731,27 @@ async fn apply_external_import_finalize(
                             // catalog scale.
                             let movie_id = movie.id;
                             let mut remapped = movie;
+                            if let Some(file) = remapped.file_evidence.take()
+                                && let Some(file) = stage_arr_file(
+                                    session_id,
+                                    mapping,
+                                    movie_id,
+                                    remapped.path.as_deref(),
+                                    ArrSnapshotFileOwner::Movie {
+                                        tmdb_id: remapped.tmdb_id.clone(),
+                                        imdb_id: remapped.imdb_id.clone(),
+                                    },
+                                    file,
+                                )
+                                && file.facts.has_facts()
+                            {
+                                if remapped.file_path.is_none() {
+                                    remapped.file_path = Some(file.path.clone());
+                                }
+                                files.entry(mapping.library_id.clone())
+                                    .or_insert_with(|| (MediaFacet::Movie, Vec::new()))
+                                    .1.push(file);
+                            }
                             remapped.path = remap_import_path(
                                 remapped.path,
                                 &mapping.arr_root_path,
@@ -3403,14 +3787,15 @@ async fn apply_external_import_finalize(
                     >(
                         app,
                         actor,
-                        session_id,
+                        source_session_id,
                         MediaFacet::Series,
                         ExternalImportMonitorSnapshotEntryKind::Series,
                         cancel_token,
                         &mut progress,
-                        |series_entry| {
+                        &mut file_chunks,
+                        |series_entry, files| {
                             let key = mapping_key(
-                                session_id,
+                                source_session_id,
                                 &source_result.source_key,
                                 &series_entry.series.root_folder_path,
                             );
@@ -3430,9 +3815,16 @@ async fn apply_external_import_finalize(
                             // of the show.
                             let ExternalImportArrSourceSeriesEntry {
                                 series: mut remapped_series,
-                                episodes,
+                                mut episodes,
                             } = series_entry;
                             let series_id = remapped_series.id;
+                            let staged =
+                                stage_sonarr_files(session_id, mapping, &remapped_series, &mut episodes);
+                            if !staged.is_empty() {
+                                files.entry(mapping.library_id.clone())
+                                    .or_insert_with(|| (mapping.facet.clone(), Vec::new()))
+                                    .1.extend(staged);
+                            }
                             remapped_series.path = remap_import_path(
                                 remapped_series.path,
                                 &mapping.arr_root_path,
@@ -3492,14 +3884,12 @@ async fn apply_external_import_finalize(
             if let Some(mut previous) = writer.take() {
                 previous.finish().await?;
             }
-            writer = Some(SnapshotChunkWriter::new(
-                app.clone(),
-                actor.clone(),
-                scryer_application::external_import_monitor_apply_session_id_for_library(
-                    &library_id,
-                ),
+            writer = Some(apply_chunk_writer(
+                app,
+                actor,
+                &library_id,
                 MediaFacet::Movie,
-                ExternalImportMonitorSnapshotEntryKind::Movie,
+                file_chunks.next_index(&library_id),
             ));
             current_library = Some(library_id);
         }
@@ -3520,14 +3910,12 @@ async fn apply_external_import_finalize(
             if let Some(mut previous) = writer.take() {
                 previous.finish().await?;
             }
-            writer = Some(SnapshotChunkWriter::new(
-                app.clone(),
-                actor.clone(),
-                scryer_application::external_import_monitor_apply_session_id_for_library(
-                    &library_id,
-                ),
+            writer = Some(apply_chunk_writer(
+                app,
+                actor,
+                &library_id,
                 facet,
-                ExternalImportMonitorSnapshotEntryKind::Series,
+                file_chunks.next_index(&library_id),
             ));
             current_group = Some(group);
         }
@@ -3553,6 +3941,10 @@ async fn apply_external_import_finalize(
         &mut library_setting_applications,
     )
     .await?;
+    if cancel_token.is_cancelled() {
+        return Err(AppError::canceled(EXTERNAL_IMPORT_APPLY_CANCELED_MESSAGE));
+    }
+    file_chunks.mark_ready(app, actor, session_id).await?;
 
     // Source sessions are consumed only once the apply has fully landed, so a
     // failed run can be retried against the same warmed snapshots.
@@ -3829,6 +4221,7 @@ mod tests {
             root_folder_path: "/Movies".into(),
             path: Some(path.into()),
             file_path: Some(file_path.into()),
+            file_evidence: None,
             tmdb_id: Some("2502".into()),
             imdb_id: Some("tt0372183".into()),
             monitored: true,
@@ -3868,6 +4261,7 @@ mod tests {
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
             file_path: Some("/Movies/Children of Men (2006)/Children of Men.mkv".into()),
+            file_evidence: None,
             tmdb_id: Some("9693".into()),
             imdb_id: Some("9693".into()),
             monitored: true,
@@ -3898,6 +4292,7 @@ mod tests {
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
             file_path: Some("/Movies/Children of Men (2006)/Children of Men.mkv".into()),
+            file_evidence: None,
             tmdb_id: Some("9693".into()),
             imdb_id: Some("tt0206634-extra".into()),
             monitored: true,
@@ -3976,6 +4371,7 @@ mod tests {
                         "/arr-data/series/Synthetic Show {index:06}/Season 01/Synthetic.Show.{index:06}.S01E{:02}.mkv",
                         episode_index + 1
                     )),
+                    file_evidence: None,
                     monitored: true,
                 })
                 .collect::<Vec<_>>();
@@ -4003,6 +4399,7 @@ mod tests {
                 file_path: Some(format!(
                     "/arr-data/films/Synthetic Film {index:06} (2021)/Synthetic.Film.mkv"
                 )),
+                file_evidence: None,
                 tmdb_id: Some((600_000 + index).to_string()),
                 imdb_id: None,
                 monitored: index % 2 == 0,
@@ -4075,6 +4472,7 @@ mod tests {
                 season_number: 1,
                 episode_number: 1,
                 file_path: Some(episode_path.into()),
+                file_evidence: None,
                 monitored: true,
             },
         )
@@ -4092,6 +4490,106 @@ mod tests {
                 .ids
                 .iter()
                 .any(|id| { id.provider == ExternalIdProvider::Tvdb && id.value == "366972" })
+        );
+    }
+
+    #[test]
+    fn sonarr_snapshot_stages_one_pack_with_two_episode_identities() {
+        use scryer_application::ArrFileEvidence;
+        use scryer_application::arr_file_snapshot::ArrSnapshotFileOwner;
+        use scryer_application::external_import::ArrSourceFile;
+
+        let root = std::env::temp_dir().join("arr-snapshot-test-library");
+        let mapping = ResolvedSourceMapping {
+            library_id: "test-library".into(),
+            source_warmup_session_id: None,
+            arr_root_path: r"R:\Library".into(),
+            scryer_root_path: root.to_str().expect("local library path").into(),
+            facet: MediaFacet::Anime,
+        };
+        let series = ArrSeries {
+            id: 1,
+            root_folder_path: mapping.arr_root_path.clone(),
+            path: Some(r"r:\LIBRARY\Beacon Signal".into()),
+            tvdb_id: Some("12345".into()),
+            monitored: true,
+            quality_profile_id: None,
+            series_type: None,
+            season_folder: None,
+            monitor_new_items: None,
+            original_language: None,
+            tags: Vec::new(),
+            seasons: Vec::new(),
+            statistics: ArrSeriesStatistics::default(),
+        };
+        let make_episode =
+            |number, id, path: Option<&str>, relative_path: Option<&str>, size_bytes, facts| {
+                ArrEpisode {
+                    id: number as i64,
+                    series_id: 1,
+                    tvdb_id: None,
+                    season_number: 1,
+                    episode_number: number,
+                    file_path: None,
+                    file_evidence: Some(ArrSourceFile {
+                        id,
+                        owner_id: 1,
+                        path: path.map(str::to_owned),
+                        relative_path: relative_path.map(str::to_owned),
+                        size_bytes,
+                        facts,
+                        details_loaded: true,
+                        history_enriched: false,
+                    }),
+                    monitored: true,
+                }
+            };
+        let facts = ArrFileEvidence {
+            release_group: Some("BeaconGroup".into()),
+            ..Default::default()
+        };
+        let mut episodes = [
+            make_episode(1, 7, None, Some(r"Season 01\Pack.mkv"), None, facts.clone()),
+            make_episode(
+                2,
+                7,
+                Some(r"R:\Library\Beacon Signal\Season 01\Pack.mkv"),
+                None,
+                Some(14),
+                ArrFileEvidence::default(),
+            ),
+            make_episode(
+                3,
+                8,
+                Some(r"R:\Library\Other Signal\Season 01\Pack.mkv"),
+                None,
+                None,
+                facts.clone(),
+            ),
+            make_episode(4, 9, None, Some(r"..\Pack.mkv"), None, facts),
+        ];
+        let files = super::stage_sonarr_files("run-1", &mapping, &series, &mut episodes);
+        assert_eq!(files.len(), 1);
+        let file = &files[0];
+        let expected = root
+            .join("Beacon Signal")
+            .join("Season 01")
+            .join("Pack.mkv");
+        assert_eq!(
+            file.path,
+            super::arr_snapshot_path_key(expected.to_str().expect("mapped file path")).unwrap()
+        );
+        assert_eq!(file.size_bytes, Some(14));
+        assert_eq!(file.facts.release_group.as_deref(), Some("BeaconGroup"));
+        let ArrSnapshotFileOwner::Series { episodes, .. } = &file.owner else {
+            panic!("expected series owner");
+        };
+        assert_eq!(
+            episodes
+                .iter()
+                .map(|episode| episode.episode_number)
+                .collect::<Vec<_>>(),
+            vec![1, 2]
         );
     }
 
@@ -4124,6 +4622,7 @@ mod tests {
             season_number: 1,
             episode_number: 1,
             file_path: Some(episode_path.into()),
+            file_evidence: None,
             monitored: true,
         };
 

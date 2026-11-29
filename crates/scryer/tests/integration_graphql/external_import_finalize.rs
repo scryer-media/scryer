@@ -96,6 +96,7 @@ fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
         root_folder_path: root_folder_path.to_string(),
         path: Some(format!("{root_folder_path}/{slug}")),
         file_path: Some(format!("{root_folder_path}/{slug}/{slug}.mkv")),
+        file_evidence: None,
         tmdb_id: Some(format!("90{id}")),
         imdb_id: None,
         monitored: true,
@@ -104,6 +105,303 @@ fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
         original_language: None,
         tags: Vec::new(),
     }
+}
+
+/// Release identity survives the first scan while probed media properties replace Arr's claims.
+#[tokio::test]
+async fn radarr_file_evidence_survives_warmup_finalize_and_mapped_library_scan() {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        migrate_renamed_radarr_movie(),
+    )
+    .await
+    .expect("Arr migration completed within the test bound");
+}
+
+async fn migrate_renamed_radarr_movie() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let admin = create_admin(&ctx, "file-evidence-admin").await;
+    let root = tempfile::tempdir().expect("library root");
+    let root_path = root.path().to_str().unwrap();
+    set_default_library_root_path(&ctx, "MOVIE", root_path).await;
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let title = create_catalog_title(
+        &ctx,
+        "Harbor Lantern",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tmdb", "901")],
+        vec![],
+        false,
+    )
+    .await;
+    let folder = root.path().join("Harbor Lantern (2024)");
+    std::fs::create_dir(&folder).unwrap();
+    let video = include_bytes!("../../../../tests/fixtures/import/h264_1080p_aac.mkv");
+    std::fs::write(folder.join("Harbor Lantern.mkv"), video).unwrap();
+    let size = video.len();
+    std::fs::write(
+        folder.join("movie.nfo"),
+        r#"<movie><title>Harbor Lantern</title><tmdbid>901</tmdbid><year>2024</year></movie>"#,
+    )
+    .unwrap();
+
+    let server = wiremock::MockServer::start().await;
+    let release =
+        "Harbor.Lantern.2024.Extended.Cut.2160p.UHD.BluRay.REMUX.DV.TrueHD.Atmos-FraMeSToR";
+    for (endpoint, body) in [
+        ("/api", json!({"current":"v3"})),
+        (
+            "/api/v3/system/status",
+            json!({"appName":"Radarr","version":"6.4.4"}),
+        ),
+        ("/api/v3/rootfolder", json!([{"id":1,"path":ARR_ROOT}])),
+        (
+            "/api/v3/movie",
+            json!([{
+                "id": 11, "tmdbId": 901, "rootFolderPath": ARR_ROOT,
+                "path": format!("{ARR_ROOT}/Harbor Lantern (2024)"), "monitored":false,
+                "hasFile": true, "movieFileId": 17,
+                "movieFile": {"id":17, "movieId":11, "size":size,
+                    "relativePath":"Harbor Lantern.mkv", "sceneName":release,
+                    "releaseGroup":"FraMeSToR",
+                    "quality":{"quality":{"id":31,"name":"Remux-2160p","source":"bluray","resolution":2160,"modifier":"remux"}},
+                    "mediaInfo":{"videoDynamicRangeType":"DV HDR10","resolution":"3840x2160",
+                        "audioCodec":"TrueHD Atmos","audioChannels":7.1}
+                }
+            }]),
+        ),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(endpoint))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .mount(&server)
+            .await;
+    }
+    scan_warmed_library(
+        &ctx,
+        &admin,
+        &server,
+        "RADARR",
+        "MOVIE",
+        &library_id,
+        root_path,
+    )
+    .await;
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    let [file] = files.as_slice() else {
+        panic!("expected one new catalogued file")
+    };
+    assert_eq!(file.video_height, Some(1080));
+    assert!(
+        file.audio_codec
+            .as_deref()
+            .is_some_and(|codec| codec.eq_ignore_ascii_case("aac"))
+    );
+    assert!(
+        file.video_hdr_format
+            .as_deref()
+            .is_none_or(|hdr| !hdr.contains("Dolby Vision"))
+    );
+    assert_eq!(file.scene_name.as_deref(), Some(release));
+    assert_eq!(file.release_group.as_deref(), Some("FraMeSToR"));
+    assert_eq!(file.edition.as_deref(), Some("Extended Cut"));
+    assert_eq!(file.role, scryer_application::MediaFileRole::Additional);
+    assert_eq!(
+        file.arr_file_evidence.as_ref().unwrap().is_remux,
+        Some(true)
+    );
+}
+
+#[tokio::test]
+async fn sonarr_file_evidence_survives_warmup_and_links_a_renamed_pack() {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        migrate_renamed_sonarr_pack(),
+    )
+    .await
+    .expect("Sonarr migration completed within the test bound");
+}
+
+async fn migrate_renamed_sonarr_pack() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let admin = create_admin(&ctx, "series-evidence-admin").await;
+    let root = tempfile::tempdir().unwrap();
+    let name = "Beacon Crossing";
+    let (title, season) = create_series_scan_title(&ctx, root.path(), name, vec![]).await;
+    ctx.titles
+        .replace_match_state(&title.id, vec![ExternalId::new("tvdb", "842")], vec![])
+        .await
+        .unwrap();
+    ctx.titles
+        .update_title_hydrated_metadata(
+            &title.id,
+            scryer_application::TitleMetadataUpdate {
+                metadata_language: Some("eng".into()),
+                metadata_fetched_at: Some(Utc::now().to_rfc3339()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let first = create_series_scan_episode(&ctx, &title, &season, "1", "1", "S01E01").await;
+    let second = create_series_scan_episode(&ctx, &title, &season, "1", "2", "S01E02").await;
+    let dir = root.path().join(name).join("Season 01");
+    std::fs::create_dir_all(&dir).unwrap();
+    let video = include_bytes!("../../../../tests/fixtures/import/h264_1080p_aac.mkv");
+    std::fs::write(dir.join("Beacon.S01E01.mkv"), video).unwrap();
+    let server = wiremock::MockServer::start().await;
+    let scene = "Beacon.Crossing.S01E01E02.2160p.BluRay.REMUX-FraMeSToR";
+    let source_file = json!({"id": 71, "seriesId": 32, "relativePath":"Season 01/Beacon.S01E01.mkv",
+        "size":video.len(), "sceneName":scene, "releaseGroup":"FraMeSToR",
+        "quality":{"quality":{"source":"blurayRaw","resolution":2160}}});
+    let episodes = [1, 2].map(|n| {
+        json!({"id":100+n, "seriesId":32,"seasonNumber":1,
+        "episodeNumber":n,"hasFile":true, "episodeFileId":71, "episodeFile":source_file})
+    });
+    for (endpoint, response) in [
+        ("/api", json!({"current":"v3"})),
+        (
+            "/api/v3/system/status",
+            json!({"appName":"Sonarr","version":"4.0.16"}),
+        ),
+        ("/api/v3/rootfolder", json!([{"id":1,"path":ARR_ROOT}])),
+        (
+            "/api/v3/series",
+            json!([{"id":32,"tvdbId":842,"rootFolderPath":ARR_ROOT,
+            "path":format!("{ARR_ROOT}/{name}"),"seasons":[{"seasonNumber":1,"monitored":true}]}]),
+        ),
+        ("/api/v3/episode", json!(episodes)),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(endpoint))
+            .respond_with(ResponseTemplate::new(200).set_body_json(response))
+            .mount(&server)
+            .await;
+    }
+    scan_warmed_library(
+        &ctx,
+        &admin,
+        &server,
+        "SONARR",
+        "SERIES",
+        &title.library_id,
+        root.path().to_str().unwrap(),
+    )
+    .await;
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    let file = files.first().expect("adopted Sonarr pack");
+    assert!(files.iter().all(|row| row.id == file.id));
+    assert_eq!(file.scene_name.as_deref(), Some(scene));
+    assert_eq!(
+        file.arr_file_evidence.as_ref().unwrap().is_remux,
+        Some(true)
+    );
+    let ids = ctx
+        .media_files
+        .score_evaluation_episode_ids(file)
+        .await
+        .unwrap();
+    assert_eq!(
+        ids.into_iter().collect::<std::collections::BTreeSet<_>>(),
+        [first.id, second.id].into_iter().collect()
+    );
+}
+
+async fn scan_warmed_library(
+    ctx: &TestContext,
+    admin: &User,
+    server: &wiremock::MockServer,
+    kind: &str,
+    facet: &str,
+    library_id: &str,
+    root_path: &str,
+) {
+    let started = schema_exec(
+        ctx,
+        include_str!(
+            "../../../../skills/scryer-migrate-from-arr/operations/StartArrSourceWarmup.graphql"
+        ),
+        json!({"input":{"kind":kind,"connection":{"baseUrl":server.uri(),"apiKey":"fixture-key"}}}),
+        admin,
+    )
+    .await;
+    assert_no_errors(&started);
+    let session = started["data"]["startExternalImportArrSourceWarmup"]["sessionId"]
+        .as_str()
+        .unwrap();
+    let mut states = ctx
+        .app
+        .subscribe_external_import_monitor_warmup_progress(admin, session)
+        .await
+        .unwrap();
+    let done = states
+        .wait_for(|s| s.status.is_terminal())
+        .await
+        .unwrap()
+        .clone();
+    assert_eq!(
+        done.status,
+        ExternalImportMonitorWarmupStatus::Completed,
+        "{done:?}"
+    );
+    let source = ctx
+        .app
+        .external_import_arr_source_warmup_result(admin, session)
+        .await
+        .unwrap();
+    assert_eq!(source.file_evidence_direct, 1);
+    assert!(
+        !source.file_evidence_partial,
+        "{:?}",
+        source.signal_warnings
+    );
+
+    let mut input = finalize_input(session, library_id);
+    input["input"]["mappings"][0]["kind"] = json!(kind);
+    input["input"]["mappings"][0]["facet"] = json!(facet);
+    input["input"]["mappings"][0]["scryerRootPath"] = json!(root_path);
+    input["input"]["mappings"][0]["sourceKey"] = json!(source.source_key);
+    let finalized = schema_exec(ctx, FINALIZE, input, admin).await;
+    assert_no_errors(&finalized);
+    let apply = &finalized["data"]["finalizeExternalImport"];
+    let settled =
+        await_settled_apply(ctx, admin, apply["finalizeSessionId"].as_str().unwrap()).await;
+    assert_eq!(settled["status"], "COMPLETED", "{settled}");
+    let scan = schema_exec(ctx, include_str!("../../../../skills/scryer-migrate-from-arr/operations/ScanLibrary.graphql"),
+            json!({"input":{"libraryId":library_id,"importWarmupSessionId":apply["monitorWarmupSessionId"]}}), admin).await;
+    assert_no_errors(&scan);
+    let id = scan["data"]["scanLibrary"]["sessionId"].as_str().unwrap();
+    crate::common::wait_until("mapped Arr scan", || async {
+        ctx.app
+            .library_scan_session(admin, id)
+            .await
+            .unwrap()
+            .is_some_and(|s| s.status.is_terminal())
+    })
+    .await;
+    let session = ctx
+        .app
+        .library_scan_session(admin, id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        session.status,
+        scryer_application::LibraryScanStatus::Completed,
+        "{session:?}"
+    );
+    let summary = session.summary.unwrap();
+    assert_eq!(summary.arr_files_direct, 1, "{summary:?}");
 }
 
 /// Seed a completed Radarr warmup session holding `movies` in its snapshot.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::arr_file_snapshot::{ArrSnapshotFile, ArrSnapshotFileMatch};
 use crate::library_scan_unmatched::{
     IgnoredLibraryScanItemArgs, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
     persist_ignored_library_scan_item,
@@ -67,6 +68,7 @@ impl ScannedEpisodeCompletions {
 
 struct PersistedScannedMediaFile {
     file_id: String,
+    inserted_role: Option<crate::MediaFileRole>,
     should_analyze: bool,
     title_updated: bool,
     db_elapsed: Duration,
@@ -77,12 +79,8 @@ struct PersistedScannedMediaFile {
 /// recorded Additional, so the scan's election never makes it Primary; every
 /// other file starts Primary and takes part in the election. Only new rows
 /// use this: a file that already has a stored role keeps it.
-fn scanned_movie_file_role(parsed: &crate::ParsedReleaseMetadata) -> crate::MediaFileRole {
-    if parsed
-        .edition
-        .as_deref()
-        .is_some_and(scryer_release_parser::is_alternate_cut_edition)
-    {
+fn scanned_movie_file_role(edition: Option<&str>) -> crate::MediaFileRole {
+    if edition.is_some_and(scryer_release_parser::is_alternate_cut_edition) {
         crate::MediaFileRole::Additional
     } else {
         crate::MediaFileRole::Primary
@@ -144,11 +142,13 @@ async fn persist_or_reuse_scanned_media_file(
     snapshot: &FileSourceSnapshot,
     existing: Option<ExistingScannedMediaFile<'_>>,
     original_file_path: Option<String>,
+    arr_file: Option<Result<ArrSnapshotFile, ()>>,
+    verified_episode_ids: &[String],
     new_file_role: crate::MediaFileRole,
     summary: &mut LibraryScanSummary,
     update_error_message: &'static str,
     insert_error_message: &'static str,
-) -> Option<PersistedScannedMediaFile> {
+) -> AppResult<Option<PersistedScannedMediaFile>> {
     let source_signature_scheme = snapshot
         .signature
         .as_ref()
@@ -186,19 +186,20 @@ async fn persist_or_reuse_scanned_media_file(
                     "{update_error_message}"
                 );
                 summary.skipped += 1;
-                return None;
+                return Ok(None);
             }
         }
 
-        return Some(PersistedScannedMediaFile {
+        return Ok(Some(PersistedScannedMediaFile {
             file_id: existing.file_id.to_string(),
+            inserted_role: None,
             should_analyze: !existing.should_skip_analysis,
             title_updated: false,
             db_elapsed,
-        });
+        }));
     }
 
-    let media_file_input = crate::InsertMediaFileInput {
+    let mut media_file_input = crate::InsertMediaFileInput {
         title_id: title.id.clone(),
         file_path: file.path.clone(),
         size_bytes: snapshot.size_bytes,
@@ -220,23 +221,53 @@ async fn persist_or_reuse_scanned_media_file(
     };
 
     let db_started = Instant::now();
-    let insert_result = app
-        .services
-        .library
-        .media_files
-        .insert_media_file(&media_file_input)
-        .await;
+    let arr_history_enriched = arr_file
+        .as_ref()
+        .and_then(|file| file.as_ref().ok())
+        .map(|file| file.history_enriched);
+    let guarded_insert = arr_file.is_some();
+    if let Some(Ok(file)) = arr_file {
+        media_file_input = media_file_input.with_arr_file_evidence(file.facts);
+        if title.facet == MediaFacet::Movie
+            && let Some(edition) = media_file_input.edition.as_deref()
+        {
+            media_file_input.role = scanned_movie_file_role(Some(edition));
+        }
+    }
+    let media_files = &app.services.library.media_files;
+    let insert_result = if guarded_insert {
+        media_files
+            .insert_scanned_media_file_if_missing(&media_file_input, verified_episode_ids)
+            .await
+    } else {
+        media_files
+            .insert_media_file(&media_file_input)
+            .await
+            .map(Some)
+    };
     let db_elapsed = db_started.elapsed();
 
     match insert_result {
-        Ok(file_id) => {
+        Ok(Some(file_id)) => {
             summary.imported += 1;
-            Some(PersistedScannedMediaFile {
+            match arr_history_enriched {
+                Some(true) => summary.arr_files_from_history += 1,
+                Some(false) => summary.arr_files_direct += 1,
+                None => {}
+            }
+            Ok(Some(PersistedScannedMediaFile {
                 file_id,
+                inserted_role: Some(media_file_input.role),
                 should_analyze: true,
                 title_updated: true,
                 db_elapsed,
-            })
+            }))
+        }
+        Ok(None) => {
+            // A destination already catalogued under any title is outside
+            // the scope of Arr evidence from this scan.
+            summary.skipped += 1;
+            Ok(None)
         }
         Err(error) => {
             warn!(
@@ -246,7 +277,11 @@ async fn persist_or_reuse_scanned_media_file(
                 "{insert_error_message}"
             );
             summary.skipped += 1;
-            None
+            if arr_history_enriched.is_some() {
+                Err(error)
+            } else {
+                Ok(None)
+            }
         }
     }
 }
@@ -479,7 +514,7 @@ pub(crate) async fn finalize_title_scan_file(
     db_elapsed: &mut Duration,
     external_subtitle_cache: &mut crate::subtitles::ExternalSubtitleDirectoryCache,
     episode_completions: &mut ScannedEpisodeCompletions,
-) -> TitleScanFinalizeOutcome {
+) -> AppResult<TitleScanFinalizeOutcome> {
     let PlannedTitleScanFile {
         file,
         parsed,
@@ -487,6 +522,7 @@ pub(crate) async fn finalize_title_scan_file(
         series_movie_link_id,
         snapshot,
         record,
+        arr_file,
         original_file_path,
     } = plan;
 
@@ -507,6 +543,7 @@ pub(crate) async fn finalize_title_scan_file(
     };
 
     let destination_path = stored_path_to_path_buf(&file.path);
+    let is_disc_image = scryer_domain::is_disc_image(&destination_path);
     let destination_permit = app
         .runtime
         .imports
@@ -517,9 +554,17 @@ pub(crate) async fn finalize_title_scan_file(
     // Ordinary episode files always start Primary; only a series movie's
     // file is judged by its edition.
     let new_file_role = if series_movie_link_id.is_some() {
-        scanned_movie_file_role(&parsed)
+        scanned_movie_file_role(parsed.edition.as_deref())
     } else {
         crate::MediaFileRole::Primary
+    };
+    let verified_episode_ids = if matches!(arr_file, Some(Ok(_))) && !is_disc_image {
+        target_episodes
+            .iter()
+            .map(|episode| episode.id.clone())
+            .collect()
+    } else {
+        Vec::new()
     };
     let Some(persisted_file) = persist_or_reuse_scanned_media_file(
         app,
@@ -529,23 +574,25 @@ pub(crate) async fn finalize_title_scan_file(
         &snapshot,
         existing,
         original_file_path,
+        arr_file,
+        &verified_episode_ids,
         new_file_role,
         summary,
         "failed to refresh media file source signature during title scan",
         "failed to insert media file during title scan",
     )
-    .await
+    .await?
     else {
-        return TitleScanFinalizeOutcome {
+        return Ok(TitleScanFinalizeOutcome {
             progress: TitleScanProgressDelta::failed(1),
             title_updated: false,
-        };
+            file_id: None,
+        });
     };
     *db_elapsed = db_elapsed.saturating_add(persisted_file.db_elapsed);
 
     let mut title_updated = persisted_file.title_updated;
     // Disc availability is published atomically from saved playback mappings, never a filename.
-    let is_disc_image = scryer_domain::is_disc_image(&destination_path);
     let target_episodes = if is_disc_image {
         Vec::new()
     } else {
@@ -645,7 +692,9 @@ pub(crate) async fn finalize_title_scan_file(
         };
 
     for episode in &target_episodes {
-        if episode_links.insert((persisted_file.file_id.clone(), episode.id.clone())) {
+        if episode_links.insert((persisted_file.file_id.clone(), episode.id.clone()))
+            && verified_episode_ids.is_empty()
+        {
             title_updated = true;
             let db_started = Instant::now();
             let link_result = app
@@ -751,10 +800,11 @@ pub(crate) async fn finalize_title_scan_file(
         }
     }
 
-    TitleScanFinalizeOutcome {
+    Ok(TitleScanFinalizeOutcome {
         progress: TitleScanProgressDelta::completed(1),
         title_updated,
-    }
+        file_id: Some(persisted_file.file_id),
+    })
 }
 
 async fn persist_ignored_movie_scan_file_metadata_error(
@@ -829,7 +879,8 @@ pub(super) async fn finalize_movie_scan_file(
     title_scan_root: &str,
     cancel_token: Option<&CancellationToken>,
     mode: LibraryScanTitleWalkMode,
-) {
+    arr_match: Option<ArrSnapshotFileMatch>,
+) -> AppResult<()> {
     let file_path = stored_path_to_path_buf(&file.path);
     let file_stem = file_path
         .file_stem()
@@ -859,7 +910,7 @@ pub(super) async fn finalize_movie_scan_file(
                 )
                 .await;
                 summary.skipped += 1;
-                return;
+                return Ok(());
             }
         }
     };
@@ -879,7 +930,7 @@ pub(super) async fn finalize_movie_scan_file(
                 file_path = %file.path,
                 "failed to list media files during movie library scan"
             );
-            return;
+            return Ok(());
         }
     };
 
@@ -905,14 +956,20 @@ pub(super) async fn finalize_movie_scan_file(
                 existing, &snapshot,
             ),
         });
-    let file_role = existing_files
-        .iter()
-        .find(|item| item.file_path == file.path)
-        .map_or_else(
-            || scanned_movie_file_role(&parsed),
-            |existing| existing.role,
-        );
-    let movie_covered = movie_is_covered(file_role, &existing_files);
+    let arr_file = if existing.is_none()
+        && let Some(arr_match) = arr_match
+    {
+        match arr_match.verified(title, snapshot.size_bytes) {
+            Ok(file) => Some(Ok(file)),
+            Err(()) => {
+                summary.arr_files_conflicted += 1;
+                Some(Err(()))
+            }
+        }
+    } else {
+        None
+    };
+    let new_file_role = scanned_movie_file_role(parsed.edition.as_deref());
 
     let destination_permit = app
         .runtime
@@ -928,15 +985,24 @@ pub(super) async fn finalize_movie_scan_file(
         &snapshot,
         existing,
         None,
-        scanned_movie_file_role(&parsed),
+        arr_file,
+        &[],
+        new_file_role,
         summary,
         "failed to refresh movie media file source signature during library scan",
         "failed to insert movie media file during library scan",
     )
-    .await
+    .await?
     else {
-        return;
+        return Ok(());
     };
+    let file_role = persisted_file.inserted_role.unwrap_or_else(|| {
+        existing_files
+            .iter()
+            .find(|item| item.file_path == file.path)
+            .map_or(new_file_role, |existing| existing.role)
+    });
+    let movie_covered = movie_is_covered(file_role, &existing_files);
     if mode == LibraryScanTitleWalkMode::FolderReconciliation
         && persisted_file.should_analyze
         && let Err(error) = app
@@ -951,7 +1017,7 @@ pub(super) async fn finalize_movie_scan_file(
     {
         warn!(%error, "failed to clear stale movie analysis during folder reconciliation");
         summary.skipped += 1;
-        return;
+        return Ok(());
     }
     drop(destination_permit);
 
@@ -981,7 +1047,7 @@ pub(super) async fn finalize_movie_scan_file(
     }
 
     if library_scan_cancel_requested(cancel_token) {
-        return;
+        return Ok(());
     }
 
     if persisted_file.should_analyze && mode != LibraryScanTitleWalkMode::FolderReconciliation {
@@ -1014,11 +1080,11 @@ pub(super) async fn finalize_movie_scan_file(
                         "failed to mark movie media file as scan_failed after a failed analysis"
                     );
                 }
-                return;
+                return Ok(());
             }
         };
         if library_scan_cancel_requested(cancel_token) {
-            return;
+            return Ok(());
         }
         let analysis_status = scanned_media_analysis_status(&analysis_outcome.outcome);
         let (_, analysis_persisted) = persist_scanned_media_analysis_outcome(
@@ -1042,7 +1108,7 @@ pub(super) async fn finalize_movie_scan_file(
     }
 
     if library_scan_cancel_requested(cancel_token) {
-        return;
+        return Ok(());
     }
 
     let collections = match app
@@ -1065,12 +1131,12 @@ pub(super) async fn finalize_movie_scan_file(
             if persisted_file.title_updated {
                 app.emit_title_updated_activity(None, title).await;
             }
-            return;
+            return Ok(());
         }
     };
 
     if library_scan_cancel_requested(cancel_token) {
-        return;
+        return Ok(());
     }
 
     if ensure_movie_collection_for_file(app, title, file, &parsed, &collections).await {
@@ -1078,7 +1144,7 @@ pub(super) async fn finalize_movie_scan_file(
     }
 
     if library_scan_cancel_requested(cancel_token) {
-        return;
+        return Ok(());
     }
 
     if movie_covered {
@@ -1087,4 +1153,5 @@ pub(super) async fn finalize_movie_scan_file(
     if persisted_file.title_updated {
         app.emit_title_updated_activity(None, title).await;
     }
+    Ok(())
 }
