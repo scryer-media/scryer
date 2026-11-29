@@ -12570,6 +12570,9 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
         skipped: TITLES,
         unmatched: 0,
         relinked: 0,
+        arr_files_direct: 0,
+        arr_files_from_history: 0,
+        arr_files_conflicted: 0,
     };
     coordinator.set_summary(summary.clone()).await;
     coordinator.publish_progress().await;

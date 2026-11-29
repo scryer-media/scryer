@@ -562,6 +562,9 @@ mod tests {
             skipped: 2,
             unmatched: 3,
             relinked: 0,
+            arr_files_direct: 0,
+            arr_files_from_history: 0,
+            arr_files_conflicted: 0,
         }
     }
 

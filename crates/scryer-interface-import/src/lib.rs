@@ -1778,6 +1778,9 @@ impl ExternalImportMutations {
                     metadata_providers: Vec::new(),
                     quality_profiles: Vec::new(),
                     signal_warnings: Vec::new(),
+                    file_evidence_direct: 0,
+                    file_evidence_from_history: 0,
+                    file_evidence_partial: false,
                     download_clients: Vec::new(),
                     indexers: Vec::new(),
                 },
@@ -2088,6 +2091,9 @@ impl ExternalImportMutations {
                 version: result.version.clone(),
                 status: gql_warmup_status(snapshot.status),
                 error: snapshot.error_message.clone(),
+                file_evidence_direct: result.file_evidence_direct,
+                file_evidence_from_history: result.file_evidence_from_history,
+                file_evidence_partial: result.file_evidence_partial,
             });
 
             for arr_root_path in source_mapping_root_paths(&result) {
@@ -3088,6 +3094,9 @@ async fn capture_external_import_arr_source_warmup(
         metadata_providers,
         quality_profiles,
         signal_warnings,
+        file_evidence_direct: 0,
+        file_evidence_from_history: 0,
+        file_evidence_partial: false,
         download_clients,
         indexers,
     };
@@ -4181,6 +4190,9 @@ mod tests {
             metadata_providers: Vec::new(),
             quality_profiles,
             signal_warnings: Vec::new(),
+            file_evidence_direct: 0,
+            file_evidence_from_history: 0,
+            file_evidence_partial: false,
             download_clients: Vec::new(),
             indexers: Vec::new(),
         }
@@ -4266,6 +4278,9 @@ mod tests {
                 language: None,
             }],
             signal_warnings: Vec::new(),
+            file_evidence_direct: 0,
+            file_evidence_from_history: 0,
+            file_evidence_partial: false,
             download_clients: Vec::new(),
             indexers: Vec::new(),
         };

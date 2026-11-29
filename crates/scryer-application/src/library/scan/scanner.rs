@@ -39,6 +39,9 @@ pub struct LibraryScanSummary {
     /// Tracked files whose episode links a scan replaced because a confident
     /// fresh parse of the filename contradicted the stored links.
     pub relinked: usize,
+    pub arr_files_direct: usize,
+    pub arr_files_from_history: usize,
+    pub arr_files_conflicted: usize,
 }
 
 impl LibraryScanSummary {
@@ -49,6 +52,13 @@ impl LibraryScanSummary {
         self.skipped = self.skipped.saturating_add(delta.skipped);
         self.unmatched = self.unmatched.saturating_add(delta.unmatched);
         self.relinked = self.relinked.saturating_add(delta.relinked);
+        self.arr_files_direct = self.arr_files_direct.saturating_add(delta.arr_files_direct);
+        self.arr_files_from_history = self
+            .arr_files_from_history
+            .saturating_add(delta.arr_files_from_history);
+        self.arr_files_conflicted = self
+            .arr_files_conflicted
+            .saturating_add(delta.arr_files_conflicted);
     }
 }
 

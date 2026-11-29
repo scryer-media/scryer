@@ -6335,6 +6335,12 @@ pub struct LibraryScanSummaryEventData {
     pub unmatched: i64,
     #[serde(default)]
     pub relinked: i64,
+    #[serde(default)]
+    pub arr_files_direct: i64,
+    #[serde(default)]
+    pub arr_files_from_history: i64,
+    #[serde(default)]
+    pub arr_files_conflicted: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

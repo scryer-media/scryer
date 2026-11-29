@@ -3057,6 +3057,9 @@ export const previewExternalImportMutation = `mutation PreviewExternalImport($in
       version
       status
       error
+      fileEvidenceDirect
+      fileEvidenceFromHistory
+      fileEvidencePartial
     }
     rootFolders {
       sourceWarmupSessionId

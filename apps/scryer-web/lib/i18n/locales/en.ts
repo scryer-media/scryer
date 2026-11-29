@@ -9726,6 +9726,12 @@ const en: LocaleDictionary = {
   "setup.importAppliedDetail":
     "Every imported title's monitored state was written to your libraries.",
   "setup.importFinalizeFailedTitle": "Finishing the import failed",
+  "setup.importFileEvidence":
+    "{{source}} supplied release details for {{direct}} files directly and {{history}} more using download history.",
+  "setup.importFileEvidencePartial":
+    "Some file details or download history could not be read. The scan will use the release details available.",
+  "settings.libraryScanArrEvidence":
+    "Release details came from Arr files for {{direct}} files and from linked history for {{history}} more. Conflicts skipped: {{conflicts}}.",
   "setup.titlesApplied": "{{applied}} / {{total}} titles",
   "setup.importUnmappedRootsNotice":
     "Some detected source folders still need a library. Go back to the Libraries step to map them before finishing.",

@@ -1449,6 +1449,9 @@ fn apply_library_scan_delta_fields(
             skipped: non_negative_usize(summary.skipped),
             unmatched: non_negative_usize(summary.unmatched),
             relinked: non_negative_usize(summary.relinked),
+            arr_files_direct: non_negative_usize(summary.arr_files_direct),
+            arr_files_from_history: non_negative_usize(summary.arr_files_from_history),
+            arr_files_conflicted: non_negative_usize(summary.arr_files_conflicted),
         };
         if data.summary_is_delta {
             session
@@ -1494,6 +1497,9 @@ fn apply_library_scan_completed(
         skipped: summary.skipped.max(0) as usize,
         unmatched: summary.unmatched.max(0) as usize,
         relinked: summary.relinked.max(0) as usize,
+        arr_files_direct: summary.arr_files_direct.max(0) as usize,
+        arr_files_from_history: summary.arr_files_from_history.max(0) as usize,
+        arr_files_conflicted: summary.arr_files_conflicted.max(0) as usize,
     });
     session.warning_message = data.warning_message.clone();
 
@@ -1545,6 +1551,9 @@ fn apply_library_scan_canceled(
             skipped: non_negative_usize(summary.skipped),
             unmatched: non_negative_usize(summary.unmatched),
             relinked: non_negative_usize(summary.relinked),
+            arr_files_direct: non_negative_usize(summary.arr_files_direct),
+            arr_files_from_history: non_negative_usize(summary.arr_files_from_history),
+            arr_files_conflicted: non_negative_usize(summary.arr_files_conflicted),
         });
     }
 
@@ -2181,6 +2190,9 @@ mod tests {
                     skipped: 0,
                     unmatched: 1,
                     relinked: 0,
+                    arr_files_direct: 0,
+                    arr_files_from_history: 0,
+                    arr_files_conflicted: 0,
                 },
             )
             .await
@@ -2196,6 +2208,9 @@ mod tests {
                     skipped: 1,
                     unmatched: 0,
                     relinked: 0,
+                    arr_files_direct: 0,
+                    arr_files_from_history: 0,
+                    arr_files_conflicted: 0,
                 },
             )
             .await
@@ -2210,6 +2225,9 @@ mod tests {
                 skipped: 1,
                 unmatched: 1,
                 relinked: 0,
+                arr_files_direct: 0,
+                arr_files_from_history: 0,
+                arr_files_conflicted: 0,
             })
         );
     }
@@ -2240,6 +2258,9 @@ mod tests {
                     skipped: 0,
                     unmatched: 0,
                     relinked: 0,
+                    arr_files_direct: 0,
+                    arr_files_from_history: 0,
+                    arr_files_conflicted: 0,
                 });
                 session.warning_message = Some(
                     "Imported Sonarr/Radarr monitored state could not be applied after this scan."
@@ -2294,6 +2315,9 @@ mod tests {
                         skipped: 1,
                         unmatched: 1,
                         relinked: 0,
+                        arr_files_direct: 0,
+                        arr_files_from_history: 0,
+                        arr_files_conflicted: 0,
                     }),
                     summary_is_delta: false,
                 },
@@ -2321,6 +2345,9 @@ mod tests {
                 skipped: 1,
                 unmatched: 1,
                 relinked: 0,
+                arr_files_direct: 0,
+                arr_files_from_history: 0,
+                arr_files_conflicted: 0,
             })
         );
     }
@@ -2420,6 +2447,9 @@ mod tests {
                         skipped: 0,
                         unmatched: 0,
                         relinked: 0,
+                        arr_files_direct: 0,
+                        arr_files_from_history: 0,
+                        arr_files_conflicted: 0,
                     }),
                     summary_is_delta: false,
                 },
@@ -2553,6 +2583,9 @@ mod tests {
                         skipped: 0,
                         unmatched: 0,
                         relinked: 0,
+                        arr_files_direct: 0,
+                        arr_files_from_history: 0,
+                        arr_files_conflicted: 0,
                     }),
                     summary_is_delta: false,
                 }),

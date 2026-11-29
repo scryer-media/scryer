@@ -543,6 +543,12 @@ pub struct ExternalImportArrSourcePayload {
     pub status: ExternalImportMonitorWarmupStatusValue,
     /// Connection or warmup error, or null on success.
     pub error: Option<String>,
+    /// Files with evidence from the current Arr file record.
+    pub file_evidence_direct: i32,
+    /// Files supplemented with evidence from linked Arr history.
+    pub file_evidence_from_history: i32,
+    /// Whether any file-detail or history request was incomplete.
+    pub file_evidence_partial: bool,
 }
 
 #[derive(SimpleObject, Clone)]

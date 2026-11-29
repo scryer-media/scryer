@@ -64,7 +64,7 @@ jq -n --arg a "$SONARR_SESSION" --arg b "$RADARR_SESSION" --arg p "$PROWLARR_SES
     prowlarrWarmupSessionId: (if $p == "" then null else $p end)}}' > p.json
 poll "$O/ExternalImportPreviewStatus.graphql" p.json \
   '[.data.previewExternalImport.arrSources[].status] | length > 0 and all(IN("COMPLETED","FAILED","CANCELED"))' 5 > pstatus.json
-jq -c '.data.previewExternalImport | {prowlarrConnected, sources: [.arrSources[] | {kind, status, error}]}' pstatus.json
+jq -c '.data.previewExternalImport | {prowlarrConnected, sources: [.arrSources[] | {kind, status, error, fileEvidenceDirect, fileEvidenceFromHistory, fileEvidencePartial}]}' pstatus.json
 gql "$O/ExternalImportPreviewRoots.graphql" p.json > roots.json
 jq -c '[.data.previewExternalImport.rootFolders[] | [.kind, .arrRootPath]]' roots.json
 ```
@@ -217,4 +217,8 @@ jq -c '.data.libraryScanSession | {status, summary}' sdone.json
 
 `external-import-monitor-apply` is a fixed name, not the finalize session. It
 tells the scan to apply arr's monitored states and the scan hints finalize
-staged.
+staged. New files that match their mapped path and owner receive Arr's release details.
+Scryer's successful media analysis replaces the technical details Arr supplied. The
+release name, group, source classification and revision remain available for upgrade
+decisions. The scan summary reports direct matches, matches supplemented by linked
+download history and files whose evidence conflicted.

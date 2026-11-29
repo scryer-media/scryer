@@ -2561,6 +2561,9 @@ export const LIBRARY_SCAN_PROGRESS_FIELDS = `
     imported
     skipped
     unmatched
+    arrFilesDirect
+    arrFilesFromHistory
+    arrFilesConflicted
   }
 `;
 
