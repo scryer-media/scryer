@@ -763,7 +763,7 @@ const de: LocaleDictionary = {
     "{{names}} behält seinen Namen, und die Datei bleibt auf dem Datenträger.",
   "deletePreview.linkedFilm.bothNames": "Beide Namen entfernen",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Löscht auch {{names}} mit seinen Dateien. Die Datei wird vom Datenträger entfernt.",
+    "Löscht auch die Filmdatei von {{names}}; {{names}} bleibt in der Bibliothek. Die Datei wird vom Datenträger entfernt.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Löscht auch die Filmdatei von {{names}}. Beide Titel bleiben erhalten.",
   "deletePreview.linkedFilm.otherTitleSummary":

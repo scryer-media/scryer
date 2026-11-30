@@ -1895,6 +1895,7 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _due_before: DateTime<Utc>,
         _stale_before: DateTime<Utc>,
         _held_after: Option<DateTime<Utc>>,
+        _excluded_facets: &[scryer_domain::MediaFacet],
         _after: Option<&crate::LifecycleDueCursor>,
         _limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>> {

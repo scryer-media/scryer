@@ -2800,7 +2800,7 @@ impl AppUseCase {
                 .await;
         }
         let episode_ids = match restored_row.as_ref() {
-            Some(row) => self.restored_file_episode_ids(&title.id, &row.id).await,
+            Some(row) => self.restored_file_episode_ids(&title.id, row).await,
             None => Vec::new(),
         };
 
@@ -2886,32 +2886,30 @@ impl AppUseCase {
         }
     }
 
-    async fn restored_file_episode_ids(&self, title_id: &str, file_id: &str) -> Vec<String> {
+    /// The episodes a restored file of the title holds, read from its own
+    /// episode links. A row that belongs to another title holds none of this
+    /// title's episodes.
+    async fn restored_file_episode_ids(
+        &self,
+        title_id: &str,
+        row: &crate::TitleMediaFile,
+    ) -> Vec<String> {
+        if row.title_id != title_id {
+            return Vec::new();
+        }
         match self
             .services
             .library
             .media_files
-            .list_media_files_for_title(title_id)
+            .score_evaluation_episode_ids(row)
             .await
         {
-            Ok(files) => {
-                let mut episode_ids = Vec::new();
-                for episode_id in files
-                    .into_iter()
-                    .filter(|file| file.id == file_id)
-                    .filter_map(|file| file.episode_id)
-                {
-                    if !episode_ids.contains(&episode_id) {
-                        episode_ids.push(episode_id);
-                    }
-                }
-                episode_ids
-            }
+            Ok(episode_ids) => episode_ids,
             Err(error) => {
                 tracing::warn!(
                     error = %error,
                     title_id,
-                    file_id,
+                    file_id = %row.id,
                     "failed to load episode links of a restored file"
                 );
                 Vec::new()

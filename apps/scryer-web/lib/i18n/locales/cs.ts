@@ -8265,7 +8265,7 @@ const cs: LocaleDictionary = {
     "{{names}} si ponechá svůj název a soubor zůstane na disku.",
   "deletePreview.linkedFilm.bothNames": "Odebrat oba názvy",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Smaže také {{names}} i s jeho soubory. Soubor zmizí z disku.",
+    "Smaže také filmový soubor u {{names}}; {{names}} zůstane v knihovně. Soubor zmizí z disku.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Smaže také soubor filmu u {{names}}. Oba tituly zůstanou.",
   "deletePreview.linkedFilm.otherTitleSummary":

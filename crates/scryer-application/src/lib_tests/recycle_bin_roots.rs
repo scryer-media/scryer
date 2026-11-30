@@ -3034,6 +3034,7 @@ fn separate_copy_receipt(
 /// Run the reported file's own step of a confirmed recycle: reserve its
 /// entry, save the receipt and move it, allowing `linked_copy` as its other
 /// name.
+#[cfg(unix)]
 async fn recycle_reported_name(
     app: &AppUseCase,
     issue: &scryer_domain::MediaIssue,
@@ -3072,6 +3073,7 @@ fn separate(version: &str) -> crate::media_issues::ConfirmedDownloadCopy<'_> {
     }
 }
 
+#[cfg(unix)]
 fn linked(version: &str) -> crate::media_issues::ConfirmedDownloadCopy<'_> {
     crate::media_issues::ConfirmedDownloadCopy {
         version,
@@ -3535,4 +3537,138 @@ async fn a_permanent_delete_is_finished_only_for_its_own_missing_file() {
     app.finish_media_issue_permanent_delete(&fixture.issue, &receipt)
         .await
         .expect_err("an unavailable root proves nothing");
+}
+
+/// A wanted scope for `episode_id` of `title_id`, last touched `updated_at`.
+fn episode_scope(title_id: &str, episode_id: &str, updated_at: &str) -> AcquisitionScopeState {
+    AcquisitionScopeState {
+        id: format!("scope-{episode_id}"),
+        title_id: title_id.to_string(),
+        title_name: None,
+        title_slug: None,
+        title_facet: Some("series".to_string()),
+        library_id: None,
+        library_name: None,
+        library_slug: None,
+        episode_id: Some(episode_id.to_string()),
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        media_type: "episode".to_string(),
+        last_search_at: None,
+        status: AcquisitionScopeStatus::Wanted,
+        grabbed_release: None,
+        landed_bar: None,
+        latest_release_decision: None,
+        mismatch_recovery_eligible: false,
+        created_at: updated_at.to_string(),
+        updated_at: updated_at.to_string(),
+    }
+}
+
+/// A replacement search finds the reported episode's scope however many
+/// other scopes the series holds, so a long series is searched again too.
+#[tokio::test]
+async fn a_replacement_reopens_the_reported_episode_of_a_long_series() {
+    let (app, user) = bootstrap();
+    let scopes = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let app =
+        app.with_test_overrides(|services| services.with_acquisition_scope_states(scopes.clone()));
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Synthetic Long Show".to_string(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let season = app
+        .create_collection(
+            &user,
+            title.id.clone(),
+            "season".into(),
+            "1".into(),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("season");
+    let episode = app
+        .create_episode(
+            &user,
+            title.id.clone(),
+            Some(season.id.clone()),
+            "standard".into(),
+            Some("1".into()),
+            Some("1".into()),
+            None,
+            Some("Episode 1".into()),
+            Some("2020-01-01".into()),
+            None,
+            false,
+            false,
+        )
+        .await
+        .expect("episode");
+    {
+        let mut store = scopes.store.lock().await;
+        // The reported episode's scope is the oldest of more than a page.
+        store.push(episode_scope(
+            &title.id,
+            &episode.id,
+            "2020-01-01T00:00:00Z",
+        ));
+        for index in 0..600 {
+            store.push(episode_scope(
+                &title.id,
+                &format!("synthetic-other-episode-{index}"),
+                "2026-01-01T00:00:00Z",
+            ));
+        }
+    }
+    let now = Utc::now().to_rfc3339();
+    let issue = scryer_domain::MediaIssue {
+        id: "synthetic-report".to_string(),
+        library_id: title.library_id.clone(),
+        title_id: title.id.clone(),
+        media_file_id: "synthetic-media-file".to_string(),
+        file_path_snapshot: "/synthetic/Synthetic Long Show/S01E01.mkv".to_string(),
+        file_version: "1:2".to_string(),
+        content: scryer_domain::BlocklistContentIdentity {
+            scheme: crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME.to_string(),
+            size_bytes: 4096,
+            sample_bytes: 4096,
+            sample_blake3: "00".repeat(32),
+        },
+        reporter_user_id: user.id.clone(),
+        reason: scryer_domain::MediaIssueReason::Corrupted,
+        details: None,
+        remediation: scryer_domain::MediaIssueRemediation::RecycleAndSearch,
+        authorized_remediation: Some(scryer_domain::MediaIssueRemediation::RecycleAndSearch),
+        status: scryer_domain::MediaIssueStatus::Approved,
+        affected_episode_ids: vec![episode.id.clone()],
+        affected_series_movie_link_ids: Vec::new(),
+        rule_decision_id: None,
+        blocklist_id: None,
+        reviewed_by_user_id: Some(user.id.clone()),
+        reviewed_at: Some(now.clone()),
+        execution_status: scryer_domain::MediaIssueExecutionStatus::Recycling,
+        execution_error_code: None,
+        created_at: now.clone(),
+        updated_at: now,
+    };
+
+    let outcome = app
+        .queue_media_issue_replacement(&issue)
+        .await
+        .expect("replacement");
+
+    assert_eq!(outcome, scryer_domain::MediaIssueExecutionStatus::Searching);
 }

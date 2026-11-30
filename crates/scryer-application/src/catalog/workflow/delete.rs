@@ -168,11 +168,16 @@ struct TitleDeletionFailure {
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TitleDeletionSummary {
+    /// Requested titles; `succeeded` and `failed` count only these.
     total: usize,
     succeeded: usize,
     failed: usize,
     succeeded_title_ids: Vec<String>,
     failures: Vec<TitleDeletionFailure>,
+    /// Other titles' film files a both-names choice was to remove and did
+    /// not, each under the title that keeps it. Those titles were never
+    /// requested, so they are not counted above.
+    linked_film_file_failures: Vec<TitleDeletionFailure>,
 }
 impl AppUseCase {
     pub(crate) async fn should_remove_completed_download(
@@ -230,9 +235,9 @@ impl AppUseCase {
 
     /// [`Self::delete_title`] for a title that may share a film file with
     /// another title. A delete with files of a paired title needs `linked`;
-    /// with [`crate::LinkedFilmChoice::BothNames`] the other titles are
-    /// deleted after this one, each through the same checks, and a failure
-    /// there keeps that title and answers with
+    /// with [`crate::LinkedFilmChoice::BothNames`] the other titles' film
+    /// files are removed after this title, and the other titles stay. A
+    /// failure there keeps that file and answers with
     /// `FILM_LINK_SECOND_DELETE_FAILED`.
     pub async fn delete_title_with_linked_film(
         &self,
@@ -261,8 +266,9 @@ impl AppUseCase {
         } else {
             Default::default()
         };
-        // Removing both names counts every file either title holds toward the
-        // typed confirmation, checked before anything is removed.
+        // Removing both names counts this title's files and the other
+        // titles' film files toward the typed confirmation, checked before
+        // anything is removed.
         if !followers.items.is_empty()
             && typed_confirmation.map(str::trim)
                 != Some(crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE)
@@ -290,12 +296,75 @@ impl AppUseCase {
         }
         self.delete_title_job_item(actor, &item, delete_files_on_disk, typed_confirmation)
             .await?;
-        for other in followers.items {
-            self.delete_title_job_item(actor, &other, true, typed_confirmation)
+        for other in &followers.items {
+            self.delete_linked_film_other_file(actor, other, typed_confirmation)
                 .await
                 .map_err(|error| {
                     crate::import_workflow::film_link::second_delete_failed(&other.title_id, error)
                 })?;
+        }
+        Ok(())
+    }
+
+    /// After a both-names title delete removed the requested titles: remove
+    /// another title's film file for the pair. The other title stays, like a
+    /// single file delete. Grants are read again, and the file is read again
+    /// by id; a file already gone removes nothing, and one now under another
+    /// title is refused as a stale preview.
+    pub(crate) async fn delete_linked_film_other_file(
+        &self,
+        actor: &User,
+        other: &crate::import_workflow::film_link::LinkedFilmOtherFile,
+        typed_confirmation: Option<&str>,
+    ) -> AppResult<()> {
+        let Some(media_file) = self
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&other.file_id)
+            .await?
+        else {
+            return Ok(());
+        };
+        let stale = || {
+            AppError::validation_refused(
+                crate::delete_refusal::PREVIEW_STALE,
+                "the other title's film file changed; preview the delete again",
+            )
+        };
+        if media_file.title_id != other.title_id {
+            return Err(stale());
+        }
+        // The grant is checked against the library the title is in now, not
+        // the one the preview saw.
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&media_file.title_id)
+            .await?
+            .ok_or_else(stale)?;
+        let mut current_actor = actor.clone();
+        current_actor.authorization = self.load_user_authorization(actor).await?;
+        self.require_library_permission(
+            &current_actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        let promotion_scope = self.primary_promotion_scope(&media_file).await;
+        self.delete_media_file_authorized(
+            &current_actor,
+            media_file,
+            MediaFileDiskDeletion::DeleteConfirmed(DeleteExecutionConfirmation {
+                preview_fingerprint: other.preview_fingerprint.clone(),
+                typed_confirmation: typed_confirmation.map(str::to_owned),
+            }),
+        )
+        .await?;
+        if let Some(scope) = promotion_scope {
+            self.promote_sole_additional_media_file(&DomainEventActor::from(actor), &scope)
+                .await;
         }
         Ok(())
     }
@@ -521,7 +590,8 @@ impl AppUseCase {
             && request.typed_confirmation.as_deref().map(str::trim)
                 != Some(crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE)
         {
-            // The other titles a both-names choice removes count too.
+            // The other titles' film files a both-names choice removes count
+            // too.
             let mut previews = self
                 .preview_delete_titles_files(actor, &accepted_title_ids)
                 .await?
@@ -605,10 +675,10 @@ impl AppUseCase {
         mut run: JobRunRecord,
         actor: User,
         mut request: DeleteTitlesJobRequest,
-        linked_film_titles: Vec<DeleteTitlesJobItem>,
+        linked_film_files: Vec<crate::import_workflow::film_link::LinkedFilmOtherFile>,
         _deletion_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
-        let total = request.items.len() + linked_film_titles.len();
+        let total = request.items.len();
         let mut succeeded_title_ids = Vec::new();
         let mut failures = Vec::new();
 
@@ -660,13 +730,7 @@ impl AppUseCase {
         } else {
             Vec::new()
         };
-        // The other titles a both-names choice removes go last, so every
-        // requested title has gone first.
-        let follower_ids = linked_film_titles
-            .iter()
-            .map(|item| item.title_id.clone())
-            .collect::<HashSet<_>>();
-        for item in one_at_a_time.into_iter().chain(linked_film_titles) {
+        for item in one_at_a_time {
             let phase = "validating";
             let _ = self
                 .update_title_deletion_progress(
@@ -683,35 +747,14 @@ impl AppUseCase {
                 )
                 .await;
 
-            let follower = follower_ids.contains(&item.title_id);
-            let result = if follower && !failures.is_empty() {
-                // A requested title was kept, so the other names stay too.
-                Err(crate::import_workflow::film_link::second_delete_failed(
-                    &item.title_id,
-                    AppError::validation_refused(
-                        deletion_reason::CATALOG_CLEANUP_FAILED,
-                        "a requested title was not deleted",
-                    ),
-                ))
-            } else {
-                self.delete_title_job_item(
+            let result = self
+                .delete_title_job_item(
                     &actor,
                     &item,
                     request.delete_files_on_disk,
                     request.typed_confirmation.as_deref(),
                 )
-                .await
-                .map_err(|error| {
-                    if follower {
-                        crate::import_workflow::film_link::second_delete_failed(
-                            &item.title_id,
-                            error,
-                        )
-                    } else {
-                        error
-                    }
-                })
-            };
+                .await;
             record_title_deletion_result(
                 item.title_id,
                 result,
@@ -735,14 +778,47 @@ impl AppUseCase {
                 .await;
         }
 
+        // The other titles' film files a both-names choice removes go last,
+        // once every requested title has gone. The other titles stay, so a
+        // removal is not a title deleted; one that is kept is reported apart,
+        // against its title.
+        let requested_kept = !failures.is_empty();
+        let mut linked_film_file_failures = Vec::new();
+        for other in linked_film_files {
+            let result = if requested_kept {
+                Err(AppError::validation_refused(
+                    deletion_reason::CATALOG_CLEANUP_FAILED,
+                    "a requested title was not deleted",
+                ))
+            } else {
+                self.delete_linked_film_other_file(
+                    &actor,
+                    &other,
+                    request.typed_confirmation.as_deref(),
+                )
+                .await
+            };
+            if let Err(error) = result {
+                let error =
+                    crate::import_workflow::film_link::second_delete_failed(&other.title_id, error);
+                linked_film_file_failures.push(TitleDeletionFailure {
+                    title_id: other.title_id,
+                    reason: error.reason().map(str::to_owned),
+                    error: error.to_string(),
+                });
+            }
+        }
+
         let summary = TitleDeletionSummary {
             total,
             succeeded: succeeded_title_ids.len(),
             failed: failures.len(),
             succeeded_title_ids,
             failures,
+            linked_film_file_failures,
         };
-        let status = if summary.failed == 0 {
+        let linked_failed = summary.linked_film_file_failures.len();
+        let status = if summary.failed == 0 && linked_failed == 0 {
             JobRunStatus::Completed
         } else if summary.succeeded == 0 {
             JobRunStatus::Failed
@@ -751,6 +827,10 @@ impl AppUseCase {
         };
         let summary_text = match status {
             JobRunStatus::Completed => format!("Deleted {} title(s)", summary.succeeded),
+            JobRunStatus::Warning if summary.failed == 0 => format!(
+                "Deleted {} title(s); {linked_failed} linked film file(s) not removed",
+                summary.succeeded
+            ),
             JobRunStatus::Warning => format!(
                 "Deleted {} title(s); {} failed",
                 summary.succeeded, summary.failed
