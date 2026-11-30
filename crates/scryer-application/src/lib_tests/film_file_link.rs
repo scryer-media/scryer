@@ -813,10 +813,38 @@ async fn deleting_this_name_only_keeps_the_other_title_its_name_and_the_bytes() 
 }
 
 #[tokio::test]
-async fn deleting_both_names_deletes_both_titles_and_their_names() {
+async fn deleting_both_names_deletes_this_title_and_the_other_titles_film_file() {
     let fixture = PairFixture::new().await;
-    let (_, series_path, _, movie_path) = linked_pair(&fixture).await;
-    let series_fingerprint = fixture.title_fingerprint(&fixture.series).await;
+    let (series_id, series_path, _, movie_path) = linked_pair(&fixture).await;
+    let series_fingerprint = fixture.file_fingerprint(&series_id).await;
+
+    // The preview shows the other title losing its film file, not its name.
+    let preview = fixture
+        .app
+        .preview_delete_title_files(&fixture.user, &fixture.movie.id)
+        .await
+        .expect("preview the title delete")
+        .linked_film
+        .expect("the film is shared");
+    let [other] = preview.others.as_slice() else {
+        panic!("one other title: {:?}", preview.others);
+    };
+    assert_eq!(other.title_id.as_deref(), Some(fixture.series.id.as_str()));
+    assert_eq!(other.file_id.as_deref(), Some(series_id.as_str()));
+    assert_eq!(
+        other.preview_fingerprint.as_deref(),
+        Some(series_fingerprint.as_str())
+    );
+    assert_eq!(preview.both_names.title_ids, vec![fixture.movie.id.clone()]);
+    assert!(
+        preview
+            .both_names
+            .paths
+            .iter()
+            .any(|path| std::path::Path::new(path) == series_path),
+        "both names lists the other film file: {:?}",
+        preview.both_names.paths
+    );
 
     fixture
         .delete_title(
@@ -825,11 +853,16 @@ async fn deleting_both_names_deletes_both_titles_and_their_names() {
             both_names(&fixture.series.id, series_fingerprint),
         )
         .await
-        .expect("delete both titles");
+        .expect("delete both names");
     assert!(!fixture.title_exists(&fixture.movie).await);
-    assert!(!fixture.title_exists(&fixture.series).await);
     assert!(!movie_path.exists());
-    assert!(!series_path.exists());
+    assert!(
+        fixture.title_exists(&fixture.series).await,
+        "the other title stays"
+    );
+    assert!(!series_path.exists(), "the shared film leaves the disk");
+    assert!(fixture.files(&fixture.series).await.is_empty());
+    assert!(fixture.record().await.is_none(), "the pair is cleared");
 }
 
 #[tokio::test]
@@ -891,20 +924,17 @@ async fn a_stale_preview_of_the_other_title_refuses_the_delete_and_removes_nothi
 }
 
 #[tokio::test]
-async fn a_second_removal_that_fails_keeps_the_other_title_and_says_which() {
+async fn a_second_removal_that_fails_keeps_the_other_film_file_and_says_which() {
     let fixture = PairFixture::new().await;
-    let (_, series_path, _, movie_path) = linked_pair(&fixture).await;
-    let series_fingerprint = fixture.title_fingerprint(&fixture.series).await;
-    // Another delete of the series holds its guard, so the second removal
-    // cannot start.
-    let _held = fixture
-        .app
-        .runtime
-        .jobs
-        .interactive_operation_guards
-        .try_acquire(&format!("title-delete:{}", fixture.series.id))
-        .await
-        .expect("hold the series delete guard");
+    let (series_id, series_path, _, movie_path) = linked_pair(&fixture).await;
+    let series_fingerprint = fixture.file_fingerprint(&series_id).await;
+    // A move holds the series, so its film file cannot be removed.
+    fixture.app.runtime.library.location_ownership.claim_all(
+        "synthetic-move",
+        &[crate::location::ownership_guard::OwnedEntity::Title(
+            fixture.series.id.clone(),
+        )],
+    );
 
     let error = fixture
         .delete_title(
@@ -917,11 +947,18 @@ async fn a_second_removal_that_fails_keeps_the_other_title_and_says_which() {
     assert_eq!(refusal_code(&error), Some(reason::SECOND_DELETE_FAILED));
     assert!(!fixture.title_exists(&fixture.movie).await);
     assert!(!movie_path.exists());
-    assert!(
-        fixture.title_exists(&fixture.series).await,
-        "the second title is kept"
-    );
+    assert!(fixture.title_exists(&fixture.series).await);
     assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");
+    assert_eq!(
+        fixture
+            .files(&fixture.series)
+            .await
+            .iter()
+            .map(|file| &file.id)
+            .collect::<Vec<_>>(),
+        vec![&series_id],
+        "the other film file is kept"
+    );
 }
 
 #[tokio::test]
@@ -1299,9 +1336,9 @@ async fn a_series_movie_follows_only_a_monitored_movie_title_of_a_linked_pair() 
 }
 
 #[tokio::test]
-async fn a_multi_title_delete_preview_lists_the_other_title_both_names_also_removes() {
+async fn a_multi_title_delete_preview_lists_the_other_film_file_both_names_also_removes() {
     let fixture = PairFixture::new().await;
-    linked_pair(&fixture).await;
+    let (series_id, ..) = linked_pair(&fixture).await;
 
     let lean = fixture
         .app
@@ -1335,8 +1372,16 @@ async fn a_multi_title_delete_preview_lists_the_other_title_both_names_also_remo
     );
     assert_eq!(
         other.preview_fingerprint.as_deref(),
-        Some(fixture.title_fingerprint(&fixture.series).await.as_str()),
-        "the fingerprint a both-names delete confirms"
+        Some(fixture.file_fingerprint(&series_id).await.as_str()),
+        "the other film file's fingerprint a both-names delete confirms"
     );
     assert!(other.file_count.is_some_and(|count| count >= 1));
+    let series_size = fixture
+        .files(&fixture.series)
+        .await
+        .into_iter()
+        .find(|file| file.id == series_id)
+        .expect("the series film file")
+        .size_bytes;
+    assert_eq!(other.size_bytes, Some(series_size), "the film file's size");
 }

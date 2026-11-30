@@ -14966,7 +14966,7 @@ const ru: LocaleDictionary = {
     "{{names}} сохранит своё имя, а файл останется на диске.",
   "deletePreview.linkedFilm.bothNames": "Удалить оба имени",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Также удалит {{names}} вместе с файлами. Файл будет удалён с диска.",
+    "Также удалит файл фильма у {{names}}; сам тайтл останется в библиотеке. Файл будет удалён с диска.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Также удалит файл фильма у {{names}}. Оба тайтла останутся.",
   "deletePreview.linkedFilm.otherTitleSummary":
