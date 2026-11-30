@@ -748,7 +748,7 @@ mod title_history_filter_tests {
         }
         assert!(
             appended
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].sequence < pair[1].sequence),
             "a batch is stored in the order it was given"
         );
@@ -844,7 +844,7 @@ mod title_history_filter_tests {
         assert_eq!(appended.len(), events.len());
         assert!(
             appended
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].sequence < pair[1].sequence)
         );
         let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {
