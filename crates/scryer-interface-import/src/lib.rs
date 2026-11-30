@@ -3540,10 +3540,20 @@ async fn capture_external_import_arr_source_warmup(
                 {
                     continue;
                 }
+                let anime_series_ids: HashSet<_> = fetched_series
+                    .iter()
+                    .filter_map(|(series, _)| {
+                        series
+                            .series_type
+                            .as_deref()
+                            .is_some_and(|kind| kind.eq_ignore_ascii_case("anime"))
+                            .then_some(series.id)
+                    })
+                    .collect();
                 let warnings = tokio::select! {
                     biased;
                     () = cancel_token.cancelled() => return Ok(()),
-                    warnings = client.enrich_episode_files(&mut fetched_episodes) => warnings,
+                    warnings = client.enrich_episode_files(&mut fetched_episodes, &anime_series_ids) => warnings,
                 };
                 record_file_evidence_warnings(&mut result, warnings);
                 let mut episodes = std::mem::take(&mut fetched_episodes).into_iter();

@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -176,7 +176,11 @@ impl ExternalArrClient {
     }
 
     /// Complete the Sonarr records for one snapshot batch, sharing lookups for multi-episode files.
-    pub async fn enrich_episode_files(&self, episodes: &mut [ArrEpisode]) -> Vec<String> {
+    pub async fn enrich_episode_files(
+        &self,
+        episodes: &mut [ArrEpisode],
+        anime_series_ids: &HashSet<i64>,
+    ) -> Vec<String> {
         let api = FileApi::from(ExternalArrApiBucket::SonarrV4);
         let (details, mut warnings) = self
             .load_missing_files(
@@ -205,6 +209,13 @@ impl ExternalArrClient {
             )
             .await,
         );
+        for episode in episodes {
+            if !anime_series_ids.contains(&episode.series_id)
+                && let Some(file) = episode.file_evidence.as_mut()
+            {
+                facts::apply_reported_proper_revision(&mut file.facts);
+            }
+        }
         warnings
     }
 

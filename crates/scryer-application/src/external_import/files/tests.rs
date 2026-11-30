@@ -1,10 +1,11 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use wiremock::matchers::{method, path, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
-use super::{ArrMovie, ExternalArrApiBucket, ExternalArrClient, embedded_file};
+use super::{ArrEpisode, ArrMovie, ExternalArrApiBucket, ExternalArrClient, embedded_file};
 use crate::ArrFileReleaseType;
 use crate::release_parser::{ReleaseSource, VideoCodec};
 
@@ -25,7 +26,7 @@ fn radarr_normalizes_file_facts_and_preserves_primary_audio() {
                 "edition": "Director's Cut",
                 "quality": {
                     "quality": {"source": "bluray", "resolution": 2160, "modifier": "remux"},
-                    "revision": {"version": 2, "real": 1, "isRepack": false}
+                    "revision": {"version": 4, "real": 1, "isRepack": false}
                 },
                 "mediaInfo": {
                     "resolution": "3840x1600", "videoCodec": "x265",
@@ -58,7 +59,7 @@ fn radarr_normalizes_file_facts_and_preserves_primary_audio() {
     let revision = file.facts.revision.expect("revision");
     assert_eq!(
         (revision.version, revision.reported_version, revision.real),
-        (1, Some(2), Some(1))
+        (1, Some(4), Some(1))
     );
     assert!(revision.is_proper);
     let media = file.facts.media;
@@ -70,6 +71,30 @@ fn radarr_normalizes_file_facts_and_preserves_primary_audio() {
     assert_eq!(media.subtitle_languages, ["eng"]);
     assert!(media.subtitle_streams[0].forced);
     assert_eq!(file.facts.atmos, Some(true));
+}
+
+#[test]
+fn radarr_maps_dvd_screeners_and_reported_proper_revisions() {
+    for modifier in [json!("screener"), json!(2)] {
+        let file = embedded_file(
+            &json!({"movieFile": {
+                "id": 19, "movieId": 8, "path": "/movies/Example.mkv",
+                "quality": {
+                    "quality": {"source": "dvd", "resolution": 480, "modifier": modifier},
+                    "revision": {"version": 3, "real": 0, "isRepack": false}
+                }
+            }}),
+            8,
+            ExternalArrApiBucket::RadarrV6,
+        )
+        .expect("file record");
+        assert_eq!(file.facts.source, Some(ReleaseSource::DvdScr));
+        assert_eq!(file.facts.is_remux, Some(false));
+        let revision = file.facts.revision.expect("reported revision");
+        assert_eq!((revision.version, revision.reported_version), (2, Some(3)));
+        assert!(revision.is_proper);
+        assert!(!revision.is_repack);
+    }
 }
 
 #[test]
@@ -149,6 +174,134 @@ async fn source_server(app: &str, version: &str, prefix: &str) -> MockServer {
         .mount(&server)
         .await;
     server
+}
+
+fn sonarr_episode(series_id: i64, scene_name: Option<&str>) -> ArrEpisode {
+    let file_evidence = embedded_file(
+        &json!({ "episodeFile": {
+            "id": series_id * 100, "seriesId": series_id, "path": "/series/Example.mkv",
+            "sceneName": scene_name, "releaseGroup": "GRP",
+            "quality": { "revision": {"version": 3, "isRepack": false} }
+        }}),
+        series_id,
+        ExternalArrApiBucket::SonarrV4,
+    );
+    ArrEpisode {
+        id: series_id * 10,
+        series_id,
+        tvdb_id: None,
+        season_number: 1,
+        episode_number: 1,
+        file_path: Some("/series/Example.mkv".to_owned()),
+        file_evidence,
+        monitored: true,
+    }
+}
+
+#[tokio::test]
+async fn sonarr_applies_reported_proper_revision_only_outside_anime() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let server = source_server("Sonarr", "4.0.15", "v3").await;
+        let client =
+            ExternalArrClient::for_sonarr_v4(server.uri(), "synthetic-key".into()).expect("client");
+        let mut episodes = [
+            sonarr_episode(1, Some("Cedar.Signal.S01E01.1080p.WEB-DL-GRP")),
+            sonarr_episode(2, Some("[GRP] Cedar Signal - 01v3 [1080p]")),
+            sonarr_episode(3, Some("[GRP] Cedar Signal - 01.REPACK [1080p]")),
+        ];
+        let warnings = client
+            .enrich_episode_files(&mut episodes, &HashSet::from([2, 3]))
+            .await;
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let revisions =
+            episodes.map(|episode| episode.file_evidence.unwrap().facts.revision.unwrap());
+        assert_eq!(
+            (revisions[0].version, revisions[0].reported_version),
+            (2, Some(3))
+        );
+        assert!(revisions[0].is_proper && !revisions[0].is_repack);
+        assert_eq!(
+            (revisions[1].version, revisions[1].reported_version),
+            (0, Some(3))
+        );
+        assert!(!revisions[1].is_proper && !revisions[1].is_repack);
+        assert_eq!(revisions[2].version, 1);
+        assert!(revisions[2].is_repack);
+        assert!(server.received_requests().await.unwrap().is_empty());
+    })
+    .await
+    .expect("bounded Sonarr fixture");
+}
+
+#[tokio::test]
+async fn sonarr_retries_overflowing_import_and_grab_history_by_owner() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let server = source_server("Sonarr", "4.0.15", "v3").await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/history"))
+            .respond_with(overflow_history_fixture)
+            .expect(83)
+            .mount(&server)
+            .await;
+        let client =
+            ExternalArrClient::for_sonarr_v4(server.uri(), "synthetic-key".into()).expect("client");
+        let mut episodes = [
+            sonarr_episode(1, None),
+            sonarr_episode(2, None),
+            sonarr_episode(3, None),
+        ];
+        let warnings = client
+            .enrich_episode_files(&mut episodes, &HashSet::new())
+            .await;
+        assert_eq!(warnings, ["Arr file history was incomplete for 2 titles."]);
+        let files = episodes.map(|episode| episode.file_evidence.unwrap());
+        assert_eq!(
+            files[0].facts.grabbed_release_title.as_deref(),
+            Some("Cedar.Signal.S01E01.1080p.WEB-DL-GRP")
+        );
+        assert_eq!(files[1].facts.scene_name.as_deref(), Some("opaque-2"));
+        assert!(files[1].facts.grabbed_release_title.is_none());
+        assert!(!files[2].history_enriched);
+        assert_eq!(files[2].facts.release_group.as_deref(), Some("GRP"));
+    })
+    .await
+    .expect("bounded Sonarr fixture");
+}
+
+fn overflow_history_fixture(request: &Request) -> ResponseTemplate {
+    let mut owners = Vec::new();
+    let mut event = 0;
+    let mut page = 0;
+    for (key, value) in request.url.query_pairs() {
+        match key.as_ref() {
+            "seriesIds" => owners.push(value.parse::<i64>().unwrap()),
+            "eventType" => event = value.parse().unwrap(),
+            "page" => page = value.parse::<i64>().unwrap(),
+            _ => {}
+        }
+    }
+    assert!((1..=20).contains(&page));
+    let records = match (event, owners.as_slice()) {
+        (3, [1, 2, 3] | [3]) | (1, [1, 2] | [2]) => {
+            let records: Vec<Value> = (1..=100).map(|i| json!({"id": page * 100 + i})).collect();
+            return ResponseTemplate::new(200)
+                .set_body_json(json!({"totalRecords": 2001, "records": records}));
+        }
+        (3, [owner @ (1 | 2)]) => json!([{
+            "id": owner, "eventType": 3, "seriesId": owner, "episodeId": owner * 10,
+            "date": "2026-01-02T00:00:00Z", "downloadId": format!("download-{owner}"),
+            "sourceTitle": format!("opaque-{owner}"),
+            "data": {"fileId": owner * 100, "releaseType": "singleEpisode"}
+        }]),
+        (1, [1]) => json!([{
+            "id": 8, "eventType": 1, "seriesId": 1, "episodeId": 10,
+            "date": "2026-01-01T00:00:00Z", "downloadId": "download-1",
+            "sourceTitle": "Cedar.Signal.S01E01.1080p.WEB-DL-GRP",
+            "data": {"releaseType": "singleEpisode"}
+        }]),
+        _ => panic!("unexpected history request {request:?}"),
+    };
+    ResponseTemplate::new(200).set_body_json(json!({"totalRecords": 1, "records": records}))
 }
 
 #[tokio::test]
@@ -320,7 +473,9 @@ async fn sonarr_v3_and_v5_preserve_partial_file_data_and_skip_pack_grabs() {
                 .list_episodes_for_series(7, Some("/series"))
                 .await
                 .expect("episodes");
-            let warnings = client.enrich_episode_files(&mut episodes).await;
+            let warnings = client
+                .enrich_episode_files(&mut episodes, &HashSet::new())
+                .await;
             assert_eq!(warnings.len(), usize::from(prefix == "v3"));
             for episode in episodes {
                 let evidence = episode.file_evidence.expect("file evidence");

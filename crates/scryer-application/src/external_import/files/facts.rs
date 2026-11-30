@@ -54,8 +54,16 @@ pub(super) fn facts_from_quality(facts: &mut ArrFileEvidence, value: Option<&Val
             .as_deref()
             .is_some_and(|modifier| modifier.eq_ignore_ascii_case("brdisk"))
             || (is_radarr && modifier_id == Some(4));
+        let dvd_screener = is_radarr
+            && source == Some(ReleaseSource::Dvd)
+            && (modifier_id == Some(2)
+                || modifier
+                    .as_deref()
+                    .is_some_and(|modifier| modifier.eq_ignore_ascii_case("screener")));
         facts.source = if disk {
             Some(ReleaseSource::BrDisk)
+        } else if dvd_screener {
+            Some(ReleaseSource::DvdScr)
         } else {
             source
         };
@@ -119,6 +127,21 @@ pub(super) fn facts_from_quality(facts: &mut ArrFileEvidence, value: Option<&Val
                     real,
                 })
             });
+        if is_radarr {
+            apply_reported_proper_revision(facts);
+        }
+    }
+}
+
+pub(super) fn apply_reported_proper_revision(facts: &mut ArrFileEvidence) {
+    if let Some(revision) = facts.revision.as_mut()
+        && !revision.is_repack
+        && !revision.is_proper
+        && let Some(reported) = revision.reported_version
+        && reported > 1
+    {
+        revision.is_proper = true;
+        revision.version = reported - 1;
     }
 }
 

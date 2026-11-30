@@ -50,11 +50,8 @@ impl ExternalArrClient {
         let owner_ids: Vec<_> = by_owner.keys().copied().collect();
         let mut partial_owners = 0;
         for ids in owner_ids.chunks(HISTORY_OWNERS_PER_REQUEST) {
-            let (records, imports_complete) = self.read_history(ids, api, 3).await;
-            if !imports_complete {
-                partial_owners += ids.len();
-                continue;
-            }
+            let (records, failed_owners) = self.read_history_with_owner_fallback(ids, api, 3).await;
+            partial_owners += failed_owners;
             let history = ImportHistory::new(&records, ids, api);
             let mut grab_owners = Vec::new();
             let mut grab_downloads = HashSet::new();
@@ -79,11 +76,10 @@ impl ExternalArrClient {
             if grab_owners.is_empty() {
                 continue;
             }
-            let (records, grabs_complete) = self.read_history(&grab_owners, api, 1).await;
-            if !grabs_complete {
-                partial_owners += grab_owners.len();
-                continue;
-            }
+            let (records, failed_owners) = self
+                .read_history_with_owner_fallback(&grab_owners, api, 1)
+                .await;
+            partial_owners += failed_owners;
             let grabs = grab_index(&records, &grab_owners, &grab_downloads, api);
             for id in grab_owners {
                 if let Some(files) = by_owner.get_mut(&id) {
@@ -105,12 +101,43 @@ impl ExternalArrClient {
         }
     }
 
+    async fn read_history_with_owner_fallback(
+        &self,
+        owners: &[i64],
+        api: FileApi,
+        event_type: i64,
+    ) -> (Vec<Value>, usize) {
+        if let Some(records) = self.read_history(owners, api, event_type).await {
+            return (records, 0);
+        }
+        if owners.len() == 1 {
+            return (Vec::new(), 1);
+        }
+        let mut output = Vec::new();
+        let mut failed_owners = 0;
+        for owner in owners {
+            if let Some(records) = self
+                .read_history(std::slice::from_ref(owner), api, event_type)
+                .await
+            {
+                output.extend(
+                    records
+                        .into_iter()
+                        .filter(|record| positive_id(record.get(api.owner_key)) == Some(*owner)),
+                );
+            } else {
+                failed_owners += 1;
+            }
+        }
+        (output, failed_owners)
+    }
+
     async fn read_history(
         &self,
         owners: &[i64],
         api: FileApi,
         event_type: i64,
-    ) -> (Vec<Value>, bool) {
+    ) -> Option<Vec<Value>> {
         let mut output = Vec::new();
         let mut seen_ids = HashSet::new();
         for page in 1..=MAX_HISTORY_PAGES {
@@ -138,13 +165,13 @@ impl ExternalArrClient {
             if total.is_some_and(|total| output.len() as u64 >= total)
                 || (total.is_none() && count < HISTORY_PAGE_SIZE)
             {
-                return (output, true);
+                return Some(output);
             }
             if count == 0 || output.len() == output_count {
                 break;
             }
         }
-        (output, false)
+        None
     }
 }
 
