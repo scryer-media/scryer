@@ -1588,7 +1588,7 @@ async fn directory_has_episode_layout(
     });
     found
         .await
-        .and_then(|found| found)
+        .flatten()
         .map_err(|error| AppError::Repository(error.to_string()))
 }
 

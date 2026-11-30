@@ -776,13 +776,13 @@ async fn run_library_scan_pipeline_with_discovery(
         .map_err(|error| {
             AppError::Repository(format!("library scan candidate producer panicked: {error}"))
         })
-        .and_then(|result| result);
+        .flatten();
     let worker_result = worker_handle
         .await
         .map_err(|error| {
             AppError::Repository(format!("library scan match worker panicked: {error}"))
         })
-        .and_then(|result| result);
+        .flatten();
     if let Err(error) = candidate_result.and(worker_result) {
         hydration.abort_and_drain().await;
         pool.drain_for_failure().await?;
