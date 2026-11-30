@@ -1476,7 +1476,7 @@ impl AppUseCase {
         Ok(())
     }
 
-    async fn queue_media_issue_replacement(
+    pub(crate) async fn queue_media_issue_replacement(
         &self,
         issue: &MediaIssue,
     ) -> AppResult<MediaIssueExecutionStatus> {
@@ -1493,15 +1493,15 @@ impl AppUseCase {
         };
         // Existing convergence rows carry the scheduler's download-target
         // configuration. Never create a target or resume a paused scope here.
+        // Every scope of the title is read: a long series holds more than
+        // any page, and the affected episodes can sit anywhere in it.
         let scope_states = self
             .services
             .workflow
             .acquisition_scope_states
-            .list_acquisition_scope_states(crate::AcquisitionScopeStatesQuery {
-                title_id: Some(issue.title_id.clone()),
-                limit: 500,
-                ..Default::default()
-            })
+            .list_acquisition_scope_states_for_title_ids_without_decisions(std::slice::from_ref(
+                &issue.title_id,
+            ))
             .await?;
         let wanted_episode_ids = if title.facet == MediaFacet::Movie {
             std::collections::HashSet::new()
