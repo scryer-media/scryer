@@ -139,6 +139,15 @@ pub(super) fn apply_reported_proper_revision(facts: &mut ArrFileEvidence) {
         && !revision.is_proper
         && let Some(reported) = revision.reported_version
         && reported > 1
+        // The normal parser keeps a named v2+ as an anime version with its own rank.
+        && ![
+            facts.scene_name.as_deref(),
+            facts.original_file_name.as_deref(),
+            facts.grabbed_release_title.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|title| parse_release_metadata(title).anime_version.is_some_and(|version| version > 1))
     {
         revision.is_proper = true;
         revision.version = reported - 1;

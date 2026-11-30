@@ -206,7 +206,7 @@ async fn sonarr_applies_reported_proper_revision_only_outside_anime() {
             ExternalArrClient::for_sonarr_v4(server.uri(), "synthetic-key".into()).expect("client");
         let mut episodes = [
             sonarr_episode(1, Some("Cedar.Signal.S01E01.1080p.WEB-DL-GRP")),
-            sonarr_episode(2, Some("[GRP] Cedar Signal - 01v3 [1080p]")),
+            sonarr_episode(2, Some("[GRP] Cedar Signal - 01 [1080p]")),
             sonarr_episode(3, Some("[GRP] Cedar Signal - 01.REPACK [1080p]")),
         ];
         let warnings = client
@@ -233,6 +233,20 @@ async fn sonarr_applies_reported_proper_revision_only_outside_anime() {
     .expect("bounded Sonarr fixture");
 }
 
+#[test]
+fn sonarr_named_v2_overrides_inferred_proper_for_non_anime() {
+    let scene = "[GRP] Cedar Signal - 01v2 [1080p]";
+    assert_eq!(
+        crate::release_parser::parse_release_metadata(scene).anime_version,
+        Some(2)
+    );
+    let mut facts = sonarr_episode(1, Some(scene)).file_evidence.unwrap().facts;
+    super::facts::apply_reported_proper_revision(&mut facts);
+    let revision = facts.revision.expect("reported revision");
+    assert_eq!((revision.version, revision.reported_version), (0, Some(3)));
+    assert!(!revision.is_proper && !revision.is_repack);
+}
+
 #[tokio::test]
 async fn sonarr_retries_overflowing_import_and_grab_history_by_owner() {
     tokio::time::timeout(Duration::from_secs(60), async {
@@ -240,7 +254,7 @@ async fn sonarr_retries_overflowing_import_and_grab_history_by_owner() {
         Mock::given(method("GET"))
             .and(path("/api/v3/history"))
             .respond_with(overflow_history_fixture)
-            .expect(83)
+            .expect(7)
             .mount(&server)
             .await;
         let client =
@@ -280,10 +294,10 @@ fn overflow_history_fixture(request: &Request) -> ResponseTemplate {
             _ => {}
         }
     }
-    assert!((1..=20).contains(&page));
+    assert_eq!(page, 1);
     let records = match (event, owners.as_slice()) {
         (3, [1, 2, 3] | [3]) | (1, [1, 2] | [2]) => {
-            let records: Vec<Value> = (1..=100).map(|i| json!({"id": page * 100 + i})).collect();
+            let records: Vec<Value> = (1..=100).map(|id| json!({"id": id})).collect();
             return ResponseTemplate::new(200)
                 .set_body_json(json!({"totalRecords": 2001, "records": records}));
         }
@@ -302,6 +316,59 @@ fn overflow_history_fixture(request: &Request) -> ResponseTemplate {
         _ => panic!("unexpected history request {request:?}"),
     };
     ResponseTemplate::new(200).set_body_json(json!({"totalRecords": 1, "records": records}))
+}
+
+#[tokio::test]
+async fn sonarr_history_request_failure_does_not_retry_each_owner() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        for failing_event in ["3", "1"] {
+            let server = source_server("Sonarr", "4.0.15", "v3").await;
+            if failing_event == "1" {
+                let records: Vec<Value> = [1, 2]
+                    .into_iter()
+                    .map(|owner| {
+                        json!({
+                            "id": owner, "eventType": 3, "seriesId": owner, "episodeId": owner * 10,
+                            "downloadId": format!("download-{owner}"),
+                            "sourceTitle": format!("opaque-{owner}"),
+                            "data": {"fileId": owner * 100, "releaseType": "singleEpisode"}
+                        })
+                    })
+                    .collect();
+                Mock::given(method("GET"))
+                    .and(path("/api/v3/history"))
+                    .and(query_param("eventType", "3"))
+                    .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                        "totalRecords": 2, "records": records
+                    })))
+                    .expect(1)
+                    .mount(&server)
+                    .await;
+            }
+            Mock::given(method("GET"))
+                .and(path("/api/v3/history"))
+                .and(query_param("eventType", failing_event))
+                .respond_with(ResponseTemplate::new(404))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let client = ExternalArrClient::for_sonarr_v4(server.uri(), "synthetic-key".into())
+                .expect("client");
+            let mut episodes = [sonarr_episode(1, None), sonarr_episode(2, None)];
+            let warnings = client
+                .enrich_episode_files(&mut episodes, &HashSet::new())
+                .await;
+            assert_eq!(warnings, ["Arr file history was incomplete for 2 titles."]);
+            for episode in episodes {
+                let file = episode.file_evidence.unwrap();
+                assert_eq!(file.facts.release_group.as_deref(), Some("GRP"));
+                assert!(file.facts.grabbed_release_title.is_none());
+                assert_eq!(file.history_enriched, failing_event == "1");
+            }
+        }
+    })
+    .await
+    .expect("bounded Sonarr fixture");
 }
 
 #[tokio::test]

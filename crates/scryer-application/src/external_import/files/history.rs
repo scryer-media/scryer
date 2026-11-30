@@ -14,6 +14,12 @@ const HISTORY_OWNERS_PER_REQUEST: usize = 32;
 const HISTORY_PAGE_SIZE: usize = 100;
 const MAX_HISTORY_PAGES: usize = 20;
 
+enum HistoryRead {
+    Complete(Vec<Value>),
+    Overflow,
+    Failed,
+}
+
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 struct HistoryOwner {
     title: i64,
@@ -107,16 +113,15 @@ impl ExternalArrClient {
         api: FileApi,
         event_type: i64,
     ) -> (Vec<Value>, usize) {
-        if let Some(records) = self.read_history(owners, api, event_type).await {
-            return (records, 0);
-        }
-        if owners.len() == 1 {
-            return (Vec::new(), 1);
+        match self.read_history(owners, api, event_type).await {
+            HistoryRead::Complete(records) => return (records, 0),
+            HistoryRead::Overflow if owners.len() > 1 => {}
+            HistoryRead::Overflow | HistoryRead::Failed => return (Vec::new(), owners.len()),
         }
         let mut output = Vec::new();
         let mut failed_owners = 0;
         for owner in owners {
-            if let Some(records) = self
+            if let HistoryRead::Complete(records) = self
                 .read_history(std::slice::from_ref(owner), api, event_type)
                 .await
             {
@@ -132,12 +137,7 @@ impl ExternalArrClient {
         (output, failed_owners)
     }
 
-    async fn read_history(
-        &self,
-        owners: &[i64],
-        api: FileApi,
-        event_type: i64,
-    ) -> Option<Vec<Value>> {
+    async fn read_history(&self, owners: &[i64], api: FileApi, event_type: i64) -> HistoryRead {
         let mut output = Vec::new();
         let mut seen_ids = HashSet::new();
         for page in 1..=MAX_HISTORY_PAGES {
@@ -146,15 +146,18 @@ impl ExternalArrClient {
             );
             id_query(&mut query, api.history_owners_param, owners);
             let Ok(mut response) = self.api_get(&query).await else {
-                break;
+                return HistoryRead::Failed;
             };
             let total = response.get("totalRecords").and_then(Value::as_u64);
             let Some(records) = response.get_mut("records").and_then(Value::as_array_mut) else {
-                break;
+                return HistoryRead::Failed;
             };
             let count = records.len();
             if count > HISTORY_PAGE_SIZE {
-                break;
+                return HistoryRead::Failed;
+            }
+            if total.is_some_and(|total| total > (HISTORY_PAGE_SIZE * MAX_HISTORY_PAGES) as u64) {
+                return HistoryRead::Overflow;
             }
             let output_count = output.len();
             output.extend(
@@ -165,13 +168,16 @@ impl ExternalArrClient {
             if total.is_some_and(|total| output.len() as u64 >= total)
                 || (total.is_none() && count < HISTORY_PAGE_SIZE)
             {
-                return Some(output);
+                return HistoryRead::Complete(output);
             }
-            if count == 0 || output.len() == output_count {
-                break;
+            if count == 0
+                || output.len() == output_count
+                || (page == MAX_HISTORY_PAGES && total.is_some())
+            {
+                return HistoryRead::Failed;
             }
         }
-        None
+        HistoryRead::Overflow
     }
 }
 
