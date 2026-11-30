@@ -1384,8 +1384,7 @@ impl DownloadClient for NzbgetDownloadClient {
                 .filter(|entry| {
                     entry
                         .name
-                        .strip_prefix("Category")
-                        .and_then(|suffix| suffix.strip_suffix(".Name"))
+                        .strip_circumfix("Category", ".Name")
                         .is_some_and(|number| {
                             !number.is_empty() && number.chars().all(|c| c.is_ascii_digit())
                         })
