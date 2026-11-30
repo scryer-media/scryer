@@ -756,20 +756,20 @@ fn wanted_upsert_sql(datastore: &StoreDatastore, item: &AcquisitionScopeState) -
     // row — the shape `find_wanted_state_for_scope` and the in-memory repository
     // already dispatch on.
     let conflict_target = if item.series_movie_link_id.is_some() {
-        "(series_movie_link_id) WHERE series_movie_link_id IS NOT NULL"
+        "(series_movie_link_id, profile_slot) WHERE series_movie_link_id IS NOT NULL"
     } else if item.episode_id.is_some() {
         match datastore {
-            StoreDatastore::Sqlite { .. } => "(title_id, episode_id)",
+            StoreDatastore::Sqlite { .. } => "(title_id, episode_id, profile_slot)",
             StoreDatastore::Postgres { .. } => {
-                "(title_id, episode_id) WHERE episode_id IS NOT NULL"
+                "(title_id, episode_id, profile_slot) WHERE episode_id IS NOT NULL"
             }
         }
     } else if item.collection_id.is_some() {
         // Matches `idx_wanted_items_collection_id`, which 0255 narrowed to the
         // collection-scoped rows so episode rows may carry the same id.
-        "(collection_id) WHERE collection_id IS NOT NULL AND episode_id IS NULL"
+        "(collection_id, profile_slot) WHERE collection_id IS NOT NULL AND episode_id IS NULL"
     } else {
-        "(title_id) WHERE episode_id IS NULL AND collection_id IS NULL AND series_movie_link_id IS NULL"
+        "(title_id, profile_slot) WHERE episode_id IS NULL AND collection_id IS NULL AND series_movie_link_id IS NULL"
     };
 
     format!(
@@ -2863,7 +2863,7 @@ impl PendingReleaseRepository for PendingReleaseStore {
               last_decision_code, release_age_unknown, release_listing_json, http_release_json)
              VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}},
                      {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
-             ON CONFLICT(release_identity)
+             ON CONFLICT(release_identity, profile_slot)
              WHERE status IN {PENDING_RELEASE_ACTIVE_STATUSES_SQL}
              DO UPDATE SET
                 release_url = excluded.release_url,
