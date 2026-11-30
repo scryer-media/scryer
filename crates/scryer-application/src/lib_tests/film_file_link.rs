@@ -865,6 +865,170 @@ async fn deleting_both_names_deletes_this_title_and_the_other_titles_film_file()
     assert!(fixture.record().await.is_none(), "the pair is cleared");
 }
 
+impl PairFixture {
+    /// Write a file under one title's folder and catalog it with `role`,
+    /// outside the series movie.
+    async fn seed_other_file(
+        &self,
+        title: &Title,
+        folder: &Path,
+        relative: &str,
+        role: MediaFileRole,
+    ) -> (String, PathBuf) {
+        let path = folder.join(relative);
+        std::fs::create_dir_all(path.parent().expect("file parent")).expect("create parent");
+        std::fs::write(&path, relative.as_bytes()).expect("write the file");
+        let id = self
+            .app
+            .services
+            .library
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: path.to_string_lossy().into_owned(),
+                size_bytes: relative.len() as i64,
+                role,
+                ..Default::default()
+            })
+            .await
+            .expect("catalog the file");
+        (id, path)
+    }
+
+    async fn file_ids(&self, title: &Title) -> Vec<String> {
+        let mut ids = self
+            .files(title)
+            .await
+            .into_iter()
+            .map(|file| file.id)
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids
+    }
+}
+
+#[tokio::test]
+async fn deleting_the_series_with_both_names_removes_only_the_movie_titles_film_file() {
+    let fixture = PairFixture::new().await;
+    let (_, series_path, movie_id, movie_path) = linked_pair(&fixture).await;
+    let (extra_id, extra_path) = fixture
+        .seed_other_file(
+            &fixture.movie,
+            &fixture.movie_folder,
+            "Featurettes/Synthetic.Featurette.mkv",
+            MediaFileRole::Additional,
+        )
+        .await;
+    let movie_fingerprint = fixture.file_fingerprint(&movie_id).await;
+
+    fixture
+        .delete_title(
+            &fixture.user,
+            &fixture.series,
+            both_names(&fixture.movie.id, movie_fingerprint),
+        )
+        .await
+        .expect("delete both names from the series side");
+
+    assert!(!fixture.title_exists(&fixture.series).await);
+    assert!(!series_path.exists());
+    assert!(
+        fixture.title_exists(&fixture.movie).await,
+        "the movie title stays"
+    );
+    assert!(!movie_path.exists(), "only its film file leaves the disk");
+    assert_eq!(
+        fixture.file_ids(&fixture.movie).await,
+        vec![extra_id],
+        "the movie title keeps its extra"
+    );
+    assert_eq!(
+        std::fs::read(&extra_path).expect("read the extra"),
+        b"Featurettes/Synthetic.Featurette.mkv"
+    );
+    assert!(fixture.record().await.is_none(), "the pair is cleared");
+}
+
+#[tokio::test]
+async fn a_bulk_delete_with_both_names_removes_only_the_series_film_file() {
+    let fixture = PairFixture::new().await;
+    let (series_id, series_path, _, movie_path) = linked_pair(&fixture).await;
+    let (episode_id, episode_path) = fixture
+        .seed_other_file(
+            &fixture.series,
+            &fixture.series_folder,
+            "Season 01/Synthetic.Harbour.S01E01.mkv",
+            MediaFileRole::Primary,
+        )
+        .await;
+    let (extra_id, extra_path) = fixture
+        .seed_other_file(
+            &fixture.series,
+            &fixture.series_folder,
+            "Extras/Synthetic.Harbour.Extra.mkv",
+            MediaFileRole::Additional,
+        )
+        .await;
+    let series_fingerprint = fixture.file_fingerprint(&series_id).await;
+    let movie_fingerprint = fixture.title_fingerprint(&fixture.movie).await;
+
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_job_runs(jobs.clone()));
+    let accepted = app
+        .start_delete_titles_job_with_linked_film(
+            &fixture.user,
+            DeleteTitlesJobRequest {
+                items: vec![DeleteTitlesJobItem {
+                    title_id: fixture.movie.id.clone(),
+                    preview_fingerprint: Some(movie_fingerprint),
+                }],
+                delete_files_on_disk: true,
+                typed_confirmation: Some(
+                    crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE.to_string(),
+                ),
+            },
+            both_names(&fixture.series.id, series_fingerprint),
+        )
+        .await
+        .expect("start the bulk delete");
+    let run = crate::test_wait::wait_for("the bulk delete to finish", || async {
+        jobs.runs
+            .lock()
+            .await
+            .iter()
+            .find(|run| run.id == accepted.job_run.id && run.status.is_terminal())
+            .cloned()
+    })
+    .await;
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    let summary: serde_json::Value =
+        serde_json::from_str(run.summary_json.as_deref().expect("a summary")).unwrap();
+    assert_eq!(summary["total"], 1);
+    assert_eq!(summary["succeeded"], 1);
+    assert_eq!(summary["failed"], 0);
+    assert_eq!(summary["linkedFilmFileFailures"], serde_json::json!([]));
+
+    assert!(!fixture.title_exists(&fixture.movie).await);
+    assert!(!movie_path.exists());
+    assert!(
+        fixture.title_exists(&fixture.series).await,
+        "the series stays"
+    );
+    assert!(!series_path.exists(), "only its film file leaves the disk");
+    let mut kept = vec![episode_id, extra_id];
+    kept.sort();
+    assert_eq!(
+        fixture.file_ids(&fixture.series).await,
+        kept,
+        "the series keeps its episode file and its extra"
+    );
+    assert!(episode_path.exists());
+    assert!(extra_path.exists());
+    assert!(fixture.record().await.is_none(), "the pair is cleared");
+}
+
 #[tokio::test]
 async fn deleting_both_names_without_rights_on_the_other_title_removes_nothing() {
     let fixture = PairFixture::new().await;

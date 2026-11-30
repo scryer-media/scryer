@@ -168,11 +168,16 @@ struct TitleDeletionFailure {
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TitleDeletionSummary {
+    /// Requested titles; `succeeded` and `failed` count only these.
     total: usize,
     succeeded: usize,
     failed: usize,
     succeeded_title_ids: Vec<String>,
     failures: Vec<TitleDeletionFailure>,
+    /// Other titles' film files a both-names choice was to remove and did
+    /// not, each under the title that keeps it. Those titles were never
+    /// requested, so they are not counted above.
+    linked_film_file_failures: Vec<TitleDeletionFailure>,
 }
 impl AppUseCase {
     pub(crate) async fn should_remove_completed_download(
@@ -312,14 +317,6 @@ impl AppUseCase {
         other: &crate::import_workflow::film_link::LinkedFilmOtherFile,
         typed_confirmation: Option<&str>,
     ) -> AppResult<()> {
-        let mut current_actor = actor.clone();
-        current_actor.authorization = self.load_user_authorization(actor).await?;
-        self.require_library_permission(
-            &current_actor,
-            &other.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
         let Some(media_file) = self
             .services
             .library
@@ -329,12 +326,32 @@ impl AppUseCase {
         else {
             return Ok(());
         };
-        if media_file.title_id != other.title_id {
-            return Err(AppError::validation_refused(
+        let stale = || {
+            AppError::validation_refused(
                 crate::delete_refusal::PREVIEW_STALE,
                 "the other title's film file changed; preview the delete again",
-            ));
+            )
+        };
+        if media_file.title_id != other.title_id {
+            return Err(stale());
         }
+        // The grant is checked against the library the title is in now, not
+        // the one the preview saw.
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&media_file.title_id)
+            .await?
+            .ok_or_else(stale)?;
+        let mut current_actor = actor.clone();
+        current_actor.authorization = self.load_user_authorization(actor).await?;
+        self.require_library_permission(
+            &current_actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
         let promotion_scope = self.primary_promotion_scope(&media_file).await;
         self.delete_media_file_authorized(
             &current_actor,
@@ -763,9 +780,10 @@ impl AppUseCase {
 
         // The other titles' film files a both-names choice removes go last,
         // once every requested title has gone. The other titles stay, so a
-        // removal is not a title deleted; one that is kept is reported
+        // removal is not a title deleted; one that is kept is reported apart,
         // against its title.
         let requested_kept = !failures.is_empty();
+        let mut linked_film_file_failures = Vec::new();
         for other in linked_film_files {
             let result = if requested_kept {
                 Err(AppError::validation_refused(
@@ -783,7 +801,7 @@ impl AppUseCase {
             if let Err(error) = result {
                 let error =
                     crate::import_workflow::film_link::second_delete_failed(&other.title_id, error);
-                failures.push(TitleDeletionFailure {
+                linked_film_file_failures.push(TitleDeletionFailure {
                     title_id: other.title_id,
                     reason: error.reason().map(str::to_owned),
                     error: error.to_string(),
@@ -797,8 +815,10 @@ impl AppUseCase {
             failed: failures.len(),
             succeeded_title_ids,
             failures,
+            linked_film_file_failures,
         };
-        let status = if summary.failed == 0 {
+        let linked_failed = summary.linked_film_file_failures.len();
+        let status = if summary.failed == 0 && linked_failed == 0 {
             JobRunStatus::Completed
         } else if summary.succeeded == 0 {
             JobRunStatus::Failed
@@ -807,6 +827,10 @@ impl AppUseCase {
         };
         let summary_text = match status {
             JobRunStatus::Completed => format!("Deleted {} title(s)", summary.succeeded),
+            JobRunStatus::Warning if summary.failed == 0 => format!(
+                "Deleted {} title(s); {linked_failed} linked film file(s) not removed",
+                summary.succeeded
+            ),
             JobRunStatus::Warning => format!(
                 "Deleted {} title(s); {} failed",
                 summary.succeeded, summary.failed
