@@ -857,9 +857,7 @@ async fn batched_active_read_matches_per_subscription_reads_in_caller_order() {
 
     // Past one statement's worth of ids, with a repeated id: same rows, same
     // order.
-    let mut long_order = (0..2000)
-        .map(|index| format!("sub-filler-{index}"))
-        .collect::<Vec<_>>();
+    let mut long_order = Vec::from_fn(2000, |index| format!("sub-filler-{index}"));
     long_order[950] = "sub-2".to_string();
     long_order[1999] = "sub-1".to_string();
     long_order.push("sub-2".to_string());

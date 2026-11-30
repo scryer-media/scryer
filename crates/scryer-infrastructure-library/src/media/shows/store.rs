@@ -4024,9 +4024,9 @@ mod collection_ordered_path_tests {
             scoped("scope-4", "anilist", "400", None),
         ];
         // More rows than one statement binds, on the insert and on the delete.
-        let wide: Vec<ScopedExternalId> = (0..2_300)
-            .map(|index| scoped(&format!("scope-{index}"), "anidb", &index.to_string(), None))
-            .collect();
+        let wide: Vec<ScopedExternalId> = Vec::from_fn(2_300, |index| {
+            scoped(&format!("scope-{index}"), "anidb", &index.to_string(), None)
+        });
         let narrow = wide[..3].to_vec();
 
         let steps: [(&str, &[ScopedExternalId], &[ScopedExternalId]); 7] = [

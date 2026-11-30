@@ -89,8 +89,7 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
     let sources = ["Torznab", "Newznab"];
     let groups = ["SYNTH", "EXAMPLE", "FIXTURE", "TESTGROUP"];
 
-    (0..SYNTHETIC_SAMPLE_COUNT)
-        .map(|index| {
+    Vec::from_fn(SYNTHETIC_SAMPLE_COUNT, |index| {
             let stem = release_stems[index % release_stems.len()];
             let (decision_code, eligible) = decisions[index % decisions.len()];
             let quality = qualities[index % qualities.len()];
@@ -162,5 +161,4 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
             }))
             .expect("synthetic explanation should serialize")
         })
-        .collect()
 }

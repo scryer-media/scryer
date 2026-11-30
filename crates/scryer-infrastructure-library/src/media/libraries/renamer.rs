@@ -54,7 +54,7 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
         // into their original plan positions so callers can still pair a result
         // with its item by index (#224).
         let mut slots: Vec<Option<RenameApplyItemResult>> =
-            (0..plan.items.len()).map(|_| None).collect();
+            Vec::from_fn(plan.items.len(), |_| None);
         let mut primary_outcomes: HashMap<&str, RenameApplyStatus> = HashMap::new();
         let primary_indexes = plan
             .items

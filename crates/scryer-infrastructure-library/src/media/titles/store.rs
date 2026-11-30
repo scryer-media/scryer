@@ -9285,9 +9285,7 @@ mod tests {
     #[tokio::test]
     async fn split_tag_read_merges_across_id_chunks_and_bind_limits() {
         let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
-        let owners = (0..950)
-            .map(|index| format!("emberfall-{index:04}"))
-            .collect::<Vec<_>>();
+        let owners = Vec::from_fn(950, |index| format!("emberfall-{index:04}"));
         let mut tx = pool.begin().await.unwrap();
         for (index, owner) in owners.iter().enumerate() {
             let alternate = (index % 2) as i64;
@@ -10073,9 +10071,7 @@ mod tests {
         .unwrap();
 
         // More ids than one statement binds, with shows on both sides of the cut.
-        let mut ids: Vec<String> = (0..2_100)
-            .map(|index| format!("fixture-title-{index}"))
-            .collect();
+        let mut ids: Vec<String> = Vec::from_fn(2_100, |index| format!("fixture-title-{index}"));
         ids.insert(0, "show-ember".to_string());
         ids.push("show-ash".to_string());
         ids.push("show-cinder".to_string());
@@ -11106,9 +11102,7 @@ mod tests {
         assert_eq!(reserved, vec!["scryer:monitor-type:all".to_string()]);
 
         // Reserved entries do not count against the per-title ceiling.
-        let mut full = (0..MAX_USER_TAGS_PER_TITLE)
-            .map(|index| format!("tag {index}"))
-            .collect::<Vec<_>>();
+        let mut full = Vec::from_fn(MAX_USER_TAGS_PER_TITLE, |index| format!("tag {index}"));
         full.push("scryer:monitor-type:all".to_string());
         assert!(apply_user_tag_patch(&mut full, &[], &[]).is_ok());
         let error = apply_user_tag_patch(&mut full, &["one too many".to_string()], &[])
