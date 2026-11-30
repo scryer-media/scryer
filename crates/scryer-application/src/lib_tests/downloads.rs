@@ -27995,48 +27995,70 @@ async fn an_import_that_only_lost_to_the_library_is_refused() {
 /// against a better download still in the queue: it replaces the library file
 /// instead of being refused, failed or blocklisted. That covers an
 /// interactive grab, a release handed over with the title it adds, and a
-/// chosen replacement. A release grabbed with no title (an orphan row matched
-/// only at import), Scryer's automatic grab, and a saved candidate Scryer
-/// grabbed on its own still lose to the library copy.
+/// chosen replacement. A release grabbed with no title, Scryer's automatic
+/// grab, and a saved candidate Scryer grabbed on its own still lose to the
+/// library copy. The grab with no title stays unchosen on a later pass after
+/// a partial manual import has written its title onto the row.
 #[tokio::test]
 async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
     use crate::DownloadSubmissionPurpose as Purpose;
-    let episode_set = |episode: &Episode| SubmissionScope::EpisodeSet {
-        episode_ids: vec![episode.id.clone()],
-    };
-    for (case, purpose, orphan, better_download_queued, chosen) in [
+    /// How the submission row reads when the import runs.
+    #[derive(Clone, Copy, Debug)]
+    enum Row {
+        /// Recorded for the title and its episode.
+        ForEpisode,
+        /// Recorded with no title, as the unlinked grab writes it.
+        Unlinked,
+        /// The unlinked row after a manual import recorded its title.
+        UnlinkedThenAttributed,
+    }
+    for (case, purpose, row, better_download_queued, chosen) in [
         (
             "interactive grab",
             Purpose::OperatorQueued,
-            false,
+            Row::ForEpisode,
             false,
             true,
         ),
         (
             "interactive grab past a better queued download",
             Purpose::OperatorQueued,
-            false,
+            Row::ForEpisode,
             true,
             true,
         ),
         (
             "chosen replacement",
             Purpose::ManualReplacement,
-            false,
+            Row::ForEpisode,
             false,
             true,
         ),
         (
-            "orphan grab matched at import",
+            "unlinked grab matched at import",
+            Purpose::OperatorUnlinked,
+            Row::Unlinked,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab on a pass after a partial manual import",
+            Purpose::OperatorUnlinked,
+            Row::UnlinkedThenAttributed,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab recorded before its own purpose",
             Purpose::OperatorQueued,
-            true,
+            Row::Unlinked,
             false,
             false,
         ),
         (
             "automatic grab or standby grab",
             Purpose::Standard,
-            false,
+            Row::ForEpisode,
             false,
             false,
         ),
@@ -28096,16 +28118,23 @@ async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
 
         let source = tempfile::tempdir().expect("source tempdir");
         write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv");
+        let (row_title_id, row_scope) = match row {
+            Row::ForEpisode => (
+                title.id.as_str(),
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            ),
+            Row::Unlinked => ("", SubmissionScope::Orphan),
+            // The store reads a row that carries a title as title-scoped.
+            Row::UnlinkedThenAttributed => (title.id.as_str(), SubmissionScope::Title),
+        };
         record_pack_identity_submission_for(
             &submissions,
-            &title.id,
+            row_title_id,
             "operator-release",
             "Fail.Closed.Pack.S01E01.720p.WEB-DL",
-            if orphan {
-                SubmissionScope::Orphan
-            } else {
-                episode_set(&episode)
-            },
+            row_scope,
             purpose,
         )
         .await;

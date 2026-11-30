@@ -83,16 +83,19 @@ pub(crate) enum ImportOrigin {
 
 impl ImportOrigin {
     /// The origin a submission row records: its purpose says whether an
-    /// operator queued it, and its scope whether they chose it for a title.
-    /// Only the human-choice entry points write an operator purpose, so a row
-    /// without one is never taken as chosen.
+    /// operator queued it, and whether they did so for a title. Only the
+    /// human-choice entry points write an operator purpose, so a row without
+    /// one is never taken as chosen. A grab made without a title is never
+    /// chosen, whatever title the row records later; rows written before that
+    /// purpose existed are told apart by their empty title instead.
     pub(crate) fn from_submission(
         purpose: crate::DownloadSubmissionPurpose,
         scope: &crate::SubmissionScope,
     ) -> Self {
         if !(purpose.is_operator_queued() || purpose.is_manual_replacement()) {
             Self::Automatic
-        } else if matches!(scope, crate::SubmissionScope::Orphan) {
+        } else if purpose.is_operator_unlinked() || matches!(scope, crate::SubmissionScope::Orphan)
+        {
             Self::OperatorQueued
         } else {
             Self::OperatorChosen
@@ -1135,14 +1138,25 @@ mod tests {
                 Scope::Title,
                 ImportOrigin::OperatorChosen,
             ),
-            // A release grabbed with no title, matched only at import.
+            // A release grabbed with no title, matched only at import: never
+            // chosen, even once its row records the title it landed on.
+            (
+                Purpose::OperatorUnlinked,
+                Scope::Orphan,
+                ImportOrigin::OperatorQueued,
+            ),
+            (
+                Purpose::OperatorUnlinked,
+                Scope::Title,
+                ImportOrigin::OperatorQueued,
+            ),
+            // A row written before that purpose existed.
             (
                 Purpose::OperatorQueued,
                 Scope::Orphan,
                 ImportOrigin::OperatorQueued,
             ),
-            // Automatic grabs, a forced or automatic standby grab, and
-            // additional files.
+            // Automatic grabs and additional files.
             (Purpose::Standard, Scope::Title, ImportOrigin::Automatic),
             (Purpose::Standard, Scope::Orphan, ImportOrigin::Automatic),
             (Purpose::AdditionalFile, episode(), ImportOrigin::Automatic),
@@ -1161,6 +1175,11 @@ mod tests {
             Purpose::from_label(Purpose::OperatorQueued.as_str()),
             Purpose::OperatorQueued
         );
+        assert_eq!(
+            Purpose::from_label(Purpose::OperatorUnlinked.as_str()),
+            Purpose::OperatorUnlinked
+        );
+        assert!(Purpose::OperatorUnlinked.is_operator_queued());
         assert_eq!(Purpose::from_label("unknown"), Purpose::Standard);
     }
 
