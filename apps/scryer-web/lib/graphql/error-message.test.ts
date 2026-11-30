@@ -157,7 +157,7 @@ test("a Weaver version refusal names the required and reported versions from its
       refusal({ requiredVersion: "0.17.6", reportedVersion: "0.17.5" }),
       "Failed",
     ),
-    "Weaver 0.17.6 or newer is required; this Weaver reports version 0.17.5.",
+    "Torrents need Weaver 0.17.6 or newer; this Weaver reports version 0.17.5.",
   );
   for (const facts of [
     {},
@@ -166,7 +166,7 @@ test("a Weaver version refusal names the required and reported versions from its
   ]) {
     assert.equal(
       userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
-      "This Weaver is older than Scryer supports. Update Weaver.",
+      "This Weaver is too old for torrents. Update Weaver to use it for torrents.",
     );
   }
 });

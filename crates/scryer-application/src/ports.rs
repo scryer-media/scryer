@@ -14969,6 +14969,15 @@ pub trait DownloadClient: Send + Sync {
     fn supports_native_data_removal(&self) -> bool {
         false
     }
+
+    /// Why a client that takes torrents by type cannot take one now (a
+    /// Weaver older than torrents need), as a coded refusal. The router
+    /// skips such a client for torrent grabs and offers it for NZBs as
+    /// before. `None`, the default, is a client whose type says it all.
+    async fn torrent_refusal(&self) -> Option<AppError> {
+        None
+    }
+
     /// An absence verdict requires an adapter that can prove a complete read.
     /// The conservative default can discover retained items but never turns
     /// an unsupported or truncated history into permission to replace them.

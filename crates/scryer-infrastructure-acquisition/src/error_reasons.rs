@@ -449,11 +449,12 @@ pub const ACQUISITION_WEAVER_SCHEMA_TORRENT_ROW_UPDATES_UNSUPPORTED: &str =
 pub const ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEM_IDS_UNSUPPORTED: &str =
     "ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEM_IDS_UNSUPPORTED";
 
-/// The Weaver is older than the oldest version Scryer works with.
+/// The Weaver is too old for torrents (or its version cannot be read). Its NZB
+/// use is unaffected; only torrent submission and removal are refused.
 pub const ACQUISITION_WEAVER_VERSION_UNSUPPORTED: &str = "ACQUISITION_WEAVER_VERSION_UNSUPPORTED";
-/// Fact on [`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`]: the oldest Weaver version Scryer works with.
+/// Fact on [`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`]: the oldest Weaver version that takes torrents.
 pub const WEAVER_REQUIRED_VERSION_FACT: &str = "requiredVersion";
-/// Fact on [`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`]: the version the Weaver reports.
+/// Fact on [`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`]: the version the Weaver reports, absent when it cannot be read.
 pub const WEAVER_REPORTED_VERSION_FACT: &str = "reportedVersion";
 
 #[cfg(test)]

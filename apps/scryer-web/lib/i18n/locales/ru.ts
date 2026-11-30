@@ -7959,7 +7959,7 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID":
     "Недопустимый идентификатор задания Weaver.",
   "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
-    "Эта версия Weaver старше, чем поддерживает Scryer. Обновите Weaver.",
+    "Эта версия Weaver слишком старая для торрентов. Обновите Weaver, чтобы использовать его для торрентов.",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "Ключи API доступны только пользователям, управляющим системными настройками.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -8471,7 +8471,7 @@ const ru: LocaleDictionary = {
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
   "error.weaverVersionUnsupportedNamed":
-    "Требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
+    "Для торрентов требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Ссылку, созданную в месте назначения, не удалось подтвердить как источник и не удалось удалить, поэтому она осталась по пути {{leftBehindPath}}. Источник сохранён; проверьте этот путь перед повторной попыткой.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
