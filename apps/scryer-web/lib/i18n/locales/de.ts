@@ -11689,8 +11689,408 @@ const de: LocaleDictionary = {
   "settings.refLifecycleFileVideoBitDepth": "Video-Bittiefe",
   "settings.refLifecycleFileVideoHdrFormat":
     "HDR-Format des Videos, etwa HDR10 oder Dolby Vision",
+  "settings.refLifecycleSectionRatings":
+    "— Ein Eintrag pro externer Bewertung in input.facts.ratings",
+  "settings.refLifecycleSectionObsRatings":
+    "— Ein Eintrag pro externer Bewertung in input.observations.ratings.value",
+  "settings.refLifecycleSectionWatchedByUsers":
+    "— Ein Eintrag pro Zuschauer in input.facts.watched_by_users",
+  "settings.refLifecycleSectionObsWatchedByUsers":
+    "— Ein Eintrag pro Zuschauer in input.observations.watched_by_users.value",
   "settings.refLifecycleWatcherUserId": "ID des Scryer-Benutzers.",
+  "settings.refLifecycleWatcherUsername": "Benutzername des Scryer-Benutzers",
+  "settings.refLifecycleWatcherLastPlayedAt":
+    "Wann er das Element zuletzt abgespielt hat; null, wenn eine seiner Wiedergaben keine Zeit hat",
+  "settings.refLifecycleWatcherPlayCount":
+    "Wie oft er das Element abgespielt hat, summiert über alle Medienserver",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— Ein Eintrag pro Staffel in input.facts.season_progress",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— Ein Eintrag pro Staffel in input.observations.season_progress.value",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— Ein Eintrag pro Zuschauer in input.facts.watch_progress_by_user",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— Ein Eintrag pro Zuschauer in input.observations.watch_progress_by_user.value",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "Die Staffelnummer",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "Bereits ausgestrahlte Folgen der Staffel; null, wenn bei einer ihrer Folgen die Ausstrahlung nicht bestimmt werden kann",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "Die meisten ausgestrahlten Folgen der Staffel, die eine anfragende Person abgespielt hat; null, wenn niemand den Titel angefragt hat oder die Zahl der ausgestrahlten Folgen null ist",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "Die höchste Folge der Staffel, die eine anfragende Person abgespielt hat oder gerade abspielt, unabhängig vom Ausstrahlungsdatum; null, wenn keine",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "Ausgestrahlte Folgen der Staffel, die irgendein verknüpfter Benutzer abgespielt hat; null, wenn die Zahl der ausgestrahlten Folgen null ist",
   "settings.refLifecycleWatchProgressUserId": "ID des Scryer-Benutzers.",
+  "settings.refLifecycleWatchProgressUsername":
+    "Benutzername des Scryer-Benutzers",
+  "settings.refLifecycleWatchProgressIsRequester":
+    "Ob der Benutzer den Titel angefragt hat",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "Folgen im Bereich, die der Benutzer abgespielt hat, ausgestrahlt oder nicht",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "Staffel der am weitesten fortgeschrittenen Folge, die der Benutzer abgespielt hat oder gerade abspielt",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "Nummer der am weitesten fortgeschrittenen Folge, die der Benutzer abgespielt hat oder gerade abspielt, innerhalb ihrer Staffel",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "Staffel der letzten Wiedergabe des Benutzers, einschließlich einer gerade laufenden Folge; null, wenn eine seiner Wiedergaben keine Zeit hat",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "Folgennummer der letzten Wiedergabe des Benutzers, einschließlich einer gerade laufenden Folge; null, wenn eine seiner Wiedergaben keine Zeit hat",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "Wann der Benutzer zuletzt eine Folge im Bereich abgespielt hat oder zuletzt dabei gesehen wurde; null, wenn eine seiner Wiedergaben keine Zeit hat",
+  "settings.refLifecycleRatingSource": "Quelle der Bewertung",
+  "settings.refLifecycleRatingValue":
+    "Die Bewertung auf der eigenen Skala der Quelle, sofern die Quelle eine liefert",
+  "settings.refLifecycleRatingNormalized":
+    "Die Bewertung auf der gemeinsamen Skala von Scryer, quellenübergreifend vergleichbar",
+  "settings.refLifecycleRatingVotes":
+    "Anzahl der Stimmen hinter der Bewertung, sofern die Quelle eine liefert",
+  "settings.refLifecycleFactsRuntimeMinutesValue":
+    "Laufzeit in Minuten; fehlt, wenn der Metadatenanbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsOriginalLanguageValue":
+    "Originalsprache; fehlt, wenn der Metadatenanbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsSeriesStatusValue":
+    "Serienstatus laut Anbieter; fehlt bei einem Film oder wenn der Anbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsFirstAiredValue":
+    "Datum der Erstausstrahlung (YYYY-MM-DD), ein Datum und kein Zeitstempel; fehlt bei einem Film oder wenn der Anbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsNetworkValue":
+    "Name des Senders; fehlt, wenn der Anbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsStudioValue":
+    "Name des Studios; fehlt, wenn der Anbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsCountryValue":
+    "Herkunftsland; fehlt, wenn der Anbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsPopularityValue":
+    "Beliebtheitswert; fehlt, wenn der Anbieter keinen Wert geliefert hat",
+  "settings.refLifecycleFactsReleaseDateValue":
+    "Erscheinungsdatum (YYYY-MM-DD): das früheste Erscheinungsdatum, das Scryer für den Film kennt, jeder Art und aus jedem Markt. Fehlt bei einer Serie oder wenn die abgerufenen Erscheinungsdaten keines enthalten; unbekannt mit Grund not_yet_collected, solange der Film kein Datum hat und seine Erscheinungsdaten nicht abgerufen wurden",
+  "settings.refLifecycleFactsDaysSinceAddedValue":
+    "Ganze Tage seit dem Hinzufügen des Elements, gemessen an der Auswertungsuhr",
+  "settings.refLifecycleFactsMaxVideoHeightValue":
+    "Höhe in Pixeln des höchsten Videostreams unter den Dateien; fehlt, wenn keine Datei eine meldet. Unbekannt mit Grund not_yet_collected, bis jede Datei des Titels einen abgeschlossenen Scan hat, einschließlich einer Datei, deren Scan fehlgeschlagen ist oder geprüft werden muss",
+  "settings.refLifecycleFactsSeasonCountValue":
+    "Staffeln in der gesamten Folgenliste der Serie, ohne Specials, unabhängig vom Element; fehlt bei Filmen, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsAiredEpisodeCountValue":
+    "Reguläre Folgen, deren Ausstrahlungsdatum am oder vor dem Auswertungstag liegt; eine Folge ohne Ausstrahlungsdatum gilt als nicht ausgestrahlt. Fehlt bei Filmen, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsUnairedEpisodeCountValue":
+    "Reguläre Folgen ohne Ausstrahlungsdatum oder mit einem nach dem Auswertungstag; fehlt bei Filmen, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsMissingEpisodeCountValue":
+    "Reguläre Folgen, die ausgestrahlt wurden, überwacht werden und keine Datei haben; fehlt bei Filmen, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsAiredEpisodeFilePercentValue":
+    "Prozentsatz der ausgestrahlten Folgen mit Datei; fehlt mit Grund no_aired_episode, wenn noch nichts ausgestrahlt wurde, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsLatestSeasonNumberValue":
+    "Höchste reguläre Staffelnummer; fehlt bei Filmen oder einer Serie ohne Staffeln, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsLatestAiredEpisodeDateValue":
+    "Ausstrahlungsdatum (YYYY-MM-DD) der zuletzt ausgestrahlten regulären Folge; fehlt mit Grund no_aired_episode, wenn noch nichts ausgestrahlt wurde, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsNextEpisodeAirDateValue":
+    "Frühestes Ausstrahlungsdatum (YYYY-MM-DD) nach dem Auswertungstag; fehlt mit Grund no_scheduled_episode, wenn keine geplant ist, unbekannt mit Grund episode_store_unreadable, wenn der Folgenspeicher nicht gelesen werden konnte, und mit Grund episode_list_empty, wenn für die Serie noch keine reguläre Folge gespeichert ist",
+  "settings.refLifecycleFactsGenresValue":
+    "Genrenamen; unbekannt mit Grund metadata_unreadable, wenn die gespeicherten Metadaten nicht gelesen werden konnten",
+  "settings.refLifecycleFactsRatingValue":
+    "Bewertungsübersicht; fehlt, wenn keine Quelle den Titel bewertet hat, unbekannt mit Grund metadata_unreadable, wenn der Bewertungsspeicher nicht gelesen werden konnte",
+  "settings.refLifecycleFactsRatingsValue":
+    "Ein Eintrag pro externer Bewertung; unbekannt mit Grund metadata_unreadable, wenn der Bewertungsspeicher nicht gelesen werden konnte",
+  "settings.refLifecycleFactsAgeRating":
+    "Mindestalter aus den gespeicherten Altersfreigaben des Titels",
+  "settings.refLifecycleFactsCertifications":
+    "Jede Freigabe in den gespeicherten Altersfreigaben des Titels; siehe input.facts.certifications[] unten",
+  "settings.refLifecycleFactsCertificationLabel":
+    "US-Freigabekennzeichen (zum Beispiel G, PG, PG-13, R)",
+  "settings.refLifecycleFactsCertificationRank":
+    "Dieses Kennzeichen als Zahl, niedrigstes zuerst, damit Regeln vergleichen statt Kennzeichen aufzählen können",
+  "settings.refLifecycleFactsAwardCount":
+    "Wie viele Auszeichnungen der Titel laut gespeicherten Metadaten gewonnen hat",
+  "settings.refLifecycleFactsAwards":
+    "Jede Auszeichnung, die der Titel gewonnen hat; siehe input.facts.awards[] unten",
+  "settings.refLifecycleFactsAgeRatingValue":
+    "Mindestalter laut gespeicherten Altersfreigaben, die US-Freigabe zuerst; fehlt mit Grund no_age_rating, wenn keine eines angibt, unbekannt mit Grund metadata_not_stored, bis die Metadaten des Titels gespeichert wurden, seit Scryer sie aufbewahrt, oder erneut nach einer Neuzuordnung, und mit Grund metadata_unreadable, wenn der Speicher nicht gelesen werden konnte",
+  "settings.refLifecycleFactsCertificationsValue":
+    "Ein Eintrag pro Freigabe; fehlt mit Grund no_certifications, wenn es keine gibt, unbekannt mit Grund metadata_not_stored, bis die Metadaten des Titels gespeichert wurden, seit Scryer sie aufbewahrt, oder erneut nach einer Neuzuordnung, und mit Grund metadata_unreadable, wenn der Speicher nicht gelesen werden konnte",
+  "settings.refLifecycleFactsCertificationLabelValue":
+    "Das US-Freigabekennzeichen; fehlt mit Grund no_us_certification, wenn es keines gibt, unbekannt mit Grund metadata_not_stored, bis die Metadaten des Titels gespeichert wurden, seit Scryer sie aufbewahrt, oder erneut nach einer Neuzuordnung, und mit Grund metadata_unreadable, wenn der Speicher nicht gelesen werden konnte",
+  "settings.refLifecycleFactsCertificationRankValue":
+    "Dieses Kennzeichen als Zahl, niedrigstes zuerst; fehlt mit Grund no_us_certification, wenn es kein US-Kennzeichen gibt, und unrankable_certification, wenn Scryer es nicht einstuft, unbekannt mit Grund metadata_not_stored, bis die Metadaten des Titels gespeichert wurden, seit Scryer sie aufbewahrt, oder erneut nach einer Neuzuordnung, und mit Grund metadata_unreadable, wenn der Speicher nicht gelesen werden konnte",
+  "settings.refLifecycleFactsAwardCountValue":
+    "Anzahl gewonnener Auszeichnungen; eine bekannte Null, wenn keine gewonnen wurde, unbekannt mit Grund metadata_not_stored, bis die Metadaten des Titels gespeichert wurden, seit Scryer sie aufbewahrt, oder erneut nach einer Neuzuordnung, und mit Grund metadata_unreadable, wenn der Speicher nicht gelesen werden konnte",
+  "settings.refLifecycleFactsAwardsValue":
+    "Ein Eintrag pro gewonnener Auszeichnung; eine bekannte leere Liste, wenn keine gewonnen wurde, unbekannt mit Grund metadata_not_stored, bis die Metadaten des Titels gespeichert wurden, seit Scryer sie aufbewahrt, oder erneut nach einer Neuzuordnung, und mit Grund metadata_unreadable, wenn der Speicher nicht gelesen werden konnte",
+  "settings.refLifecycleSectionCertifications":
+    "— Ein Eintrag pro Freigabe in input.facts.certifications",
+  "settings.refLifecycleSectionObsCertifications":
+    "— Ein Eintrag pro Freigabe in input.observations.certifications.value",
+  "settings.refLifecycleSectionAwards":
+    "— Ein Eintrag pro gewonnener Auszeichnung in input.facts.awards",
+  "settings.refLifecycleSectionObsAwards":
+    "— Ein Eintrag pro gewonnener Auszeichnung in input.observations.awards.value",
+  "settings.refLifecycleCertCountry": "Land, in dem die Freigabe erteilt wurde",
+  "settings.refLifecycleCertValue": "Die Freigabe selbst (zum Beispiel PG-13)",
+  "settings.refLifecycleCertSource": "Woher die Freigabe stammt",
+  "settings.refLifecycleAwardName": "Name der Auszeichnung",
+  "settings.refLifecycleAwardId":
+    "Wikidata-ID der Auszeichnung (zum Beispiel Q102427)",
+  "settings.refLifecycleAwardYear":
+    "Jahr, in dem die Auszeichnung gewonnen wurde, falls bekannt",
+  "settings.refLifecycleAwardRecipient":
+    "Wer sie gewonnen hat: der Titel selbst oder die Person, die sie für den Titel gewonnen hat",
+  "settings.refLifecycleAwardRecipientId": "Wikidata-ID des Preisträgers",
+  "settings.refLifecycleAwardGivenTo":
+    "work, wenn der Titel sie gewonnen hat, person, wenn eine Person sie für den Titel gewonnen hat",
+  "settings.refLifecycleFactsPlayCountTotalValue":
+    "Wiedergaben durch alle Konten auf allen aktivierten Medienservern, mit einem Scryer-Benutzer verknüpft oder nicht, summiert. Unbekannt mit Grund audience_not_read, bis jedes Konto kürzlich gelesen wurde, und mit den üblichen Gründen für Wiedergabefakten, wann immer Wiedergabefakten unbekannt sind.",
+  "settings.refLifecycleFactsWatchlistedByUserIdsValue":
+    "IDs der Benutzer, deren Merklisten den Titel enthalten. Eine Merkliste ist die eigene aktivierte, angemeldete Merkliste eines Benutzers bei Plex, Trakt, TMDb oder MDBList, die Plan-to-Watch-Liste bei Simkl oder MyAnimeList oder die Planning-Liste bei AniList. Unbekannt mit Grund watchlist_not_synced, solange eine Merkliste nie synchronisiert hat, zuletzt fehlgeschlagen ist, ausgeschaltet ist, nicht synchronisieren soll oder ihr Konto verloren hat, und mit Grund watchlist_stale, solange eine nicht kürzlich synchronisiert hat.",
+  "settings.refLifecycleFactsWatchlistedByUsernamesValue":
+    "Benutzernamen der Benutzer, deren Merklisten den Titel enthalten; unbekannt mit Grund user_not_found, wenn einer von ihnen nicht mehr existiert, und mit Grund watchlist_not_synced oder watchlist_stale, solange eine Merkliste nicht kürzlich synchronisiert hat",
+  "settings.refLifecycleFactsWatchlistedByAnyoneValue":
+    "True, wenn die Merkliste irgendeines Benutzers den Titel enthält; unbekannt mit Grund watchlist_not_synced oder watchlist_stale, solange eine Merkliste nicht kürzlich synchronisiert hat",
+  "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
+    "True, wenn die Merkliste einer anfragenden Person den Titel enthält; fehlt mit Grund title_not_requested, wenn niemand ihn angefragt hat, unbekannt mit Grund watchlist_not_synced oder watchlist_stale, solange eine Merkliste nicht kürzlich synchronisiert hat",
+  "settings.refLifecycleFactsWatchlistAddedAtValue":
+    "RFC3339-Zeitstempel, wann Scryer den Titel zum ersten Mal auf einer Merkliste gesehen hat; fehlt mit Grund not_on_a_watchlist, wenn keine Merkliste ihn enthält, unbekannt mit Grund watchlist_not_synced oder watchlist_stale, solange eine Merkliste nicht kürzlich synchronisiert hat",
+  "settings.refLifecycleFactsWatchlistOriginsValue":
+    "Anbieter, deren Merklisten den Titel jetzt enthalten; unbekannt mit Grund watchlist_not_synced oder watchlist_stale, solange eine Merkliste nicht kürzlich synchronisiert hat",
+  "settings.refLifecycleFactsFavoritedByUserIdsValue":
+    "IDs der Benutzer, die das Element auf einem aktivierten Jellyfin- oder Emby-Server als Favorit markiert haben. Ein Titel zählt jeden Favoriten von ihm; ein Serien- oder Staffelfavorit zählt für jede Staffel und Folge der Serie; ein Folgenfavorit zählt für diese Folge, ihre Staffel und die Serie. Scryer kann keine Plex-Favoriten lesen: unbekannt mit Grund favorites_unsupported, wenn jeder aktivierte Server Plex ist, und mit Grund favorite_member_unobservable, solange ein verknüpfter Benutzer nur über Plex sichtbar ist. Unbekannt mit Grund favorites_member_not_read, solange die Favoriten eines verknüpften Benutzers nicht kürzlich vollständig gelesen wurden, und mit Grund favorites_unreadable, wenn die gespeicherten Favoriten nicht gelesen werden konnten. Nach einem Upgrade bleiben die Favoritenfakten unbekannt, bis der erste Durchlauf Favoriten gelesen hat.",
+  "settings.refLifecycleFactsFavoritedByUsernamesValue":
+    "Benutzernamen der Benutzer, die das Element als Favorit markiert haben, gezählt wie bei favorited_by_user_ids; unbekannt mit Grund user_not_found, wenn einer von ihnen nicht mehr existiert, und aus denselben Gründen wie favorited_by_user_ids.",
+  "settings.refLifecycleFactsFavoritedByAnyoneValue":
+    "True, wenn ein aus Jellyfin oder Emby gelesener Favorit das Element abdeckt, gezählt wie bei favorited_by_user_ids, unabhängig davon, ob das Konto mit einem Scryer-Benutzer verknüpft ist. False, sobald die Favoriten jedes Kontos auf jedem aktivierten Jellyfin- und Emby-Server kürzlich vollständig gelesen wurden und keiner das Element abdeckt. Unbekannt mit Grund audience_favorites_not_read, solange ein Konto auf einem solchen Server nicht kürzlich vollständig gelesen wurde, mit Grund audience_favorites_unsupported, solange ein Plex-Server aktiviert ist, da Plex-Konten Favoriten haben könnten, die Scryer nicht lesen kann, und mit Grund favorites_unsupported, favorite_member_unobservable oder favorites_unreadable wie bei favorited_by_user_ids.",
+  "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
+    "True, wenn eine anfragende Person das Element als Favorit markiert hat, gezählt wie bei favorited_by_user_ids; fehlt mit Grund title_not_requested, wenn niemand es angefragt hat, unbekannt mit Grund requester_not_linked, wenn eine anfragende Person kein verknüpftes Medienserver-Konto hat, mit Grund favorites_member_not_read, wenn die Favoriten einer anfragenden Person nicht kürzlich vollständig gelesen wurden, und mit Grund favorites_unsupported, favorite_member_unobservable oder favorites_unreadable wie bei favorited_by_user_ids.",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "Ein Eintrag pro Staffel im Bereich, nach Staffelnummer. Eine abgespielte Folge zählt dazu, wie weit ein Zuschauer gekommen ist, unabhängig von ihrem Ausstrahlungsdatum; eine Staffel mit einer Folge, deren Ausstrahlung nicht bestimmt werden kann, hat null als Zahl ausgestrahlter und gesehener Folgen. Die Werte für Anfragende sind die der besten einzelnen anfragenden Person und null, wenn niemand den Titel angefragt hat. Unbekannt mit Grund requester_not_linked oder requester_not_yet_swept, wenn eine anfragende Person nicht beobachtet werden kann. Unbekannt, solange Wiedergabesignale unvollständig oder veraltet sind oder ein abgespieltes Element keinen verknüpften Benutzer hat; fehlt mit Grund not_a_series bei einem Film.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "Die höchste Staffel und Folge, die eine anfragende Person abgespielt hat oder gerade abspielt; das erneute Ansehen einer früheren Folge senkt sie nie. Fehlt mit Grund title_not_requested, wenn niemand den Titel angefragt hat, und mit Grund never_watched, wenn keine anfragende Person eine Folge im Bereich abgespielt hat oder abspielt; unbekannt mit Grund requester_not_linked oder requester_not_yet_swept, wenn eine anfragende Person nicht beobachtet werden kann. Unbekannt, solange Wiedergabesignale unvollständig oder veraltet sind oder ein abgespieltes Element keinen verknüpften Benutzer hat; fehlt mit Grund not_a_series bei einem Film.",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "Die Folgennummer der am weitesten fortgeschrittenen Folge zu requester_furthest_season_number, innerhalb ihrer Staffel. Fehlt mit Grund title_not_requested, wenn niemand den Titel angefragt hat, und mit Grund never_watched, wenn keine anfragende Person eine Folge im Bereich abgespielt hat oder abspielt; unbekannt mit Grund requester_not_linked oder requester_not_yet_swept, wenn eine anfragende Person nicht beobachtet werden kann. Unbekannt, solange Wiedergabesignale unvollständig oder veraltet sind oder ein abgespieltes Element keinen verknüpften Benutzer hat; fehlt mit Grund not_a_series bei einem Film.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "Die ausgestrahlten Folgen der am weitesten fortgeschrittenen Staffel, die die anfragende Person dort abgespielt hat, in Prozent der ausgestrahlten Folgen der Staffel. Eine gerade laufende Folge verschiebt die am weitesten fortgeschrittene Staffel, zählt aber erst als abgespielt, wenn ein Durchlauf die Wiedergabe erfasst hat. Unbekannt mit Grund episode_air_date_unresolved, wenn diese Staffel eine Folge hat, deren Ausstrahlung nicht bestimmt werden kann. Fehlt mit Grund title_not_requested, wenn niemand den Titel angefragt hat, und mit Grund never_watched, wenn keine anfragende Person eine Folge im Bereich abgespielt hat oder abspielt; unbekannt mit Grund requester_not_linked oder requester_not_yet_swept, wenn eine anfragende Person nicht beobachtet werden kann. Unbekannt, solange Wiedergabesignale unvollständig oder veraltet sind oder ein abgespieltes Element keinen verknüpften Benutzer hat; fehlt mit Grund not_a_series bei einem Film.",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "Die Staffel der letzten Wiedergabe einer anfragenden Person, einschließlich einer gerade laufenden Folge. Unbekannt mit Grund episode_play_time_missing, wenn eine ihrer Wiedergaben keine Zeit hat. Fehlt mit Grund title_not_requested, wenn niemand den Titel angefragt hat, und mit Grund never_watched, wenn keine anfragende Person eine Folge im Bereich abgespielt hat oder abspielt; unbekannt mit Grund requester_not_linked oder requester_not_yet_swept, wenn eine anfragende Person nicht beobachtet werden kann. Unbekannt, solange Wiedergabesignale unvollständig oder veraltet sind oder ein abgespieltes Element keinen verknüpften Benutzer hat; fehlt mit Grund not_a_series bei einem Film.",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "Die Folgennummer der letzten Wiedergabe einer anfragenden Person, einschließlich einer gerade laufenden Folge, innerhalb ihrer Staffel. Unbekannt mit Grund episode_play_time_missing, wenn eine ihrer Wiedergaben keine Zeit hat. Fehlt mit Grund title_not_requested, wenn niemand den Titel angefragt hat, und mit Grund never_watched, wenn keine anfragende Person eine Folge im Bereich abgespielt hat oder abspielt; unbekannt mit Grund requester_not_linked oder requester_not_yet_swept, wenn eine anfragende Person nicht beobachtet werden kann. Unbekannt, solange Wiedergabesignale unvollständig oder veraltet sind oder ein abgespieltes Element keinen verknüpften Benutzer hat; fehlt mit Grund not_a_series bei einem Film.",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "Ein Eintrag pro verknüpftem Benutzer, der eine Folge im Bereich abgespielt hat, nach Benutzer-ID. Unbekannt mit Grund user_not_found, wenn einer von ihnen nicht mehr existiert. Unbekannt, solange Wiedergabesignale unvollständig oder veraltet sind oder ein abgespieltes Element keinen verknüpften Benutzer hat; fehlt mit Grund not_a_series bei einem Film.",
+  "settings.refLifecycleFileAudioLanguages":
+    "In der Datei vorhandene Audiosprachen",
+  "settings.refLifecycleFileSubtitleLanguages":
+    "In der Datei vorhandene Untertitelsprachen",
+  "settings.refLifecycleFileAddedAt":
+    "RFC3339-Zeitstempel, zu dem die Datei hinzugefügt wurde",
+  "settings.refLifecycleFactsSeriesMovies":
+    "In die Zeitleiste dieser Serie verknüpfte Filme, jeweils mit eigenen Tags. Nur bei Serien vorhanden: Bei einem Film fehlt der Schlüssel ganz, bei einer Serie ohne verknüpfte Filme ist er bekannt leer. add_tags und remove_tags schreiben diese nie; sie wirken auf den Titel des Elements.",
+  "settings.refLifecycleFactsSeriesMoviesValue":
+    "Ein Eintrag pro verknüpftem Film; siehe input.observations.series_movies.value[] unten",
+  "settings.refLifecycleSectionSeriesMovies":
+    "— Ein Eintrag pro verknüpftem Film in input.facts.series_movies",
+  "settings.refLifecycleSectionObsSeriesMovies":
+    "— Ein Eintrag pro verknüpftem Film in input.observations.series_movies.value",
+  "settings.refLifecycleSeriesMovieLinkId":
+    "Kennung der Serienfilm-Verknüpfung",
+  "settings.refLifecycleSeriesMovieName": "Titel des verknüpften Films",
+  "settings.refLifecycleSeriesMovieYear":
+    "Erscheinungsjahr des verknüpften Films, falls bekannt",
+  "settings.refLifecycleSeriesMovieMonitored":
+    "Ob die Beschaffung für diesen verknüpften Film aktiviert ist",
+  "settings.refLifecycleSeriesMovieHasFile":
+    "Ob dieser verknüpfte Film eine Datei auf der Festplatte hat",
+  "settings.refLifecycleSeriesMovieTags":
+    "Benutzerdefinierte Tags dieses verknüpften Films aus derselben Registry wie Titel-Tags. Ein Serienfilm hat eigene Tags; er erbt nicht die der Serie.",
+  "settings.ruleBuilderModeLabel": "Editor",
+  "settings.ruleBuilderModeSimple": "Einfach",
+  "settings.ruleBuilderUnavailable":
+    "Die Quelle dieser Regel wurde von Hand bearbeitet oder stammt nicht aus dem einfachen Editor, daher kann sie nur als Rego bearbeitet werden.",
+  "settings.ruleBuilderEditAsRego": "Als Rego bearbeiten",
+  "settings.ruleBuilderEditAsRegoTitle": "Diese Regel als Rego bearbeiten?",
+  "settings.ruleBuilderEditAsRegoIntro":
+    "Sobald du den Code bearbeitest, bleibt sie eine erweiterte Regel und kann nicht mehr im einfachen Editor geöffnet werden, auch nicht nach dem Speichern.",
+  "settings.ruleBuilderIncomplete":
+    "Einige Auswahlen sind unvollständig. Korrigiere die im Editor markierten Punkte und speichere dann.",
+  "settings.ruleBuilderConditions": "Bedingungen",
+  "settings.ruleBuilderJoinAll": "Alle Bedingungen treffen zu",
+  "settings.ruleBuilderJoinAny": "Irgendeine Bedingung trifft zu",
+  "settings.ruleBuilderAddCondition": "Bedingung hinzufügen",
+  "settings.ruleBuilderActionSubject": "Wirkt auf",
+  "settings.ruleBuilderAction": "Aktion",
+  "settings.ruleBuilderActionPlaceholder": "Aktion wählen",
+  "settings.ruleBuilderActionConditions": "Nur wenn",
+  "settings.ruleBuilderActionConditionsHelp":
+    "Diese Aktion läuft nur, wenn auch diese Bedingungen zutreffen, zusätzlich zu den Bedingungen der Regel. Andere Aktionen sind nicht betroffen.",
+  "settings.ruleBuilderAddActionCondition":
+    "Bedingung nur für diese Aktion hinzufügen",
+  "settings.ruleBuilderAddAction": "Aktion hinzufügen",
+  "settings.ruleBuilderProblemActionRequired": "Wähle eine Aktion.",
+  "settings.ruleBuilderFact": "Fakt",
+  "settings.ruleBuilderFactPlaceholder": "Fakt wählen",
+  "settings.ruleBuilderOperator": "Vergleich",
+  "settings.ruleBuilderValue": "Wert",
+  "settings.ruleBuilderDays": "Tage",
+  "settings.lifecycleBuilderActionsHelp":
+    "Aktionen laufen in der aufgeführten Reihenfolge. Nicht kombinierbare Aktionen werden deaktiviert, sobald eine widersprüchliche gewählt ist.",
+  "settings.ruleBuilderOutputConflict": "Nicht kombinierbar mit {{outputs}}.",
+  "settings.ruleBuilderQualityProfilePlaceholder": "Qualitätsprofil wählen",
+  "settings.ruleBuilderUserPlaceholder": "Benutzer wählen",
+  "settings.ruleBuilderListPlaceholder": "Liste wählen",
+  "settings.lifecycleBuilderLibraryPlaceholder": "Bibliothek wählen",
+  "settings.lifecycleBuilderRootPlaceholder": "Stammordner wählen",
+  "settings.ruleBuilderTagsPlaceholder": "Tags wählen",
+  "settings.ruleBuilderNoTags": "Es wurden noch keine Tags erstellt.",
+  "settings.ruleBuilderOpIsTrue": "ist wahr",
+  "settings.ruleBuilderOpIsFalse": "ist falsch",
+  "settings.ruleBuilderOpEquals": "ist gleich",
+  "settings.ruleBuilderOpNotEquals": "ist ungleich",
+  "settings.ruleBuilderOpGreaterThan": "ist größer als",
+  "settings.ruleBuilderOpGreaterOrEqual": "ist mindestens",
+  "settings.ruleBuilderOpLessThan": "ist kleiner als",
+  "settings.ruleBuilderOpLessOrEqual": "ist höchstens",
+  "settings.ruleBuilderOpContains": "enthält",
+  "settings.ruleBuilderOpNotContains": "enthält nicht",
+  "settings.ruleBuilderOpIsEmpty": "ist leer",
+  "settings.ruleBuilderOpIsNotEmpty": "ist nicht leer",
+  "settings.ruleBuilderOpMoreThanDaysAgo": "liegt mehr als N Tage zurück",
+  "settings.ruleBuilderOpLessThanDaysAgo": "liegt weniger als N Tage zurück",
+  "settings.ruleBuilderOpHasValue": "hat einen Wert",
+  "settings.ruleBuilderOpHasNoValue": "hat keinen Wert",
+  "settings.ruleBuilderProblemNoConditions":
+    "Füge mindestens eine Bedingung hinzu.",
+  "settings.ruleBuilderOpIsOneOf": "ist einer von",
+  "settings.ruleBuilderOpIsNotOneOf": "ist keiner von",
+  "settings.ruleBuilderOpContainsAny": "enthält einen von",
+  "settings.ruleBuilderOpContainsNone": "enthält keinen von",
+  "settings.ruleBuilderValues": "Werte",
+  "settings.ruleBuilderValuesPerLine": "Ein Wert pro Zeile",
+  "settings.ruleBuilderProblemNoOutputs": "Wähle mindestens ein Ergebnis.",
+  "settings.ruleBuilderProblemFactRequired": "Wähle einen Fakt.",
+  "settings.ruleBuilderProblemFactUnknown":
+    "Dieser Fakt ist für diese Regel nicht verfügbar.",
+  "settings.ruleBuilderProblemOperatorInvalid":
+    "Wähle einen Vergleich für diesen Fakt.",
+  "settings.ruleBuilderProblemValueRequired": "Gib einen Wert ein.",
+  "settings.ruleBuilderProblemValueNotNumber": "Gib eine Zahl ein.",
+  "settings.ruleBuilderProblemValueNotDays":
+    "Gib eine ganze Zahl von Tagen bis 100000 ein.",
+  "settings.ruleBuilderProblemValueUnrepresentable":
+    "Dieser Wert enthält Zeichen, die eine Regel nicht aufnehmen kann.",
+  "settings.ruleBuilderProblemValueDuplicate":
+    "Jeder Eintrag darf nur einmal vorkommen.",
+  "settings.ruleBuilderProblemOutputNotInScope":
+    "Diese Option ist für diese Regel nicht verfügbar.",
+  "settings.ruleBuilderProblemOutputsConflict":
+    "Diese Option kann nicht mit einer anderen gewählten Option kombiniert werden.",
+  "settings.ruleBuilderProblemOutputRequired": "Wähle eines von: {{outputs}}.",
+  "settings.ruleBuilderProblemValueNotWhole": "Gib eine ganze Zahl ein.",
+  "settings.ruleBuilderProblemValueOutOfRange":
+    "Diese Zahl liegt außerhalb des erlaubten Bereichs.",
+  "settings.ruleBuilderProblemValueNotOffered":
+    "Wähle einen der angebotenen Werte.",
+  "settings.ruleBuilderProblemValueInvalid":
+    "Dieser Wert enthält Zeichen, die hier nicht erlaubt sind.",
+  "settings.ruleBuilderProblemValueTooLong": "Dieser Wert ist zu lang.",
+  "settings.ruleBuilderProblemValueTooMany":
+    "Diese Liste hat zu viele Einträge.",
+  "settings.ruleBuilderProblemOutputUnknown":
+    "Diese Regel nennt eine Option, die diese Version nicht kennt.",
+  "settings.ruleBuilderProblemOutputNeedsOther":
+    "Diese Option braucht außerdem {{outputs}}.",
+  "settings.ruleBuilderProblemValueNotInCatalog":
+    "Nicht mehr angeboten: {{values}}. Die Regel behält es, bis du etwas anderes wählst.",
+  "settings.ruleBuilderSchemaLoading":
+    "Der einfache Editor wird geladen. Der Rego-Editor funktioniert in der Zwischenzeit.",
+  "settings.ruleBuilderSchemaFailed":
+    "Der einfache Editor konnte nicht geladen werden. Bearbeite die Regel als Rego oder öffne die Seite erneut, um es noch einmal zu versuchen.",
+  "settings.scoringBuilderOutputs": "Punktzahl",
+  "settings.scoringBuilderOutputsHelp":
+    "Wähle eins: Punkte zur Punktzahl des Release hinzufügen oder das Release sperren. Der Code benennt den Bewertungseintrag in Entscheidungsprotokollen.",
+  "settings.scoringBuilderAdjustScore": "Punktzahl anpassen",
+  "settings.scoringBuilderBlock": "Release sperren",
+  "settings.scoringBuilderCode": "Code",
+  "settings.scoringBuilderCodePlaceholder": "example_code",
+  "settings.scoringBuilderPoints": "Punkte",
+  "settings.requestBuilderOutputs": "Entscheidung und Änderungen",
+  "settings.requestBuilderOutputsHelp":
+    "Wähle höchstens eine Stimme: genehmigen, ablehnen oder zur Prüfung zurückhalten. Eine Regel kann außerdem ändern, was eine Genehmigung schreibt, Tags hinzufügen oder eine Benachrichtigung senden, mit oder ohne Stimme. Begründungscodes können jede dieser Optionen begleiten.",
+  "settings.requestBuilderMonitorPlaceholder": "Überwachung wählen",
+  "settings.requestBuilderLanguagesPlaceholder": "Sprachen wählen",
+  "settings.requestDeclaredActionsTitle": "Was diese Regel tun kann",
+  "settings.requestDeclaredActionsNone": "Nichts deklariert",
+  "settings.requestRuleWarningsTitle": "Warnungen",
+  "settings.requestRuleWarningLocation": "Zeile {{line}}, Spalte {{column}}:",
+  "settings.requestBuilderOriginManual": "Von Hand angefragt",
+  "settings.requestBuilderOriginPublicList": "Aus einer öffentlichen Liste",
+  "settings.requestBuilderOriginPersonalList": "Aus einer persönlichen Liste",
+  "settings.lifecycleDeclaredActionsNone": "Keine Aktionen",
+  "settings.lifecycleDecidedActionsNone": "Keine Aktionen",
+  "settings.lifecycleRuleWarningsTitle": "Warnungen",
+  "settings.lifecycleRuleWarningLocation": "Zeile {{line}}, Spalte {{column}}:",
+  "settings.refLifecycleOutputFlagHeads":
+    "Aktionen ohne Wert sind Booleans: Definiere sie mit if, und die Aktion gilt, wenn der Rumpf zutrifft. Für den Titel: unmonitor, monitor, search, fetch_subtitles, delete_files und delete_title. Für eine Staffel einer Serie: monitor_season, unmonitor_season, delete_season_files und fetch_season_subtitles. Für eine Folge: monitor_episode, unmonitor_episode, delete_episode_files und fetch_episode_subtitles.",
+  "settings.refLifecycleOutputValueHeads":
+    "Aktionen mit Wert weisen mit := ein Literal zu. set_quality_profile, move_to_library, move_to_root, notify, notify_season und notify_episode nehmen eine Zeichenkette; add_tags und remove_tags nehmen eine Liste von Zeichenketten. Eine else-Kette darf zwischen Literalen wählen; ein berechneter Wert wird abgelehnt.",
+  "settings.refLifecycleOutputHelpers":
+    "Jeder andere Regelname ist eine eigene Hilfsregel. Sie wirkt nur, wenn eine Aktion, unknown oder reasons sie verwendet.",
+  "settings.refLifecycleActionsTitle": "Aktionen",
+  "settings.refLifecycleActionsOrder":
+    "Scryer wendet die Aktionen eines Elements in dieser Reihenfolge an, egal in welcher Reihenfolge die Quelle sie aufführt: {{order}}.",
+  "settings.refLifecycleActionsDaysSince":
+    "days_since(timestamp) gibt die ganzen Tage zwischen einem RFC3339-Zeitstempel und der Auswertungszeit zurück, days_since(input.facts.added_at) > 180 bedeutet also vor mehr als 180 Tagen hinzugefügt.",
+  "settings.refLifecycleActionsNotify":
+    "notify sendet seine Nachricht einmal, nachdem die anderen Aktionen der Regel tatsächlich etwas geändert haben, oder sofort, wenn notify die einzige Aktion der Regel ist. Es wird nichts gesendet, wenn jede Aktion bereits umgesetzt war. Vorschauen und Probeläufe senden nie.",
+  "settings.refLifecycleActionsConflicts":
+    "Widersprüchliche Aktionen werden mit einem Grund zurückgehalten, statt eine davon anzuwenden. Das gilt für ein einzelnes Element, etwa monitor zusammen mit unmonitor oder dasselbe Tag hinzugefügt und entfernt, und auch für einen Titel gegenüber seinen Staffeln oder Folgen und eine Staffel gegenüber ihren Folgen, etwa wenn eine Serie überwacht wird, während die Dateien einer ihrer Staffeln gelöscht werden.",
+  "settings.refLifecycleTagActionsTitle": "Tag-Aktionen",
+  "settings.refLifecycleTagActionsNote":
+    "add_tags und remove_tags schreiben Benutzer-Tags auf den getroffenen Titel. Jedes Label muss in der Tag-Registry existieren, die ein Administrator in den Einstellungen pflegt, und Labels werden in Kleinbuchstaben gespeichert — eine Regel, die ein später gelöschtes Tag nennt, wird mit tag_not_defined zurückgehalten, statt es zu schreiben.",
+  "settings.refLifecycleTagOscillationNote":
+    "Zwei Regeln, die für dasselbe Label auf demselben Titel gegensätzliche Änderungen schreiben, halten beide Kandidaten mit tag_patch_conflict zurück, statt die zuletzt gelaufene gewinnen zu lassen. Eine Regel, die ein Label hinzufügt, und eine andere, die es in einem späteren Lauf entfernt, wird so nicht erkannt: Das ist ein Fehler beim Schreiben, der das Tag endlos hin- und herschaltet, also grenze die beiden so ein, dass sie nicht beide zutreffen können.",
+  "settings.lifecycleTemplateGallery": "Startvorlagen",
+  "settings.lifecycleTemplateApply": "Vorlage verwenden",
+  "settings.lifecycleTemplateFacetMovie": "Filme",
+  "settings.lifecycleTemplateFacetShow": "Serien",
+  "settings.lifecycleTemplateGraceBadge": "{{count}} Tage Schonfrist",
+  "settings.lifecycleTemplateNoGraceBadge": "Keine Schonfrist",
+  "settings.lifecycleTemplateNeedsProfileBadge": "Zielprofil angeben",
+  "settings.lifecycleTemplateDeadWantedTitle": "Tote Gesucht-Einträge",
+  "settings.lifecycleTemplateDeadWantedDescription":
+    "Titel, die du noch überwachst, für die aber nie eine Datei eingetroffen ist. Fakten sind einfache Werte, daher wird ein Titel, dessen Überwachungs- oder Dateistatus Scryer nicht sehen kann, zurückgehalten statt getroffen. Nach einer Schonfrist von 30 Tagen wird die Überwachung des Bereichs aufgehoben, und bereits vorhandene Dateien bleiben unangetastet.",
+  "settings.lifecycleTemplateLibraryAgingTitle": "Bibliotheksalterung",
+  "settings.lifecycleTemplateLibraryAgingDescription":
+    "Achtung: Diese Vorlage löscht den Titel und seine Dateien. Alles mit einer Datei altert aus, sofern es nicht das Tag „keep“ trägt. Zuerst läuft eine Schonfrist von 180 Tagen, und die Instanzschalter sowie die eigene Scharfschaltung dieser Regel müssen noch zustimmen, bevor etwas entfernt wird.",
+  "settings.lifecycleTemplateAddedLongAgoTitle":
+    "Vor über 180 Tagen hinzugefügt",
+  "settings.lifecycleTemplateAddedLongAgoDescription":
+    "Trifft auf Titel zu, die vor mehr als 180 Tagen hinzugefügt wurden. Die Überwachung des Bereichs wird aufgehoben, die Dateien bleiben. Ein Titel ohne erfasstes Hinzufügedatum trifft nicht zu.",
+  "settings.lifecycleTemplateOversizedTitle": "Übergroße Releases",
+  "settings.lifecycleTemplateOversizedDescription":
+    "Titel, deren Dateien zusammen mehr als 40 GB groß sind. Setzt den Titel auf ein benanntes Qualitätsprofil und sucht erneut. Ersetze vor dem Speichern den Platzhalter „Compact 1080p“ durch eines deiner Profile.",
+  "settings.lifecycleTemplateFourKPurgeTitle": "4K-Bereinigung",
+  "settings.lifecycleTemplateFourKPurgeDescription":
+    "Jeder Titel mit einer 2160p-Datei. Nach einer Schonfrist von 7 Tagen wechselt er auf ein benanntes Qualitätsprofil und sucht erneut. Ersetze vor dem Speichern den Platzhalter „Compact 1080p“ in der Quelle durch eines deiner Profile.",
+  "settings.lifecycleTemplateRequestedExpiryTitle": "Ablauf angefragter Medien",
+  "settings.lifecycleTemplateRequestedExpiryDescription":
+    "Achtung: Diese Vorlage löscht den Titel und seine Dateien. Titel, die über eine Anfrage kamen, altern nach 120 Tagen aus, sofern sie nicht das Tag „keep“ tragen.",
+  "settings.lifecycleTemplateDepartedRequesterTitle":
+    "Ausgeschiedene anfragende Person",
+  "settings.lifecycleTemplateDepartedRequesterDescription":
+    "Achtung: Diese Vorlage löscht den Titel und seine Dateien. Sie trifft auf Titel zu, die von einem benannten Benutzer angefragt wurden — ändere den Platzhalter „departed-user“ vor dem Speichern in den gemeinten Benutzernamen, sonst trifft sie auf nichts zu.",
+  "settings.lifecycleTemplateSystemAddedTitle":
+    "Bereinigung vom System hinzugefügter Titel",
+  "settings.lifecycleTemplateSystemAddedDescription":
+    "Titel, die ein Scan entdeckt hat, statt dass eine Person sie hinzugefügt hat, und die eine Datei haben. Nach 60 Tagen wird die Überwachung des Bereichs aufgehoben, und die Dateien bleiben, wo sie sind.",
+  "settings.lifecycleTemplateWatchedRequestedTitle":
+    "Von allen Anfragenden gesehen",
+  "settings.lifecycleTemplateWatchedRequestedDescription":
+    "Achtung: Diese Vorlage löscht den Titel und seine Dateien. Sie trifft nach einer Schonfrist von 30 Tagen auf angefragte Filme zu, die jede ihrer anfragenden Personen inzwischen abgespielt hat. Nur Filme: Scryer erfasst Wiedergaben pro Film und pro Folge, nie pro Serie, daher wird eine Serie zurückgehalten statt getroffen. Sie wird auch zurückgehalten, wenn eine anfragende Person kein verknüpftes Medienserver-Konto hat oder die letzte Signalsynchronisierung über 48 Stunden alt ist — ein unvollständiges Bild der Wiedergaben ist kein Grund zum Löschen.",
+  "settings.lifecycleTemplateExpiredLeasesTitle":
+    "Abgelaufene Anfrage-Reservierungen",
+  "settings.lifecycleTemplateExpiredLeasesDescription":
+    "Achtung: Diese Vorlage löscht den Titel und seine Dateien. Sie trifft nach einer Schonfrist von 7 Tagen auf Titel zu, deren Anfrage-Reservierungen alle abgelaufen sind. Eine noch nicht begonnene Reservierung — der Titel wurde noch nicht importiert — bleibt unangetastet, ebenso ein Titel, der nie eine Reservierung hatte.",
+  "settings.lifecycleTemplateNoProfileTitle": "Kein Qualitätsprofil",
+  "settings.lifecycleTemplateNoProfileDescription":
+    "Titel ohne zugewiesenes Qualitätsprofil. Fügt das Tag needs-review hinzu, damit eine Person ein Profil wählen kann; sonst ändert sich nichts.",
+  "settings.lifecycleTemplateNewestEpisodesTitle":
+    "Neueste 3 heruntergeladene Folgen behalten",
+  "settings.lifecycleTemplateNewestEpisodesDescription":
+    "Achtung: Diese folgenbezogene Vorlage hebt die Überwachung heruntergeladener Folgen auf und löscht sie, wenn sie nach Ausstrahlungsdatum älter als die neuesten drei sind. Specials, künftige Folgen, fehlende Dateien und ungeklärte Daten erhalten keinen Rang und treffen daher nicht zu. Geschützte Folgen belegen trotzdem Plätze unter den neuesten drei.",
+  "settings.lifecycleTemplateNewestSeasonsTitle":
+    "Neueste 2 heruntergeladene Staffeln behalten",
   "lists.providerSettings.heading": "Anbietereinstellungen",
   "lists.providerSettings.copy":
     "Gilt für alle Listen dieses Anbieters auf diesem Server.",
