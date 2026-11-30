@@ -1476,20 +1476,8 @@ impl AppUseCase {
                     "the catalog now points to a different file; cleanup was not run",
                 ));
             }
-            let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
-            self.record_primary_promotion_candidate(
-                &mut promotions,
-                &issue.title_id,
-                &issue.media_file_id,
-            )
-            .await;
             self.delete_media_file_record_with_dependents(&file.id)
                 .await?;
-            self.finish_primary_promotion_batch(
-                &crate::domain_events::DomainEventActor::from(&actor),
-                promotions,
-            )
-            .await;
         }
         let outcome = self.queue_media_issue_replacement(&issue).await?;
         self.services

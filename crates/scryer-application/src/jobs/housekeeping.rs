@@ -1143,7 +1143,7 @@ impl AppUseCase {
 
     pub(crate) async fn run_scheduled_housekeeping(&self) -> AppResult<HousekeepingReport> {
         info!("starting housekeeping");
-        let (orphaned_media_files, promotions) = {
+        let orphaned_media_files = {
             let _same_path_upgrade_guard = self
                 .runtime
                 .imports
@@ -1185,7 +1185,6 @@ impl AppUseCase {
                 .list_media_files_with_roots()
                 .await?;
             let mut orphaned_media_files = 0u32;
-            let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
             let mut unprobed = all_files
                 .into_iter()
                 .filter(|media_file| {
@@ -1217,12 +1216,6 @@ impl AppUseCase {
                     continue;
                 };
 
-                self.record_primary_promotion_candidate(
-                    &mut promotions,
-                    &media_file.title_id,
-                    &media_file.media_file_id,
-                )
-                .await;
                 if let Err(error) = self
                     .delete_media_file_record_with_dependents(&media_file.media_file_id)
                     .await
@@ -1236,10 +1229,8 @@ impl AppUseCase {
                 }
                 orphaned_media_files = orphaned_media_files.saturating_add(1);
             }
-            (orphaned_media_files, promotions)
+            orphaned_media_files
         };
-        self.finish_primary_promotion_batch(&DomainEventActor::system(), promotions)
-            .await;
 
         let general_settings = self.general_settings().await?;
         let history_retention_days = general_settings.history_retention_days as i64;
