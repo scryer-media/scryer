@@ -997,7 +997,8 @@ impl TorboxApi {
     /// Every item of one kind: pages of [`LIST_PAGE_SIZE`] until one comes
     /// back short, at most [`MAX_LIST_PAGES`] of them. When every page is
     /// full, a one-entry read past them decides whether the listing is
-    /// truncated. The first failed page ends the read with its error.
+    /// truncated; should that read fail, the listing counts as truncated. The
+    /// first failed page ends the read with its error.
     pub async fn list_all(
         &self,
         kind: TorboxItemKind,
@@ -1025,7 +1026,10 @@ impl TorboxApi {
             offset = offset.saturating_add(u32::try_from(page.raw_len).unwrap_or(u32::MAX));
         }
         // Every allowed page was full. One entry past them says whether the
-        // account really holds more, or held exactly what was read.
+        // account really holds more, or held exactly what was read. Should
+        // that read fail (rate limited, a transient error, an offset TorBox
+        // refuses), the pages already read stand and the listing counts as
+        // truncated, so nothing is concluded from an item missing from it.
         let next = self
             .list(
                 kind,
@@ -1036,8 +1040,17 @@ impl TorboxApi {
                     files: Some(false),
                 },
             )
-            .await?;
-        listing.truncated = next.raw_len > 0;
+            .await;
+        listing.truncated = match next {
+            Ok(next) => next.raw_len > 0,
+            Err(error) => {
+                tracing::debug!(
+                    error = %error,
+                    "the TorBox read past the last page failed; the listing counts as truncated"
+                );
+                true
+            }
+        };
         Ok(listing)
     }
 

@@ -1173,6 +1173,31 @@ async fn list_all_exactly_at_the_page_cap_is_not_truncated() {
     );
 }
 
+// A failed read past the last page keeps the pages already read and counts
+// the listing as truncated, whatever the failure.
+#[tokio::test]
+async fn list_all_keeps_its_pages_when_the_read_past_the_cap_fails() {
+    for status in [429, 503, 400] {
+        let server = MockServer::start().await;
+        for page in 0..MAX_LIST_PAGES {
+            let offset = page * LIST_PAGE_SIZE as usize;
+            mount_page(&server, offset, ok(list_page(offset, 1000))).await;
+        }
+        mount_probe(&server, ResponseTemplate::new(status)).await;
+        let listing = api(&server)
+            .list_all(TorboxItemKind::Torrent, true, false)
+            .await
+            .unwrap_or_else(|error| panic!("{status}: {error:?}"));
+        assert!(listing.truncated, "{status}");
+        assert_eq!(listing.items.len(), MAX_LIST_PAGES * 900, "{status}");
+        assert_eq!(
+            server.received_requests().await.unwrap().len(),
+            MAX_LIST_PAGES + 1,
+            "{status}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn list_all_ends_on_the_first_failed_page() {
     let server = MockServer::start().await;
