@@ -1051,16 +1051,14 @@ mod tests {
         tokio::task::spawn_blocking(move || entered.recv().expect("first call entered"))
             .await
             .unwrap();
-        let rest: Vec<_> = (0..8)
-            .map(|_| {
-                let capacity = capacity.clone();
-                tokio::spawn(async move {
-                    capacity
-                        .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
-                        .await
-                })
+        let rest: Vec<_> = Vec::from_fn(8, |_| {
+            let capacity = capacity.clone();
+            tokio::spawn(async move {
+                capacity
+                    .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
+                    .await
             })
-            .collect();
+        });
         open.send(()).unwrap();
         drop(open);
         assert_eq!(first.await.unwrap().unwrap(), space(40, 100));

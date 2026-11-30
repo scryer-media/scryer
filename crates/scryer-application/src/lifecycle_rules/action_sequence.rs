@@ -1061,17 +1061,15 @@ mod tests {
 
     #[test]
     fn sequence_rejects_more_than_the_bounded_catalog_limit() {
-        let steps = (0..LIFECYCLE_MAX_ACTION_SEQUENCE_STEPS + 1)
-            .map(|index| {
-                step(
-                    &format!("step-{index}"),
-                    LifecycleActionStepKind::Search,
-                    LifecycleActionStepParameters::Search {
-                        condition: LifecycleSearchCondition::Unconditional,
-                    },
-                )
-            })
-            .collect();
+        let steps = Vec::from_fn(LIFECYCLE_MAX_ACTION_SEQUENCE_STEPS + 1, |index| {
+            step(
+                &format!("step-{index}"),
+                LifecycleActionStepKind::Search,
+                LifecycleActionStepParameters::Search {
+                    condition: LifecycleSearchCondition::Unconditional,
+                },
+            )
+        });
         assert_matches!(
             LifecycleActionSequence::new(steps).validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::TooManySteps { .. })

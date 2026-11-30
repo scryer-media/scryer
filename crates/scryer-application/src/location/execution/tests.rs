@@ -2429,7 +2429,7 @@ impl TitleFileMover for CopyThenCorrupt {
 /// Writes a byte pattern so a flipped bit is a real content difference rather
 /// than a coincidence of repeated bytes.
 fn write_pattern_file(path: &Path, len: usize) {
-    let data: Vec<u8> = (0..len).map(|index| (index % 251) as u8).collect();
+    let data: Vec<u8> = Vec::from_fn(len, |index| (index % 251) as u8);
     write_file(path, &data);
 }
 

@@ -388,12 +388,10 @@ async fn items_resolve_per_kind_in_batches_and_find_their_library_title() {
         "title-in-library".to_string(),
     )]));
     let resolver = GatewayListItemResolver::new(gateway.clone(), library);
-    let mut inputs = (0..(RESOLVE_TITLES_BATCH + 1))
-        .map(|n| ResolveInput {
-            kind: MediaFacet::Movie,
-            external_ids: vec![id("trakt", &format!("trakt-{n}"))],
-        })
-        .collect::<Vec<_>>();
+    let mut inputs = Vec::from_fn(RESOLVE_TITLES_BATCH + 1, |n| ResolveInput {
+        kind: MediaFacet::Movie,
+        external_ids: vec![id("trakt", &format!("trakt-{n}"))],
+    });
     inputs.insert(
         3,
         ResolveInput {

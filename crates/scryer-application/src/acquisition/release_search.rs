@@ -5133,14 +5133,12 @@ mod tests {
             );
             candidate.quality_profile_decision = Some(crate::QualityProfileDecision {
                 release_score: -40 + index as i32,
-                scoring_log: (0..index * 3)
-                    .map(|step| crate::ScoringEntry {
-                        code: format!("synthetic_rule_{step}"),
-                        delta: step as i32 * 7 - 10,
-                        source: crate::ScoringSource::Builtin,
-                        kind: crate::ScoringEntryKind::ScoreContribution,
-                    })
-                    .collect(),
+                scoring_log: Vec::from_fn(index * 3, |step| crate::ScoringEntry {
+                    code: format!("synthetic_rule_{step}"),
+                    delta: step as i32 * 7 - 10,
+                    source: crate::ScoringSource::Builtin,
+                    kind: crate::ScoringEntryKind::ScoreContribution,
+                }),
                 allowed: index % 2 == 1,
                 block_codes: vec!["synthetic_block".to_string()],
                 preference_score: 12,
@@ -5199,14 +5197,12 @@ mod tests {
             );
             varied.quality_profile_decision = Some(crate::QualityProfileDecision {
                 release_score: -40 + index as i32,
-                scoring_log: (0..index * 2)
-                    .map(|step| crate::ScoringEntry {
-                        code: format!("synthetic_rule_{step}"),
-                        delta: step as i32 * 7 - 10,
-                        source: crate::ScoringSource::Builtin,
-                        kind: crate::ScoringEntryKind::ScoreContribution,
-                    })
-                    .collect(),
+                scoring_log: Vec::from_fn(index * 2, |step| crate::ScoringEntry {
+                    code: format!("synthetic_rule_{step}"),
+                    delta: step as i32 * 7 - 10,
+                    source: crate::ScoringSource::Builtin,
+                    kind: crate::ScoringEntryKind::ScoreContribution,
+                }),
                 allowed: index % 2 == 1,
                 block_codes: vec!["synthetic_block".to_string()],
                 preference_score: 12,

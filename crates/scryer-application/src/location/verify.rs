@@ -740,7 +740,7 @@ mod tests {
     const THREE_WINDOWS: usize = crate::fs_integrity::IMPORT_CONTENT_PROOF_SAMPLE_BYTES * 3;
 
     fn write_pattern(path: &Path, len: usize) -> Vec<u8> {
-        let data: Vec<u8> = (0..len).map(|index| (index % 251) as u8).collect();
+        let data: Vec<u8> = Vec::from_fn(len, |index| (index % 251) as u8);
         std::fs::write(path, &data).expect("write test file");
         data
     }

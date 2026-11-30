@@ -7533,14 +7533,12 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
         .release();
     // Indexer A returns a long feed first; B and C each return one release
     // after it. A cap of three must still score B's and C's.
-    let mut releases = (0..20)
-        .map(|index| IndexerSearchResult {
-            indexer_id: Some("indexer-a".into()),
-            title: format!("Recent.Failed.Season.Pack.S07E23.1080p.WEB-DL.x264-FEEDA{index:02}"),
-            download_url: Some(format!("https://example.invalid/a/{index}.nzb")),
-            ..template.clone()
-        })
-        .collect::<Vec<_>>();
+    let mut releases = Vec::from_fn(20, |index| IndexerSearchResult {
+        indexer_id: Some("indexer-a".into()),
+        title: format!("Recent.Failed.Season.Pack.S07E23.1080p.WEB-DL.x264-FEEDA{index:02}"),
+        download_url: Some(format!("https://example.invalid/a/{index}.nzb")),
+        ..template.clone()
+    });
     for indexer in ["indexer-b", "indexer-c"] {
         releases.push(IndexerSearchResult {
             indexer_id: Some(indexer.into()),
@@ -13355,9 +13353,7 @@ async fn trigger_title_mismatch_recovery_search_requeues_every_eligible_scope_pa
         created_at: "2026-04-01T00:00:00Z".to_string(),
         updated_at: format!("2026-04-{:02}T00:00:00Z", 28 - (n * 27 / ELIGIBLE)),
     };
-    let mut scopes = (0..ELIGIBLE)
-        .map(|n| scope(n, AcquisitionScopeStatus::Wanted))
-        .collect::<Vec<_>>();
+    let mut scopes = Vec::from_fn(ELIGIBLE, |n| scope(n, AcquisitionScopeStatus::Wanted));
     scopes.push(scope(ELIGIBLE, AcquisitionScopeStatus::Grabbed));
     for item in &scopes {
         wanted_items

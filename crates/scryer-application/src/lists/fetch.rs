@@ -573,9 +573,7 @@ mod tests {
         lists.pages.lock().unwrap().insert(
             "list-a-source".to_string(),
             PluginResult::Ok(ListPluginFetchResponse {
-                items: (0..per_page)
-                    .map(|index| plugin_item(&format!("item-{index}")))
-                    .collect(),
+                items: Vec::from_fn(per_page, |index| plugin_item(&format!("item-{index}"))),
                 next_cursor: Some("more".to_string()),
                 ..ListPluginFetchResponse::default()
             }),

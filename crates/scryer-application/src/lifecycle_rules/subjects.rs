@@ -1367,18 +1367,16 @@ mod tests {
     /// the per-title loader leaves the role its last 100-episode read gave.
     #[test]
     fn a_file_spanning_two_reads_keeps_the_role_of_the_last_one() {
-        let episodes: Vec<Episode> = (0..150)
-            .map(|index| {
-                episode(
-                    &format!("episode-{index:03}"),
-                    "season-1",
-                    "1",
-                    &index.to_string(),
-                    None,
-                    EpisodeType::Standard,
-                )
-            })
-            .collect();
+        let episodes: Vec<Episode> = Vec::from_fn(150, |index| {
+            episode(
+                &format!("episode-{index:03}"),
+                "season-1",
+                "1",
+                &index.to_string(),
+                None,
+                EpisodeType::Standard,
+            )
+        });
         let read_of = episode_reads(&episodes);
         let scoped = |links: &[(usize, bool)]| EpisodeScopedMediaFile {
             media_file: TitleMediaFile {

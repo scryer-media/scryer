@@ -3476,7 +3476,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
             longest.clone()
         ]
     );
-    let most: Vec<String> = (0..MAX_TAGS).map(|i| format!("t{i}")).collect();
+    let most: Vec<String> = Vec::from_fn(MAX_TAGS, |i| format!("t{i}"));
     let most: Vec<&str> = most.iter().map(String::as_str).collect();
     assert_eq!(accepted(&most).len(), MAX_TAGS);
 

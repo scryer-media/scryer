@@ -3509,9 +3509,7 @@ const LONG_TITLE_WORDS: &[&str] = &[
 
 /// An essay-length title of `word_count` plain words.
 fn long_title(word_count: usize) -> String {
-    (0..word_count)
-        .map(|index| LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()])
-        .collect::<Vec<_>>()
+    Vec::from_fn(word_count, |index| LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()])
         .join(" ")
 }
 

@@ -3043,15 +3043,13 @@ mod tests {
                 destination_root_id: Some("root-2".to_string()),
                 ..TitleCheckpointPlacement::default()
             },
-            files: (0..files)
-                .map(|index| PlannedFile {
-                    media_file_id: Some(format!("{title_id}-file-{index}")),
-                    source_path: PathBuf::from(format!("/source/{title_id}/{index}.mkv")),
-                    destination_path: PathBuf::from(format!("/destination/{title_id}/{index}.mkv")),
-                    size_bytes: 100,
-                    source_content: None,
-                })
-                .collect(),
+            files: Vec::from_fn(files, |index| PlannedFile {
+                media_file_id: Some(format!("{title_id}-file-{index}")),
+                source_path: PathBuf::from(format!("/source/{title_id}/{index}.mkv")),
+                destination_path: PathBuf::from(format!("/destination/{title_id}/{index}.mkv")),
+                size_bytes: 100,
+                source_content: None,
+            }),
             outcomes: TitleOutcomeCounts::default(),
             planned_rename_sources: BTreeSet::new(),
         }
@@ -4061,17 +4059,13 @@ mod tests {
         // one loop can record them.
         let titles = 60;
         let files_per_title = 10;
-        let plan = OperationWorkPlan::new(
-            (0..titles)
-                .map(|index| {
-                    planned_title(
-                        &format!("synthetic-fixture-{index:04}"),
-                        index as i64,
-                        files_per_title,
-                    )
-                })
-                .collect(),
-        );
+        let plan = OperationWorkPlan::new(Vec::from_fn(titles, |index| {
+            planned_title(
+                &format!("synthetic-fixture-{index:04}"),
+                index as i64,
+                files_per_title,
+            )
+        }));
         let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
             .with_transfers(&hub);
         let result = tokio::time::timeout(

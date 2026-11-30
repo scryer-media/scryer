@@ -3741,14 +3741,12 @@ mod tests {
 
     #[test]
     fn post_download_rule_error_message_stays_bounded() {
-        let errors = (0..6)
-            .map(|index| scryer_rules::RuleEvalError {
-                rule_set_id: format!("rule_{index}"),
-                rule_set_name: format!("Rule {index}"),
-                origin: scryer_rules::PolicyOrigin::User,
-                message: "x".repeat(10_000),
-            })
-            .collect();
+        let errors = Vec::from_fn(6, |index| scryer_rules::RuleEvalError {
+            rule_set_id: format!("rule_{index}"),
+            rule_set_name: format!("Rule {index}"),
+            origin: scryer_rules::PolicyOrigin::User,
+            message: "x".repeat(10_000),
+        });
         let rejection = post_download_rule_entries(Ok(scryer_rules::EvalResult {
             entries: Vec::new(),
             errors,

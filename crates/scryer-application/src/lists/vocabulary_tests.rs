@@ -270,14 +270,12 @@ fn validation_rejects_duplicates_categories_and_oversize() {
     bad.entries = vec![bad.entries[0].clone(); 10_001];
     assert!(validate_vocabulary(&bad).is_err());
     let mut bad = reply();
-    bad.entries = (0..100)
-        .map(|i| VocabularyEntry {
-            key: format!("canonical:genre:fixture-{i}"),
-            category: CanonicalTagCategory::Genre,
-            name: "Fixture".into(),
-            aliases: vec!["x".repeat(256); 256],
-        })
-        .collect();
+    bad.entries = Vec::from_fn(100, |i| VocabularyEntry {
+        key: format!("canonical:genre:fixture-{i}"),
+        category: CanonicalTagCategory::Genre,
+        name: "Fixture".into(),
+        aliases: vec!["x".repeat(256); 256],
+    });
     assert!(
         validate_vocabulary(&bad).is_err(),
         "bounded total payload, even with individually valid fields"

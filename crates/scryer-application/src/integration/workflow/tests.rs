@@ -441,9 +441,7 @@ mod tests {
     #[test]
     fn failed_work_is_capped_at_four_without_blocking_import_dispatch() {
         let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
-        let failed_ids = (0..5)
-            .map(|index| format!("nzbget:failed-{index}"))
-            .collect::<Vec<_>>();
+        let failed_ids = Vec::from_fn(5, |index| format!("nzbget:failed-{index}"));
         let failed_download_ids = failed_ids
             .iter()
             .map(|id| {

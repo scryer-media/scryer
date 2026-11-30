@@ -11,20 +11,16 @@ struct GatedJpegCache {
 impl GatedJpegCache {
     fn new() -> Self {
         Self {
-            pending: Mutex::new(
-                (0..8)
-                    .map(|i| ImageProxyCacheEntryRecord {
-                        token: format!("{i:064}"),
-                        variant: "w250".into(),
-                        content_type: "image/jpeg".into(),
-                        byte_size: 100,
-                        upstream_etag: None,
-                        upstream_last_modified: None,
-                        fetched_at: Utc::now(),
-                        last_accessed_at: Utc::now(),
-                    })
-                    .collect(),
-            ),
+            pending: Mutex::new(Vec::from_fn(8, |i| ImageProxyCacheEntryRecord {
+                token: format!("{i:064}"),
+                variant: "w250".into(),
+                content_type: "image/jpeg".into(),
+                byte_size: 100,
+                upstream_etag: None,
+                upstream_last_modified: None,
+                fetched_at: Utc::now(),
+                last_accessed_at: Utc::now(),
+            })),
             started: AtomicUsize::new(0),
             gate: tokio::sync::Semaphore::new(0),
         }
@@ -311,16 +307,12 @@ struct ChunkedTitleImageRepo {
 impl ChunkedTitleImageRepo {
     fn new(count: usize) -> Self {
         Self {
-            pending: Mutex::new(
-                (0..count)
-                    .map(|index| TitleImageSyncTask {
-                        title_id: format!("title-{index}"),
-                        kind: TitleImageKind::Poster,
-                        source_url: format!("https://example.test/poster-{index}.jpg"),
-                        variants: Vec::new(),
-                    })
-                    .collect(),
-            ),
+            pending: Mutex::new(Vec::from_fn(count, |index| TitleImageSyncTask {
+                title_id: format!("title-{index}"),
+                kind: TitleImageKind::Poster,
+                source_url: format!("https://example.test/poster-{index}.jpg"),
+                variants: Vec::new(),
+            })),
             list_failures: AtomicUsize::new(0),
             list_calls: AtomicUsize::new(0),
         }

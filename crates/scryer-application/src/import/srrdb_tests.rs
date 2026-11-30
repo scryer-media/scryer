@@ -101,9 +101,9 @@ fn crc32_iso_hdlc_matches_the_check_vector() {
 fn crc32_iso_hdlc_streams_multiple_buffers_like_a_one_shot_digest() {
     let dir = tempfile::tempdir().expect("tempdir");
     let file = dir.path().join("large.bin");
-    let payload: Vec<u8> = (0..(SRRDB_CRC_CHUNK_BYTES * 2 + 4096))
-        .map(|index| (index % 251) as u8)
-        .collect();
+    let payload: Vec<u8> = Vec::from_fn(SRRDB_CRC_CHUNK_BYTES * 2 + 4096, |index| {
+        (index % 251) as u8
+    });
     {
         let mut handle = std::fs::File::create(&file).expect("create");
         handle.write_all(&payload).expect("write");

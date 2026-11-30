@@ -80,18 +80,16 @@ async fn generation(
 ) -> (Arc<RawSearchGeneration>, mpsc::UnboundedReceiver<Read>) {
     let (sender, receiver) = mpsc::unbounded_channel();
     let coordinator = Arc::new(crate::RestoreCoordinator::default());
-    let sources = (0..count)
-        .map(|id| RawSearchSource {
-            id: id.to_string(),
-            paged: true,
-            result_scope: Default::default(),
-            request: RawTextSearchRequest {
-                query: "query".into(),
-                limit: Some(100),
-                ..Default::default()
-            },
-        })
-        .collect();
+    let sources = Vec::from_fn(count, |id| RawSearchSource {
+        id: id.to_string(),
+        paged: true,
+        result_scope: Default::default(),
+        request: RawTextSearchRequest {
+            query: "query".into(),
+            limit: Some(100),
+            ..Default::default()
+        },
+    });
     (
         RawSearchGeneration::new(
             sources,

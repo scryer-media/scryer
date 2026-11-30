@@ -4616,9 +4616,7 @@ mod tests {
     use scryer_domain::{MediaFacet, Title};
 
     fn feed_guids(indexer: &str, page: usize, count: usize) -> Vec<String> {
-        (0..count)
-            .map(|index| format!("{indexer}-page-{page}-guid-{index}"))
-            .collect()
+        Vec::from_fn(count, |index| format!("{indexer}-page-{page}-guid-{index}"))
     }
 
     /// Runs one cycle that polls each listed indexer, returning how many of
@@ -4684,7 +4682,7 @@ mod tests {
     fn capping_seen_guids_keeps_indexers_not_polled_this_cycle() {
         // Forty indexers with a full hundred-item page each hold more live
         // GUIDs than one shared cap ever allowed.
-        let indexers: Vec<String> = (0..40).map(|index| format!("indexer-{index}")).collect();
+        let indexers: Vec<String> = Vec::from_fn(40, |index| format!("indexer-{index}"));
         let first_pages: Vec<(&str, Vec<String>)> = indexers
             .iter()
             .map(|indexer| (indexer.as_str(), feed_guids(indexer, 0, 100)))

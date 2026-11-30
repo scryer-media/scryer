@@ -865,18 +865,16 @@ async fn bundle_requires_the_system_settings_permission() {
 fn oversized_logs_are_trimmed_oldest_first_and_recorded() {
     // Random-looking lines defeat compression so the cap is reached.
     let mut state = 0x2545_F491_4F6C_DD1D_u64;
-    let lines = (0..120_000)
-        .map(|index| {
-            let mut text = format!("{index:08} ");
-            for _ in 0..12 {
-                state ^= state << 13;
-                state ^= state >> 7;
-                state ^= state << 17;
-                text.push_str(&format!("{state:016x}"));
-            }
-            text
-        })
-        .collect::<Vec<_>>();
+    let lines = Vec::from_fn(120_000, |index| {
+        let mut text = format!("{index:08} ");
+        for _ in 0..12 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            text.push_str(&format!("{state:016x}"));
+        }
+        text
+    });
     let inputs = archive::ArchiveInputs {
         version: "0.22.3".to_string(),
         generated_at: Utc.with_ymd_and_hms(2026, 11, 10, 19, 0, 0).unwrap(),
@@ -969,9 +967,7 @@ fn budget_search(max_scanned: usize, before: Option<LogCursor>) -> LogSearch {
 }
 
 fn fixture_lines(prefix: &str, count: usize) -> Vec<String> {
-    (0..count)
-        .map(|index| format!("{prefix} line {index}"))
-        .collect()
+    Vec::from_fn(count, |index| format!("{prefix} line {index}"))
 }
 
 #[test]

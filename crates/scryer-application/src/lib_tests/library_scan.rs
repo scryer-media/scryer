@@ -13565,13 +13565,11 @@ async fn movie_library_scan_roles_after_primary_leaves(
     } else {
         title_dir.join("Lantern.Vale.2026.720p.WEB-DL.mkv")
     };
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
+        path
+    });
 
     let (app, user, _) = bootstrap_movie_scan_app(
         tempdir.path(),
@@ -13689,15 +13687,13 @@ async fn series_library_scan_roles_after_primary_vanishes_for(
     let title_dir = tempdir.path().join("Lantern Vale (2026)");
     std::fs::create_dir(&title_dir).expect("create series folder");
     let primary_path = title_dir.join("Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv");
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!(
-                "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
-            ));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!(
+            "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
+        ));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
+        path
+    });
     let other_episode_path = title_dir.join("Lantern Vale - 1x02 - Second WEBDL-1080p.mkv");
     std::fs::write(&other_episode_path, b"second episode").expect("write other episode");
 

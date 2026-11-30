@@ -1167,19 +1167,17 @@ fn affinity_filler_items(
     facet_terms: &[&str],
     count: usize,
 ) -> Vec<DiscoveryItemRecord> {
-    (0..count)
-        .map(|index| {
-            let mut item = affinity_test_item(
-                &format!("{prefix}-filler-{index}"),
-                content_type,
-                facet_terms,
-            );
-            item.display_title = format!("Filler {prefix} {index}");
-            item.sort_title = Some(item.display_title.clone());
-            item.rank_score = Some(2.0);
-            item
-        })
-        .collect()
+    Vec::from_fn(count, |index| {
+        let mut item = affinity_test_item(
+            &format!("{prefix}-filler-{index}"),
+            content_type,
+            facet_terms,
+        );
+        item.display_title = format!("Filler {prefix} {index}");
+        item.sort_title = Some(item.display_title.clone());
+        item.rank_score = Some(2.0);
+        item
+    })
 }
 
 fn extend_with_fillers(
@@ -1565,16 +1563,14 @@ fn corroborated_genre_fillers(
     genres: &[&str],
     count: usize,
 ) -> Vec<DiscoveryItemRecord> {
-    (0..count)
-        .map(|index| {
-            let mut item =
-                corroborated_genre_item(&format!("{prefix}-filler-{index}"), content_type, genres);
-            item.display_title = format!("Filler {prefix} {index}");
-            item.sort_title = Some(item.display_title.clone());
-            item.rank_score = Some(2.0);
-            item
-        })
-        .collect()
+    Vec::from_fn(count, |index| {
+        let mut item =
+            corroborated_genre_item(&format!("{prefix}-filler-{index}"), content_type, genres);
+        item.display_title = format!("Filler {prefix} {index}");
+        item.sort_title = Some(item.display_title.clone());
+        item.rank_score = Some(2.0);
+        item
+    })
 }
 
 #[test]
@@ -1656,14 +1652,12 @@ fn medium_item(id: &str, medium: DiscoveryMedium) -> DiscoveryItemRecord {
 }
 
 fn medium_items(prefix: &str, medium: DiscoveryMedium, count: usize) -> Vec<DiscoveryItemRecord> {
-    (0..count)
-        .map(|index| {
-            let mut item = medium_item(&format!("{prefix}-{index}"), medium);
-            item.display_title = format!("{prefix} {index}");
-            item.sort_title = Some(item.display_title.clone());
-            item
-        })
-        .collect()
+    Vec::from_fn(count, |index| {
+        let mut item = medium_item(&format!("{prefix}-{index}"), medium);
+        item.display_title = format!("{prefix} {index}");
+        item.sort_title = Some(item.display_title.clone());
+        item
+    })
 }
 
 fn all_medium_items(per_medium: usize) -> Vec<DiscoveryItemRecord> {
@@ -3686,27 +3680,25 @@ fn timing_pool(size: usize) -> Vec<DiscoveryItemRecord> {
         "detective",
     ];
     const MEDIUMS: &[&str] = &["movie", "series", "anime"];
-    (0..size)
-        .map(|index| {
-            let genre_a = GENRES[index % GENRES.len()];
-            let genre_b = GENRES[(index / GENRES.len()) % GENRES.len()];
-            let theme = THEMES[index % THEMES.len()];
-            let facet_terms = [
-                format!("canonical:genre:{genre_a}"),
-                format!("canonical:genre:{genre_b}"),
-                format!("canonical:theme:{theme}"),
-            ];
-            let mut item = affinity_test_item(
-                &format!("pool-{index}"),
-                MEDIUMS[index % MEDIUMS.len()],
-                &facet_terms.iter().map(String::as_str).collect::<Vec<_>>(),
-            );
-            item.recommendation_score = Some((size - index) as f64);
-            item.base_rank = Some(((index * 7919) % 1000) as f64);
-            item.sort_index = index as i32;
-            item
-        })
-        .collect()
+    Vec::from_fn(size, |index| {
+        let genre_a = GENRES[index % GENRES.len()];
+        let genre_b = GENRES[(index / GENRES.len()) % GENRES.len()];
+        let theme = THEMES[index % THEMES.len()];
+        let facet_terms = [
+            format!("canonical:genre:{genre_a}"),
+            format!("canonical:genre:{genre_b}"),
+            format!("canonical:theme:{theme}"),
+        ];
+        let mut item = affinity_test_item(
+            &format!("pool-{index}"),
+            MEDIUMS[index % MEDIUMS.len()],
+            &facet_terms.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        item.recommendation_score = Some((size - index) as f64);
+        item.base_rank = Some(((index * 7919) % 1000) as f64);
+        item.sort_index = index as i32;
+        item
+    })
 }
 
 /// Wall-clock cost of composing the personalized shelf at the home's pool
@@ -4090,18 +4082,16 @@ fn owned_language_titles(
     genres: &[&str],
     count: usize,
 ) -> Vec<crate::DiscoveryAffinityTitle> {
-    (0..count)
-        .map(|index| crate::DiscoveryAffinityTitle {
-            id: format!("{prefix}-{index}"),
-            facet: facet.clone(),
-            canonical_tags: genres
-                .iter()
-                .map(|genre| provider_genre_tag(genre))
-                .collect(),
-            language: language.map(str::to_string),
-            country: country.map(str::to_string),
-        })
-        .collect()
+    Vec::from_fn(count, |index| crate::DiscoveryAffinityTitle {
+        id: format!("{prefix}-{index}"),
+        facet: facet.clone(),
+        canonical_tags: genres
+            .iter()
+            .map(|genre| provider_genre_tag(genre))
+            .collect(),
+        language: language.map(str::to_string),
+        country: country.map(str::to_string),
+    })
 }
 
 fn language_profile_of(
@@ -4267,15 +4257,13 @@ fn a_personalized_rail_keeps_edges_and_held_languages_and_drops_rating_only_stra
         60,
     )]);
 
-    let mut items = (0..9)
-        .map(|index| {
-            rating_only_item(
-                &format!("eng-{index}"),
-                DiscoveryMedium::LiveAction,
-                Some("eng"),
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut items = Vec::from_fn(9, |index| {
+        rating_only_item(
+            &format!("eng-{index}"),
+            DiscoveryMedium::LiveAction,
+            Some("eng"),
+        )
+    });
     items.extend((0..6).map(|index| {
         rating_only_item(
             &format!("kor-{index}"),

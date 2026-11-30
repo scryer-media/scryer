@@ -219,15 +219,13 @@ mod tests {
         store.insert_operation(operation.clone());
         app.services.library.location_operations = store.clone();
         let hub = &app.runtime.library.location_runners.transfers;
-        let files: Vec<_> = (0..120)
-            .map(|index| RootMoveFileExecution {
-                media_file_id: None,
-                source_path: format!("/source/{index}.mkv"),
-                destination_path: format!("/destination/{index}.mkv"),
-                size_bytes: 100,
-                source_content: None,
-            })
-            .collect();
+        let files: Vec<_> = Vec::from_fn(120, |index| RootMoveFileExecution {
+            media_file_id: None,
+            source_path: format!("/source/{index}.mkv"),
+            destination_path: format!("/destination/{index}.mkv"),
+            size_bytes: 100,
+            source_content: None,
+        });
         let plan = RootMoveExecutionPlan {
             titles: vec![crate::location::root_move::RootMoveTitleExecution {
                 title_id: "title".into(),
