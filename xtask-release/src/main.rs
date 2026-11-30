@@ -1334,7 +1334,7 @@ fn run_ci_upgrade_manifest(ctx: &TaskContext, args: UpgradeManifestArgs) -> Resu
         }
     };
 
-    if let Some(parent) = output.parent().filter(|path| !path.as_os_str().is_empty()) {
+    if let Some(parent) = output.parent().filter(|path| !path.is_empty()) {
         fs::create_dir_all(parent)
             .with_context(|| format!("failed to create {}", parent.display()))?;
     }
