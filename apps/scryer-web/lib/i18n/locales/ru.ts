@@ -154,6 +154,8 @@ const ru: LocaleDictionary = {
     "Сервер раз за разом отклонял ссылки на загрузку файла.",
   "httpRelease.refusal.linkUnavailable":
     "Для файла так и не появилась ссылка на загрузку.",
+  "httpRelease.refusal.diskFull":
+    "Во время загрузки файла на диске закончилось место.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox отклонил API-токен.",
   "error.reason.TORBOX_PLAN_RESTRICTED":
     "Тариф TorBox не включает эту функцию.",
@@ -7629,7 +7631,7 @@ const ru: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "Истекло время ожидания распаковки архива",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
-    "Распаковка архива не удалась ни с одной попытки",
+    "Распаковка архива заблокирована до повтора",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Папка тайтла требует внимания",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -7960,6 +7962,8 @@ const ru: LocaleDictionary = {
     "Недопустимые идентификационные данные задания Weaver.",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID":
     "Недопустимый идентификатор задания Weaver.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "Эта версия Weaver слишком старая для торрентов. Обновите Weaver, чтобы использовать его для торрентов.",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "Ключи API доступны только пользователям, управляющим системными настройками.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -8470,6 +8474,8 @@ const ru: LocaleDictionary = {
     "Диск или том, на котором находится папка тайтла, отсутствует.",
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
+  "error.weaverVersionUnsupportedNamed":
+    "Для торрентов требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Ссылку, созданную в месте назначения, не удалось подтвердить как источник и не удалось удалить, поэтому она осталась по пути {{leftBehindPath}}. Источник сохранён; проверьте этот путь перед повторной попыткой.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -8649,7 +8655,7 @@ const ru: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Архивы загрузки распаковываются; импорт ждёт их.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Папка распаковки загрузки содержит то, что Scryer для неё не создавал; она оставлена как есть.",
+    "Папка распаковки загрузки содержит то, что Scryer для неё не создавал; она оставлена как есть. Освободите её и повторите импорт.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Предыдущая распаковка архивов загрузки не удалась; следующая попытка ещё не наступила.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -8658,6 +8664,8 @@ const ru: LocaleDictionary = {
     "Распаковка архивов загрузки заняла слишком много времени; импорт повторит попытку позже.",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "Архивы загрузки не удалось распаковать ни с одной попытки; повторите импорт, чтобы попробовать снова.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "Распаковка архивов загрузки была заблокирована ранее; повторите импорт, чтобы попробовать снова.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Загружено, но файл оказался не лучше того, что уже есть в библиотеке. Заблокировано на всех индексаторах, чтобы не загружать его снова.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":

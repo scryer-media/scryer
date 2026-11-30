@@ -277,7 +277,7 @@ const en: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "Archive extraction timed out",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
-    "Archive extraction failed on every attempt",
+    "Archive extraction is blocked until you retry",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Title folder needs attention",
 
@@ -608,6 +608,8 @@ const en: LocaleDictionary = {
   "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
     "Invalid Weaver job identity.",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Invalid Weaver job id.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "This Weaver is too old for torrents. Update Weaver to use it for torrents.",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "API keys are restricted to users who manage system settings.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -1109,6 +1111,8 @@ const en: LocaleDictionary = {
     "The drive or volume of the title folder is missing.",
   "error.missingDriveNamed":
     "Title folder {{titleFolder}} cannot be reached: drive or volume {{missingDrive}} is missing.",
+  "error.weaverVersionUnsupportedNamed":
+    "Torrents need Weaver {{requiredVersion}} or newer; this Weaver reports version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
     "A link made at the destination could not be proven to be the source and could not be removed, so it is still at {{leftBehindPath}}. The source was preserved; check that path before trying again.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -1283,7 +1287,7 @@ const en: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "The download's archives are being extracted; the import waits for them.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "The download's extraction folder holds something Scryer did not create for it; it is left in place.",
+    "The download's extraction folder holds something Scryer did not create for it; it is left in place. Clear it, then retry the import.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "An earlier extraction of the download's archives failed; the next attempt is not due yet.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1292,6 +1296,8 @@ const en: LocaleDictionary = {
     "Extracting the download's archives took too long; the import tries again later.",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "The download's archives failed to extract on every attempt; retry the import to try again.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "The download's archive extraction was blocked earlier; retry the import to try again.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Downloaded, but the file was no better than the one already in the library. Blocked on every indexer so it is not downloaded again.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
@@ -4551,6 +4557,8 @@ const en: LocaleDictionary = {
     "The server kept refusing the download links for a file.",
   "httpRelease.refusal.linkUnavailable":
     "No download link became available for a file.",
+  "httpRelease.refusal.diskFull":
+    "The disk ran out of space while a file was being downloaded.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox rejected the API token.",
   "error.reason.TORBOX_PLAN_RESTRICTED":
     "The TorBox plan does not include this feature.",

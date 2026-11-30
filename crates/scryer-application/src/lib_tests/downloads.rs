@@ -9452,11 +9452,30 @@ async fn record_pack_identity_submission(
     source_title: &str,
     scope: SubmissionScope,
 ) {
+    record_pack_identity_submission_for(
+        download_submissions,
+        title_id,
+        item_id,
+        source_title,
+        scope,
+        crate::DownloadSubmissionPurpose::Standard,
+    )
+    .await;
+}
+
+async fn record_pack_identity_submission_for(
+    download_submissions: &TrackingDownloadSubmissionRepo,
+    title_id: &str,
+    item_id: &str,
+    source_title: &str,
+    scope: SubmissionScope,
+    purpose: crate::DownloadSubmissionPurpose,
+) {
     download_submissions
         .record_submission(DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
             title_id: title_id.to_string(),
-            purpose: crate::DownloadSubmissionPurpose::Standard,
+            purpose,
             facet: "series".to_string(),
             download_client_id: Some("primary".to_string()),
             download_client_type: "nzbget".to_string(),
@@ -25240,6 +25259,9 @@ mod held_sources {
         /// partial file into its output directory, then reports failure.
         struct FailingArchiveClient {
             calls: Arc<std::sync::atomic::AtomicUsize>,
+            /// The reported failure: `corrupt_archive` fails on the archives'
+            /// content; a code the host does not classify is Scryer's side.
+            error_code: &'static str,
         }
 
         #[async_trait::async_trait]
@@ -25267,7 +25289,7 @@ mod held_sources {
                     expanded_bytes: None,
                     copied_bytes: None,
                     staged_bytes: None,
-                    error_code: Some("corrupt_archive".to_string()),
+                    error_code: Some(self.error_code.to_string()),
                     message: None,
                 })
             }
@@ -25406,6 +25428,7 @@ mod held_sources {
                 Arc::new(ExtractingArchiveProvider {
                     client: Arc::new(FailingArchiveClient {
                         calls: calls.clone(),
+                        error_code: "corrupt_archive",
                     }),
                 });
             let app = &download.fixture.app;
@@ -25440,7 +25463,7 @@ mod held_sources {
         }
 
         #[tokio::test]
-        async fn an_interrupted_extraction_counts_and_its_partial_output_is_replaced() {
+        async fn an_interrupted_extraction_does_not_count_and_its_partial_output_is_replaced() {
             let download = archive_download("Interrupted Extraction Movie").await;
             let output_dirs = OutputDirs::default();
             let provider = extracting_provider(&download.video_name, &output_dirs);
@@ -25464,7 +25487,10 @@ mod held_sources {
             assert_eq!(output_dirs.lock().unwrap().len(), 2);
             let record = download.key.record_in(app).await.unwrap();
             assert_eq!(record.state, crate::ArchiveExtractionState::Extracted);
-            assert_eq!(record.attempts, 2, "the interrupted attempt counted");
+            assert_eq!(
+                record.attempts, 1,
+                "a restart is Scryer's side, so the interrupted attempt is not counted"
+            );
             assert!(download.archive.exists());
         }
 
@@ -25478,7 +25504,7 @@ mod held_sources {
             write_video(&occupant);
 
             let error = download
-                .extract(app, Some(provider))
+                .extract(app, Some(provider.clone()))
                 .await
                 .expect_err("the path is occupied");
 
@@ -25488,16 +25514,45 @@ mod held_sources {
             );
             assert!(occupant.exists());
             assert!(output_dirs.lock().unwrap().is_empty());
-            // Only an operator can clear the path, so the refusal counts as an
-            // attempt and backs off like a failure.
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            // A taken path is not the archives' fault, so it is not counted,
+            // but nothing clears it on its own: the download is held for the
+            // operator, with no attempt scheduled.
             let record = download.key.record_in(app).await.expect("recorded");
-            assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
-            assert_eq!(record.attempts, 1);
+            assert_eq!(record.state, crate::ArchiveExtractionState::Blocked);
+            assert_eq!(record.attempts, 0);
+            assert_eq!(
+                record.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Environment)
+            );
             assert_eq!(
                 record.last_reason_code.as_deref(),
                 Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
             );
-            assert!(record.next_attempt_at.is_some());
+            assert_eq!(record.next_attempt_at, None);
+
+            // A later pass neither looks at the path nor writes, even once
+            // the occupant is gone.
+            std::fs::remove_dir_all(download.workspace()).unwrap();
+            let again = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("still held");
+            assert_eq!(
+                again.reason(),
+                Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
+            );
+            assert!(output_dirs.lock().unwrap().is_empty());
+            assert_eq!(download.key.record_in(app).await.unwrap(), record);
+
+            // The operator's retry extracts it.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
+            let workspace = download.extract(app, Some(provider)).await.unwrap();
+            assert!(workspace.is_some());
+            assert_eq!(output_dirs.lock().unwrap().len(), 1);
         }
 
         /// A fixed clock the test moves forward.
@@ -25524,11 +25579,144 @@ mod held_sources {
         fn failing_provider(
             calls: &Arc<std::sync::atomic::AtomicUsize>,
         ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
+            failing_provider_with(calls, "corrupt_archive")
+        }
+
+        fn failing_provider_with(
+            calls: &Arc<std::sync::atomic::AtomicUsize>,
+            error_code: &'static str,
+        ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
             Arc::new(ExtractingArchiveProvider {
                 client: Arc::new(FailingArchiveClient {
                     calls: calls.clone(),
+                    error_code,
                 }),
             })
+        }
+
+        #[tokio::test]
+        async fn failures_on_scryers_side_never_count_toward_the_block() {
+            let download = archive_download("Environment Failure Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let environment = failing_provider_with(&calls, "create_output");
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            let mut backoffs = Vec::new();
+            for attempt in 1..=crate::import::archive_extraction::MAX_ATTEMPTS + 2 {
+                let error = download
+                    .extract(app, Some(environment.clone()))
+                    .await
+                    .expect_err("the plugin failed");
+                assert_ne!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::BLOCKED),
+                    "attempt {attempt}"
+                );
+                assert_eq!(
+                    crate::import::workflow::completed_import_error_skip_reason(&error),
+                    None,
+                    "attempt {attempt}"
+                );
+                let record = download.key.record_in(app).await.expect("recorded");
+                assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
+                assert_eq!(record.attempts, 0, "attempt {attempt}");
+                assert_eq!(
+                    record.last_failure_kind,
+                    Some(crate::ArchiveExtractionFailureKind::Environment)
+                );
+                assert_eq!(record.environment_failures, attempt);
+                let due = record.next_attempt_at.expect("a retry is scheduled");
+                backoffs.push((due - clock.now()).num_minutes());
+                clock.advance(app, chrono::Duration::hours(7));
+            }
+            // Each failure in a row waits longer than the one before.
+            assert_eq!(backoffs, vec![5, 10, 20, 40, 80]);
+
+            // The archives' own failures still get their full count.
+            let content = failing_provider(&calls);
+            for _ in 0..crate::import::archive_extraction::MAX_ATTEMPTS - 1 {
+                let error = download
+                    .extract(app, Some(content.clone()))
+                    .await
+                    .expect_err("the archive is corrupt");
+                assert_eq!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::FAILED)
+                );
+                clock.advance(app, chrono::Duration::minutes(21));
+            }
+            let error = download
+                .extract(app, Some(content))
+                .await
+                .expect_err("the last content attempt failed");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::BLOCKED)
+            );
+            let blocked = download.key.record_in(app).await.unwrap();
+            assert_eq!(blocked.state, crate::ArchiveExtractionState::Blocked);
+            assert_eq!(
+                blocked.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Content)
+            );
+            assert_eq!(
+                blocked.environment_failures, 0,
+                "a content failure ends the run"
+            );
+            assert!(download.archive.exists());
+        }
+
+        // A row blocked before the failure kind was stored stays blocked as it
+        // was: no plugin runs, nothing is written, and the refusal is a hold
+        // the operator clears, never the archives' own block that ends a
+        // torrent.
+        #[tokio::test]
+        async fn a_block_stored_without_a_failure_kind_stays_held() {
+            let download = archive_download("Legacy Block Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let provider = failing_provider(&calls);
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            let mut legacy = download.key.test_record(
+                &download.workspace(),
+                crate::ArchiveExtractionState::Blocked,
+                clock.now(),
+            );
+            legacy.attempts = crate::import::archive_extraction::MAX_ATTEMPTS;
+            legacy.last_reason_code =
+                Some(crate::error_reasons::archive_extraction::FAILED.to_string());
+            download.key.save_in(app, &legacy).await;
+
+            clock.advance(app, chrono::Duration::days(2));
+            let error = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("the legacy block holds");
+
+            assert_eq!(calls_of(&calls), 0, "nothing was extracted again");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::HELD)
+            );
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            assert_eq!(download.key.record_in(app).await.unwrap(), legacy);
+
+            // The operator's retry runs it with a fresh count.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
+            let error = download
+                .extract(app, Some(provider))
+                .await
+                .expect_err("the archive is corrupt");
+            assert_eq!(calls_of(&calls), 1);
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::FAILED)
+            );
+            let record = download.key.record_in(app).await.unwrap();
+            assert_eq!(record.attempts, 1);
         }
 
         fn calls_of(calls: &Arc<std::sync::atomic::AtomicUsize>) -> usize {
@@ -28134,5 +28322,204 @@ async fn an_import_that_only_lost_to_the_library_is_refused() {
             assert!(result.release_refused, "{result:?}");
         }
         assert!(lower.exists(), "import leaves the refused source in place");
+    }
+}
+
+/// A release a person chose for the title wins against the library copy and
+/// against a better download still in the queue: it replaces the library file
+/// instead of being refused, failed or blocklisted. That covers an
+/// interactive grab, a release handed over with the title it adds, and a
+/// chosen replacement. A release grabbed with no title, Scryer's automatic
+/// grab, and a saved candidate Scryer grabbed on its own still lose to the
+/// library copy. The grab with no title stays unchosen on a later pass after
+/// a partial manual import has written its title onto the row.
+#[tokio::test]
+async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
+    use crate::DownloadSubmissionPurpose as Purpose;
+    /// How the submission row reads when the import runs.
+    #[derive(Clone, Copy, Debug)]
+    enum Row {
+        /// Recorded for the title and its episode.
+        ForEpisode,
+        /// Recorded with no title, as the unlinked grab writes it.
+        Unlinked,
+        /// The unlinked row after a manual import recorded its title.
+        UnlinkedThenAttributed,
+    }
+    for (case, purpose, row, better_download_queued, chosen) in [
+        (
+            "interactive grab",
+            Purpose::OperatorQueued,
+            Row::ForEpisode,
+            false,
+            true,
+        ),
+        (
+            "interactive grab past a better queued download",
+            Purpose::OperatorQueued,
+            Row::ForEpisode,
+            true,
+            true,
+        ),
+        (
+            "chosen replacement",
+            Purpose::ManualReplacement,
+            Row::ForEpisode,
+            false,
+            true,
+        ),
+        (
+            "unlinked grab matched at import",
+            Purpose::OperatorUnlinked,
+            Row::Unlinked,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab on a pass after a partial manual import",
+            Purpose::OperatorUnlinked,
+            Row::UnlinkedThenAttributed,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab recorded before its own purpose",
+            Purpose::OperatorQueued,
+            Row::Unlinked,
+            false,
+            false,
+        ),
+        (
+            "automatic grab or standby grab",
+            Purpose::Standard,
+            Row::ForEpisode,
+            false,
+            false,
+        ),
+    ] {
+        let label = format!("{case}: {purpose:?}");
+        let (
+            FailClosedPackFixture {
+                app,
+                user,
+                title,
+                episode,
+                library_dir: _library_dir,
+                ..
+            },
+            submissions,
+        ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            ..Default::default()
+        })
+        .await;
+
+        let initial_source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(
+            initial_source.path(),
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+        );
+        let initial = series_pack_completed_download(
+            "operator-initial",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+            initial_source.path(),
+        );
+        let initial_result = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run")
+        };
+        assert_eq!(
+            initial_result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{label}"
+        );
+
+        if better_download_queued {
+            record_pack_identity_submission(
+                &submissions,
+                &title.id,
+                "operator-queued-better",
+                "Fail.Closed.Pack.S01E01.2160p.WEB-DL",
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            )
+            .await;
+        }
+
+        let source = tempfile::tempdir().expect("source tempdir");
+        write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv");
+        let (row_title_id, row_scope) = match row {
+            Row::ForEpisode => (
+                title.id.as_str(),
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            ),
+            Row::Unlinked => ("", SubmissionScope::Orphan),
+            // The store reads a row that carries a title as title-scoped.
+            Row::UnlinkedThenAttributed => (title.id.as_str(), SubmissionScope::Title),
+        };
+        record_pack_identity_submission_for(
+            &submissions,
+            row_title_id,
+            "operator-release",
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            row_scope,
+            purpose,
+        )
+        .await;
+        let completed = series_pack_completed_download(
+            "operator-release",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            source.path(),
+        );
+        let result = {
+            let _probe = probe_agrees_with_the_name(1280, 720);
+            crate::import::import::import_completed_download(&app, &user, &completed)
+                .await
+                .expect("second completed import should run")
+        };
+
+        assert!(!result.release_burned, "{label}: {result:?}");
+        let files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        let primaries = files
+            .iter()
+            .filter(|file| file.episode_id.as_deref() == Some(episode.id.as_str()))
+            .filter(|file| file.role.is_primary())
+            .collect::<Vec<_>>();
+        assert_eq!(primaries.len(), 1, "{label}: {files:?}");
+        if chosen {
+            assert_eq!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(!result.release_refused, "{label}: {result:?}");
+            assert!(
+                primaries[0].file_path.contains("720p"),
+                "{label}: the chosen release replaced the library copy: {files:?}"
+            );
+        } else {
+            assert_ne!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(
+                primaries[0].file_path.contains("1080p"),
+                "{label}: the library copy stays: {files:?}"
+            );
+        }
     }
 }

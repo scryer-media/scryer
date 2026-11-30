@@ -1864,7 +1864,12 @@ impl AppUseCase {
                 title: title.clone(),
                 search_facet: (wanted.media_type == "series_movie")
                     .then_some(scryer_domain::MediaFacet::Movie),
-                purpose: if trigger == PendingGrabTrigger::StandbyOperator {
+                // The operator's force and the saved-candidate override are
+                // releases a person chose; every other trigger is Scryer's.
+                purpose: if matches!(
+                    trigger,
+                    PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
+                ) {
                     crate::DownloadSubmissionPurpose::OperatorQueued
                 } else {
                     crate::DownloadSubmissionPurpose::Standard
@@ -2111,7 +2116,12 @@ impl AppUseCase {
                 )
                 .await;
 
-                if trigger == PendingGrabTrigger::StandbyOperator {
+                // An operator's own grab gets the failure back and keeps its
+                // row: the release they chose is not burned behind them.
+                if matches!(
+                    trigger,
+                    PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
+                ) {
                     return Err(err);
                 }
 
