@@ -656,15 +656,7 @@ fn install_panic_logging_hook() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic_info| {
         let payload = panic_info
-            .payload()
-            .downcast_ref::<&str>()
-            .copied()
-            .or_else(|| {
-                panic_info
-                    .payload()
-                    .downcast_ref::<String>()
-                    .map(String::as_str)
-            })
+            .payload_as_str()
             .unwrap_or("<non-string panic payload>");
         let location = panic_info
             .location()
