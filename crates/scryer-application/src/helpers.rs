@@ -402,6 +402,8 @@ pub enum HashDomain {
     McpConfirmationToken,
     /// Operation and variables covered by an MCP confirmation.
     McpConfirmationBinding,
+    /// What a lifecycle deletion badge on one poster or card shows.
+    LifecyclePosterBadgeState,
 }
 
 impl HashDomain {
@@ -433,6 +435,7 @@ impl HashDomain {
             Self::GatewayCompatibilityPollPhase => "scryer.metadata-gateway.poll-phase.v1",
             Self::McpConfirmationToken => "scryer.mcp.confirmation-token.v1",
             Self::McpConfirmationBinding => "scryer.mcp.confirmation-binding.v1",
+            Self::LifecyclePosterBadgeState => "scryer.lifecycle.poster-badge-state.v1",
         }
     }
 }

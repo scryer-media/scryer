@@ -12633,6 +12633,14 @@ pub trait LifecycleCandidateRepository: Send + Sync {
             "lifecycle poster deletion dates are not configured".into(),
         ))
     }
+
+    /// The libraries with at least one candidate that
+    /// [`Self::list_poster_deletion_dates`] would count, by id.
+    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
 }
 
 /// One subject's earliest deletion date, as
