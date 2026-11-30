@@ -124,11 +124,11 @@ export function catalogSortInput(sort: {
 export const CATALOG_SORT_STORAGE_KEY = "scryer:catalog-sort";
 
 /**
- * The sort this browser last chose for a catalog view, or null when none is
- * stored or the stored key is not one this version sorts by.
+ * The sort this browser holds for a catalog scope (device class and view), or
+ * null when none is stored or the stored key is not one this version sorts by.
  */
 export function readStoredCatalogSort<K extends string>(
-  view: string,
+  scope: string,
   isSortKey: (key: string) => key is K,
 ): { key: K; direction: "asc" | "desc" } | null {
   if (typeof window === "undefined") {
@@ -137,7 +137,7 @@ export function readStoredCatalogSort<K extends string>(
 
   try {
     const stored: unknown = JSON.parse(
-      window.localStorage.getItem(`${CATALOG_SORT_STORAGE_KEY}:${view}`) ??
+      window.localStorage.getItem(`${CATALOG_SORT_STORAGE_KEY}:${scope}`) ??
         "null",
     );
     if (!stored || typeof stored !== "object") {
@@ -157,19 +157,25 @@ export function readStoredCatalogSort<K extends string>(
   }
 }
 
+/** Store the sort for a catalog scope, or forget it when `sort` is null. */
 export function writeStoredCatalogSort(
-  view: string,
-  sort: { key: string; direction: "asc" | "desc" },
+  scope: string,
+  sort: { key: string; direction: "asc" | "desc" } | null,
 ) {
   if (typeof window === "undefined") {
     return;
   }
 
+  const storageKey = `${CATALOG_SORT_STORAGE_KEY}:${scope}`;
   try {
-    window.localStorage.setItem(
-      `${CATALOG_SORT_STORAGE_KEY}:${view}`,
-      JSON.stringify({ key: sort.key, direction: sort.direction }),
-    );
+    if (sort) {
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ key: sort.key, direction: sort.direction }),
+      );
+    } else {
+      window.localStorage.removeItem(storageKey);
+    }
   } catch {
     // Ignore persistence failures.
   }
