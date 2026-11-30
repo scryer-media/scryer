@@ -274,7 +274,7 @@ fn wal_frames(path: &std::path::Path) -> (u64, u64) {
     if bytes.len() < 32 {
         return (0, 0);
     }
-    let page_size = u32::from_be_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let page_size = u32::from_be_bytes(*bytes[8..12].as_array().unwrap()) as usize;
     let salt = &bytes[16..24];
     let (mut frames, mut commits) = (0, 0);
     let mut offset = 32;
