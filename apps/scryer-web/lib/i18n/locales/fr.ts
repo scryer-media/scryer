@@ -159,6 +159,8 @@ const fr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limite le téléchargement vers cette machine, partagée par tous les téléchargements de ce client. Vide ou 0 signifie illimitée.",
   "settings.downloadClientTorboxApiKey": "Jeton d'API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copiez l'hôte, le port et la clé d'API depuis Paramètres → Client de téléchargement dans InfiniDysk. Scryer doit voir le dossier des téléchargements terminés et le point de montage d'InfiniDysk aux mêmes chemins, ou via une correspondance de chemins. Retirer une tâche d'InfiniDysk ne supprime jamais ses fichiers du point de montage.",
   "settings.downloadClientTorboxApiKeyHelp": "Le jeton d'API du compte TorBox.",
   "settings.downloadClientTorboxCachedOnly": "En cache uniquement",
   "settings.downloadClientTorboxCachedOnlyHelp":

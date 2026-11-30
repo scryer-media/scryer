@@ -111,6 +111,8 @@ const it: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limita il download verso questo computer, condiviso da tutti i download di questo client. Vuoto o 0 significa illimitato.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copia host, porta e chiave API da Impostazioni → Client di download in InfiniDysk. Scryer deve vedere la cartella dei completati e il mount di InfiniDysk agli stessi percorsi, oppure tramite una mappatura dei percorsi. Rimuovere un job da InfiniDysk non elimina mai i suoi file dal mount.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Il token API dell'account TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Solo in cache",

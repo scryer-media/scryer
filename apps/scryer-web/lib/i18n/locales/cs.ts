@@ -120,6 +120,8 @@ const cs: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Omezuje stahování do tohoto počítače a sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
   "settings.downloadClientTorboxApiKey": "API token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Hostitele, port a klíč API zkopírujte v InfiniDysk z Nastavení → Klient pro stahování. Scryer musí vidět složku dokončených stahování a připojení InfiniDysk na stejných cestách, nebo přes mapování cest. Odebrání úlohy z InfiniDysk nikdy nesmaže její soubory z připojení.",
   "settings.downloadClientTorboxApiKeyHelp": "API token účtu TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Jen z mezipaměti",
   "settings.downloadClientTorboxCachedOnlyHelp":

@@ -108,6 +108,8 @@ const ja: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "このマシンへのダウンロードを制限し、このクライアントのすべてのダウンロードで共有されます。空欄または 0 で無制限。",
   "settings.downloadClientTorboxApiKey": "API トークン",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "InfiniDysk の「設定 → ダウンロードクライアント」からホスト、ポート、API キーをコピーしてください。Scryer からは、InfiniDysk の完了フォルダーとマウントが同じパスで、またはパスマッピング経由で見える必要があります。InfiniDysk からジョブを削除しても、マウント上のファイルは削除されません。",
   "settings.downloadClientTorboxApiKeyHelp":
     "TorBox アカウントの API トークンです。",
   "settings.downloadClientTorboxCachedOnly": "キャッシュ済みのみ",

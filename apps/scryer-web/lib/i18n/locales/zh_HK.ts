@@ -80,6 +80,8 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "限制下載到本機的速度，由此用戶端的所有下載共用。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 權杖",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "從 InfiniDysk 的「設定 → 下載用戶端」複製主機、連接埠和 API 金鑰。Scryer 必須能以相同路徑（或透過路徑對應）看到 InfiniDysk 的完成資料夾及其掛載。從 InfiniDysk 移除工作絕不會刪除掛載中的檔案。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 帳戶的 API 權杖。",
   "settings.downloadClientTorboxCachedOnly": "僅限已快取",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒絕 TorBox 尚未快取的下載。",

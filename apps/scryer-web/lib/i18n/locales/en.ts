@@ -555,6 +555,8 @@ const en: LocaleDictionary = {
     "Resolved invalid NZB bytes.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "The routed download client could not be found.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk requires an API key.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd requires an API key or username/password.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4530,6 +4532,8 @@ const en: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limits the download to this machine, shared by all downloads of this client. Empty or 0 means unlimited.",
   "settings.downloadClientTorboxApiKey": "API token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copy the host, port and API key from Settings → Download client in InfiniDysk. Scryer must see InfiniDysk's completed folder and its mount at the same paths, or through a path mapping. Removing a job from InfiniDysk never deletes its files from the mount.",
   "settings.downloadClientTorboxApiKeyHelp":
     "The API token of the TorBox account.",
   "settings.downloadClientTorboxCachedOnly": "Cached only",

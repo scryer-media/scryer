@@ -138,6 +138,8 @@ const ru: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ограничивает загрузку на этот компьютер; общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
   "settings.downloadClientTorboxApiKey": "API-токен",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Скопируйте хост, порт и ключ API в InfiniDysk: Настройки → Клиент загрузки. Scryer должен видеть папку завершённых загрузок и точку монтирования InfiniDysk по тем же путям или через сопоставление путей. Удаление задания из InfiniDysk никогда не удаляет его файлы из точки монтирования.",
   "settings.downloadClientTorboxApiKeyHelp": "API-токен учётной записи TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Только из кэша",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -7900,6 +7902,8 @@ const ru: LocaleDictionary = {
     "Получены некорректные байты NZB.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Не удалось найти клиент загрузки, выбранный маршрутизацией.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Для InfiniDysk нужен ключ API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd требует ключ API или имя пользователя и пароль.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "Область получения не найдена.",
