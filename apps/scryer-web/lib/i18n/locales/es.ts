@@ -3990,6 +3990,32 @@ const es: LocaleDictionary = {
     "Este lanzamiento no tiene ningún archivo multimedia para descargar.",
   "httpRelease.refusal.noSubtitleResource":
     "No se ofrecen subtítulos en un idioma deseado para este lanzamiento.",
+  "httpRelease.refusal.noAudioResource":
+    "Ningún recurso multimedia cumple los idiomas de audio requeridos.",
+  "httpRelease.refusal.unsupportedAuth":
+    "Este recurso necesita un inicio de sesión en el proveedor que el descargador HTTP no puede proporcionar.",
+  "httpRelease.refusal.unknownContainer":
+    "El contenido descargado no se pudo identificar como un contenedor de vídeo compatible. Se conservó el archivo parcial.",
+  "httpRelease.refusal.destinationExists":
+    "El destino ya existe. No se tocaron los archivos existentes.",
+  "httpRelease.refusal.publicationFailed":
+    "La descarga no se pudo publicar de forma segura en este sistema de archivos. Se conservó el archivo parcial.",
+  "httpRelease.refusal.recoveryUnverified":
+    "La salida existente no se pudo verificar con esta descarga. Se conservó para inspeccionarla.",
+  "palette.title": "Paleta de colores",
+  "palette.description":
+    "Elige un aspecto para tu cuenta en todos los dispositivos.",
+  "palette.scryerDefault": "Predeterminada de Scryer",
+  "palette.slate": "Pizarra",
+  "palette.ocean": "Océano",
+  "palette.forest": "Bosque",
+  "palette.plum": "Ciruela",
+  "palette.ember": "Brasa",
+  "palette.graphite": "Grafito",
+  "palette.papyrus": "Papiro",
+  "palette.choose": "Elegir paleta de colores",
+  "palette.saveFailed":
+    "No se pudo guardar tu aspecto. Se restableció tu selección anterior.",
   "titleDelete.refusal.selection": "Selecciona títulos sin duplicados.",
   "titleDelete.refusal.busy": "Ya hay una eliminación en curso.",
   "titleDelete.refusal.preview":
@@ -4043,6 +4069,8 @@ const es: LocaleDictionary = {
     "El servidor rechazó repetidamente los enlaces de descarga de un archivo.",
   "httpRelease.refusal.linkUnavailable":
     "No llegó a estar disponible ningún enlace de descarga para un archivo.",
+  "httpRelease.refusal.diskFull":
+    "El disco se quedó sin espacio mientras se descargaba un archivo.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox rechazó el token de API.",
   "error.reason.TORBOX_PLAN_RESTRICTED":
     "El plan de TorBox no incluye esta función.",
@@ -4129,6 +4157,40 @@ const es: LocaleDictionary = {
   "settings.publicUrlEffective": "URL pública",
   "settings.publicUrlBasePath": "Ruta base",
   "settings.publicUrlBindAddress": "Dirección de escucha",
+  "settings.publicUrlBindPending": "Dirección de escucha tras reiniciar",
+  "settings.networkGroupTitle": "Red",
+  "settings.networkTitle": "Quién puede acceder a Scryer",
+  "settings.networkHelp":
+    "Elige si solo este equipo u otros equipos de tu red pueden abrir Scryer. Los cambios se aplican cuando Scryer se reinicia.",
+  "settings.networkAdvanced": "Avanzado",
+  "settings.networkCustom": "Una dirección concreta de este equipo",
+  "settings.networkCustomLabel": "Dirección IP",
+  "settings.networkCustomHelp":
+    "Introduce una dirección IP que pertenezca a este equipo, como su dirección en tu red. Scryer mantiene su puerto actual.",
+  "settings.networkPinnedEnvironment":
+    "Estos controles están desactivados porque SCRYER_BIND en la configuración de inicio de Scryer anula este ajuste. Las ejecuciones de desarrollo iniciadas con cargo xtask serve lo establecen automáticamente. Cambia la dirección en tu configuración de inicio y reinicia Scryer, o quita la anulación para gestionarla aquí.",
+  "settings.networkPinnedContainer":
+    "El acceso de red lo deciden los puertos que publica tu contenedor, así que no se puede cambiar aquí.",
+  "settings.networkClear": "Usar el predeterminado",
+  "settings.networkSaved": "Acceso de red guardado.",
+  "settings.networkLoadError": "No se pudo cargar el acceso de red.",
+  "settings.networkSaveError": "No se pudo guardar el acceso de red.",
+  "settings.networkPendingSource": "Tras reiniciar",
+  "settings.networkRestartPending":
+    "Scryer escuchará en {{address}} cuando se reinicie.",
+  "settings.networkRestartNow": "Reiniciar ahora",
+  "settings.networkRestarting": "Reiniciando Scryer…",
+  "settings.networkRestartUnreachable":
+    "Scryer no ha respondido en 45 segundos. Si cambiaste quién puede acceder, ábrelo en su nueva dirección ({{address}}) o revisa la salida del servidor.",
+  "settings.networkRestartFailed": "No se pudo reiniciar Scryer.",
+  "settings.networkFallbackTitle":
+    "Scryer está escuchando en {{address}} en lugar de la dirección configurada.",
+  "settings.networkFallback.unbindable":
+    "Scryer no pudo usar {{address}}, así que siguió accesible solo desde este equipo. Comprueba que la dirección pertenezca a este equipo y vuelve a elegir.",
+  "settings.networkFallback.storedInvalid":
+    "La dirección de red guardada no es válida, así que Scryer usó la predeterminada. Vuelve a elegir para reemplazarla.",
+  "settings.networkFallback.storedUnreadable":
+    "La dirección de red guardada no se pudo leer, así que Scryer usó la predeterminada. Vuelve a elegir para reemplazarla.",
   "settings.publicUrlTrustedProxies": "Proxies de confianza",
   "settings.publicUrlPasskeyRpId":
     "ID de la parte de confianza de llaves de acceso",
@@ -4151,6 +4213,89 @@ const es: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningRecovery":
     "Para recuperar el acceso, un administrador que aún pueda iniciar sesión puede abrir {{users}} y usar {{reset}} para cada usuario bloqueado; o revierte la URL pública y reinicia Scryer; o inicia Scryer con SCRYER_RECOVERY_ADMIN_PASSWORD para entrar como administrador de recuperación.",
   "settings.publicUrlPasskeyWarningConfirm": "Guardar de todos modos",
+  "settings.pluginSettings": "Ajustes del plugin",
+  "settings.pluginSettingsLoadFailed":
+    "No se pudieron cargar los ajustes del plugin.",
+  "settings.pluginSettingsLoading": "Cargando los ajustes del plugin…",
+  "settings.additionalArchivePasswords": "Contraseñas adicionales",
+  "settings.additionalArchivePasswordsHelp":
+    "Una contraseña por línea. Solo se prueban cuando un archivo comprimido requiere contraseña.",
+  "settings.pluginSecretSaved":
+    "Hay un valor guardado. Introduce uno de reemplazo o bórralo.",
+  "settings.showEnteredPasswords": "Mostrar las contraseñas introducidas",
+  "settings.hideEnteredPasswords": "Ocultar las contraseñas introducidas",
+  "settings.pluginSettingsSaveFailed":
+    "No se pudieron guardar los ajustes del plugin.",
+  "settings.regoValidationUnavailable":
+    "Validación no disponible. Comprueba tu conexión e intenta guardar de nuevo.",
+  "settings.regoValidationFailed":
+    "Falló la validación de la regla. Mostrar errores.",
+  "settings.regoFileAvailability":
+    "Solo disponible al puntuar un archivo importado con información multimedia. Durante las búsquedas de lanzamientos, input.file es null; compruébalo antes de leer sus campos.",
+  "settings.regoExtraAvailability":
+    "Atributos proporcionados por el indexador. Las claves varían según el indexador y no se sugieren.",
+  "settings.regoSnippetLabel": "Fragmento",
+  "settings.regoHelper.blockScore":
+    "Devuelve la penalización de bloqueo estándar (-10000). Otras entradas de puntuación todavía pueden compensar esta penalización.",
+  "settings.regoHelper.sizeGib":
+    "Convierte un número de bytes a gibibytes (GiB).",
+  "settings.regoHelper.langMatches":
+    "Compara un código de idioma con otro código o con un alias de idioma compatible.",
+  "settings.regoHelper.normalizeSource":
+    "Normaliza una etiqueta de origen, como webdl a WEB-DL.",
+  "settings.regoHelper.normalizeCodec":
+    "Normaliza una etiqueta de códec, como x265 a H.265.",
+  "settings.regoHelper.lower": "Convierte una cadena a minúsculas.",
+  "settings.regoHelper.upper": "Convierte una cadena a mayúsculas.",
+  "settings.regoHelper.count":
+    "Cuenta los elementos de un array, conjunto u objeto, o los caracteres de una cadena.",
+  "settings.regoHelper.objectGet":
+    "Lee una clave de un objeto y devuelve el valor predeterminado si no existe. Usa un dato de entrada con nombre en las reglas de solicitudes y del ciclo de vida.",
+  "settings.regoHelper.startsWith":
+    "Indica si una cadena empieza por un prefijo.",
+  "settings.regoSnippet.scoreEntry":
+    "Añade un ajuste de puntuación con nombre cuando se cumple una condición del lanzamiento.",
+  "settings.regoSnippet.tagScore":
+    "Añade un ajuste de puntuación para una etiqueta de título. Reemplaza los marcadores de la etiqueta y la puntuación.",
+  "settings.regoSnippet.nullableField":
+    "Comprueba que haya un grupo de lanzamiento antes de comparar su nombre en minúsculas.",
+  "settings.regoSnippet.denyRequest":
+    "Rechaza una solicitud cuando su dato de contenido para adultos es verdadero.",
+  "settings.regoSnippet.manualRequest":
+    "Exige revisión manual cuando el número de aprobaciones recientes alcanza un umbral.",
+  "settings.regoHelper.daysSince":
+    "Días completos entre una marca de tiempo RFC3339 y el momento de la evaluación. Solo en reglas del ciclo de vida.",
+  "settings.regoSnippet.unmonitorTagged":
+    "Deja de monitorizar un sujeto que lleva una etiqueta.",
+  "settings.regoSnippet.tagAfterDays":
+    "Etiqueta un sujeto añadido hace más de un número de días.",
+  "settings.regoSnippet.setProfile":
+    "Mueve los títulos grandes a un perfil de calidad con nombre.",
+  "settings.trustedProxiesTitle":
+    "Proxies de confianza para la limitación de frecuencia",
+  "settings.trustedProxiesHelp":
+    "Confía en X-Forwarded-For solo desde estas direcciones de proxy al identificar clientes para la limitación de frecuencia. Esto no cambia las reglas de inicio de sesión, el acceso local ni las exenciones de la limitación de frecuencia. Los cambios se aplican de inmediato.",
+  "settings.trustedProxiesAddresses":
+    "Direcciones IPv4, IPv6 o CIDR (una por línea o separadas por comas)",
+  "settings.trustedProxiesEmptyHelp":
+    "Guardar una lista vacía no confía en ningún proxy. Los ajustes guardados anulan SCRYER_RATE_LIMIT_TRUSTED_PROXY_IPS.",
+  "settings.trustedProxiesSavedSource": "Origen: ajustes guardados",
+  "settings.trustedProxiesEnvironmentSource":
+    "Origen: entorno (de forma predeterminada, ningún proxy de confianza)",
+  "settings.trustedProxiesReset": "Usar entorno/predeterminado",
+  "settings.trustedProxiesSaved": "Política de proxies de confianza aplicada.",
+  "settings.trustedProxiesLoadError":
+    "No se pudieron cargar los ajustes de proxies de confianza.",
+  "settings.trustedProxiesSaveError":
+    "No se pudieron guardar los ajustes de proxies de confianza.",
+  "mediaInfo.discIntactImport":
+    "La imagen de disco se importa como un solo archivo. Asigna explícitamente cada título creado a episodios.",
+  "mediaInfo.discReviewRequired": "El análisis del disco necesita revisión",
+  "mediaInfo.discImportMovie": "Importar película",
+  "mediaInfo.discSkip": "Omitir (sin asignar)",
+  "mediaInfo.discAutomaticChoice": "Título más largo automático",
+  "mediaInfo.discNoTitles":
+    "No se encontraron títulos de disco compatibles. El origen se quedará donde está.",
   "scoring.mandatoryRejection": "Requisito obligatorio incumplido",
   "scoring.finalScoreRejection": "Puntuación final rechazada",
   "settings.refFnBlockScore":
@@ -4169,8 +4314,12 @@ const es: LocaleDictionary = {
   "series.searchSeason": "Buscar temporada completa",
   "help.seasonSearchTooltip":
     "Buscar en los indexadores un lanzamiento de temporada completa para esta temporada.",
+  "series.interactiveSearchSeason": "Buscar temporada",
+  "help.seasonInteractiveSearchTooltip":
+    "Busca ahora toda esta temporada y elige qué lanzamiento poner en cola.",
   "label.refresh": "Actualizar",
   "label.refreshing": "Actualizando…",
+  "label.retry": "Reintentar",
   "label.save": "Guardar",
   "label.saving": "Guardando…",
   "label.loading": "Cargando…",
@@ -4181,7 +4330,10 @@ const es: LocaleDictionary = {
   "label.load": "Cargar",
   "label.edit": "Editar",
   "label.delete": "Eliminar",
+  "label.account": "Cuenta",
   "label.actions": "Acciones",
+  "label.advanced": "Avanzado",
+  "label.custom": "Personalizado",
   "label.create": "Crear",
   "label.cancel": "Cancelar",
   "folderBrowser.selectPath": "Seleccionar ruta",
@@ -4202,6 +4354,7 @@ const es: LocaleDictionary = {
   "folderBrowser.newFolderName": "Nombre de la carpeta",
   "folderBrowser.create": "Crear",
   "folderBrowser.newFolderFailed": "No se pudo crear la carpeta.",
+  "label.discard": "Descartar cambios",
   "error.reason.FOLDER_CREATE_NAME_REQUIRED":
     "Escribe un nombre para la carpeta.",
   "error.reason.FOLDER_CREATE_NAME_RESERVED":
@@ -4238,12 +4391,227 @@ const es: LocaleDictionary = {
     "La unidad o el recurso compartido de red no responde. Comprueba que esté conectado y montado.",
   "error.reason.FOLDER_CREATE_FAILED":
     "Scryer no pudo crear la carpeta. El registro del servidor tiene los detalles.",
+  "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
+    "Las entradas del filtro del catálogo no pueden estar en blanco.",
+  "error.reason.INTERFACE_CATALOG_RATING_INVALID":
+    "Elige una valoración mínima entre 0 y 10.",
+  "error.reason.INTERFACE_CATALOG_TAG_FILTER_INVALID":
+    "Elige etiquetas del catálogo válidas.",
+  "error.reason.INTERFACE_CATALOG_YEARS_INVALID":
+    "El año mínimo no puede superar el año máximo.",
+  "error.reason.INTERFACE_CONFIG_KEY_REQUIRED":
+    "Introduce una clave de configuración.",
+  "error.reason.INTERFACE_CONFIG_NUMBER_INVALID":
+    "Introduce un número finito válido.",
+  "error.reason.INTERFACE_CONFIG_VALUE_AMBIGUOUS":
+    "Indica exactamente un valor de configuración.",
+  "error.reason.INTERFACE_CONFIG_VALUE_OUT_OF_RANGE":
+    "El valor de configuración está fuera de su rango permitido.",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_REQUIRED":
+    "Elige la tarea personalizada que ejecutar.",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_UNEXPECTED":
+    "Un identificador de tarea personalizada solo se puede usar con una tarea personalizada.",
+  "error.reason.INTERFACE_DISCOVERY_FACET_UNSUPPORTED":
+    "Elige un tipo de medio compatible.",
+  "error.reason.INTERFACE_DISCOVERY_FILTER_BLANK":
+    "Las entradas del filtro de descubrimiento no pueden estar en blanco.",
+  "error.reason.INTERFACE_DISCOVERY_LIMIT_INVALID":
+    "Elige un número válido de resultados por sección.",
+  "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
+    "Elige una sección de descubrimiento que abrir.",
+  "error.reason.INTERFACE_DISCOVERY_RATING_INVALID":
+    "Elige una valoración mínima entre 0 y 10.",
+  "error.reason.INTERFACE_DISCOVERY_SURFACE_UNSUPPORTED":
+    "Elige una superficie de descubrimiento compatible.",
+  "error.reason.INTERFACE_DISCOVERY_YEARS_INVALID":
+    "El año mínimo no puede superar el año máximo.",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND":
+    "No se encontró el cliente de descarga.",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_PROVIDER_MISMATCH":
+    "El cliente de descarga seleccionado usa otro tipo de proveedor.",
+  "error.reason.INTERFACE_DOWNLOAD_ID_INVALID":
+    "El identificador de la descarga no es válido.",
+  "error.reason.INTERFACE_HISTORY_EVENT_TYPE_INVALID":
+    "Elige un tipo de evento del historial de títulos compatible.",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_DUPLICATE":
+    "Cada solicitud debe tener una clave de idempotencia única.",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_REQUIRED":
+    "Se requiere una clave de idempotencia.",
+  "error.reason.INTERFACE_IMPORT_LIBRARY_FACET_MISMATCH":
+    "La biblioteca seleccionada tiene otro tipo de medio.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_DUPLICATE":
+    "Cada raíz de origen solo se puede asignar una vez.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_FACET_MISMATCH":
+    "La asignación tiene un tipo de medio incompatible.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_INCOMPLETE":
+    "Asigna todas las raíces de origen antes de continuar.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_REQUIRED":
+    "Conecta un origen o añade una asignación.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_ROOT_UNKNOWN":
+    "Vuelve a conectar para descubrir la raíz de origen antes de asignarla.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_INCOMPLETE":
+    "La asignación del origen requiere una clave y un tipo de origen.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_MISMATCH":
+    "La asignación no coincide con el origen conectado.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_UNSELECTED":
+    "La asignación hace referencia a un origen que no se seleccionó.",
+  "error.reason.INTERFACE_IMPORT_PROWLARR_SOURCE_CONFLICT":
+    "Elige un solo origen de Prowlarr.",
+  "error.reason.INTERFACE_IMPORT_ROOT_LIBRARY_MISMATCH":
+    "Elige una raíz que pertenezca a la biblioteca seleccionada.",
+  "error.reason.INTERFACE_IMPORT_SOURCE_NOT_READY":
+    "Espera a que termine el descubrimiento de orígenes antes de continuar.",
+  "error.reason.INTERFACE_IMPORT_SOURCE_REQUIRED":
+    "Conecta al menos un origen Arr o Prowlarr.",
+  "error.reason.INTERFACE_IMPORT_URL_REQUIRED":
+    "Introduce la URL base de la instancia de Arr.",
+  "error.reason.INTERFACE_INDEXER_ERROR_LIMIT_INVALID":
+    "Elige entre 1 y 100 errores del indexador.",
+  "error.reason.INTERFACE_INTERACTIVE_SESSION_REQUIRED":
+    "Inicia sesión con una sesión interactiva para continuar.",
+  "error.reason.INTERFACE_LIST_EPISODE_POLICY_INVALID":
+    "Elige una política de episodios para una lista de series o anime.",
+  "error.reason.INTERFACE_LIST_EXCLUSIONS_INVALID":
+    "Elige exclusiones canónicas válidas.",
+  "error.reason.INTERFACE_LIST_EXCLUSION_TARGET_REQUIRED":
+    "Elige la lista que excluir.",
+  "error.reason.INTERFACE_LIST_FACET_REQUIRED":
+    "Elige un tipo de medio para este filtro de lista.",
+  "error.reason.INTERFACE_LIST_LANGUAGE_UNSUPPORTED":
+    "Elige un idioma original compatible.",
+  "error.reason.INTERFACE_LIST_NOT_PUBLIC":
+    "Aquí solo se pueden seguir listas públicas.",
+  "error.reason.INTERFACE_LIST_RATING_LIMIT_EXCEEDED":
+    "Reduce el número de filtros de valoración mínima.",
+  "error.reason.INTERFACE_LIST_RATING_OUT_OF_RANGE":
+    "Elige una valoración mínima dentro de la escala de la fuente.",
+  "error.reason.INTERFACE_LIST_RATING_SCALE_REQUIRED":
+    "Elige una escala para el filtro de valoración.",
+  "error.reason.INTERFACE_LIST_RATING_SOURCE_UNSUPPORTED":
+    "Elige una fuente de valoraciones compatible.",
+  "error.reason.INTERFACE_LIST_RATING_VALUE_REQUIRED":
+    "Introduce un valor para el filtro de valoración.",
+  "error.reason.INTERFACE_LOCATION_DESTINATION_INVALID":
+    "Elige una ruta o una raíz de destino, no ambas.",
+  "error.reason.INTERFACE_LOCATION_TARGET_INVALID":
+    "Elige títulos o una raíz de biblioteca.",
+  "error.reason.INTERFACE_LOGIN_MFA_CONFLICT":
+    "Elige requisitos de MFA coherentes para este método de inicio de sesión.",
+  "error.reason.INTERFACE_LOGIN_MFA_REQUIRED":
+    "Elige un requisito de MFA para el inicio de sesión con Jellyfin.",
+  "error.reason.INTERFACE_LIFECYCLE_RULE_NOT_FOUND":
+    "No se encontró la regla del ciclo de vida.",
+  "error.reason.INTERFACE_METADATA_DATE_INVALID":
+    "Introduce una fecha de metadatos válida.",
+  "error.reason.INTERFACE_METADATA_ID_INVALID":
+    "Introduce un identificador de metadatos válido.",
+  "error.reason.INTERFACE_NOTIFICATION_CHANNEL_NOT_FOUND":
+    "No se encontró el canal de notificación.",
+  "error.reason.INTERFACE_PROXY_PROTOCOL_UNSUPPORTED":
+    "Elige un protocolo de proxy compatible.",
+  "error.reason.INTERFACE_PROXY_PROVIDER_UNSUPPORTED":
+    "Elige un proveedor de proxy compatible.",
+  "error.reason.INTERFACE_PROXY_TIMEOUT_INVALID":
+    "El tiempo de espera de la solicitud debe ser positivo.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_ID_REQUIRED":
+    "Introduce un identificador de perfil de calidad.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_NAME_REQUIRED":
+    "Introduce un nombre de perfil de calidad.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID":
+    "Introduce al menos 1 como mínimo de episodios que faltan para un pack.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID":
+    "Introduce un porcentaje de 0 a 100 para los packs de varias temporadas.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_TIERS_REQUIRED":
+    "Añade al menos un nivel de calidad.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_VALUE_INVALID":
+    "Introduce un valor de perfil de calidad válido.",
+  "error.reason.INTERFACE_RELEASE_EXTRA_INVALID":
+    "Los datos adicionales del lanzamiento deben ser un objeto JSON.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE":
+    "Elige una temporada y un episodio.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID":
+    "La búsqueda de una película de la serie no puede incluir una temporada ni un episodio.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED":
+    "Esta búsqueda usa un título, no texto libre. Ejecuta una búsqueda de texto libre como búsqueda interactiva.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED":
+    "Elige un título para buscar lanzamientos.",
+  "error.reason.INTERFACE_REQUEST_LEASE_CONFLICT":
+    "Elige una duración de concesión o una concesión ilimitada, no ambas.",
+  "error.reason.INTERFACE_RESERVED_TAG":
+    "Usa las opciones del título para cambiar las etiquetas reservadas.",
+  "error.reason.INTERFACE_RESTORE_SETUP_REQUIRED":
+    "La restauración solo está disponible antes de completar la configuración inicial.",
+  "error.reason.INTERFACE_RESTORE_UNAVAILABLE":
+    "La restauración no está disponible para esta instalación.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_ID_INVALID":
+    "Vuelve a inspeccionar el paquete de restauración antes de continuar.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_INVALID":
+    "El paquete de restauración subido no es válido.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_NOT_FOUND":
+    "No se encontró la subida de restauración. Vuelve a inspeccionar el paquete.",
+  "error.reason.INTERFACE_ROOT_FOLDER_REQUIRED": "Elige una carpeta raíz.",
+  "error.reason.INTERFACE_RULE_EXCLUSION_SUBJECT_REQUIRED":
+    "Elige un sujeto para las exclusiones de episodios o temporadas.",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_CONFLICT":
+    "Elige una regla guardada o un comparador sin guardar, no ambos.",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_REQUIRED":
+    "Elige una regla guardada o proporciona un borrador con su acción.",
+  "error.reason.INTERFACE_RULE_SCOPE_CONFLICT":
+    "Elige títulos o una biblioteca, no ambos.",
+  "error.reason.INTERFACE_RULE_SCOPE_REQUIRED":
+    "Elige títulos o una biblioteca para la vista previa.",
+  "error.reason.INTERFACE_RULE_SOURCE_REQUIRED":
+    "Introduce el código fuente de la regla para previsualizar este comparador.",
+  "error.reason.INTERFACE_RULE_SUBJECT_SELECTION_INVALID":
+    "Selecciona títulos al seleccionar sujetos, sin seleccionar una biblioteca.",
+  "error.reason.INTERFACE_SCRIPT_ACKNOWLEDGEMENT_REQUIRED":
+    "Confirma que quieres ejecutar el script de shell en línea.",
+  "error.reason.INTERFACE_SCRIPT_NOT_FOUND": "No se encontró el script.",
+  "error.reason.INTERFACE_SCRIPT_PATH_NOT_ABSOLUTE":
+    "La ruta del script debe ser absoluta.",
+  "error.reason.INTERFACE_SCRIPT_PATH_REQUIRED":
+    "Introduce la ruta de un archivo de script.",
+  "error.reason.INTERFACE_SCRIPT_SCHEDULE_INCOMPLETE":
+    "Completa los campos obligatorios para esta programación.",
+  "error.reason.INTERFACE_SCRIPT_TRIGGER_IMMUTABLE":
+    "Crea un script nuevo para usar otro disparador.",
+  "error.reason.INTERFACE_SCRIPT_TYPE_INVALID":
+    "Elige un tipo de script de posprocesamiento compatible.",
+  "error.reason.INTERFACE_SUBTITLE_DELETE_CONFIRMATION_REQUIRED":
+    "Previsualiza y confirma los archivos de subtítulos antes de eliminarlos.",
+  "error.reason.INTERFACE_TAG_NOT_FOUND":
+    "No se encontró la etiqueta del título.",
+  "error.reason.INTERFACE_TIMESTAMP_INVALID":
+    "Introduce una marca de tiempo válida.",
+  "error.reason.INTERFACE_UPGRADE_INELIGIBLE":
+    "Esta instalación no cumple los requisitos para la actualización solicitada.",
+  "error.libraryScanAlreadyRunning":
+    "Ya hay un escaneo de la biblioteca en curso.",
+  "error.externalImportSessionGone":
+    "Esta sesión de importación ha caducado. Vuelve a conectar para continuar.",
+  "error.tagAlreadyExists": "Ya existe una etiqueta con este nombre.",
+  "error.ruleTargetsPerson":
+    "Se requiere gestionar permisos para usar campos del solicitante en una regla.",
+  "error.rulePackUpToDate": "Este paquete de reglas ya está actualizado.",
+  "error.lifecycleArmCountMismatch":
+    "El número de candidatos cambió. Revisa y confirma de nuevo el número actual.",
+  "error.mfaStepUpRequired":
+    "La verificación de los ajustes caducó. Introduce un código del autenticador para continuar.",
+  "error.reauthenticationRequired": "Verifica tu identidad para continuar.",
+  "error.rateLimited": "Demasiadas solicitudes. Inténtalo de nuevo en breve.",
+  "error.authenticationRequired": "Inicia sesión para continuar.",
+  "error.internal": "Error interno del servidor",
+  "error.internalReference":
+    "Error interno del servidor. ID de referencia: {{id}}",
+  "error.disconnected": "Desconectado",
   "label.clear": "Borrar",
   "label.add": "Añadir",
   "label.remove": "Eliminar",
   "label.yes": "Sí",
   "label.no": "No",
   "label.filter": "Filtro",
+  "label.filterOptions": "Opciones de filtro",
+  "label.noMatchingOptions": "No hay opciones coincidentes",
   "label.filters": "Filtros",
   "label.enabled": "Habilitado",
   "label.disabled": "Deshabilitado",
@@ -4256,24 +4624,36 @@ const es: LocaleDictionary = {
   "label.type": "Tipo",
   "label.title": "Título",
   "label.status": "Estado",
+  "label.duration": "Duración",
+  "label.output": "Salida",
   "label.testConnection": "Probar conexión",
   "external.openOn": "Abrir en {{site}}",
   "label.unknown": "Desconocido",
+  "label.multiEpisodePack": "Pack de varios episodios",
+  "label.multiEpisodePackHint":
+    "Este lanzamiento abarca más que el episodio que buscaste.",
+  "label.unchanged": "Sin cambios",
   "label.deleting": "Eliminando…",
   "label.default": "predeterminado",
   "label.language": "Idioma",
+  "label.movies": "Películas",
+  "label.series": "Series",
+  "label.anime": "Anime",
   "label.unknownType": "tipo desconocido",
   "label.yearUnknown": "año desconocido",
   "label.noArt": "sin carátula",
+  "label.none": "Ninguno",
   "color.magenta": "Magenta",
   "nav.dashboard": "Panel",
   "nav.movies": "Películas",
   "nav.series": "Series",
   "nav.anime": "Anime",
+  "nav.discovery": "Descubrir",
   "nav.activity": "Actividad",
   "nav.calendar": "Calendario",
   "nav.settings": "Ajustes",
   "nav.library": "Biblioteca",
+  "nav.catalog": "Catálogo",
   "nav.import": "Importar",
   "nav.requests": "Solicitudes",
   "nav.logs": "Registros",
@@ -4286,6 +4666,7 @@ const es: LocaleDictionary = {
   "nav.mobileTrigger": "Abrir navegación",
   "nav.group.overview": "Resumen",
   "nav.group.catalogs": "Catálogos",
+  "nav.group.discover": "Descubrir",
   "nav.group.requests": "Solicitudes",
   "nav.group.automation": "Automatización",
   "nav.group.integrations": "Integraciones",
@@ -4326,6 +4707,7 @@ const es: LocaleDictionary = {
   "dashboard.approveRequest": "Aprobar {{name}}",
   "dashboard.dismissRequest": "Descartar {{name}}",
   "dashboard.upgradeBadge": "Mejora",
+  "dashboard.newImportBadge": "Nueva importación",
   "dashboard.emptyRequests": "No hay solicitudes pendientes.",
   "dashboard.emptyImports": "Ninguna importación requiere atención.",
   "dashboard.emptyImported": "Todavía no se ha importado nada.",
@@ -4355,16 +4737,173 @@ const es: LocaleDictionary = {
   "dashboard.storageFree": "{{size}} libres",
   "dashboard.storageUnavailable": "Uso no disponible",
   "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageLibrarySize": "{{size}} en esta biblioteca",
+  "dashboard.storageLibraryUsageHint":
+    "Esta biblioteca ocupa {{library}} TB; hay {{used}} TB del volumen en uso",
   "dashboard.tagLow": "BAJO",
   "dashboard.tagCrit": "CRÍT",
   "dashboard.queueCount": "{{count}} activos",
   "dashboard.queueCountOne": "1 activo",
+  "dashboard.columnType": "Tipo",
+  "dashboard.requestedBy": "Solicitado por {{names}}",
+  "dashboard.panel.stats": "De un vistazo",
+  "dashboard.panel.statsDescription":
+    "Tamaño de la biblioteca y capturas e importaciones de las últimas 24 horas.",
+  "dashboard.panel.requestsDescription":
+    "Solicitudes pendientes de aprobación, las más antiguas primero.",
+  "dashboard.panel.manualImportsDescription":
+    "Descargas que no se pudieron importar por sí solas.",
+  "dashboard.panel.recentlyImportedDescription":
+    "Los últimos títulos y episodios añadidos a la biblioteca.",
+  "dashboard.panel.indexersDescription":
+    "Estado de los indexadores, búsquedas, capturas y cuota de API.",
+  "dashboard.panel.downloadClientsDescription":
+    "Estado de los clientes de descarga y actividad en directo.",
+  "dashboard.panel.storageDescription": "Espacio usado en cada carpeta raíz.",
+  "dashboard.panel.activeQueueDescription":
+    "Lo que se está descargando ahora y cuánto falta.",
+  "dashboard.recycleBin": "Pendiente de eliminación",
+  "dashboard.panel.recycleBinDescription":
+    "Archivos de la papelera de reciclaje que se eliminarán definitivamente en las próximas 72 horas, incluidos los vencidos.",
+  "dashboard.recycleBinEmpty":
+    "No hay elementos de la papelera de reciclaje pendientes de eliminación en las próximas 72 horas.",
+  "dashboard.recycleBinWindow": "Próximas 72 horas",
+  "dashboard.recycleBinDueNow": "Vence ahora",
+  "dashboard.recycleBinDueIn": "En {{hours}} h",
+  "dashboard.lifecycleUpcoming": "Próximas acciones del ciclo de vida",
+  "dashboard.panel.lifecycleUpcomingDescription":
+    "Acciones que las reglas del ciclo de vida activadas están a punto de realizar, las más próximas primero. Añádelo más de una vez para seguir acciones distintas.",
+  "dashboard.lifecycleUpcomingEmpty":
+    "Ninguna regla del ciclo de vida activada tiene una acción próxima.",
+  "dashboard.lifecycleUpcomingEmptyFiltered":
+    "Ninguna regla del ciclo de vida activada tiene próxima una de estas acciones.",
+  "dashboard.lifecycleUpcomingOff":
+    "Las reglas del ciclo de vida están desactivadas en esta instancia, así que no hay acciones próximas.",
+  "dashboard.lifecycleUpcomingPaused": "Acciones en pausa",
+  "dashboard.lifecycleUpcomingSettingsDescription":
+    "Elige qué acciones sigue este panel y cómo se llama.",
+  "dashboard.lifecycleUpcomingName": "Nombre del panel",
+  "dashboard.lifecycleUpcomingAllActions": "Todas las acciones",
+  "dashboard.layout.edit": "Editar panel de control",
+  "dashboard.layout.editing": "Editando el panel de control",
+  "dashboard.layout.editHint":
+    "Arrastra los paneles para moverlos y arrastra un borde o una esquina para cambiar su tamaño.",
+  "dashboard.layout.editHintStacked": "Arrastra los paneles para reordenarlos.",
+  "dashboard.layout.panels": "Paneles",
+  "dashboard.layout.reset": "Restablecer al predeterminado",
+  "dashboard.layout.resetConfirmTitle": "¿Restablecer el panel de control?",
+  "dashboard.layout.resetConfirmDescription":
+    "Todos los tamaños de pantalla vuelven a la disposición predeterminada. Se elimina tu disposición guardada.",
+  "dashboard.layout.unsavedTitle": "Cambios del panel de control sin guardar",
+  "dashboard.layout.unsavedDescription":
+    "Has reorganizado el panel de control sin guardar. ¿Salir y descartar esos cambios?",
+  "dashboard.layout.trayTitle": "Paneles del panel de control",
+  "dashboard.layout.trayDescription":
+    "Arrastra un panel al panel de control o añádelo al final.",
+  "dashboard.layout.placed": "En el panel de control",
+  "dashboard.layout.addPanel": "Añadir {{name}}",
+  "dashboard.layout.dragPanel": "Arrastra {{name}} al panel de control",
+  "dashboard.layout.movePanel": "Mover {{name}}",
+  "dashboard.layout.removePanel": "Quitar {{name}}",
+  "dashboard.layout.configurePanel": "Configurar {{name}}",
+  "dashboard.layout.applyPanelSettings": "Aplicar",
+  "dashboard.layout.empty":
+    "No hay paneles en el panel de control. Abre Paneles para añadir algunos.",
+  "dashboard.layout.saved": "Disposición del panel de control guardada.",
+  "dashboard.layout.saveFailed":
+    "No se pudo guardar la disposición del panel de control.",
+  "dashboard.layout.resetDone":
+    "Panel de control restablecido a la disposición predeterminada.",
+  "dashboard.layout.resetFailed":
+    "No se pudo restablecer la disposición del panel de control.",
+  "dashboard.layout.refusal.columnsOutOfRange":
+    "Esta disposición usa un número de columnas que el servidor no acepta.",
+  "dashboard.layout.refusal.tooManyPanels":
+    "Esta disposición tiene más paneles de los que permite el servidor.",
+  "dashboard.layout.refusal.panelIdInvalid":
+    "Esta disposición nombra un panel que el servidor no reconoce.",
+  "dashboard.layout.refusal.panelIdDuplicate":
+    "Esta disposición coloca el mismo panel dos veces.",
+  "dashboard.layout.refusal.outsideGrid":
+    "Un panel de esta disposición está fuera de la cuadrícula.",
+  "dashboard.layout.refusal.sizeInvalid":
+    "Un panel de esta disposición no tiene ancho ni alto.",
+  "dashboard.layout.refusal.panelSettingsInvalid":
+    "Un panel de esta disposición tiene ajustes que el servidor no puede guardar.",
+  "discovery.failedToLoad": "No se pudo cargar Descubrir",
+  "discovery.featured": "Destacados",
+  "discovery.add": "Añadir",
+  "discovery.request": "Solicitar",
+  "discovery.requested": "Solicitado",
+  "discovery.openFilters": "Abrir filtros",
+  "discovery.closeFilters": "Cerrar filtros",
+  "discovery.filters": "Filtros",
+  "discovery.contentType": "Tipo de contenido",
+  "discovery.type.movies": "Películas",
+  "discovery.type.series": "Series",
+  "discovery.type.anime": "Anime",
+  "discovery.genres": "Géneros",
+  "discovery.selectGenres": "Selecciona géneros...",
+  "discovery.tags": "Etiquetas",
+  "discovery.selectTags": "Selecciona etiquetas...",
+  "discovery.emptyTitle": "Aún no hay elementos para descubrir",
+  "discovery.emptyDescription":
+    "Los feeds de descubrimiento aparecerán aquí cuando la sincronización tenga datos.",
+  "discovery.clearAll": "Borrar todo",
+  "discovery.releaseYear": "Año de estreno",
+  "discovery.minimumRating": "Valoración mínima",
+  "discovery.studio": "Estudio",
+  "discovery.section.newOnStreaming": "Nuevo en streaming",
+  "discovery.section.newOnPhysical": "Nuevo en Blu-ray",
+  "discovery.section.allTimeFavorites": "Favoritos de siempre",
+  "discovery.section.rightNow": "Ahora mismo",
+  "discovery.section.fromYourTaste": "Según tus gustos",
   "settings.profile": "Perfil",
   "settings.general": "General",
+  "settings.backups": "Copias de seguridad",
+  "settings.enableFormLogin": "Activar el inicio de sesión",
   "settings.securityLoginSettings": "Login settings",
+  "settings.securityPasswordMinLength": "Longitud mínima de la contraseña",
+  "settings.securitySessionDuration": "Inicio de sesión válido durante",
+  "settings.securitySessionDurationInvalid":
+    "La duración de la sesión debe ser un número entero de 1 a 365 días.",
+  "settings.securityPasswordMinLengthInvalid":
+    "La longitud mínima de la contraseña debe ser de al menos {{min}}.",
+  "settings.openMediaServers": "Abrir Servidores multimedia",
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
     "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
+  "settings.securityMcpEnabled": "Permitir el servidor MCP",
+  "settings.securityMcpEnabledHelp":
+    "Permite que los agentes de programación usen las habilidades de Scryer por MCP en /mcp con una clave de API. Si está desactivado, se rechaza toda solicitud MCP; las claves de API siguen funcionando con la API GraphQL.",
+  "settings.securityMcpEnvOverride":
+    "SCRYER_MCP_ENABLED está establecida y decide si el servidor MCP responde. La opción guardada se aplica cuando se quita la variable.",
+  "settings.securityLocalTrust": "Confianza en la red local",
+  "settings.securityLocalTrustHelp":
+    "Modo de administrador abierto y Omitir para IP locales confían en una solicitud por la dirección de la que procede. Estos ajustes restringen esa confianza.",
+  "settings.securityLocalTrustProxyWarning":
+    "No es seguro detrás de un proxy inverso que no reenvía las direcciones de los clientes. Entonces todas las solicitudes llegan desde la dirección local del proxy y se saltan el inicio de sesión.",
+  "settings.securityAuthlessProxyWarning":
+    "Sin inicio de sesión, Scryer admite a cualquier llamante desde una dirección local. Detrás de un proxy inverso que no reenvía las direcciones de los clientes, todos los visitantes llegan desde la dirección local del proxy y obtienen acceso completo.",
+  "settings.securityRestrictLocalTrustToProxies":
+    "Confiar en direcciones reenviadas solo desde proxies de confianza",
+  "settings.securityRestrictLocalTrustToProxiesHelp":
+    "Si está activado, un proxy de confianza de la lista solo cuenta como local cuando reenvía una dirección de cliente local, y no se confía en los encabezados de reenvío de ningún otro llamante. Los llamantes locales que se conectan directamente siguen contando como locales. Necesita al menos un proxy de confianza.",
+  "settings.securityLocalTrustAllowedHosts": "Nombres de host permitidos",
+  "settings.securityLocalTrustAllowedHostsHelp":
+    "Las solicitudes en las que se confía por su dirección deben nombrar una dirección IP, localhost, el host de la URL pública o uno de estos nombres de host. Esto bloquea el DNS rebinding. Un nombre por línea; déjalo vacío para desactivar la comprobación.",
+  "settings.securityMfaConfigStepUp":
+    "Exigir verificación MFA adicional para los cambios de configuración",
+  "settings.securityMfaConfigStepUpHelp":
+    "Si está activado, los cambios de configuración del sistema y de los tipos requieren una verificación MFA reciente.",
+  "settings.securityMfaPasswordLogin":
+    "Exigir MFA para el inicio de sesión con contraseña",
+  "settings.securityMfaPasswordLoginHelp":
+    "Si está activado, el inicio de sesión con nombre de usuario y contraseña de Scryer requiere un código de un solo uso. Las llaves de acceso no cambian.",
+  "settings.securityTotpJellyfinLogin":
+    "Exigir MFA para el inicio de sesión con Jellyfin",
+  "settings.securityTotpJellyfinLoginHelp":
+    "Si está activado, el inicio de sesión con contraseña transferida a Jellyfin requiere la llave de acceso o el factor de autenticador de Scryer registrados por el usuario.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",
@@ -4378,6 +4917,15 @@ const es: LocaleDictionary = {
     "Enter your password before Scryer starts requiring login.",
   "settings.securityConfirmPassword": "Password",
   "settings.securityConfirmAction": "Enable",
+  "settings.securitySetAdminPasswordTitle":
+    "Establecer la contraseña del administrador",
+  "settings.securitySetAdminPasswordDescription":
+    "Tu cuenta aún no tiene contraseña. Elige una ahora y Scryer activará el inicio de sesión con ella.",
+  "settings.securitySetAdminPasswordAction": "Establecer contraseña y activar",
+  "settings.securitySetAdminPasswordMinLength":
+    "Al menos {{count}} caracteres.",
+  "settings.securityPasswordTooShort":
+    "La contraseña debe tener al menos {{count}} caracteres.",
   "settings.securityAdminPasswordRequiredTitle": "Set the admin password first",
   "settings.securityAdminPasswordRequiredDescription":
     "Form login requires the admin account to have a password. Open your profile to set the initial password, then return here to enable form login.",
@@ -4389,6 +4937,9 @@ const es: LocaleDictionary = {
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
     "That account cannot manage settings.",
+  "settings.mfaStepUpTitle": "Verifícate para abrir los ajustes",
+  "settings.securityAccessControl": "Control de acceso",
+  "profile.apiKeyMfaTitle": "Verifícate para crear una clave de API",
   "settings.securityEnabledSuccess": "Form login enabled.",
   "settings.securityDisabledSuccess":
     "Form login disabled. Reloading into open admin mode…",
@@ -5004,6 +5555,21 @@ const es: LocaleDictionary = {
   "discovery.personalizedDisabled":
     "El descubrimiento personalizado está desactivado en esta instancia.",
   "discovery.section.fromYourWatchlist": "De tu lista para ver",
+  "discovery.section.almostComplete": "Casi completo",
+  "discovery.section.nextAnimeSeason": "Próxima temporada de anime",
+  "discovery.section.popularInAnime": "Populares en anime",
+  "discovery.section.thisSeasonInAnime": "Esta temporada en anime",
+  "discovery.section.comingSoonMovies": "Próximamente: películas",
+  "discovery.section.comingSoonSeries": "Próximamente: series",
+  "discovery.section.topRatedForYou": "Mejor valorados para ti",
+  "discovery.section.topRated": "Mejor valorados",
+  "discovery.section.recommended": "Recomendados",
+  "discovery.notInterested": "No me interesa",
+  "discovery.hiddenTitles": "Títulos ocultos",
+  "discovery.showHidden": "Mostrar ocultos",
+  "discovery.updatePending": "Actualización pendiente",
+  "discovery.updatePendingHint":
+    "Los nuevos cambios de la biblioteca aparecerán tras la próxima sincronización.",
   "discovery.rail.becauseYouLike.action": "Porque te gusta la acción",
   "discovery.rail.becauseYouLike.adventure": "Porque te gusta la aventura",
   "discovery.rail.becauseYouLike.comedy": "Porque te gustan las comedias",
@@ -5383,10 +5949,39 @@ const es: LocaleDictionary = {
     "El inicio de sesión con formulario no se puede desactivar mientras SCRYER_DISABLE_DEFAULT_ADMIN sea true, porque funcionar sin inicio de sesión usa la cuenta de administrador predeterminada; quita primero ese ajuste y reinicia.",
   "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
     "Los días de retención del historial deben ser al menos 1.",
+  "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
+    "El tamaño máximo de la caché de imágenes debe ser de al menos 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
     "Cada entrada de enrutamiento de indexadores debe indicar un indexador.",
+  "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
+    "El idioma debe ser un código de idioma de como máximo 16 letras, dígitos o guiones.",
+  "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
+    "No tienes acceso a esta biblioteca.",
+  "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "No se encontró la biblioteca.",
+  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
+    "El límite es obligatorio y debe ser mayor que cero.",
+  "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
+    "Se requiere al menos un cambio en los ajustes de medios.",
+  "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
+    "El idioma de los metadatos debe ser eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces o rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "«Monitorizar especiales y OVAs» solo está disponible para bibliotecas de anime.",
+  "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
+    "Los ajustes de la tabla de películas no pueden incluir la columna de episodios.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
+    "Los ajustes de disponibilidad de películas requieren una biblioteca de películas.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE":
+    "Los ajustes de disponibilidad de películas requieren el ámbito movie.",
+  "error.reason.SETTINGS_MOVIE_RELEASE_MARKET_INVALID":
+    "El mercado de estreno de películas debe ser un código de país ISO-3166 de dos letras.",
+  "error.reason.SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS":
+    "El intérprete debe ser una ruta absoluta o un nombre de comando sin separadores de ruta.",
+  "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
+    "El color debe ser un color hexadecimal #RRGGBB.",
+  "error.reason.SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE":
+    "La longitud mínima de la contraseña debe ser de al menos 8.",
+  "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
+    "El grupo de permisos no es válido: su id numérico de grupo está fuera de rango.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
     "Elige una persona cuando este ajuste no hereda del global.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
@@ -5397,12 +5992,260 @@ const es: LocaleDictionary = {
     "Se requiere un perfil de calidad.",
   "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
     "Elige un perfil de calidad cuando este ajuste no hereda del global.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "Dos ids de perfil de calidad solo se diferencian en mayúsculas y minúsculas.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "Este id de perfil de calidad es ambiguo porque hay ids de perfil que solo se diferencian en mayúsculas y minúsculas.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_REQUIRED":
+    "Se requiere el id del perfil de calidad.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND":
+    "No se encontró el perfil de calidad.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
+    "El perfil de calidad es desconocido.",
+  "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
+    "La ruta de la papelera de reciclaje no es segura o se solapa con medios gestionados.",
+  "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
+    "La retención de la papelera de reciclaje debe estar entre 1 y 3650 días.",
+  "error.reason.SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "Un perfil de calidad de solicitudes es desconocido.",
+  "error.reason.SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE":
+    "El respaldo de reconvergencia no puede ser negativo.",
+  "error.reason.SETTINGS_ROOT_FOLDER_PATH_REQUIRED":
+    "Se requiere la ruta de la carpeta raíz.",
+  "error.reason.SETTINGS_ROOT_REQUIRED":
+    "Se requiere al menos una carpeta raíz.",
+  "error.reason.SETTINGS_SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "Las carpetas de temporada solo son válidas para bibliotecas de series y anime.",
+  "error.reason.SETTINGS_SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME":
+    "Las plantillas de carpetas de temporada solo son compatibles con series y anime.",
+  "error.reason.SETTINGS_SESSION_DURATION_OUT_OF_RANGE":
+    "La duración de la sesión debe estar entre 1 y 365 días.",
+  "error.reason.SETTINGS_SETTING_VALUE_INVALID":
+    "El valor de este ajuste no es válido. Una máscara de permisos admite un número octal de 3 o 4 dígitos.",
+  "error.reason.SETTINGS_SOURCE_REQUIRED": "Se requiere el origen.",
+  "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
+    "Los porcentajes de puntuación mínima de subtítulos deben estar entre 0 y 100.",
+  "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":
+    "El intervalo de búsqueda de subtítulos debe ser de al menos 1 hora.",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE":
+    "El desfase máximo de sincronización de subtítulos no puede ser negativo.",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE":
+    "Los porcentajes de umbral de sincronización de subtítulos deben estar entre 0 y 100.",
+  "error.reason.SETTINGS_TABLE_COLUMN_ORDER_OUT_OF_RANGE":
+    "El orden de las columnas de la tabla debe ser mayor o igual que 0.",
+  "error.reason.SETTINGS_TABLE_COLUMN_UNSUPPORTED":
+    "Una columna de la tabla no es compatible.",
+  "error.reason.SETTINGS_TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING":
+    "La actualización de la caché de imágenes de títulos ya está en curso.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID":
+    "El paquete de certificados de confianza debe contener certificados X.509 codificados en PEM.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS":
+    "El paquete de certificados de confianza solo puede contener bloques PEM de certificados X.509.",
+  "error.reason.SETTINGS_UI_ALL_FACETS_HIDDEN":
+    "Al menos un tipo de medio debe seguir visible.",
+  "error.reason.SETTINGS_ALL_FACETS_DISABLED":
+    "Al menos un tipo de medio debe seguir activado.",
+  "error.reason.SETTINGS_FACET_DISABLED":
+    "Este tipo de medio está desactivado en esta instancia.",
+  "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
+    "Los ajustes de columnas de una tabla incluyen la misma columna más de una vez.",
+  "error.reason.SETTINGS_VIEW_QUALITY_PROFILES_PERMISSION_DENIED":
+    "No tienes permiso para ver los perfiles de calidad.",
+  "error.reason.SETTINGS_VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED":
+    "No tienes permiso para ver los ajustes de la papelera de reciclaje.",
+  "error.reason.SETTINGS_VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED":
+    "No tienes permiso para ver los ajustes de verificación.",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT":
+    "El plugin de archivos comprimidos no admite este formato de archivo comprimido de subtítulos.",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT":
+    "La salida del plugin de archivos comprimidos salió de la raíz de salida.",
+  "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
+    "El archivo comprimido de subtítulos no contenía ningún archivo de subtítulos compatible.",
+  "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
+    "El archivo es demasiado pequeño para el hash de archivo de subtítulos.",
+  "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
+    "No se encontró el archivo multimedia.",
+  "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
+    "No hay proveedores de subtítulos activados configurados.",
+  "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
+    "El archivo complementario de subtítulos no debe ser un enlace simbólico.",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
+    "El archivo comprimido de subtítulos contiene demasiados archivos.",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES":
+    "El archivo comprimido de subtítulos tiene varios archivos de subtítulos con la misma clasificación.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES":
+    "Los artefactos de subtítulos contienen demasiados archivos.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS":
+    "El artefacto de subtítulos supera los límites de anidamiento o de entrada.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT":
+    "El artefacto de subtítulos se expande más allá del límite de 128 MiB.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED":
+    "Formato de artefacto de subtítulos no compatible.",
+  "error.reason.SUBTITLES_SUBTITLE_FORMAT_UNSUPPORTED":
+    "Formato de subtítulos no compatible.",
+  "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
+    "Código de idioma de subtítulos no válido.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "Ningún plugin de subtítulos instalado admite este tipo de proveedor.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
+    "Se debe indicar al menos un campo de la configuración del proveedor de subtítulos.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
     "Los ajustes del proveedor de subtítulos deben ser un objeto JSON válido.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
+    "El nombre de la configuración del proveedor de subtítulos no debe estar vacío.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del proveedor de subtítulos.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
     "Este proveedor de subtítulos no está configurado.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
+    "El tipo de proveedor de subtítulos no debe estar vacío.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":
+    "El archivo complementario de subtítulos cambió durante el sondeo de contenido.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT":
+    "El archivo complementario de subtítulos supera el límite de tamaño del sondeo de contenido.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_INVALID":
+    "El archivo complementario de subtítulos debe ser un archivo normal.",
+  "error.reason.SUBTITLES_TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.WORKFLOW_ACQUISITION_RECEIPT_REQUIRED":
+    "La búsqueda del ciclo de vida requiere un recibo aceptado para la ejecución de su tarea de adquisición.",
+  "error.reason.WORKFLOW_CLEANUP_IDENTITY_REQUIRED":
+    "La limpieza manual requiere el título y el tipo.",
+  "error.reason.WORKFLOW_DOWNLOAD_AWAITING_RETRY_RECONCILIATION":
+    "La descarga está esperando la conciliación del reintento.",
+  "error.reason.WORKFLOW_DOWNLOAD_BINDING_CHANGED_DURING_RETRY":
+    "La asociación de la descarga cambió durante el reintento; se requiere conciliación.",
+  "error.reason.WORKFLOW_DOWNLOAD_IDENTITY_UNRESOLVED":
+    "Esta descarga aún no tiene una identidad estable; sus orígenes siguen retenidos.",
+  "error.reason.WORKFLOW_DOWNLOAD_RETRY_OWNERSHIP_LOST":
+    "El reintento de la descarga ya no es propietario de esta tarea.",
+  "error.reason.WORKFLOW_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "No se encontró el envío de la descarga.",
+  "error.reason.WORKFLOW_IMPORT_NOT_FOUND": "No se encontró la importación.",
+  "error.reason.WORKFLOW_IMPORT_RELEASE_STALE":
+    "La importación cambió mientras se solicitaba su liberación; actualiza la cola.",
+  "error.reason.WORKFLOW_IMPORT_RETRY_DOWNLOAD_NOT_FOUND":
+    "No se encontró la descarga del reintento de importación.",
+  "error.reason.WORKFLOW_IMPORT_RUNNING":
+    "Esta descarga todavía se está importando; libera sus orígenes cuando termine.",
+  "error.reason.WORKFLOW_IMPORT_SOURCES_HELD":
+    "Otra importación de esta descarga retiene sus orígenes; actualiza la cola.",
+  "error.reason.WORKFLOW_OPERATION_NOT_FOUND": "No se encontró la operación.",
+  "error.reason.WORKFLOW_PASSWORD_RETRY_AWAITING_RECONCILIATION":
+    "El reintento con contraseña está esperando la conciliación; se conservó la asociación.",
+  "error.reason.WORKFLOW_RETRY_DOWNLOAD_MISMATCH":
+    "La respuesta del reintento pertenece a otra descarga; se requiere conciliación.",
+  "error.reason.WORKFLOW_RETRY_PROGRESS_CONFLICT":
+    "La respuesta del reintento contradice el progreso observado; se requiere conciliación.",
+  "error.reason.WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED":
+    "La limpieza de orígenes ya es propietaria de esta descarga.",
+  "error.ruleUnknownInputPath":
+    "Ruta de entrada de regla desconocida: {{path}}. Elige un campo documentado.",
+  "error.ruleDynamicInputPath":
+    "Esta ruta de entrada de la regla no se puede resolver de forma estática: {{path}}. Nombra el campo directamente.",
+  "error.rulePackageRequired": "La regla debe declarar su paquete asignado.",
+  "error.ruleInputImportUnsupported":
+    "Haz referencia a input directamente en lugar de importarlo con otro nombre.",
+  "error.ruleActionValueNotLiteral":
+    "Asigna a esta cabecera un literal simple: una cadena entre comillas, un número entero para set_lease_days o una lista de cadenas entre comillas para las cabeceras de etiquetas y de idioma de audio.",
+  "error.ruleActionValueInvalid":
+    "El valor de esta cabecera no es válido: un nombre no puede estar vacío, las etiquetas deben ser etiquetas válidas, una concesión va de 0 a 3650 días y los valores de monitorización e idioma deben ser los que ofrece Scryer.",
+  "error.ruleActionUnknownQualityProfile":
+    "Ningún perfil de calidad tiene este nombre, así que la regla no puede aplicarlo.",
+  "error.ruleActionUndefinedTag":
+    "Esta etiqueta no está definida en Ajustes › Etiquetas, así que se descarta cuando se aplica la regla.",
+  "settings.regoSnippet.shapeRequest":
+    "Establece la concesión que escribe una aprobación cuando se cumple un dato.",
+  "settings.regoSnippet.tagRequest":
+    "Etiqueta el título solicitado cuando se cumple un dato.",
+  "error.ruleHostHelperRedefined":
+    "days_since lo proporciona Scryer y no se puede redefinir. Da otro nombre a tu propia función auxiliar.",
+  "error.ruleUnreferencedRule":
+    "Esta regla no es una acción y nada más en el código fuente la usa. Revisa la ortografía si debía ser una acción.",
+  "error.ruleMatchRequired":
+    "Define una regla booleana match para este comparador del ciclo de vida.",
+  "error.ruleVoteRequired":
+    "Define un vote (approve, deny o manual), un valor que dé forma a la aprobación, o add_tags para esta regla de solicitudes.",
+  "error.reason.INTERFACE_ACTION_DEFINITION_CONFLICT":
+    "Elige una acción o una secuencia de acciones, no ambas.",
+  "error.reason.INTERFACE_ACTION_DEFINITION_REQUIRED":
+    "Elige una acción o una secuencia de acciones.",
+  "error.reason.INTERFACE_ACTION_SEQUENCE_INPUT_REQUIRED":
+    "Usa una entrada de secuencia de acciones para crear una secuencia.",
+  "error.reason.INTERFACE_ACTION_SCHEMA_VERSION_INVALID":
+    "La versión del esquema de la secuencia de acciones no puede ser negativa.",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_PARAMETERS_INVALID":
+    "Un paso de dejar de monitorizar solo acepta la opción de descendientes.",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_DESCENDANTS_REQUIRED":
+    "Elige si el paso de dejar de monitorizar incluye los descendientes.",
+  "error.reason.INTERFACE_ACTION_QUALITY_PARAMETERS_INVALID":
+    "Un paso de perfil de calidad solo acepta un perfil de destino.",
+  "error.reason.INTERFACE_ACTION_QUALITY_PROFILE_REQUIRED":
+    "Elige un perfil de calidad de destino para el paso.",
+  "error.reason.INTERFACE_ACTION_SEARCH_PARAMETERS_INVALID":
+    "Un paso de búsqueda solo acepta una condición de búsqueda.",
+  "error.reason.INTERFACE_ACTION_SEARCH_CONDITION_REQUIRED":
+    "Elige una condición de búsqueda para el paso.",
+  "error.reason.INTERFACE_ACTION_TAG_PARAMETERS_INVALID":
+    "Un paso de etiquetas solo acepta etiquetas.",
+  "error.reason.INTERFACE_ACTION_TAGS_REQUIRED":
+    "Elige etiquetas para el paso.",
+  "error.reason.INTERFACE_ACTION_PARAMETERS_UNEXPECTED":
+    "Este paso de acción no acepta parámetros.",
+  "error.reason.INTERFACE_REQUEST_SAMPLE_LEASE_CONFLICT":
+    "Elige una duración de concesión de la vista previa o una concesión ilimitada, no ambas.",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_INVALID":
+    "Elige una disponibilidad anunciada, en cines o estrenada.",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_FACET_UNSUPPORTED":
+    "La disponibilidad mínima solo se puede establecer en una película.",
+  "error.reason.INTERFACE_SEASON_FOLDERS_FACET_UNSUPPORTED":
+    "Las carpetas de temporada solo se pueden establecer para series o anime.",
+  "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
+    "La numeración de lanzamientos solo se puede establecer para series o anime.",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "La numeración de la biblioteca solo se puede establecer para series o anime.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
+    "La monitorización avanzada solo se puede establecer para series o anime.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
+    "Elige al menos una temporada o una película de la serie para la monitorización avanzada.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_MODE_INVALID":
+    "Usa la monitorización avanzada para elegir temporadas o películas de la serie.",
+  "error.reason.INTERFACE_METADATA_LANGUAGE_UNSUPPORTED":
+    "Elige un idioma de metadatos compatible.",
+  "error.reason.INTERFACE_SEARCH_OPTIONS_LIMIT_EXCEEDED":
+    "Elige como máximo 32 opciones de búsqueda.",
+  "error.reason.INTERFACE_SEARCH_ALIAS_INVALID":
+    "Los alias de búsqueda deben tener entre 1 y 200 caracteres sin caracteres de control.",
+  "error.reason.INTERFACE_ROOT_FOLDER_NOT_FOUND":
+    "Elige una raíz de biblioteca configurada.",
+  "error.reason.INTERFACE_ROOT_FOLDER_LIBRARY_MISMATCH":
+    "Elige una raíz de la biblioteca del título.",
+  "error.reason.INTERFACE_TITLE_LIBRARY_UNAVAILABLE":
+    "La biblioteca del título no está disponible.",
+  "error.reason.INTERFACE_SEARCH_LANGUAGE_UNSUPPORTED":
+    "Elige un idioma de búsqueda compatible.",
+  "error.reason.INTERFACE_CONFIG_JSON_INVALID":
+    "La configuración debe ser JSON válido.",
+  "error.reason.INTERFACE_NOTIFICATION_JSON_INVALID":
+    "La configuración de la notificación debe ser JSON válido.",
+  "error.reason.INTERFACE_LOGIN_FORM_REQUIRED":
+    "Activa el inicio de sesión con formulario antes de activar el inicio de sesión con servidor multimedia.",
+  "error.reason.INTERFACE_OAUTH_SESSION_REQUIRED":
+    "Usa una sesión OAuth para esta operación.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_MISSING": "El directorio no existe.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNREADABLE":
+    "El directorio no se puede leer.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNAVAILABLE":
+    "El directorio no se puede abrir.",
+  "error.reason.INTERFACE_RULE_ACTION_INVALID":
+    "La definición de la acción del ciclo de vida no es válida.",
+  "error.reason.INTERFACE_REQUEST_RULE_SAMPLE_INVALID":
+    "El ejemplo de la regla de solicitudes no es válido.",
+  "error.reason.INTERFACE_ACQUISITION_SCOPE_INVALID":
+    "La búsqueda automática requiere un título y, opcionalmente, una temporada, sin filtros de Buscados.",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_ABSOLUTE":
+    "Elige una ruta de directorio absoluta.",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "Elige un directorio.",
   "lists.refusal.routeAudioLanguageUnknown":
     "Scryer no reconoce el idioma de audio de una ruta.",
   "requests.requestedAudioLanguages": "Idiomas de audio solicitados",
