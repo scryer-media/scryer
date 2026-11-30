@@ -585,8 +585,7 @@ impl RateLimitRegistry {
                     .blocked_until
                     .lock()
                     .expect("host RPS observation lock poisoned")
-                    .map(|deadline| deadline.saturating_duration_since(now))
-                    .unwrap_or_default();
+                    .map_or_default(|deadline| deadline.saturating_duration_since(now));
                 HostRpsSnapshotEntry {
                     host_key: key.host.clone(),
                     lane: key.lane.clone(),
@@ -1006,7 +1005,7 @@ impl RateLimitRegistry {
             .destination_fallback_levels
             .lock()
             .expect("destination fallback level lock poisoned");
-        let current = levels.get(destination).map_or(0, |rung| rung.level);
+        let current = levels.get(destination).map_or_default(|rung| rung.level);
         if already_cooling && current > 0 {
             return RATE_LIMIT_FALLBACK_COOLDOWN_LADDER[current - 1];
         }
@@ -1205,7 +1204,7 @@ pub async fn read_body_bounded(
     if declared.is_some_and(|length| length > limit as u64) {
         return Err(BoundedBodyError::TooLarge { limit });
     }
-    let mut body = Vec::with_capacity(declared.map_or(0, |length| length as usize));
+    let mut body = Vec::with_capacity(declared.map_or_default(|length| length as usize));
     while let Some(chunk) = response.chunk().await.map_err(BoundedBodyError::Read)? {
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(BoundedBodyError::TooLarge { limit });
@@ -1848,10 +1847,7 @@ impl PinnedPluginHttpClientCache {
 
     /// How many clients the cache holds.
     pub fn len(&self) -> usize {
-        self.clients
-            .lock()
-            .map(|clients| clients.len())
-            .unwrap_or(0)
+        self.clients.lock().map_or_default(|clients| clients.len())
     }
 
     /// Whether the cache holds no client.
@@ -3472,10 +3468,7 @@ fn normalize_host_key(value: &str) -> String {
 
 fn host_is_loopback(host: &str) -> bool {
     matches!(host, "localhost" | "::1")
-        || host
-            .parse::<IpAddr>()
-            .map(|ip| ip.is_loopback())
-            .unwrap_or(false)
+        || host.parse::<IpAddr>().map_or_default(|ip| ip.is_loopback())
 }
 
 fn classify_host_rps_profile(host: &str) -> HostRpsProfileAssignment {
@@ -5050,8 +5043,7 @@ mod tests {
                     .key()
                     .labels()
                     .find(|label| label.key() == "destination")
-                    .map(|label| label.value().to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|label| label.value().to_string());
                 let value = match value {
                     metrics_util::debugging::DebugValue::Gauge(value) => value.into_inner(),
                     other => panic!("the cooldown deadline must be a gauge, got {other:?}"),
