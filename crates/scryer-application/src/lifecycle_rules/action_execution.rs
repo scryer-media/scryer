@@ -1314,6 +1314,8 @@ impl AppUseCase {
                         now,
                         stale_before,
                         held_after_evaluation,
+                        // Left due and untouched until its facet is turned on.
+                        &disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )
@@ -1334,13 +1336,6 @@ impl AppUseCase {
                     .expect("monitoring acts are read before the first candidate");
 
                 for candidate in due {
-                    // Left due and untouched until its facet is turned on.
-                    if disabled_facets
-                        .iter()
-                        .any(|facet| facet.as_str() == candidate.facet)
-                    {
-                        continue;
-                    }
                     if maximum.is_some_and(|max| {
                         titles_acted_on.len() >= max
                             && !titles_acted_on.contains(&candidate.title_id)
@@ -1542,6 +1537,8 @@ impl AppUseCase {
                         // waiting for its rule's next evaluation still means
                         // to patch, so the other side must not act around it.
                         None,
+                        // A frozen facet's candidate patches nothing this pass.
+                        disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )
@@ -1562,13 +1559,6 @@ impl AppUseCase {
                 cursor = Some(crate::LifecycleDueCursor::after(last));
                 let last_page = due.len() < LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE;
                 for candidate in due {
-                    // A frozen facet's candidate patches nothing this pass.
-                    if disabled_facets
-                        .iter()
-                        .any(|facet| facet.as_str() == candidate.facet)
-                    {
-                        continue;
-                    }
                     // A candidate patches only what was decided for it; the
                     // source's full tag lists are only the reason to look. One
                     // without decided actions never runs, so it patches nothing.

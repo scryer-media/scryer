@@ -594,6 +594,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&crate::LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<LifecycleCandidate>> {
@@ -618,6 +619,9 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                             | LifecycleCandidateState::Blocked
                     ) || (candidate.state == LifecycleCandidateState::Executing
                         && candidate.updated_at < stale_before))
+                    && !excluded_facets
+                        .iter()
+                        .any(|facet| facet.as_str() == candidate.facet)
                     && !held_after.is_some_and(|held_after| {
                         candidate.state == LifecycleCandidateState::Blocked
                             && candidate.updated_at > held_after

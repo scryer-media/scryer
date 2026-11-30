@@ -3308,16 +3308,18 @@ pub trait TitleRepository: Send + Sync {
             .collect();
         Ok(filtered)
     }
-    /// [`Self::list_page_after_id`] restricted to titles in `library_ids`:
-    /// the same titles in the same id order as filtering every page, with
-    /// full pages. An empty `library_ids` pages every library.
+    /// [`Self::list_page_after_id`] restricted to titles in `library_ids`
+    /// and outside `excluded_facets`: the same titles in the same id order as
+    /// filtering every page, with full pages. An empty `library_ids` pages
+    /// every library; an empty `excluded_facets` leaves out no facet.
     async fn list_page_after_id_in_libraries(
         &self,
         after_id: Option<String>,
         library_ids: &[String],
+        excluded_facets: &[MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<Title>> {
-        if library_ids.is_empty() {
+        if library_ids.is_empty() && excluded_facets.is_empty() {
             return self.list_page_after_id(after_id, limit).await;
         }
         let mut selected = Vec::new();
@@ -3328,10 +3330,10 @@ pub trait TitleRepository: Send + Sync {
                 break;
             };
             after_id = Some(last.id.clone());
-            selected.extend(
-                page.into_iter()
-                    .filter(|title| library_ids.contains(&title.library_id)),
-            );
+            selected.extend(page.into_iter().filter(|title| {
+                (library_ids.is_empty() || library_ids.contains(&title.library_id))
+                    && !excluded_facets.contains(&title.facet)
+            }));
         }
         selected.truncate(limit);
         Ok(selected)
@@ -12560,12 +12562,17 @@ pub trait LifecycleCandidateRepository: Send + Sync {
     /// examined again by every pass before it. An evaluation's own writes
     /// carry its start time, so a row it holds or refreshes is never left out.
     /// `None` leaves out nothing.
+    ///
+    /// `excluded_facets` leaves out candidates of those facets, which stay
+    /// due and untouched until the facet is turned on. Empty leaves out none.
+    #[allow(clippy::too_many_arguments)]
     async fn list_due_candidates(
         &self,
         rule_set_id: &str,
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>>;

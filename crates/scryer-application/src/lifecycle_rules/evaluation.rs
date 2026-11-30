@@ -1321,6 +1321,7 @@ impl AppUseCase {
                         .list_page_after_id_in_libraries(
                             after_id.clone(),
                             &rule_set.library_ids,
+                            &disabled_facets,
                             LIFECYCLE_EVALUATION_TITLE_CHUNK,
                         )
                         .await?
