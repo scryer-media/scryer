@@ -4611,3 +4611,20 @@ kind = "sql"
 file = "postgres/migrations/0374_arr_file_evidence.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 378
+description = "media server season items"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0378_media_server_playback_season_items.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0378_media_server_playback_season_items.sql"
+engine = "postgres"
+scope = "all"

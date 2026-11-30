@@ -5294,6 +5294,19 @@ pub trait MediaServerConnectionRepository: Send + Sync {
         }
         Ok(items)
     }
+    /// [`Self::list_playback_items_for_entities`], narrowed to one connection
+    /// when `connection_id` is given.
+    async fn list_playback_items_for_entities_on_connection(
+        &self,
+        connection_id: Option<&str>,
+        entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
+        let mut items = self.list_playback_items_for_entities(entities).await?;
+        if let Some(connection_id) = connection_id {
+            items.retain(|item| item.connection_id == connection_id);
+        }
+        Ok(items)
+    }
     async fn upsert_playback_items_for_connection(
         &self,
         _connection_id: &str,
@@ -5547,6 +5560,9 @@ pub struct MediaServerCatalogItem {
     pub provider_item_id: String,
     pub external_ids: Vec<scryer_domain::ExternalId>,
     pub series_provider_item_id: Option<String>,
+    /// The provider's season item that holds an episode, when the payload
+    /// names one.
+    pub season_provider_item_id: Option<String>,
     pub season_number: Option<i32>,
     pub episode_number: Option<i32>,
     pub episode_number_end: Option<i32>,

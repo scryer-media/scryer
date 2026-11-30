@@ -8294,6 +8294,9 @@ impl MediaServerConnection {
 pub enum MediaServerPlaybackEntityKind {
     Title,
     Episode,
+    /// A season, keyed by its collection id. Seasons have no playback link
+    /// or signal of their own; the row only names the provider's item.
+    Season,
 }
 
 impl MediaServerPlaybackEntityKind {
@@ -8301,6 +8304,7 @@ impl MediaServerPlaybackEntityKind {
         match self {
             Self::Title => "title",
             Self::Episode => "episode",
+            Self::Season => "season",
         }
     }
 
@@ -8308,6 +8312,7 @@ impl MediaServerPlaybackEntityKind {
         match value {
             "title" => Some(Self::Title),
             "episode" => Some(Self::Episode),
+            "season" => Some(Self::Season),
             _ => None,
         }
     }
