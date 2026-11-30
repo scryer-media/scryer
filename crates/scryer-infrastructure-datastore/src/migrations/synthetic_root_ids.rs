@@ -327,6 +327,7 @@ fn repo_err(error: impl std::fmt::Display) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn root(id: &str, path: &str) -> RootRow {
         RootRow {
@@ -412,6 +413,6 @@ mod tests {
             root("root-b", "/data/movies"),
         ])
         .expect_err("two roots on one path must not migrate silently");
-        assert!(matches!(error, AppError::Repository(_)));
+        assert_matches!(error, AppError::Repository(_));
     }
 }
