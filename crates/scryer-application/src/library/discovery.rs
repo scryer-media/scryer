@@ -883,7 +883,7 @@ pub(crate) fn is_title_part_folder_name(name: &str) -> bool {
     }
     ["disc", "disk", "cd", "dvd"].iter().any(|prefix| {
         name.strip_prefix(prefix).is_some_and(|rest| {
-            let digits = rest.strip_prefix([' ', '_', '-', '.']).unwrap_or(rest);
+            let digits = rest.trim_prefix([' ', '_', '-', '.']);
             (1..=2).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
         })
     })

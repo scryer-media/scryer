@@ -416,7 +416,7 @@ fn truncate_rule_error_detail(detail: &str) -> String {
         .map(str::trim)
         .rfind(|line| !line.is_empty())
         .unwrap_or_default();
-    let last_line = last_line.strip_prefix("error:").unwrap_or(last_line);
+    let last_line = last_line.trim_prefix("error:");
     let detail = single_line(last_line);
     let mut chars = detail.chars();
     let truncated: String = chars.by_ref().take(RULE_ERROR_DETAIL_MAX_CHARS).collect();

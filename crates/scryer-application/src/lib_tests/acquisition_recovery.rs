@@ -4922,7 +4922,7 @@ async fn acquisition_cycle_submits_one_hundred_episode_fallbacks_after_empty_pac
                 (Some(_season), Some(_episode)) => format!("{query}.1080p.WEB-DL"),
                 (Some(season), None) => {
                     let season_token = format!(" S{season:02}");
-                    let base_query = query.strip_suffix(&season_token).unwrap_or(query.as_str());
+                    let base_query = query.trim_suffix(&season_token);
                     format!("{base_query} Season {season} - (1 - 2) [Typis]")
                 }
                 (None, _) => format!("{query}.2024.1080p.WEB-DL"),

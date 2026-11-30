@@ -2487,7 +2487,7 @@ fn prefix_app_error(error: AppError, release_title: &str) -> AppError {
     }
     let reason = error.validation_reason();
     let rendered = error.to_string();
-    let detail = rendered.strip_prefix("validation: ").unwrap_or(&rendered);
+    let detail = rendered.trim_prefix("validation: ");
     let message = format!("{release_title}: {detail}");
     match reason {
         Some(reason) => AppError::validation_refused(reason, message),

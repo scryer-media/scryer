@@ -1281,7 +1281,7 @@ fn named_callout(m: &[char]) -> ParseResult<Token> {
         args.split(',')
             .filter(|arg| !arg.is_empty())
             .map(|arg| {
-                let digits = arg.strip_prefix(['+', '-']).unwrap_or(arg);
+                let digits = arg.trim_prefix(['+', '-']);
                 if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
                     CalloutArg::Number(arg.parse::<f64>().unwrap_or(f64::NAN))
                 } else {

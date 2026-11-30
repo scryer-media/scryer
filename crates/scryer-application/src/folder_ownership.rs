@@ -3145,8 +3145,7 @@ mod tests {
             let relative = |fixture: &GuardFixture, title: &Title| {
                 title.folder_path.as_deref().map(|recorded| {
                     recorded
-                        .strip_prefix(&path_to_stored_string(&fixture.root))
-                        .unwrap_or(recorded)
+                        .trim_prefix(&path_to_stored_string(&fixture.root))
                         .to_string()
                 })
             };
