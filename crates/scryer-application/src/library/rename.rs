@@ -5227,6 +5227,8 @@ struct RenameCommonTokens {
     video_codec: String,
     audio_codec: String,
     audio_channels: String,
+    audio_languages: String,
+    video_bit_depth: String,
     group: String,
     extension: String,
 }
@@ -5729,6 +5731,8 @@ fn insert_common_rename_tokens(tokens: &mut BTreeMap<String, String>, common: Re
     tokens.insert("video_codec".to_string(), common.video_codec);
     tokens.insert("audio_codec".to_string(), common.audio_codec);
     tokens.insert("audio_channels".to_string(), common.audio_channels);
+    tokens.insert("audio_languages".to_string(), common.audio_languages);
+    tokens.insert("video_bit_depth".to_string(), common.video_bit_depth);
     tokens.insert("group".to_string(), common.group);
     tokens.insert("ext".to_string(), common.extension);
 }
@@ -5761,6 +5765,8 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
             | "season"
@@ -5789,6 +5795,8 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
     ) || TITLE_EXTERNAL_ID_TOKENS
@@ -5882,6 +5890,8 @@ pub(crate) struct RenameMediaEvidence {
     video_codec_parsed: Option<crate::release_parser::VideoCodec>,
     audio_codec_parsed: Option<String>,
     audio_channels_parsed: Option<String>,
+    audio_languages: Vec<String>,
+    video_bit_depth: Option<i32>,
     release_group: Option<String>,
     edition: Option<String>,
 }
@@ -5908,6 +5918,8 @@ impl RenameMediaEvidence {
             video_codec_parsed: media_file.video_codec_parsed,
             audio_codec_parsed: non_empty_owned(media_file.audio_codec_parsed.clone()),
             audio_channels_parsed: non_empty_owned(media_file.audio_channels_parsed.clone()),
+            audio_languages: media_file.audio_languages.clone(),
+            video_bit_depth: media_file.video_bit_depth,
             release_group: non_empty_owned(media_file.release_group.clone()),
             edition: non_empty_owned(media_file.edition.clone()),
         }
@@ -5932,6 +5944,8 @@ impl RenameMediaEvidence {
             video_hdr_format: non_empty_owned(analysis.video_hdr_format.clone()),
             dovi_profile: analysis.dovi_profile,
             dovi_bl_compat_id: analysis.dovi_bl_compat_id,
+            audio_languages: analysis.audio_languages.clone(),
+            video_bit_depth: analysis.video_bit_depth,
             ..Self::default()
         }
     }
@@ -5975,6 +5989,8 @@ fn resolve_rename_common_metadata_from_evidence(
         video_codec_parsed,
         audio_codec_parsed,
         audio_channels_parsed,
+        audio_languages,
+        video_bit_depth,
         release_group,
         edition,
     } = evidence;
@@ -6027,6 +6043,17 @@ fn resolve_rename_common_metadata_from_evidence(
                 .flatten()
         })
         .unwrap_or_default();
+    let audio_languages = crate::media::language::normalize_detected_audio_languages(
+        audio_languages.iter().map(String::as_str),
+    )
+    .iter()
+    .map(|code| code.to_ascii_uppercase())
+    .collect::<Vec<_>>()
+    .join("+");
+    let video_bit_depth = video_bit_depth
+        .filter(|depth| *depth > 0)
+        .map(|depth| depth.to_string())
+        .unwrap_or_default();
     let group = release_group
         .or_else(|| parsed_current.release_group.clone())
         .unwrap_or_default();
@@ -6047,6 +6074,8 @@ fn resolve_rename_common_metadata_from_evidence(
             video_codec,
             audio_codec,
             audio_channels,
+            audio_languages,
+            video_bit_depth,
             group,
             extension: extension.to_string(),
         },

@@ -1022,6 +1022,8 @@ const ja: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "映像コーデック（例: x265）",
   "settings.renameTokenAudioCodec": "音声コーデック（例: DTS）",
   "settings.renameTokenAudioChannels": "音声チャンネル（例: 5.1）",
+  "settings.renameTokenAudioLanguages": "音声トラックの言語（例: JPN+ENG）",
+  "settings.renameTokenVideoBitDepth": "映像のビット深度（例: 10）",
   "settings.renameTokenSeason": "シーズン番号",
   "settings.renameTokenSeasonOrder": "シーズン順序（物語上の位置）",
   "settings.renameTokenSeasonName": "コミュニティ番号でのシーズン名",

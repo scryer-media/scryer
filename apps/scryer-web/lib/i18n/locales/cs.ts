@@ -1605,6 +1605,8 @@ const cs: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video kodek (např. x265)",
   "settings.renameTokenAudioCodec": "Zvukový kodek (např. DTS)",
   "settings.renameTokenAudioChannels": "Zvukové kanály (např. 5.1)",
+  "settings.renameTokenAudioLanguages": "Jazyky zvukových stop (např. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Bitová hloubka videa (např. 10)",
   "settings.renameTokenSeason": "Číslo řady",
   "settings.renameTokenSeasonOrder": "Pořadí řady (narativní pozice)",
   "settings.renameTokenSeasonName": "Název řady podle komunitního číslování",

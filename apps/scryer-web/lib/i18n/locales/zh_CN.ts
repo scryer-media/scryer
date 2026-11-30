@@ -940,6 +940,8 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "视频编码器（例如 x265）",
   "settings.renameTokenAudioCodec": "音频编码器（例如 DTS）",
   "settings.renameTokenAudioChannels": "音频声道（例如 5.1）",
+  "settings.renameTokenAudioLanguages": "音轨语言（例如 JPN+ENG）",
+  "settings.renameTokenVideoBitDepth": "视频位深（例如 10）",
   "settings.renameTokenSeason": "季号",
   "settings.renameTokenSeasonOrder": "季序（叙事位置）",
   "settings.renameTokenSeasonName": "社区编号下的季名",

@@ -1457,6 +1457,8 @@ const ru: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Видеокодек (например, x265)",
   "settings.renameTokenAudioCodec": "Аудиокодек (например, DTS)",
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
+  "settings.renameTokenAudioLanguages": "Языки звуковых дорожек (например, JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Глубина цвета видео в битах (например, 10)",
   "settings.renameTokenSeason": "Номер сезона",
   "settings.renameTokenSeasonOrder": "Порядок сезона (позиция в сюжете)",
   "settings.renameTokenSeasonName": "Название сезона при нумерации сообщества",

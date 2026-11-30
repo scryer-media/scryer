@@ -6259,6 +6259,8 @@ const en: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video codec (e.g. x265)",
   "settings.renameTokenAudioCodec": "Audio codec (e.g. DTS)",
   "settings.renameTokenAudioChannels": "Audio channels (e.g. 5.1)",
+  "settings.renameTokenAudioLanguages": "Audio track languages (e.g. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Video bit depth (e.g. 10)",
   "settings.renameTokenSeason": "Season number",
   "settings.renameTokenSeasonOrder": "Season order (narrative position)",
   "settings.renameTokenSeasonName": "Season name under Community numbering",

@@ -1033,6 +1033,8 @@ const pt_BR: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec de vídeo (ex: x265)",
   "settings.renameTokenAudioCodec": "Codec de áudio (ex: DTS)",
   "settings.renameTokenAudioChannels": "Canais de áudio (ex: 5.1)",
+  "settings.renameTokenAudioLanguages": "Idiomas das faixas de áudio (ex: JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Profundidade de bits do vídeo (ex: 10)",
   "settings.renameTokenSeason": "Número da temporada",
   "settings.renameTokenSeasonOrder": "Ordem da temporada (posição narrativa)",
   "settings.renameTokenSeasonName":

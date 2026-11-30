@@ -1030,6 +1030,8 @@ const de: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video-Codec (z.B. x265)",
   "settings.renameTokenAudioCodec": "Audio-Codec (z.B. DTS)",
   "settings.renameTokenAudioChannels": "Audiokanäle (z.B. 5.1)",
+  "settings.renameTokenAudioLanguages": "Sprachen der Audiospuren (z.B. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Video-Bittiefe (z.B. 10)",
   "settings.renameTokenSeason": "Staffelnummer",
   "settings.renameTokenSeasonOrder": "Staffelreihenfolge (narrative Position)",
   "settings.renameTokenSeasonName": "Staffelname bei Community-Nummerierung",

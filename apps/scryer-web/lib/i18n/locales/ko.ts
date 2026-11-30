@@ -1004,6 +1004,8 @@ const ko: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "비디오 코덱 (예: x265)",
   "settings.renameTokenAudioCodec": "오디오 코덱 (예: DTS)",
   "settings.renameTokenAudioChannels": "오디오 채널 (예: 5.1)",
+  "settings.renameTokenAudioLanguages": "오디오 트랙 언어 (예: JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "비디오 비트 심도 (예: 10)",
   "settings.renameTokenSeason": "시즌 번호",
   "settings.renameTokenSeasonOrder": "시즌 순서 (서사 위치)",
   "settings.renameTokenSeasonName": "커뮤니티 번호 지정의 시즌 이름",
