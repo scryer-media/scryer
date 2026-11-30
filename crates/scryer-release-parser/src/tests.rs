@@ -5825,6 +5825,8 @@ fn a_bracketed_4k_tag_reads_exactly_as_2160p() {
         "[Grp][4K] Show A - S01E09",
         "[Grp][4K] Show A - 167",
         "[Grp][4K] Show A - EP167 [E1234567]",
+        "[Grp][4K] Show A - EP167 [5F72041A]",
+        "[Grp][4K] Show A - 1080",
         "[Grp] Show A - 167 [4K]",
         "[Grp] Show A - S01E09 [4K][HEVC]",
         "[Grp][4K] Show A (Book 6) - Episodes 104-132",
