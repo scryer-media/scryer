@@ -96,7 +96,9 @@ fn restore_target_fingerprint(reading: PathReading) -> String {
     scryer_disk::restore_target_state(reading)
 }
 
-/// Whether the file `reading` shows at `path` may be replaced.
+/// Whether the file `reading` shows at `path` may be replaced. A link is
+/// replaced like a file: the recycle bin takes it as the same link, and never
+/// reads or touches what it names.
 fn validate_replace_existing_restore_target(
     path: &Path,
     reading: PathReading,
@@ -106,16 +108,7 @@ fn validate_replace_existing_restore_target(
         return Ok(());
     };
 
-    if kind == EntryKind::Symlink {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::SYMLINK_REFUSED,
-            format!(
-                "refusing to replace restore destination {} because it is a symlink",
-                path.display()
-            ),
-        ));
-    }
-    if kind != EntryKind::File {
+    if kind != EntryKind::File && kind != EntryKind::Symlink {
         return Err(AppError::validation_refused(
             crate::error_reasons::jobs::REGULAR_FILE_REQUIRED,
             format!(
@@ -2742,13 +2735,10 @@ impl AppUseCase {
                 .map(|value| value.to_string_lossy().into_owned())
                 .unwrap_or_default(),
             nfo_path: None,
-            // A restored link counts as no bytes; what it names is not read.
-            size_bytes: if manifest.link_target.is_some() {
-                Some(0)
-            } else {
-                (Disk::process().follow(restored_to).await.size())
-                    .and_then(|len| i64::try_from(len).ok())
-            },
+            // The row carries the size of the file a restored link names, as
+            // an imported link's row does; a dead link has none.
+            size_bytes: (Disk::process().follow(restored_to).await.size())
+                .and_then(|len| i64::try_from(len).ok()),
             source_signature_scheme: None,
             source_signature_value: None,
         };

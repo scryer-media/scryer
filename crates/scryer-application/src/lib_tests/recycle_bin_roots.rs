@@ -2378,6 +2378,209 @@ async fn a_failed_confirmed_restore_keeps_the_bad_file_mark() {
     );
 }
 
+/// A recycled file of the kept title, and the app with its bin at the root.
+#[cfg(unix)]
+async fn recycled_kept_feature(fixture: &TitleDeleteFixture) -> (AppUseCase, PathBuf, String) {
+    let root_a = fixture.fixture.root_a();
+    let original = root_a
+        .join("Synthetic Other Feature (2002)")
+        .join("synthetic-other-feature.mkv");
+    std::fs::write(&original, "synthetic-other-feature content").unwrap();
+    let mut manifest = removal_manifest(&original);
+    manifest.title_id = Some(fixture.kept.id.clone());
+    let recycled = crate::recycle_bin::recycle_file(
+        &crate::recycle_bin::RecycleBinConfig {
+            enabled: true,
+            base_path: root_a.join(".scryer-recycle"),
+            retention_days: 7,
+            cleanup_enabled: true,
+            validation_error: None,
+            source_roots: vec![root_a.clone()],
+        },
+        &original,
+        manifest,
+        crate::location::model::VerificationDepth::Full,
+    )
+    .await
+    .unwrap()
+    .expect("file recycled");
+    let entry_id = recycled
+        .recycled_path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .unwrap()
+        .to_string();
+    (fixture.with_bin_setting(None), original, entry_id)
+}
+
+/// Restoring over a library link with "replace existing" puts the link in
+/// the recycle bin as the same link, so it can be restored in turn. What the
+/// link names is never read or touched. The link names a file in the title's
+/// own folder: the restore's folder-ownership check resolves the destination,
+/// so a link naming a file outside the folder is refused before this point.
+#[cfg(unix)]
+#[tokio::test]
+async fn replacing_a_linked_occupant_on_restore_recycles_the_link_as_a_link() {
+    let fixture = TitleDeleteFixture::new().await;
+    let (app, original, entry_id) = recycled_kept_feature(&fixture).await;
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(jobs.clone()));
+    let payload = original.with_file_name("synthetic-other-feature.alternate.mkv");
+    std::fs::write(&payload, b"synthetic mounted payload").unwrap();
+    std::os::unix::fs::symlink(&payload, &original).unwrap();
+
+    let preview = app
+        .preview_restore_recycled_items(&fixture.user, vec![entry_id.clone()])
+        .await
+        .unwrap();
+    assert!(preview.items[0].destination_occupied);
+    let accepted = app
+        .start_restore_recycled_items_job(
+            &fixture.user,
+            vec![entry_id.clone()],
+            crate::RecycleRestoreConflictPolicy::ReplaceExisting,
+            &preview.fingerprint,
+            false,
+        )
+        .await
+        .expect("a link may be replaced");
+    let run = crate::test_wait::wait_for("the restore job finishes", || async {
+        jobs.runs
+            .lock()
+            .await
+            .iter()
+            .find(|run| run.id == accepted.job_run.id && run.status.is_terminal())
+            .cloned()
+    })
+    .await;
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+
+    let restored = std::fs::symlink_metadata(&original).unwrap();
+    assert!(restored.is_file(), "the recycled file is back in place");
+    assert_eq!(
+        std::fs::read_to_string(&original).unwrap(),
+        "synthetic-other-feature content"
+    );
+    let items = app.list_recycled_items(&fixture.user, None).await.unwrap();
+    let displaced = items
+        .iter()
+        .find(|item| item.id != entry_id)
+        .expect("the link is recycled as a new entry");
+    assert_eq!(displaced.reason, "restore_replaced");
+    assert_eq!(displaced.size_bytes, 0, "a link counts as no bytes");
+    assert_eq!(displaced.original_path, original.to_string_lossy());
+    let displaced_link = fixture
+        .fixture
+        .root_a()
+        .join(".scryer-recycle")
+        .join(&displaced.id)
+        .join("synthetic-other-feature.mkv");
+    assert_eq!(std::fs::read_link(&displaced_link).unwrap(), payload);
+    let payload_metadata = std::fs::symlink_metadata(&payload).unwrap();
+    assert!(payload_metadata.is_file());
+    assert_eq!(
+        std::fs::read(&payload).unwrap(),
+        b"synthetic mounted payload"
+    );
+}
+
+/// A recycled library link comes back as the same link, and its catalogue row
+/// carries the size of the file it names, as an imported link's row does.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_restored_link_is_catalogued_with_the_size_of_the_file_it_names() {
+    let fixture = TitleDeleteFixture::new().await;
+    let root_a = fixture.fixture.root_a();
+    let original = root_a
+        .join("Synthetic Other Feature (2002)")
+        .join("synthetic-other-feature.mkv");
+    let mount = tempfile::tempdir().unwrap();
+    let payload = mount.path().join("payload.mkv");
+    std::fs::write(&payload, b"synthetic mounted payload").unwrap();
+    std::os::unix::fs::symlink(&payload, &original).unwrap();
+    let mut manifest = removal_manifest(&original);
+    manifest.title_id = Some(fixture.kept.id.clone());
+    let recycled = crate::recycle_bin::recycle_file(
+        &crate::recycle_bin::RecycleBinConfig {
+            enabled: true,
+            base_path: root_a.join(".scryer-recycle"),
+            retention_days: 7,
+            cleanup_enabled: true,
+            validation_error: None,
+            source_roots: vec![root_a.clone()],
+        },
+        &original,
+        manifest,
+        crate::location::model::VerificationDepth::Full,
+    )
+    .await
+    .unwrap()
+    .expect("link recycled");
+    let entry_id = recycled
+        .recycled_path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .unwrap()
+        .to_string();
+    let app = fixture.with_bin_setting(None);
+
+    assert!(
+        app.restore_recycled_item(&fixture.user, &entry_id)
+            .await
+            .unwrap()
+    );
+
+    assert_eq!(std::fs::read_link(&original).unwrap(), payload);
+    let rows = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&fixture.kept.id)
+        .await
+        .unwrap();
+    let row = rows
+        .iter()
+        .find(|row| Path::new(&row.file_path) == original.as_path())
+        .expect("the restored link is catalogued");
+    assert_eq!(row.size_bytes, b"synthetic mounted payload".len() as i64);
+    assert_eq!(
+        std::fs::read(&payload).unwrap(),
+        b"synthetic mounted payload"
+    );
+}
+
+/// A folder at the restore destination is still never replaced.
+#[cfg(unix)]
+#[tokio::test]
+async fn replacing_a_folder_on_restore_is_still_refused() {
+    let fixture = TitleDeleteFixture::new().await;
+    let (app, original, entry_id) = recycled_kept_feature(&fixture).await;
+    std::fs::create_dir(&original).unwrap();
+
+    let preview = app
+        .preview_restore_recycled_items(&fixture.user, vec![entry_id.clone()])
+        .await
+        .unwrap();
+    let refusal = app
+        .start_restore_recycled_items_job(
+            &fixture.user,
+            vec![entry_id],
+            crate::RecycleRestoreConflictPolicy::ReplaceExisting,
+            &preview.fingerprint,
+            false,
+        )
+        .await
+        .expect_err("a folder is not replaced");
+
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(crate::error_reasons::jobs::REGULAR_FILE_REQUIRED)
+    );
+    assert!(original.is_dir());
+}
+
 /// A reported file's library path, its copy left in the download folder it
 /// was imported from, and unrelated files beside each.
 struct DownloadCopyFixture {

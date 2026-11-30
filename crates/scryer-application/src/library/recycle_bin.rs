@@ -4995,6 +4995,49 @@ mod tests {
         assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
     }
 
+    /// A link recycle interrupted after the bin's link was placed but before
+    /// the library link was removed leaves both and a pending entry. The
+    /// stale-entry pass commits it: the library link stays, the bin keeps its
+    /// own link, and a purge later removes only the bin's.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_interrupted_link_recycle_keeps_the_library_link_and_completes_the_entry() {
+        let fixture = LinkedLibrary::new(Path::to_path_buf, "library");
+        let config = fixture.config();
+        let pending = recycle_file_pending(
+            &config,
+            &fixture.link,
+            link_manifest(&fixture.link),
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap()
+        .expect("the link was there");
+        // The process stopped before the library link was removed.
+        std::os::unix::fs::symlink(&fixture.target, &fixture.link).unwrap();
+        let mut manifest = read_manifest(&pending.entry_dir).await.unwrap().unwrap();
+        assert_eq!(manifest.status.as_deref(), Some(RECYCLE_STATUS_PENDING));
+        manifest.recycled_at = (Utc::now()
+            - chrono::Duration::hours(STALE_PENDING_RECYCLE_ENTRY_GRACE_HOURS + 1))
+        .to_rfc3339();
+        write_manifest(&pending.entry_dir, &manifest).await.unwrap();
+
+        assert_eq!(reconcile_stale_pending_entries(&config).await.unwrap(), 1);
+
+        assert_eq!(std::fs::read_link(&fixture.link).unwrap(), fixture.target);
+        assert_eq!(
+            std::fs::read_link(&pending.recycled_path).unwrap(),
+            fixture.target
+        );
+        let listed = list_committed_entries(&config).await.unwrap();
+        assert_eq!(listed.len(), 1, "the entry completes and is listed");
+
+        assert_eq!(purge_all(&config).await.unwrap(), 1);
+        assert!(!pending.entry_dir.exists());
+        assert_eq!(std::fs::read_link(&fixture.link).unwrap(), fixture.target);
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
     #[test]
     fn a_manifest_written_before_links_were_recycled_reads_as_a_regular_file() {
         let older = r#"{
