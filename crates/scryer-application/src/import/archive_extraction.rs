@@ -2189,6 +2189,62 @@ mod tests {
         assert_eq!(environment_backoff(u32::MAX).num_minutes(), 360);
     }
 
+    // A content-coded plugin failure on a workspace volume that ran out of
+    // room uses no attempt and waits out the backoff; with room left it uses
+    // one, as before.
+    #[cfg(feature = "runtime-archives")]
+    #[test]
+    fn a_failure_on_a_full_workspace_volume_uses_no_attempt() {
+        const GIB: u64 = 1024 * 1024 * 1024;
+        let now = Utc::now();
+        let extracting = ArchiveExtractionRecord {
+            client_id: "synthetic-client".to_string(),
+            client_item_id: "synthetic-item".to_string(),
+            state: ArchiveExtractionState::Extracting,
+            workspace_path: "/synthetic/workspace".to_string(),
+            archive_digest: None,
+            attempts: 1,
+            last_reason_code: None,
+            last_failure_kind: None,
+            environment_failures: 0,
+            output_count: 0,
+            output_bytes: 0,
+            next_attempt_at: None,
+            settled_at: None,
+            created_at: now,
+            updated_at: now,
+        };
+        let content = || AppError::ArchiveExtractionFailed {
+            message: "extract_rar: synthetic".to_string(),
+        };
+        let apply = |error: &AppError| match ArchiveExtractionFailureKind::of(error) {
+            ArchiveExtractionFailureKind::Content => {
+                failed_attempt(extracting.clone(), reasons::FAILED, now)
+            }
+            ArchiveExtractionFailureKind::Environment => {
+                environment_failure(extracting.clone(), reasons::FAILED, now)
+            }
+        };
+
+        let full = archive_extractor::classify_on_workspace_volume(content(), Some(40 * GIB), 0);
+        let record = apply(&full);
+        assert_eq!(record.attempts, 0, "no attempt is used");
+        assert_eq!(
+            record.last_failure_kind,
+            Some(ArchiveExtractionFailureKind::Environment)
+        );
+        assert_eq!(record.next_attempt_at, Some(now + environment_backoff(1)));
+
+        let ample =
+            archive_extractor::classify_on_workspace_volume(content(), Some(40 * GIB), 30 * GIB);
+        let record = apply(&ample);
+        assert_eq!(record.attempts, 1, "the attempt is used");
+        assert_eq!(
+            record.last_failure_kind,
+            Some(ArchiveExtractionFailureKind::Content)
+        );
+    }
+
     // A failure of the archives counts, and so does one every pass would
     // repeat; a timeout or another failure on Scryer's side is given back.
     #[test]

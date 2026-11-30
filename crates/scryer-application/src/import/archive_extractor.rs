@@ -1350,16 +1350,17 @@ async fn extract_with_archive_plugin(
     // Scratch is separately capped on the host's actual scratch volume.
     let scratch_dir = std::env::temp_dir();
     let capacity = crate::disk::capacity::StorageCapacity::process();
-    let output_space = archive_output_space(
-        &capacity,
-        &output_dir,
-        capacity
-            .refresh(
-                output_dir.clone(),
-                crate::disk::capacity::STORAGE_CAPACITY_SAMPLE_TIMEOUT,
-            )
-            .await,
-    );
+    let output_probe = capacity
+        .refresh(
+            output_dir.clone(),
+            crate::disk::capacity::STORAGE_CAPACITY_SAMPLE_TIMEOUT,
+        )
+        .await;
+    let output_available_before = output_probe
+        .as_ref()
+        .ok()
+        .map(|space| space.available_bytes);
+    let output_space = archive_output_space(&capacity, &output_dir, output_probe);
     let scratch_space = capacity
         .refresh(
             scratch_dir.clone(),
@@ -1417,6 +1418,21 @@ async fn extract_with_archive_plugin(
     } else {
         (Vec::new(), Vec::new())
     };
+    // One free-space read of the workspace volume, only for a failure the
+    // plugin coded as the archives' own, and before its partial output is
+    // removed: a write that failed on a full volume is reported the same way.
+    let available_at_failure = if failure_may_be_a_full_volume(&response) {
+        capacity
+            .refresh(
+                output_dir.clone(),
+                crate::disk::capacity::STORAGE_CAPACITY_SAMPLE_TIMEOUT,
+            )
+            .await
+            .ok()
+            .map(|space| space.available_bytes)
+    } else {
+        None
+    };
     match handle_archive_plugin_response(archive_type, output_dir.clone(), response, totals) {
         Ok(()) => {
             if !replacements.is_empty() {
@@ -1436,7 +1452,45 @@ async fn extract_with_archive_plugin(
             Ok(ArchiveAttempt::Extracted(processed_recovery))
         }
         Err(error) if password_rejected => Ok(ArchiveAttempt::PasswordRejected(error)),
-        Err(error) => Err(error),
+        Err(error) => Err(match available_at_failure {
+            Some(available) => {
+                classify_on_workspace_volume(error, output_available_before, available)
+            }
+            None => error,
+        }),
+    }
+}
+
+/// Whether a plugin response is a `Failed` coded as the archives' content,
+/// the one case where the workspace volume is read again. A code that
+/// already names a host write (`write_output` and the folder codes) or a
+/// password needs no read.
+fn failure_may_be_a_full_volume(response: &ArchivePluginProcessResponse) -> bool {
+    response.status == ArchivePluginStatus::Failed
+        && response.error_code.as_deref().is_none_or(|code| {
+            code != "password_or_corruption" && !plugin_failure_is_host_side(code)
+        })
+}
+
+/// A content failure on a workspace volume that ran out of room is Scryer's
+/// side. The volume ran out when the space left at the failure, with the
+/// partial output still in place, is below the reserve every attempt keeps
+/// back from its budget ([`archive_space_reserve`] of the space before the
+/// attempt, 512 MiB when that read failed): the attempt used all the room it
+/// was given. Any other content failure stays the archives'.
+pub(super) fn classify_on_workspace_volume(
+    error: AppError,
+    available_before: Option<u64>,
+    available_at_failure: u64,
+) -> AppError {
+    let reserve = archive_space_reserve(available_before.unwrap_or(u64::MAX));
+    match error {
+        AppError::ArchiveExtractionFailed { message } if available_at_failure < reserve => {
+            AppError::Repository(format!(
+                "archive workspace volume ran out of space: {message}"
+            ))
+        }
+        error => error,
     }
 }
 
@@ -1465,7 +1519,13 @@ fn archive_output_space(
 }
 
 fn usable_archive_space(available: u64) -> u64 {
-    available.saturating_sub((512 * 1024 * 1024).min(available / 20))
+    available.saturating_sub(archive_space_reserve(available))
+}
+
+/// The free space an attempt leaves untouched: 5% of the volume's free
+/// space, at most 512 MiB.
+fn archive_space_reserve(available: u64) -> u64 {
+    (512 * 1024 * 1024).min(available / 20)
 }
 
 async fn archive_storage_is_shared(output: &Path, scratch: &Path) -> bool {
@@ -1843,9 +1903,11 @@ fn archive_plugin_failure_error(error_code: Option<&str>, message: Option<&str>)
 }
 
 /// The archive plugin's failure codes for a read or write of the host's own
-/// folders: the download's directory listing, the workspace it writes into,
-/// and the PAR2 scratch it stages in. They fail on Scryer's side, not on the
-/// archives; every other `Failed` response is the archives' content.
+/// folders: the download's directory listing, the workspace it writes into
+/// (`write_output` is a failed write of extracted bytes), and the PAR2
+/// scratch it stages in. They fail on Scryer's side, not on the archives;
+/// every other `Failed` response is the archives' content unless the
+/// workspace volume had run out of room ([`classify_on_workspace_volume`]).
 fn plugin_failure_is_host_side(code: &str) -> bool {
     matches!(
         code,
@@ -1853,6 +1915,7 @@ fn plugin_failure_is_host_side(code: &str) -> bool {
             | "create_file"
             | "create_output"
             | "create_parent"
+            | "write_output"
             | "read_volumes"
             | "par2_scratch"
             | "par2_stage"
@@ -4957,6 +5020,7 @@ mod tests {
             "create_file",
             "create_output",
             "create_parent",
+            "write_output",
             "read_volumes",
             "par2_scratch",
             "par2_stage",
@@ -4969,6 +5033,82 @@ mod tests {
                 "{code}"
             );
         }
+    }
+
+    fn failed_response(code: Option<&str>) -> ArchivePluginProcessResponse {
+        ArchivePluginProcessResponse {
+            status: ArchivePluginStatus::Failed,
+            replaced_source_paths: Vec::new(),
+            processed_recovery_paths: Vec::new(),
+            files: Vec::new(),
+            expanded_bytes: None,
+            copied_bytes: None,
+            staged_bytes: None,
+            error_code: code.map(str::to_string),
+            message: Some("synthetic".to_string()),
+        }
+    }
+
+    // The workspace volume is read again only for a failure coded as the
+    // archives' own: a host write code (`write_output` among them) or a
+    // password is already classified, and a success costs nothing.
+    #[test]
+    fn only_a_content_coded_failure_reads_the_workspace_volume() {
+        for (code, reads) in [
+            (Some("extract_rar"), true),
+            (Some("a_code_from_a_newer_plugin"), true),
+            (None, true),
+            (Some("write_output"), false),
+            (Some("create_file"), false),
+            (Some("password_or_corruption"), false),
+        ] {
+            assert_eq!(
+                failure_may_be_a_full_volume(&failed_response(code)),
+                reads,
+                "{code:?}"
+            );
+        }
+        let ok = ArchivePluginProcessResponse {
+            status: ArchivePluginStatus::Ok,
+            ..failed_response(None)
+        };
+        assert!(!failure_may_be_a_full_volume(&ok));
+    }
+
+    // With the space read injected: a content failure on a volume left with
+    // less than the reserve is Scryer's side; with room left it stays the
+    // archives'. A failed read before the attempt falls back to 512 MiB.
+    #[test]
+    fn a_content_failure_on_a_full_workspace_volume_is_scryers_side() {
+        const MIB: u64 = 1024 * 1024;
+        const GIB: u64 = 1024 * MIB;
+        let content = || archive_plugin_failure_error(Some("extract_rar"), Some("synthetic"));
+        for (before, at_failure, environment) in [
+            (Some(40 * GIB), 0, true),
+            (Some(40 * GIB), 100 * MIB, true),
+            (Some(40 * GIB), 30 * GIB, false),
+            (Some(40 * GIB), 600 * MIB, false),
+            (Some(2 * GIB), 50 * MIB, true),
+            (Some(2 * GIB), 200 * MIB, false),
+            (None, 100 * MIB, true),
+            (None, GIB, false),
+        ] {
+            let error = classify_on_workspace_volume(content(), before, at_failure);
+            assert_eq!(
+                matches!(error, AppError::Repository(_)),
+                environment,
+                "{before:?} {at_failure}: {error:?}"
+            );
+            if !environment {
+                assert!(matches!(error, AppError::ArchiveExtractionFailed { .. }));
+            }
+        }
+        // A failure already on Scryer's side is left as it is.
+        let host = archive_plugin_failure_error(Some("write_output"), Some("synthetic"));
+        assert!(matches!(
+            classify_on_workspace_volume(host, Some(40 * GIB), 30 * GIB),
+            AppError::Repository(_)
+        ));
     }
     /// How the scripted plugin treats one archive, keyed by file name.
     enum TreeStep {

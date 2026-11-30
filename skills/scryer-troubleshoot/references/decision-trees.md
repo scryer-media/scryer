@@ -66,9 +66,13 @@ not run them.
    - `ARCHIVE_EXTRACTION_PLUGIN_REQUIRED`: no extraction plugin installed.
    - `ARCHIVE_EXTRACTION_WAITING`: an extraction failed and its next attempt
      is not due yet. A failure in the archive itself uses one of three
-     attempts. A failure on Scryer's side (disk, permissions, a run cut
-     short, `ARCHIVE_EXTRACTION_INTERRUPTED`) uses none; it is retried after
-     a delay that starts at 5 minutes and doubles up to 6 hours.
+     attempts. A failure on Scryer's side (a full extraction disk,
+     permissions, a folder or file the extraction could not create, a run
+     cut short, `ARCHIVE_EXTRACTION_INTERRUPTED`) uses none; it is retried
+     after a delay that starts at 5 minutes and doubles up to 6 hours. A
+     write error on an extraction disk that still has room counts as a
+     failure in the archive when the extraction plugin is older than 1.3.0
+     or the archive is RAR.
      `ARCHIVE_EXTRACTION_BLOCKED`: all three attempts failed on the
      archive's content. Operator retries the import from the queue item once
      the archive is fixed. A torrent Scryer grabbed does not wait here: it is
