@@ -2907,6 +2907,8 @@ async fn ensure_payload_target_parents_are_not_symlinks(
 /// (`DownloadControlAction::Pause` in the plugin SDK), and for a torrent that
 /// has finished downloading, paused *is* stopped seeding. A failed pause
 /// remains unresolved so a transient client outage does not discard the action.
+/// A client that refuses the pause because it has no way to stop this entry
+/// degrades to `Kept`: retrying can never succeed.
 async fn stop_seeding_for_terminal_download(
     app: &AppUseCase,
     client_id: &str,
@@ -2939,6 +2941,17 @@ async fn stop_seeding_for_terminal_download(
             );
             Some(SeedingReleaseAction::Paused)
         }
+        Err(error) if pause_is_unsupported(&error) => {
+            tracing::info!(
+                client_id,
+                client_type,
+                download_client_item_id,
+                reason,
+                error = %error,
+                "seeding goal met but the client cannot pause this entry; keeping it"
+            );
+            Some(SeedingReleaseAction::Kept)
+        }
         Err(error) => {
             tracing::warn!(
                 client_id,
@@ -2951,6 +2964,12 @@ async fn stop_seeding_for_terminal_download(
             None
         }
     }
+}
+
+/// Whether a pause refusal says the client has no stop control for the entry,
+/// as opposed to a failure that may clear on retry.
+fn pause_is_unsupported(error: &AppError) -> bool {
+    error.validation_reason() == Some(crate::torbox_refusal::ACTION_UNSUPPORTED)
 }
 
 fn skip_reason_for_import_check_code(
