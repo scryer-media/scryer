@@ -5789,6 +5789,63 @@ fn localized_season_words_without_their_own_number_stay_as_written() {
 }
 
 #[test]
+fn a_leading_4k_tag_on_a_single_anime_episode_reads_as_2160p() {
+    let target = context(ContextFacetHint::Anime, "Show A");
+    for (raw, quality, episode_number) in [
+        ("[Grp][4K] Show A / 影 / Alias B - EP167", "2160p", 167),
+        ("[Grp][4k] Show A / 影 / Alias B - EP167", "2160p", 167),
+        ("[Grp][2160p] Show A / 影 / Alias B - EP167", "2160p", 167),
+        ("[Grp][1080p] Show A / 影 / Alias B - EP167", "1080p", 167),
+        ("[Grp][4K] Show A - S01E09", "2160p", 9),
+    ] {
+        let parsed = crate::best_parse_for_target(raw, &target);
+        assert_eq!(parsed.quality.as_deref(), Some(quality), "{raw}");
+        assert_eq!(parsed.release_group.as_deref(), Some("Grp"), "{raw}");
+        assert_eq!(parsed.normalized_title, "SHOW A", "{raw}");
+        let episode = parsed.episode.expect(raw);
+        assert_eq!(episode.season, Some(1), "{raw}");
+        assert_eq!(episode.episode_numbers, vec![episode_number], "{raw}");
+        assert_eq!(
+            episode.release_type,
+            ParsedEpisodeReleaseType::SingleEpisode,
+            "{raw}"
+        );
+    }
+
+    // A batch has no single-episode marker; its `4K` is left as written and the
+    // book number never becomes an episode.
+    let raw = "[Grp][4K] Show A (Book 6) - Episodes 104-132";
+    let analysis = analyze_release_for_target(raw, &target);
+    assert!(
+        !analysis
+            .parse_hints
+            .iter()
+            .any(|hint| hint == "lex:leading_4k_resolution"),
+        "{raw}"
+    );
+    let parsed = crate::best_parse_for_target(raw, &target);
+    if let Some(episode) = parsed.episode {
+        assert!(!episode.episode_numbers.contains(&6), "{raw}: {episode:?}");
+        assert!(
+            !episode.absolute_episode_numbers.contains(&6),
+            "{raw}: {episode:?}"
+        );
+    }
+
+    // Only the anime target reads the tag.
+    let analysis = analyze_release_for_target(
+        "[Grp][4K] Show A - S01E09",
+        &context(ContextFacetHint::Movie, "Show A"),
+    );
+    assert!(
+        !analysis
+            .parse_hints
+            .iter()
+            .any(|hint| hint == "lex:leading_4k_resolution")
+    );
+}
+
+#[test]
 fn a_resolution_is_never_read_as_a_season_and_episode() {
     for facet in [
         ContextFacetHint::Series,
