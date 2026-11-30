@@ -597,7 +597,33 @@ pub(super) async fn confirm_media_issue(
             .map(|row| row.text("id"))
             .transpose()?;
             let blocklist_id = match existing {
-                Some(id) => id,
+                Some(id) => {
+                    // Another report already blocked this content. This
+                    // report's grab is still blocked by its own release: a
+                    // release-only row, unless a row already names it.
+                    if let Some((release_name, normalized, indexer_id, info_hash)) = &release {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "INSERT INTO blocklist
+                                 (id, title_id, release_name, normalized_release_name,
+                                  indexer_id, info_hash, reason, created_at)
+                             VALUES ({}, {}, {}, {}, {}, {}, {}, {})
+                             ON CONFLICT DO NOTHING",
+                            &[
+                                SqlArg::Text(Id::new().0),
+                                SqlArg::Text(title_id.clone()),
+                                SqlArg::Text(release_name.clone()),
+                                SqlArg::Text(normalized.clone()),
+                                SqlArg::Text(indexer_id.clone()),
+                                SqlArg::OptText(info_hash.clone()),
+                                SqlArg::Text(reason.clone()),
+                                now.clone(),
+                            ],
+                        )
+                        .await?;
+                    }
+                    id
+                }
                 None => {
                     let release_row = match &release {
                         Some((_, normalized, indexer_id, info_hash)) => {
@@ -933,4 +959,184 @@ pub(super) async fn get_media_issue_recycle_fingerprint(
     .await?
     .map(|row| row.text("recycle_preview_fingerprint"))
     .transpose()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use scryer_application::{
+        BlocklistRepository, ConfirmMediaIssue, NewBlocklistEntry, NewMediaIssue,
+    };
+    use scryer_domain::{BlocklistContentIdentity, MediaIssueReason, MediaIssueRemediation};
+
+    use super::super::BlocklistStore;
+    use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
+
+    const TITLE: &str = "title-lantern-cove";
+
+    async fn store() -> (StoreDatastore, BlocklistStore) {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        scryer_infrastructure_datastore::migrations::replay_source_catalog_for_fresh_install(
+            &pool, None, true,
+        )
+        .await
+        .unwrap();
+        let datastore = StoreDatastore::sqlite(pool.clone(), Arc::new(tokio::sync::Mutex::new(())));
+        // The rows under test are the reports and blocklist rows; the title,
+        // library and file rows their keys name are not part of them.
+        SqlRuntime::execute(datastore.read_exec(), "PRAGMA foreign_keys = OFF", &[])
+            .await
+            .unwrap();
+        (datastore.clone(), BlocklistStore::new(datastore))
+    }
+
+    fn content() -> BlocklistContentIdentity {
+        BlocklistContentIdentity {
+            scheme: "sample-v1".to_string(),
+            size_bytes: 4096,
+            sample_bytes: 2048,
+            sample_blake3: "ab".repeat(32),
+        }
+    }
+
+    fn release(name: &str) -> NewBlocklistEntry {
+        NewBlocklistEntry {
+            title_id: TITLE.to_string(),
+            release_name: name.to_string(),
+            indexer_id: "indexer-a".to_string(),
+            info_hash: None,
+            reason: None,
+        }
+    }
+
+    async fn report_and_confirm(
+        datastore: &StoreDatastore,
+        store: &BlocklistStore,
+        file_id: &str,
+        release: &NewBlocklistEntry,
+    ) {
+        SqlRuntime::execute(
+            datastore.read_exec(),
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at)
+             VALUES ({}, {}, {}, 4096, 'scanned', '2026-01-01T00:00:00Z')",
+            &[
+                SqlArg::Text(file_id.to_string()),
+                SqlArg::Text(TITLE.to_string()),
+                SqlArg::Text(format!("/synthetic/{file_id}.mkv")),
+            ],
+        )
+        .await
+        .unwrap();
+        let (issue, _) = store
+            .submit_media_issue(&NewMediaIssue {
+                library_id: "library-a".to_string(),
+                title_id: TITLE.to_string(),
+                media_file_id: file_id.to_string(),
+                file_path_snapshot: format!("/synthetic/{file_id}.mkv"),
+                file_version: "v1".to_string(),
+                content: content(),
+                reporter_user_id: "user-1".to_string(),
+                reason: MediaIssueReason::Corrupted,
+                details: None,
+                remediation: MediaIssueRemediation::MarkBad,
+                affected_episode_ids: Vec::new(),
+                affected_series_movie_link_ids: Vec::new(),
+            })
+            .await
+            .unwrap();
+        assert!(
+            store
+                .confirm_media_issue(ConfirmMediaIssue {
+                    issue_id: &issue.id,
+                    reviewer_user_id: Some("user-1"),
+                    remediation: MediaIssueRemediation::MarkBad,
+                    title_id: TITLE,
+                    content: &content(),
+                    release: Some(release),
+                    reason: "corrupted",
+                    blocks_imports: true,
+                    recycle_fingerprint: None,
+                    matching_media_file_ids: &[file_id.to_string()],
+                })
+                .await
+                .unwrap()
+        );
+    }
+
+    async fn count(datastore: &StoreDatastore, sql: &str, args: &[SqlArg]) -> i64 {
+        SqlRuntime::fetch_optional(datastore.read_exec(), sql, args)
+            .await
+            .unwrap()
+            .expect("count row")
+            .i64("n")
+            .unwrap()
+    }
+
+    /// A second report of content already blocked keeps the one content row
+    /// and still blocks its own grab's release; a release already named is
+    /// not written twice.
+    #[tokio::test]
+    async fn a_second_report_of_blocked_content_blocks_its_own_release() {
+        let (datastore, store) = store().await;
+        report_and_confirm(
+            &datastore,
+            &store,
+            "file-a",
+            &release("Lantern.Cove.S01E01.1080p"),
+        )
+        .await;
+        report_and_confirm(
+            &datastore,
+            &store,
+            "file-b",
+            &release("Lantern.Cove.S01E01.Repack.1080p"),
+        )
+        .await;
+        report_and_confirm(
+            &datastore,
+            &store,
+            "file-c",
+            &release("Lantern.Cove.S01E01.Repack.1080p"),
+        )
+        .await;
+
+        assert_eq!(
+            count(
+                &datastore,
+                "SELECT COUNT(*) AS n FROM blocklist WHERE content_sample_blake3 IS NOT NULL",
+                &[],
+            )
+            .await,
+            1
+        );
+        for name in [
+            "Lantern.Cove.S01E01.1080p",
+            "Lantern.Cove.S01E01.Repack.1080p",
+        ] {
+            assert_eq!(
+                count(
+                    &datastore,
+                    "SELECT COUNT(*) AS n FROM blocklist WHERE title_id = {} AND release_name = {}",
+                    &[
+                        SqlArg::Text(TITLE.to_string()),
+                        SqlArg::Text(name.to_string())
+                    ],
+                )
+                .await,
+                1,
+                "{name}"
+            );
+        }
+        assert!(
+            store
+                .is_blocked(TITLE, "indexer-a", "Lantern.Cove.S01E01.Repack.1080p", None)
+                .await
+                .unwrap()
+        );
+    }
 }
