@@ -15077,8 +15077,6 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.pushLoadError": "Не удалось загрузить медиасерверы.",
   "settings.posterOverlays.refusal.unavailable":
     "Наложения на постеры недоступны на этом сервере.",
-  "settings.posterOverlays.refusal.parallelismOutOfRange":
-    "Число одновременных отрисовок должно быть от 1 до 16.",
   "settings.posterOverlays.refusal.reconcileIntervalTooShort":
     "Полная проверка должна выполняться не чаще раза в 15 минут.",
   "settings.posterOverlays.refusal.templateNameEmpty":
@@ -15087,6 +15085,10 @@ const ru: LocaleDictionary = {
     "Постеры для предпросмотра берутся из библиотек фильмов, сериалов или аниме.",
   "settings.posterOverlays.refusal.pushProviderUnsupported":
     "На сервер такого типа нельзя отправлять постеры.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "Сервер не принимает постеры в этом формате изображения.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "Постер остался слишком большим для отправки даже после уменьшения.",
   "settings.posterOverlays.refusal.plexCollectionsUnavailable":
     "Коллекции Plex недоступны на этом сервере.",
   "settings.posterOverlays.refusal.collectionListNotPublic":
@@ -15118,9 +15120,6 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.enableFor": "Наложения на постеры для {{library}}",
   "settings.posterOverlays.builtinTemplate": "Встроенный",
   "settings.posterOverlays.renderingTitle": "Отрисовка",
-  "settings.posterOverlays.parallelism": "Одновременные отрисовки",
-  "settings.posterOverlays.parallelismHelp":
-    "Сколько постеров отрисовывается одновременно. Меньшие значения расходуют меньше памяти при перестроении всей библиотеки.",
   "settings.posterOverlays.reconcileHours": "Контрольная проверка (часы)",
   "settings.posterOverlays.reconcileHelp":
     "Как часто все постеры перепроверяются на пропущенные изменения и новые изображения.",

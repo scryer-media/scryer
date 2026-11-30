@@ -6603,7 +6603,7 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
-    settings { parallelism reconcileIntervalSeconds }
+    settings { reconcileIntervalSeconds }
     libraries { libraryId libraryName facet enabled templateId }
     templates {${POSTER_OVERLAY_TEMPLATE_FIELDS}}
     counts { enabledTitles rendered failed noArtwork }

@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use reqwest::StatusCode;
 use scryer_application::overlays::{
     PlexCollectionRef, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
-    PosterOverlayPlexClient,
+    PosterOverlayPlexClient, image_content_type, reasons,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaServerConnection;
@@ -135,6 +135,12 @@ fn request_failed(action: &str, error: reqwest::Error) -> AppError {
 }
 
 fn bad_status(action: &str, status: StatusCode) -> AppError {
+    if status == StatusCode::UNSUPPORTED_MEDIA_TYPE {
+        return AppError::validation_refused(
+            reasons::PUSH_FORMAT_UNSUPPORTED,
+            format!("Plex does not take this image format for a {action}"),
+        );
+    }
     AppError::Repository(format!(
         "Plex {action} failed with status {}",
         status.as_u16()
@@ -308,8 +314,9 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         &self,
         connection: &MediaServerConnection,
         item: &PlexPosterItem,
-        jpeg: Vec<u8>,
+        image: Vec<u8>,
     ) -> AppResult<()> {
+        let content_type = image_content_type(&image).unwrap_or("image/jpeg");
         let url = self
             .server_url(
                 connection,
@@ -320,8 +327,8 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
             .client
             .post(url)
             .header("X-Plex-Token", token(connection)?)
-            .header("Content-Type", "image/jpeg")
-            .body(jpeg)
+            .header("Content-Type", content_type)
+            .body(image)
             .send()
             .await
             .map_err(|error| request_failed("poster upload", error))?;
@@ -708,8 +715,8 @@ mod tests {
         Mock::given(method("POST"))
             .and(path("/library/metadata/42/posters"))
             .and(header("x-plex-token", "plex-token"))
-            .and(header("content-type", "image/jpeg"))
-            .and(body_bytes(vec![1, 2, 3]))
+            .and(header("content-type", "image/webp"))
+            .and(body_bytes(b"RIFF\0\0\0\0WEBPVP8L".to_vec()))
             .respond_with(ResponseTemplate::new(200))
             .expect(1)
             .mount(&server)
@@ -728,7 +735,7 @@ mod tests {
         let client = HttpPlexPosterClient::new();
         let connection = connection(&server.uri());
         client
-            .upload_poster(&connection, &movie(), vec![1, 2, 3])
+            .upload_poster(&connection, &movie(), b"RIFF\0\0\0\0WEBPVP8L".to_vec())
             .await
             .unwrap();
         client
@@ -739,6 +746,26 @@ mod tests {
             .set_poster_locked(&connection, &movie(), false)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_unsupported_image_type_is_a_coded_refusal() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/library/metadata/42/posters"))
+            .respond_with(ResponseTemplate::new(415))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::new();
+        let error = client
+            .upload_poster(&connection(&server.uri()), &movie(), vec![0xFF, 0xD8, 0xFF])
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+        );
     }
 
     #[tokio::test]

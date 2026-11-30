@@ -9,11 +9,11 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::overlays::{
-    MAX_OVERLAY_PARALLELISM, OverlayMediaFacts, PlexCollectionList, PlexCollectionMember,
-    PlexCollectionTitle, PosterOverlayInputs, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState,
+    OverlayMediaFacts, PlexCollectionList, PlexCollectionMember, PlexCollectionTitle,
+    PosterOverlayInputs, PosterOverlayLibraryConfig, PosterOverlayPreviewPoster,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
+    PushImageFormat,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -152,7 +152,12 @@ fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
         connection_id: row.text("connection_id")?,
         title_id: row.text("title_id")?,
         provider_item_id: row.text("provider_item_id")?,
-        pushed_output_hash: row.opt_text("pushed_output_hash")?,
+        pushed_input_hash: row.opt_text("pushed_input_hash")?,
+        pushed_format: row
+            .opt_text("pushed_format")?
+            .as_deref()
+            .and_then(PushImageFormat::parse),
+        pushed_bytes_hash: row.opt_text("pushed_bytes_hash")?,
         pushed_thumb: row.opt_text("pushed_thumb")?,
         pushed_at: row.opt_timestamp("pushed_at")?,
         changed_on_server: row.bool("changed_on_server")?,
@@ -161,7 +166,8 @@ fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
 }
 
 const PUSH_STATE_COLUMNS: &str = "p.connection_id, p.title_id, p.provider_item_id,
-                    p.pushed_output_hash, p.pushed_thumb, p.pushed_at, p.changed_on_server,
+                    p.pushed_input_hash, p.pushed_format, p.pushed_bytes_hash, p.pushed_thumb,
+                    p.pushed_at, p.changed_on_server,
                     p.last_error";
 
 fn media_facts_from_row(row: &SqlRow) -> AppResult<OverlayMediaFacts> {
@@ -191,7 +197,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings> {
         let row = SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT parallelism, reconcile_interval_seconds
+            "SELECT reconcile_interval_seconds
                FROM poster_overlay_settings WHERE id = {}",
             &[SqlArg::Text(SETTINGS_ID.into())],
         )
@@ -201,10 +207,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
         };
         let defaults = PosterOverlaySettings::default();
         Ok(PosterOverlaySettings {
-            parallelism: usize::try_from(row.i64("parallelism")?)
-                .ok()
-                .filter(|value| (1..=MAX_OVERLAY_PARALLELISM).contains(value))
-                .unwrap_or(defaults.parallelism),
             reconcile_interval_seconds: match non_negative(row.i64("reconcile_interval_seconds")?) {
                 0 => defaults.reconcile_interval_seconds,
                 seconds => seconds,
@@ -217,15 +219,13 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &self.datastore,
             "save_poster_overlay_settings",
             "INSERT INTO poster_overlay_settings
-                (id, parallelism, reconcile_interval_seconds, updated_at)
-             VALUES ({}, {}, {}, {})
+                (id, reconcile_interval_seconds, updated_at)
+             VALUES ({}, {}, {})
              ON CONFLICT (id) DO UPDATE SET
-                parallelism = excluded.parallelism,
                 reconcile_interval_seconds = excluded.reconcile_interval_seconds,
                 updated_at = excluded.updated_at",
             vec![
                 SqlArg::Text(SETTINGS_ID.into()),
-                SqlArg::I64(i64::try_from(settings.parallelism).unwrap_or(i64::MAX)),
                 SqlArg::I64(i64::try_from(settings.reconcile_interval_seconds).unwrap_or(i64::MAX)),
                 SqlArg::Timestamp(Utc::now()),
             ],
@@ -691,7 +691,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {
         SqlRuntime::fetch_all(
             self.read(),
-            "SELECT connection_id, enabled FROM poster_overlay_push_connections
+            "SELECT connection_id, enabled, push_format FROM poster_overlay_push_connections
               ORDER BY connection_id",
             &[],
         )
@@ -701,6 +701,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
             Ok(PosterPushConnection {
                 connection_id: row.text("connection_id")?,
                 enabled: row.bool("enabled")?,
+                format: row
+                    .opt_text("push_format")?
+                    .as_deref()
+                    .and_then(PushImageFormat::parse),
             })
         })
         .collect()
@@ -725,11 +729,36 @@ impl PosterOverlayRepository for PosterOverlayStore {
         Ok(())
     }
 
+    async fn set_push_format(&self, connection_id: &str, format: PushImageFormat) -> AppResult<()> {
+        // A connection without a switch row gets one, switched off, so a
+        // server that only receives collection posters remembers it too.
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_poster_push_format",
+            "INSERT INTO poster_overlay_push_connections
+                (connection_id, enabled, push_format, updated_at)
+             SELECT {}, {}, {}, {}
+              WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
+             ON CONFLICT (connection_id) DO UPDATE SET
+                push_format = excluded.push_format,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Bool(false),
+                SqlArg::Text(format.as_str().to_string()),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(connection_id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn push_counts(&self) -> AppResult<Vec<PosterPushConnectionCounts>> {
         SqlRuntime::fetch_all(
             self.read(),
             "SELECT connection_id,
-                    COALESCE(SUM(CASE WHEN pushed_output_hash IS NOT NULL
+                    COALESCE(SUM(CASE WHEN pushed_input_hash IS NOT NULL
                                        AND last_error IS NULL AND changed_on_server = {}
                                       THEN 1 ELSE 0 END), 0) AS pushed,
                     COALESCE(SUM(CASE WHEN changed_on_server = {} THEN 1 ELSE 0 END), 0)
@@ -797,13 +826,16 @@ impl PosterOverlayRepository for PosterOverlayStore {
             (
                 // A title or connection deleted in the meantime is skipped.
                 "INSERT INTO poster_overlay_push_state
-                    (connection_id, title_id, provider_item_id, pushed_output_hash, pushed_thumb,
-                     pushed_at, changed_on_server, last_error, updated_at)
-                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}
+                    (connection_id, title_id, provider_item_id, pushed_input_hash, pushed_format,
+                     pushed_bytes_hash, pushed_thumb, pushed_at, changed_on_server, last_error,
+                     updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
                   WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
                     AND EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
                  ON CONFLICT (connection_id, title_id, provider_item_id) DO UPDATE SET
-                    pushed_output_hash = excluded.pushed_output_hash,
+                    pushed_input_hash = excluded.pushed_input_hash,
+                    pushed_format = excluded.pushed_format,
+                    pushed_bytes_hash = excluded.pushed_bytes_hash,
                     pushed_thumb = excluded.pushed_thumb,
                     pushed_at = excluded.pushed_at,
                     changed_on_server = excluded.changed_on_server,
@@ -814,7 +846,13 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     SqlArg::Text(state.connection_id.clone()),
                     SqlArg::Text(state.title_id.clone()),
                     SqlArg::Text(state.provider_item_id.clone()),
-                    SqlArg::OptText(state.pushed_output_hash.clone()),
+                    SqlArg::OptText(state.pushed_input_hash.clone()),
+                    SqlArg::OptText(
+                        state
+                            .pushed_format
+                            .map(|format| format.as_str().to_string()),
+                    ),
+                    SqlArg::OptText(state.pushed_bytes_hash.clone()),
                     SqlArg::OptText(state.pushed_thumb.clone()),
                     SqlArg::OptTimestamp(state.pushed_at),
                     SqlArg::Bool(state.changed_on_server),

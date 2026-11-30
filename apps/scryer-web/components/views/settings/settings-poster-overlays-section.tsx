@@ -61,9 +61,9 @@ type SettingsPosterOverlaysSectionProps = {
   busy: boolean;
   canManage: boolean;
   onSetLibrary: (libraryId: string, enabled: boolean, templateId: string | null) => void;
-  settingsDraft: { parallelism: string; reconcileHours: string };
+  settingsDraft: { reconcileHours: string };
   setSettingsDraft: React.Dispatch<
-    React.SetStateAction<{ parallelism: string; reconcileHours: string }>
+    React.SetStateAction<{ reconcileHours: string }>
   >;
   onSaveSettings: (event: React.FormEvent<HTMLFormElement>) => void;
   pushTargets: PosterPushTarget[] | null;
@@ -227,31 +227,9 @@ export function SettingsPosterOverlaysSection({
         </div>
         <form
           id="settings-poster-overlays-settings-form"
-          className={`${PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end`}
+          className={`${PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end`}
           onSubmit={onSaveSettings}
         >
-          <div className="space-y-1.5">
-            <Label htmlFor="settings-poster-overlays-parallelism">
-              {t("settings.posterOverlays.parallelism")}
-            </Label>
-            <Input
-              id="settings-poster-overlays-parallelism"
-              type="number"
-              min={1}
-              max={16}
-              value={settingsDraft.parallelism}
-              disabled={disabled}
-              onChange={(event) =>
-                setSettingsDraft((draft) => ({
-                  ...draft,
-                  parallelism: event.target.value,
-                }))
-              }
-            />
-            <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-              {t("settings.posterOverlays.parallelismHelp")}
-            </p>
-          </div>
           <div className="space-y-1.5">
             <Label htmlFor="settings-poster-overlays-reconcile">
               {t("settings.posterOverlays.reconcileHours")}

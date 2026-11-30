@@ -25,7 +25,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use base64::Engine as _;
 use reqwest::StatusCode;
-use scryer_application::overlays::PosterOverlayJellyfinClient;
+use scryer_application::overlays::{self, PosterOverlayJellyfinClient, reasons};
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 use scryer_outbound_http::generic_reqwest_client;
@@ -97,12 +97,10 @@ fn authorize(
     key: &str,
 ) -> reqwest::RequestBuilder {
     match connection.provider {
-        MediaServerProvider::Emby => request
-            .header("X-Emby-Token", key)
-            .header(
-                "X-Emby-Authorization",
-                client_authorization(&connection.id, None),
-            ),
+        MediaServerProvider::Emby => request.header("X-Emby-Token", key).header(
+            "X-Emby-Authorization",
+            client_authorization(&connection.id, None),
+        ),
         _ => request.jellyfin_auth(key, None),
     }
 }
@@ -147,13 +145,9 @@ fn upload_url(base: &Url, item_id: &str) -> AppResult<Url> {
     Ok(url)
 }
 
-/// `image/png` for a PNG, else `image/jpeg` (what the engine renders).
+/// The image's type read from its bytes, else `image/jpeg`.
 fn image_content_type(image: &[u8]) -> &'static str {
-    if image.starts_with(b"\x89PNG\r\n\x1a\n") {
-        "image/png"
-    } else {
-        "image/jpeg"
-    }
+    overlays::image_content_type(image).unwrap_or("image/jpeg")
 }
 
 /// The primary image tag of each item in a Jellyfin or Emby `Items` answer.
@@ -193,6 +187,10 @@ fn request_error(name: &str, error: reqwest::Error) -> AppError {
 
 fn status_error(name: &str, action: &str, status: StatusCode) -> AppError {
     match status {
+        StatusCode::UNSUPPORTED_MEDIA_TYPE => AppError::validation_refused(
+            reasons::PUSH_FORMAT_UNSUPPORTED,
+            format!("{name} does not take this image format to {action}"),
+        ),
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => AppError::Repository(format!(
             "{name} refused to {action}: the connection's API key must be an admin API key"
         )),
@@ -233,6 +231,10 @@ fn silo_endpoint(address: &str, segments: &[&str]) -> AppResult<Url> {
 fn silo_status_error(action: &str, status: StatusCode, detail: Option<String>) -> AppError {
     let detail = detail.map(|d| format!(" ({d})")).unwrap_or_default();
     match status {
+        StatusCode::UNSUPPORTED_MEDIA_TYPE => AppError::validation_refused(
+            reasons::PUSH_FORMAT_UNSUPPORTED,
+            format!("Silo does not take this image format to {action}{detail}"),
+        ),
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => AppError::Repository(format!(
             "Silo refused to {action}: the Jellyfin connection's API key must be a Silo admin key{detail}"
         )),
@@ -306,10 +308,11 @@ struct Applied {
 fn poster_form(poster: &[u8]) -> (String, Vec<u8>) {
     let boundary = format!("scryer-{:032x}", boundary_suffix());
     let content_type = image_content_type(poster);
-    let filename = if content_type == "image/png" {
-        "poster.png"
-    } else {
-        "poster.jpg"
+    let filename = match content_type {
+        "image/png" => "poster.png",
+        "image/webp" => "poster.webp",
+        "image/avif" => "poster.avif",
+        _ => "poster.jpg",
     };
     let mut body = Vec::with_capacity(poster.len() + 512);
     body.extend_from_slice(
@@ -672,6 +675,35 @@ mod tests {
         assert!(text.ends_with(&format!("--{boundary}--\r\n")));
     }
 
+    #[test]
+    fn a_webp_poster_is_named_and_typed_as_webp() {
+        let (_, body) = poster_form(b"RIFF\0\0\0\0WEBPVP8L");
+        let text = String::from_utf8_lossy(&body);
+        assert!(text.contains("filename=\"poster.webp\""));
+        assert!(text.contains("Content-Type: image/webp"));
+    }
+
+    #[tokio::test]
+    async fn an_unsupported_image_type_is_a_coded_refusal() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/Items/item-1/Images/Primary"))
+            .and(header("Content-Type", "image/webp"))
+            .respond_with(ResponseTemplate::new(415))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let emby = connection(MediaServerProvider::Emby, &server.uri());
+        let error = client()
+            .upload_primary(&emby, "item-1", b"RIFF\0\0\0\0WEBPVP8L".to_vec())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+        );
+    }
+
     #[tokio::test]
     async fn reads_tags_in_one_request_and_uploads_a_base64_poster() {
         let server = MockServer::start().await;
@@ -782,8 +814,7 @@ mod tests {
             .and(path("/api/v2/catalog/items/movie-tmdb-1001"))
             .and(header("X-Profile-Id", "p-parent"))
             .respond_with(
-                ResponseTemplate::new(200)
-                    .set_body_json(json!({ "poster_thumbhash": "hash-1" })),
+                ResponseTemplate::new(200).set_body_json(json!({ "poster_thumbhash": "hash-1" })),
             )
             .expect(1)
             .mount(&silo)
@@ -794,9 +825,7 @@ mod tests {
             .mount(&silo)
             .await;
         Mock::given(method("POST"))
-            .and(path(
-                "/api/v2/admin/items/movie-tmdb-1001/images/upload",
-            ))
+            .and(path("/api/v2/admin/items/movie-tmdb-1001/images/upload"))
             .and(header("Authorization", "Bearer key-1"))
             .respond_with(
                 ResponseTemplate::new(200).set_body_json(json!({ "thumbhash": "hash-2" })),

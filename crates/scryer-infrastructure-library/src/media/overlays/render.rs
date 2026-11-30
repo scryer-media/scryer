@@ -1,41 +1,49 @@
-//! CPU side of poster overlays: SVG rendering, compositing, JPEG encoding and
-//! the output metadata marker. Nothing here touches the filesystem or the
-//! async runtime.
+//! CPU side of poster overlays: SVG rendering, compositing, encoding and the
+//! output metadata marker. Nothing here touches the filesystem or the async
+//! runtime.
+//!
+//! A poster is composed once, at the source's own pixel size. Every smaller
+//! copy is then made from that composite with the artwork pipeline's linear
+//! light box filter, so an overlaid poster is no softer than a plain one.
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
 use std::sync::Arc;
 
 use image::codecs::jpeg::JpegEncoder;
+use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageReader, Limits, RgbaImage};
-use img_parts::Bytes;
-use img_parts::jpeg::{Jpeg, JpegSegment, markers};
+use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use resvg::{tiny_skia, usvg};
-use scryer_application::overlays::{PosterOverlayRendered, PosterOverlayVariant, output_digest};
+use scryer_application::overlays::{
+    MAX_PUSH_SIZE_STEPS, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered, PosterOverlayVariant,
+    PushImageFormat, PushShape, fit_within, output_digest,
+};
 use scryer_application::{AppError, AppResult};
 
 use super::template;
+use crate::media::images::processor::{
+    build_width_variant, decode_artwork, encode_artwork_avif, resize_rgba_linear_box,
+};
 
 /// Inter Bold, SIL Open Font License 1.1: `assets/overlays/Inter-OFL.txt`.
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
 pub const EMBEDDED_FONT_FAMILY: &str = "Inter";
 pub static BUILTIN_TEMPLATE: &str = include_str!("../../../assets/overlays/default.svg");
 
-/// Written as a JPEG comment segment into every output. Its presence is how
-/// an overlaid poster is recognised and never treated as an original.
+/// Written as the EXIF image description of every pushed copy. Its presence
+/// is how an overlaid poster is recognised and never treated as an original,
+/// whatever format it is in.
 pub const MARKER_PREFIX: &[u8] = b"scryer-overlay:";
 const MARKER_VERSION: &str = "v1";
 
+/// JPEG is only pushed to servers that take nothing else; 4:4:4, as the
+/// encoder always writes.
 const JPEG_QUALITY: u8 = 90;
 /// Editor previews: 2:3 like the template viewBox, so element positions in
 /// the editor line up with the image exactly.
 pub const PREVIEW_WIDTH: u32 = 500;
 pub const PREVIEW_HEIGHT: u32 = 750;
-/// Decoding bound for originals; a poster far larger than this is refused
-/// rather than allowed to exhaust memory during a library-wide rebuild.
-const MAX_DECODE_ALLOC: u64 = 256 * 1024 * 1024;
-const MAX_ORIGINAL_DIMENSION: u32 = 8000;
 
 #[derive(Clone)]
 pub struct OverlayRenderer {
@@ -99,41 +107,178 @@ impl OverlayRenderer {
             })
     }
 
+    /// The overlay drawn onto the original at the original's own size. The
+    /// original is decoded the way the artwork pipeline decodes it.
+    pub fn compose(
+        &self,
+        original: &[u8],
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<RgbaImage> {
+        let mut base = decode_artwork(original)?;
+        self.draw(&mut base, template_svg, values)?;
+        Ok(base)
+    }
+
+    /// The copies the UI serves: AVIF at the poster pipeline's speed and
+    /// quality, at full size and at the title poster's variant widths. With
+    /// AVIF off, as in the artwork pipeline, nothing is built and the plain
+    /// poster is served. The output hash identifies the composite's pixels.
     pub fn render(
         &self,
         original: &[u8],
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
-        input_hash: &str,
+        avif_enabled: bool,
     ) -> AppResult<PosterOverlayRendered> {
-        let mut base = decode_original(original)?;
-        self.draw(&mut base, template_svg, values)?;
-
-        let full = DynamicImage::ImageRgba8(base).to_rgb8();
-        let mut variants = Vec::with_capacity(PosterOverlayVariant::ALL.len());
-        for variant in PosterOverlayVariant::ALL {
-            let image = match variant.width() {
-                Some(target) if target < full.width() => {
-                    let target_height = ((u64::from(full.height()) * u64::from(target))
-                        / u64::from(full.width()))
-                    .max(1) as u32;
-                    image::imageops::resize(&full, target, target_height, FilterType::Lanczos3)
-                }
-                _ => full.clone(),
-            };
-            let jpeg = encode_jpeg(&DynamicImage::ImageRgb8(image))?;
-            variants.push((variant, add_marker(jpeg, input_hash)?));
+        let composed = self.compose(original, template_svg, values)?;
+        let output_hash = output_digest(&pixel_identity(&composed));
+        let mut variants = Vec::new();
+        if avif_enabled {
+            for variant in PosterOverlayVariant::ALL {
+                let width = variant.width().unwrap_or(composed.width());
+                let record = build_width_variant(&composed, variant.file_stem(), width)?;
+                variants.push((variant, record.bytes));
+            }
         }
-        let output_hash = variants
-            .iter()
-            .find(|(variant, _)| *variant == PosterOverlayVariant::Full)
-            .map(|(_, bytes)| output_digest(bytes))
-            .unwrap_or_default();
         Ok(PosterOverlayRendered {
             variants,
             output_hash,
         })
     }
+
+    /// A copy to push to a media server: composed at source size, fitted
+    /// within `shape` without enlarging it, encoded once as `format` with the
+    /// marker. A copy above [`MAX_PUSH_BYTES`] is made smaller.
+    pub fn render_push(
+        &self,
+        original: &[u8],
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+        input_hash: &str,
+        shape: PushShape,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        let composed = self.compose(original, template_svg, values)?;
+        encode_push(
+            composed,
+            shape,
+            format,
+            Some(input_hash),
+            scryer_application::overlays::MAX_PUSH_BYTES,
+        )
+    }
+}
+
+/// Width, height and RGBA pixels, so two composites hash alike only when
+/// they are the same image.
+pub(super) fn pixel_identity(image: &RgbaImage) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(8 + image.as_raw().len());
+    bytes.extend_from_slice(&image.width().to_le_bytes());
+    bytes.extend_from_slice(&image.height().to_le_bytes());
+    bytes.extend_from_slice(image.as_raw());
+    bytes
+}
+
+/// Fit `image` within `shape`, encode it as `format`, and while the result is
+/// over `max_bytes`, shrink each edge to [`PUSH_SIZE_STEP_PERCENT`] and encode
+/// again, at most [`MAX_PUSH_SIZE_STEPS`] times. The format never changes.
+pub(crate) fn encode_push(
+    image: RgbaImage,
+    shape: PushShape,
+    format: PushImageFormat,
+    marker: Option<&str>,
+    max_bytes: usize,
+) -> AppResult<Vec<u8>> {
+    let (width, height) = fit_within(image.width(), image.height(), shape.bounds());
+    let mut image = resized(image, width, height)?;
+    let mut steps = 0;
+    loop {
+        let bytes = encode_image(&image, format, marker)?;
+        if bytes.len() <= max_bytes {
+            return Ok(bytes);
+        }
+        if steps == MAX_PUSH_SIZE_STEPS {
+            return Err(AppError::validation_refused(
+                scryer_application::overlays::reasons::PUSH_IMAGE_TOO_LARGE,
+                format!(
+                    "the poster is {} bytes at {}x{}, over the {max_bytes} bytes a pushed poster may have",
+                    bytes.len(),
+                    image.width(),
+                    image.height()
+                ),
+            ));
+        }
+        steps += 1;
+        let width = (image.width() * PUSH_SIZE_STEP_PERCENT / 100).max(1);
+        let height = (image.height() * PUSH_SIZE_STEP_PERCENT / 100).max(1);
+        image = resized(image, width, height)?;
+    }
+}
+
+/// `image` at `width` x `height` through the pipeline's linear light box
+/// filter, or unchanged when already that size.
+fn resized(image: RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
+    if image.dimensions() == (width, height) {
+        Ok(image)
+    } else {
+        resize_rgba_linear_box(&image, width, height)
+    }
+}
+
+/// Encode `image` as `format`, with the marker when given. WebP is always
+/// lossless (VP8L) and keeps alpha; JPEG drops it.
+pub(crate) fn encode_image(
+    image: &RgbaImage,
+    format: PushImageFormat,
+    marker: Option<&str>,
+) -> AppResult<Vec<u8>> {
+    let exif = marker.map(marker_exif);
+    let failed = |error: image::ImageError| {
+        AppError::Repository(format!(
+            "failed to encode poster as {}: {error}",
+            format.as_str()
+        ))
+    };
+    let unsupported = |error: image::error::UnsupportedError| {
+        AppError::Repository(format!("failed to attach the poster marker: {error}"))
+    };
+    let mut out = Vec::new();
+    match format {
+        PushImageFormat::Avif => {
+            return encode_artwork_avif(image, exif);
+        }
+        PushImageFormat::WebpLossless => {
+            let mut encoder = WebPEncoder::new_lossless(&mut out);
+            if let Some(exif) = exif {
+                encoder.set_exif_metadata(exif).map_err(unsupported)?;
+            }
+            encoder
+                .write_image(
+                    image.as_raw(),
+                    image.width(),
+                    image.height(),
+                    ExtendedColorType::Rgba8,
+                )
+                .map_err(failed)?;
+        }
+        PushImageFormat::Jpeg => {
+            let rgb = DynamicImage::ImageRgba8(image.clone()).to_rgb8();
+            let mut encoder = JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY);
+            if let Some(exif) = exif {
+                encoder.set_exif_metadata(exif).map_err(unsupported)?;
+            }
+            encoder
+                .write_image(
+                    rgb.as_raw(),
+                    rgb.width(),
+                    rgb.height(),
+                    ExtendedColorType::Rgb8,
+                )
+                .map_err(failed)?;
+        }
+    }
+    Ok(out)
 }
 
 impl OverlayRenderer {
@@ -177,7 +322,7 @@ impl OverlayRenderer {
     ) -> AppResult<Vec<u8>> {
         template::validate(template_svg)?;
         let mut base = background
-            .and_then(|bytes| decode_original(bytes).ok())
+            .and_then(|bytes| decode_artwork(bytes).ok())
             .map(|image| {
                 DynamicImage::ImageRgba8(image)
                     .resize_to_fill(PREVIEW_WIDTH, PREVIEW_HEIGHT, FilterType::Triangle)
@@ -185,7 +330,7 @@ impl OverlayRenderer {
             })
             .unwrap_or_else(placeholder_poster);
         self.draw(&mut base, template_svg, values)?;
-        encode_jpeg(&DynamicImage::ImageRgba8(base).to_rgb8().into())
+        encode_image(&base, PushImageFormat::Jpeg, None)
     }
 }
 
@@ -196,13 +341,15 @@ pub const COLLECTION_POSTER_HEIGHT: u32 = 1500;
 impl OverlayRenderer {
     /// A collection poster: `background` with a soft glow at its centre,
     /// the bundled `logo` in the upper half and `text` fitted into the
-    /// lower third. Returns a JPEG.
+    /// lower third, encoded as `format`. It carries no marker: Plex's
+    /// collection thumb tells whether it is still the one uploaded.
     pub fn render_collection_poster(
         &self,
         background: [u8; 3],
         logo: Option<&str>,
         custom_logo: Option<&[u8]>,
         text: &str,
+        format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
         let mut base = glow_background(background);
         // An uploaded logo takes the place of the bundled one.
@@ -228,7 +375,13 @@ impl OverlayRenderer {
             quick_xml::escape::escape(label.trim())
         );
         self.draw(&mut base, &svg, &BTreeMap::new())?;
-        encode_jpeg(&DynamicImage::ImageRgba8(base).to_rgb8().into())
+        encode_push(
+            base,
+            PushShape::Portrait,
+            format,
+            None,
+            scryer_application::overlays::MAX_PUSH_BYTES,
+        )
     }
 }
 
@@ -241,7 +394,7 @@ pub const MAX_COLLECTION_LOGO_DIMENSION: u32 = 1400;
 /// centred onto `base`.
 fn place_custom_logo(base: &mut RgbaImage, bytes: &[u8]) -> AppResult<()> {
     let (x, y, width, height) = LOGO_BOX;
-    let logo = DynamicImage::ImageRgba8(decode_original(bytes)?)
+    let logo = DynamicImage::ImageRgba8(decode_artwork(bytes)?)
         .resize(width, height, FilterType::Lanczos3)
         .to_rgba8();
     let left = x + (width - logo.width()) / 2;
@@ -269,7 +422,7 @@ pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
             "logos may be PNG, JPEG or WebP images",
         ));
     }
-    let mut image = DynamicImage::ImageRgba8(decode_original(bytes)?);
+    let mut image = DynamicImage::ImageRgba8(decode_artwork(bytes)?);
     if image.width().max(image.height()) > MAX_COLLECTION_LOGO_DIMENSION {
         image = image.resize(
             MAX_COLLECTION_LOGO_DIMENSION,
@@ -342,24 +495,6 @@ fn placeholder_poster() -> RgbaImage {
     })
 }
 
-fn decode_original(bytes: &[u8]) -> AppResult<RgbaImage> {
-    let mut reader = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()
-        .map_err(|error| AppError::Validation(format!("unreadable poster: {error}")))?;
-    let mut limits = Limits::default();
-    limits.max_alloc = Some(MAX_DECODE_ALLOC);
-    limits.max_image_width = Some(MAX_ORIGINAL_DIMENSION);
-    limits.max_image_height = Some(MAX_ORIGINAL_DIMENSION);
-    reader.limits(limits);
-    let image = reader
-        .decode()
-        .map_err(|error| AppError::Validation(format!("failed to decode poster: {error}")))?;
-    if image.width() == 0 || image.height() == 0 {
-        return Err(AppError::Validation("poster has no pixels".into()));
-    }
-    Ok(image.to_rgba8())
-}
-
 /// Uniform scale that fits the template's viewBox inside the poster,
 /// centred (SVG `xMidYMid meet`).
 fn fit_transform(size: usvg::Size, width: u32, height: u32) -> tiny_skia::Transform {
@@ -388,65 +523,73 @@ fn composite(base: &mut RgbaImage, overlay: &tiny_skia::Pixmap) {
     }
 }
 
-fn encode_jpeg(image: &DynamicImage) -> AppResult<Vec<u8>> {
-    let mut out = Vec::new();
-    image
-        .write_with_encoder(JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY))
-        .map_err(|error| AppError::Repository(format!("failed to encode poster: {error}")))?;
-    Ok(out)
+/// A minimal little-endian TIFF block holding one tag, the image
+/// description `scryer-overlay:v1:{input_hash}`. Every pushed format carries
+/// it as its EXIF metadata.
+fn marker_exif(input_hash: &str) -> Vec<u8> {
+    let mut text = MARKER_PREFIX.to_vec();
+    text.extend_from_slice(MARKER_VERSION.as_bytes());
+    text.push(b':');
+    text.extend_from_slice(input_hash.as_bytes());
+    description_exif(&text)
 }
 
-/// Insert the marker comment segment without re-encoding the image data.
-pub fn add_marker(jpeg: Vec<u8>, input_hash: &str) -> AppResult<Vec<u8>> {
-    let mut parsed = Jpeg::from_bytes(Bytes::from(jpeg)).map_err(|error| {
-        AppError::Repository(format!("failed to parse encoded poster: {error}"))
-    })?;
-    let mut contents = MARKER_PREFIX.to_vec();
-    contents.extend_from_slice(MARKER_VERSION.as_bytes());
-    contents.push(b':');
-    contents.extend_from_slice(input_hash.as_bytes());
-    let segment = JpegSegment::new_with_contents(markers::COM, Bytes::from(contents));
-    // Keep a leading JFIF/EXIF application segment first, as decoders expect.
-    let position = parsed
-        .segments()
-        .iter()
-        .position(|segment| !(markers::APP0..=markers::APP15).contains(&segment.marker()))
-        .unwrap_or(0);
-    parsed.segments_mut().insert(position, segment);
-    let mut out = Vec::new();
-    parsed
-        .encoder()
-        .write_to(&mut out)
-        .map_err(|error| AppError::Repository(format!("failed to write poster marker: {error}")))?;
-    Ok(out)
+/// A minimal little-endian TIFF block whose only tag is the image
+/// description `text`.
+pub(crate) fn description_exif(text: &[u8]) -> Vec<u8> {
+    let mut text = text.to_vec();
+    text.push(0);
+    // Header (8) + entry count (2) + one entry (12) + next-IFD offset (4).
+    const VALUE_OFFSET: u32 = 26;
+    let mut tiff = Vec::with_capacity(VALUE_OFFSET as usize + text.len());
+    tiff.extend_from_slice(b"II*\0");
+    tiff.extend_from_slice(&8u32.to_le_bytes());
+    tiff.extend_from_slice(&1u16.to_le_bytes());
+    tiff.extend_from_slice(&0x010Eu16.to_le_bytes()); // ImageDescription
+    tiff.extend_from_slice(&2u16.to_le_bytes()); // ASCII
+    tiff.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    tiff.extend_from_slice(&VALUE_OFFSET.to_le_bytes());
+    tiff.extend_from_slice(&0u32.to_le_bytes());
+    tiff.extend_from_slice(&text);
+    tiff
 }
 
-/// True when `bytes` is a JPEG carrying the overlay marker. Other formats
-/// are never produced by the renderer, so they cannot carry it.
-pub fn has_marker(bytes: &[u8]) -> bool {
-    let Ok(parsed) = Jpeg::from_bytes(Bytes::copy_from_slice(bytes)) else {
-        return false;
+/// The marker text in an image's EXIF image description, if it has one.
+fn marker_text(bytes: &[u8]) -> Option<Vec<u8>> {
+    let exif = exif::Reader::new()
+        .read_from_container(&mut Cursor::new(bytes))
+        .ok()?;
+    let field = exif.get_field(exif::Tag::ImageDescription, exif::In::PRIMARY)?;
+    let exif::Value::Ascii(parts) = &field.value else {
+        return None;
     };
-    parsed
-        .segments_by_marker(markers::COM)
-        .any(|segment| segment.contents().starts_with(MARKER_PREFIX))
+    parts
+        .iter()
+        .find(|part| part.starts_with(MARKER_PREFIX))
+        .map(|part| part[MARKER_PREFIX.len()..].to_vec())
 }
 
-/// The input hash recorded in an output's marker, if any.
+/// Write the marker into an image that has none, re-encoding it in the same
+/// format. Tests use it to stand in for an overlaid poster.
+pub fn add_marker(bytes: Vec<u8>, input_hash: &str) -> AppResult<Vec<u8>> {
+    let format = match image::guess_format(&bytes) {
+        Ok(image::ImageFormat::WebP) => PushImageFormat::WebpLossless,
+        Ok(image::ImageFormat::Avif) => PushImageFormat::Avif,
+        _ => PushImageFormat::Jpeg,
+    };
+    encode_image(&decode_artwork(&bytes)?, format, Some(input_hash))
+}
+
+/// True when `bytes` is an image carrying the overlay marker, in any format
+/// that holds EXIF: JPEG, PNG, WebP or AVIF.
+pub fn has_marker(bytes: &[u8]) -> bool {
+    marker_text(bytes).is_some()
+}
+
+/// The input hash recorded in an image's marker, if any.
 pub fn marker_input_hash(bytes: &[u8]) -> Option<String> {
-    let parsed = Jpeg::from_bytes(Bytes::copy_from_slice(bytes)).ok()?;
-    parsed
-        .segments_by_marker(markers::COM)
-        .find_map(|segment| {
-            segment
-                .contents()
-                .strip_prefix(MARKER_PREFIX)
-                .map(<[u8]>::to_vec)
-        })
-        .and_then(|rest| String::from_utf8(rest).ok())
-        .and_then(|rest| {
-            rest.strip_prefix(MARKER_VERSION)
-                .and_then(|rest| rest.strip_prefix(':'))
-                .map(str::to_string)
-        })
+    let rest = String::from_utf8(marker_text(bytes)?).ok()?;
+    rest.strip_prefix(MARKER_VERSION)
+        .and_then(|rest| rest.strip_prefix(':'))
+        .map(str::to_string)
 }

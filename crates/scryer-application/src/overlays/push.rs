@@ -15,6 +15,13 @@
 //!   hashes, so the title is found by its content ids instead
 //!   ([`super::silo_content_ids`]).
 //!
+//! The copy pushed is composed from the stored original at its own size,
+//! fitted within [`PushShape`]'s bounds, and encoded in the first format of
+//! the server's row in [`PushServer::formats`] that it takes, carrying the
+//! overlay marker. It is made in memory when an upload needs it and never
+//! written to disk; a few are held while a chunk of titles is pushed to
+//! every connection, so two servers taking the same format share one encode.
+//!
 //! A poster is uploaded again only when what it shows changed. A pass that
 //! finds every push current reads its records and makes no remote call. The
 //! server's image tag is read only before an upload or a restore: a tag other
@@ -25,7 +32,7 @@
 //! turned off, or a title's library no longer has overlays, the stored
 //! original is uploaded back, and on Plex the poster field is unlocked.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -33,19 +40,66 @@ use chrono::Utc;
 use scryer_domain::{MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider};
 
 use super::fields::{
-    OverlayFields, OverlayMediaFacts, edition_token, input_hash, source_digest, template_version,
+    OverlayFields, OverlayMediaFacts, edition_token, input_hash, pushed_bytes_digest,
+    source_digest, template_version,
 };
 use super::plex::{PlexPush, is_pushable};
 use super::ports::{
     PlexPosterItem, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayRenderRequest,
-    PosterOverlayVariant, PosterPushState,
+    PosterPushState,
 };
+use super::push_format::{PushImageFormat, PushServer, PushShape};
+use super::reasons;
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use super::silo::silo_content_ids;
 use crate::{AppError, AppResult, MediaServerConnectionRepository};
 
 /// How long the connections a pass pushes to are reused.
 const PUSH_TARGET_CACHE_TTL: Duration = Duration::from_secs(60);
+/// Titles pushed to every connection before the next ones, so the copies
+/// made for them can be shared between servers.
+const PUSH_CHUNK_TITLES: usize = 8;
+/// Encoded copies held in memory at once. A copy is at most
+/// [`super::MAX_PUSH_BYTES`], so this bounds the memory they take.
+pub(super) const MAX_HELD_COPIES: usize = 16;
+
+/// A connection posters are pushed to, with the format its server last
+/// took.
+#[derive(Clone, Debug)]
+pub(crate) struct PushConnection {
+    pub connection: MediaServerConnection,
+    pub format: Option<PushImageFormat>,
+}
+
+/// Copies encoded for the current chunk of titles, by change key and
+/// format, oldest dropped first once [`MAX_HELD_COPIES`] are held.
+#[derive(Default)]
+struct PushCopies {
+    held: VecDeque<((String, PushImageFormat), Arc<Vec<u8>>)>,
+}
+
+impl PushCopies {
+    fn get(&self, change_key: &str, format: PushImageFormat) -> Option<Arc<Vec<u8>>> {
+        self.held
+            .iter()
+            .find(|((key, held), _)| key == change_key && *held == format)
+            .map(|(_, bytes)| bytes.clone())
+    }
+
+    fn put(&mut self, change_key: &str, format: PushImageFormat, bytes: Arc<Vec<u8>>) {
+        if self.held.len() == MAX_HELD_COPIES {
+            self.held.pop_front();
+        }
+        self.held
+            .push_back(((change_key.to_string(), format), bytes));
+    }
+}
+
+/// Whether an upload failed only because the server does not take the
+/// image's format.
+pub(super) fn is_format_refusal(error: &AppError) -> bool {
+    error.validation_reason() == Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+}
 
 /// Pushes to Jellyfin, Emby and Silo.
 #[derive(Clone)]
@@ -85,7 +139,8 @@ impl PosterPushCounts {
 /// A title whose overlay is current, as a push reads it.
 pub(super) struct PushTitle<'a> {
     pub inputs: &'a PosterOverlayInputs,
-    pub output_hash: &'a str,
+    /// The overlay's input hash: a push is current while it matches.
+    pub input_hash: &'a str,
     /// The overlay was drawn again in this pass: a movie's versions in Plex
     /// are looked up again.
     pub rerendered: bool,
@@ -93,22 +148,37 @@ pub(super) struct PushTitle<'a> {
     pub template_svg: &'a str,
 }
 
-/// What a push uploads.
-enum PosterSource {
-    /// The title's rendered overlay.
-    Rendered,
-    /// One version of a movie, rendered only when it is uploaded.
-    Version(Box<PosterOverlayRenderRequest>),
+/// What a pushed copy shows.
+enum PosterValues<'a> {
+    /// The title's overlay, from all its files.
+    Title(&'a PosterOverlayInputs),
+    /// One version of a movie, from that version's files.
+    Version(BTreeMap<&'static str, String>),
 }
 
 /// One server item a title's poster goes to.
-struct Target {
+struct Target<'a> {
     title_id: String,
     item_id: String,
-    /// Identity of the poster, compared with what was last uploaded.
+    /// Identity of the poster, compared with what was last uploaded: the
+    /// input hash of what it shows.
     change_key: String,
-    source: PosterSource,
+    template_svg: &'a str,
+    values: PosterValues<'a>,
     state: Option<PosterPushState>,
+}
+
+/// What an upload sent.
+struct Sent {
+    format: PushImageFormat,
+    bytes_hash: String,
+}
+
+/// Where an upload goes.
+enum Upload<'a> {
+    Plex(&'a PlexPush, &'a PlexPosterItem),
+    Jellyfin(&'a JellyfinPush),
+    Silo(&'a JellyfinPush),
 }
 
 /// Push record changes, written in one transaction per page.
@@ -170,7 +240,7 @@ fn state_key(connection_id: &str, title_id: &str) -> (String, String) {
 impl AppPosterOverlayServices {
     /// Connections whose push switch is on and that can take a poster,
     /// reused for a minute so a pass reads them once.
-    async fn push_targets(&self) -> AppResult<Vec<MediaServerConnection>> {
+    async fn push_targets(&self) -> AppResult<Vec<PushConnection>> {
         if let Ok(cache) = self.push_targets.lock()
             && let Some((at, targets)) = cache.as_ref()
             && at.elapsed() < PUSH_TARGET_CACHE_TTL
@@ -184,7 +254,7 @@ impl AppPosterOverlayServices {
         Ok(targets)
     }
 
-    async fn read_push_targets(&self) -> AppResult<Vec<MediaServerConnection>> {
+    async fn read_push_targets(&self) -> AppResult<Vec<PushConnection>> {
         let Some(media_servers) = self.media_servers.as_ref() else {
             return Ok(Vec::new());
         };
@@ -194,8 +264,8 @@ impl AppPosterOverlayServices {
             .await?
             .into_iter()
             .filter(|switch| switch.enabled)
-            .map(|switch| switch.connection_id)
-            .collect::<HashSet<_>>();
+            .map(|switch| (switch.connection_id, switch.format))
+            .collect::<HashMap<_, _>>();
         if switched_on.is_empty() {
             return Ok(Vec::new());
         }
@@ -203,9 +273,38 @@ impl AppPosterOverlayServices {
             .list(None)
             .await?
             .into_iter()
-            .filter(|connection| switched_on.contains(&connection.id))
             .filter(|connection| self.can_push_to(connection))
+            .filter_map(|connection| {
+                let format = *switched_on.get(&connection.id)?;
+                Some(PushConnection { connection, format })
+            })
             .collect())
+    }
+
+    /// Remember, for this pass and on the connection, the format its server
+    /// took. A failure to store it only costs a refused upload next time.
+    pub(super) async fn remember_push_format(
+        &self,
+        connection_id: &str,
+        remembered: &mut Option<PushImageFormat>,
+        format: PushImageFormat,
+    ) {
+        if *remembered == Some(format) {
+            return;
+        }
+        *remembered = Some(format);
+        if let Ok(mut cache) = self.push_targets.lock()
+            && let Some((_, targets)) = cache.as_mut()
+        {
+            for target in targets.iter_mut() {
+                if target.connection.id == connection_id {
+                    target.format = Some(format);
+                }
+            }
+        }
+        if let Err(error) = self.repository.set_push_format(connection_id, format).await {
+            tracing::warn!(connection_id, %error, "could not record a server's poster format");
+        }
     }
 
     /// Whether Scryer has a client for the connection and can reach it with
@@ -259,22 +358,63 @@ impl AppPosterOverlayServices {
             }
         };
         let mut writes = Writes::default();
-        for connection in &targets {
-            let result = match connection.provider {
-                MediaServerProvider::Plex => {
-                    self.push_plex(connection, titles, &states, &mapped, &mut writes)
+        let mut targets = targets;
+        // Silo titles never pushed before are looked up once per page.
+        let mut silo_items = HashMap::new();
+        for target in &targets {
+            if target.connection.is_silo() {
+                let items = self
+                    .resolve_silo(&target.connection, titles, &states, &mut counts)
+                    .await;
+                silo_items.insert(target.connection.id.clone(), items);
+            }
+        }
+        for chunk in titles.chunks(PUSH_CHUNK_TITLES) {
+            let mut copies = PushCopies::default();
+            for target in &mut targets {
+                let connection = &target.connection;
+                let remembered = &mut target.format;
+                let result = match connection.provider {
+                    MediaServerProvider::Plex => {
+                        self.push_plex(
+                            connection,
+                            remembered,
+                            chunk,
+                            &states,
+                            &mapped,
+                            &mut copies,
+                            &mut writes,
+                        )
                         .await
-                }
-                MediaServerProvider::Jellyfin if connection.is_silo() => {
-                    self.push_silo(connection, titles, &states, &mut writes)
+                    }
+                    MediaServerProvider::Jellyfin if connection.is_silo() => {
+                        let resolved = silo_items.get(&connection.id);
+                        self.push_silo(
+                            connection,
+                            remembered,
+                            chunk,
+                            &states,
+                            resolved,
+                            &mut copies,
+                            &mut writes,
+                        )
                         .await
-                }
-                MediaServerProvider::Jellyfin | MediaServerProvider::Emby => {
-                    self.push_jellyfin(connection, titles, &states, &mapped, &mut writes)
+                    }
+                    MediaServerProvider::Jellyfin | MediaServerProvider::Emby => {
+                        self.push_jellyfin(
+                            connection,
+                            remembered,
+                            chunk,
+                            &states,
+                            &mapped,
+                            &mut copies,
+                            &mut writes,
+                        )
                         .await
-                }
-            };
-            counts.merge(result);
+                    }
+                };
+                counts.merge(result);
+            }
         }
         self.flush(writes, &mut counts).await;
         counts
@@ -334,7 +474,7 @@ impl AppPosterOverlayServices {
 
     /// Split the wanted targets into the ones with work left, counting the
     /// current ones and the ones changed on the server.
-    fn pending(targets: Vec<Target>, counts: &mut PosterPushCounts) -> Vec<Target> {
+    fn pending<'a>(targets: Vec<Target<'a>>, counts: &mut PosterPushCounts) -> Vec<Target<'a>> {
         targets
             .into_iter()
             .filter(|target| match target.state.as_ref() {
@@ -380,36 +520,124 @@ impl AppPosterOverlayServices {
             .cloned()
     }
 
-    /// The bytes a target uploads.
-    async fn poster_bytes(&self, target: &Target) -> AppResult<Vec<u8>> {
-        match &target.source {
-            PosterSource::Rendered => self
-                .engine
-                .read_output(&target.title_id, PosterOverlayVariant::Full)
-                .await?
-                .ok_or_else(|| AppError::Repository("the rendered poster is missing".into())),
-            PosterSource::Version(request) => self
-                .engine
-                .render((**request).clone())
-                .await?
-                .variants
-                .into_iter()
-                .find(|(variant, _)| *variant == PosterOverlayVariant::Full)
-                .map(|(_, bytes)| bytes)
-                .ok_or_else(|| AppError::Repository("the version poster did not render".into())),
+    /// The copy a target uploads in `format`, made once per chunk.
+    async fn push_copy(
+        &self,
+        copies: &mut PushCopies,
+        target: &Target<'_>,
+        format: PushImageFormat,
+    ) -> AppResult<Arc<Vec<u8>>> {
+        if let Some(bytes) = copies.get(&target.change_key, format) {
+            return Ok(bytes);
         }
+        let original = self
+            .engine
+            .read_original(&target.title_id)
+            .await?
+            .filter(|bytes| !self.engine.has_marker(bytes))
+            .ok_or_else(|| AppError::Repository("the stored original poster is missing".into()))?;
+        let values = match &target.values {
+            PosterValues::Title(inputs) => OverlayFields::aggregate(&inputs.files)
+                .with_title(inputs.facet.as_deref(), inputs.content_status.as_deref())
+                .with_ratings(&inputs.ratings)
+                .template_values(),
+            PosterValues::Version(values) => values.clone(),
+        };
+        let bytes = Arc::new(
+            self.engine
+                .render_push(
+                    PosterOverlayRenderRequest {
+                        original,
+                        template_svg: target.template_svg.to_string(),
+                        values,
+                        input_hash: target.change_key.clone(),
+                    },
+                    PushShape::Portrait,
+                    format,
+                )
+                .await?,
+        );
+        copies.put(&target.change_key, format, bytes.clone());
+        Ok(bytes)
+    }
+
+    /// Upload the target's copy in the first format the server takes,
+    /// starting from the one it last took. A server that refuses a format as
+    /// unsupported gets the next one in its row, each at most once, and the
+    /// format it takes is remembered. Returns what was sent, with Silo's
+    /// thumbhash for the stored image.
+    async fn send_poster(
+        &self,
+        connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
+        upload: Upload<'_>,
+        target: &Target<'_>,
+        copies: &mut PushCopies,
+    ) -> AppResult<(Sent, Option<String>)> {
+        let mut refusal = None;
+        for &format in PushServer::of(connection).formats_from(*remembered) {
+            let bytes = self.push_copy(copies, target, format).await?;
+            let image = bytes.as_ref().clone();
+            let sent = match upload {
+                Upload::Plex(plex, item) => plex
+                    .client
+                    .upload_poster(connection, item, image)
+                    .await
+                    .map(|()| None),
+                Upload::Jellyfin(jellyfin) => jellyfin
+                    .client
+                    .upload_primary(connection, &target.item_id, image)
+                    .await
+                    .map(|()| None),
+                Upload::Silo(jellyfin) => {
+                    jellyfin
+                        .client
+                        .silo_upload_poster(connection, &target.item_id, image)
+                        .await
+                }
+            };
+            match sent {
+                Ok(thumb) => {
+                    self.remember_push_format(&connection.id, remembered, format)
+                        .await;
+                    let sent = Sent {
+                        format,
+                        bytes_hash: pushed_bytes_digest(&bytes),
+                    };
+                    return Ok((sent, thumb));
+                }
+                Err(error) if is_format_refusal(&error) => {
+                    tracing::info!(
+                        connection_id = %connection.id,
+                        format = format.as_str(),
+                        "the server does not take posters in this format; trying the next"
+                    );
+                    refusal = Some(error);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Err(refusal.unwrap_or_else(|| {
+            AppError::validation_refused(
+                reasons::PUSH_FORMAT_UNSUPPORTED,
+                "the server takes none of the formats posters are pushed in",
+            )
+        }))
     }
 
     fn pushed_state(
         connection: &MediaServerConnection,
-        target: &Target,
+        target: &Target<'_>,
+        sent: Sent,
         thumb: Option<String>,
     ) -> PosterPushState {
         PosterPushState {
             connection_id: connection.id.clone(),
             title_id: target.title_id.clone(),
             provider_item_id: target.item_id.clone(),
-            pushed_output_hash: Some(target.change_key.clone()),
+            pushed_input_hash: Some(target.change_key.clone()),
+            pushed_format: Some(sent.format),
+            pushed_bytes_hash: Some(sent.bytes_hash),
             pushed_thumb: thumb,
             pushed_at: Some(Utc::now()),
             changed_on_server: false,
@@ -417,7 +645,7 @@ impl AppPosterOverlayServices {
         }
     }
 
-    fn base_state(connection: &MediaServerConnection, target: &Target) -> PosterPushState {
+    fn base_state(connection: &MediaServerConnection, target: &Target<'_>) -> PosterPushState {
         target.state.clone().unwrap_or_else(|| PosterPushState {
             connection_id: connection.id.clone(),
             title_id: target.title_id.clone(),
@@ -436,12 +664,15 @@ impl AppPosterOverlayServices {
 
     // ── Plex ───────────────────────────────────────────────────────────────
 
+    #[allow(clippy::too_many_arguments)]
     async fn push_plex(
         &self,
         connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
         titles: &[PushTitle<'_>],
         states: &HashMap<(String, String), Vec<PosterPushState>>,
         mapped: &HashMap<(String, String), Vec<String>>,
+        copies: &mut PushCopies,
         writes: &mut Writes,
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
@@ -457,7 +688,13 @@ impl AppPosterOverlayServices {
             let items = match mapped.get(&key) {
                 Some(items) => items
                     .iter()
-                    .map(|item| (item.clone(), title.output_hash.to_string(), None))
+                    .map(|item| {
+                        (
+                            item.clone(),
+                            title.input_hash.to_string(),
+                            PosterValues::Title(title.inputs),
+                        )
+                    })
                     .collect::<Vec<_>>(),
                 None if may_have_plex_versions(title.inputs)
                     && (title.rerendered || !states.contains_key(&key)) =>
@@ -502,16 +739,14 @@ impl AppPosterOverlayServices {
                 .map(|(item, _, _)| item.as_str())
                 .collect::<HashSet<_>>();
             superseded.extend(Self::superseded(states, connection, title_id, &current));
-            for (item_id, change_key, request) in items {
+            for (item_id, change_key, values) in items {
                 targets.push(Target {
                     state: Self::record_for(states, connection, title_id, &item_id),
                     title_id: title_id.to_string(),
                     item_id,
                     change_key,
-                    source: match request {
-                        Some(request) => PosterSource::Version(Box::new(request)),
-                        None => PosterSource::Rendered,
-                    },
+                    template_svg: title.template_svg,
+                    values,
                 });
             }
         }
@@ -524,7 +759,10 @@ impl AppPosterOverlayServices {
             return counts;
         }
         for target in pending {
-            match self.push_plex_one(plex, connection, &target, writes).await {
+            match self
+                .push_plex_one(plex, connection, remembered, &target, copies, writes)
+                .await
+            {
                 Ok(Some(true)) => counts.pushed += 1,
                 Ok(Some(false)) => counts.changed_on_server += 1,
                 Ok(None) => {}
@@ -553,7 +791,9 @@ impl AppPosterOverlayServices {
         &self,
         plex: &PlexPush,
         connection: &MediaServerConnection,
-        target: &Target,
+        remembered: &mut Option<PushImageFormat>,
+        target: &Target<'_>,
+        copies: &mut PushCopies,
         writes: &mut Writes,
     ) -> AppResult<Option<bool>> {
         let Some(item) = plex.client.item(connection, &target.item_id).await? else {
@@ -566,13 +806,22 @@ impl AppPosterOverlayServices {
         if let Some(state) = target.state.as_ref()
             && state.pushed_thumb.is_some()
             && item.thumb != state.pushed_thumb
-            && !self.plex_shows_our_poster(plex, connection, &item).await?
+            && !self
+                .plex_shows_our_poster(plex, connection, &item, state)
+                .await?
         {
             writes.saved.push(Self::changed_state(state));
             return Ok(Some(false));
         }
-        let poster = self.poster_bytes(target).await?;
-        plex.client.upload_poster(connection, &item, poster).await?;
+        let (sent, _) = self
+            .send_poster(
+                connection,
+                remembered,
+                Upload::Plex(plex, &item),
+                target,
+                copies,
+            )
+            .await?;
         plex.client
             .set_poster_locked(connection, &item, true)
             .await?;
@@ -583,33 +832,38 @@ impl AppPosterOverlayServices {
             .and_then(|item| item.thumb);
         writes
             .saved
-            .push(Self::pushed_state(connection, target, thumb));
+            .push(Self::pushed_state(connection, target, sent, thumb));
         Ok(Some(true))
     }
 
-    /// Whether the poster Plex shows now carries Scryer's marker.
+    /// Whether the poster Plex shows now is one Scryer pushed: the bytes
+    /// uploaded for this record, or any copy carrying Scryer's marker.
     async fn plex_shows_our_poster(
         &self,
         plex: &PlexPush,
         connection: &MediaServerConnection,
         item: &PlexPosterItem,
+        state: &PosterPushState,
     ) -> AppResult<bool> {
         Ok(plex
             .client
             .current_poster(connection, item)
             .await?
-            .is_some_and(|bytes| self.engine.has_marker(&bytes)))
+            .is_some_and(|bytes| {
+                state.pushed_bytes_hash.as_deref() == Some(pushed_bytes_digest(&bytes).as_str())
+                    || self.engine.has_marker(&bytes)
+            }))
     }
 
     /// One item per version of the movie on this connection, each with its
     /// own change key and render request built from that version's files. A
     /// version is matched to Scryer's files by file name, else by edition.
-    async fn version_targets(
+    async fn version_targets<'a>(
         &self,
         plex: &PlexPush,
         connection: &MediaServerConnection,
-        title: &PushTitle<'_>,
-    ) -> AppResult<Vec<(String, String, Option<PosterOverlayRenderRequest>)>> {
+        title: &PushTitle<'a>,
+    ) -> AppResult<Vec<(String, String, PosterValues<'a>)>> {
         let inputs = title.inputs;
         let (Some(name), Some(tmdb_id)) = (inputs.title_name.as_deref(), inputs.tmdb_id.as_deref())
         else {
@@ -684,13 +938,8 @@ impl AppPosterOverlayServices {
             let input = input_hash(&original_hash, &version_tag, &fields);
             items.push((
                 version.item.rating_key,
-                input.clone(),
-                Some(PosterOverlayRenderRequest {
-                    original: original.clone(),
-                    template_svg: title.template_svg.to_string(),
-                    values: fields.template_values(),
-                    input_hash: input,
-                }),
+                input,
+                PosterValues::Version(fields.template_values()),
             ));
         }
         Ok(items)
@@ -708,7 +957,7 @@ impl AppPosterOverlayServices {
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         for state in states {
-            if state.pushed_output_hash.is_none() {
+            if state.pushed_input_hash.is_none() {
                 writes.delete(&state);
                 continue;
             }
@@ -721,11 +970,19 @@ impl AppPosterOverlayServices {
                     return Ok(false);
                 };
                 let ours = item.thumb.is_some() && item.thumb == state.pushed_thumb
-                    || self.plex_shows_our_poster(plex, connection, &item).await?;
+                    || self
+                        .plex_shows_our_poster(plex, connection, &item, &state)
+                        .await?;
                 if !ours {
                     return Ok(false);
                 }
-                if let Some(original) = self.engine.read_original(&state.title_id).await? {
+                // The original goes back exactly as it was fetched.
+                if let Some(original) = self
+                    .engine
+                    .read_original(&state.title_id)
+                    .await?
+                    .filter(|bytes| !self.engine.has_marker(bytes))
+                {
                     plex.client
                         .upload_poster(connection, &item, original)
                         .await?;
@@ -758,12 +1015,15 @@ impl AppPosterOverlayServices {
 
     // ── Jellyfin and Emby ──────────────────────────────────────────────────
 
+    #[allow(clippy::too_many_arguments)]
     async fn push_jellyfin(
         &self,
         connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
         titles: &[PushTitle<'_>],
         states: &HashMap<(String, String), Vec<PosterPushState>>,
         mapped: &HashMap<(String, String), Vec<String>>,
+        copies: &mut PushCopies,
         writes: &mut Writes,
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
@@ -785,15 +1045,16 @@ impl AppPosterOverlayServices {
                     state: Self::record_for(states, connection, title_id, &item_id),
                     title_id: title_id.to_string(),
                     item_id,
-                    change_key: title.output_hash.to_string(),
-                    source: PosterSource::Rendered,
+                    change_key: title.input_hash.to_string(),
+                    template_svg: title.template_svg,
+                    values: PosterValues::Title(title.inputs),
                 });
             }
         }
         let pending = Self::pending(targets, &mut counts);
         if !pending.is_empty() {
             counts.merge(
-                self.upload_jellyfin(jellyfin, connection, pending, writes)
+                self.upload_jellyfin(jellyfin, connection, remembered, pending, copies, writes)
                     .await,
             );
         }
@@ -808,7 +1069,9 @@ impl AppPosterOverlayServices {
         &self,
         jellyfin: &JellyfinPush,
         connection: &MediaServerConnection,
-        pending: Vec<Target>,
+        remembered: &mut Option<PushImageFormat>,
+        pending: Vec<Target<'_>>,
+        copies: &mut PushCopies,
         writes: &mut Writes,
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
@@ -845,16 +1108,17 @@ impl AppPosterOverlayServices {
                 counts.changed_on_server += 1;
                 continue;
             }
-            let result = async {
-                let poster = self.poster_bytes(&target).await?;
-                jellyfin
-                    .client
-                    .upload_primary(connection, &target.item_id, poster)
-                    .await
-            }
-            .await;
-            match result {
-                Ok(()) => uploaded.push(target),
+            match self
+                .send_poster(
+                    connection,
+                    remembered,
+                    Upload::Jellyfin(jellyfin),
+                    &target,
+                    copies,
+                )
+                .await
+            {
+                Ok((sent, _)) => uploaded.push((target, sent)),
                 Err(error) => {
                     tracing::warn!(
                         title_id = %target.title_id,
@@ -873,18 +1137,18 @@ impl AppPosterOverlayServices {
         // The upload's answer carries no tag; read the ones the images got.
         let item_ids = uploaded
             .iter()
-            .map(|target| target.item_id.clone())
+            .map(|(target, _)| target.item_id.clone())
             .collect::<Vec<_>>();
         let tags = jellyfin
             .client
             .primary_tags(connection, &item_ids)
             .await
             .unwrap_or_default();
-        for target in uploaded {
+        for (target, sent) in uploaded {
             let tag = tags.get(&target.item_id).cloned().flatten();
             writes
                 .saved
-                .push(Self::pushed_state(connection, &target, tag));
+                .push(Self::pushed_state(connection, &target, sent, tag));
             counts.pushed += 1;
         }
         counts
@@ -899,7 +1163,7 @@ impl AppPosterOverlayServices {
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         let (live, done): (Vec<_>, Vec<_>) = states.into_iter().partition(|state| {
-            state.pushed_output_hash.is_some()
+            state.pushed_input_hash.is_some()
                 && state.pushed_thumb.is_some()
                 && !state.changed_on_server
         });
@@ -960,11 +1224,64 @@ impl AppPosterOverlayServices {
 
     // ── Silo ───────────────────────────────────────────────────────────────
 
-    async fn push_silo(
+    /// The Silo content id of each title in `titles` never pushed to this
+    /// server, looked up together. A title with nothing downloaded is not in
+    /// Silo's libraries and is not looked up.
+    async fn resolve_silo(
         &self,
         connection: &MediaServerConnection,
         titles: &[PushTitle<'_>],
         states: &HashMap<(String, String), Vec<PosterPushState>>,
+        counts: &mut PosterPushCounts,
+    ) -> HashMap<String, String> {
+        let mut resolved = HashMap::new();
+        let Some(jellyfin) = self.jellyfin.as_ref() else {
+            return resolved;
+        };
+        let unresolved = titles
+            .iter()
+            .filter(|title| {
+                !states.contains_key(&state_key(&connection.id, &title.inputs.title_id))
+                    && !title.inputs.files.is_empty()
+            })
+            .collect::<Vec<_>>();
+        if unresolved.is_empty() {
+            return resolved;
+        }
+        let candidates = unresolved
+            .iter()
+            .flat_map(|title| silo_content_ids(title.inputs))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        match jellyfin.client.silo_existing(connection, &candidates).await {
+            Ok(existing) => {
+                for title in unresolved {
+                    if let Some(content_id) = silo_content_ids(title.inputs)
+                        .into_iter()
+                        .find(|id| existing.contains(id))
+                    {
+                        resolved.insert(title.inputs.title_id.clone(), content_id);
+                    }
+                }
+            }
+            Err(error) => {
+                tracing::warn!(connection_id = %connection.id, %error, "could not look titles up in Silo");
+                counts.failed += 1;
+            }
+        }
+        resolved
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn push_silo(
+        &self,
+        connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
+        titles: &[PushTitle<'_>],
+        states: &HashMap<(String, String), Vec<PosterPushState>>,
+        resolved: Option<&HashMap<String, String>>,
+        copies: &mut PushCopies,
         writes: &mut Writes,
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
@@ -972,61 +1289,32 @@ impl AppPosterOverlayServices {
             return counts;
         };
         let mut targets = Vec::new();
-        // Titles never pushed to this server: their content ids are looked
-        // up together, once per page. A title with nothing downloaded is not
-        // in Silo's libraries and is not looked up.
-        let mut unresolved = Vec::new();
         for title in titles {
             let title_id = title.inputs.title_id.as_str();
+            let target = |item_id: String, state: Option<PosterPushState>| Target {
+                title_id: title_id.to_string(),
+                item_id,
+                change_key: title.input_hash.to_string(),
+                template_svg: title.template_svg,
+                values: PosterValues::Title(title.inputs),
+                state,
+            };
             match states.get(&state_key(&connection.id, title_id)) {
                 Some(records) => {
                     for state in records {
-                        targets.push(Target {
-                            title_id: title_id.to_string(),
-                            item_id: state.provider_item_id.clone(),
-                            change_key: title.output_hash.to_string(),
-                            source: PosterSource::Rendered,
-                            state: Some(state.clone()),
-                        });
+                        targets.push(target(state.provider_item_id.clone(), Some(state.clone())));
                     }
                 }
-                None if !title.inputs.files.is_empty() => unresolved.push(title),
-                None => {}
-            }
-        }
-        if !unresolved.is_empty() {
-            let candidates = unresolved
-                .iter()
-                .flat_map(|title| silo_content_ids(title.inputs))
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .collect::<Vec<_>>();
-            match jellyfin.client.silo_existing(connection, &candidates).await {
-                Ok(existing) => {
-                    for title in unresolved {
-                        if let Some(content_id) = silo_content_ids(title.inputs)
-                            .into_iter()
-                            .find(|id| existing.contains(id))
-                        {
-                            targets.push(Target {
-                                title_id: title.inputs.title_id.clone(),
-                                item_id: content_id,
-                                change_key: title.output_hash.to_string(),
-                                source: PosterSource::Rendered,
-                                state: None,
-                            });
-                        }
+                None => {
+                    if let Some(content_id) = resolved.and_then(|resolved| resolved.get(title_id)) {
+                        targets.push(target(content_id.clone(), None));
                     }
-                }
-                Err(error) => {
-                    tracing::warn!(connection_id = %connection.id, %error, "could not look titles up in Silo");
-                    counts.failed += 1;
                 }
             }
         }
         for target in Self::pending(targets, &mut counts) {
             match self
-                .push_silo_one(jellyfin, connection, &target, writes)
+                .push_silo_one(jellyfin, connection, remembered, &target, copies, writes)
                 .await
             {
                 Ok(Some(true)) => counts.pushed += 1,
@@ -1051,7 +1339,9 @@ impl AppPosterOverlayServices {
         &self,
         jellyfin: &JellyfinPush,
         connection: &MediaServerConnection,
-        target: &Target,
+        remembered: &mut Option<PushImageFormat>,
+        target: &Target<'_>,
+        copies: &mut PushCopies,
         writes: &mut Writes,
     ) -> AppResult<Option<bool>> {
         let Some(thumbhash) = jellyfin
@@ -1071,14 +1361,18 @@ impl AppPosterOverlayServices {
             writes.saved.push(Self::changed_state(state));
             return Ok(Some(false));
         }
-        let poster = self.poster_bytes(target).await?;
-        let thumb = jellyfin
-            .client
-            .silo_upload_poster(connection, &target.item_id, poster)
+        let (sent, thumb) = self
+            .send_poster(
+                connection,
+                remembered,
+                Upload::Silo(jellyfin),
+                target,
+                copies,
+            )
             .await?;
         writes
             .saved
-            .push(Self::pushed_state(connection, target, thumb));
+            .push(Self::pushed_state(connection, target, sent, thumb));
         Ok(Some(true))
     }
 
@@ -1091,7 +1385,7 @@ impl AppPosterOverlayServices {
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         for state in states {
-            if state.pushed_output_hash.is_none()
+            if state.pushed_input_hash.is_none()
                 || state.pushed_thumb.is_none()
                 || state.changed_on_server
             {

@@ -2,24 +2,20 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use super::fields::OverlayMediaFacts;
+use super::push_format::{PushImageFormat, PushShape};
 use crate::AppResult;
 
-pub const DEFAULT_OVERLAY_PARALLELISM: usize = 3;
-pub const MAX_OVERLAY_PARALLELISM: usize = 16;
 pub const DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS: u64 = 6 * 60 * 60;
 pub const MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS: u64 = 15 * 60;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PosterOverlaySettings {
-    /// Upper bound on concurrent renders, and the size of the render pool.
-    pub parallelism: usize,
     pub reconcile_interval_seconds: u64,
 }
 
 impl Default for PosterOverlaySettings {
     fn default() -> Self {
         Self {
-            parallelism: DEFAULT_OVERLAY_PARALLELISM,
             reconcile_interval_seconds: DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
         }
     }
@@ -31,6 +27,8 @@ impl Default for PosterOverlaySettings {
 pub struct PosterPushConnection {
     pub connection_id: String,
     pub enabled: bool,
+    /// The format the server last took a poster in; pushes start from it.
+    pub format: Option<PushImageFormat>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,10 +130,13 @@ pub struct PosterPushState {
     /// The server item the poster went to: a Plex `ratingKey`, a Jellyfin or
     /// Emby item id, or a Silo content id.
     pub provider_item_id: String,
-    /// Identity of what was uploaded: the title's output hash, or for one
-    /// version of a movie, that version's input hash. `None` until an
-    /// upload succeeds.
-    pub pushed_output_hash: Option<String>,
+    /// Identity of what was uploaded: the input hash of the title, or of one
+    /// version of a movie. `None` until an upload succeeds.
+    pub pushed_input_hash: Option<String>,
+    /// The format the uploaded copy was in.
+    pub pushed_format: Option<PushImageFormat>,
+    /// Digest of the uploaded bytes, to recognise them if read back.
+    pub pushed_bytes_hash: Option<String>,
     /// The server's image tag right after the upload: Plex's `thumb`, the
     /// Jellyfin or Emby primary image tag, or Silo's thumbhash. A different
     /// value later means the poster was changed on the server.
@@ -149,7 +150,7 @@ pub struct PosterPushState {
 impl PosterPushState {
     /// Nothing is pending: the upload is current and nothing failed.
     pub fn is_current(&self, change_key: &str) -> bool {
-        self.pushed_output_hash.as_deref() == Some(change_key)
+        self.pushed_input_hash.as_deref() == Some(change_key)
             && !self.changed_on_server
             && self.last_error.is_none()
     }
@@ -312,6 +313,8 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// Every connection with a stored push switch.
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>>;
     async fn set_push_connection(&self, connection_id: &str, enabled: bool) -> AppResult<()>;
+    /// Remember the format a connection's server took a poster in.
+    async fn set_push_format(&self, connection_id: &str, format: PushImageFormat) -> AppResult<()>;
     /// Push totals, one row per connection that has push records.
     async fn push_counts(&self) -> AppResult<Vec<PosterPushConnectionCounts>>;
     /// Every push record of these titles.
@@ -463,15 +466,16 @@ pub struct PosterOverlayRenderRequest {
     pub original: Vec<u8>,
     pub template_svg: String,
     pub values: std::collections::BTreeMap<&'static str, String>,
-    /// Written into the output's metadata marker.
+    /// Written into a pushed copy's metadata marker.
     pub input_hash: String,
 }
 
 #[derive(Clone, Debug)]
 pub struct PosterOverlayRendered {
-    /// JPEG bytes for every variant, each carrying the marker.
+    /// AVIF bytes for every variant the UI serves; empty when AVIF is off,
+    /// and the plain poster is served instead.
     pub variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
-    /// blake3 of the full-size output.
+    /// Identity of the composed poster's pixels.
     pub output_hash: String,
 }
 
@@ -537,7 +541,8 @@ pub trait PosterOverlayJellyfinClient: Send + Sync {
         connection: &scryer_domain::MediaServerConnection,
         item_ids: &[String],
     ) -> AppResult<std::collections::HashMap<String, Option<String>>>;
-    /// Store `image` as the item's primary image.
+    /// Store `image` as the item's primary image. A refusal of the image
+    /// type is `OVERLAY_PUSH_FORMAT_UNSUPPORTED`.
     async fn upload_primary(
         &self,
         connection: &scryer_domain::MediaServerConnection,
@@ -558,7 +563,8 @@ pub trait PosterOverlayJellyfinClient: Send + Sync {
         content_id: &str,
     ) -> AppResult<Option<Option<String>>>;
     /// Store `image` as the title's poster in Silo, which locks it, and
-    /// return the stored image's thumbhash.
+    /// return the stored image's thumbhash. A refusal of the image type is
+    /// `OVERLAY_PUSH_FORMAT_UNSUPPORTED`.
     async fn silo_upload_poster(
         &self,
         connection: &scryer_domain::MediaServerConnection,
@@ -593,12 +599,14 @@ pub trait PosterOverlayPlexClient: Send + Sync {
         connection: &scryer_domain::MediaServerConnection,
         item: &PlexPosterItem,
     ) -> AppResult<Option<Vec<u8>>>;
-    /// Upload `jpeg` as the item's poster; Plex selects it.
+    /// Upload `image` (JPEG, PNG, WebP or AVIF) as the item's poster; Plex
+    /// selects it. A refusal of the image type is
+    /// `OVERLAY_PUSH_FORMAT_UNSUPPORTED`.
     async fn upload_poster(
         &self,
         connection: &scryer_domain::MediaServerConnection,
         item: &PlexPosterItem,
-        jpeg: Vec<u8>,
+        image: Vec<u8>,
     ) -> AppResult<()>;
     /// The server's scheduled maintenance hours (`ButlerStartHour` and
     /// `ButlerEndHour`), or `None` when it does not report them.
@@ -662,9 +670,18 @@ pub trait PosterOverlayEngine: Send + Sync {
     async fn read_original(&self, title_id: &str) -> AppResult<Option<Vec<u8>>>;
     /// Atomically replaces any previous original. Returns its path.
     async fn store_original(&self, title_id: &str, bytes: Vec<u8>) -> AppResult<String>;
-    /// CPU work: runs on the render pool, never on the async runtime.
+    /// CPU work on the artwork pool: the composed poster and the AVIF
+    /// copies the UI serves.
     async fn render(&self, request: PosterOverlayRenderRequest)
     -> AppResult<PosterOverlayRendered>;
+    /// CPU work on the artwork pool: a copy to push, fitted within `shape`
+    /// and encoded as `format` with the marker. Never written to disk.
+    async fn render_push(
+        &self,
+        request: PosterOverlayRenderRequest,
+        shape: PushShape,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>>;
     async fn write_outputs(
         &self,
         title_id: &str,
@@ -679,7 +696,7 @@ pub trait PosterOverlayEngine: Send + Sync {
     async fn remove_outputs(&self, title_id: &str) -> AppResult<()>;
     /// True when the bytes are a poster this engine produced.
     fn has_marker(&self, bytes: &[u8]) -> bool;
-    /// CPU work on the render pool. Returns a JPEG without the overlay
+    /// CPU work on the artwork pool. Returns a JPEG without the overlay
     /// marker, sized for the editor; it is never stored.
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>>;
     /// Check an uploaded logo and store it as the list's logo, replacing any
@@ -698,10 +715,12 @@ pub trait PosterOverlayEngine: Send + Sync {
     async fn read_collection_logo(&self, _subscription_id: &str) -> AppResult<Option<Vec<u8>>> {
         Ok(None)
     }
-    /// CPU work on the render pool: a collection poster as a JPEG.
+    /// CPU work on the artwork pool: a collection poster encoded as
+    /// `format`.
     async fn render_collection_poster(
         &self,
         _request: CollectionPosterRequest,
+        _format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
         Err(crate::AppError::validation_refused(
             super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
@@ -710,5 +729,4 @@ pub trait PosterOverlayEngine: Send + Sync {
     }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
-    fn set_parallelism(&self, parallelism: usize);
 }

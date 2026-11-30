@@ -20,9 +20,6 @@ use super::MediaServerProviderValue;
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PosterOverlaySettings")]
 pub struct PosterOverlaySettingsPayload {
-    /// Posters rendered at once; also bounds memory during library-wide
-    /// rebuilds.
-    pub parallelism: i32,
     /// Seconds between safety-net passes that pick up missed changes and new
     /// upstream artwork.
     pub reconcile_interval_seconds: i64,
@@ -31,7 +28,6 @@ pub struct PosterOverlaySettingsPayload {
 impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
     fn from(value: PosterOverlaySettings) -> Self {
         Self {
-            parallelism: i32::try_from(value.parallelism).unwrap_or(i32::MAX),
             reconcile_interval_seconds: i64::try_from(value.reconcile_interval_seconds)
                 .unwrap_or(i64::MAX),
         }
@@ -346,8 +342,6 @@ pub struct SetPosterOverlayLibraryInput {
 #[derive(InputObject)]
 #[graphql(name = "UpdatePosterOverlaySettingsInput")]
 pub struct UpdatePosterOverlaySettingsInput {
-    /// Posters rendered at once.
-    pub parallelism: i32,
     /// Seconds between safety-net passes.
     pub reconcile_interval_seconds: i64,
 }

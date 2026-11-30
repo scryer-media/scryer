@@ -6,12 +6,15 @@ use async_trait::async_trait;
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::AppResult;
 use scryer_application::overlays::{
-    OverlayFields, OverlayMediaFacts, PosterOverlayEngine, PosterOverlayRenderRequest,
-    PosterOverlayVariant,
+    MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts, PosterOverlayEngine,
+    PosterOverlayRenderRequest, PosterOverlayVariant, PushImageFormat, PushShape, reasons,
 };
 
-use super::render::normalize_collection_logo;
+use super::render::{
+    description_exif, encode_image, encode_push, normalize_collection_logo, pixel_identity,
+};
 use super::*;
+use crate::media::images::processor::{HttpTitleImageProcessor, resize_rgba_linear_box};
 
 fn empty_values() -> BTreeMap<&'static str, String> {
     TEMPLATE_FIELDS
@@ -156,45 +159,169 @@ fn builtin_template_satisfies_the_contract() {
 
 // ── Marker detection ──────────────────────────────────────────────────────
 
-#[test]
-fn marker_round_trips_without_reencoding() {
-    let jpeg = poster(ImageFormat::Jpeg, 40, 60);
-    assert!(!has_marker(&jpeg));
-    let marked = add_marker(jpeg.clone(), "abc123").expect("add marker");
-    assert!(has_marker(&marked));
-    assert_eq!(marker_input_hash(&marked).as_deref(), Some("abc123"));
-
-    let original_pixels = image::load_from_memory(&jpeg).unwrap().to_rgb8();
-    let marked_pixels = image::load_from_memory(&marked).unwrap().to_rgb8();
-    assert_eq!(original_pixels, marked_pixels, "entropy data is untouched");
+/// An opaque image of seeded noise: lossless copies of it grow with their
+/// pixel count, and lossy ones differ from it.
+fn noisy(width: u32, height: u32) -> image::RgbaImage {
+    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+    image::RgbaImage::from_fn(width, height, |_, _| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let [r, g, b, ..] = state.to_le_bytes();
+        image::Rgba([r, g, b, 255])
+    })
 }
 
 #[test]
-fn non_jpeg_and_unrelated_comments_are_not_markers() {
+fn webp_and_jpeg_copies_carry_the_marker() {
+    let image = noisy(40, 60);
+    for format in [PushImageFormat::WebpLossless, PushImageFormat::Jpeg] {
+        let plain = encode_image(&image, format, None).unwrap();
+        assert!(!has_marker(&plain), "{format:?}");
+        let marked = encode_image(&image, format, Some("abc123")).unwrap();
+        assert!(has_marker(&marked), "{format:?}");
+        assert_eq!(marker_input_hash(&marked).as_deref(), Some("abc123"));
+    }
+}
+
+#[test]
+fn webp_copies_are_lossless() {
+    let image = noisy(64, 96);
+    let webp = encode_image(&image, PushImageFormat::WebpLossless, Some("h")).unwrap();
+    assert_eq!(image::guess_format(&webp).unwrap(), ImageFormat::WebP);
+    // A VP8L bitstream, never lossy VP8.
+    assert_eq!(&webp[12..16], b"VP8X");
+    assert!(webp.windows(4).any(|chunk| chunk == b"VP8L"));
+    assert!(!webp.windows(4).any(|chunk| chunk == b"VP8 "));
+    let decoded = image::load_from_memory(&webp).unwrap().to_rgba8();
+    assert_eq!(decoded, image, "every pixel survives");
+}
+
+#[test]
+fn add_marker_keeps_the_format() {
+    let jpeg = poster(ImageFormat::Jpeg, 40, 60);
+    let marked = add_marker(jpeg, "abc123").expect("add marker");
+    assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::Jpeg);
+    assert_eq!(marker_input_hash(&marked).as_deref(), Some("abc123"));
+
+    let webp = encode_image(&noisy(20, 30), PushImageFormat::WebpLossless, None).unwrap();
+    let marked = add_marker(webp, "def456").expect("add marker");
+    assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::WebP);
+    assert_eq!(marker_input_hash(&marked).as_deref(), Some("def456"));
+}
+
+#[test]
+fn unmarked_images_and_other_descriptions_are_not_markers() {
     assert!(!has_marker(&poster(ImageFormat::Png, 10, 10)));
+    assert!(!has_marker(&poster(ImageFormat::Jpeg, 10, 10)));
     assert!(!has_marker(b"not an image"));
     assert!(!has_marker(&[]));
 
-    let jpeg = poster(ImageFormat::Jpeg, 10, 10);
-    let mut parsed = img_parts::jpeg::Jpeg::from_bytes(img_parts::Bytes::from(jpeg)).unwrap();
-    parsed.segments_mut().insert(
-        1,
-        img_parts::jpeg::JpegSegment::new_with_contents(
-            img_parts::jpeg::markers::COM,
-            img_parts::Bytes::from_static(b"made with some editor"),
-        ),
+    let rgb = image::DynamicImage::ImageRgba8(noisy(10, 10)).to_rgb8();
+    let mut described = Vec::new();
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new(&mut described);
+    image::ImageEncoder::set_exif_metadata(
+        &mut encoder,
+        description_exif(b"made with some editor"),
+    )
+    .unwrap();
+    image::ImageEncoder::write_image(
+        encoder,
+        rgb.as_raw(),
+        10,
+        10,
+        image::ExtendedColorType::Rgb8,
+    )
+    .unwrap();
+    assert!(!has_marker(&described));
+}
+
+// ── Push copies ───────────────────────────────────────────────────────────
+
+fn webp_pixels(bytes: &[u8]) -> image::RgbaImage {
+    assert_eq!(image::guess_format(bytes).unwrap(), ImageFormat::WebP);
+    image::load_from_memory(bytes).unwrap().to_rgba8()
+}
+
+#[test]
+fn push_copies_are_downscaled_with_the_linear_box_filter() {
+    let source = noisy(2000, 3000);
+    let webp = encode_push(
+        source.clone(),
+        PushShape::Portrait,
+        PushImageFormat::WebpLossless,
+        Some("h"),
+        MAX_PUSH_BYTES,
+    )
+    .unwrap();
+    let pushed = webp_pixels(&webp);
+    assert_eq!(pushed.dimensions(), (1000, 1500));
+    assert_eq!(pushed, resize_rgba_linear_box(&source, 1000, 1500).unwrap());
+    assert!(has_marker(&webp));
+
+    let card = encode_push(
+        noisy(3840, 2160),
+        PushShape::Landscape,
+        PushImageFormat::WebpLossless,
+        None,
+        MAX_PUSH_BYTES,
+    )
+    .unwrap();
+    assert_eq!(webp_pixels(&card).dimensions(), (1920, 1080));
+}
+
+#[test]
+fn push_copies_are_never_enlarged() {
+    let source = noisy(600, 900);
+    let webp = encode_push(
+        source.clone(),
+        PushShape::Portrait,
+        PushImageFormat::WebpLossless,
+        None,
+        MAX_PUSH_BYTES,
+    )
+    .unwrap();
+    assert_eq!(webp_pixels(&webp), source, "same size, same pixels");
+}
+
+#[test]
+fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
+    let source = noisy(400, 600);
+    let full = encode_image(&source, PushImageFormat::WebpLossless, None).unwrap();
+    // One byte under the full-size copy: one 75% step fits.
+    let shrunk = encode_push(
+        source.clone(),
+        PushShape::Portrait,
+        PushImageFormat::WebpLossless,
+        None,
+        full.len() - 1,
+    )
+    .unwrap();
+    assert_eq!(webp_pixels(&shrunk).dimensions(), (300, 450));
+    assert_eq!(
+        webp_pixels(&shrunk),
+        resize_rgba_linear_box(&source, 300, 450).unwrap()
     );
-    let mut commented = Vec::new();
-    parsed.encoder().write_to(&mut commented).unwrap();
-    assert!(!has_marker(&commented));
+
+    // A ceiling nothing fits: two steps, then a coded refusal.
+    let error = encode_push(
+        source,
+        PushShape::Portrait,
+        PushImageFormat::WebpLossless,
+        None,
+        16,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.validation_reason(),
+        Some(reasons::PUSH_IMAGE_TOO_LARGE)
+    );
 }
 
 // ── Rendering ─────────────────────────────────────────────────────────────
 
-#[test]
-fn render_composites_badges_and_marks_every_variant() {
-    let original = poster(ImageFormat::Png, 500, 750);
-    let fields = OverlayFields::aggregate(&[OverlayMediaFacts {
+fn sample_fields() -> BTreeMap<&'static str, String> {
+    OverlayFields::aggregate(&[OverlayMediaFacts {
         video_width: Some(3840),
         video_height: Some(2160),
         video_hdr_format: Some("Dolby Vision".into()),
@@ -202,40 +329,40 @@ fn render_composites_badges_and_marks_every_variant() {
         audio_profile: Some("Dolby Digital Plus + Dolby Atmos".into()),
         audio_channels: Some(6),
         ..OverlayMediaFacts::default()
-    }]);
-    let rendered = OverlayRenderer::new()
-        .render(
-            &original,
-            BUILTIN_TEMPLATE,
-            &fields.template_values(),
-            "input-1",
-        )
-        .expect("render");
+    }])
+    .template_values()
+}
 
-    assert_eq!(rendered.variants.len(), 3);
-    for (variant, bytes) in &rendered.variants {
-        assert!(has_marker(bytes), "{variant:?} carries the marker");
-        assert_eq!(marker_input_hash(bytes).as_deref(), Some("input-1"));
-        let decoded = image::load_from_memory(bytes).unwrap();
-        match variant.width() {
-            Some(width) => assert_eq!(decoded.width(), width),
-            None => assert_eq!((decoded.width(), decoded.height()), (500, 750)),
-        }
-    }
-
-    // The resolution badge sits over the top-left corner, which is black in
-    // the fixture at (0,0) and must now be the badge background instead.
-    let (_, full) = &rendered.variants[0];
-    let full = image::load_from_memory(full).unwrap().to_rgb8();
-    let source = image::load_from_memory(&original).unwrap().to_rgb8();
+#[test]
+fn compose_draws_badges_at_the_source_size() {
+    let original = poster(ImageFormat::Png, 500, 750);
+    let composed = OverlayRenderer::new()
+        .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
+        .expect("compose");
+    assert_eq!(composed.dimensions(), (500, 750));
+    // The resolution badge sits over the top-left corner.
+    let source = image::load_from_memory(&original).unwrap().to_rgba8();
     assert_ne!(
-        full.get_pixel(60, 40),
+        composed.get_pixel(60, 40),
         source.get_pixel(60, 40),
         "badge drawn"
     );
+}
+
+#[test]
+fn render_without_avif_builds_nothing_and_hashes_the_pixels() {
+    let original = poster(ImageFormat::Png, 500, 750);
+    let renderer = OverlayRenderer::new();
+    let rendered = renderer
+        .render(&original, BUILTIN_TEMPLATE, &sample_fields(), false)
+        .expect("render");
+    assert!(rendered.variants.is_empty());
+    let composed = renderer
+        .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
+        .unwrap();
     assert_eq!(
         rendered.output_hash,
-        scryer_application::overlays::output_digest(&rendered.variants[0].1)
+        scryer_application::overlays::output_digest(&pixel_identity(&composed))
     );
 }
 
@@ -247,13 +374,123 @@ fn text_renders_from_the_embedded_font() {
         r##"<rect width="100" height="150" fill="#000"/><text x="5" y="80" font-size="40" fill="#fff">4K</text>"##,
     );
     let original = poster(ImageFormat::Png, 100, 150);
-    let rendered = OverlayRenderer::new()
-        .render(&original, &svg, &empty_values(), "h")
-        .expect("render");
-    let full = image::load_from_memory(&rendered.variants[0].1)
-        .unwrap()
-        .to_luma8();
+    let full = OverlayRenderer::new()
+        .compose(&original, &svg, &empty_values())
+        .expect("compose");
     assert!(full.pixels().any(|pixel| pixel.0[0] > 200), "glyphs drawn");
+}
+
+/// Width and height from an AVIF's `ispe` box.
+fn avif_dimensions(bytes: &[u8]) -> (u32, u32) {
+    assert_eq!(&bytes[4..8], b"ftyp");
+    let ispe = bytes
+        .windows(4)
+        .position(|v| v == b"ispe")
+        .expect("ispe box");
+    let read = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap());
+    (read(ispe + 8), read(ispe + 12))
+}
+
+#[tokio::test]
+async fn served_copies_are_avif_at_the_poster_widths() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let rendered = engine
+        .render(PosterOverlayRenderRequest {
+            original: poster(ImageFormat::Png, 1000, 1500),
+            template_svg: BUILTIN_TEMPLATE.to_string(),
+            values: sample_fields(),
+            input_hash: "h".into(),
+        })
+        .await
+        .expect("render");
+    assert_eq!(rendered.variants.len(), PosterOverlayVariant::ALL.len());
+    for (variant, bytes) in &rendered.variants {
+        assert_eq!(
+            scryer_application::overlays::image_content_type(bytes),
+            Some("image/avif"),
+            "{variant:?}"
+        );
+        let (width, height) = avif_dimensions(bytes);
+        match variant.width() {
+            Some(target) => assert_eq!((width, height), (target, target * 3 / 2), "{variant:?}"),
+            None => assert_eq!((width, height), (1000, 1500)),
+        }
+        assert!(!has_marker(bytes), "served copies carry no marker");
+    }
+}
+
+#[tokio::test]
+async fn with_avif_off_nothing_is_written_and_the_plain_poster_is_served() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = OverlayEngine::with_processor(
+        dir.path(),
+        Arc::new(FixedFetch(Vec::new())),
+        HttpTitleImageProcessor::new_for_tests(false),
+    );
+    let rendered = engine
+        .render(PosterOverlayRenderRequest {
+            original: poster(ImageFormat::Png, 300, 450),
+            template_svg: BUILTIN_TEMPLATE.to_string(),
+            values: sample_fields(),
+            input_hash: "h".into(),
+        })
+        .await
+        .expect("render");
+    assert!(rendered.variants.is_empty());
+    engine.write_outputs("title-a", &rendered).await.unwrap();
+    for variant in PosterOverlayVariant::ALL {
+        assert!(
+            engine
+                .read_output("title-a", variant)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert!(!dir.path().join("overlays/output/title-a").exists());
+}
+
+#[tokio::test]
+async fn pushed_copies_carry_the_marker_in_every_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    for format in [
+        PushImageFormat::WebpLossless,
+        PushImageFormat::Jpeg,
+        PushImageFormat::Avif,
+    ] {
+        let bytes = engine
+            .render_push(
+                PosterOverlayRenderRequest {
+                    original: poster(ImageFormat::Png, 1400, 2100),
+                    template_svg: BUILTIN_TEMPLATE.to_string(),
+                    values: sample_fields(),
+                    input_hash: "input-7".into(),
+                },
+                PushShape::Portrait,
+                format,
+            )
+            .await
+            .expect("push copy");
+        assert_eq!(
+            scryer_application::overlays::image_content_type(&bytes),
+            Some(format.content_type())
+        );
+        assert_eq!(
+            marker_input_hash(&bytes).as_deref(),
+            Some("input-7"),
+            "{format:?}"
+        );
+        if format != PushImageFormat::Avif {
+            let decoded = image::load_from_memory(&bytes).unwrap();
+            assert_eq!((decoded.width(), decoded.height()), (1000, 1500));
+        }
+    }
+    assert!(
+        !dir.path().join("overlays").exists(),
+        "push copies are never written to disk"
+    );
 }
 
 // ── Engine file ownership (synthetic fixtures only) ───────────────────────
@@ -382,18 +619,6 @@ async fn unsafe_title_ids_never_reach_the_filesystem() {
         );
     }
     assert!(victim.exists());
-}
-
-#[test]
-fn tmdb_sources_are_upsized_and_others_left_alone() {
-    assert_eq!(
-        overlay_source_url("https://image.tmdb.org/t/p/w500/abc.jpg"),
-        "https://image.tmdb.org/t/p/w780/abc.jpg"
-    );
-    assert_eq!(
-        overlay_source_url("https://artworks.thetvdb.com/banners/x.jpg"),
-        "https://artworks.thetvdb.com/banners/x.jpg"
-    );
 }
 
 fn preview_template() -> String {
@@ -643,12 +868,9 @@ fn every_bundled_logo_renders() {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150" data-scryer-version="1"><rect width="100" height="150" fill="#000"/><use href="#scryer-logo-{name}" x="0" y="0" width="100" height="150" fill="#ffffff"/></svg>"##
         );
         let original = poster(ImageFormat::Png, 100, 150);
-        let rendered = OverlayRenderer::new()
-            .render(&original, &svg, &empty_values(), "h")
+        let full = OverlayRenderer::new()
+            .compose(&original, &svg, &empty_values())
             .unwrap_or_else(|error| panic!("{name}: {error}"));
-        let full = image::load_from_memory(&rendered.variants[0].1)
-            .unwrap()
-            .to_rgb8();
         assert!(
             full.pixels()
                 .any(|pixel| pixel.0.iter().any(|channel| *channel > 120)),
@@ -744,7 +966,13 @@ fn collection_poster(logo: Option<&str>, text: &str) -> image::RgbImage {
 
 fn render_collection(logo: Option<&str>, custom: Option<&[u8]>, text: &str) -> image::RgbImage {
     let jpeg = OverlayRenderer::new()
-        .render_collection_poster([0x7a, 0x62, 0x00], logo, custom, text)
+        .render_collection_poster(
+            [0x7a, 0x62, 0x00],
+            logo,
+            custom,
+            text,
+            PushImageFormat::Jpeg,
+        )
         .unwrap();
     image::load_from_memory(&jpeg).unwrap().to_rgb8()
 }

@@ -142,10 +142,10 @@ impl PosterOverlayPlexClient for FakePlex {
         &self,
         _connection: &MediaServerConnection,
         item: &PlexPosterItem,
-        jpeg: Vec<u8>,
+        image: Vec<u8>,
     ) -> AppResult<()> {
         assert_eq!(item.item_type, "collection", "only collections get posters");
-        assert!(image::load_from_memory(&jpeg).is_ok(), "a real image");
+        assert!(image::load_from_memory(&image).is_ok(), "a real image");
         *self
             .poster_uploads
             .lock()

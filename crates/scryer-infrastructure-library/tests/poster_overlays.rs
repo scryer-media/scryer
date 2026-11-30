@@ -16,11 +16,12 @@ use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
     PosterOverlayJellyfinClient, PosterOverlayOutcome, PosterOverlayPlexClient,
-    PosterOverlayRepository, PosterPushState, overlay_title_for_proxy_source,
+    PosterOverlayRepository, PosterPushState, PushImageFormat, image_content_type,
+    overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
-    AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository, TitleExternalRating,
-    TitleRatingSummary,
+    AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
+    TitleExternalRating, TitleRatingSummary,
 };
 use scryer_domain::{
     AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
@@ -240,7 +241,8 @@ async fn render_then_rebuild_only_when_inputs_change(
         .await
         .unwrap()
         .expect("overlay served");
-    assert!(has_marker(&served.bytes));
+    assert_eq!(served.content_type, "image/avif");
+    assert_eq!(image_content_type(&served.bytes), Some("image/avif"));
     assert_eq!(served.etag, format!("overlay:{first}"));
     assert_eq!(
         poster_path().await.as_deref(),
@@ -476,7 +478,7 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
             .image(TITLE, "w250")
             .await
             .unwrap()
-            .is_some_and(|image| has_marker(&image.bytes))
+            .is_some_and(|image| image_content_type(&image.bytes) == Some("image/avif"))
     );
     let counts = store.status_counts().await.unwrap();
     assert_eq!((counts.rendered, counts.no_artwork), (1, 0));
@@ -542,7 +544,7 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
             .image(title_id, "w250")
             .await
             .unwrap()
-            .is_some_and(|image| has_marker(&image.bytes))
+            .is_some_and(|image| image_content_type(&image.bytes) == Some("image/avif"))
     );
     for other in [fanart_token, movie_token] {
         let source = proxy.get_image_proxy_source(&other).await.unwrap().unwrap();
@@ -600,6 +602,10 @@ struct FakePlexItem {
 struct FakePlex {
     item: Mutex<FakePlexItem>,
     maintenance: Mutex<Option<PlexMaintenanceWindow>>,
+    /// Image types refused as unsupported, as a 415 is classified.
+    refused: Mutex<Vec<&'static str>>,
+    /// The type of every upload attempt, refused ones included.
+    attempts: Mutex<Vec<&'static str>>,
 }
 
 impl FakePlex {
@@ -651,10 +657,18 @@ impl PosterOverlayPlexClient for FakePlex {
         &self,
         _connection: &MediaServerConnection,
         _item: &PlexPosterItem,
-        jpeg: Vec<u8>,
+        image: Vec<u8>,
     ) -> AppResult<()> {
+        let content_type = image_content_type(&image).unwrap_or("unknown");
+        self.attempts.lock().unwrap().push(content_type);
+        if self.refused.lock().unwrap().contains(&content_type) {
+            return Err(AppError::validation_refused(
+                reasons::PUSH_FORMAT_UNSUPPORTED,
+                "Plex does not take this image format",
+            ));
+        }
         let mut item = self.item.lock().unwrap();
-        item.poster = jpeg;
+        item.poster = image;
         item.version += 1;
         item.uploads += 1;
         Ok(())
@@ -685,6 +699,84 @@ impl PosterOverlayPlexClient for FakePlex {
         self.item.lock().unwrap().locked = locked;
         Ok(())
     }
+}
+
+#[tokio::test]
+async fn a_refused_format_steps_to_the_next_and_is_remembered() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let now = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, 'plex', 'Plex', 'http://plex.local:32400', {}, {})",
+        vec![
+            SqlArg::Text(PLEX_CONNECTION.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let plex = Arc::new(FakePlex::default());
+    plex.select(poster(77));
+    plex.refused.lock().unwrap().push("image/webp");
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let services_for = |plex: Arc<FakePlex>| {
+        AppPosterOverlayServices::new(
+            store.clone(),
+            Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+        )
+        .with_plex(Arc::new(FakeConnections { mapped: true }), plex)
+    };
+    let overlays = services_for(plex.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+
+    // Lossless WebP is refused, so the same pass sends JPEG once.
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
+    assert_eq!(
+        *plex.attempts.lock().unwrap(),
+        vec!["image/webp", "image/jpeg"]
+    );
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(image_content_type(&shown), Some("image/jpeg"));
+    assert!(has_marker(&shown) && locked);
+    let records = push_records(&store, PLEX_CONNECTION).await;
+    assert_eq!(records[0].pushed_format, Some(PushImageFormat::Jpeg));
+    let connections = store.list_push_connections().await.unwrap();
+    assert_eq!(connections[0].format, Some(PushImageFormat::Jpeg));
+
+    // A later push on a fresh service starts from the remembered format.
+    plex.attempts.lock().unwrap().clear();
+    let overlays = services_for(plex.clone());
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 3840, video_height = 2160 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/jpeg"]);
+
+    // A server that refuses every format fails the title, once per format.
+    plex.attempts.lock().unwrap().clear();
+    plex.refused.lock().unwrap().push("image/jpeg");
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.failed, 1);
+    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/jpeg"]);
 }
 
 /// One enabled Plex connection; with `mapped`, the title is matched to
@@ -944,6 +1036,8 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
     .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
     overlays.reconcile(&[]).await.unwrap();
     assert_eq!(plex.snapshot().2, 2);
+    let pushed = plex.snapshot().0;
+    assert_eq!(image_content_type(&pushed), Some("image/webp"));
 
     // Someone picks another poster in Plex: Scryer leaves it alone, even
     // when its own overlay changes. Plex is not asked until there is a new
@@ -969,8 +1063,7 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
 
     // Selecting Scryer's poster in Plex again does not hand the item back by
     // itself, but switching push off then puts the original back.
-    let current = overlays.image(TITLE, "original").await.unwrap().unwrap();
-    plex.select(current.bytes);
+    plex.select(pushed);
     overlays.reconcile(&[]).await.unwrap();
     assert_eq!(plex.snapshot().2, 2);
     set_push(&store, &overlays, PLEX_CONNECTION, false).await;
@@ -1095,11 +1188,11 @@ impl PosterOverlayPlexClient for FakeVersionedPlex {
         &self,
         _connection: &MediaServerConnection,
         item: &PlexPosterItem,
-        jpeg: Vec<u8>,
+        image: Vec<u8>,
     ) -> AppResult<()> {
         let mut items = self.items.lock().unwrap();
         let item = items.get_mut(&item.rating_key).unwrap();
-        item.poster = jpeg;
+        item.poster = image;
         item.version += 1;
         item.uploads += 1;
         Ok(())

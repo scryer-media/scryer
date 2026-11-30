@@ -30,7 +30,8 @@ use super::ports::{
     CollectionPosterRequest, PlexCollectionMember, PlexCollectionRef, PlexCollectionTitle,
     PlexPosterItem, PosterOverlayInputs,
 };
-use super::push::may_have_plex_versions;
+use super::push::{is_format_refusal, may_have_plex_versions};
+use super::push_format::{PushImageFormat, PushServer};
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::lists::ListSubscriptionQuery;
@@ -328,6 +329,15 @@ impl AppPosterOverlayServices {
             .list_plex_collection_titles()
             .await
             .unwrap_or_default();
+        // The format each server last took a poster in, title or collection.
+        let push_formats = self
+            .repository
+            .list_push_connections()
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|switch| (switch.connection_id, switch.format))
+            .collect::<HashMap<_, _>>();
         let source_titles = sources
             .iter()
             .flat_map(|source| source.title_ids.iter().cloned())
@@ -433,8 +443,16 @@ impl AppPosterOverlayServices {
             counts.removed += result.removed;
             counts.unchanged += result.unchanged;
             counts.failed += result.failed;
+            let mut remembered = push_formats.get(&connection.id).copied().flatten();
             let looks = self
-                .apply_collection_looks(plex, connection, sources, &desired, &titles)
+                .apply_collection_looks(
+                    plex,
+                    connection,
+                    sources,
+                    &desired,
+                    &titles,
+                    &mut remembered,
+                )
                 .await;
             counts.sorted += looks.sorted;
             counts.posters += looks.posters;
@@ -525,6 +543,7 @@ impl AppPosterOverlayServices {
         sources: &[PlexCollectionSource],
         desired: &BTreeMap<MemberKey, (String, String)>,
         titles: &[PlexCollectionTitle],
+        remembered: &mut Option<PushImageFormat>,
     ) -> LookCounts {
         let mut counts = LookCounts::default();
         let sorted_lists = sources
@@ -626,7 +645,14 @@ impl AppPosterOverlayServices {
                     }
                 }
                 match self
-                    .apply_collection_poster(plex, connection, &collection, source, &mut next)
+                    .apply_collection_poster(
+                        plex,
+                        connection,
+                        &collection,
+                        source,
+                        &mut next,
+                        remembered,
+                    )
                     .await
                 {
                     Ok(true) => counts.posters += 1,
@@ -659,6 +685,7 @@ impl AppPosterOverlayServices {
         collection: &PlexCollectionRef,
         source: &PlexCollectionSource,
         next: &mut PlexCollectionTitle,
+        remembered: &mut Option<PushImageFormat>,
     ) -> AppResult<bool> {
         let item = PlexPosterItem {
             rating_key: collection.rating_key.clone(),
@@ -682,8 +709,28 @@ impl AppPosterOverlayServices {
         if next.poster_hash.as_deref() == Some(hash.as_str()) {
             return Ok(false);
         }
-        let jpeg = self.engine.render_collection_poster(poster.clone()).await?;
-        plex.client.upload_poster(connection, &item, jpeg).await?;
+        // Encoded in the first format of Plex's row the server takes, as
+        // title posters are.
+        let mut refusal = None;
+        for &format in PushServer::Plex.formats_from(*remembered) {
+            let image = self
+                .engine
+                .render_collection_poster(poster.clone(), format)
+                .await?;
+            match plex.client.upload_poster(connection, &item, image).await {
+                Ok(()) => {
+                    self.remember_push_format(&connection.id, remembered, format)
+                        .await;
+                    refusal = None;
+                    break;
+                }
+                Err(error) if is_format_refusal(&error) => refusal = Some(error),
+                Err(error) => return Err(error),
+            }
+        }
+        if let Some(error) = refusal {
+            return Err(error);
+        }
         plex.client
             .set_poster_locked(connection, &item, true)
             .await?;
@@ -1429,7 +1476,11 @@ impl AppUseCase {
         };
         let (_, _, request) =
             Self::checked_poster(&subscription, background, text, logo, custom_logo)?;
-        overlays.engine.render_collection_poster(request).await
+        // The editor shows a JPEG; the format pushed depends on the server.
+        overlays
+            .engine
+            .render_collection_poster(request, PushImageFormat::Jpeg)
+            .await
     }
 
     /// Store an image (PNG, JPEG or WebP) as a mirrored list's custom

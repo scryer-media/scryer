@@ -36,7 +36,6 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
     if let Err(error) = overlays.refresh_enabled_flag().await {
         tracing::warn!(%error, "failed to read poster overlay libraries");
     }
-    overlays.engine.set_parallelism(settings.parallelism);
 
     // A fresh install starts at the head of the log: the startup reconcile
     // covers everything that happened before.

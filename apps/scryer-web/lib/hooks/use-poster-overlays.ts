@@ -140,10 +140,10 @@ export function usePosterOverlays() {
   );
 
   const saveSettings = React.useCallback(
-    async (parallelism: number, reconcileIntervalSeconds: number) => {
+    async (reconcileIntervalSeconds: number) => {
       const saved = await run(
         updatePosterOverlaySettingsMutation,
-        { input: { parallelism, reconcileIntervalSeconds } },
+        { input: { reconcileIntervalSeconds } },
         "settings.posterOverlays.saveError",
       );
       if (saved) {

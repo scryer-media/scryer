@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use chrono::Utc;
 use futures_util::StreamExt;
-use scryer_domain::{AppPermission, Id, MediaServerConnection, MediaServerProvider, User};
+use scryer_domain::{AppPermission, Id, MediaServerProvider, User};
 
 use super::fields::{
     OverlayFields, OverlaySampleValues, input_hash, source_digest, template_digest,
@@ -13,12 +13,11 @@ use super::fields::{
 };
 use super::plex::PlexPush;
 use super::ports::{
-    MAX_OVERLAY_PARALLELISM, MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PosterOverlayEngine,
-    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
-    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
-    PosterOverlayRenderRequest, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant,
-    PosterPushConnectionCounts,
+    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PosterOverlayEngine, PosterOverlayInputs,
+    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayPlexClient,
+    PosterOverlayPreviewPoster, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnectionCounts,
 };
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
@@ -31,8 +30,12 @@ use crate::{
 pub(crate) const OVERLAY_PASS_PAGE: usize = 200;
 /// Length of the `?v=` version token, matching the stored-image route.
 const PRESENTED_VERSION_LEN: usize = 16;
+/// Titles rendered at once. The renders run on the artwork pool, which has
+/// two or four workers; this keeps each busy without holding more decoded
+/// posters in memory than it can work on.
+const RENDERS_IN_FLIGHT: usize = 4;
 
-type ConnectionCache = Arc<Mutex<Option<(Instant, Vec<MediaServerConnection>)>>>;
+type ConnectionCache = Arc<Mutex<Option<(Instant, Vec<super::push::PushConnection>)>>>;
 
 /// Poster overlays: the store, the render engine, and the wake handle the
 /// worker listens on. Absent in assemblies without an overlay data root.
@@ -176,6 +179,7 @@ impl AppPosterOverlayServices {
             .await?
             .map(|bytes| PosterOverlayImage {
                 bytes,
+                content_type: "image/avif",
                 etag: format!("overlay:{output_hash}"),
             }))
     }
@@ -185,41 +189,24 @@ impl AppPosterOverlayServices {
     /// `input_hash` is unchanged is not re-rendered. Failures are recorded
     /// on the title's state and the previous output keeps being served.
     pub async fn process_title(&self, title_id: &str) -> PosterOverlayOutcome {
-        let (_, mut outcomes) = self
-            .process_page(&[title_id.to_string()], &[], 1, false)
-            .await;
+        let (_, mut outcomes) = self.process_page(&[title_id.to_string()], &[], false).await;
         outcomes
             .pop()
             .map(|(_, outcome)| outcome)
             .unwrap_or(PosterOverlayOutcome::Skipped)
     }
 
-    /// Process titles page by page, with at most the configured parallelism
-    /// rendering at once. Titles of `excluded_facets` are skipped.
+    /// Process titles page by page. Titles of `excluded_facets` are skipped.
     pub async fn process_titles(
         &self,
         title_ids: Vec<String>,
         excluded_facets: &[String],
     ) -> PosterOverlayPassSummary {
-        let parallelism = self.parallelism().await;
         let mut summary = PosterOverlayPassSummary::default();
         for page in title_ids.chunks(OVERLAY_PASS_PAGE) {
-            summary.merge(
-                self.process_page(page, excluded_facets, parallelism, false)
-                    .await
-                    .0,
-            );
+            summary.merge(self.process_page(page, excluded_facets, false).await.0);
         }
         summary
-    }
-
-    async fn parallelism(&self) -> usize {
-        self.repository
-            .get_settings()
-            .await
-            .unwrap_or_default()
-            .parallelism
-            .clamp(1, MAX_OVERLAY_PARALLELISM)
     }
 
     /// One page of titles: their inputs, states and templates are read
@@ -230,7 +217,6 @@ impl AppPosterOverlayServices {
         &self,
         title_ids: &[String],
         excluded_facets: &[String],
-        parallelism: usize,
         track: bool,
     ) -> (
         PosterOverlayPassSummary,
@@ -269,7 +255,7 @@ impl AppPosterOverlayServices {
             let template_svg = template_for(inputs);
             renders.push(self.render_one(title_id, inputs, prior, template_svg, excluded_facets));
         }
-        let mut works = futures_util::stream::iter(renders).buffer_unordered(parallelism.max(1));
+        let mut works = futures_util::stream::iter(renders).buffer_unordered(RENDERS_IN_FLIGHT);
         let mut saves = Vec::new();
         let mut presented = Vec::new();
         let mut current = Vec::new();
@@ -292,8 +278,8 @@ impl AppPosterOverlayServices {
             if let Some(version) = work.presented {
                 presented.push((work.title_id.clone(), version));
             }
-            if let Some(output_hash) = work.output_hash {
-                current.push((work.title_id.clone(), output_hash, work.rerendered));
+            if let Some(input_hash) = work.input_hash {
+                current.push((work.title_id.clone(), input_hash, work.rerendered));
             }
             outcomes.push((work.title_id, work.outcome));
         }
@@ -308,11 +294,11 @@ impl AppPosterOverlayServices {
         }
         let titles = current
             .iter()
-            .filter_map(|(title_id, output_hash, rerendered)| {
+            .filter_map(|(title_id, input_hash, rerendered)| {
                 let inputs = page.inputs.get(title_id.as_str())?;
                 Some(PushTitle {
                     inputs,
-                    output_hash,
+                    input_hash,
                     rerendered: *rerendered,
                     template_svg: template_for(Some(inputs)),
                 })
@@ -434,14 +420,14 @@ impl AppPosterOverlayServices {
         // one it came from, so an unchanged title reads no file.
         if same_source
             && let Some(original_hash) = state.original_hash.as_deref()
-            && let Some(output_hash) = state.output_hash.clone()
-            && state.input_hash.as_deref()
-                == Some(input_hash(original_hash, &version, &fields).as_str())
+            && state.output_hash.is_some()
+            && let Some(current) = state.input_hash.clone()
+            && current == input_hash(original_hash, &version, &fields)
         {
             let save = state.last_error.take().is_some().then_some(state);
             return Ok(TitleWork {
                 save,
-                output_hash: Some(output_hash),
+                input_hash: Some(current),
                 ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
             });
         }
@@ -474,13 +460,11 @@ impl AppPosterOverlayServices {
         let original_hash = source_digest(&original);
         state.original_hash = Some(original_hash.clone());
         let input = input_hash(&original_hash, &version, &fields);
-        if let Some(output_hash) = state.output_hash.clone()
-            && state.input_hash.as_deref() == Some(input.as_str())
-        {
+        if state.output_hash.is_some() && state.input_hash.as_deref() == Some(input.as_str()) {
             state.last_error = None;
             return Ok(TitleWork {
                 save: Some(state),
-                output_hash: Some(output_hash),
+                input_hash: Some(input),
                 ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
             });
         }
@@ -497,7 +481,7 @@ impl AppPosterOverlayServices {
             .await?;
         engine.write_outputs(title_id, &rendered).await?;
 
-        state.input_hash = Some(input);
+        state.input_hash = Some(input.clone());
         state.output_hash = Some(rendered.output_hash.clone());
         state.template_version = Some(version);
         state.fields_json = fields_json;
@@ -506,7 +490,7 @@ impl AppPosterOverlayServices {
         Ok(TitleWork {
             save: Some(state),
             presented: Some(presented_version(&rendered.output_hash).to_string()),
-            output_hash: Some(rendered.output_hash.clone()),
+            input_hash: Some(input),
             rerendered: true,
             ..TitleWork::new(
                 title_id,
@@ -530,7 +514,6 @@ impl AppPosterOverlayServices {
         // A request made from here on asks for another pass after this one.
         self.update_pass(|pass| pass.queued = false);
         let total = usize::try_from(repository.status_counts().await?.enabled_titles).unwrap_or(0);
-        let parallelism = self.parallelism().await;
         let _running = RunningPass::start(self, total);
         let mut summary = PosterOverlayPassSummary::default();
         let mut after: Option<String> = None;
@@ -541,11 +524,7 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().cloned() else {
                 break;
             };
-            summary.merge(
-                self.process_page(&page, excluded_facets, parallelism, true)
-                    .await
-                    .0,
-            );
+            summary.merge(self.process_page(&page, excluded_facets, true).await.0);
             after = Some(last);
         }
 
@@ -670,8 +649,8 @@ struct TitleWork {
     save: Option<PosterOverlayState>,
     /// The overlay version the title's poster URL now carries.
     presented: Option<String>,
-    /// The current overlay, when the title has one to push.
-    output_hash: Option<String>,
+    /// The current overlay's input hash, when the title has one to push.
+    input_hash: Option<String>,
     rerendered: bool,
 }
 
@@ -682,7 +661,7 @@ impl TitleWork {
             outcome,
             save: None,
             presented: None,
-            output_hash: None,
+            input_hash: None,
             rerendered: false,
         }
     }
@@ -707,6 +686,7 @@ pub enum PosterOverlayOutcome {
 #[derive(Clone, Debug)]
 pub struct PosterOverlayImage {
     pub bytes: Vec<u8>,
+    pub content_type: &'static str,
     pub etag: String,
 }
 
@@ -1004,22 +984,15 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Update render parallelism and the reconcile interval.
+    /// Update the reconcile interval.
     pub async fn update_poster_overlay_settings(
         &self,
         actor: &User,
-        parallelism: usize,
         reconcile_interval_seconds: u64,
     ) -> AppResult<PosterOverlaySettings> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
         let overlays = self.require_poster_overlays()?;
-        if parallelism == 0 || parallelism > MAX_OVERLAY_PARALLELISM {
-            return Err(AppError::validation_refused(
-                reasons::PARALLELISM_OUT_OF_RANGE,
-                format!("overlay parallelism must be between 1 and {MAX_OVERLAY_PARALLELISM}"),
-            ));
-        }
         if reconcile_interval_seconds < MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS {
             return Err(AppError::validation_refused(
                 reasons::RECONCILE_INTERVAL_TOO_SHORT,
@@ -1029,11 +1002,9 @@ impl AppUseCase {
             ));
         }
         let settings = PosterOverlaySettings {
-            parallelism,
             reconcile_interval_seconds,
         };
         overlays.repository.save_settings(&settings).await?;
-        overlays.engine.set_parallelism(settings.parallelism);
         Ok(settings)
     }
 

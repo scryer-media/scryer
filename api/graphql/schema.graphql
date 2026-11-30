@@ -24123,7 +24123,7 @@ type MutationRoot {
 		input: SetPosterOverlayLibraryInput!
 	): Boolean!
 	"""
-	Change render parallelism and the safety-net reconcile interval.
+	Change the safety-net reconcile interval.
 	"""
 	updatePosterOverlaySettings(
 		"""
@@ -26332,11 +26332,6 @@ type PosterOverlaySampleOptions {
 Render settings shared by every library.
 """
 type PosterOverlaySettings {
-	"""
-	Posters rendered at once; also bounds memory during library-wide
-	rebuilds.
-	"""
-	parallelism: Int!
 	"""
 	Seconds between safety-net passes that pick up missed changes and new
 	upstream artwork.
@@ -38647,10 +38642,6 @@ input UpdatePostProcessingScriptInput {
 New render settings, shared by every library.
 """
 input UpdatePosterOverlaySettingsInput {
-	"""
-	Posters rendered at once.
-	"""
-	parallelism: Int!
 	"""
 	Seconds between safety-net passes.
 	"""

@@ -20,7 +20,6 @@ CREATE TABLE poster_overlay_libraries (
 
 CREATE TABLE poster_overlay_settings (
     id TEXT PRIMARY KEY NOT NULL,
-    parallelism INTEGER NOT NULL DEFAULT 3,
     reconcile_interval_seconds INTEGER NOT NULL DEFAULT 21600,
     updated_at TEXT NOT NULL
 );
@@ -41,10 +40,12 @@ CREATE TABLE poster_overlay_state (
 );
 
 -- Media-server connections that receive rendered posters. A connection
--- without a row does not.
+-- without a row does not. `push_format` is the image format the server last
+-- took a poster in (`avif`, `webp_lossless` or `jpeg`); pushes start from it.
 CREATE TABLE poster_overlay_push_connections (
     connection_id TEXT PRIMARY KEY NOT NULL REFERENCES media_server_connections(id) ON DELETE CASCADE,
     enabled INTEGER NOT NULL DEFAULT 0,
+    push_format TEXT,
     updated_at TEXT NOT NULL
 );
 
@@ -57,7 +58,11 @@ CREATE TABLE poster_overlay_push_state (
     connection_id TEXT NOT NULL REFERENCES media_server_connections(id) ON DELETE CASCADE,
     title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
     provider_item_id TEXT NOT NULL,
-    pushed_output_hash TEXT,
+    -- What the upload showed: the input hash of the title or version.
+    pushed_input_hash TEXT,
+    -- The format the copy was sent in, and the digest of its bytes.
+    pushed_format TEXT,
+    pushed_bytes_hash TEXT,
     pushed_thumb TEXT,
     pushed_at TEXT,
     changed_on_server INTEGER NOT NULL DEFAULT 0,

@@ -14,7 +14,6 @@ mod tests;
 #[cfg(feature = "image-processing")]
 pub use engine::{
     HttpOverlaySourceFetch, MAX_COLLECTION_LOGO_BYTES, OverlayEngine, OverlaySourceFetch,
-    overlay_source_url,
 };
 #[cfg(feature = "image-processing")]
 pub use render::{

@@ -4,8 +4,6 @@
 
 /// Poster overlays are not wired into this assembly.
 pub const UNAVAILABLE: &str = "OVERLAY_UNAVAILABLE";
-/// Render parallelism is outside its allowed range.
-pub const PARALLELISM_OUT_OF_RANGE: &str = "OVERLAY_PARALLELISM_OUT_OF_RANGE";
 /// The reconcile interval is shorter than the minimum.
 pub const RECONCILE_INTERVAL_TOO_SHORT: &str = "OVERLAY_RECONCILE_INTERVAL_TOO_SHORT";
 /// A template was saved without a name.
@@ -19,6 +17,11 @@ pub const PREVIEW_SAMPLE_INVALID: &str = "OVERLAY_PREVIEW_SAMPLE_INVALID";
 /// Poster push was switched for a connection whose server type cannot
 /// receive posters.
 pub const PUSH_PROVIDER_UNSUPPORTED: &str = "OVERLAY_PUSH_PROVIDER_UNSUPPORTED";
+/// A media server refused a pushed poster because it does not take the
+/// image format (HTTP 415). The push steps to the next format.
+pub const PUSH_FORMAT_UNSUPPORTED: &str = "OVERLAY_PUSH_FORMAT_UNSUPPORTED";
+/// A poster copy stayed above the push size ceiling after every downscale.
+pub const PUSH_IMAGE_TOO_LARGE: &str = "OVERLAY_PUSH_IMAGE_TOO_LARGE";
 /// Plex collections are not wired into this assembly.
 pub const PLEX_COLLECTIONS_UNAVAILABLE: &str = "OVERLAY_PLEX_COLLECTIONS_UNAVAILABLE";
 /// Only public lists can be mirrored into Plex.
@@ -41,13 +44,14 @@ pub const COLLECTION_LOGO_SOURCE_UNKNOWN: &str = "OVERLAY_COLLECTION_LOGO_SOURCE
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
     UNAVAILABLE,
-    PARALLELISM_OUT_OF_RANGE,
     RECONCILE_INTERVAL_TOO_SHORT,
     TEMPLATE_NAME_EMPTY,
     TEMPLATE_INVALID,
     PREVIEW_FACET_UNKNOWN,
     PREVIEW_SAMPLE_INVALID,
     PUSH_PROVIDER_UNSUPPORTED,
+    PUSH_FORMAT_UNSUPPORTED,
+    PUSH_IMAGE_TOO_LARGE,
     PLEX_COLLECTIONS_UNAVAILABLE,
     COLLECTION_LIST_NOT_PUBLIC,
     COLLECTION_NOT_SHOWN,

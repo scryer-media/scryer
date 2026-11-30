@@ -1,5 +1,4 @@
 export type PosterOverlaySettings = {
-  parallelism: number;
   reconcileIntervalSeconds: number;
 };
 

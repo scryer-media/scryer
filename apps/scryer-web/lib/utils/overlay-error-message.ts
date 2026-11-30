@@ -13,8 +13,6 @@ import {
  */
 export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OVERLAY_UNAVAILABLE: "settings.posterOverlays.refusal.unavailable",
-  OVERLAY_PARALLELISM_OUT_OF_RANGE:
-    "settings.posterOverlays.refusal.parallelismOutOfRange",
   OVERLAY_RECONCILE_INTERVAL_TOO_SHORT:
     "settings.posterOverlays.refusal.reconcileIntervalTooShort",
   OVERLAY_TEMPLATE_NAME_EMPTY: "settings.posterOverlays.refusal.templateNameEmpty",
@@ -22,6 +20,9 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "settings.posterOverlays.refusal.previewFacetUnknown",
   OVERLAY_PUSH_PROVIDER_UNSUPPORTED:
     "settings.posterOverlays.refusal.pushProviderUnsupported",
+  OVERLAY_PUSH_FORMAT_UNSUPPORTED:
+    "settings.posterOverlays.refusal.pushFormatUnsupported",
+  OVERLAY_PUSH_IMAGE_TOO_LARGE: "settings.posterOverlays.refusal.pushImageTooLarge",
   OVERLAY_PLEX_COLLECTIONS_UNAVAILABLE:
     "settings.posterOverlays.refusal.plexCollectionsUnavailable",
   OVERLAY_COLLECTION_LIST_NOT_PUBLIC:

@@ -3643,7 +3643,7 @@ export const setPosterOverlayLibraryMutation = `mutation SetPosterOverlayLibrary
 }`;
 
 export const updatePosterOverlaySettingsMutation = `mutation UpdatePosterOverlaySettings($input: UpdatePosterOverlaySettingsInput!) {
-  updatePosterOverlaySettings(input: $input) { parallelism reconcileIntervalSeconds }
+  updatePosterOverlaySettings(input: $input) { reconcileIntervalSeconds }
 }`;
 
 export const setPosterPushConnectionMutation = `mutation SetPosterPushConnection($connectionId: ID!, $enabled: Boolean!) {

@@ -38,7 +38,7 @@ impl PosterOverlayMutations {
         Ok(true)
     }
 
-    /// Change render parallelism and the safety-net reconcile interval.
+    /// Change the safety-net reconcile interval.
     async fn update_poster_overlay_settings(
         &self,
         ctx: &Context<'_>,
@@ -46,10 +46,9 @@ impl PosterOverlayMutations {
     ) -> GqlResult<PosterOverlaySettingsPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let parallelism = usize::try_from(input.parallelism).unwrap_or(0);
         let interval = u64::try_from(input.reconcile_interval_seconds).unwrap_or(0);
         let settings = app
-            .update_poster_overlay_settings(&actor, parallelism, interval)
+            .update_poster_overlay_settings(&actor, interval)
             .await
             .map_err(to_gql_error)?;
         Ok(settings.into())
@@ -221,14 +220,12 @@ impl PosterOverlayMutations {
                 "the image may be at most 2 MB",
             )));
         }
-        let bytes = BASE64
-            .decode(image_base64.trim())
-            .map_err(|_| {
-                to_gql_error(AppError::validation_refused(
-                    reasons::COLLECTION_LOGO_UNSUPPORTED,
-                    "the image is not base64",
-                ))
-            })?;
+        let bytes = BASE64.decode(image_base64.trim()).map_err(|_| {
+            to_gql_error(AppError::validation_refused(
+                reasons::COLLECTION_LOGO_UNSUPPORTED,
+                "the image is not base64",
+            ))
+        })?;
         app.upload_plex_collection_logo(&actor, subscription_id.as_str(), bytes)
             .await
             .map_err(to_gql_error)?;

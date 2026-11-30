@@ -2796,7 +2796,13 @@ async fn media_image_route_handler(
         // Overlays change when media does, so unlike proxied originals they
         // are revalidated on every load: an unchanged poster costs a 304.
         Ok(Some(image)) => {
-            return title_image_response(image.bytes, "image/jpeg", &image.etag, None, &headers);
+            return title_image_response(
+                image.bytes,
+                image.content_type,
+                &image.etag,
+                None,
+                &headers,
+            );
         }
         Ok(None) => {}
         Err(error) => {
@@ -2914,7 +2920,7 @@ async fn title_image_route_handler(
             Ok(Some(image)) => {
                 return title_image_response(
                     image.bytes,
-                    "image/jpeg",
+                    image.content_type,
                     &image.etag,
                     query.get("v").map(String::as_str),
                     &headers,

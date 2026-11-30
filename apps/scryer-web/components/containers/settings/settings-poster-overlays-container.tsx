@@ -50,7 +50,6 @@ export function SettingsPosterOverlaysContainer({
   const push = usePosterPushTargets(pane === "sync");
 
   const [settingsDraft, setSettingsDraft] = React.useState({
-    parallelism: "",
     reconcileHours: "",
   });
   const [templateDraft, setTemplateDraft] = React.useState<PosterOverlayTemplateDraft | null>(
@@ -64,17 +63,15 @@ export function SettingsPosterOverlaysContainer({
   const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(null);
 
   // Mirror stored settings into the form whenever the server copy changes.
-  const storedParallelism = overview?.settings.parallelism;
   const storedInterval = overview?.settings.reconcileIntervalSeconds;
   React.useEffect(() => {
-    if (storedParallelism === undefined || storedInterval === undefined) {
+    if (storedInterval === undefined) {
       return;
     }
     setSettingsDraft({
-      parallelism: String(storedParallelism),
       reconcileHours: String(storedInterval / SECONDS_PER_HOUR),
     });
-  }, [storedParallelism, storedInterval]);
+  }, [storedInterval]);
 
   // Preview with the best value of every field, so every badge shows.
   const sampleOptions = overview?.sampleOptions;
@@ -128,13 +125,12 @@ export function SettingsPosterOverlaysContainer({
   const saveSettings = React.useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      const parallelism = Number.parseInt(settingsDraft.parallelism, 10);
       const hours = Number.parseFloat(settingsDraft.reconcileHours);
-      if (!Number.isFinite(parallelism) || !Number.isFinite(hours)) {
+      if (!Number.isFinite(hours)) {
         showStatus(t("settings.posterOverlays.settingsInvalid"));
         return;
       }
-      void overlays.saveSettings(parallelism, Math.round(hours * SECONDS_PER_HOUR));
+      void overlays.saveSettings(Math.round(hours * SECONDS_PER_HOUR));
     },
     [overlays, settingsDraft, showStatus, t],
   );
