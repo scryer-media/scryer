@@ -197,9 +197,7 @@ mod tests {
 
     #[test]
     fn content_hash_split_is_exact_and_input_order_independent() {
-        let samples = (0..10)
-            .map(|index| format!("sample-{index}").into_bytes())
-            .collect::<Vec<_>>();
+        let samples = Vec::from_fn(10, |index| format!("sample-{index}").into_bytes());
         let expected = split_sanitized_samples(samples.clone()).unwrap();
         let actual = split_sanitized_samples(samples.into_iter().rev().collect()).unwrap();
 

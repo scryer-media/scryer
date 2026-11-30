@@ -1435,14 +1435,12 @@ mod tests {
             2,
             "round-trip fixture must span two chunks"
         );
-        let rows: Vec<Vec<SqlArg>> = (0..row_count)
-            .map(|index| {
-                vec![
-                    SqlArg::I64(index as i64),
-                    SqlArg::Text(format!("row-{index}")),
-                ]
-            })
-            .collect();
+        let rows: Vec<Vec<SqlArg>> = Vec::from_fn(row_count, |index| {
+            vec![
+                SqlArg::I64(index as i64),
+                SqlArg::Text(format!("row-{index}")),
+            ]
+        });
 
         let affected =
             SqlRuntime::run_in_transaction(&datastore, "batch_probe_insert", move |tx| {

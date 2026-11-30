@@ -72,8 +72,7 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
         "seeding_started",
         "seeding_completed",
     ];
-    (0..4096)
-        .map(|index| {
+    Vec::from_fn(4096, |index| {
             let client_type = ["usenet", "torrent", "weaver", "qbittorrent"][index % 4];
             let quality = ["WEBDL-1080p", "Bluray-1080p", "HDTV-720p", "WEBDL-2160p"][index % 4];
             let items = (0..(index % 6))
@@ -110,5 +109,4 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
             }))
             .expect("synthetic event should serialize")
         })
-        .collect()
 }
