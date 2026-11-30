@@ -1265,17 +1265,6 @@ impl MediaFileRepository for NullMediaFileRepository {
         ))
     }
 
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        _title_id: &str,
-        _file_id: &str,
-        _episode_ids: &[String],
-    ) -> AppResult<bool> {
-        Err(AppError::Repository(
-            "media file repository is not configured".to_string(),
-        ))
-    }
-
     async fn mark_scan_failed(&self, _file_id: &str, _error: &str) -> AppResult<()> {
         Err(AppError::Repository(
             "media file repository is not configured".to_string(),
@@ -1895,6 +1884,7 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _due_before: DateTime<Utc>,
         _stale_before: DateTime<Utc>,
         _held_after: Option<DateTime<Utc>>,
+        _excluded_facets: &[scryer_domain::MediaFacet],
         _after: Option<&crate::LifecycleDueCursor>,
         _limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>> {

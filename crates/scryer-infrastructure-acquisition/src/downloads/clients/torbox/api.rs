@@ -738,12 +738,15 @@ pub struct TorboxListPage {
 }
 
 /// Every item of one kind, read page by page up to [`MAX_LIST_PAGES`].
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct TorboxListing {
     pub items: Vec<TorboxItem>,
-    /// The last page allowed was full, so the account may hold more items
-    /// than were read.
+    /// The account holds more items than the pages allowed could read, or
+    /// the read past them failed.
     pub truncated: bool,
+    /// Why the read past the last page failed, when it did: the listing is
+    /// then truncated only because that read could not say otherwise.
+    pub past_cap_error: Option<TorboxError>,
 }
 
 /// Items asked for per page by [`TorboxApi::list_all`].
@@ -996,8 +999,10 @@ impl TorboxApi {
     }
 
     /// Every item of one kind: pages of [`LIST_PAGE_SIZE`] until one comes
-    /// back short, at most [`MAX_LIST_PAGES`] of them. The first failed page
-    /// ends the read with its error.
+    /// back short, at most [`MAX_LIST_PAGES`] of them. When every page is
+    /// full, a one-entry read past them decides whether the listing is
+    /// truncated; should that read fail, the listing counts as truncated. The
+    /// first failed page ends the read with its error.
     pub async fn list_all(
         &self,
         kind: TorboxItemKind,
@@ -1024,7 +1029,33 @@ impl TorboxApi {
             }
             offset = offset.saturating_add(u32::try_from(page.raw_len).unwrap_or(u32::MAX));
         }
-        listing.truncated = true;
+        // Every allowed page was full. One entry past them says whether the
+        // account really holds more, or held exactly what was read. Should
+        // that read fail (rate limited, a transient error, an offset TorBox
+        // refuses), the pages already read stand and the listing counts as
+        // truncated, so nothing is concluded from an item missing from it.
+        let next = self
+            .list(
+                kind,
+                TorboxListQuery {
+                    bypass_cache,
+                    offset: Some(offset),
+                    limit: Some(1),
+                    files: Some(false),
+                },
+            )
+            .await;
+        listing.truncated = match next {
+            Ok(next) => next.raw_len > 0,
+            Err(error) => {
+                tracing::debug!(
+                    error = %error,
+                    "the TorBox read past the last page failed; the listing counts as truncated"
+                );
+                listing.past_cap_error = Some(error);
+                true
+            }
+        };
         Ok(listing)
     }
 

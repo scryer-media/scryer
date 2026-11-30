@@ -31,7 +31,7 @@ use tracing::{info, warn};
 use crate::AppResult;
 use crate::jobs::JobTriggerSource;
 
-use super::schedule::{describe_schedule, next_fire_after};
+use super::schedule::{ScheduleErrorKind, describe_schedule, next_fire_after};
 
 /// How long after the worker starts a run-on-startup script fires. Matches the
 /// delay of the startup health checks, so a restart does not stack script
@@ -128,6 +128,9 @@ pub struct CustomJobEntry {
     pub schedule_description: String,
     pub execution_mode: ExecutionMode,
     pub run_on_startup: bool,
+    /// Reason code when the stored schedule cannot be evaluated, set when the
+    /// schedule is loaded. Such an entry gets no schedule-driven fire.
+    pub schedule_error: Option<&'static str>,
     /// Previous fire, or when the script was first scheduled.
     anchor: DateTime<Utc>,
     /// Next schedule-driven fire; `None` for a manual schedule.
@@ -262,6 +265,18 @@ fn schedule_trigger_source(schedule: &ScriptSchedule) -> JobTriggerSource {
         ScriptSchedule::Manual | ScriptSchedule::Interval { .. } | ScriptSchedule::Cron { .. } => {
             JobTriggerSource::ScheduledInterval
         }
+    }
+}
+
+/// The reason code for a schedule that cannot be evaluated at all, judged
+/// once when the schedule is loaded. A schedule that is well formed but could
+/// not be resolved from this anchor has no reason.
+fn schedule_error(schedule: &ScriptSchedule, anchor: DateTime<Utc>) -> Option<&'static str> {
+    match next_fire_after(schedule, anchor) {
+        Err(error) if error.kind() == ScheduleErrorKind::Invalid => {
+            Some(crate::error_reasons::scripts::SCHEDULE_INVALID)
+        }
+        _ => None,
     }
 }
 
@@ -409,6 +424,7 @@ impl CustomJobScheduler {
                         name: script.name.clone(),
                         description: script.description.clone(),
                         next_fire: next_fire(&schedule, now, None),
+                        schedule_error: schedule_error(&schedule, now),
                         schedule_description: describe_schedule(&schedule),
                         schedule,
                         execution_mode: script.execution_mode,
@@ -462,6 +478,7 @@ impl CustomJobScheduler {
                                 None => first,
                             },
                             schedule_description: describe_schedule(&rule.schedule),
+                            schedule_error: schedule_error(&rule.schedule, anchor),
                             schedule: rule.schedule,
                             execution_mode: ExecutionMode::FireAndForget,
                             run_on_startup: false,
@@ -763,6 +780,47 @@ mod tests {
                 .take_due(base() + chrono::Duration::days(400))
                 .is_empty()
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stored_schedule_that_no_longer_parses_loads_with_a_reason_and_never_fires() {
+        let scheduler = CustomJobScheduler::new(SchedulerClock::tokio_at(base()));
+        let cron = |expression: &str| ScriptSchedule::Cron {
+            expression: expression.to_string(),
+        };
+        scheduler.apply(vec![
+            script("named-days", cron("MON TUE * * *")),
+            script("bare-l", cron("L")),
+            script("valid-cron", cron("30 1 * * *")),
+            script("valid-interval", every(600)),
+            script("manual", ScriptSchedule::Manual),
+        ]);
+
+        let reasons = scheduler
+            .entries()
+            .into_iter()
+            .map(|entry| (entry.script_id, entry.schedule_error))
+            .collect::<HashMap<_, _>>();
+        let invalid = Some(crate::error_reasons::scripts::SCHEDULE_INVALID);
+        assert_eq!(reasons["named-days"], invalid);
+        assert_eq!(reasons["bare-l"], invalid);
+        assert_eq!(reasons["valid-cron"], None);
+        assert_eq!(reasons["valid-interval"], None);
+        assert_eq!(reasons["manual"], None);
+
+        assert_eq!(scheduler.next_run_at("named-days"), None);
+        assert_eq!(scheduler.next_run_at("bare-l"), None);
+        let fired = scheduler.take_due(base() + chrono::Duration::days(8));
+        assert!(
+            fired
+                .iter()
+                .all(|due| due.script_id != "named-days" && due.script_id != "bare-l"),
+            "an unparseable schedule never fires: {fired:?}"
+        );
+
+        // A reload with the same stored schedule keeps the reason.
+        scheduler.apply(vec![script("named-days", cron("MON TUE * * *"))]);
+        assert_eq!(scheduler.entries()[0].schedule_error, invalid);
     }
 
     #[tokio::test(start_paused = true)]

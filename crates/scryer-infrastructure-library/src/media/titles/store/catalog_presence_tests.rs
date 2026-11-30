@@ -884,7 +884,7 @@ async fn library_scoped_id_pages_match_filtering_every_page() {
         loop {
             let page = if scoped {
                 store
-                    .list_page_after_id_in_libraries(after_id.clone(), libraries, page_size)
+                    .list_page_after_id_in_libraries(after_id.clone(), libraries, &[], page_size)
                     .await
                     .expect("scoped page should load")
             } else {
@@ -935,6 +935,102 @@ async fn library_scoped_id_pages_match_filtering_every_page() {
             .await
             .contains(&"ashgrove-00".to_string())
     );
+}
+
+/// Leaving facets out in the page read visits the same titles in the same
+/// order as reading every page and dropping those facets afterwards, as
+/// lifecycle evaluation did, including a stored facet the statement keeps
+/// that still decodes to a left-out one.
+#[tokio::test]
+async fn facet_excluded_id_pages_match_dropping_the_facet_after_the_read() {
+    use scryer_domain::MediaFacet;
+
+    let store = seeded_catalogue().await;
+    for number in 0..45 {
+        let facet = ["movie", "series", "anime"][number % 3];
+        insert_title_in(
+            &store.datastore,
+            &format!("thornmere-{number:02}"),
+            facet,
+            LIBRARY_ID,
+        )
+        .await;
+    }
+    insert_title_in(&store.datastore, "thornmere-upper", "series", LIBRARY_ID).await;
+    run(
+        &store.datastore,
+        "UPDATE titles SET facet = 'SERIES' WHERE id = 'thornmere-upper'",
+        Vec::new(),
+    )
+    .await;
+
+    async fn walk(
+        store: &TitleStore,
+        libraries: &[String],
+        excluded: &[MediaFacet],
+        page_size: usize,
+        pushed_down: bool,
+    ) -> Vec<String> {
+        let mut seen = Vec::new();
+        let mut after_id = None;
+        loop {
+            let pushed: &[MediaFacet] = if pushed_down { excluded } else { &[] };
+            let page = store
+                .list_page_after_id_in_libraries(after_id.clone(), libraries, pushed, page_size)
+                .await
+                .expect("page should load");
+            if page.is_empty() {
+                break;
+            }
+            assert!(page.len() <= page_size);
+            after_id = page.last().map(|title| title.id.clone());
+            seen.extend(
+                page.into_iter()
+                    .filter(|title| !excluded.contains(&title.facet))
+                    .map(|title| title.id),
+            );
+        }
+        seen
+    }
+
+    for libraries in [vec![], vec![LIBRARY_ID.to_string()]] {
+        for excluded in [
+            vec![],
+            vec![MediaFacet::Series],
+            vec![MediaFacet::Movie, MediaFacet::Anime],
+            vec![MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime],
+        ] {
+            for page_size in [1, 2, 7, 500] {
+                let old = walk(&store, &libraries, &excluded, page_size, false).await;
+                let new = walk(&store, &libraries, &excluded, page_size, true).await;
+                assert_eq!(
+                    new, old,
+                    "libraries {libraries:?}, excluded {excluded:?}, page size {page_size}"
+                );
+            }
+        }
+    }
+    let without_series = walk(&store, &[], &[MediaFacet::Series], 4, true).await;
+    assert!(without_series.contains(&"thornmere-00".to_string()));
+    assert!(!without_series.contains(&"thornmere-01".to_string()));
+    assert!(!without_series.contains(&"thornmere-upper".to_string()));
+}
+
+/// No facet left out reads with the statement it always used.
+#[test]
+fn an_empty_facet_exclusion_keeps_the_page_statement() {
+    let libraries = vec![LIBRARY_ID.to_string()];
+    let (sql, args) = super::build_title_page_after_id_sql(Some("a"), &libraries, &[], 10);
+    assert!(!sql.contains("facet NOT IN"), "{sql}");
+    assert_eq!(args.len(), 3);
+    let (sql, args) = super::build_title_page_after_id_sql(
+        Some("a"),
+        &libraries,
+        &[scryer_domain::MediaFacet::Series],
+        10,
+    );
+    assert!(sql.contains("facet NOT IN ({})"), "{sql}");
+    assert_eq!(args.len(), 4);
 }
 
 /// Reading episode files for several titles at once returns, per title, what the

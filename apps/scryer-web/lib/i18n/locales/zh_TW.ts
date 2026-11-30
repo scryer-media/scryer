@@ -67,6 +67,10 @@ const zh_TW: LocaleDictionary = {
     "下載密碼重試正在等待核對。如果用戶端已不再有該工作，請移除此下載。",
   "titleDelete.refusal.recycle": "作品已刪除，但部分資源回收筒項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再試一次。",
+  "titleDelete.refusal.recycleBinChanged":
+    "資源回收筒已被開啟或關閉。請重新預覽並確認。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "資源回收筒已關閉，因此沒有刪除任何內容。請重新預覽。",
   "settings.downloadClientHttpDownloadDir": "下載資料夾",
   "settings.downloadClientHttpDownloadDirHelp":
     "完成的檔案及其部分檔案的寫入位置（Scryer 看到的路徑）。此下載器的佇列儲存在其中的 .scryer-http 資料夾內。",
@@ -3121,6 +3125,9 @@ const zh_TW: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由於達到報告上限，省略了部分範圍或警告。",
   "mediaFile.subtitleCount": "{{count}} 個字幕",
   "mediaFile.delete": "刪除檔案",
+  "mediaFile.deletePermanently": "永久刪除",
+  "mediaFile.deleteRecycleHint":
+    "刪除會將檔案移到資源回收筒，可從中還原。其 .nfo 與字幕檔案保留在原處。",
   "subtitle.search": "搜尋字幕",
   "subtitle.searching": "搜尋中...",
   "subtitle.download": "下載",
@@ -6750,7 +6757,7 @@ const zh_TW: LocaleDictionary = {
     "{{names}} 會保留其名稱，檔案也會留在磁碟上。",
   "deletePreview.linkedFilm.bothNames": "移除兩個名稱",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "同時刪除 {{names}} 及其檔案。檔案會從磁碟移除。",
+    "同時移除 {{names}} 的電影檔案；{{names}} 會保留在媒體庫中。檔案會從磁碟移除。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "同時刪除 {{names}} 的電影檔案。兩個項目都會保留。",
   "deletePreview.linkedFilm.otherTitleSummary":

@@ -2382,6 +2382,7 @@ fn lost_to_library_result(source: &std::path::Path) -> ImportResult {
 fn extraction_blocked_result(source: &std::path::Path) -> ImportResult {
     let mut result = failed_execution_result("every allowed extraction attempt failed");
     result.skip_reason = Some(ImportSkipReason::ArchiveExtractionBlocked);
+    result.reason_code = Some(crate::error_reasons::archive_extraction::BLOCKED.to_string());
     result.source_path = source.to_string_lossy().into_owned();
     result
 }
@@ -2430,6 +2431,27 @@ async fn a_held_torrent_refusal_stays_import_blocked() {
     assert_eq!(td.state, TrackedDownloadState::ImportBlocked);
     assert!(!td.burned_by_import_gate);
     assert_eq!(std::fs::read(&source).unwrap(), b"video");
+}
+
+// Only archives that failed every attempt end the torrent. An extraction
+// held for a workspace path something else took, or blocked before its cause
+// was recorded, waits import-blocked for the operator as before.
+#[tokio::test]
+async fn an_extraction_held_for_another_reason_stays_import_blocked() {
+    use crate::error_reasons::archive_extraction as extraction;
+    for reason in [extraction::WORKSPACE_OCCUPIED, extraction::HELD] {
+        let (app, mut td, _dir, source) = refused_torrent_fixture();
+        let mut result = extraction_blocked_result(&source);
+        result.reason_code = Some(reason.to_string());
+
+        assert!(
+            !apply_import_result(&app, &mut td, result, 0).await,
+            "{reason}"
+        );
+        assert_eq!(td.state, TrackedDownloadState::ImportBlocked, "{reason}");
+        assert!(!td.burned_by_import_gate, "{reason}");
+        assert_eq!(std::fs::read(&source).unwrap(), b"video", "{reason}");
+    }
 }
 
 #[tokio::test]

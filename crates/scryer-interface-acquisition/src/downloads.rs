@@ -795,14 +795,11 @@ pub(crate) async fn queue_indexer_search_assignment(
             size_bytes.map(i64::from),
             SubmissionConflictPolicy::from_replace_flag(replace_in_progress.unwrap_or(false)),
             replacement,
-            match purpose.unwrap_or(QueueDownloadPurposeValue::Standard) {
-                QueueDownloadPurposeValue::Standard => {
-                    scryer_application::DownloadSubmissionPurpose::Standard
-                }
-                QueueDownloadPurposeValue::AdditionalFile => {
-                    scryer_application::DownloadSubmissionPurpose::AdditionalFile
-                }
-            },
+            // The operator chose this search result and its client, as on the
+            // plain queue path, so it is queued as their grab.
+            purpose
+                .unwrap_or(QueueDownloadPurposeValue::Standard)
+                .into_application(),
             scryer_application::IndexerGrabSelection {
                 client_id: routing.client_id.to_string(),
                 category: routing.category,

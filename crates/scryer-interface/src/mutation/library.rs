@@ -520,7 +520,12 @@ impl LibraryMutations {
     /// move is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Both leave
     /// the numbering unchanged. Otherwise the numbering is saved first and the
     /// rename applied after it, so an error from the rename itself leaves the
-    /// new numbering saved. A title without files is saved with no rename.
+    /// new numbering saved. When the new numbering's episode layout cannot be
+    /// written, the previous numbering is put back, no file moves, and the call
+    /// is refused with `LIBRARY_LAYOUT_NOT_WRITTEN`. When putting it back fails
+    /// too, the new numbering stays saved without its layout, no file moves, and
+    /// the call is refused with `LIBRARY_NUMBERING_RESTORE_FAILED`. A title
+    /// without files is saved with no rename.
     async fn switch_library_numbering(
         &self,
         ctx: &Context<'_>,
@@ -707,21 +712,41 @@ impl LibraryMutations {
             input.linked_film_choice,
             input.linked_film_others,
         );
-        let accepted = app
-            .start_delete_media_file_job_with_linked_film(
-                &actor,
-                &file_id,
-                input.delete_from_disk.unwrap_or(false),
-                input
-                    .preview_fingerprint
-                    .map(|preview_fingerprint| DeleteExecutionConfirmation {
-                        preview_fingerprint,
-                        typed_confirmation: input.typed_confirmation,
-                    }),
-                linked,
-            )
-            .await
-            .map_err(to_gql_error)?;
+        let delete_from_disk = input.delete_from_disk.unwrap_or(false);
+        let confirmation =
+            input
+                .preview_fingerprint
+                .map(|preview_fingerprint| DeleteExecutionConfirmation {
+                    preview_fingerprint,
+                    typed_confirmation: input.typed_confirmation,
+                });
+        let accepted = match confirmation {
+            // A confirmed delete from disk checks the recycle bin state the
+            // preview recorded; an omitted disposal is permanent.
+            Some(confirmation) if delete_from_disk => {
+                let disposal = match input.disposal {
+                    Some(MediaFileDisposalValue::Recycle) => {
+                        scryer_application::MediaFileDisposal::Recycle
+                    }
+                    Some(MediaFileDisposalValue::Permanent) | None => {
+                        scryer_application::MediaFileDisposal::Permanent
+                    }
+                };
+                app.start_dispose_media_file_job(&actor, &file_id, confirmation, linked, disposal)
+                    .await
+            }
+            confirmation => {
+                app.start_delete_media_file_job_with_linked_film(
+                    &actor,
+                    &file_id,
+                    delete_from_disk,
+                    confirmation,
+                    linked,
+                )
+                .await
+            }
+        }
+        .map_err(to_gql_error)?;
         Ok(DeleteMediaFilePayload {
             id: ID::from(file_id),
             job_run: from_job_run(accepted.job_run),

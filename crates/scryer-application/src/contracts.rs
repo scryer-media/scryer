@@ -20,6 +20,11 @@ pub enum DownloadSubmissionPurpose {
     /// download token). It still runs import guards, but a guard failure is
     /// held for manual import instead of burning the release.
     OperatorQueued,
+    /// A release an operator grabbed without a title, matched to one only
+    /// at import. It is an operator grab like `OperatorQueued`, but nobody
+    /// chose it for the title it lands on, whatever title the row records
+    /// later.
+    OperatorUnlinked,
     /// A manually-queued release chosen by the operator to replace the existing
     /// primary file. On import it bypasses the required-audio gate (like a manual
     /// file-pick) and forces the upgrade/replace path regardless of score, so a
@@ -33,6 +38,7 @@ impl DownloadSubmissionPurpose {
             Self::Standard => "standard",
             Self::AdditionalFile => "additional_file",
             Self::OperatorQueued => "operator_queued",
+            Self::OperatorUnlinked => "operator_unlinked",
             Self::ManualReplacement => "manual_replacement",
         }
     }
@@ -41,6 +47,7 @@ impl DownloadSubmissionPurpose {
         match raw.trim().to_ascii_lowercase().as_str() {
             "additional_file" => Self::AdditionalFile,
             "operator_queued" => Self::OperatorQueued,
+            "operator_unlinked" => Self::OperatorUnlinked,
             "manual_replacement" => Self::ManualReplacement,
             _ => Self::Standard,
         }
@@ -55,9 +62,15 @@ impl DownloadSubmissionPurpose {
         self == Self::ManualReplacement
     }
 
-    /// A release selected by an operator rather than a convergence lane.
+    /// A release selected by an operator rather than a convergence lane,
+    /// with or without a title.
     pub fn is_operator_queued(self) -> bool {
-        self == Self::OperatorQueued
+        matches!(self, Self::OperatorQueued | Self::OperatorUnlinked)
+    }
+
+    /// An operator grab made without a title.
+    pub fn is_operator_unlinked(self) -> bool {
+        self == Self::OperatorUnlinked
     }
 }
 

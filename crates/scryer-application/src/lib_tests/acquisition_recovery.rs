@@ -1412,6 +1412,90 @@ async fn operator_pending_grab_ignores_the_delay_profile() {
     );
 }
 
+/// An operator's forced grab of a pending release is a release they chose,
+/// so its submission is recorded as theirs and its import wins against the
+/// library copy. The automatic promotion of the same row stays Scryer's own
+/// grab and is compared with the library copy as before.
+#[tokio::test]
+async fn a_forced_pending_grab_is_recorded_as_the_operators_choice() {
+    use crate::acquisition::pending::PendingGrabTrigger;
+    use crate::import::decide::ImportOrigin;
+    for (trigger, purpose, origin) in [
+        (
+            PendingGrabTrigger::Operator,
+            crate::DownloadSubmissionPurpose::OperatorQueued,
+            ImportOrigin::OperatorChosen,
+        ),
+        (
+            PendingGrabTrigger::Automatic,
+            crate::DownloadSubmissionPurpose::Standard,
+            ImportOrigin::Automatic,
+        ),
+        (
+            PendingGrabTrigger::InteractiveSearch,
+            crate::DownloadSubmissionPurpose::Standard,
+            ImportOrigin::Automatic,
+        ),
+    ] {
+        let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let (app, user) = bootstrap_with_acquisition_tracking(
+            Arc::new(StubDownloadClient::default()),
+            download_submissions.clone(),
+            pending_releases.clone(),
+            wanted_items.clone(),
+        );
+        let (title, wanted_id) =
+            seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Forced Pending", 2024)
+                .await;
+        let pending = pending_movie_release(
+            &wanted_id,
+            &title,
+            "Forced.Pending.2024.1080p.WEB-DL-GRP",
+            PendingReleaseStatus::Waiting,
+        );
+        pending_releases
+            .insert_pending_release(&pending)
+            .await
+            .expect("seed pending release");
+        let wanted = wanted_items
+            .get_acquisition_scope_state_by_id(&wanted_id)
+            .await
+            .expect("load wanted")
+            .expect("wanted exists");
+
+        let outcome = app
+            .try_grab_pending_release(
+                &wanted,
+                &pending,
+                &Utc::now(),
+                trigger,
+                &crate::domain_events::DomainEventActor::system(),
+            )
+            .await
+            .expect("pending grab should resolve");
+        assert!(
+            matches!(
+                outcome,
+                crate::acquisition::pending::PendingGrabOutcome::Grabbed { .. }
+            ),
+            "{trigger:?}: {outcome:?}"
+        );
+
+        let submissions = download_submissions.store.lock().await.clone();
+        let [submission] = submissions.as_slice() else {
+            panic!("{trigger:?}: one submission expected, got {submissions:?}");
+        };
+        assert_eq!(submission.purpose, purpose, "{trigger:?}");
+        assert_eq!(
+            ImportOrigin::from_submission(submission.purpose, &submission.scope),
+            origin,
+            "{trigger:?}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn acquisition_failure_fallback_skips_failed_submission_for_another_episode() {
     let download_client = Arc::new(StubDownloadClient::default());
@@ -10035,12 +10119,15 @@ async fn pending_release_submit_unavailable_records_pending_without_failed_signa
         .await
         .expect("seed pending release");
 
-    let grabbed = app
+    // The operator's force gets the refusal back instead of a silent false.
+    let refused = app
         .force_grab_pending_release(&user, &pending_id)
         .await
-        .expect("force grab pending release");
-
-    assert!(!grabbed);
+        .expect_err("a forced grab reports the client's refusal");
+    assert!(
+        refused.is_retryable_download_submit_failure(),
+        "{refused:?}"
+    );
     assert_eq!(
         pending_releases
             .get_pending_release(&pending_id)
@@ -16077,11 +16164,11 @@ async fn assert_pending_release_submit_decision(
         .await
         .expect("seed pending release");
 
-    let grabbed = app
-        .force_grab_pending_release(&user, &pending_id)
+    // The operator's force gets the failure back, and the row it forced
+    // stays waiting whatever the failure was.
+    app.force_grab_pending_release(&user, &pending_id)
         .await
-        .expect("force grab pending release");
-    assert!(!grabbed);
+        .expect_err("a forced grab reports the submit failure");
 
     let status = pending_releases
         .get_pending_release(&pending_id)
@@ -16089,21 +16176,33 @@ async fn assert_pending_release_submit_decision(
         .expect("load pending release")
         .expect("pending release exists")
         .status;
+    assert_eq!(status, PendingReleaseStatus::Waiting);
     if expect_deferred {
-        assert_eq!(
-            status,
-            PendingReleaseStatus::Waiting,
-            "typed failover exhaustion keeps the release waiting for the next cycle"
+        assert_typed_submit_decision(
+            &app,
+            &release_attempts,
+            &title.id,
+            release_title,
+            expect_deferred,
+        )
+        .await;
+    } else {
+        // The attempt is recorded as failed, but a release the operator
+        // chose is not blocklisted behind them.
+        let outcomes = release_attempts
+            .attempts
+            .lock()
+            .await
+            .iter()
+            .map(|attempt| attempt.outcome.clone())
+            .collect::<Vec<_>>();
+        assert!(
+            outcomes.contains(&ReleaseDownloadAttemptOutcome::Failed),
+            "the legacy failover text is a definitive failure: {outcomes:?}"
         );
+        let blocklist = title_blocklist_entries(&app, &title.id).await;
+        assert!(blocklist.is_empty(), "{blocklist:?}");
     }
-    assert_typed_submit_decision(
-        &app,
-        &release_attempts,
-        &title.id,
-        release_title,
-        expect_deferred,
-    )
-    .await;
 }
 
 /// Runs the RSS sync path.

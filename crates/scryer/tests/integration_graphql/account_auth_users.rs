@@ -1556,6 +1556,76 @@ async fn graphql_scheduled_script_round_trips_and_schedules_validate() {
 }
 
 #[tokio::test]
+async fn graphql_jobs_report_a_stored_schedule_that_no_longer_parses() {
+    let ctx = TestContext::new().await;
+    let create = r#"mutation($input: CreatePostProcessingScriptInput!) {
+        createPostProcessingScript(input: $input) { id }
+    }"#;
+    let create_scheduled = |name: &'static str| {
+        json!({
+            "input": {
+                "name": name,
+                "scriptType": "file",
+                "scriptContent": "/bin/true",
+                "trigger": "SCHEDULE",
+                "schedule": { "kind": "CRON", "expression": "30 1 * * *" }
+            }
+        })
+    };
+
+    let stale = gql(&ctx, create, create_scheduled("Stale schedule fixture")).await;
+    assert_no_errors(&stale);
+    let stale_id = stale["data"]["createPostProcessingScript"]["id"]
+        .as_str()
+        .expect("script id")
+        .to_string();
+
+    // A form an earlier release accepted and the current parser refuses.
+    sqlx::query("UPDATE post_processing_scripts SET schedule_json = ? WHERE id = ?")
+        .bind(r#"{"kind":"cron","expression":"MON TUE * * *"}"#)
+        .bind(&stale_id)
+        .execute(ctx.db.pool())
+        .await
+        .expect("store an unparseable schedule");
+
+    // Saving another scheduled script reloads the schedule set from the store.
+    let healthy = gql(&ctx, create, create_scheduled("Healthy schedule fixture")).await;
+    assert_no_errors(&healthy);
+    let healthy_id = healthy["data"]["createPostProcessingScript"]["id"]
+        .as_str()
+        .expect("script id")
+        .to_string();
+
+    let jobs = gql(
+        &ctx,
+        r#"query { jobs { key customJobId schedule { nextRunAt errorReason } } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&jobs);
+    let jobs = jobs["data"]["jobs"].as_array().expect("job list");
+    let custom = |id: &str| {
+        jobs.iter()
+            .find(|job| job["customJobId"] == id)
+            .unwrap_or_else(|| panic!("custom job {id} listed: {jobs:?}"))
+    };
+
+    let stale = custom(&stale_id);
+    assert_eq!(stale["schedule"]["errorReason"], "SCRIPTS_SCHEDULE_INVALID");
+    assert!(stale["schedule"]["nextRunAt"].is_null(), "{stale}");
+
+    let healthy = custom(&healthy_id);
+    assert!(healthy["schedule"]["errorReason"].is_null(), "{healthy}");
+    assert!(healthy["schedule"]["nextRunAt"].is_string(), "{healthy}");
+    assert!(
+        jobs.iter()
+            .filter(|job| job["customJobId"].is_null())
+            .all(|job| job["schedule"]["errorReason"].is_null()),
+        "built-in jobs carry no schedule reason"
+    );
+}
+
+#[tokio::test]
 async fn graphql_config_step_up_token_satisfies_protected_settings_mutation() {
     let ctx = TestContext::new().await;
     let (_admin, token, totp_code) =

@@ -179,9 +179,20 @@ export function titleDeletionFailedTitleIds(run: {
   if (typeof summary !== "object" || summary === null) {
     return null;
   }
-  const failures = (summary as { failures?: unknown }).failures;
-  if (!Array.isArray(failures) || failures.length === 0) {
+  const { failures, linkedFilmFileFailures } = summary as {
+    failures?: unknown;
+    linkedFilmFileFailures?: unknown;
+  };
+  if (!Array.isArray(failures)) {
     return null;
+  }
+  if (failures.length === 0) {
+    // Every requested title went; only another title's film file stayed,
+    // and that title was never asked to go.
+    return Array.isArray(linkedFilmFileFailures) &&
+      linkedFilmFileFailures.length > 0
+      ? []
+      : null;
   }
   const titleIds: string[] = [];
   for (const failure of failures) {

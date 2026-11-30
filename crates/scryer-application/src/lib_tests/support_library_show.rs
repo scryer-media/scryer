@@ -312,6 +312,8 @@ pub(super) struct MockShowRepo {
     pub(super) episode_updates: Mutex<Vec<EpisodeUpdate>>,
     pub(super) fail_monitoring: Mutex<bool>,
     pub(super) fail_episode_monitoring_for: Mutex<HashSet<String>>,
+    /// Titles whose series-movie links cannot be read.
+    pub(super) fail_series_movie_links_for: Mutex<HashSet<String>>,
     pub(super) series_movie_read_gate:
         Mutex<Option<(Arc<tokio::sync::Barrier>, Arc<tokio::sync::Barrier>)>>,
     /// Stands in for a transient store failure on the anime numbering bridge.
@@ -461,6 +463,16 @@ impl ShowRepository for MockShowRepo {
         &self,
         title_id: &str,
     ) -> AppResult<Vec<scryer_domain::SeriesMovieLink>> {
+        if self
+            .fail_series_movie_links_for
+            .lock()
+            .await
+            .contains(title_id)
+        {
+            return Err(AppError::Repository(
+                "series-movie links unavailable".into(),
+            ));
+        }
         let gate = self.series_movie_read_gate.lock().await.take();
         if let Some((entered, release)) = gate {
             tokio::time::timeout(std::time::Duration::from_secs(30), async {

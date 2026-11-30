@@ -95,6 +95,10 @@ const ja: LocaleDictionary = {
     "タイトルは削除されましたが、一部のごみ箱項目を完全に削除できませんでした。",
   "titleDelete.refusal.retry":
     "カタログのクリーンアップに失敗しました。新しいプレビューを取得してから再試行してください。",
+  "titleDelete.refusal.recycleBinChanged":
+    "ごみ箱がオンまたはオフに切り替えられました。もう一度プレビューして確認してください。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "ごみ箱がオフのため、何も削除されませんでした。もう一度プレビューしてください。",
   "settings.downloadClientHttpDownloadDir": "ダウンロードフォルダー",
   "settings.downloadClientHttpDownloadDirHelp":
     "完了したファイルと途中のファイルを書き込む場所（Scryer から見たパス）。このダウンローダーのキューは中の .scryer-http フォルダーに保存されます。",
@@ -761,7 +765,7 @@ const ja: LocaleDictionary = {
     "{{names}} は名前を保持し、ファイルはディスクに残ります。",
   "deletePreview.linkedFilm.bothNames": "両方の名前を削除",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "{{names}} もそのファイルと一緒に削除します。ファイルはディスクから削除されます。",
+    "{{names}} の映画ファイルも削除します。{{names}} はライブラリに残ります。ファイルはディスクから削除されます。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "{{names}} の映画ファイルも削除します。両方のタイトルは残ります。",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -2017,6 +2021,9 @@ const ja: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}}音声",
   "mediaFile.subtitleCount": "{{count}}字幕",
   "mediaFile.delete": "ファイルを削除",
+  "mediaFile.deletePermanently": "完全に削除",
+  "mediaFile.deleteRecycleHint":
+    "削除するとファイルはごみ箱に移動し、そこから復元できます。.nfo と字幕ファイルはそのまま残ります。",
   "subtitle.search": "字幕の検索",
   "subtitle.searching": "検索中…",
   "subtitle.download": "ダウンロード",

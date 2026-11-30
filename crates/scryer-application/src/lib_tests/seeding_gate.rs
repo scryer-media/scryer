@@ -734,6 +734,49 @@ async fn durable_pause_failure_stays_retryable_until_pause_succeeds() {
 }
 
 #[tokio::test]
+async fn unsupported_pause_degrades_stop_seeding_to_kept() {
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, mut tracked) = torrent_cleanup_fixture(
+        client.clone(),
+        "Pause Unsupported",
+        "pause-unsupported",
+        Some(PersistedSeedGoals {
+            goal_met_action: Some(scryer_domain::SeedGoalMetAction::StopSeeding),
+            ..persisted_goals(false)
+        }),
+    )
+    .await;
+    observed(
+        DownloadSeedingSnapshot {
+            can_remove: Some(false),
+            can_move_files: Some(true),
+            seed_ratio: Some(2.5),
+            ..Default::default()
+        },
+        &mut tracked,
+    );
+    tracked.client_item.download_id = Some(tracked.download_id.to_wire());
+    client
+        .history_items
+        .lock()
+        .await
+        .push(tracked.client_item.clone());
+    let record = cleanup_record_for(&tracked);
+    *client.pause_refusal.lock().await = Some(crate::torbox_refusal::ACTION_UNSUPPORTED);
+    let cleanup = crate::import::import::run_claimed_download_cleanup(&app, record, None)
+        .await
+        .unwrap();
+    assert_eq!(cleanup.2, TerminalDownloadCleanupOutcome::SeedingEntryKept);
+    assert!(crate::import::import::terminal_download_cleanup_is_complete(cleanup.2.outcome));
+    assert_eq!(
+        cleanup.2.seeding.and_then(|report| report.action),
+        Some(crate::import::import::SeedingReleaseAction::Kept)
+    );
+    assert!(client.paused_requests.lock().await.is_empty());
+    assert!(client.deleted_requests.lock().await.is_empty());
+}
+
+#[tokio::test]
 async fn host_cleanup_preserves_custom_recycle_roots_and_defers_on_settings_failure() {
     let client = Arc::new(StubDownloadClient::default());
     let (mut app, user, _) = bootstrap_with_torrent_clients(client.clone());

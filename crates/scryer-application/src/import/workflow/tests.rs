@@ -2383,7 +2383,7 @@ mod series_movie_naming_tests {
 
 #[cfg(test)]
 mod manual_import_layout_tests {
-    use super::manual_import_layout_index;
+    use super::{manual_import_layout_index, manual_import_layout_match};
     use chrono::Utc;
     use scryer_domain::{Episode, EpisodeLayout, EpisodeType};
 
@@ -2452,5 +2452,25 @@ mod manual_import_layout_tests {
         let index = manual_import_layout_index(&episodes, true);
         assert_eq!(suggested(&index, (2, 1)).as_deref(), Some("ep-13"));
         assert_eq!(suggested(&index, (1, 1)).as_deref(), Some("ep-1"));
+    }
+
+    fn file(season: u32, numbers: &[u32]) -> crate::ParsedEpisodeMetadata {
+        crate::ParsedEpisodeMetadata {
+            season: Some(season),
+            episode_numbers: numbers.to_vec(),
+            ..Default::default()
+        }
+    }
+
+    /// A multi-episode file matches the layout only when every number it
+    /// names is laid out; otherwise it is left to the usual translation.
+    #[test]
+    fn a_multi_episode_file_matches_the_layout_only_when_every_number_is_laid_out() {
+        let episodes = lantern_harbor();
+        let index = manual_import_layout_index(&episodes, true);
+        let matched = |parsed| manual_import_layout_match(&parsed, &index).map(|e| e.id.clone());
+        assert_eq!(matched(file(2, &[1, 2])).as_deref(), Some("ep-13"));
+        assert_eq!(matched(file(2, &[2, 3])), None);
+        assert_eq!(matched(file(2, &[2])).as_deref(), Some("ep-14"));
     }
 }

@@ -2895,6 +2895,8 @@ pub(super) struct StubDownloadClient {
     /// gate's non-removal actions are observable.
     pub(super) paused_requests: PausedDownloadRequests,
     pub(super) pause_error: Arc<Mutex<Option<String>>>,
+    /// When set, every pause is refused with this coded reason.
+    pub(super) pause_refusal: Arc<Mutex<Option<&'static str>>>,
 }
 
 impl StubDownloadClient {
@@ -3384,6 +3386,12 @@ impl DownloadClient for StubDownloadClient {
         if let Some(error) = self.pause_error.lock().await.clone() {
             return Err(AppError::Repository(error));
         }
+        if let Some(reason) = *self.pause_refusal.lock().await {
+            return Err(AppError::validation_refused(
+                reason,
+                "this client cannot pause the entry",
+            ));
+        }
         self.paused_requests
             .lock()
             .await
@@ -3394,6 +3402,12 @@ impl DownloadClient for StubDownloadClient {
     async fn pause_queue_item_for_client(&self, client_id: &str, id: &str) -> AppResult<()> {
         if let Some(error) = self.pause_error.lock().await.clone() {
             return Err(AppError::Repository(error));
+        }
+        if let Some(reason) = *self.pause_refusal.lock().await {
+            return Err(AppError::validation_refused(
+                reason,
+                "this client cannot pause the entry",
+            ));
         }
         self.paused_requests
             .lock()

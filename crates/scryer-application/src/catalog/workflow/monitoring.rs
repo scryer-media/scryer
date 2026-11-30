@@ -1435,8 +1435,19 @@ impl AppUseCase {
                 };
                 title.monitored = true;
                 self.runtime.acquisition.target_cache.mark_title(title_id);
-                self.reconcile_series_movie_link_monitoring_for_title(title)
-                    .await?;
+                // The titles are already monitored; one title's films failing
+                // to follow must not leave the rest unreconciled and
+                // unannounced.
+                if let Err(error) = self
+                    .reconcile_series_movie_link_monitoring_for_title(title)
+                    .await
+                {
+                    tracing::warn!(
+                        title_id = %title.id,
+                        error = %error,
+                        "could not reconcile series-movie monitoring for an auto-monitored title"
+                    );
+                }
                 tracing::info!(
                     title_id = %title.id,
                     title_name = %title.name,

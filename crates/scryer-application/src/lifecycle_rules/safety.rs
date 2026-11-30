@@ -267,10 +267,12 @@ pub(crate) struct TitlePlayingEpisodes {
 /// Whether a monitor of `subject` disturbs what plays on its title. It does
 /// when it would newly monitor an episode being played: a season or episode
 /// not yet monitored whose unmonitored episode is playing now. Monitoring a
-/// title changes none of its episodes, and an episode already monitored, or
-/// any episode but the one playing, is not disturbed. A session that could
-/// not be placed on an episode holds the monitor when the subject has files,
-/// since what it plays cannot be told apart.
+/// title that is not monitored makes its monitored episodes wanted at once,
+/// which can start an upgrade of the one playing, so it is held while any
+/// episode of the title plays. An episode already monitored, or any episode
+/// but the one playing, is not disturbed. A session that could not be placed
+/// on an episode holds the monitor when the subject has files, since what it
+/// plays cannot be told apart.
 pub(crate) fn monitor_disturbs_playback(
     subject: &super::subjects::LifecycleSubject,
     playing: &TitlePlayingEpisodes,
@@ -281,7 +283,7 @@ pub(crate) fn monitor_disturbs_playback(
         return subject_has_files;
     }
     if subject.kind == Scope::Title {
-        return false;
+        return !subject.monitored && !playing.places.is_empty();
     }
     // An episode the filler or recap policy skips stays unmonitored, so the
     // monitor never touches it.

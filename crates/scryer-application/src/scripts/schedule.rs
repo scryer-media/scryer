@@ -32,23 +32,54 @@ pub const MAX_INTERVAL_SECONDS: i64 = 365 * 24 * 60 * 60;
 /// schedule slides to find the first real instant.
 const DST_GAP_SEARCH_MINUTES: i64 = 180;
 
+/// Why a schedule could not be evaluated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScheduleErrorKind {
+    /// The schedule itself is wrong: it does not parse, breaks a limit, or
+    /// never fires.
+    Invalid,
+    /// The schedule is well formed, but no instant could be computed from
+    /// this starting point (a date or time past the representable range).
+    Unresolved,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct ScheduleError(String);
+#[error("{message}")]
+pub struct ScheduleError {
+    message: String,
+    kind: ScheduleErrorKind,
+}
 
 impl ScheduleError {
     fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self {
+            message: message.into(),
+            kind: ScheduleErrorKind::Invalid,
+        }
+    }
+
+    fn unresolved(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            kind: ScheduleErrorKind::Unresolved,
+        }
     }
 
     pub fn message(&self) -> &str {
-        &self.0
+        &self.message
+    }
+
+    pub fn kind(&self) -> ScheduleErrorKind {
+        self.kind
     }
 }
 
 impl ScheduleError {
     pub fn into_app_error(self) -> AppError {
-        AppError::validation_refused(crate::error_reasons::scripts::SCHEDULE_INVALID, self.0)
+        AppError::validation_refused(
+            crate::error_reasons::scripts::SCHEDULE_INVALID,
+            self.message,
+        )
     }
 }
 
@@ -76,7 +107,7 @@ pub fn check_schedule(schedule: &ScriptSchedule, after: DateTime<Utc>) -> Script
         },
         Err(error) => ScriptScheduleValidation {
             valid: false,
-            error: Some(error.0),
+            error: Some(error.message),
             description: None,
             next_runs: Vec::new(),
         },
@@ -151,7 +182,7 @@ pub(crate) fn next_fire_after_in<Tz: TimeZone>(
         ScriptSchedule::Interval { every_seconds } => TimeDelta::try_seconds(*every_seconds)
             .and_then(|interval| after.checked_add_signed(interval))
             .map(Some)
-            .ok_or_else(|| ScheduleError::new("interval is out of range")),
+            .ok_or_else(|| ScheduleError::unresolved("interval is out of range")),
         ScriptSchedule::Daily { time_local } => {
             let (hour, minute) = parse_local_time_of_day(time_local)?;
             next_local_time_on_days(after, tz, hour, minute, |_| true).map(Some)
@@ -311,9 +342,9 @@ fn next_local_time_on_days<Tz: TimeZone>(
         }
         date = date
             .succ_opt()
-            .ok_or_else(|| ScheduleError::new("schedule date is out of range"))?;
+            .ok_or_else(|| ScheduleError::unresolved("schedule date is out of range"))?;
     }
-    Err(ScheduleError::new(
+    Err(ScheduleError::unresolved(
         "failed to resolve the scheduled local time",
     ))
 }

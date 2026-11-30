@@ -94,6 +94,10 @@ const ko: LocaleDictionary = {
     "제목은 삭제되었지만 일부 휴지통 항목을 영구 삭제하지 못했습니다.",
   "titleDelete.refusal.retry":
     "카탈로그 정리에 실패했습니다. 새 미리보기를 받은 후 다시 시도하세요.",
+  "titleDelete.refusal.recycleBinChanged":
+    "휴지통이 켜지거나 꺼졌습니다. 미리보기를 다시 확인한 후 확인하세요.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "휴지통이 꺼져 있어 아무것도 삭제되지 않았습니다. 미리보기를 다시 확인하세요.",
   "settings.downloadClientHttpDownloadDir": "다운로드 폴더",
   "settings.downloadClientHttpDownloadDirHelp":
     "완료된 파일과 부분 파일이 기록되는 위치입니다(Scryer 기준 경로). 이 다운로더의 대기열은 그 안의 .scryer-http 폴더에 저장됩니다.",
@@ -748,7 +752,7 @@ const ko: LocaleDictionary = {
     "{{names}}은(는) 이름을 유지하며 파일은 디스크에 남습니다.",
   "deletePreview.linkedFilm.bothNames": "두 이름 모두 제거",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "{{names}}도 해당 파일과 함께 삭제합니다. 파일이 디스크에서 제거됩니다.",
+    "{{names}}의 영화 파일도 삭제합니다. {{names}}은(는) 라이브러리에 남습니다. 파일이 디스크에서 제거됩니다.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "{{names}}의 영화 파일도 삭제합니다. 두 타이틀은 모두 유지됩니다.",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -1974,6 +1978,9 @@ const ko: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}}개 오디오",
   "mediaFile.subtitleCount": "{{count}}개 자막",
   "mediaFile.delete": "파일 삭제",
+  "mediaFile.deletePermanently": "영구 삭제",
+  "mediaFile.deleteRecycleHint":
+    "삭제하면 파일이 휴지통으로 이동하며 휴지통에서 복원할 수 있습니다. .nfo 및 자막 파일은 그대로 남습니다.",
   "subtitle.search": "자막 검색",
   "subtitle.searching": "검색 중...",
   "subtitle.download": "다운로드",

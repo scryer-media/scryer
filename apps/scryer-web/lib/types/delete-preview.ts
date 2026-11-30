@@ -12,7 +12,25 @@ export type DeletePreview = {
   samplePaths: string[];
   /** Present when the film file is shared with another title; only selected where a choice is shown. */
   linkedFilm?: LinkedFilmPreview | null;
+  /** Whether the file's recycle bin is on; selected only by the single-file delete preview. */
+  recycleBinEnabled?: boolean | null;
 };
+
+/** What a single media-file delete does with the file on disk. */
+export type MediaFileDisposal = "PERMANENT" | "RECYCLE";
+
+/**
+ * The delete choices the single-file dialog offers: with the recycle bin on,
+ * recycling is the default and a permanent delete is the secondary choice;
+ * with it off, only the permanent delete it has always made.
+ */
+export function mediaFileDisposalChoices(
+  preview: Pick<DeletePreview, "recycleBinEnabled"> | null | undefined,
+): { primary: MediaFileDisposal; secondary: MediaFileDisposal | null } {
+  return preview?.recycleBinEnabled === true
+    ? { primary: "RECYCLE", secondary: "PERMANENT" }
+    : { primary: "PERMANENT", secondary: null };
+}
 
 /** How a delete treats a film file shared by a movie and a series movie. */
 export type LinkedFilmChoice = "THIS_NAME_ONLY" | "BOTH_NAMES";

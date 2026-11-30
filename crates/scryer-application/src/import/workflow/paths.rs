@@ -222,8 +222,8 @@ impl ReleaseEvidence {
     /// operator's Scryer grab, or nobody Scryer knows of.
     pub(crate) fn import_origin(&self) -> crate::import_decide::ImportOrigin {
         match self {
-            Self::ScryerSubmission { purpose, .. } => {
-                crate::import_decide::ImportOrigin::from_submission_purpose(*purpose)
+            Self::ScryerSubmission { purpose, scope, .. } => {
+                crate::import_decide::ImportOrigin::from_submission(*purpose, scope)
             }
             Self::DownloaderObservation { .. } => {
                 crate::import_decide::ImportOrigin::DownloaderObservation

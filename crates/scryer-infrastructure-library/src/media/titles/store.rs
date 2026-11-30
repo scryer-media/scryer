@@ -1495,7 +1495,7 @@ impl TitleRepository for TitleStore {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let (sql, args) = build_title_page_after_id_sql(after_id.as_deref(), &[], limit);
+        let (sql, args) = build_title_page_after_id_sql(after_id.as_deref(), &[], &[], limit);
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
         decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)
     }
@@ -1504,30 +1504,36 @@ impl TitleRepository for TitleStore {
         &self,
         after_id: Option<String>,
         library_ids: &[String],
+        excluded_facets: &[MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<Title>> {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        if library_ids.is_empty() {
+        if library_ids.is_empty() && excluded_facets.is_empty() {
             return self.list_page_after_id(after_id, limit).await;
         }
         // Rows with no library decode to a facet default that may fall outside
-        // `library_ids`; dropping those can leave a short page, so read on
-        // until the page is full or the catalog ends.
+        // `library_ids`, and a stored facet the statement keeps can still
+        // decode to an excluded one; dropping those can leave a short page,
+        // so read on until the page is full or the catalog ends.
         let mut selected = Vec::new();
         let mut cursor = after_id;
         loop {
-            let (sql, args) = build_title_page_after_id_sql(cursor.as_deref(), library_ids, limit);
+            let (sql, args) = build_title_page_after_id_sql(
+                cursor.as_deref(),
+                library_ids,
+                excluded_facets,
+                limit,
+            );
             let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
             let read = rows.len();
             let titles = decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)?;
             cursor = titles.last().map(|title| title.id.clone());
-            selected.extend(
-                titles
-                    .into_iter()
-                    .filter(|title| library_ids.contains(&title.library_id)),
-            );
+            selected.extend(titles.into_iter().filter(|title| {
+                (library_ids.is_empty() || library_ids.contains(&title.library_id))
+                    && !excluded_facets.contains(&title.facet)
+            }));
             if read < limit || selected.len() >= limit {
                 break;
             }
@@ -6918,6 +6924,7 @@ fn title_catalog_episodes_aired_through(sort: &TitleCatalogSort) -> SqlArg {
 fn build_title_page_after_id_sql(
     after_id: Option<&str>,
     library_ids: &[String],
+    excluded_facets: &[MediaFacet],
     limit: usize,
 ) -> (String, Vec<SqlArg>) {
     let mut sql = format!("SELECT {TITLE_COLUMNS} FROM titles");
@@ -6935,6 +6942,15 @@ fn build_title_page_after_id_sql(
             "(library_id IN ({placeholders}) OR library_id IS NULL)"
         ));
         args.extend(library_ids.iter().cloned().map(SqlArg::Text));
+    }
+    if !excluded_facets.is_empty() {
+        let placeholders = vec!["{}"; excluded_facets.len()].join(", ");
+        conditions.push(format!("facet NOT IN ({placeholders})"));
+        args.extend(
+            excluded_facets
+                .iter()
+                .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+        );
     }
     if !conditions.is_empty() {
         sql.push_str(" WHERE ");

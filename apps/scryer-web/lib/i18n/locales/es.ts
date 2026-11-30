@@ -95,6 +95,10 @@ const es: LocaleDictionary = {
     "Se eliminó el título, pero no se pudieron purgar algunas entradas de la papelera.",
   "titleDelete.refusal.retry":
     "Falló la limpieza del catálogo. Obtén otra vista previa antes de reintentar.",
+  "titleDelete.refusal.recycleBinChanged":
+    "La papelera de reciclaje se activó o desactivó. Vuelve a ver la vista previa y confirma.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "La papelera de reciclaje está desactivada, así que no se eliminó nada. Vuelve a ver la vista previa.",
   "settings.downloadClientHttpDownloadDir": "Carpeta de descargas",
   "settings.downloadClientHttpDownloadDirHelp":
     "Donde se escriben los archivos terminados y sus partes, tal como Scryer ve la ruta. Scryer guarda la cola de este descargador en una carpeta .scryer-http dentro de ella.",
@@ -768,7 +772,7 @@ const es: LocaleDictionary = {
     "{{names}} conserva su nombre y el archivo permanece en el disco.",
   "deletePreview.linkedFilm.bothNames": "Quitar ambos nombres",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "También elimina {{names}} con sus archivos. El archivo sale del disco.",
+    "También elimina el archivo de la película de {{names}}; {{names}} se queda en la biblioteca. El archivo sale del disco.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "También elimina el archivo de película de {{names}}. Ambos títulos se mantienen.",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -2084,6 +2088,9 @@ const es: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} Audio",
   "mediaFile.subtitleCount": "{{count}} Subs",
   "mediaFile.delete": "Eliminar archivo",
+  "mediaFile.deletePermanently": "Eliminar permanentemente",
+  "mediaFile.deleteRecycleHint":
+    "Eliminar mueve el archivo a la papelera de reciclaje, desde donde se puede restaurar. Sus archivos .nfo y de subtítulos se quedan en su lugar.",
   "subtitle.search": "Buscar subtítulos",
   "subtitle.searching": "Buscando...",
   "subtitle.download": "Descargar",

@@ -50,6 +50,8 @@ pub const LINK_SOURCE_UNAVAILABLE: &str = "HTTP_RELEASE_LINK_SOURCE_UNAVAILABLE"
 pub const LINK_REFUSED: &str = "HTTP_RELEASE_LINK_REFUSED";
 /// The link source kept asking to wait, and the file was given up on.
 pub const LINK_UNAVAILABLE: &str = "HTTP_RELEASE_LINK_UNAVAILABLE";
+/// The disk ran out of space while a downloaded file was being written.
+pub const DISK_FULL: &str = "HTTP_RELEASE_DISK_FULL";
 
 /// Every reason an HTTP release refusal can name. Clients key translations
 /// on these, so adding, renaming, or removing one must be deliberate.
@@ -74,6 +76,7 @@ pub const ALL: &[&str] = &[
     LINK_SOURCE_UNAVAILABLE,
     LINK_REFUSED,
     LINK_UNAVAILABLE,
+    DISK_FULL,
 ];
 
 #[cfg(test)]

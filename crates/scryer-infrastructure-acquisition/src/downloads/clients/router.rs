@@ -347,6 +347,9 @@ pub struct PrioritizedDownloadClientRouter {
     /// Durable per-client failure record. `None` routes without it, which is
     /// the pre-status behaviour.
     download_client_status: Option<Arc<dyn DownloadClientStatusRepository>>,
+    /// The versions Weavers reported, shared by every Weaver client built
+    /// here so each Weaver's version is not read with every request.
+    weaver_versions: Arc<super::weaver::WeaverVersionCache>,
 }
 
 #[derive(Clone)]
@@ -395,6 +398,10 @@ impl DownloadClient for FeedbackTimeoutDownloadClient {
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
         self.inner.submit_download(request).await
+    }
+
+    async fn torrent_refusal(&self) -> Option<AppError> {
+        self.inner.torrent_refusal().await
     }
 
     async fn submit_to_download_queue(
@@ -907,6 +914,7 @@ impl PrioritizedDownloadClientRouter {
             category_snapshot_store: DownloadClientCategorySnapshotStore::default(),
             feedback_read_backoff: Arc::new(Mutex::new(HashMap::new())),
             download_client_status: None,
+            weaver_versions: Arc::default(),
         }
     }
 
@@ -1211,6 +1219,7 @@ impl PrioritizedDownloadClientRouter {
                     self.plugin_provider.as_ref(),
                     self.feedback_read_timeout,
                     proxy_config.as_ref(),
+                    &self.weaver_versions,
                 ) {
                     Ok(client) => client,
                     Err(error) => {
@@ -2067,6 +2076,30 @@ impl PrioritizedDownloadClientRouter {
         Ok(Some(proxy_config))
     }
 
+    /// Whether a client that takes torrents by type cannot take one now (a
+    /// Weaver older than torrents need). Only Weavers are asked; a client
+    /// that cannot be built is left for the submit path to report.
+    async fn client_refuses_torrents(&self, config: &DownloadClientConfig) -> bool {
+        if !config.client_type.eq_ignore_ascii_case("weaver") {
+            return false;
+        }
+        let Ok(proxy_config) = self.proxy_for_download_client(config).await else {
+            return false;
+        };
+        let Ok(client) = Self::client_from_config(
+            config,
+            self.staged_nzb_store.clone(),
+            self.staged_nzb_pipeline_limit.clone(),
+            self.plugin_provider.as_ref(),
+            self.feedback_read_timeout,
+            proxy_config.as_ref(),
+            &self.weaver_versions,
+        ) else {
+            return false;
+        };
+        client.torrent_refusal().await.is_some()
+    }
+
     fn client_from_config(
         config: &DownloadClientConfig,
         staged_nzb_store: Arc<dyn StagedNzbStore>,
@@ -2074,6 +2107,7 @@ impl PrioritizedDownloadClientRouter {
         plugin_provider: Option<&Arc<dyn DownloadClientPluginProvider>>,
         feedback_read_timeout: Duration,
         proxy_config: Option<&ProxyConfig>,
+        weaver_versions: &Arc<super::weaver::WeaverVersionCache>,
     ) -> AppResult<Arc<dyn DownloadClient>> {
         if let Some(provider) = plugin_provider
             && let Some(client) = provider.client_for_config_with_proxy(config, proxy_config)
@@ -2150,7 +2184,8 @@ impl PrioritizedDownloadClientRouter {
                     staged_nzb_store,
                     staged_nzb_pipeline_limit,
                 )?
-                .with_http_client(http_client);
+                .with_http_client(http_client)
+                .with_version_cache(weaver_versions.clone());
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             "http" => {
@@ -2211,6 +2246,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             ) {
                 Ok(client) => clients.push((config, client)),
                 Err(error) => {
@@ -2291,6 +2327,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             )
             .map(Some);
         }
@@ -2325,6 +2362,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             )
             .map(Some);
         }
@@ -2384,6 +2422,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     source_kind,
                     self.plugin_provider.as_ref(),
                 )
+            {
+                continue;
+            }
+            if matches!(
+                source_kind,
+                DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri
+            ) && self.client_refuses_torrents(config).await
             {
                 continue;
             }
@@ -2503,6 +2548,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let started = Instant::now();
         let mut observation = match client.observe_download(locator, offset).await {
@@ -2996,6 +3042,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             ) {
                 Ok(client) => client,
                 Err(error) => {
@@ -3027,6 +3074,28 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     continue;
                 }
             };
+
+            // A client that takes torrents by type but cannot now (a Weaver
+            // older than torrents need) is not selected for a torrent: the
+            // next client is tried. A mapped one answers with its refusal.
+            if matches!(
+                Self::request_artifact_kind(request),
+                Some(DownloadArtifactKind::MagnetUri | DownloadArtifactKind::TorrentBytes)
+            ) && let Some(refusal) = client.torrent_refusal().await
+            {
+                warn!(
+                    client_id = config.id.as_str(),
+                    client_name = config.name.as_str(),
+                    client_type = config.client_type.as_str(),
+                    reason = refusal.validation_reason().unwrap_or_default(),
+                    "download client skipped for a torrent it cannot take"
+                );
+                if mapped_client_id.is_some() {
+                    return Err(refusal);
+                }
+                last_error = Some(refusal);
+                continue;
+            }
 
             let (effective_request, resolved_seed_goals) = match self
                 .apply_selected_client_routing(request, &config.id)
@@ -3986,6 +4055,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let Some(mut payload) = client
             .get_cleanup_payload_for_source(&config.id, &config.client_type, reference)
@@ -4042,6 +4112,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let started_at = Instant::now();
         match client
@@ -4246,6 +4317,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let mut status = client.get_client_status().await?;
         let mappings = download_client_remote_path_mappings(&config);
@@ -9602,25 +9674,26 @@ mod tests {
         }
     }
 
-    // A torrent goes to a Weaver that has torrents; one without them refuses
-    // it before anything is sent, and the router moves on to the next client.
+    // A torrent goes to a Weaver that takes torrents. An older Weaver, or one
+    // whose version cannot be read, is passed over before anything is sent:
+    // the next torrent client takes it, and the grab picker does not offer
+    // that Weaver for torrents. It is still offered for NZBs.
     #[tokio::test]
     async fn a_torrent_routes_to_weaver_and_past_a_weaver_without_torrents() {
-        for weaver_has_torrents in [true, false] {
+        for version in [Some("0.17.6"), Some("0.17.5"), None] {
+            let weaver_has_torrents = version == Some("0.17.6");
             let server = wiremock::MockServer::start().await;
-            let probe = if weaver_has_torrents {
-                serde_json::json!({"data": {"queueItems": []}})
-            } else {
-                serde_json::json!({"errors": [{
-                    "message": "Unknown field \"protocol\" on type \"QueueItem\"."
-                }]})
+            let answer = match version {
+                Some(version) => serde_json::json!({"data": {"version": version}}),
+                None => serde_json::json!({"errors": [{
+                    "message": "Cannot query field \"version\" on type \"QueryRoot\"."
+                }]}),
             };
             wiremock::Mock::given(wiremock::matchers::method("POST"))
                 .and(wiremock::matchers::body_string_contains(
-                    "query TorrentSupport",
+                    "query VersionCompat",
                 ))
-                .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(probe))
-                .expect(1)
+                .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(answer))
                 .mount(&server)
                 .await;
             wiremock::Mock::given(wiremock::matchers::method("POST"))
@@ -9639,7 +9712,7 @@ mod tests {
             let fallback = Arc::new(MockDownloadClient::default());
             let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
                 Arc::new(MockDownloadClientPluginProvider {
-                    accepted_inputs: vec!["magnet_uri".to_string()],
+                    accepted_inputs: vec!["magnet_uri".to_string(), "nzb_file".to_string()],
                     clients: vec![("fallback".to_string(), fallback.clone())],
                 });
             let router = PrioritizedDownloadClientRouter::new(
@@ -9655,6 +9728,22 @@ mod tests {
                 Some(plugin_provider),
             );
 
+            let torrent_choices: Vec<String> = router
+                .indexer_grab_clients(&test_title(), None, DownloadSourceKind::MagnetUri)
+                .await
+                .expect("a torrent client is offered")
+                .into_iter()
+                .map(|client| client.id)
+                .collect();
+            let nzb_choices: Vec<String> = router
+                .indexer_grab_clients(&test_title(), None, DownloadSourceKind::NzbUrl)
+                .await
+                .expect("an NZB client is offered")
+                .into_iter()
+                .map(|client| client.id)
+                .collect();
+            assert!(nzb_choices.contains(&"weaver".to_string()), "{version:?}");
+
             let result = router
                 .submit_download(&magnet_add_request())
                 .await
@@ -9662,11 +9751,13 @@ mod tests {
 
             let fallback_submissions = fallback.submissions.lock().unwrap().len();
             if weaver_has_torrents {
+                assert_eq!(torrent_choices, vec!["weaver", "fallback"]);
                 assert_eq!(result.client_type, "weaver");
                 assert_eq!(result.job_id, "91");
                 assert_eq!(fallback_submissions, 0);
             } else {
-                assert_eq!(fallback_submissions, 1);
+                assert_eq!(torrent_choices, vec!["fallback"], "{version:?}");
+                assert_eq!(fallback_submissions, 1, "{version:?}");
             }
         }
     }

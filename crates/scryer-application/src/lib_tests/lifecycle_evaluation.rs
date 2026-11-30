@@ -75,6 +75,9 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     /// When set to a subject id, recording a continuing match for that
     /// subject's candidate fails, as a lost database write would.
     pub(super) fail_record_match_for_subject: std::sync::Mutex<Option<String>>,
+    /// When set to a subject id, creating a candidate for that subject
+    /// fails, as a lost database write would.
+    pub(super) fail_create_for_subject: std::sync::Mutex<Option<String>>,
     /// When set, the next evaluation run fails to start, failing that
     /// rule's evaluation.
     pub(super) fail_next_run_start: AtomicBool,
@@ -395,6 +398,13 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
     }
 
     async fn create_candidate(&self, candidate: &LifecycleCandidate) -> AppResult<()> {
+        if self.fail_create_for_subject.lock().unwrap().as_deref()
+            == Some(candidate.subject_id.as_str())
+        {
+            return Err(AppError::Repository(
+                "injected candidate create failure".into(),
+            ));
+        }
         if candidate.action_kind == ACTION_SEQUENCE_KIND
             && self
                 .sequence_terminal_memberships
@@ -584,6 +594,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&crate::LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<LifecycleCandidate>> {
@@ -608,6 +619,9 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                             | LifecycleCandidateState::Blocked
                     ) || (candidate.state == LifecycleCandidateState::Executing
                         && candidate.updated_at < stale_before))
+                    && !excluded_facets
+                        .iter()
+                        .any(|facet| facet.as_str() == candidate.facet)
                     && !held_after.is_some_and(|held_after| {
                         candidate.state == LifecycleCandidateState::Blocked
                             && candidate.updated_at > held_after

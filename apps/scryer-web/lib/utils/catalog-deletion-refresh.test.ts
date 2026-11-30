@@ -109,6 +109,20 @@ test("a finished deletion run names the titles it left in place", () => {
   );
 });
 
+test("a run that kept only another title's film file deleted every title", () => {
+  assert.deepEqual(
+    titleDeletionFailedTitleIds({
+      status: "WARNING",
+      summaryJson: {
+        succeededTitleIds: ["title-1"],
+        failures: [],
+        linkedFilmFileFailures: [{ titleId: "title-other", error: "refused" }],
+      },
+    }),
+    [],
+  );
+});
+
 test("a failed deletion run that lists no titles leaves the outcome unknown", () => {
   for (const summaryJson of [
     null,

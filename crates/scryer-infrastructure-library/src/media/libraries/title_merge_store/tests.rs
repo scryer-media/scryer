@@ -1555,3 +1555,555 @@ async fn rewritten_history_payloads_store_the_bytes_a_lone_encode_produces() {
         );
     }
 }
+
+/// One blocklist row: `release` as (name, indexer), `content` as the BLAKE3
+/// digest of an otherwise fixed content identity.
+async fn insert_blocklist_row(
+    datastore: &StoreDatastore,
+    id: &str,
+    title_id: &str,
+    release: Option<(&str, &str)>,
+    info_hash: Option<&str>,
+    content: Option<&str>,
+    blocks_imports: bool,
+) {
+    run(
+        datastore,
+        "INSERT INTO blocklist (id, title_id, release_name, normalized_release_name, indexer_id,
+                                info_hash, reason, created_at, content_scheme,
+                                content_size_bytes, content_sample_bytes,
+                                content_sample_blake3, content_blocks_imports)
+         VALUES ({}, {}, {}, {}, {}, {}, 'bad_file', '2026-01-01T00:00:00Z', {}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(id.to_string()),
+            SqlArg::Text(title_id.to_string()),
+            SqlArg::OptText(release.map(|(name, _)| name.to_string())),
+            SqlArg::Text(
+                release
+                    .map(|(name, _)| name.to_lowercase())
+                    .unwrap_or_default(),
+            ),
+            SqlArg::Text(
+                release
+                    .map(|(_, indexer)| indexer.to_string())
+                    .unwrap_or_default(),
+            ),
+            SqlArg::OptText(info_hash.map(str::to_string)),
+            SqlArg::OptText(content.map(|_| "sample-v1".to_string())),
+            SqlArg::OptI64(content.map(|_| 4_000)),
+            SqlArg::OptI64(content.map(|_| 2_000)),
+            SqlArg::OptText(content.map(str::to_string)),
+            SqlArg::Bool(blocks_imports),
+        ],
+    )
+    .await;
+}
+
+async fn mark_bad(datastore: &StoreDatastore, file_id: &str, blocklist_id: &str) {
+    run(
+        datastore,
+        "UPDATE media_files SET bad_file_blocklist_id = {} WHERE id = {}",
+        vec![
+            SqlArg::Text(blocklist_id.to_string()),
+            SqlArg::Text(file_id.to_string()),
+        ],
+    )
+    .await;
+}
+
+async fn insert_media_issue(
+    datastore: &StoreDatastore,
+    id: &str,
+    file_id: &str,
+    blocklist_id: &str,
+    episode_ids: &[&str],
+) {
+    run(
+        datastore,
+        "INSERT INTO media_issues (id, library_id, title_id, media_file_id, file_path_snapshot,
+                                   file_version, content_scheme, size_bytes, sample_bytes,
+                                   sample_blake3, reporter_user_id, reason, remediation,
+                                   authorized_remediation, status, affected_episode_ids_json,
+                                   blocklist_id, execution_status, created_at, updated_at)
+         VALUES ({}, 'library-a', {}, {}, '/s/file.mkv', 'v1', 'sample-v1', 4000, 2000,
+                 'digest', 'user-1', 'corrupted', 'mark_bad', 'mark_bad', 'approved', {}, {},
+                 'none', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        vec![
+            SqlArg::Text(id.to_string()),
+            SqlArg::Text(SOURCE.to_string()),
+            SqlArg::Text(file_id.to_string()),
+            SqlArg::Text(serde_json::to_string(episode_ids).expect("ids encode")),
+            SqlArg::Text(blocklist_id.to_string()),
+        ],
+    )
+    .await;
+}
+
+async fn blocklist_value(datastore: &StoreDatastore, sql: &str, id: &str) -> Option<String> {
+    text(datastore, sql, vec![SqlArg::Text(id.to_string())]).await
+}
+
+/// A merge keeps the source's bad-file marks, import gates and reports. A
+/// row the destination has no twin of moves as it is; a row whose identity
+/// the destination already holds folds into that row, which takes its
+/// content identity and gate, and the marks and reports follow.
+#[tokio::test]
+async fn a_merge_carries_bad_file_marks_and_reports_to_the_destination() {
+    let (store, datastore) = test_store().await;
+    seed_two_season_series(&datastore).await;
+    for (library_id, slug) in [("library-a", "a"), ("library-b", "b")] {
+        run(
+            &datastore,
+            "INSERT INTO libraries (id, facet, name, slug, is_default, created_at, updated_at)
+             VALUES ({}, 'series', {}, {}, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            vec![
+                SqlArg::Text(library_id.to_string()),
+                SqlArg::Text(slug.to_uppercase()),
+                SqlArg::Text(slug.to_string()),
+            ],
+        )
+        .await;
+    }
+    // Moves as it is: a release and content no destination row holds.
+    insert_blocklist_row(
+        &datastore,
+        "bl-s1",
+        SOURCE,
+        Some(("Synthetic.Release.A", "indexer-1")),
+        None,
+        Some("digest-x"),
+        true,
+    )
+    .await;
+    // Collides on its info hash with `bl-d2`, which has no content yet.
+    insert_blocklist_row(
+        &datastore,
+        "bl-s2",
+        SOURCE,
+        None,
+        Some("hash-shared"),
+        Some("digest-y"),
+        true,
+    )
+    .await;
+    // A plain release block with no content carries too.
+    insert_blocklist_row(
+        &datastore,
+        "bl-s3",
+        SOURCE,
+        Some(("Synthetic.Release.C", "indexer-1")),
+        None,
+        None,
+        false,
+    )
+    .await;
+    insert_blocklist_row(
+        &datastore,
+        "bl-d2",
+        DESTINATION,
+        None,
+        Some("hash-shared"),
+        None,
+        false,
+    )
+    .await;
+    // An unrelated destination row is left alone.
+    insert_blocklist_row(
+        &datastore,
+        "bl-d9",
+        DESTINATION,
+        Some(("Synthetic.Release.Z", "indexer-2")),
+        None,
+        Some("digest-z"),
+        false,
+    )
+    .await;
+    mark_bad(&datastore, "s-f1", "bl-s1").await;
+    mark_bad(&datastore, "s-f2", "bl-s2").await;
+    insert_media_issue(&datastore, "issue-1", "s-f1", "bl-s1", &["s-e1"]).await;
+    insert_media_issue(&datastore, "issue-2", "s-f2", "bl-s2", &["s-e2"]).await;
+
+    let plan = plan_for(&store).await;
+    let outcome = store
+        .execute_title_merge(&plan)
+        .await
+        .expect("the merge should commit");
+
+    assert_eq!(
+        rows_referencing_source(&datastore, "blocklist", "title_id").await,
+        0
+    );
+    assert_eq!(
+        rows_referencing_source(&datastore, "media_issues", "title_id").await,
+        0
+    );
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT title_id AS value FROM blocklist WHERE id = {}",
+            "bl-s1"
+        )
+        .await
+        .as_deref(),
+        Some(DESTINATION)
+    );
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT title_id AS value FROM blocklist WHERE id = {}",
+            "bl-s3"
+        )
+        .await
+        .as_deref(),
+        Some(DESTINATION)
+    );
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT id AS value FROM blocklist WHERE id = {}",
+            "bl-s2"
+        )
+        .await,
+        None,
+        "the colliding row folds into its twin"
+    );
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT content_sample_blake3 AS value FROM blocklist WHERE id = {}",
+            "bl-d2"
+        )
+        .await
+        .as_deref(),
+        Some("digest-y")
+    );
+    assert_eq!(
+        scalar(
+            &datastore,
+            "SELECT content_blocks_imports AS row_count FROM blocklist WHERE id = {}",
+            vec![SqlArg::Text("bl-d2".to_string())],
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT content_sample_blake3 AS value FROM blocklist WHERE id = {}",
+            "bl-d9"
+        )
+        .await
+        .as_deref(),
+        Some("digest-z")
+    );
+    for (file_id, blocklist_id) in [("s-f1", "bl-s1"), ("s-f2", "bl-d2")] {
+        assert_eq!(
+            blocklist_value(
+                &datastore,
+                "SELECT bad_file_blocklist_id AS value FROM media_files WHERE id = {}",
+                file_id
+            )
+            .await
+            .as_deref(),
+            Some(blocklist_id),
+            "{file_id}"
+        );
+    }
+    for (issue_id, blocklist_id, episodes) in [
+        ("issue-1", "bl-s1", "[\"d-e1\"]"),
+        ("issue-2", "bl-d2", "[\"d-e2\"]"),
+    ] {
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT title_id, library_id, blocklist_id, affected_episode_ids_json
+               FROM media_issues WHERE id = {}",
+            &[SqlArg::Text(issue_id.to_string())],
+        )
+        .await
+        .expect("the read should run")
+        .expect("the report survives");
+        assert_eq!(row.text("title_id").unwrap(), DESTINATION);
+        assert_eq!(row.text("library_id").unwrap(), "library-b");
+        assert_eq!(row.text("blocklist_id").unwrap(), blocklist_id);
+        assert_eq!(row.text("affected_episode_ids_json").unwrap(), episodes);
+    }
+    assert_eq!(outcome.rows_affected.get("blocklist:collapsed"), Some(&1));
+    assert_eq!(outcome.rows_affected.get("blocklist:blocklist"), Some(&2));
+    assert_eq!(outcome.rows_affected.get("retire:blocklist"), None);
+}
+
+/// Whether the destination's import gate refuses `digest`: the predicate the
+/// gate's content read uses.
+async fn destination_gate_refuses(datastore: &StoreDatastore, digest: &str) -> bool {
+    scalar(
+        datastore,
+        "SELECT COUNT(*) AS row_count FROM blocklist
+          WHERE title_id = {} AND content_sample_blake3 = {}
+            AND content_blocks_imports = {}",
+        vec![
+            SqlArg::Text(DESTINATION.to_string()),
+            SqlArg::Text(digest.to_string()),
+            SqlArg::Bool(true),
+        ],
+    )
+    .await
+        == 1
+}
+
+/// A gated source row whose release one destination row holds and whose
+/// content another holds ungated turns the gate on where the content is, and
+/// its mark follows that row, whichever of the two has the lower id.
+#[tokio::test]
+async fn a_merge_gates_the_destination_row_holding_the_content_not_the_release_twin() {
+    for (release_row, content_row) in [
+        ("bl-d-a-release", "bl-d-b-content"),
+        ("bl-d-b-release", "bl-d-a-content"),
+    ] {
+        let (store, datastore) = test_store().await;
+        seed_two_season_series(&datastore).await;
+        insert_blocklist_row(
+            &datastore,
+            "bl-s-rc",
+            SOURCE,
+            Some(("Synthetic.Release.Gated", "indexer-1")),
+            None,
+            Some("digest-gated"),
+            true,
+        )
+        .await;
+        insert_blocklist_row(
+            &datastore,
+            release_row,
+            DESTINATION,
+            Some(("Synthetic.Release.Gated", "indexer-1")),
+            None,
+            None,
+            false,
+        )
+        .await;
+        insert_blocklist_row(
+            &datastore,
+            content_row,
+            DESTINATION,
+            None,
+            None,
+            Some("digest-gated"),
+            false,
+        )
+        .await;
+        mark_bad(&datastore, "s-f1", "bl-s-rc").await;
+
+        let plan = plan_for(&store).await;
+        store
+            .execute_title_merge(&plan)
+            .await
+            .expect("the merge should commit");
+
+        assert!(
+            destination_gate_refuses(&datastore, "digest-gated").await,
+            "the row holding the content refuses it ({release_row}, {content_row})"
+        );
+        assert_eq!(
+            blocklist_value(
+                &datastore,
+                "SELECT bad_file_blocklist_id AS value FROM media_files WHERE id = {}",
+                "s-f1"
+            )
+            .await
+            .as_deref(),
+            Some(content_row),
+            "the mark follows the row holding the content"
+        );
+        assert_eq!(
+            rows_referencing_source(&datastore, "blocklist", "title_id").await,
+            0
+        );
+    }
+}
+
+/// A source row sharing its info hash with a destination row that holds other
+/// content keeps its own content: it moves as a content row with the hash
+/// cleared, so the destination's gate still refuses that content.
+#[tokio::test]
+async fn a_merge_keeps_gated_content_whose_release_twin_holds_other_content() {
+    let (store, datastore) = test_store().await;
+    seed_two_season_series(&datastore).await;
+    insert_blocklist_row(
+        &datastore,
+        "bl-s-c",
+        SOURCE,
+        Some(("Synthetic.Release.Shared", "indexer-1")),
+        Some("hash-shared"),
+        Some("digest-c"),
+        true,
+    )
+    .await;
+    insert_blocklist_row(
+        &datastore,
+        "bl-d-c2",
+        DESTINATION,
+        Some(("Synthetic.Release.Shared", "indexer-1")),
+        Some("hash-shared"),
+        Some("digest-c-other"),
+        false,
+    )
+    .await;
+    mark_bad(&datastore, "s-f1", "bl-s-c").await;
+
+    let plan = plan_for(&store).await;
+    let outcome = store
+        .execute_title_merge(&plan)
+        .await
+        .expect("the merge should commit");
+
+    assert!(destination_gate_refuses(&datastore, "digest-c").await);
+    assert!(!destination_gate_refuses(&datastore, "digest-c-other").await);
+    let kept = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT title_id, info_hash, release_name FROM blocklist WHERE id = {}",
+        &[SqlArg::Text("bl-s-c".to_string())],
+    )
+    .await
+    .expect("the read should run")
+    .expect("the content row survives");
+    assert_eq!(kept.text("title_id").unwrap(), DESTINATION);
+    assert_eq!(kept.opt_text("info_hash").unwrap(), None);
+    assert_eq!(kept.opt_text("release_name").unwrap(), None);
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT info_hash AS value FROM blocklist WHERE id = {}",
+            "bl-d-c2"
+        )
+        .await
+        .as_deref(),
+        Some("hash-shared"),
+        "the destination's release row is left as it was"
+    );
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT bad_file_blocklist_id AS value FROM media_files WHERE id = {}",
+            "s-f1"
+        )
+        .await
+        .as_deref(),
+        Some("bl-s-c"),
+        "the mark stays on the row that holds its content"
+    );
+    assert_eq!(
+        rows_referencing_source(&datastore, "blocklist", "title_id").await,
+        0
+    );
+    assert_eq!(
+        outcome.rows_affected.get("blocklist:content_rows_kept"),
+        Some(&1)
+    );
+    assert_eq!(outcome.rows_affected.get("blocklist:collapsed"), None);
+}
+
+/// A source row whose content the destination already holds, but whose
+/// release it does not, keeps that release as a release-only row; the
+/// destination's content row takes the gate, the mark and the report.
+#[tokio::test]
+async fn a_merge_keeps_the_release_of_a_row_whose_content_the_destination_holds() {
+    let (store, datastore) = test_store().await;
+    seed_two_season_series(&datastore).await;
+    insert_blocklist_row(
+        &datastore,
+        "bl-s-named",
+        SOURCE,
+        Some(("Synthetic.Release.Named", "indexer-1")),
+        None,
+        Some("digest-k"),
+        true,
+    )
+    .await;
+    insert_blocklist_row(
+        &datastore,
+        "bl-s-hashed",
+        SOURCE,
+        Some(("Synthetic.Release.Hashed", "indexer-1")),
+        Some("hash-only-source"),
+        Some("digest-m"),
+        false,
+    )
+    .await;
+    insert_blocklist_row(
+        &datastore,
+        "bl-d-k",
+        DESTINATION,
+        None,
+        None,
+        Some("digest-k"),
+        false,
+    )
+    .await;
+    insert_blocklist_row(
+        &datastore,
+        "bl-d-m",
+        DESTINATION,
+        None,
+        None,
+        Some("digest-m"),
+        false,
+    )
+    .await;
+    mark_bad(&datastore, "s-f1", "bl-s-named").await;
+
+    let plan = plan_for(&store).await;
+    let outcome = store
+        .execute_title_merge(&plan)
+        .await
+        .expect("the merge should commit");
+
+    assert!(destination_gate_refuses(&datastore, "digest-k").await);
+    assert!(
+        !destination_gate_refuses(&datastore, "digest-m").await,
+        "a gate that was off stays off"
+    );
+    for (id, name, hash) in [
+        ("bl-s-named", "Synthetic.Release.Named", None),
+        (
+            "bl-s-hashed",
+            "Synthetic.Release.Hashed",
+            Some("hash-only-source"),
+        ),
+    ] {
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT title_id, release_name, info_hash, content_sample_blake3,
+                    content_blocks_imports
+               FROM blocklist WHERE id = {}",
+            &[SqlArg::Text(id.to_string())],
+        )
+        .await
+        .expect("the read should run")
+        .unwrap_or_else(|| panic!("{id} survives as a release row"));
+        assert_eq!(row.text("title_id").unwrap(), DESTINATION, "{id}");
+        assert_eq!(
+            row.opt_text("release_name").unwrap().as_deref(),
+            Some(name),
+            "{id}"
+        );
+        assert_eq!(row.opt_text("info_hash").unwrap().as_deref(), hash, "{id}");
+        assert_eq!(row.opt_text("content_sample_blake3").unwrap(), None, "{id}");
+        assert!(!row.bool("content_blocks_imports").unwrap(), "{id}");
+    }
+    assert_eq!(
+        blocklist_value(
+            &datastore,
+            "SELECT bad_file_blocklist_id AS value FROM media_files WHERE id = {}",
+            "s-f1"
+        )
+        .await
+        .as_deref(),
+        Some("bl-d-k"),
+        "the mark follows the content"
+    );
+    assert_eq!(
+        outcome.rows_affected.get("blocklist:release_rows_kept"),
+        Some(&2)
+    );
+    assert_eq!(outcome.rows_affected.get("blocklist:collapsed"), None);
+}

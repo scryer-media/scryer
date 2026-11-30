@@ -925,6 +925,9 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
+        // The title it resolves to, new or existing, is in the item's facet.
+        self.ensure_facet_enabled(&item.facet, "Resolving a pending import")
+            .await?;
         // A movie whose scan bound it to a title that already owns another
         // folder may simply have been matched to the wrong film. Matching it
         // again replaces that binding: the chosen title takes the folder the
@@ -1496,6 +1499,8 @@ impl AppUseCase {
                     format!("title {title_id}"),
                 )
             })?;
+        self.ensure_facet_enabled(&title.facet, "Binding a pending import")
+            .await?;
         let available_episodes = list_pending_import_title_episodes(self, &title.id).await?;
 
         let target_episodes = if let Some(collection_id) = collection_id
@@ -1701,25 +1706,30 @@ impl AppUseCase {
         if title.facet == MediaFacet::Movie {
             return Err(not_pending());
         }
-        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags) == numbering {
-            self.require_library_permission(
-                actor,
-                &title.library_id,
-                scryer_domain::LibraryPermission::ManageTitles,
-            )
+        self.require_library_permission(
+            actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        self.ensure_facet_enabled(&title.facet, "Choosing library numbering")
             .await?;
-        } else {
+        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags) != numbering {
             let tags = crate::library::rename::tags_with_library_numbering(&title.tags, numbering);
-            self.update_title_metadata_checked(
-                actor,
-                &title.id,
-                None,
-                None,
-                Some(tags),
-                None,
-                false,
-            )
-            .await?;
+            let updated = self
+                .update_title_metadata_checked(
+                    actor,
+                    &title.id,
+                    None,
+                    None,
+                    Some(tags),
+                    None,
+                    false,
+                    true,
+                )
+                .await?;
+            self.require_library_layout_written(actor, &updated, &title)
+                .await?;
         }
         self.services
             .catalog

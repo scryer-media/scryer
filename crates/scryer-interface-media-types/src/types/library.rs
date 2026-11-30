@@ -828,6 +828,22 @@ pub struct DeletePreviewPayload {
     /// Set when what this delete removes shares a film file with another
     /// title. A delete from disk then needs a `linkedFilmChoice`.
     pub linked_film: Option<LinkedFilmPreviewPayload>,
+    /// Whether the recycle bin of the file's library root is turned on, so a
+    /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
+    /// null for every other preview.
+    pub recycle_bin_enabled: Option<bool>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a single media-file delete does with the file on disk.
+pub enum MediaFileDisposalValue {
+    /// Remove the file, its `.nfo` and its recorded subtitles for good.
+    Permanent,
+    /// Move the file into its library root's recycle bin, where it can be
+    /// restored. Its `.nfo` and subtitles stay in place. Refused while the
+    /// recycle bin is turned off.
+    Recycle,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -836,14 +852,14 @@ pub struct DeletePreviewPayload {
 pub enum LinkedFilmChoiceValue {
     /// Remove this title's name only. The other title keeps its name and the bytes stay on disk.
     ThisNameOnly,
-    /// Remove the other title's name too: the other title for a title delete, its film file for a file delete.
+    /// Remove the other title's name too: the other title's film file goes and the other title stays.
     BothNames,
 }
 
 #[derive(InputObject, Clone)]
 /// The other side a both-names delete also removes, with its confirmed preview fingerprint.
 pub struct LinkedFilmOtherInput {
-    /// The other title for a title delete, or the other film file for a file delete.
+    /// The other title for a title delete (its film file is removed), or the other film file for a file delete.
     pub id: ID,
     /// Fingerprint of that side's own delete preview.
     pub preview_fingerprint: String,
@@ -869,7 +885,7 @@ pub struct LinkedFilmOtherPreviewPayload {
     pub title_name: Option<String>,
     /// Whether the actor can remove the other title's name. When false only `THIS_NAME_ONLY` is offered.
     pub other_visible: bool,
-    /// The other title's film file, for a file delete, or null when the actor cannot manage it.
+    /// The other title's film file that `BOTH_NAMES` removes, or null when the actor cannot manage the other title or it holds no single film file.
     pub file_id: Option<ID>,
     /// Whether the two names hold one file right now, or null when the actor cannot manage the other title or it could not be read.
     pub bytes_shared: Option<bool>,
@@ -908,26 +924,26 @@ pub struct DeleteTitlesPreviewPayload {
     pub failed_count: i32,
     /// Requested titles that share a film file with a title outside the request. When any is listed, a delete from disk needs one `linkedFilmChoice`.
     pub linked_film_title_ids: Vec<ID>,
-    /// The other titles a `BOTH_NAMES` delete also removes. `BOTH_NAMES` is offered only when every one is visible.
+    /// The other titles whose film file a `BOTH_NAMES` delete also removes; the other titles stay. `BOTH_NAMES` is offered only when every one is visible.
     pub linked_film_others: Vec<LinkedFilmOtherTitlePreviewPayload>,
-    /// Whether a `BOTH_NAMES` delete, counting the other titles' files, needs typed confirmation.
+    /// Whether a `BOTH_NAMES` delete, counting the other titles' film files, needs typed confirmation.
     pub both_names_requires_typed_confirmation: bool,
 }
 
 #[derive(SimpleObject, Clone)]
-/// One other title a multi-title `BOTH_NAMES` delete also removes.
+/// One other title whose film file a multi-title `BOTH_NAMES` delete also removes. The title stays.
 pub struct LinkedFilmOtherTitlePreviewPayload {
     /// The other title, or null when the actor cannot manage it.
     pub title_id: Option<ID>,
     /// The other title's name, or null when the actor cannot manage it.
     pub title_name: Option<String>,
-    /// Whether the actor can delete the other title. When false only `THIS_NAME_ONLY` is offered.
+    /// Whether the actor can remove the other title's film file. When false only `THIS_NAME_ONLY` is offered.
     pub other_visible: bool,
-    /// Files the other title's delete removes, or null when hidden or its preview failed.
+    /// Files removing the other title's film file takes from disk, or null when hidden, when it holds more than one film file, or when its preview failed.
     pub file_count: Option<i32>,
-    /// Bytes of the other title's media files, or null when hidden.
+    /// Bytes of the other title's film file, or null when hidden or when it holds more than one film file.
     pub size_bytes: Option<i64>,
-    /// Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other title cannot be removed.
+    /// Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
     pub preview_fingerprint: Option<String>,
 }
 
@@ -1725,6 +1741,8 @@ pub struct DeleteMediaFileInput {
     pub linked_film_choice: Option<LinkedFilmChoiceValue>,
     /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
     pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
+    /// What a delete from disk does with the file. Omitted means `PERMANENT`.
+    pub disposal: Option<MediaFileDisposalValue>,
 }
 
 #[derive(InputObject)]

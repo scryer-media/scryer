@@ -144,6 +144,10 @@ const fr: LocaleDictionary = {
     "Le titre a été supprimé, mais certaines entrées de la corbeille n’ont pas pu être purgées.",
   "titleDelete.refusal.retry":
     "Le nettoyage du catalogue a échoué. Obtenez un nouvel aperçu avant de réessayer.",
+  "titleDelete.refusal.recycleBinChanged":
+    "La corbeille a été activée ou désactivée. Affichez à nouveau l'aperçu et confirmez.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "La corbeille est désactivée, rien n'a donc été supprimé. Affichez à nouveau l'aperçu.",
   "settings.downloadClientHttpDownloadDir": "Dossier de téléchargement",
   "settings.downloadClientHttpDownloadDirHelp":
     "Emplacement des fichiers terminés et de leurs parties, tel que Scryer le voit. Scryer y conserve la file de ce téléchargeur dans un dossier .scryer-http.",
@@ -818,7 +822,7 @@ const fr: LocaleDictionary = {
     "{{names}} garde son nom, et le fichier reste sur le disque.",
   "deletePreview.linkedFilm.bothNames": "Retirer les deux noms",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Supprime aussi {{names}} avec ses fichiers. Le fichier quitte le disque.",
+    "Supprime aussi le fichier du film de {{names}} ; {{names}} reste dans la bibliothèque. Le fichier quitte le disque.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Supprime aussi le fichier de film de {{names}}. Les deux titres restent.",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -2148,6 +2152,9 @@ const fr: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.subtitleCount": "{{count}} sous-titres",
   "mediaFile.delete": "Supprimer le fichier",
+  "mediaFile.deletePermanently": "Supprimer définitivement",
+  "mediaFile.deleteRecycleHint":
+    "Supprimer déplace le fichier dans la corbeille, d'où il peut être restauré. Ses fichiers .nfo et de sous-titres restent en place.",
   "subtitle.search": "Rechercher des sous-titres",
   "subtitle.searching": "Recherche…",
   "subtitle.download": "Téléchargement",

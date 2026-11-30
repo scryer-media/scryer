@@ -1143,7 +1143,7 @@ impl AppUseCase {
 
     pub(crate) async fn run_scheduled_housekeeping(&self) -> AppResult<HousekeepingReport> {
         info!("starting housekeeping");
-        let (orphaned_media_files, promotions) = {
+        let orphaned_media_files = {
             let _same_path_upgrade_guard = self
                 .runtime
                 .imports
@@ -1185,7 +1185,6 @@ impl AppUseCase {
                 .list_media_files_with_roots()
                 .await?;
             let mut orphaned_media_files = 0u32;
-            let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
             let mut unprobed = all_files
                 .into_iter()
                 .filter(|media_file| {
@@ -1217,12 +1216,6 @@ impl AppUseCase {
                     continue;
                 };
 
-                self.record_primary_promotion_candidate(
-                    &mut promotions,
-                    &media_file.title_id,
-                    &media_file.media_file_id,
-                )
-                .await;
                 if let Err(error) = self
                     .delete_media_file_record_with_dependents(&media_file.media_file_id)
                     .await
@@ -1236,10 +1229,8 @@ impl AppUseCase {
                 }
                 orphaned_media_files = orphaned_media_files.saturating_add(1);
             }
-            (orphaned_media_files, promotions)
+            orphaned_media_files
         };
-        self.finish_primary_promotion_batch(&DomainEventActor::system(), promotions)
-            .await;
 
         let general_settings = self.general_settings().await?;
         let history_retention_days = general_settings.history_retention_days as i64;
@@ -2800,7 +2791,7 @@ impl AppUseCase {
                 .await;
         }
         let episode_ids = match restored_row.as_ref() {
-            Some(row) => self.restored_file_episode_ids(&title.id, &row.id).await,
+            Some(row) => self.restored_file_episode_ids(&title.id, row).await,
             None => Vec::new(),
         };
 
@@ -2886,32 +2877,30 @@ impl AppUseCase {
         }
     }
 
-    async fn restored_file_episode_ids(&self, title_id: &str, file_id: &str) -> Vec<String> {
+    /// The episodes a restored file of the title holds, read from its own
+    /// episode links. A row that belongs to another title holds none of this
+    /// title's episodes.
+    async fn restored_file_episode_ids(
+        &self,
+        title_id: &str,
+        row: &crate::TitleMediaFile,
+    ) -> Vec<String> {
+        if row.title_id != title_id {
+            return Vec::new();
+        }
         match self
             .services
             .library
             .media_files
-            .list_media_files_for_title(title_id)
+            .score_evaluation_episode_ids(row)
             .await
         {
-            Ok(files) => {
-                let mut episode_ids = Vec::new();
-                for episode_id in files
-                    .into_iter()
-                    .filter(|file| file.id == file_id)
-                    .filter_map(|file| file.episode_id)
-                {
-                    if !episode_ids.contains(&episode_id) {
-                        episode_ids.push(episode_id);
-                    }
-                }
-                episode_ids
-            }
+            Ok(episode_ids) => episode_ids,
             Err(error) => {
                 tracing::warn!(
                     error = %error,
                     title_id,
-                    file_id,
+                    file_id = %row.id,
                     "failed to load episode links of a restored file"
                 );
                 Vec::new()

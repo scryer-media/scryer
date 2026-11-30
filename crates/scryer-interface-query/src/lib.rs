@@ -2507,18 +2507,18 @@ impl CatalogQueries {
         let actor = actor_from_ctx(ctx)?;
         let file_id = String::from(file_id);
         let linked_film = ctx.look_ahead().field("linkedFilm");
-        let preview = if linked_film.exists() {
-            app.preview_delete_media_file_with(
+        // The fingerprint always records the recycle bin state, which the
+        // confirming delete checks, so the bin is read for every preview.
+        let preview = app
+            .preview_delete_single_media_file(
                 &actor,
                 &file_id,
-                linked_film_other_previews_selected(&linked_film),
+                linked_film
+                    .exists()
+                    .then(|| linked_film_other_previews_selected(&linked_film)),
             )
             .await
-        } else {
-            app.preview_delete_media_file_unpaired(&actor, &file_id)
-                .await
-        }
-        .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?;
         Ok(from_delete_preview(preview))
     }
 

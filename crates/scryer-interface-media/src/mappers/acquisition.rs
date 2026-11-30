@@ -14,6 +14,7 @@ pub fn from_delete_preview(preview: DeletePreview) -> DeletePreviewPayload {
         target_label: preview.target_label,
         sample_paths: preview.sample_paths,
         linked_film: preview.linked_film.map(from_linked_film_preview),
+        recycle_bin_enabled: preview.recycle_bin_enabled,
     }
 }
 
