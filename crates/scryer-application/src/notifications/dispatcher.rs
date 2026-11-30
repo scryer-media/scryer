@@ -1278,6 +1278,11 @@ fn title_payload_from_context(title: &TitleContextSnapshot) -> NotificationTitle
         aliases: Vec::new(),
         original_language: None,
         original_country: None,
+        release_date: None,
+        runtime_minutes: None,
+        studio: None,
+        network: None,
+        content_status: None,
         external_ids: NotificationExternalIdsPayload {
             tmdb_id: title.external_ids.tmdb_id.clone(),
             imdb_id: title.external_ids.imdb_id.clone(),
@@ -1829,8 +1834,29 @@ fn title_payload_from_title(title: &Title) -> NotificationTitlePayload {
         aliases: title_aliases(title),
         original_language: title.language.clone(),
         original_country: title.country.clone(),
+        release_date: notification_release_date(title),
+        runtime_minutes: title.runtime_minutes,
+        studio: title.studio.clone(),
+        network: title.network.clone(),
+        content_status: title.content_status.clone(),
         external_ids: external_ids_payload_from_title(title),
     }
+}
+
+/// The date a media server shows as the title's premiere, matching the NFO
+/// writer: a movie prefers its digital release over the first-aired date, a
+/// series uses its first-aired date.
+fn notification_release_date(title: &Title) -> Option<String> {
+    fn present(value: Option<&str>) -> Option<&str> {
+        value.map(str::trim).filter(|value| !value.is_empty())
+    }
+    let digital = match title.facet {
+        scryer_domain::MediaFacet::Movie => present(title.digital_release_date.as_deref()),
+        _ => None,
+    };
+    digital
+        .or_else(|| present(title.first_aired.as_deref()))
+        .map(str::to_string)
 }
 
 fn title_aliases(title: &Title) -> Vec<String> {
@@ -2203,6 +2229,47 @@ mod tests {
             payload.background_url.as_deref(),
             Some("https://artworks.thetvdb.com/banners/example-fanart.jpg")
         );
+    }
+
+    #[test]
+    fn title_payload_carries_media_server_metadata_fields() {
+        let mut title = artwork_title(None, None, None, None);
+        title.first_aired = Some("2024-04-01".to_string());
+        title.digital_release_date = Some("2024-04-02".to_string());
+        title.runtime_minutes = Some(24);
+        title.studio = Some("Studio".to_string());
+        title.network = Some("Network".to_string());
+        title.content_status = Some("Continuing".to_string());
+
+        let payload = title_payload_from_title(&title);
+        // A series premieres on its first-aired date.
+        assert_eq!(payload.release_date.as_deref(), Some("2024-04-01"));
+        assert_eq!(payload.runtime_minutes, Some(24));
+        assert_eq!(payload.studio.as_deref(), Some("Studio"));
+        assert_eq!(payload.network.as_deref(), Some("Network"));
+        assert_eq!(payload.content_status.as_deref(), Some("Continuing"));
+
+        // A movie prefers its digital release.
+        title.facet = MediaFacet::Movie;
+        assert_eq!(
+            title_payload_from_title(&title).release_date.as_deref(),
+            Some("2024-04-02")
+        );
+
+        // No digital release: fall back to first-aired; blank dates are absent.
+        title.digital_release_date = Some("  ".to_string());
+        assert_eq!(
+            title_payload_from_title(&title).release_date.as_deref(),
+            Some("2024-04-01")
+        );
+        title.first_aired = None;
+        assert_eq!(title_payload_from_title(&title).release_date, None);
+
+        // Snapshot-only events carry no extra metadata.
+        let snapshot = title_payload_from_context(&title_context("Example", MediaFacet::Series));
+        assert_eq!(snapshot.release_date, None);
+        assert_eq!(snapshot.runtime_minutes, None);
+        assert_eq!(snapshot.studio, None);
     }
 
     #[test]
