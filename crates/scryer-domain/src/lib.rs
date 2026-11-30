@@ -1573,14 +1573,13 @@ pub fn plan_community_layout(
     let mut numbered: Vec<(&AnimeCommunitySeason, i32, String)> = Vec::new();
     let entries: Vec<(&AnimeCommunitySeason, String)> = bridge
         .filter(|bridge| !bridge.source.is_tvdb_alternate_order())
-        .map(|bridge| {
+        .map_or_default(|bridge| {
             bridge
                 .seasons
                 .iter()
                 .filter_map(|entry| entry.layout_entry_key().map(|key| (entry, key)))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     // Exact keys first, so a looser id match never takes another entry's row.
     let mut matched: Vec<Option<usize>> = entries
         .iter()
@@ -3757,15 +3756,13 @@ pub fn is_disc_image(path: &std::path::Path) -> bool {
 pub fn is_subtitle_file(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| SUBTITLE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
+        .map_or_default(|ext| SUBTITLE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 pub fn is_image_file(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
+        .map_or_default(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 /// Extensions of files a media download has no business delivering: programs,
@@ -3862,8 +3859,7 @@ pub fn is_rar_volume(path: &std::path::Path) -> bool {
 pub fn is_archive_file(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| ARCHIVE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
+        .map_or_default(|ext| ARCHIVE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -9021,8 +9017,7 @@ impl IndexerProviderCapabilities {
     pub fn id_types_for_facet(&self, facet: &str) -> &[String] {
         self.supported_ids
             .get(facet)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+            .map_or_default(|v| v.as_slice())
     }
 }
 
@@ -9229,7 +9224,7 @@ impl FieldCondition {
     /// Values are trimmed and an absent value is treated as empty, so a field
     /// that was never filled in reads the same as one cleared by hand.
     pub fn holds(&self, referenced_value: Option<&str>) -> bool {
-        let value = referenced_value.map(str::trim).unwrap_or("");
+        let value = referenced_value.map_or_default(str::trim);
         match self.op {
             ConditionOp::Eq => self.values.first().is_some_and(|first| first == value),
             ConditionOp::Ne => !self.values.first().is_some_and(|first| first == value),
