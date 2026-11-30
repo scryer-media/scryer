@@ -1096,6 +1096,7 @@ impl ConfigMutations {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[tokio::test]
     async fn enrich_download_client_config_json_leaves_sab_config_unchanged() {
@@ -1266,8 +1267,8 @@ mod tests {
         )
         .expect_err("missing client should fail");
 
-        assert!(
-            matches!(error, AppError::NotFoundReason { message, reason } if message == "download client missing" && reason == scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND)
+        assert_matches!(
+            error, AppError::NotFoundReason { message, reason } if message == "download client missing" && reason == scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND
         );
     }
 
@@ -1282,8 +1283,8 @@ mod tests {
         )
         .expect_err("mismatched client should fail");
 
-        assert!(
-            matches!(error, AppError::ValidationRefused { message, .. } if message.contains("uses provider type 'sabnzbd', not 'qbittorrent'"))
+        assert_matches!(
+            error, AppError::ValidationRefused { message, .. } if message.contains("uses provider type 'sabnzbd', not 'qbittorrent'")
         );
     }
 }
