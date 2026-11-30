@@ -2887,6 +2887,7 @@ impl SettingsMutations {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn pack_threshold_input(criteria: serde_json::Value) -> QualityProfileInput {
         use async_graphql::InputType;
@@ -3119,10 +3120,10 @@ mod tests {
     fn media_server_login_requires_effective_form_login() {
         let error = ensure_media_server_login_allowed(Some(true), false).unwrap_err();
 
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::ValidationRefused { message, .. } if message == MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN
-        ));
+        );
     }
 
     #[test]
