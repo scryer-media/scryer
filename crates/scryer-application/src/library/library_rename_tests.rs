@@ -1518,6 +1518,69 @@ fn primary_audio_rename_uses_mono_main_track_instead_of_stereo_commentary() {
 }
 
 #[test]
+fn rename_tokens_expose_audio_languages_and_video_bit_depth() {
+    let title = test_movie_title("Movie");
+    let parsed = parse_release_metadata("Movie.2024.1080p.WEB-DL-GROUP");
+    let mut media_file = test_media_file("/library/Movie.2024.1080p.WEB-DL-GROUP.mkv");
+    media_file.video_bit_depth = Some(10);
+    media_file.audio_languages = vec!["jpn".into(), "eng".into(), "und".into(), "jpn".into()];
+
+    let tokens = title_rename_tokens(
+        &title,
+        Some(RenameMediaEvidence::from_media_file(&media_file)),
+        &parsed,
+        "mkv",
+    )
+    .0;
+    assert_eq!(
+        tokens.get("audio_languages").map(String::as_str),
+        Some("JPN+ENG")
+    );
+    assert_eq!(
+        tokens.get("video_bit_depth").map(String::as_str),
+        Some("10")
+    );
+
+    let analysis = crate::MediaFileAnalysis {
+        video_bit_depth: Some(8),
+        audio_languages: vec!["eng".into()],
+        ..Default::default()
+    };
+    let tokens = title_rename_tokens(
+        &title,
+        Some(RenameMediaEvidence::from_analysis(&analysis)),
+        &parsed,
+        "mkv",
+    )
+    .0;
+    assert_eq!(
+        tokens.get("audio_languages").map(String::as_str),
+        Some("ENG")
+    );
+    assert_eq!(tokens.get("video_bit_depth").map(String::as_str), Some("8"));
+
+    // Unknown facts render empty, like every other optional token.
+    media_file.video_bit_depth = None;
+    media_file.audio_languages.clear();
+    for evidence in [
+        None,
+        Some(RenameMediaEvidence::from_media_file(&media_file)),
+    ] {
+        let tokens = title_rename_tokens(&title, evidence, &parsed, "mkv").0;
+        assert_eq!(tokens.get("audio_languages").map(String::as_str), Some(""));
+        assert_eq!(tokens.get("video_bit_depth").map(String::as_str), Some(""));
+    }
+
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet(
+            "{title} [{audio_languages}][{video_bit_depth}bit].{ext}",
+            &facet,
+        )
+        .expect("both tokens are offered for every facet");
+    }
+}
+
+#[test]
 fn resolve_rename_common_metadata_prefers_analysis_over_parsed_metadata() {
     let media_file = test_media_file("/library/Movie.2024.720p.WEB-DL.AAC2.0.H.264-Parsed.mkv");
     let parsed = parse_release_metadata("Movie.2024.720p.WEB-DL.AAC2.0.H.264-Parsed");
@@ -1691,6 +1754,8 @@ fn media_file_recorded_from_analysis(
     media_file.audio_profile = analysis.audio_profile.clone();
     media_file.audio_channels = analysis.audio_channels;
     media_file.audio_streams = analysis.audio_streams.clone();
+    media_file.audio_languages = analysis.audio_languages.clone();
+    media_file.video_bit_depth = analysis.video_bit_depth;
     media_file.quality_label = None;
     media_file.release_group = None;
     media_file.source_type = None;

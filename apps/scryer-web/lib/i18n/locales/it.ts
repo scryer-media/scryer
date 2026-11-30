@@ -439,7 +439,7 @@ const it: LocaleDictionary = {
   "dashboard.rootCountOne": "1 radice",
   "dashboard.storageFree": "{{size}} liberi",
   "dashboard.storageUnavailable": "Utilizzo non disponibile",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLegend": "OK · 65 %+ · 80 %+ · 90 %+",
   "dashboard.tagLow": "BASSO",
   "dashboard.tagCrit": "CRIT",
@@ -1036,6 +1036,8 @@ const it: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec video (es. x265)",
   "settings.renameTokenAudioCodec": "Codec audio (es. DTS)",
   "settings.renameTokenAudioChannels": "Canali audio (es. 5.1)",
+  "settings.renameTokenAudioLanguages": "Lingue delle tracce audio (es. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Profondità di bit video (es. 10)",
   "settings.renameTokenSeason": "Numero stagione",
   "settings.renameTokenSeasonOrder": "Ordine stagione (posizione narrativa)",
   "settings.renameTokenSeasonName":

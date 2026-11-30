@@ -11,6 +11,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { Translate } from "@/components/root/types";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   selectorId,
@@ -299,11 +300,10 @@ function formatDate(iso: string | null, dateTimeFormat: UiDateTimeFormat) {
 
 function formatBytes(bytes: number | null) {
   if (bytes == null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024)
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return formatByteCount(bytes, {
+    fractionDigits: (_, unit) => (unit === "GiB" ? 2 : 1),
+    maxUnit: "GiB",
+  });
 }
 
 function isSeasonPackRelease(title: string) {
