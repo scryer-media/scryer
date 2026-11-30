@@ -13061,6 +13061,12 @@ const ru: LocaleDictionary = {
   "setup.importAppliedDetail":
     "Состояние отслеживания каждого импортированного тайтла записано в ваши библиотеки.",
   "setup.importFinalizeFailedTitle": "Не удалось завершить импорт",
+  "setup.importFileEvidence":
+    "{{source}}: сведения о релизах получены напрямую для {{direct}} файлов и ещё для {{history}} — из истории загрузок.",
+  "setup.importFileEvidencePartial":
+    "Часть сведений о файлах или истории загрузок прочитать не удалось. Сканирование использует доступные сведения о релизах.",
+  "settings.libraryScanArrEvidence":
+    "Сведения о релизах получены из файлов Arr для {{direct}} файлов и из связанной истории ещё для {{history}}. Пропущено конфликтов: {{conflicts}}.",
   "setup.titlesApplied": "Тайтлов: {{applied}} / {{total}}",
   "history.initial": "Первоначальный",
   "history.upgrade": "Улучшение качества",
