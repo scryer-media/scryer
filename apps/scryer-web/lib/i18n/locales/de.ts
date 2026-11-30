@@ -7948,6 +7948,8 @@ const de: LocaleDictionary = {
   "settings.rulePackAuthor": "Autor",
   "settings.rulePackInstall": "Installieren",
   "settings.rulePackInstalling": "Wird installiert…",
+  "settings.rulePackTagFilter": "Tag-Filter",
+  "settings.rulePackTagFilterAll": "Alle Titel",
   "settings.ruleLibraryCommunityEmpty":
     "Keine Community-Regelpakete verfügbar. Aktualisieren Sie die Plugin-Registrierung, um nach neuen Paketen zu suchen.",
   "settings.arrImportAction": "Aus Arr importieren",

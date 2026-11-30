@@ -6032,7 +6032,7 @@ const zh_CN: LocaleDictionary = {
     "除非永久保留历史记录，否则历史保留天数必须至少为 1。",
   "settings.imageCacheTitle": "图片缓存",
   "settings.imageCacheMaxSizeLabel": "缓存大小上限",
-  "settings.imageCacheMbSuffix": "MB",
+  "settings.imageCacheMbSuffix": "MiB",
   "settings.imageCacheEnvOverride": "由环境变量覆写",
   "settings.imageCacheMaxSizeValidation": "缓存大小上限必须是正整数。",
   "settings.clearImageCache": "清除图片缓存",
@@ -7360,6 +7360,8 @@ const zh_CN: LocaleDictionary = {
   "settings.rulePackAuthor": "作者",
   "settings.rulePackInstall": "安装",
   "settings.rulePackInstalling": "正在安装…",
+  "settings.rulePackTagFilter": "标签过滤器",
+  "settings.rulePackTagFilterAll": "所有条目",
   "settings.ruleLibraryCommunityEmpty":
     "没有可用的社区规则包。刷新插件注册表以检查新包。",
   "settings.arrImportAction": "从 Arr 导入",

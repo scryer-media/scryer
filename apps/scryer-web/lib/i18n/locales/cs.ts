@@ -4729,6 +4729,8 @@ const cs: LocaleDictionary = {
   "settings.rulePackAuthor": "Autor",
   "settings.rulePackInstall": "Instalovat",
   "settings.rulePackInstalling": "Instalace…",
+  "settings.rulePackTagFilter": "Filtr podle štítků",
+  "settings.rulePackTagFilterAll": "Všechny tituly",
   "settings.ruleLibraryCommunityEmpty":
     "Nejsou dostupné žádné komunitní balíčky pravidel. Obnovte registr pluginů a zkontrolujte nové balíčky.",
   "settings.arrImportAction": "Importovat z Arr",

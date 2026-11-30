@@ -7981,6 +7981,8 @@ const es: LocaleDictionary = {
   "settings.rulePackAuthor": "Autor",
   "settings.rulePackInstall": "Instalar",
   "settings.rulePackInstalling": "Instalando…",
+  "settings.rulePackTagFilter": "Filtro de etiquetas",
+  "settings.rulePackTagFilterAll": "Todos los títulos",
   "settings.ruleLibraryCommunityEmpty":
     "No hay paquetes de reglas comunitarias disponibles. Actualice el registro de complementos para buscar nuevos paquetes.",
   "settings.arrImportAction": "Importar desde Arr",

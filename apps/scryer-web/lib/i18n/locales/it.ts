@@ -7951,6 +7951,8 @@ const it: LocaleDictionary = {
   "settings.rulePackAuthor": "Autore",
   "settings.rulePackInstall": "Installa",
   "settings.rulePackInstalling": "Installazione…",
+  "settings.rulePackTagFilter": "Filtro tag",
+  "settings.rulePackTagFilterAll": "Tutti i titoli",
   "settings.ruleLibraryCommunityEmpty":
     "Nessun pacchetto di regole della community disponibile. Aggiorna il registro dei plugin per verificare la presenza di nuovi pacchetti.",
   "settings.arrImportAction": "Importa da Arr",

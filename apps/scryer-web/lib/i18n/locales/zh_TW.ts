@@ -4439,6 +4439,8 @@ const zh_TW: LocaleDictionary = {
   "settings.rulePackAuthor": "作者",
   "settings.rulePackInstall": "安裝",
   "settings.rulePackInstalling": "正在安裝…",
+  "settings.rulePackTagFilter": "標籤過濾器",
+  "settings.rulePackTagFilterAll": "所有條目",
   "settings.ruleLibraryCommunityEmpty":
     "沒有可用的社群規則包。重新整理外掛登入檔以檢查新包。",
   "settings.arrImportAction": "從 Arr 匯入",

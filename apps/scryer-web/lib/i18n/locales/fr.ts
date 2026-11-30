@@ -8010,6 +8010,8 @@ const fr: LocaleDictionary = {
   "settings.rulePackAuthor": "Auteur",
   "settings.rulePackInstall": "Installer",
   "settings.rulePackInstalling": "Installation…",
+  "settings.rulePackTagFilter": "Filtre d'étiquettes",
+  "settings.rulePackTagFilterAll": "Tous les titres",
   "settings.ruleLibraryCommunityEmpty":
     "Aucun pack de règles communautaires disponible. Actualisez le registre des plugins pour rechercher de nouveaux packs.",
   "settings.arrImportAction": "Importer depuis Arr",
