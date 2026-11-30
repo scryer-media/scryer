@@ -288,10 +288,13 @@ impl PosterOverlayEngine for OverlayEngine {
     async fn store_collection_logo(&self, subscription_id: &str, bytes: Vec<u8>) -> AppResult<()> {
         let name = format!("{}.png", checked_collection_id(subscription_id)?);
         if bytes.len() > MAX_COLLECTION_LOGO_BYTES {
-            return Err(AppError::Validation(format!(
-                "logos may be at most {} MB",
-                MAX_COLLECTION_LOGO_BYTES / (1024 * 1024)
-            )));
+            return Err(AppError::validation_refused(
+                scryer_application::overlays::reasons::COLLECTION_LOGO_TOO_LARGE,
+                format!(
+                    "logos may be at most {} MB",
+                    MAX_COLLECTION_LOGO_BYTES / (1024 * 1024)
+                ),
+            ));
         }
         let png = {
             let (send, receive) = tokio::sync::oneshot::channel();

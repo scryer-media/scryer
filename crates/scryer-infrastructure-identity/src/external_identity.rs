@@ -376,6 +376,43 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
         })
     }
 
+    async fn detect_silo_server(&self, silo_api_url: &str) -> AppResult<Option<String>> {
+        let base = silo_api_url.trim().trim_end_matches('/');
+        let get = |path: &'static str| {
+            let url = format!("{base}{path}");
+            let client = self.client.clone();
+            async move {
+                let response = client
+                    .get(url)
+                    .header("Accept", "application/json")
+                    .send()
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!("failed to reach the Silo API: {error}"))
+                    })?;
+                if !response.status().is_success() {
+                    return Ok::<_, AppError>(None);
+                }
+                Ok(response.json::<serde_json::Value>().await.ok())
+            }
+        };
+        let Some(info) = get("/api/v2/system/info").await? else {
+            return Ok(None);
+        };
+        if info.get("api_major").and_then(serde_json::Value::as_i64) != Some(2) {
+            return Ok(None);
+        }
+        let Some(identity) = get("/api/v2/system/identity").await? else {
+            return Ok(None);
+        };
+        Ok(identity
+            .get("server_id")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string))
+    }
+
     async fn test_jellyfin_connection(&self, base_url: &str) -> AppResult<()> {
         let base_url = jellyfin_base_url(base_url)?;
         let info_url = base_url.join("System/Info/Public").map_err(|error| {

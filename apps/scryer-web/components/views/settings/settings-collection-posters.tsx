@@ -26,6 +26,7 @@ import {
   uploadPlexCollectionLogoMutation,
 } from "@/lib/graphql/mutations";
 import { plexCollectionListsQuery, previewPlexCollectionPosterQuery } from "@/lib/graphql/queries";
+import { overlayErrorMessage, overlayPayloadError } from "@/lib/utils/overlay-error-message";
 
 const PREVIEW_DELAY_MS = 400;
 const MAX_LABEL = 60;
@@ -104,15 +105,22 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
         return;
       }
       const payload = result.data?.previewPlexCollectionPoster as
-        { image: string | null; error: string | null } | undefined;
+        | { image: string | null; error: string | null; errorReason: string | null }
+        | undefined;
       setPreview(payload?.image ?? null);
-      setPreviewError(payload?.error ?? result.error?.message ?? null);
+      setPreviewError(
+        payload
+          ? overlayPayloadError(payload.errorReason, payload.error, t)
+          : result.error
+            ? overlayErrorMessage(result.error, t, t("settings.collectionPosters.saveFailed"))
+            : null,
+      );
     }, PREVIEW_DELAY_MS);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [client, list.subscriptionId, draft, logoVersion]);
+  }, [client, list.subscriptionId, draft, logoVersion, t]);
 
   const update = (change: Partial<PosterDraft>) =>
     setDraft((current) => ({ ...current, ...change }));
@@ -124,7 +132,7 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
       .toPromise();
     showStatus(
       result.error
-        ? result.error.message || t("settings.collectionPosters.saveFailed")
+        ? overlayErrorMessage(result.error, t, t("settings.collectionPosters.saveFailed"))
         : t("settings.collectionPosters.saved"),
     );
     await onSaved();
@@ -147,7 +155,9 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
       })
       .toPromise();
     if (result.error) {
-      showStatus(result.error.message || t("settings.collectionPosters.logoUploadFailed"));
+      showStatus(
+        overlayErrorMessage(result.error, t, t("settings.collectionPosters.logoUploadFailed")),
+      );
     } else {
       showStatus(t("settings.collectionPosters.logoUploaded"));
       update({ logoSource: "custom" });

@@ -839,8 +839,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"posterOverlayPass"));
     assert!(query_field_names.contains(&"plexCollectionLists"));
     assert!(query_field_names.contains(&"previewPlexCollectionPoster"));
+    // Each media-server connection has its own push switch, listed through
+    // `posterPushTargets`: 217->218.
+    assert!(query_field_names.contains(&"posterPushTargets"));
     assert_eq!(
-        query_field_count, 217,
+        query_field_count, 218,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1008,9 +1011,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // collections from lists add `setPlexCollectionList` and
     // `syncPlexCollections`, ordering them `movePlexCollectionList` and
     // `movePlexCollectionProvider`, their posters `setPlexCollectionPoster`,
-    // and custom logos `uploadPlexCollectionLogo`: 310->322.
+    // and custom logos `uploadPlexCollectionLogo`: 310->322. Each
+    // media-server connection's push switch adds `setPosterPushConnection`:
+    // 322->323.
+    assert!(mutation_field_names.contains(&"setPosterPushConnection"));
     assert_eq!(
-        mutation_field_count, 322,
+        mutation_field_count, 323,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1714,9 +1720,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"PlexCollectionList"));
     assert!(public_type_names.contains(&"PlexCollectionPosterInput"));
     assert!(public_type_names.contains(&"PlexCollectionPosterPreview"));
+    // Per-connection poster push adds PosterPushTarget: public types
+    // 1115->1116, OBJECT 605->606.
+    assert!(public_type_names.contains(&"PosterPushTarget"));
     assert_eq!(
         public_types.len(),
-        1115,
+        1116,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1737,7 +1746,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593.
-    assert_eq!(kind_count("OBJECT"), 605);
+    assert_eq!(kind_count("OBJECT"), 606);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

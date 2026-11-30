@@ -91,7 +91,12 @@ impl OverlayRenderer {
         let resolved = template::preprocess_measured(svg, &values, &FontMeasure::new(&options))?;
         usvg::Tree::from_str(&resolved, &options)
             .map(|_| ())
-            .map_err(|error| AppError::Validation(format!("overlay template: {error}")))
+            .map_err(|error| {
+                AppError::validation_refused(
+                    scryer_application::overlays::reasons::TEMPLATE_INVALID,
+                    format!("overlay template: {error}"),
+                )
+            })
     }
 
     pub fn render(
@@ -143,7 +148,12 @@ impl OverlayRenderer {
         let resolved =
             template::preprocess_measured(template_svg, values, &FontMeasure::new(&options))?;
         let tree = usvg::Tree::from_str(&resolved, &options)
-            .map_err(|error| AppError::Validation(format!("overlay template: {error}")))?;
+            .map_err(|error| {
+                AppError::validation_refused(
+                    scryer_application::overlays::reasons::TEMPLATE_INVALID,
+                    format!("overlay template: {error}"),
+                )
+            })?;
         let (width, height) = base.dimensions();
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or_else(|| AppError::Validation("poster has invalid dimensions".into()))?;
@@ -246,13 +256,19 @@ fn place_custom_logo(base: &mut RgbaImage, bytes: &[u8]) -> AppResult<()> {
 /// `MAX_COLLECTION_LOGO_DIMENSION` on its long side.
 pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
     let format = image::guess_format(bytes)
-        .map_err(|_| AppError::Validation("the logo is not an image Scryer can read".into()))?;
+        .map_err(|_| {
+            AppError::validation_refused(
+                scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
+                "the logo is not an image Scryer can read",
+            )
+        })?;
     if !matches!(
         format,
         image::ImageFormat::Png | image::ImageFormat::Jpeg | image::ImageFormat::WebP
     ) {
-        return Err(AppError::Validation(
-            "logos may be PNG, JPEG or WebP images".into(),
+        return Err(AppError::validation_refused(
+            scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
+            "logos may be PNG, JPEG or WebP images",
         ));
     }
     let mut image = DynamicImage::ImageRgba8(decode_original(bytes)?);

@@ -2878,9 +2878,12 @@ fn build_poster_overlays(
                     ),
                 ),
             )
-            .with_silo(
+            .with_jellyfin(
                 media_server_connections,
-                Arc::new(scryer_infrastructure_identity::silo_posters::HttpSiloPosterClient::new()),
+                Arc::new(
+                    scryer_infrastructure_identity::jellyfin_posters::HttpJellyfinPosterClient::new(
+                    ),
+                ),
             ),
         ),
         Err(error) => {

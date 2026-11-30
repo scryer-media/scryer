@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useFacets } from "@/lib/facets/use-facets";
 import type {
   PosterOverlayOverview,
   PosterOverlayPreviewFacet,
@@ -1070,6 +1071,16 @@ type DragState = {
   originY: number;
 };
 
+/** The poster kinds a template can be previewed on. Offered through
+ *  `useFacets()`, so a hidden facet is left out unless it is selected. */
+// eslint-disable-next-line no-restricted-syntax -- fixed option values, filtered through useFacets().values
+const PREVIEW_FACETS: readonly PosterOverlayPreviewFacet[] = ["movie", "series", "anime"];
+const PREVIEW_FACET_LABELS: Record<PosterOverlayPreviewFacet, string> = {
+  movie: "settings.posterOverlays.previewOnMovies",
+  series: "settings.posterOverlays.previewOnSeries",
+  anime: "settings.posterOverlays.previewOnAnime",
+};
+
 function PreviewPanel({
   elements,
   selectedIndex,
@@ -1085,6 +1096,8 @@ function PreviewPanel({
   busy,
 }: PreviewPanelProps) {
   const t = useTranslate();
+  const { values: visibleFacetValues } = useFacets();
+  const previewFacets = visibleFacetValues(PREVIEW_FACETS, [previewFacet]);
   const surface = React.useRef<SVGSVGElement>(null);
   const drag = React.useRef<DragState | null>(null);
   const options = overview.sampleOptions;
@@ -1133,9 +1146,11 @@ function PreviewPanel({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="movie">{t("settings.posterOverlays.previewOnMovies")}</SelectItem>
-            <SelectItem value="series">{t("settings.posterOverlays.previewOnSeries")}</SelectItem>
-            <SelectItem value="anime">{t("settings.posterOverlays.previewOnAnime")}</SelectItem>
+            {previewFacets.map((facet) => (
+              <SelectItem key={facet} value={facet}>
+                {t(PREVIEW_FACET_LABELS[facet])}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Button

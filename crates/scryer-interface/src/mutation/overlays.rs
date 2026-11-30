@@ -2,6 +2,7 @@ use async_graphql::{Context, ID, Object, Result as GqlResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use scryer_application::AppError;
+use scryer_application::overlays::reasons;
 
 use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::types::{
@@ -37,8 +38,7 @@ impl PosterOverlayMutations {
         Ok(true)
     }
 
-    /// Change render parallelism, the safety-net reconcile interval and
-    /// whether posters are pushed to Plex.
+    /// Change render parallelism and the safety-net reconcile interval.
     async fn update_poster_overlay_settings(
         &self,
         ctx: &Context<'_>,
@@ -49,18 +49,27 @@ impl PosterOverlayMutations {
         let parallelism = usize::try_from(input.parallelism).unwrap_or(0);
         let interval = u64::try_from(input.reconcile_interval_seconds).unwrap_or(0);
         let settings = app
-            .update_poster_overlay_settings(
-                &actor,
-                parallelism,
-                interval,
-                input.plex_push_enabled,
-                input.silo_push_enabled,
-                input.silo_api_url,
-                input.silo_server_kind,
-            )
+            .update_poster_overlay_settings(&actor, parallelism, interval)
             .await
             .map_err(to_gql_error)?;
         Ok(settings.into())
+    }
+
+    /// Turn poster push on or off for one Plex, Jellyfin or Emby connection.
+    /// Turning it on starts a pass; turning it off puts back the server's
+    /// own posters on a later pass. Requires catalog settings management.
+    async fn set_poster_push_connection(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The media-server connection.")] connection_id: ID,
+        #[graphql(desc = "Whether rendered posters are pushed to it.")] enabled: bool,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_poster_push_connection(&actor, connection_id.as_str(), enabled)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
     }
 
     /// Create a template, or replace one when `id` is given. Posters using
@@ -180,9 +189,7 @@ impl PosterOverlayMutations {
     ) -> GqlResult<bool> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let logo = input
-            .logo_choice()
-            .map_err(|message| to_gql_error(AppError::Validation(message)))?;
+        let logo = input.logo_choice().map_err(to_gql_error)?;
         app.set_plex_collection_poster(
             &actor,
             input.subscription_id.as_str(),
@@ -209,13 +216,19 @@ impl PosterOverlayMutations {
         let actor = actor_from_ctx(ctx)?;
         // Base64 of 2 MB plus slack for padding and whitespace.
         if image_base64.len() > 3 * 1024 * 1024 {
-            return Err(to_gql_error(AppError::Validation(
-                "the image may be at most 2 MB".into(),
+            return Err(to_gql_error(AppError::validation_refused(
+                reasons::COLLECTION_LOGO_TOO_LARGE,
+                "the image may be at most 2 MB",
             )));
         }
         let bytes = BASE64
             .decode(image_base64.trim())
-            .map_err(|_| to_gql_error(AppError::Validation("the image is not base64".into())))?;
+            .map_err(|_| {
+                to_gql_error(AppError::validation_refused(
+                    reasons::COLLECTION_LOGO_UNSUPPORTED,
+                    "the image is not base64",
+                ))
+            })?;
         app.upload_plex_collection_logo(&actor, subscription_id.as_str(), bytes)
             .await
             .map_err(to_gql_error)?;

@@ -5614,6 +5614,12 @@ pub trait ExternalIdentityVerifier: Send + Sync {
     ) -> AppResult<VerifiedExternalIdentity>;
 
     async fn test_jellyfin_connection(&self, base_url: &str) -> AppResult<()>;
+    /// The server identity a Silo server reports at its native API address
+    /// (`GET /api/v2/system/info`, then `/api/v2/system/identity`), or `None`
+    /// when the address does not answer as Silo's v2 API.
+    async fn detect_silo_server(&self, _silo_api_url: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
     async fn test_jellyfin_api_key(&self, base_url: &str, api_key: &str) -> AppResult<()>;
     async fn exchange_jellyfin_admin_api_key(
         &self,

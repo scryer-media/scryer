@@ -9,11 +9,13 @@ import {
   revertAllPosterOverlaysMutation,
   savePosterOverlayTemplateMutation,
   setPosterOverlayLibraryMutation,
+  setPosterPushConnectionMutation,
   updatePosterOverlaySettingsMutation,
 } from "@/lib/graphql/mutations";
 import {
   posterOverlayPassQuery,
   posterOverlaysQuery,
+  posterPushTargetsQuery,
   previewPosterOverlayTemplateQuery,
   validatePosterOverlayTemplateQuery,
 } from "@/lib/graphql/queries";
@@ -25,11 +27,11 @@ import type {
   PosterOverlaySample,
   PosterOverlayTemplateDraft,
   PosterOverlayTemplateValidation,
-  PosterPushServerKind,
+  PosterPushTarget,
 } from "@/lib/types/poster-overlays";
 import {
   overlayErrorMessage,
-  posterPushServerName,
+  overlayPayloadError,
 } from "@/lib/utils/overlay-error-message";
 
 /**
@@ -65,6 +67,7 @@ export function usePosterOverlays() {
 
   // Follow a queued or running pass, then reload once so the counts show
   // its result. The pass query reads no database, so polling it is cheap.
+  // Polling pauses while the tab is hidden and checks once on return.
   const pass = overview?.pass ?? null;
   const passActive = Boolean(pass?.queued || pass?.running);
   React.useEffect(() => {
@@ -72,7 +75,10 @@ export function usePosterOverlays() {
       return;
     }
     let cancelled = false;
-    const timer = window.setInterval(async () => {
+    const check = async () => {
+      if (document.hidden) {
+        return;
+      }
       const result = await client
         .query(posterOverlayPassQuery, {}, { requestPolicy: "network-only" })
         .toPromise();
@@ -85,10 +91,18 @@ export function usePosterOverlays() {
       } else {
         void reload();
       }
-    }, PASS_POLL_MS);
+    };
+    const timer = window.setInterval(() => void check(), PASS_POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) {
+        void check();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [client, passActive, reload]);
 
@@ -138,68 +152,6 @@ export function usePosterOverlays() {
       return saved !== null;
     },
     [run, showStatus, t],
-  );
-
-  const setPlexPush = React.useCallback(
-    async (enabled: boolean) => {
-      if (!overview) {
-        return;
-      }
-      const saved = await run(
-        updatePosterOverlaySettingsMutation,
-        {
-          input: {
-            parallelism: overview.settings.parallelism,
-            reconcileIntervalSeconds: overview.settings.reconcileIntervalSeconds,
-            plexPushEnabled: enabled,
-          },
-        },
-        "settings.posterOverlays.saveError",
-      );
-      if (saved) {
-        showStatus(
-          t(enabled ? "settings.posterOverlays.plexPushOn" : "settings.posterOverlays.plexPushOff"),
-        );
-      }
-    },
-    [overview, run, showStatus, t],
-  );
-
-  /** Save the push server's type and address, and whether posters are pushed there. */
-  const setSiloPush = React.useCallback(
-    async (enabled: boolean, apiUrl: string, serverKind: PosterPushServerKind) => {
-      if (!overview) {
-        return false;
-      }
-      const saved = await run(
-        updatePosterOverlaySettingsMutation,
-        {
-          input: {
-            parallelism: overview.settings.parallelism,
-            reconcileIntervalSeconds: overview.settings.reconcileIntervalSeconds,
-            siloPushEnabled: enabled,
-            siloApiUrl: apiUrl.trim(),
-            siloServerKind: serverKind,
-          },
-        },
-        "settings.posterOverlays.saveError",
-      );
-      if (saved) {
-        const wasEnabled = overview.settings.siloPushEnabled;
-        showStatus(
-          t(
-            enabled === wasEnabled
-              ? "settings.posterOverlays.settingsSaved"
-              : enabled
-                ? "settings.posterOverlays.siloPushOn"
-                : "settings.posterOverlays.siloPushOff",
-            { server: posterPushServerName(serverKind) },
-          ),
-        );
-      }
-      return saved !== null;
-    },
-    [overview, run, showStatus, t],
   );
 
   const saveTemplate = React.useCallback(
@@ -259,10 +211,22 @@ export function usePosterOverlays() {
       if (result.error || !result.data?.validatePosterOverlayTemplate) {
         return {
           valid: false,
-          error: result.error?.message || t("settings.posterOverlays.validateError"),
+          error: overlayErrorMessage(
+            result.error,
+            t,
+            t("settings.posterOverlays.validateError"),
+          ),
         };
       }
-      return result.data.validatePosterOverlayTemplate as PosterOverlayTemplateValidation;
+      const validation = result.data.validatePosterOverlayTemplate as {
+        valid: boolean;
+        error: string | null;
+        errorReason: string | null;
+      };
+      return {
+        valid: validation.valid,
+        error: overlayPayloadError(validation.errorReason, validation.error, t),
+      };
     },
     [client, t],
   );
@@ -275,14 +239,75 @@ export function usePosterOverlays() {
     reload,
     setLibrary,
     saveSettings,
-    setPlexPush,
-    setSiloPush,
     saveTemplate,
     deleteTemplate,
     rebuild,
     revertAll,
     validateTemplate,
   };
+}
+
+/**
+ * The media servers posters can be pushed to, loaded only while `active`
+ * (the page showing them is open). Each switch is saved on its own and the
+ * list reloaded, so it always shows what the server stored.
+ */
+export function usePosterPushTargets(active: boolean) {
+  const client = useClient();
+  const t = useTranslate();
+  const showStatus = useGlobalStatus();
+  const [targets, setTargets] = React.useState<PosterPushTarget[] | null>(null);
+  const [loadError, setLoadError] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  const reload = React.useCallback(async () => {
+    const result = await client
+      .query(posterPushTargetsQuery, {}, { requestPolicy: "network-only" })
+      .toPromise();
+    if (result.error || !result.data?.posterPushTargets) {
+      setLoadError(true);
+      return;
+    }
+    setTargets(result.data.posterPushTargets as PosterPushTarget[]);
+    setLoadError(false);
+  }, [client]);
+
+  React.useEffect(() => {
+    if (active) {
+      void reload();
+    }
+  }, [active, reload]);
+
+  const setPush = React.useCallback(
+    async (target: PosterPushTarget, enabled: boolean) => {
+      setBusy(true);
+      try {
+        const result = await client
+          .mutation(setPosterPushConnectionMutation, {
+            connectionId: target.connectionId,
+            enabled,
+          })
+          .toPromise();
+        if (result.error || !result.data) {
+          showStatus(
+            overlayErrorMessage(result.error, t, t("settings.posterOverlays.saveError")),
+          );
+          return;
+        }
+        showStatus(
+          t(enabled ? "settings.posterOverlays.pushOn" : "settings.posterOverlays.pushOff", {
+            server: target.displayName,
+          }),
+        );
+        await reload();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [client, reload, showStatus, t],
+  );
+
+  return { targets, loadError, busy, reload, setPush };
 }
 
 /** How often the page checks on a running rebuild. */
@@ -359,16 +384,22 @@ export function usePosterOverlayPreview(
                 posterTitleId: string | null;
                 posterTitleName: string | null;
                 error: string | null;
+                errorReason: string | null;
               }
             | undefined;
           if (result.error || !preview) {
             setState((current) => ({
               ...current,
               loading: false,
-              error: result.error?.message || t("settings.posterOverlays.previewError"),
+              error: overlayErrorMessage(
+                result.error,
+                t,
+                t("settings.posterOverlays.previewError"),
+              ),
             }));
             return;
           }
+          const error = overlayPayloadError(preview.errorReason, preview.error, t);
           if (preview.posterTitleId) {
             pinnedTitle.current = { facet, id: preview.posterTitleId };
           }
@@ -378,10 +409,10 @@ export function usePosterOverlayPreview(
                   image: preview.image,
                   libraryPoster: preview.libraryPoster,
                   posterTitleName: preview.posterTitleName,
-                  error: preview.error,
+                  error,
                   loading: false,
                 }
-              : { ...current, error: preview.error, loading: false },
+              : { ...current, error, loading: false },
           );
         });
     }, PREVIEW_DEBOUNCE_MS);

@@ -1,25 +1,62 @@
-//! Refusal reasons for poster overlays (a local addition).
-//!
-//! Kept beside the overlay code rather than in `error_reasons.rs`, so the
-//! local addition never touches that upstream file. Same rules: a code names
-//! the condition, never the wording, and a released code is never renamed.
+//! Refusal reasons for poster overlays and Plex list collections. A code
+//! names the condition, never the wording, and a released code is never
+//! renamed, reused or repurposed.
 
-/// The poster push server type is neither `silo` nor `jellyfin`.
-pub const PUSH_SERVER_KIND_UNKNOWN: &str = "OVERLAY_PUSH_SERVER_KIND_UNKNOWN";
-/// The poster push address is not an http or https URL.
-pub const PUSH_ADDRESS_INVALID: &str = "OVERLAY_PUSH_ADDRESS_INVALID";
-/// Push was turned on without a server address.
-pub const PUSH_ADDRESS_REQUIRED: &str = "OVERLAY_PUSH_ADDRESS_REQUIRED";
-/// No enabled Jellyfin connection with an API key points at the push
-/// address's host.
-pub const PUSH_CONNECTION_MISSING: &str = "OVERLAY_PUSH_CONNECTION_MISSING";
+/// Poster overlays are not wired into this assembly.
+pub const UNAVAILABLE: &str = "OVERLAY_UNAVAILABLE";
+/// Render parallelism is outside its allowed range.
+pub const PARALLELISM_OUT_OF_RANGE: &str = "OVERLAY_PARALLELISM_OUT_OF_RANGE";
+/// The reconcile interval is shorter than the minimum.
+pub const RECONCILE_INTERVAL_TOO_SHORT: &str = "OVERLAY_RECONCILE_INTERVAL_TOO_SHORT";
+/// A template was saved without a name.
+pub const TEMPLATE_NAME_EMPTY: &str = "OVERLAY_TEMPLATE_NAME_EMPTY";
+/// A template breaks the template contract.
+pub const TEMPLATE_INVALID: &str = "OVERLAY_TEMPLATE_INVALID";
+/// A preview named a facet other than movie, series or anime.
+pub const PREVIEW_FACET_UNKNOWN: &str = "OVERLAY_PREVIEW_FACET_UNKNOWN";
+/// A preview's sample values hold an unknown token or an oversized value.
+pub const PREVIEW_SAMPLE_INVALID: &str = "OVERLAY_PREVIEW_SAMPLE_INVALID";
+/// Poster push was switched for a connection whose server type cannot
+/// receive posters.
+pub const PUSH_PROVIDER_UNSUPPORTED: &str = "OVERLAY_PUSH_PROVIDER_UNSUPPORTED";
+/// Plex collections are not wired into this assembly.
+pub const PLEX_COLLECTIONS_UNAVAILABLE: &str = "OVERLAY_PLEX_COLLECTIONS_UNAVAILABLE";
+/// Only public lists can be mirrored into Plex.
+pub const COLLECTION_LIST_NOT_PUBLIC: &str = "OVERLAY_COLLECTION_LIST_NOT_PUBLIC";
+/// The list is not shown in Plex as a collection.
+pub const COLLECTION_NOT_SHOWN: &str = "OVERLAY_COLLECTION_NOT_SHOWN";
+/// The list's provider has no lists shown in Plex.
+pub const COLLECTION_PROVIDER_NOT_SHOWN: &str = "OVERLAY_COLLECTION_PROVIDER_NOT_SHOWN";
+/// A collection poster colour is not `#rrggbb`.
+pub const COLLECTION_COLOUR_INVALID: &str = "OVERLAY_COLLECTION_COLOUR_INVALID";
+/// A collection poster label is longer than allowed.
+pub const COLLECTION_TEXT_TOO_LONG: &str = "OVERLAY_COLLECTION_TEXT_TOO_LONG";
+/// An uploaded collection logo is larger than allowed.
+pub const COLLECTION_LOGO_TOO_LARGE: &str = "OVERLAY_COLLECTION_LOGO_TOO_LARGE";
+/// An uploaded collection logo is not a PNG, JPEG or WebP image.
+pub const COLLECTION_LOGO_UNSUPPORTED: &str = "OVERLAY_COLLECTION_LOGO_UNSUPPORTED";
+/// A collection poster's logo source is not provider, custom or none.
+pub const COLLECTION_LOGO_SOURCE_UNKNOWN: &str = "OVERLAY_COLLECTION_LOGO_SOURCE_UNKNOWN";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
-    PUSH_SERVER_KIND_UNKNOWN,
-    PUSH_ADDRESS_INVALID,
-    PUSH_ADDRESS_REQUIRED,
-    PUSH_CONNECTION_MISSING,
+    UNAVAILABLE,
+    PARALLELISM_OUT_OF_RANGE,
+    RECONCILE_INTERVAL_TOO_SHORT,
+    TEMPLATE_NAME_EMPTY,
+    TEMPLATE_INVALID,
+    PREVIEW_FACET_UNKNOWN,
+    PREVIEW_SAMPLE_INVALID,
+    PUSH_PROVIDER_UNSUPPORTED,
+    PLEX_COLLECTIONS_UNAVAILABLE,
+    COLLECTION_LIST_NOT_PUBLIC,
+    COLLECTION_NOT_SHOWN,
+    COLLECTION_PROVIDER_NOT_SHOWN,
+    COLLECTION_COLOUR_INVALID,
+    COLLECTION_TEXT_TOO_LONG,
+    COLLECTION_LOGO_TOO_LARGE,
+    COLLECTION_LOGO_UNSUPPORTED,
+    COLLECTION_LOGO_SOURCE_UNKNOWN,
 ];
 
 #[cfg(test)]

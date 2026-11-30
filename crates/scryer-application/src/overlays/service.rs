@@ -1,19 +1,24 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use chrono::Utc;
 use futures_util::StreamExt;
-use scryer_domain::{AppPermission, Id, User};
+use scryer_domain::{AppPermission, Id, MediaServerConnection, MediaServerProvider, User};
 
 use super::fields::{OverlayFields, OverlaySampleValues, blake3_hex, input_hash, template_version};
-use super::plex::{PlexPush, PlexSyncCounts};
+use super::plex::PlexPush;
 use super::ports::{
     MAX_OVERLAY_PARALLELISM, MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PosterOverlayEngine,
-    PosterOverlayLibraryConfig, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
+    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
+    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
     PosterOverlayRenderRequest, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant, PosterPushServerKind,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant,
+    PosterPushConnectionCounts,
 };
-use super::silo::{SiloPush, SiloSyncCounts};
+use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
+use super::reasons;
 use crate::{
     AppError, AppResult, AppUseCase, ImageProxyKind, ImageProxySourceRecord,
     MediaServerConnectionRepository,
@@ -23,6 +28,8 @@ use crate::{
 pub(crate) const OVERLAY_PASS_PAGE: usize = 200;
 /// Length of the `?v=` version token, matching the stored-image route.
 const PRESENTED_VERSION_LEN: usize = 16;
+
+type ConnectionCache = Arc<Mutex<Option<(Instant, Vec<MediaServerConnection>)>>>;
 
 /// Poster overlays: the store, the render engine, and the wake handle the
 /// worker listens on. Absent in assemblies without an overlay data root.
@@ -36,10 +43,15 @@ pub struct AppPosterOverlayServices {
     /// The library-wide pass in progress, if any. Kept in memory so the
     /// settings page can follow a rebuild without querying the database.
     pass: Arc<Mutex<PosterOverlayPassProgress>>,
+    /// The media-server connections posters can be pushed to.
+    pub(crate) media_servers: Option<Arc<dyn MediaServerConnectionRepository>>,
     /// Pushes rendered posters to Plex; absent where no client is wired.
     pub(crate) plex: Option<PlexPush>,
-    /// Pushes rendered posters to Silo; absent where no client is wired.
-    pub(crate) silo: Option<SiloPush>,
+    /// Pushes rendered posters to Jellyfin, Emby and Silo; absent where no
+    /// client is wired.
+    pub(crate) jellyfin: Option<JellyfinPush>,
+    /// Connections whose push switch is on, reused within a pass.
+    pub(super) push_targets: ConnectionCache,
     /// Whether any library has overlays enabled. Lets the image route skip
     /// the overlay lookup entirely on installs that do not use overlays.
     /// Starts `true` so nothing is missed before the first refresh.
@@ -57,52 +69,54 @@ impl AppPosterOverlayServices {
             wake: Arc::new(tokio::sync::Notify::new()),
             collections_wake: Arc::new(tokio::sync::Notify::new()),
             pass: Arc::new(Mutex::new(PosterOverlayPassProgress::default())),
+            media_servers: None,
             plex: None,
-            silo: None,
+            jellyfin: None,
+            push_targets: Arc::new(Mutex::new(None)),
             any_library_enabled: Arc::new(AtomicBool::new(true)),
         }
     }
 
-    /// Push rendered posters to the Plex servers in `connections` through
-    /// `client`, when the overlay settings turn push on.
+    /// Push rendered posters to the Plex connections in `connections`
+    /// whose push switch is on, through `client`.
     pub fn with_plex(
         mut self,
         connections: Arc<dyn MediaServerConnectionRepository>,
-        client: Arc<dyn super::ports::PosterOverlayPlexClient>,
+        client: Arc<dyn PosterOverlayPlexClient>,
     ) -> Self {
+        self.media_servers = Some(connections.clone());
         self.plex = Some(PlexPush::new(connections, client));
         self
     }
 
-    /// Push rendered posters to Silo through `client`, using the API key of
-    /// the Jellyfin connection in `connections` that points at Silo, when the
-    /// overlay settings turn Silo push on.
-    pub fn with_silo(
+    /// Push rendered posters to the Jellyfin and Emby connections in
+    /// `connections` whose push switch is on, through `client`. A Jellyfin
+    /// connection detected as Silo is pushed to through Silo's own API.
+    pub fn with_jellyfin(
         mut self,
         connections: Arc<dyn MediaServerConnectionRepository>,
-        client: Arc<dyn super::ports::PosterOverlaySiloClient>,
+        client: Arc<dyn PosterOverlayJellyfinClient>,
     ) -> Self {
-        self.silo = Some(SiloPush::new(connections, client));
+        self.media_servers = Some(connections);
+        self.jellyfin = Some(JellyfinPush { client });
         self
     }
 
     /// When Plex work held back by a maintenance window should run.
-    pub(crate) fn plex_resume_at(&self) -> Option<std::time::Instant> {
+    pub(crate) fn plex_resume_at(&self) -> Option<Instant> {
         self.plex.as_ref().and_then(PlexPush::resume_at)
     }
 
     /// Clear the pending resume once a pass picks the deferred work up.
-    pub(crate) fn take_plex_resume_at(&self) -> Option<std::time::Instant> {
+    pub(crate) fn take_plex_resume_at(&self) -> Option<Instant> {
         self.plex.as_ref().and_then(PlexPush::take_resume_at)
     }
 
-    async fn plex_push_enabled(&self) -> bool {
-        self.plex.is_some()
-            && self
-                .repository
-                .get_settings()
-                .await
-                .is_ok_and(|settings| settings.plex_push_enabled)
+    /// Forget the cached push targets, after a switch or connection change.
+    pub fn forget_push_targets(&self) {
+        if let Ok(mut cache) = self.push_targets.lock() {
+            *cache = None;
+        }
     }
 
     /// Re-read whether any library has overlays enabled.
@@ -163,169 +177,384 @@ impl AppPosterOverlayServices {
             }))
     }
 
-    /// Bring one title's overlay up to date. Idempotent: a title whose
+    /// Bring one title's overlay up to date, and its poster on every
+    /// connection whose push switch is on. Idempotent: a title whose
     /// `input_hash` is unchanged is not re-rendered. Failures are recorded
     /// on the title's state and the previous output keeps being served.
-    /// When Plex push is on, the poster is then brought up to date on every
-    /// Plex server the title is matched on.
     pub async fn process_title(&self, title_id: &str) -> PosterOverlayOutcome {
-        let push = self.plex_push_enabled().await;
-        let silo = self.silo_push_server().await;
-        self.process_title_and_push(title_id, push, silo.as_ref())
-            .await
-            .0
+        let (_, mut outcomes) = self
+            .process_page(&[title_id.to_string()], &[], 1, false)
+            .await;
+        outcomes
+            .pop()
+            .map(|(_, outcome)| outcome)
+            .unwrap_or(PosterOverlayOutcome::Skipped)
     }
 
-    async fn process_title_and_push(
-        &self,
-        title_id: &str,
-        push: bool,
-        silo: Option<&super::ports::SiloServer>,
-    ) -> (PosterOverlayOutcome, PlexSyncCounts, SiloSyncCounts) {
-        let outcome = self.render_title(title_id).await;
-        let current = matches!(
-            outcome,
-            PosterOverlayOutcome::Rendered { .. } | PosterOverlayOutcome::Unchanged
-        );
-        let plex = if current && push {
-            self.sync_plex(title_id).await
-        } else {
-            PlexSyncCounts::default()
-        };
-        let silo = match silo {
-            Some(server) if current => self.sync_silo(title_id, server).await,
-            _ => SiloSyncCounts::default(),
-        };
-        (outcome, plex, silo)
-    }
-
-    async fn render_title(&self, title_id: &str) -> PosterOverlayOutcome {
-        match process_title(self, title_id).await {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                let message = error.to_string();
-                tracing::warn!(title_id, error = %message, "poster overlay render failed");
-                let mut state = self
-                    .repository
-                    .get_state(title_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .unwrap_or_else(|| PosterOverlayState {
-                        title_id: title_id.to_string(),
-                        ..PosterOverlayState::default()
-                    });
-                state.last_error = Some(message.clone());
-                // The title may have been deleted between the failure and
-                // this write; the foreign key then rejects it, which is fine.
-                let _ = self.repository.save_state(&state).await;
-                PosterOverlayOutcome::Failed(message)
-            }
-        }
-    }
-
-    /// Process titles with at most `parallelism` in flight.
-    pub async fn process_titles(&self, title_ids: Vec<String>) -> PosterOverlayPassSummary {
-        self.process_titles_tracked(title_ids, false).await
-    }
-
-    /// As `process_titles`; `track` counts each outcome into the running
-    /// library-wide pass.
-    async fn process_titles_tracked(
+    /// Process titles page by page, with at most the configured parallelism
+    /// rendering at once. Titles of `excluded_facets` are skipped.
+    pub async fn process_titles(
         &self,
         title_ids: Vec<String>,
-        track: bool,
+        excluded_facets: &[String],
     ) -> PosterOverlayPassSummary {
-        let settings = self.repository.get_settings().await.unwrap_or_default();
-        let parallelism = settings.parallelism.clamp(1, MAX_OVERLAY_PARALLELISM);
-        let push = self.plex.is_some() && settings.plex_push_enabled;
-        let silo = self.silo_push_server().await;
-        let silo = silo.as_ref();
+        let parallelism = self.parallelism().await;
         let mut summary = PosterOverlayPassSummary::default();
-        let mut outcomes = futures_util::stream::iter(title_ids)
-            .map(|title_id| async move { self.process_title_and_push(&title_id, push, silo).await })
-            .buffer_unordered(parallelism);
-        while let Some((outcome, plex, silo)) = outcomes.next().await {
-            summary.record(&outcome);
-            summary.plex.merge(plex);
-            summary.silo.merge(silo);
+        for page in title_ids.chunks(OVERLAY_PASS_PAGE) {
+            summary.merge(
+                self.process_page(page, excluded_facets, parallelism, false)
+                    .await
+                    .0,
+            );
+        }
+        summary
+    }
+
+    async fn parallelism(&self) -> usize {
+        self.repository
+            .get_settings()
+            .await
+            .unwrap_or_default()
+            .parallelism
+            .clamp(1, MAX_OVERLAY_PARALLELISM)
+    }
+
+    /// One page of titles: their inputs, states and templates are read
+    /// together, each title is brought up to date, the states that changed
+    /// are written in one transaction, and the current posters are pushed.
+    /// `track` counts each outcome into the running library-wide pass.
+    async fn process_page(
+        &self,
+        title_ids: &[String],
+        excluded_facets: &[String],
+        parallelism: usize,
+        track: bool,
+    ) -> (PosterOverlayPassSummary, Vec<(String, PosterOverlayOutcome)>) {
+        let mut summary = PosterOverlayPassSummary::default();
+        let page = match self.read_page(title_ids).await {
+            Ok(page) => page,
+            Err(error) => {
+                tracing::warn!(%error, "could not read poster overlay inputs");
+                let message = error.to_string();
+                summary.failed += title_ids.len();
+                return (
+                    summary,
+                    title_ids
+                        .iter()
+                        .map(|id| (id.clone(), PosterOverlayOutcome::Failed(message.clone())))
+                        .collect(),
+                );
+            }
+        };
+        let builtin = self.engine.builtin_template();
+        let template_for = |inputs: Option<&PosterOverlayInputs>| -> &str {
+            inputs
+                .and_then(|inputs| inputs.template_id.as_deref())
+                .and_then(|id| page.templates.get(id))
+                .map_or(builtin, String::as_str)
+        };
+        // Built up front: a lazy map over the slice would keep the iterator
+        // and its closure inside this future, which then is not `Send` for
+        // every lifetime the worker needs.
+        let mut renders = Vec::with_capacity(title_ids.len());
+        for title_id in title_ids {
+            let inputs = page.inputs.get(title_id.as_str());
+            let prior = page.states.get(title_id.as_str()).cloned();
+            let template_svg = template_for(inputs);
+            renders.push(self.render_one(title_id, inputs, prior, template_svg, excluded_facets));
+        }
+        let mut works = futures_util::stream::iter(renders).buffer_unordered(parallelism.max(1));
+        let mut saves = Vec::new();
+        let mut presented = Vec::new();
+        let mut current = Vec::new();
+        let mut outcomes = Vec::with_capacity(title_ids.len());
+        while let Some(work) = works.next().await {
+            summary.record(&work.outcome);
             if track {
                 self.update_pass(|pass| {
                     pass.processed += 1;
-                    match outcome {
+                    match work.outcome {
                         PosterOverlayOutcome::Rendered { .. } => pass.rendered += 1,
                         PosterOverlayOutcome::Failed(_) => pass.failed += 1,
                         _ => {}
                     }
                 });
             }
+            if let Some(state) = work.save {
+                saves.push(state);
+            }
+            if let Some(version) = work.presented {
+                presented.push((work.title_id.clone(), version));
+            }
+            if let Some(output_hash) = work.output_hash {
+                current.push((work.title_id.clone(), output_hash, work.rerendered));
+            }
+            outcomes.push((work.title_id, work.outcome));
         }
-        summary
+        drop(works);
+        if (!saves.is_empty() || !presented.is_empty())
+            && let Err(error) = self.repository.save_states(&saves, &presented).await
+        {
+            // The outputs are written; the next pass renders them again.
+            tracing::warn!(%error, "could not record poster overlay renders");
+            summary.failed += saves.len().max(presented.len());
+            return (summary, outcomes);
+        }
+        let titles = current
+            .iter()
+            .filter_map(|(title_id, output_hash, rerendered)| {
+                let inputs = page.inputs.get(title_id.as_str())?;
+                Some(PushTitle {
+                    inputs,
+                    output_hash,
+                    rerendered: *rerendered,
+                    template_svg: template_for(Some(inputs)),
+                })
+            })
+            .collect::<Vec<_>>();
+        summary.push.merge(self.push_page(&titles).await);
+        (summary, outcomes)
+    }
+
+    async fn read_page(&self, title_ids: &[String]) -> AppResult<PageInputs> {
+        let inputs = self
+            .repository
+            .load_inputs_many(title_ids)
+            .await?
+            .into_iter()
+            .map(|inputs| (inputs.title_id.clone(), inputs))
+            .collect::<HashMap<_, _>>();
+        let states = self
+            .repository
+            .get_states(title_ids)
+            .await?
+            .into_iter()
+            .map(|state| (state.title_id.clone(), state))
+            .collect::<HashMap<_, _>>();
+        let templates = if inputs
+            .values()
+            .any(|inputs| inputs.overlay_enabled && inputs.template_id.is_some())
+        {
+            self.repository
+                .list_templates()
+                .await?
+                .into_iter()
+                .map(|template| (template.id, template.svg))
+                .collect()
+        } else {
+            HashMap::new()
+        };
+        Ok(PageInputs {
+            inputs,
+            states,
+            templates,
+        })
+    }
+
+    async fn render_one(
+        &self,
+        title_id: &str,
+        inputs: Option<&PosterOverlayInputs>,
+        prior: Option<PosterOverlayState>,
+        template_svg: &str,
+        excluded_facets: &[String],
+    ) -> TitleWork {
+        match self
+            .render_title(title_id, inputs, prior.clone(), template_svg, excluded_facets)
+            .await
+        {
+            Ok(work) => work,
+            Err(error) => {
+                let message = error.to_string();
+                tracing::warn!(title_id, error = %message, "poster overlay render failed");
+                let mut state = prior.unwrap_or_else(|| PosterOverlayState {
+                    title_id: title_id.to_string(),
+                    ..PosterOverlayState::default()
+                });
+                state.last_error = Some(message.clone());
+                TitleWork {
+                    save: Some(state),
+                    ..TitleWork::new(title_id, PosterOverlayOutcome::Failed(message))
+                }
+            }
+        }
+    }
+
+    async fn render_title(
+        &self,
+        title_id: &str,
+        inputs: Option<&PosterOverlayInputs>,
+        prior: Option<PosterOverlayState>,
+        template_svg: &str,
+        excluded_facets: &[String],
+    ) -> AppResult<TitleWork> {
+        let engine = &self.engine;
+        let Some(inputs) = inputs else {
+            // The title is gone; its state row went with it by cascade. Only
+            // the rendered outputs remain to clear.
+            engine.remove_outputs(title_id).await?;
+            return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Removed));
+        };
+        let facet_excluded = inputs
+            .facet
+            .as_deref()
+            .is_some_and(|facet| excluded_facets.iter().any(|excluded| excluded == facet));
+        if !inputs.overlay_enabled || facet_excluded {
+            return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
+        }
+        let (Some(source_url), Some(source_identity)) =
+            (inputs.poster_source_url.as_deref(), inputs.source_identity())
+        else {
+            return Ok(TitleWork::new(title_id, PosterOverlayOutcome::NoArtwork));
+        };
+        let mut state = prior.unwrap_or_else(|| PosterOverlayState {
+            title_id: title_id.to_string(),
+            ..PosterOverlayState::default()
+        });
+        let version = template_version(template_svg);
+        let fields = OverlayFields::aggregate(&inputs.files)
+            .with_title(inputs.facet.as_deref(), inputs.content_status.as_deref())
+            .with_ratings(&inputs.ratings);
+        let same_source = state.source_identity.as_deref() == Some(source_identity.as_str());
+
+        // The stored original is trusted while the upstream artwork is the
+        // one it came from, so an unchanged title reads no file.
+        if same_source
+            && let Some(original_hash) = state.original_hash.as_deref()
+            && let Some(output_hash) = state.output_hash.clone()
+            && state.input_hash.as_deref()
+                == Some(input_hash(original_hash, &version, &fields).as_str())
+        {
+            let save = state.last_error.take().is_some().then_some(state);
+            return Ok(TitleWork {
+                save,
+                output_hash: Some(output_hash),
+                ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
+            });
+        }
+
+        // A stored original is used only while it carries no marker.
+        let stored = if same_source {
+            engine
+                .read_original(title_id)
+                .await?
+                .filter(|bytes| !engine.has_marker(bytes))
+        } else {
+            None
+        };
+        let original = match stored {
+            Some(bytes) => bytes,
+            None => {
+                let fetched = engine.fetch_source(source_url).await?;
+                if engine.has_marker(&fetched) {
+                    return Err(AppError::Validation(
+                        "the upstream poster already carries a Scryer overlay marker and cannot be used as an original"
+                            .into(),
+                    ));
+                }
+                let path = engine.store_original(title_id, fetched.clone()).await?;
+                state.original_path = Some(path);
+                state.source_identity = Some(source_identity);
+                fetched
+            }
+        };
+        let original_hash = blake3_hex(&original);
+        state.original_hash = Some(original_hash.clone());
+        let input = input_hash(&original_hash, &version, &fields);
+        if let Some(output_hash) = state.output_hash.clone()
+            && state.input_hash.as_deref() == Some(input.as_str())
+        {
+            state.last_error = None;
+            return Ok(TitleWork {
+                save: Some(state),
+                output_hash: Some(output_hash),
+                ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
+            });
+        }
+
+        let values = fields.template_values();
+        let fields_json = serde_json::to_string(&values).ok();
+        let rendered = engine
+            .render(PosterOverlayRenderRequest {
+                original,
+                template_svg: template_svg.to_string(),
+                values,
+                input_hash: input.clone(),
+            })
+            .await?;
+        engine.write_outputs(title_id, &rendered).await?;
+
+        state.input_hash = Some(input);
+        state.output_hash = Some(rendered.output_hash.clone());
+        state.template_version = Some(version);
+        state.fields_json = fields_json;
+        state.rendered_at = Some(Utc::now());
+        state.last_error = None;
+        Ok(TitleWork {
+            save: Some(state),
+            presented: Some(presented_version(&rendered.output_hash).to_string()),
+            output_hash: Some(rendered.output_hash.clone()),
+            rerendered: true,
+            ..TitleWork::new(
+                title_id,
+                PosterOverlayOutcome::Rendered {
+                    output_hash: rendered.output_hash,
+                },
+            )
+        })
     }
 
     /// Library-wide pass: every title in an enabled library is brought up to
-    /// date, and titles whose library was disabled get their original poster
-    /// URL back.
-    pub async fn reconcile(&self) -> AppResult<PosterOverlayPassSummary> {
+    /// date, titles whose library was disabled get their original poster URL
+    /// back, and media servers get their originals back where a poster
+    /// should no longer be an overlay. Titles of `excluded_facets` are left
+    /// as they are.
+    pub async fn reconcile(&self, excluded_facets: &[String]) -> AppResult<PosterOverlayPassSummary> {
         let repository = &self.repository;
         // A request made from here on asks for another pass after this one.
         self.update_pass(|pass| pass.queued = false);
-        let mut title_ids = Vec::new();
-        let mut after: Option<String> = None;
-        loop {
-            let page = repository
-                .list_enabled_title_ids(after.as_deref(), OVERLAY_PASS_PAGE)
-                .await?;
-            let Some(last) = page.last().cloned() else {
-                break;
-            };
-            title_ids.extend(page);
-            after = Some(last);
-        }
-
-        let _running = RunningPass::start(self, title_ids.len());
-        if !title_ids.is_empty() {
-            tracing::info!(titles = title_ids.len(), "poster overlay reconcile started");
-        }
+        let total = usize::try_from(repository.status_counts().await?.enabled_titles).unwrap_or(0);
+        let parallelism = self.parallelism().await;
+        let _running = RunningPass::start(self, total);
         let mut summary = PosterOverlayPassSummary::default();
-        for page in title_ids.chunks(OVERLAY_PASS_PAGE) {
-            summary.merge(self.process_titles_tracked(page.to_vec(), true).await);
+        let mut after: Option<String> = None;
+        loop {
+            let page = repository
+                .list_enabled_title_ids(after.as_deref(), OVERLAY_PASS_PAGE, excluded_facets)
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            summary.merge(
+                self.process_page(&page, excluded_facets, parallelism, true)
+                    .await
+                    .0,
+            );
+            after = Some(last);
         }
 
         let mut after: Option<String> = None;
         loop {
             let page = repository
-                .list_state_title_ids(after.as_deref(), OVERLAY_PASS_PAGE)
+                .list_titles_to_unpresent(after.as_deref(), OVERLAY_PASS_PAGE)
                 .await?;
-            let Some(last) = page.last().cloned() else {
+            let Some((last, _)) = page.last().cloned() else {
                 break;
             };
-            for title_id in &page {
-                if repository.active_output_hash(title_id).await?.is_some() {
-                    continue;
-                }
-                if let Some(output_hash) = repository
-                    .get_state(title_id)
-                    .await?
-                    .and_then(|state| state.output_hash)
-                {
-                    repository
-                        .restore_presented_poster_version(title_id, presented_version(&output_hash))
-                        .await?;
-                }
-            }
+            let titles = page
+                .into_iter()
+                .map(|(title_id, output_hash)| {
+                    let version = presented_version(&output_hash).to_string();
+                    (title_id, version)
+                })
+                .collect::<Vec<_>>();
+            repository.restore_presented_poster_versions(&titles).await?;
             after = Some(last);
         }
 
-        let push = self.plex_push_enabled().await;
-        summary
-            .plex
-            .merge(self.restore_inactive_plex_posters(push).await);
-        summary
-            .silo
-            .merge(self.restore_inactive_silo_posters().await);
+        summary.push.merge(self.restore_inactive_posters().await);
 
-        if !title_ids.is_empty() {
+        if summary.rendered + summary.failed > 0 {
             tracing::info!(
                 rendered = summary.rendered,
                 unchanged = summary.unchanged,
@@ -333,26 +562,15 @@ impl AppPosterOverlayServices {
                 "poster overlay reconcile finished"
             );
         }
-        let plex = summary.plex;
-        if plex.pushed + plex.restored + plex.changed_in_plex + plex.deferred + plex.failed > 0 {
+        let push = summary.push;
+        if !push.is_quiet() {
             tracing::info!(
-                pushed = plex.pushed,
-                restored = plex.restored,
-                changed_in_plex = plex.changed_in_plex,
-                deferred_for_maintenance = plex.deferred,
-                failed = plex.failed,
-                "poster overlay Plex sync finished"
-            );
-        }
-        let silo = summary.silo;
-        if !silo.is_empty() {
-            tracing::info!(
-                pushed = silo.pushed,
-                restored = silo.restored,
-                changed_in_silo = silo.changed_in_silo,
-                not_in_silo = silo.not_in_silo,
-                failed = silo.failed,
-                "poster overlay Silo sync finished"
+                pushed = push.pushed,
+                restored = push.restored,
+                changed_on_server = push.changed_on_server,
+                deferred_for_maintenance = push.deferred,
+                failed = push.failed,
+                "poster overlay push finished"
             );
         }
         if summary.no_artwork > 0 {
@@ -382,23 +600,33 @@ impl AppPosterOverlayServices {
         let mut after: Option<String> = None;
         loop {
             let page = repository
-                .list_state_title_ids(after.as_deref(), OVERLAY_PASS_PAGE)
+                .list_states(after.as_deref(), OVERLAY_PASS_PAGE)
                 .await?;
-            let Some(last) = page.last().cloned() else {
+            let Some(last) = page.last().map(|state| state.title_id.clone()) else {
                 break;
             };
-            for title_id in &page {
-                if let Some(state) = repository.get_state(title_id).await?
-                    && let Some(output_hash) = state.output_hash.as_deref()
-                {
-                    repository
-                        .restore_presented_poster_version(title_id, presented_version(output_hash))
-                        .await?;
-                }
+            let presented = page
+                .iter()
+                .filter_map(|state| {
+                    let output_hash = state.output_hash.as_deref()?;
+                    Some((
+                        state.title_id.clone(),
+                        presented_version(output_hash).to_string(),
+                    ))
+                })
+                .collect::<Vec<_>>();
+            repository
+                .restore_presented_poster_versions(&presented)
+                .await?;
+            let title_ids = page
+                .into_iter()
+                .map(|state| state.title_id)
+                .collect::<Vec<_>>();
+            for title_id in &title_ids {
                 self.engine.remove_outputs(title_id).await?;
-                repository.delete_state(title_id).await?;
-                reverted += 1;
             }
+            repository.delete_states(&title_ids).await?;
+            reverted += title_ids.len();
             after = Some(last);
         }
         if reverted > 0 {
@@ -408,13 +636,48 @@ impl AppPosterOverlayServices {
     }
 }
 
+/// What one page reads before its titles are processed.
+struct PageInputs {
+    inputs: HashMap<String, PosterOverlayInputs>,
+    states: HashMap<String, PosterOverlayState>,
+    /// Stored templates by id, read only when a library uses one.
+    templates: HashMap<String, String>,
+}
+
+/// What processing one title produced.
+struct TitleWork {
+    title_id: String,
+    outcome: PosterOverlayOutcome,
+    /// The state to write, when it changed.
+    save: Option<PosterOverlayState>,
+    /// The overlay version the title's poster URL now carries.
+    presented: Option<String>,
+    /// The current overlay, when the title has one to push.
+    output_hash: Option<String>,
+    rerendered: bool,
+}
+
+impl TitleWork {
+    fn new(title_id: &str, outcome: PosterOverlayOutcome) -> Self {
+        Self {
+            title_id: title_id.to_string(),
+            outcome,
+            save: None,
+            presented: None,
+            output_hash: None,
+            rerendered: false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PosterOverlayOutcome {
     Rendered {
         output_hash: String,
     },
     Unchanged,
-    /// The title's library does not have overlays enabled.
+    /// The title's library does not have overlays enabled, or its facet is
+    /// turned off.
     Skipped,
     /// The title has no poster artwork to draw on yet.
     NoArtwork,
@@ -437,6 +700,22 @@ pub struct PosterOverlayOverview {
     pub counts: PosterOverlayStatusCounts,
     pub builtin_template: &'static str,
     pub pass: PosterOverlayPassProgress,
+}
+
+/// A media-server connection as the poster push settings show it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PosterPushTarget {
+    pub connection_id: String,
+    pub display_name: String,
+    pub provider: MediaServerProvider,
+    /// A Jellyfin connection detected as Silo, pushed to through Silo's API.
+    pub silo: bool,
+    /// The connection's push switch.
+    pub enabled: bool,
+    /// Scryer can push to it now: the connection is on and holds a
+    /// credential, and a Plex connection has a server selected.
+    pub available: bool,
+    pub counts: PosterPushConnectionCounts,
 }
 
 /// A template rendered for the editor.
@@ -517,10 +796,8 @@ pub struct PosterOverlayPassSummary {
     pub skipped: usize,
     pub no_artwork: usize,
     pub failed: usize,
-    /// What the pass did on Plex servers.
-    pub plex: PlexSyncCounts,
-    /// What the pass did in Silo.
-    pub silo: SiloSyncCounts,
+    /// What the pass did on media servers.
+    pub push: PosterPushCounts,
 }
 
 impl PosterOverlayPassSummary {
@@ -530,8 +807,7 @@ impl PosterOverlayPassSummary {
         self.skipped += other.skipped;
         self.no_artwork += other.no_artwork;
         self.failed += other.failed;
-        self.plex.merge(other.plex);
-        self.silo.merge(other.silo);
+        self.push.merge(other.push);
     }
 
     fn record(&mut self, outcome: &PosterOverlayOutcome) {
@@ -551,8 +827,23 @@ impl AppUseCase {
     }
 
     fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
-        self.poster_overlays()
-            .ok_or_else(|| AppError::Validation("poster overlays are not available".into()))
+        self.poster_overlays().ok_or_else(|| {
+            AppError::validation_refused(
+                reasons::UNAVAILABLE,
+                "poster overlays are not available",
+            )
+        })
+    }
+
+    /// Facets turned off for the instance, whose titles overlay passes leave
+    /// alone. Read once per pass.
+    pub(crate) async fn overlay_excluded_facets(&self) -> AppResult<Vec<String>> {
+        Ok(self
+            .disabled_facets()
+            .await?
+            .iter()
+            .map(|facet| facet.as_str().to_string())
+            .collect())
     }
 
     // ── Queries and mutations ──────────────────────────────────────────────
@@ -576,6 +867,89 @@ impl AppUseCase {
     pub async fn poster_overlay_pass(&self, actor: &User) -> AppResult<PosterOverlayPassProgress> {
         self.require_library_settings_read_permission(actor).await?;
         Ok(self.require_poster_overlays()?.pass_progress())
+    }
+
+    /// Every media-server connection with its poster push switch and totals.
+    pub async fn poster_push_targets(&self, actor: &User) -> AppResult<Vec<PosterPushTarget>> {
+        self.require_library_settings_read_permission(actor).await?;
+        let overlays = self.require_poster_overlays()?;
+        let Some(media_servers) = overlays.media_servers.as_ref() else {
+            return Ok(Vec::new());
+        };
+        let switches = overlays
+            .repository
+            .list_push_connections()
+            .await?
+            .into_iter()
+            .map(|switch| (switch.connection_id, switch.enabled))
+            .collect::<HashMap<_, _>>();
+        let mut counts = overlays
+            .repository
+            .push_counts()
+            .await?
+            .into_iter()
+            .map(|counts| (counts.connection_id.clone(), counts))
+            .collect::<HashMap<_, _>>();
+        Ok(media_servers
+            .list(None)
+            .await?
+            .into_iter()
+            .map(|connection| PosterPushTarget {
+                enabled: switches.get(&connection.id).copied().unwrap_or(false),
+                available: overlays.can_push_to(&connection),
+                silo: connection.is_silo(),
+                counts: counts
+                    .remove(&connection.id)
+                    .unwrap_or_else(|| PosterPushConnectionCounts {
+                        connection_id: connection.id.clone(),
+                        ..PosterPushConnectionCounts::default()
+                    }),
+                connection_id: connection.id,
+                display_name: connection.display_name,
+                provider: connection.provider,
+            })
+            .collect())
+    }
+
+    /// Turn poster push on or off for one media-server connection. Turning
+    /// it on uploads every overlay; turning it off puts the originals back.
+    /// Either way a pass does the work.
+    pub async fn set_poster_push_connection(
+        &self,
+        actor: &User,
+        connection_id: &str,
+        enabled: bool,
+    ) -> AppResult<()> {
+        self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
+            .await?;
+        let overlays = self.require_poster_overlays()?;
+        let connection = match overlays.media_servers.as_ref() {
+            Some(media_servers) => media_servers.get_by_id(connection_id).await?,
+            None => None,
+        }
+        .ok_or_else(|| AppError::NotFound(format!("media server connection {connection_id}")))?;
+        let supported = match connection.provider {
+            MediaServerProvider::Plex => overlays.plex.is_some(),
+            MediaServerProvider::Jellyfin | MediaServerProvider::Emby => {
+                overlays.jellyfin.is_some()
+            }
+        };
+        if !supported {
+            return Err(AppError::validation_refused(
+                reasons::PUSH_PROVIDER_UNSUPPORTED,
+                format!(
+                    "posters cannot be pushed to {} here",
+                    connection.display_name
+                ),
+            ));
+        }
+        overlays
+            .repository
+            .set_push_connection(&connection.id, enabled)
+            .await?;
+        overlays.forget_push_targets();
+        overlays.request_pass();
+        Ok(())
     }
 
     pub async fn set_poster_overlay_library(
@@ -615,89 +989,36 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Update render parallelism and the reconcile interval. The Phase 2
-    /// Plex flag is not settable here and keeps its stored value.
+    /// Update render parallelism and the reconcile interval.
     pub async fn update_poster_overlay_settings(
         &self,
         actor: &User,
         parallelism: usize,
         reconcile_interval_seconds: u64,
-        plex_push_enabled: Option<bool>,
-        silo_push_enabled: Option<bool>,
-        silo_api_url: Option<String>,
-        silo_server_kind: Option<String>,
     ) -> AppResult<PosterOverlaySettings> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
         let overlays = self.require_poster_overlays()?;
-        let previous = overlays.repository.get_settings().await?;
-        let silo_server_kind = match silo_server_kind.as_deref() {
-            None => previous.silo_server_kind,
-            Some(value) => PosterPushServerKind::parse(value).ok_or_else(|| {
-                AppError::validation_refused(
-                    super::reasons::PUSH_SERVER_KIND_UNKNOWN,
-                    format!("unknown poster push server type '{}'", value.trim()),
-                )
-            })?,
-        };
-        let settings = PosterOverlaySettings {
-            parallelism,
-            reconcile_interval_seconds,
-            plex_push_enabled: plex_push_enabled.unwrap_or(previous.plex_push_enabled),
-            silo_push_enabled: silo_push_enabled.unwrap_or(previous.silo_push_enabled),
-            // An empty address clears it; absent keeps the stored one.
-            silo_api_url: match silo_api_url {
-                Some(url) => Some(url.trim().to_string()).filter(|url| !url.is_empty()),
-                None => previous.silo_api_url.clone(),
-            },
-            silo_server_kind,
-        };
-        if settings.parallelism == 0 || settings.parallelism > MAX_OVERLAY_PARALLELISM {
-            return Err(AppError::Validation(format!(
-                "overlay parallelism must be between 1 and {MAX_OVERLAY_PARALLELISM}"
-            )));
-        }
-        if settings.reconcile_interval_seconds < MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS {
-            return Err(AppError::Validation(format!(
-                "overlay reconcile interval must be at least {MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS} seconds"
-            )));
-        }
-        if let Some(url) = settings.silo_api_url.as_deref()
-            && !matches!(url::Url::parse(url), Ok(parsed) if matches!(parsed.scheme(), "http" | "https"))
-        {
+        if parallelism == 0 || parallelism > MAX_OVERLAY_PARALLELISM {
             return Err(AppError::validation_refused(
-                super::reasons::PUSH_ADDRESS_INVALID,
+                reasons::PARALLELISM_OUT_OF_RANGE,
+                format!("overlay parallelism must be between 1 and {MAX_OVERLAY_PARALLELISM}"),
+            ));
+        }
+        if reconcile_interval_seconds < MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS {
+            return Err(AppError::validation_refused(
+                reasons::RECONCILE_INTERVAL_TOO_SHORT,
                 format!(
-                    "{}'s address must be an http or https URL",
-                    settings.silo_server_kind.display_name()
+                    "overlay reconcile interval must be at least {MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS} seconds"
                 ),
             ));
         }
-        if settings.silo_push_enabled
-            && let Some(silo) = overlays.silo.as_ref()
-        {
-            // Fails when no Jellyfin connection holds Silo's key.
-            if silo.server(&settings).await?.is_none() {
-                return Err(AppError::validation_refused(
-                    super::reasons::PUSH_ADDRESS_REQUIRED,
-                    format!(
-                        "set {}'s address before turning poster push on",
-                        settings.silo_server_kind.display_name()
-                    ),
-                ));
-            }
-        }
+        let settings = PosterOverlaySettings {
+            parallelism,
+            reconcile_interval_seconds,
+        };
         overlays.repository.save_settings(&settings).await?;
         overlays.engine.set_parallelism(settings.parallelism);
-        // Turning push on uploads every poster; turning it off puts the
-        // originals back. Either way a pass does the work.
-        if previous.plex_push_enabled != settings.plex_push_enabled
-            || previous.silo_push_enabled != settings.silo_push_enabled
-            || previous.silo_api_url != settings.silo_api_url
-            || previous.silo_server_kind != settings.silo_server_kind
-        {
-            overlays.request_pass();
-        }
         Ok(settings)
     }
 
@@ -713,8 +1034,9 @@ impl AppUseCase {
         let overlays = self.require_poster_overlays()?;
         let name = name.trim();
         if name.is_empty() {
-            return Err(AppError::Validation(
-                "template name must not be empty".into(),
+            return Err(AppError::validation_refused(
+                reasons::TEMPLATE_NAME_EMPTY,
+                "template name must not be empty",
             ));
         }
         overlays.engine.validate_template(svg)?;
@@ -785,8 +1107,12 @@ impl AppUseCase {
             .await?;
         let overlays = self.require_poster_overlays()?;
         overlays.engine.validate_template(svg)?;
-        let fields = OverlayFields::from_sample(sample)
-            .map_err(|message| AppError::Validation(format!("preview sample: {message}")))?;
+        let fields = OverlayFields::from_sample(sample).map_err(|message| {
+            AppError::validation_refused(
+                reasons::PREVIEW_SAMPLE_INVALID,
+                format!("preview sample: {message}"),
+            )
+        })?;
 
         let facet = choice
             .facet
@@ -796,9 +1122,10 @@ impl AppUseCase {
         if let Some(facet) = facet
             && !matches!(facet, "movie" | "series" | "anime")
         {
-            return Err(AppError::Validation(format!(
-                "preview facet must be movie, series or anime, not \"{facet}\""
-            )));
+            return Err(AppError::validation_refused(
+                reasons::PREVIEW_FACET_UNKNOWN,
+                format!("preview facet must be movie, series or anime, not \"{facet}\""),
+            ));
         }
         let mut background = None;
         let mut poster = None;
@@ -844,7 +1171,7 @@ impl AppUseCase {
     pub async fn request_poster_overlay_rebuild(&self, actor: &User) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
-        self.require_poster_overlays()?.wake.notify_one();
+        self.require_poster_overlays()?.request_pass();
         Ok(())
     }
 
@@ -855,9 +1182,9 @@ impl AppUseCase {
             .await?;
         let overlays = self.require_poster_overlays()?;
         let reverted = overlays.revert_all().await?;
-        // Every library is disabled now, so every poster pushed to Plex is
-        // inactive and gets its original back.
-        overlays.restore_inactive_plex_posters(false).await;
+        // Every library is disabled now, so every poster pushed to a media
+        // server is inactive and gets its original back.
+        overlays.restore_inactive_posters().await;
         Ok(reverted)
     }
 
@@ -904,7 +1231,9 @@ impl AppUseCase {
     }
 
     pub async fn reconcile_poster_overlays(&self) -> AppResult<PosterOverlayPassSummary> {
-        self.require_poster_overlays()?.reconcile().await
+        let overlays = self.require_poster_overlays()?;
+        let excluded = self.overlay_excluded_facets().await?;
+        overlays.reconcile(&excluded).await
     }
 }
 
@@ -933,129 +1262,10 @@ fn sample_ratings() -> Vec<crate::TitleExternalRating> {
     .collect()
 }
 
-/// The template a library uses: its own, or the built-in one when it has
-/// none or the template was deleted.
-pub(crate) async fn template_svg_for(
-    overlays: &AppPosterOverlayServices,
-    template_id: Option<&str>,
-) -> AppResult<String> {
-    Ok(match template_id {
-        Some(template_id) => match overlays.repository.get_template(template_id).await? {
-            Some(template) => template.svg,
-            None => overlays.engine.builtin_template().to_string(),
-        },
-        None => overlays.engine.builtin_template().to_string(),
-    })
-}
-
 pub(crate) fn presented_version(output_hash: &str) -> &str {
     let end = output_hash
         .char_indices()
         .nth(PRESENTED_VERSION_LEN)
         .map_or(output_hash.len(), |(index, _)| index);
     &output_hash[..end]
-}
-
-async fn process_title(
-    overlays: &AppPosterOverlayServices,
-    title_id: &str,
-) -> AppResult<PosterOverlayOutcome> {
-    let repository = &overlays.repository;
-    let engine = &overlays.engine;
-
-    let Some(inputs) = repository.load_inputs(title_id).await? else {
-        // The title is gone; its state row went with it by cascade. Only the
-        // rendered outputs remain to clear.
-        engine.remove_outputs(title_id).await?;
-        return Ok(PosterOverlayOutcome::Removed);
-    };
-    if !inputs.overlay_enabled {
-        return Ok(PosterOverlayOutcome::Skipped);
-    }
-    let (Some(source_url), Some(source_identity)) =
-        (inputs.poster_source_url.clone(), inputs.source_identity())
-    else {
-        return Ok(PosterOverlayOutcome::NoArtwork);
-    };
-
-    let mut state = repository
-        .get_state(title_id)
-        .await?
-        .unwrap_or_else(|| PosterOverlayState {
-            title_id: title_id.to_string(),
-            ..PosterOverlayState::default()
-        });
-
-    // Resolve the pristine original. A stored original is trusted only while
-    // the upstream artwork is the one it came from and it carries no marker.
-    let stored = engine
-        .read_original(title_id)
-        .await?
-        .filter(|bytes| !engine.has_marker(bytes));
-    let original = match stored {
-        Some(bytes) if state.source_identity.as_deref() == Some(source_identity.as_str()) => bytes,
-        _ => {
-            let fetched = engine.fetch_source(&source_url).await?;
-            if engine.has_marker(&fetched) {
-                return Err(AppError::Validation(
-                    "the upstream poster already carries a Scryer overlay marker and cannot be used as an original"
-                        .into(),
-                ));
-            }
-            let path = engine.store_original(title_id, fetched.clone()).await?;
-            state.original_path = Some(path);
-            state.source_identity = Some(source_identity);
-            fetched
-        }
-    };
-    let original_hash = blake3_hex(&original);
-    state.original_hash = Some(original_hash.clone());
-
-    let template_svg = template_svg_for(overlays, inputs.template_id.as_deref()).await?;
-    let version = template_version(&template_svg);
-    let fields = OverlayFields::aggregate(&inputs.files)
-        .with_title(inputs.facet.as_deref(), inputs.content_status.as_deref())
-        .with_ratings(&inputs.ratings);
-    let input = input_hash(&original_hash, &version, &fields);
-
-    let outputs_present = engine
-        .read_output(title_id, PosterOverlayVariant::W70)
-        .await?
-        .is_some();
-    if outputs_present
-        && state.output_hash.is_some()
-        && state.input_hash.as_deref() == Some(input.as_str())
-    {
-        if state.last_error.is_some() {
-            state.last_error = None;
-            repository.save_state(&state).await?;
-        }
-        return Ok(PosterOverlayOutcome::Unchanged);
-    }
-
-    let values = fields.template_values();
-    let fields_json = serde_json::to_string(&values).ok();
-    let rendered = engine
-        .render(PosterOverlayRenderRequest {
-            original,
-            template_svg,
-            values,
-            input_hash: input.clone(),
-        })
-        .await?;
-    engine.write_outputs(title_id, &rendered).await?;
-
-    state.input_hash = Some(input);
-    state.output_hash = Some(rendered.output_hash.clone());
-    state.template_version = Some(version);
-    state.fields_json = fields_json;
-    state.rendered_at = Some(Utc::now());
-    state.last_error = None;
-    repository.save_state(&state).await?;
-    repository
-        .set_presented_poster_version(title_id, presented_version(&rendered.output_hash))
-        .await?;
-    Ok(PosterOverlayOutcome::Rendered {
-        output_hash: rendered.output_hash,
-    })
 }

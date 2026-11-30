@@ -4,6 +4,7 @@ import { Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { SettingsPosterOverlayTemplateEditor } from "@/components/views/settings/settings-poster-overlay-template-editor";
 import { SettingsCollectionPosters } from "@/components/views/settings/settings-collection-posters";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -34,9 +35,8 @@ import type {
   PosterOverlaySample,
   PosterOverlayTemplateDraft,
   PosterOverlayTemplateValidation,
-  PosterPushServerKind,
+  PosterPushTarget,
 } from "@/lib/types/poster-overlays";
-import { posterPushServerName } from "@/lib/utils/overlay-error-message";
 import { selectorId } from "@/lib/utils/dom-ids";
 
 /** Radix Select forbids an empty value, so the built-in template needs a token. */
@@ -66,12 +66,10 @@ type SettingsPosterOverlaysSectionProps = {
     React.SetStateAction<{ parallelism: string; reconcileHours: string }>
   >;
   onSaveSettings: (event: React.FormEvent<HTMLFormElement>) => void;
-  onSetPlexPush: (enabled: boolean) => void;
-  onSetSiloPush: (
-    enabled: boolean,
-    apiUrl: string,
-    serverKind: PosterPushServerKind,
-  ) => Promise<boolean>;
+  pushTargets: PosterPushTarget[] | null;
+  pushLoadError: boolean;
+  pushBusy: boolean;
+  onSetPush: (target: PosterPushTarget, enabled: boolean) => void;
   onRebuild: () => void;
   onRequestRevertAll: () => void;
   templateDraft: PosterOverlayTemplateDraft | null;
@@ -101,8 +99,10 @@ export function SettingsPosterOverlaysSection({
   settingsDraft,
   setSettingsDraft,
   onSaveSettings,
-  onSetPlexPush,
-  onSetSiloPush,
+  pushTargets,
+  pushLoadError,
+  pushBusy,
+  onSetPush,
   onRebuild,
   onRequestRevertAll,
   templateDraft,
@@ -280,43 +280,11 @@ export function SettingsPosterOverlaysSection({
         </form>
       </section>
 
-      <section id="settings-poster-overlays-plex" className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.plexTitle")}</h3>
-          <Switch
-            id="settings-poster-overlays-plex-push"
-            aria-label={t("settings.posterOverlays.plexPush")}
-            checked={overview.settings.plexPushEnabled}
-            disabled={disabled}
-            onCheckedChange={onSetPlexPush}
-          />
-        </div>
-        <div className={`${PANEL_BODY_CLASS} space-y-2`}>
-          <p className={MUTED_TEXT_CLASS}>{t("settings.posterOverlays.plexPushHelp")}</p>
-          {overview.settings.plexPushEnabled ||
-          counts.plexPushed + counts.plexFailed + counts.plexChanged > 0 ? (
-            <p id="settings-poster-overlays-plex-counts">
-              {t("settings.posterOverlays.plexCounts", { pushed: counts.plexPushed })}
-              {counts.plexChanged > 0 ? (
-                <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                  {t("settings.posterOverlays.plexChangedCount", { count: counts.plexChanged })}
-                </span>
-              ) : null}
-              {counts.plexFailed > 0 ? (
-                <span className="ml-2 text-destructive">
-                  {t("settings.posterOverlays.plexFailedCount", { count: counts.plexFailed })}
-                </span>
-              ) : null}
-            </p>
-          ) : null}
-        </div>
-      </section>
-
-      <SiloPushPanel
-        settings={overview.settings}
-        counts={counts}
-        disabled={disabled}
-        onSave={onSetSiloPush}
+      <PushTargetsPanel
+        targets={pushTargets}
+        loadError={pushLoadError}
+        disabled={disabled || pushBusy}
+        onSetPush={onSetPush}
       />
 
         </>
@@ -475,131 +443,107 @@ export function SettingsPosterOverlaysSection({
   );
 }
 
-/** Silo or Jellyfin push: the server type and address, the switch, and how
- *  many posters are current there. */
-function SiloPushPanel({
-  settings,
-  counts,
+const PUSH_PROVIDER_NAMES: Record<PosterPushTarget["provider"], string> = {
+  PLEX: "Plex",
+  JELLYFIN: "Jellyfin",
+  EMBY: "Emby",
+};
+
+/** One push switch per media server connection, with how many posters are
+ *  current there, changed there, or failed. */
+function PushTargetsPanel({
+  targets,
+  loadError,
   disabled,
-  onSave,
+  onSetPush,
 }: {
-  settings: PosterOverlayOverview["settings"];
-  counts: PosterOverlayOverview["counts"];
+  targets: PosterPushTarget[] | null;
+  loadError: boolean;
   disabled: boolean;
-  onSave: (
-    enabled: boolean,
-    apiUrl: string,
-    serverKind: PosterPushServerKind,
-  ) => Promise<boolean>;
+  onSetPush: (target: PosterPushTarget, enabled: boolean) => void;
 }) {
   const t = useTranslate();
-  const [apiUrl, setApiUrl] = React.useState(settings.siloApiUrl ?? "");
-  const [serverKind, setServerKind] = React.useState<PosterPushServerKind>(
-    settings.siloServerKind,
-  );
-  React.useEffect(() => setApiUrl(settings.siloApiUrl ?? ""), [settings.siloApiUrl]);
-  React.useEffect(() => setServerKind(settings.siloServerKind), [settings.siloServerKind]);
-  const changed =
-    apiUrl.trim() !== (settings.siloApiUrl ?? "") || serverKind !== settings.siloServerKind;
-  const server = posterPushServerName(serverKind);
   return (
-    <section id="settings-poster-overlays-silo" className={PANEL_CLASS}>
+    <section id="settings-poster-overlays-push" className={PANEL_CLASS}>
       <div className={PANEL_HEADER_CLASS}>
-        <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.siloTitle")}</h3>
-        <Switch
-          id="settings-poster-overlays-silo-push"
-          aria-label={t("settings.posterOverlays.siloPush", { server })}
-          checked={settings.siloPushEnabled}
-          disabled={disabled || apiUrl.trim() === ""}
-          onCheckedChange={(enabled) => void onSave(enabled, apiUrl, serverKind)}
-        />
+        <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.pushTitle")}</h3>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
-        <p className={MUTED_TEXT_CLASS}>{t("settings.posterOverlays.siloPushHelp", { server })}</p>
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void onSave(settings.siloPushEnabled, apiUrl, serverKind);
-          }}
-        >
-          <div className="space-y-1">
-            <Label htmlFor="settings-poster-overlays-silo-kind">
-              {t("settings.posterOverlays.siloServerKind")}
-            </Label>
-            <Select
-              value={serverKind}
-              disabled={disabled}
-              onValueChange={(value) => setServerKind(value as PosterPushServerKind)}
-            >
-              <SelectTrigger
-                id="settings-poster-overlays-silo-kind"
-                className="w-full max-w-[260px]"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="silo">{posterPushServerName("silo")}</SelectItem>
-                <SelectItem value="jellyfin">{posterPushServerName("jellyfin")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="settings-poster-overlays-silo-url">
-              {t("settings.posterOverlays.siloApiUrl", { server })}
-            </Label>
-            <div className="flex gap-2">
-              <Input
-                id="settings-poster-overlays-silo-url"
-                type="url"
-                placeholder={serverKind === "jellyfin" ? "http://jellyfin:8096" : "http://silo:8090"}
-                value={apiUrl}
-                disabled={disabled}
-                onChange={(event) => setApiUrl(event.target.value)}
-              />
-              <Button type="submit" disabled={disabled || !changed}>
-                {t("label.save")}
-              </Button>
-            </div>
-            <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-              {t(
-                serverKind === "jellyfin"
-                  ? "settings.posterOverlays.jellyfinApiUrlHelp"
-                  : "settings.posterOverlays.siloApiUrlHelp",
-              )}
-            </p>
-          </div>
-        </form>
-        {settings.siloPushEnabled ||
-        counts.siloPushed + counts.siloFailed + counts.siloChanged > 0 ? (
-          <p id="settings-poster-overlays-silo-counts">
-            {t("settings.posterOverlays.siloCounts", {
-              pushed: counts.siloPushed,
-              server: posterPushServerName(settings.siloServerKind),
-            })}
-            {counts.siloChanged > 0 ? (
-              <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                {t("settings.posterOverlays.siloChangedCount", {
-                  count: counts.siloChanged,
-                  server: posterPushServerName(settings.siloServerKind),
-                })}
-              </span>
-            ) : null}
-            {counts.siloMissing > 0 ? (
-              <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                {t("settings.posterOverlays.siloMissingCount", {
-                  count: counts.siloMissing,
-                  server: posterPushServerName(settings.siloServerKind),
-                })}
-              </span>
-            ) : null}
-            {counts.siloFailed > 0 ? (
-              <span className="ml-2 text-destructive">
-                {t("settings.posterOverlays.plexFailedCount", { count: counts.siloFailed })}
-              </span>
-            ) : null}
+        <p className={MUTED_TEXT_CLASS}>{t("settings.posterOverlays.pushHelp")}</p>
+        {loadError ? (
+          <p id="settings-poster-overlays-push-load-error" className="text-destructive">
+            {t("settings.posterOverlays.pushLoadError")}
           </p>
-        ) : null}
+        ) : targets === null ? (
+          <p className={MUTED_TEXT_CLASS}>{t("label.loading")}</p>
+        ) : targets.length === 0 ? (
+          <p id="settings-poster-overlays-push-empty" className={MUTED_TEXT_CLASS}>
+            {t("settings.posterOverlays.pushNoServers")}
+          </p>
+        ) : (
+          <ul className="divide-y divide-[var(--scry-border3)]">
+            {targets.map((target) => (
+              <li
+                key={target.connectionId}
+                id={selectorId("settings-poster-overlays-push-target", target.connectionId)}
+                className="flex flex-wrap items-center justify-between gap-3 py-2"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-[var(--scry-ink2)]">
+                      {target.displayName}
+                    </span>
+                    <span className={MUTED_TEXT_CLASS}>
+                      {PUSH_PROVIDER_NAMES[target.provider]}
+                    </span>
+                    {target.silo ? (
+                      <Badge tone="positive">{t("settings.posterOverlays.pushSilo")}</Badge>
+                    ) : null}
+                  </div>
+                  {!target.available ? (
+                    <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                      {t("settings.posterOverlays.pushUnavailable")}
+                    </p>
+                  ) : null}
+                  {target.enabled || target.pushed + target.changed + target.failed > 0 ? (
+                    <p
+                      id={selectorId(
+                        "settings-poster-overlays-push-counts",
+                        target.connectionId,
+                      )}
+                      className="text-xs"
+                    >
+                      {t("settings.posterOverlays.pushCounts", { count: target.pushed })}
+                      {target.changed > 0 ? (
+                        <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
+                          {t("settings.posterOverlays.pushChangedCount", {
+                            count: target.changed,
+                          })}
+                        </span>
+                      ) : null}
+                      {target.failed > 0 ? (
+                        <span className="ml-2 text-destructive">
+                          {t("settings.posterOverlays.pushFailedCount", {
+                            count: target.failed,
+                          })}
+                        </span>
+                      ) : null}
+                    </p>
+                  ) : null}
+                </div>
+                <Switch
+                  id={selectorId("settings-poster-overlays-push", target.connectionId)}
+                  aria-label={t("settings.posterOverlays.pushFor", {
+                    server: target.displayName,
+                  })}
+                  checked={target.enabled}
+                  disabled={disabled || (!target.enabled && !target.available)}
+                  onCheckedChange={(enabled) => onSetPush(target, enabled)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   );

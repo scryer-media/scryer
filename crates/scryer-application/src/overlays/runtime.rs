@@ -85,9 +85,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
         tokio::select! {
             _ = token.cancelled() => return,
             _ = tokio::time::sleep_until(next_reconcile) => {
-                if let Err(error) = overlays.reconcile().await {
-                    tracing::warn!(%error, "poster overlay reconcile failed");
-                }
+                reconcile(&app).await;
                 sync_collections(&app).await;
                 if let Ok(settings) = repository.get_settings().await {
                     reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
@@ -96,9 +94,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
             }
             _ = overlays.collections_wake.notified() => sync_collections(&app).await,
             _ = overlays.wake.notified() => {
-                if let Err(error) = overlays.reconcile().await {
-                    tracing::warn!(%error, "poster overlay reconcile failed");
-                }
+                reconcile(&app).await;
             }
             result = event_rx.recv() => match result {
                 Ok(high_water) => poll_events = poll_events || high_water > last_sequence,
@@ -112,9 +108,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 }
             } => {
                 overlays.take_plex_resume_at();
-                if let Err(error) = overlays.reconcile().await {
-                    tracing::warn!(%error, "poster overlay reconcile failed");
-                }
+                reconcile(&app).await;
                 sync_collections(&app).await;
             }
             _ = async {
@@ -124,6 +118,13 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 }
             } => {}
         }
+    }
+}
+
+/// One library-wide pass, leaving out facets turned off for the instance.
+async fn reconcile(app: &AppUseCase) {
+    if let Err(error) = app.reconcile_poster_overlays().await {
+        tracing::warn!(%error, "poster overlay reconcile failed");
     }
 }
 
@@ -141,6 +142,7 @@ pub async fn drain_overlay_events(
     mut after_sequence: i64,
 ) -> crate::AppResult<i64> {
     let events = app.services.events.domain_events.clone();
+    let mut excluded_facets: Option<Vec<String>> = None;
     loop {
         let batch = events
             .list(&DomainEventFilter {
@@ -160,8 +162,14 @@ pub async fn drain_overlay_events(
         if !title_ids.is_empty()
             && let Some(overlays) = app.poster_overlays()
         {
+            if excluded_facets.is_none() {
+                excluded_facets = Some(app.overlay_excluded_facets().await?);
+            }
             let summary = overlays
-                .process_titles(title_ids.into_iter().collect())
+                .process_titles(
+                    title_ids.into_iter().collect(),
+                    excluded_facets.as_deref().unwrap_or_default(),
+                )
                 .await;
             if summary.rendered > 0 {
                 tracing::info!(

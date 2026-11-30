@@ -1,16 +1,22 @@
 export type PosterOverlaySettings = {
   parallelism: number;
   reconcileIntervalSeconds: number;
-  plexPushEnabled: boolean;
-  siloPushEnabled: boolean;
-  /** Silo's native API address, or a Jellyfin server's; null until set. */
-  siloApiUrl: string | null;
-  /** The API that address speaks. */
-  siloServerKind: PosterPushServerKind;
 };
 
-/** The API a Silo-style poster push target speaks. */
-export type PosterPushServerKind = "silo" | "jellyfin";
+/** A media-server connection posters can be pushed to, with its switch and totals. */
+export type PosterPushTarget = {
+  connectionId: string;
+  displayName: string;
+  provider: "PLEX" | "JELLYFIN" | "EMBY";
+  /** A Jellyfin connection detected as Silo. */
+  silo: boolean;
+  enabled: boolean;
+  /** Scryer can push to it now. */
+  available: boolean;
+  pushed: number;
+  changed: number;
+  failed: number;
+};
 
 export type PosterOverlayLibrary = {
   libraryId: string;
@@ -35,13 +41,6 @@ export type PosterOverlayCounts = {
   rendered: number;
   failed: number;
   noArtwork: number;
-  plexPushed: number;
-  plexFailed: number;
-  plexChanged: number;
-  siloPushed: number;
-  siloFailed: number;
-  siloChanged: number;
-  siloMissing: number;
 };
 
 /** A library-wide pass, such as a requested rebuild. */

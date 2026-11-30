@@ -4,7 +4,7 @@
 
 #![cfg(feature = "image-processing")]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,9 +15,8 @@ use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
-    PosterOverlayOutcome, PosterOverlayPlexClient, PosterOverlayRepository, PosterOverlaySettings,
-    PosterOverlaySiloClient, PosterPushServerKind, SiloPosterItem, SiloServer,
-    overlay_title_for_proxy_source,
+    PosterOverlayJellyfinClient, PosterOverlayOutcome, PosterOverlayPlexClient,
+    PosterOverlayRepository, PosterPushState, overlay_title_for_proxy_source,
 };
 use scryer_application::{
     AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository, TitleExternalRating,
@@ -284,7 +283,7 @@ async fn render_then_rebuild_only_when_inputs_change(
         vec![],
     )
     .await;
-    let summary = overlays.reconcile().await.unwrap();
+    let summary = overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.rendered, 1);
     assert_eq!(fetch.fetches(), 2);
     let pass = overlays.pass_progress();
@@ -319,7 +318,7 @@ async fn render_then_rebuild_only_when_inputs_change(
     let inputs = store.load_inputs(TITLE).await.unwrap().unwrap();
     assert_eq!(inputs.ratings.len(), 1);
     assert_eq!(inputs.ratings[0].value, Some(7.8));
-    assert_eq!(overlays.reconcile().await.unwrap().rendered, 1);
+    assert_eq!(overlays.reconcile(&[]).await.unwrap().rendered, 1);
     let state = store.get_state(TITLE).await.unwrap().unwrap();
     let current = state.output_hash.clone().unwrap();
 
@@ -711,6 +710,8 @@ fn plex_connection() -> MediaServerConnection {
         api_key: Some("token".into()),
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: Vec::new(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
@@ -770,15 +771,42 @@ impl MediaServerConnectionRepository for FakeConnections {
     }
 }
 
-async fn set_plex_push(store: &PosterOverlayStore, enabled: bool) {
-    let settings = store.get_settings().await.unwrap();
+/// Flip one connection's push switch, as the settings mutation does.
+async fn set_push(
+    store: &PosterOverlayStore,
+    overlays: &AppPosterOverlayServices,
+    connection_id: &str,
+    enabled: bool,
+) {
     store
-        .save_settings(&PosterOverlaySettings {
-            plex_push_enabled: enabled,
-            ..settings
-        })
+        .set_push_connection(connection_id, enabled)
         .await
         .unwrap();
+    overlays.forget_push_targets();
+}
+
+/// `(pushed, changed, failed)` for one connection.
+async fn push_totals(store: &PosterOverlayStore, connection_id: &str) -> (i64, i64, i64) {
+    store
+        .push_counts()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|counts| counts.connection_id == connection_id)
+        .map_or((0, 0, 0), |counts| {
+            (counts.pushed, counts.changed, counts.failed)
+        })
+}
+
+/// The push records of `TITLE` on one connection.
+async fn push_records(store: &PosterOverlayStore, connection_id: &str) -> Vec<PosterPushState> {
+    store
+        .list_push_states_for_titles(&[TITLE.to_string()])
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|state| state.connection_id == connection_id)
+        .collect()
 }
 
 #[tokio::test]
@@ -867,18 +895,20 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
     assert_eq!(plex.snapshot().2, 0);
 
     // Push on: the overlay is uploaded and locked.
-    set_plex_push(&store, true).await;
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.plex.pushed, 1);
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
     let (shown, locked, uploads) = plex.snapshot();
     assert!(has_marker(&shown) && locked);
     assert_eq!(uploads, 1);
-    let counts = store.status_counts().await.unwrap();
-    assert_eq!((counts.plex_pushed, counts.plex_failed), (1, 0));
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (1, 0, 0));
 
-    // Nothing changed: no upload.
-    overlays.reconcile().await.unwrap();
+    // Nothing changed: no upload, and no write.
+    let before = push_records(&store, PLEX_CONNECTION).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.unchanged), (0, 1));
     assert_eq!(plex.snapshot().2, 1);
+    assert_eq!(push_records(&store, PLEX_CONNECTION).await, before);
 
     // An upgrade during Plex's maintenance hours re-renders, but the upload
     // waits for the window to end.
@@ -901,8 +931,8 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
         vec![],
     )
     .await;
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!((summary.rendered, summary.plex.deferred), (1, 1));
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.rendered, summary.push.deferred), (1, 1));
     assert_eq!(plex.snapshot().2, 1);
 
     // After the window, the next pass uploads it.
@@ -912,15 +942,19 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
-    overlays.reconcile().await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
     assert_eq!(plex.snapshot().2, 2);
 
     // Someone picks another poster in Plex: Scryer leaves it alone, even
-    // when its own overlay changes.
+    // when its own overlay changes. Plex is not asked until there is a new
+    // overlay to upload.
     let chosen = poster(200);
     plex.select(chosen.clone());
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.plex.changed_in_plex, 1);
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (summary.push.changed_on_server, summary.push.unchanged),
+        (0, 1)
+    );
     exec(
         &datastore,
         "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
@@ -928,49 +962,49 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
     )
     .await;
     rendered_hash(overlays.process_title(TITLE).await);
+    overlays.reconcile(&[]).await.unwrap();
     let (shown, _, uploads) = plex.snapshot();
     assert_eq!((shown, uploads), (chosen.clone(), 2));
-    assert_eq!(store.status_counts().await.unwrap().plex_changed, 1);
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (0, 1, 0));
 
-    // Selecting Scryer's poster in Plex again resumes pushing.
+    // Selecting Scryer's poster in Plex again does not hand the item back by
+    // itself, but switching push off then puts the original back.
     let current = overlays.image(TITLE, "original").await.unwrap().unwrap();
     plex.select(current.bytes);
-    overlays.reconcile().await.unwrap();
-    assert_eq!(plex.snapshot().2, 3);
-    assert_eq!(store.status_counts().await.unwrap().plex_changed, 0);
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().2, 2);
+    set_push(&store, &overlays, PLEX_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, uploads) = plex.snapshot();
+    assert!(!has_marker(&shown) && !locked);
+    assert_eq!(uploads, 3);
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
 
-    // Push off: the original goes back, unlocked, and the record is gone.
-    set_plex_push(&store, false).await;
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.plex.restored, 1);
+    // Switched on again, then off: the overlay goes up, and the original
+    // comes back with the record gone.
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0));
+    set_push(&store, &overlays, PLEX_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
     let (shown, locked, _) = plex.snapshot();
     assert!(!has_marker(&shown) && !locked);
-    assert!(
-        store
-            .get_plex_state(PLEX_CONNECTION, TITLE, PLEX_ITEM)
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
 
     // A poster changed in Plex is not replaced by the restore either.
-    set_plex_push(&store, true).await;
-    overlays.reconcile().await.unwrap();
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
     plex.select(chosen.clone());
-    overlays.reconcile().await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
     store
         .set_library_config(LIBRARY, false, None)
         .await
         .unwrap();
-    overlays.reconcile().await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
     assert_eq!(plex.snapshot().0, chosen);
-    assert!(
-        store
-            .get_plex_state(PLEX_CONNECTION, TITLE, PLEX_ITEM)
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
 }
 
 // ── Plex: a movie with several versions ──────────────────────────────────
@@ -1203,11 +1237,11 @@ async fn each_version_of_a_movie_gets_its_own_poster_in_plex(
     )
     .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
     store.set_library_config(LIBRARY, true, None).await.unwrap();
-    set_plex_push(&store, true).await;
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
     // Each version gets a poster of its own, built from its own file.
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.plex.pushed, 2);
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 2);
     let (theatrical, locked, uploads) = plex.poster("v-theatrical");
     assert!(has_marker(&theatrical) && locked);
     assert_eq!(uploads, 1);
@@ -1226,10 +1260,10 @@ async fn each_version_of_a_movie_gets_its_own_poster_in_plex(
         !markers.contains(&title_marker),
         "neither is the merged poster"
     );
-    assert_eq!(store.status_counts().await.unwrap().plex_pushed, 2);
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (2, 0, 0));
 
     // Nothing changed: no uploads.
-    overlays.reconcile().await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
     assert_eq!(
         (plex.poster("v-theatrical").2, plex.poster("v-special").2),
         (1, 1)
@@ -1242,27 +1276,21 @@ async fn each_version_of_a_movie_gets_its_own_poster_in_plex(
         vec![],
     )
     .await;
-    overlays.reconcile().await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
     assert_eq!(
         (plex.poster("v-theatrical").2, plex.poster("v-special").2),
         (1, 2)
     );
 
     // Push off: both versions get the original back.
-    set_plex_push(&store, false).await;
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.plex.restored, 2);
+    set_push(&store, &overlays, PLEX_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 2);
     for key in ["v-theatrical", "v-special"] {
         let (shown, locked, _) = plex.poster(key);
         assert!(!has_marker(&shown) && !locked, "{key} restored");
     }
-    assert!(
-        store
-            .list_plex_states_for_title(TITLE)
-            .await
-            .unwrap()
-            .is_empty()
-    );
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
 }
 
 #[tokio::test]
@@ -1368,10 +1396,10 @@ async fn a_version_without_an_edition_gets_its_own_poster(
     )
     .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
     store.set_library_config(LIBRARY, true, None).await.unwrap();
-    set_plex_push(&store, true).await;
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.plex.pushed, 2, "{:?}", summary.plex);
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 2, "{:?}", summary.push);
     let (imax, imax_locked, _) = plex.poster("v-imax");
     let (plain, plain_locked, _) = plex.poster("v-plain");
     assert!(has_marker(&imax) && imax_locked);
@@ -1383,72 +1411,132 @@ async fn a_version_without_an_edition_gets_its_own_poster(
     );
 }
 
-// ── Silo ─────────────────────────────────────────────────────────────────
+// ── Jellyfin, Emby and Silo ──────────────────────────────────────────────
 
 const SILO_CONNECTION: &str = "silo-1";
 const SILO_CONTENT_ID: &str = "movie-tmdb-603";
+const JELLYFIN_CONNECTION: &str = "jellyfin-1";
+const JELLYFIN_ITEM: &str = "jf-item-1";
 
-/// One Silo title held in memory. Its thumbhash follows the poster, as
-/// Silo's does; with `no_thumbhash`, uploads report none.
+/// One Jellyfin or Emby item and one Silo title held in memory. Each image
+/// tag follows its poster, as the servers' do; with `no_thumbhash`, Silo
+/// reports none.
 #[derive(Default)]
-struct FakeSilo {
-    poster: Mutex<Vec<u8>>,
-    uploads: AtomicUsize,
-    lookups: AtomicUsize,
+struct FakeJellyfin {
+    item: Mutex<FakePlexItem>,
+    silo_poster: Mutex<Vec<u8>>,
+    silo_uploads: AtomicUsize,
+    silo_lookups: AtomicUsize,
     no_thumbhash: std::sync::atomic::AtomicBool,
 }
 
-impl FakeSilo {
+impl FakeJellyfin {
     fn thumbhash(poster: &[u8]) -> Option<String> {
         (!poster.is_empty()).then(|| format!("{:x}", poster.len() * 31 + usize::from(poster[0])))
     }
 
+    /// Someone picks another poster on the Jellyfin or Emby server.
     fn select(&self, poster: Vec<u8>) {
-        *self.poster.lock().unwrap() = poster;
+        let mut item = self.item.lock().unwrap();
+        item.poster = poster;
+        item.version += 1;
     }
 
-    fn shown(&self) -> Vec<u8> {
-        self.poster.lock().unwrap().clone()
+    fn snapshot(&self) -> (Vec<u8>, usize) {
+        let item = self.item.lock().unwrap();
+        (item.poster.clone(), item.uploads)
     }
 
-    fn uploads(&self) -> usize {
-        self.uploads.load(Ordering::SeqCst)
+    /// Someone picks another poster in Silo.
+    fn silo_select(&self, poster: Vec<u8>) {
+        *self.silo_poster.lock().unwrap() = poster;
     }
 
-    fn lookups(&self) -> usize {
-        self.lookups.load(Ordering::SeqCst)
+    fn silo_shown(&self) -> Vec<u8> {
+        self.silo_poster.lock().unwrap().clone()
+    }
+
+    fn silo_uploads(&self) -> usize {
+        self.silo_uploads.load(Ordering::SeqCst)
+    }
+
+    fn silo_lookups(&self) -> usize {
+        self.silo_lookups.load(Ordering::SeqCst)
     }
 }
 
 #[async_trait]
-impl PosterOverlaySiloClient for FakeSilo {
-    async fn item(
+impl PosterOverlayJellyfinClient for FakeJellyfin {
+    async fn primary_tags(
         &self,
-        server: &SiloServer,
+        connection: &MediaServerConnection,
+        item_ids: &[String],
+    ) -> AppResult<HashMap<String, Option<String>>> {
+        assert!(!connection.is_silo());
+        let item = self.item.lock().unwrap();
+        Ok(item_ids
+            .iter()
+            .filter(|id| id.as_str() == JELLYFIN_ITEM)
+            .map(|id| (id.clone(), Some(format!("tag-{}", item.version))))
+            .collect())
+    }
+
+    async fn upload_primary(
+        &self,
+        connection: &MediaServerConnection,
+        item_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<()> {
+        assert!(!connection.is_silo());
+        assert_eq!(item_id, JELLYFIN_ITEM);
+        let mut item = self.item.lock().unwrap();
+        item.poster = image;
+        item.version += 1;
+        item.uploads += 1;
+        Ok(())
+    }
+
+    async fn silo_existing(
+        &self,
+        connection: &MediaServerConnection,
+        content_ids: &[String],
+    ) -> AppResult<HashSet<String>> {
+        assert_eq!(connection.id, SILO_CONNECTION);
+        assert!(connection.is_silo());
+        self.silo_lookups.fetch_add(1, Ordering::SeqCst);
+        Ok(content_ids
+            .iter()
+            .filter(|id| id.as_str() == SILO_CONTENT_ID)
+            .cloned()
+            .collect())
+    }
+
+    async fn silo_poster_thumbhash(
+        &self,
+        connection: &MediaServerConnection,
         content_id: &str,
-    ) -> AppResult<Option<SiloPosterItem>> {
-        assert_eq!(server.api_key, "silo-key");
-        assert_eq!(server.connection_id, SILO_CONNECTION);
-        self.lookups.fetch_add(1, Ordering::SeqCst);
-        Ok((content_id == SILO_CONTENT_ID).then(|| SiloPosterItem {
-            poster_thumbhash: if self.no_thumbhash.load(Ordering::SeqCst) {
+    ) -> AppResult<Option<Option<String>>> {
+        assert!(connection.is_silo());
+        Ok((content_id == SILO_CONTENT_ID).then(|| {
+            if self.no_thumbhash.load(Ordering::SeqCst) {
                 None
             } else {
-                Self::thumbhash(&self.poster.lock().unwrap())
-            },
+                Self::thumbhash(&self.silo_poster.lock().unwrap())
+            }
         }))
     }
 
-    async fn upload_poster(
+    async fn silo_upload_poster(
         &self,
-        _server: &SiloServer,
+        connection: &MediaServerConnection,
         content_id: &str,
-        poster: Vec<u8>,
+        image: Vec<u8>,
     ) -> AppResult<Option<String>> {
+        assert!(connection.is_silo());
         assert_eq!(content_id, SILO_CONTENT_ID);
-        self.uploads.fetch_add(1, Ordering::SeqCst);
-        let hash = Self::thumbhash(&poster);
-        *self.poster.lock().unwrap() = poster;
+        self.silo_uploads.fetch_add(1, Ordering::SeqCst);
+        let hash = Self::thumbhash(&image);
+        *self.silo_poster.lock().unwrap() = image;
         Ok(if self.no_thumbhash.load(Ordering::SeqCst) {
             None
         } else {
@@ -1457,6 +1545,7 @@ impl PosterOverlaySiloClient for FakeSilo {
     }
 }
 
+/// A Jellyfin connection whose server was detected as Silo.
 fn silo_connection() -> MediaServerConnection {
     MediaServerConnection {
         id: SILO_CONNECTION.into(),
@@ -1465,33 +1554,54 @@ fn silo_connection() -> MediaServerConnection {
         base_url: "http://silo.local:8096".into(),
         machine_id: None,
         api_key: Some("silo-key".into()),
+        silo_api_url: Some("http://silo.local:8090".into()),
+        silo_server_id: Some("silo-server".into()),
         ..plex_connection()
     }
 }
 
-/// A Plex connection with nothing mapped and the Jellyfin connection Silo
-/// is reached through, so both push paths see the shared records.
-struct SiloAndPlexConnections;
+fn jellyfin_connection(provider: MediaServerProvider) -> MediaServerConnection {
+    MediaServerConnection {
+        id: JELLYFIN_CONNECTION.into(),
+        provider,
+        display_name: "Jellyfin".into(),
+        base_url: "http://jellyfin.local:8096".into(),
+        machine_id: None,
+        api_key: Some("jellyfin-key".into()),
+        ..plex_connection()
+    }
+}
+
+/// Fixed connections; titles are matched to server items only through
+/// `mapped`, as the catalog scan does.
+struct ListedConnections {
+    connections: Vec<MediaServerConnection>,
+    mapped: Option<(&'static str, &'static str)>,
+}
 
 #[async_trait]
-impl MediaServerConnectionRepository for SiloAndPlexConnections {
+impl MediaServerConnectionRepository for ListedConnections {
     async fn list(
         &self,
         provider: Option<MediaServerProvider>,
     ) -> AppResult<Vec<MediaServerConnection>> {
-        Ok([plex_connection(), silo_connection()]
-            .into_iter()
+        Ok(self
+            .connections
+            .iter()
             .filter(|connection| {
                 provider
                     .as_ref()
                     .is_none_or(|provider| &connection.provider == provider)
             })
+            .cloned()
             .collect())
     }
     async fn get_by_id(&self, id: &str) -> AppResult<Option<MediaServerConnection>> {
-        Ok([plex_connection(), silo_connection()]
-            .into_iter()
-            .find(|connection| connection.id == id))
+        Ok(self
+            .connections
+            .iter()
+            .find(|connection| connection.id == id)
+            .cloned())
     }
     async fn create(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
         Ok(connection)
@@ -1501,10 +1611,21 @@ impl MediaServerConnectionRepository for SiloAndPlexConnections {
     }
     async fn list_playback_items_for_entity(
         &self,
-        _entity_kind: MediaServerPlaybackEntityKind,
-        _entity_id: &str,
+        entity_kind: MediaServerPlaybackEntityKind,
+        entity_id: &str,
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        Ok(Vec::new())
+        Ok(self
+            .mapped
+            .filter(|_| entity_kind == MediaServerPlaybackEntityKind::Title && entity_id == TITLE)
+            .map(|(connection_id, item_id)| MediaServerPlaybackItem {
+                connection_id: connection_id.into(),
+                entity_kind,
+                entity_id: entity_id.into(),
+                provider_item_id: item_id.into(),
+                last_seen_at: Utc::now(),
+            })
+            .into_iter()
+            .collect())
     }
     async fn replace_playback_items_for_connection(
         &self,
@@ -1524,16 +1645,139 @@ impl MediaServerConnectionRepository for SiloAndPlexConnections {
     }
 }
 
-async fn set_silo_push(store: &PosterOverlayStore, enabled: bool) {
-    let settings = store.get_settings().await.unwrap();
-    store
-        .save_settings(&PosterOverlaySettings {
-            silo_push_enabled: enabled,
-            silo_api_url: Some("http://silo.local:8090".into()),
-            ..settings
-        })
-        .await
-        .unwrap();
+async fn insert_connection(datastore: &StoreDatastore, connection: &MediaServerConnection) {
+    let now = Utc::now();
+    let provider = match connection.provider {
+        MediaServerProvider::Plex => "plex",
+        MediaServerProvider::Jellyfin => "jellyfin",
+        MediaServerProvider::Emby => "emby",
+    };
+    exec(
+        datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, {}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(connection.id.clone()),
+            SqlArg::Text(provider.into()),
+            SqlArg::Text(connection.display_name.clone()),
+            SqlArg::Text(connection.base_url.clone()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn pushes_to_jellyfin_and_emby_only_on_change_and_respects_posters_changed_there() {
+    for provider in [MediaServerProvider::Jellyfin, MediaServerProvider::Emby] {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+            .await
+            .expect("sqlite services");
+        pushes_to_jellyfin_only_on_change(services.datastore(), dir.path(), provider).await;
+    }
+}
+
+async fn pushes_to_jellyfin_only_on_change(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+    provider: MediaServerProvider,
+) {
+    seed(&datastore).await;
+    let connection = jellyfin_connection(provider.clone());
+    insert_connection(&datastore, &connection).await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let server = Arc::new(FakeJellyfin::default());
+    let theirs = poster(77);
+    server.select(theirs.clone());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_jellyfin(
+        Arc::new(ListedConnections {
+            connections: vec![connection],
+            mapped: Some((JELLYFIN_CONNECTION, JELLYFIN_ITEM)),
+        }),
+        server.clone(),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+
+    // Push off: rendering never touches the server.
+    rendered_hash(overlays.process_title(TITLE).await);
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 0);
+
+    // Push on: the overlay goes to the item the catalog matched.
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1, "{provider:?}");
+    let (shown, uploads) = server.snapshot();
+    assert!(has_marker(&shown));
+    assert_eq!(uploads, 1);
+    assert_eq!(push_totals(&store, JELLYFIN_CONNECTION).await, (1, 0, 0));
+
+    // Nothing changed: no upload.
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.unchanged), (0, 1));
+    assert_eq!(server.snapshot().1, 1);
+
+    // A new overlay is uploaded once.
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 3840, video_height = 2160 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    overlays.reconcile(&[]).await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 2);
+
+    // Someone picks another poster there: it is left alone, and counted
+    // when the next overlay would replace it.
+    server.select(theirs.clone());
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (summary.push.changed_on_server, summary.push.unchanged),
+        (0, 1)
+    );
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.changed_on_server, 1);
+    assert_eq!(server.snapshot(), (theirs.clone(), 2));
+    assert_eq!(push_totals(&store, JELLYFIN_CONNECTION).await, (0, 1, 0));
+
+    // Push off: the changed poster stays, and the record goes.
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, false).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot(), (theirs.clone(), 2));
+    assert!(push_records(&store, JELLYFIN_CONNECTION).await.is_empty());
+
+    // Pushed again, then turned off: the original goes back.
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 3);
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, uploads) = server.snapshot();
+    assert!(!has_marker(&shown) && !shown.is_empty());
+    assert_eq!(uploads, 4);
+    assert!(push_records(&store, JELLYFIN_CONNECTION).await.is_empty());
+
+    // Idle: nothing left to restore, nothing uploaded.
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert!(summary.push.is_quiet(), "{:?}", summary.push);
+    assert_eq!(server.snapshot().1, 4);
 }
 
 #[tokio::test]
@@ -1593,25 +1837,8 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
 ) {
     seed(&datastore).await;
     let now = Utc::now();
-    for (id, provider, base_url) in [
-        (PLEX_CONNECTION, "plex", "http://plex.local:32400"),
-        (SILO_CONNECTION, "jellyfin", "http://silo.local:8096"),
-    ] {
-        exec(
-            &datastore,
-            "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
-             VALUES ({}, {}, {}, {}, {}, {})",
-            vec![
-                SqlArg::Text(id.into()),
-                SqlArg::Text(provider.into()),
-                SqlArg::Text(id.into()),
-                SqlArg::Text(base_url.into()),
-                SqlArg::Timestamp(now),
-                SqlArg::Timestamp(now),
-            ],
-        )
-        .await;
-    }
+    insert_connection(&datastore, &plex_connection()).await;
+    insert_connection(&datastore, &silo_connection()).await;
     exec(
         &datastore,
         "INSERT INTO title_external_ids (id, title_id, source, external_id, created_at)
@@ -1622,40 +1849,30 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
 
     let fetch = Arc::new(ScriptedFetch::default());
     fetch.serve(poster(10));
-    let silo = Arc::new(FakeSilo::default());
+    let silo = Arc::new(FakeJellyfin::default());
     let theirs = poster(77);
-    silo.select(theirs.clone());
+    silo.silo_select(theirs.clone());
     let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let connections = Arc::new(ListedConnections {
+        connections: vec![plex_connection(), silo_connection()],
+        mapped: None,
+    });
     let overlays = AppPosterOverlayServices::new(
         store.clone(),
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
-    .with_plex(
-        Arc::new(SiloAndPlexConnections),
-        Arc::new(FakePlex::default()),
-    )
-    .with_silo(Arc::new(SiloAndPlexConnections), silo.clone());
-    // The push server type is stored, and defaults to Silo.
-    let settings = store.get_settings().await.unwrap();
-    assert_eq!(settings.silo_server_kind, PosterPushServerKind::Silo);
-    let jellyfin = PosterOverlaySettings {
-        silo_server_kind: PosterPushServerKind::Jellyfin,
-        ..settings.clone()
-    };
-    store.save_settings(&jellyfin).await.unwrap();
-    assert_eq!(store.get_settings().await.unwrap(), jellyfin);
-    store.save_settings(&settings).await.unwrap();
+    .with_plex(connections.clone(), Arc::new(FakePlex::default()))
+    .with_jellyfin(connections, silo.clone());
     store.set_library_config(LIBRARY, true, None).await.unwrap();
-    let silo_record = || store.get_plex_state(SILO_CONNECTION, TITLE, SILO_CONTENT_ID);
+    let silo_record = || push_records(&store, SILO_CONNECTION);
 
     // Push off: rendering never touches Silo.
     rendered_hash(overlays.process_title(TITLE).await);
-    assert_eq!(silo.uploads(), 0);
-    // A rendered title without a Silo push record counts as not found.
-    assert_eq!(store.status_counts().await.unwrap().silo_missing, 1);
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((silo.silo_uploads(), silo.silo_lookups()), (0, 0));
 
-    // One with nothing downloaded is not in Silo's libraries: it is neither
-    // counted nor looked up.
+    // A title with nothing downloaded is not in Silo's libraries: it is not
+    // looked up.
     exec(
         &datastore,
         "INSERT INTO titles (id, name, facet, created_at, root_folder_id)
@@ -1670,18 +1887,10 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
     )
     .await;
     rendered_hash(overlays.process_title(TITLE).await);
-    assert_eq!(store.status_counts().await.unwrap().silo_missing, 0);
-    set_silo_push(&store, true).await;
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(
-        (
-            summary.silo.pushed,
-            summary.silo.not_in_silo,
-            silo.lookups()
-        ),
-        (0, 0, 0)
-    );
-    set_silo_push(&store, false).await;
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, silo.silo_lookups()), (0, 0));
+    set_push(&store, &overlays, SILO_CONNECTION, false).await;
     exec(
         &datastore,
         "UPDATE media_files SET title_id = {} WHERE id = 'file-1'",
@@ -1692,23 +1901,20 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
 
     // Push on: the overlay is uploaded under the title's TMDB content ID,
     // and only Silo's counts move.
-    set_silo_push(&store, true).await;
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.silo.pushed, 1);
-    assert!(has_marker(&silo.shown()));
-    assert_eq!(silo.uploads(), 1);
-    let counts = store.status_counts().await.unwrap();
-    assert_eq!(
-        (counts.silo_pushed, counts.silo_failed, counts.silo_missing),
-        (1, 0, 0)
-    );
-    assert_eq!(counts.plex_pushed, 0);
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert!(has_marker(&silo.silo_shown()));
+    assert_eq!(silo.silo_uploads(), 1);
+    assert_eq!(push_totals(&store, SILO_CONNECTION).await, (1, 0, 0));
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (0, 0, 0));
 
-    // Nothing changed: no upload. Plex push is off, so Plex's restore runs
-    // over the shared table every pass and must leave Silo's record alone.
-    overlays.reconcile().await.unwrap();
-    assert_eq!(silo.uploads(), 1);
-    assert!(silo_record().await.unwrap().is_some());
+    // Nothing changed: no upload and no further lookup. Plex push is off,
+    // and its restore must leave Silo's record alone.
+    let lookups = silo.silo_lookups();
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((silo.silo_uploads(), silo.silo_lookups()), (1, lookups));
+    assert_eq!(silo_record().await.len(), 1);
 
     // A new overlay is uploaded once.
     exec(
@@ -1717,40 +1923,53 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
         vec![],
     )
     .await;
-    overlays.reconcile().await.unwrap();
-    assert_eq!(silo.uploads(), 2);
+    overlays.reconcile(&[]).await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(silo.silo_uploads(), 2);
 
-    // Someone picks another poster in Silo: it is left alone and counted.
-    silo.select(theirs.clone());
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.silo.changed_in_silo, 1);
-    assert_eq!((silo.shown(), silo.uploads()), (theirs.clone(), 2));
-    assert_eq!(store.status_counts().await.unwrap().silo_changed, 1);
+    // Someone picks another poster in Silo: it is left alone, and counted
+    // when the next overlay would replace it.
+    silo.silo_select(theirs.clone());
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (summary.push.changed_on_server, summary.push.unchanged),
+        (0, 1)
+    );
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.changed_on_server, 1);
+    assert_eq!((silo.silo_shown(), silo.silo_uploads()), (theirs.clone(), 2));
+    assert_eq!(push_totals(&store, SILO_CONNECTION).await, (0, 1, 0));
 
     // Push off: a poster changed in Silo is not replaced by the restore, and
     // the record goes.
-    set_silo_push(&store, false).await;
-    overlays.reconcile().await.unwrap();
-    assert_eq!((silo.shown(), silo.uploads()), (theirs.clone(), 2));
-    assert!(silo_record().await.unwrap().is_none());
+    set_push(&store, &overlays, SILO_CONNECTION, false).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((silo.silo_shown(), silo.silo_uploads()), (theirs.clone(), 2));
+    assert!(silo_record().await.is_empty());
 
     // Pushed again, then turned off: the original goes back.
-    set_silo_push(&store, true).await;
-    overlays.reconcile().await.unwrap();
-    assert_eq!(silo.uploads(), 3);
-    set_silo_push(&store, false).await;
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(summary.silo.restored, 1);
-    assert!(!has_marker(&silo.shown()));
-    assert!(silo_record().await.unwrap().is_none());
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(silo.silo_uploads(), 3);
+    set_push(&store, &overlays, SILO_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    assert!(!has_marker(&silo.silo_shown()));
+    assert!(silo_record().await.is_empty());
 
     // A Silo that reports no thumbhash is kept current without uploading on
     // every pass, and is never mistaken for a poster changed there.
     silo.no_thumbhash.store(true, Ordering::SeqCst);
-    set_silo_push(&store, true).await;
-    overlays.reconcile().await.unwrap();
-    let uploads = silo.uploads();
-    let summary = overlays.reconcile().await.unwrap();
-    assert_eq!(silo.uploads(), uploads);
-    assert_eq!(summary.silo.changed_in_silo, 0);
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    let uploads = silo.silo_uploads();
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(silo.silo_uploads(), uploads);
+    assert_eq!(summary.push.changed_on_server, 0);
 }

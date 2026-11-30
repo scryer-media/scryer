@@ -7,6 +7,7 @@ mod collections;
 mod fields;
 mod plex;
 mod ports;
+mod push;
 pub mod reasons;
 mod runtime;
 mod service;
@@ -29,23 +30,24 @@ pub use fields::{
     condition_values, edition_from_file_name, edition_token, input_hash,
     is_possible_condition_value, template_version,
 };
-pub use plex::{PLEX_POSTER_CHANGED_IN_PLEX, PlexSyncCounts, maintenance_remaining};
+pub use plex::maintenance_remaining;
 pub use ports::{
     CollectionPosterRequest, DEFAULT_OVERLAY_PARALLELISM,
     DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, MAX_OVERLAY_PARALLELISM,
     MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PlexCollectionList, PlexCollectionMember,
     PlexCollectionRef, PlexCollectionTitle, PlexMaintenanceWindow, PlexMovieVersion,
-    PlexPosterItem, PosterOverlayEngine, PosterOverlayInputs, PosterOverlayLibraryConfig,
-    PosterOverlayPlexClient, PosterOverlayPlexState, PosterOverlayPreviewPoster,
+    PlexPosterItem, PosterOverlayEngine, PosterOverlayInputs, PosterOverlayJellyfinClient,
+    PosterOverlayLibraryConfig, PosterOverlayPlexClient, PosterOverlayPreviewPoster,
     PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
-    PosterOverlayRepository, PosterOverlaySettings, PosterOverlaySiloClient, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant, PosterPushServerKind,
-    SiloPosterItem, SiloServer,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts,
+    PosterPushState,
 };
+pub use push::PosterPushCounts;
 pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
 pub use service::{
     AppPosterOverlayServices, PosterOverlayImage, PosterOverlayOutcome, PosterOverlayOverview,
     PosterOverlayPassProgress, PosterOverlayPassSummary, PosterOverlayPreview,
-    PosterOverlayPreviewChoice, overlay_title_for_proxy_source,
+    PosterOverlayPreviewChoice, PosterPushTarget, overlay_title_for_proxy_source,
 };
-pub use silo::{SILO_POSTER_CHANGED_IN_SILO, SiloSyncCounts, silo_content_ids};
+pub use silo::silo_content_ids;

@@ -13,7 +13,7 @@
 //! Personal lists are never mirrored: a Plex collection would show what a
 //! member follows to everyone who uses the server.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::Utc;
 use scryer_domain::{
@@ -28,9 +28,10 @@ use super::fields::blake3_hex;
 use super::plex::PlexPush;
 use super::ports::{
     CollectionPosterRequest, PlexCollectionMember, PlexCollectionRef, PlexCollectionTitle,
-    PlexPosterItem,
+    PlexPosterItem, PosterOverlayInputs,
 };
-use super::service::AppPosterOverlayServices;
+use super::push::may_have_plex_versions;
+use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use crate::lists::ListSubscriptionQuery;
 use crate::{AppError, AppResult, AppUseCase};
 
@@ -255,6 +256,25 @@ fn member_title_ids(rows: &[ListMembership]) -> Vec<String> {
 }
 
 type MemberKey = (String, String);
+/// `(connection id, subscription id, provider item id)`.
+type MemberId = (String, String, String);
+
+/// Member row changes, written in one transaction per server.
+#[derive(Default)]
+struct MemberWrites {
+    saved: Vec<PlexCollectionMember>,
+    deleted: Vec<MemberId>,
+}
+
+impl MemberWrites {
+    fn forget(&mut self, member: &PlexCollectionMember) {
+        self.deleted.push((
+            member.connection_id.clone(),
+            member.subscription_id.clone(),
+            member.provider_item_id.clone(),
+        ));
+    }
+}
 
 impl AppPosterOverlayServices {
     /// Bring every Plex server's list collections in line with `sources`.
@@ -277,6 +297,9 @@ impl AppPosterOverlayServices {
                 return counts;
             }
         };
+        if connections.is_empty() {
+            return counts;
+        }
         let members = match self.repository.list_plex_collection_members().await {
             Ok(members) => members,
             Err(error) => {
@@ -285,21 +308,39 @@ impl AppPosterOverlayServices {
                 return counts;
             }
         };
-        if connections.is_empty() {
-            return counts;
+        let mut members_by_connection: HashMap<&str, Vec<PlexCollectionMember>> = HashMap::new();
+        for member in &members {
+            members_by_connection
+                .entry(member.connection_id.as_str())
+                .or_default()
+                .push(member.clone());
         }
         let titles = self
             .repository
             .list_plex_collection_titles()
             .await
             .unwrap_or_default();
-        let mut items_by_title: HashMap<(String, String), Vec<String>> = HashMap::new();
+        let source_titles = sources
+            .iter()
+            .flat_map(|source| source.title_ids.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let mapped = match self.catalog_items(plex, &source_titles).await {
+            Ok(mapped) => mapped,
+            Err(error) => {
+                tracing::warn!(%error, "could not read the Plex items titles are matched to");
+                counts.failed += 1;
+                return counts;
+            }
+        };
+        // Titles read for a version lookup, across servers.
+        let mut checked: HashSet<String> = HashSet::new();
+        let mut candidates: HashMap<String, PosterOverlayInputs> = HashMap::new();
         for connection in &connections {
-            let existing = members
-                .iter()
-                .filter(|member| member.connection_id == connection.id)
-                .cloned()
-                .collect::<Vec<_>>();
+            let existing = members_by_connection
+                .remove(connection.id.as_str())
+                .unwrap_or_default();
             if sources.is_empty() && existing.is_empty() {
                 continue;
             }
@@ -307,26 +348,69 @@ impl AppPosterOverlayServices {
                 counts.deferred += 1;
                 continue;
             }
+            // Items a title was put in a collection with before stand for it
+            // until the catalog scan matches it.
+            let mut recorded: HashMap<&str, BTreeSet<String>> = HashMap::new();
+            for member in existing.iter().filter(|member| member.pushed_at.is_some()) {
+                recorded
+                    .entry(member.title_id.as_str())
+                    .or_default()
+                    .insert(member.provider_item_id.clone());
+            }
+            let mut items_by_title: HashMap<&str, Vec<String>> = HashMap::new();
+            let mut unmatched = Vec::new();
+            for title_id in &source_titles {
+                if let Some(items) = mapped.get(&(connection.id.clone(), title_id.clone())) {
+                    items_by_title.insert(title_id, items.clone());
+                } else if let Some(items) = recorded.get(title_id.as_str()) {
+                    items_by_title.insert(title_id, items.iter().cloned().collect());
+                } else {
+                    unmatched.push(title_id.clone());
+                }
+            }
+            if !unmatched.is_empty() {
+                let unread = unmatched
+                    .iter()
+                    .filter(|title_id| checked.insert((*title_id).clone()))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                candidates.extend(self.version_candidates(&unread).await);
+                for title_id in &unmatched {
+                    let Some(inputs) = candidates.get(title_id) else {
+                        continue;
+                    };
+                    let (Some(name), Some(tmdb_id)) =
+                        (inputs.title_name.as_deref(), inputs.tmdb_id.as_deref())
+                    else {
+                        continue;
+                    };
+                    match plex
+                        .client
+                        .find_movie_versions(connection, name, tmdb_id)
+                        .await
+                    {
+                        Ok(versions) => {
+                            items_by_title.insert(
+                                title_id,
+                                versions
+                                    .into_iter()
+                                    .map(|version| version.item.rating_key)
+                                    .collect(),
+                            );
+                        }
+                        Err(error) => tracing::debug!(
+                            title_id,
+                            connection_id = %connection.id,
+                            %error,
+                            "could not find a movie's versions in Plex for a collection"
+                        ),
+                    }
+                }
+            }
             let mut desired: BTreeMap<MemberKey, (String, String)> = BTreeMap::new();
             for source in sources {
                 for title_id in &source.title_ids {
-                    let cache_key = (connection.id.clone(), title_id.clone());
-                    if !items_by_title.contains_key(&cache_key) {
-                        let keys = match self.collection_items(plex, connection, title_id).await {
-                            Ok(keys) => keys,
-                            Err(error) => {
-                                tracing::debug!(
-                                    title_id,
-                                    connection_id = %connection.id,
-                                    %error,
-                                    "could not find a title's Plex items for a collection"
-                                );
-                                Vec::new()
-                            }
-                        };
-                        items_by_title.insert(cache_key.clone(), keys);
-                    }
-                    for key in &items_by_title[&cache_key] {
+                    for key in items_by_title.get(title_id.as_str()).into_iter().flatten() {
                         desired.insert(
                             (source.subscription_id.clone(), key.clone()),
                             (title_id.clone(), source.name.clone()),
@@ -369,6 +453,58 @@ impl AppPosterOverlayServices {
         counts
     }
 
+    /// The Plex items the catalog scan matched each title to, by connection
+    /// and title, read in one statement for the whole list.
+    async fn catalog_items(
+        &self,
+        plex: &PlexPush,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<(String, String), Vec<String>>> {
+        let mut mapped: HashMap<(String, String), Vec<String>> = HashMap::new();
+        if title_ids.is_empty() {
+            return Ok(mapped);
+        }
+        let entities = title_ids
+            .iter()
+            .map(|id| (MediaServerPlaybackEntityKind::Title, id.clone()))
+            .collect::<Vec<_>>();
+        for item in plex
+            .connections
+            .list_playback_items_for_entities(&entities)
+            .await?
+        {
+            mapped
+                .entry((item.connection_id, item.entity_id))
+                .or_default()
+                .push(item.provider_item_id);
+        }
+        Ok(mapped)
+    }
+
+    /// Of titles a server has not matched, those Plex may show as several
+    /// versions of a movie, which the catalog scan does not match; only
+    /// those are looked up in Plex by title and TMDB id.
+    async fn version_candidates(
+        &self,
+        title_ids: &[String],
+    ) -> HashMap<String, PosterOverlayInputs> {
+        let mut candidates = HashMap::new();
+        for page in title_ids.chunks(OVERLAY_PASS_PAGE) {
+            match self.repository.load_inputs_many(page).await {
+                Ok(inputs) => candidates.extend(
+                    inputs
+                        .into_iter()
+                        .filter(may_have_plex_versions)
+                        .map(|inputs| (inputs.title_id.clone(), inputs)),
+                ),
+                Err(error) => {
+                    tracing::warn!(%error, "could not read titles to look up in Plex");
+                }
+            }
+        }
+        candidates
+    }
+
     /// Give each list's collection on `connection` its sort title and, when
     /// switched on, its poster, in every section it exists in. Plex is asked
     /// only when Scryer's side changed since the last push or Plex made the
@@ -383,33 +519,42 @@ impl AppPosterOverlayServices {
         titles: &[PlexCollectionTitle],
     ) -> LookCounts {
         let mut counts = LookCounts::default();
-        let recorded = titles
+        let sorted_lists = sources
+            .iter()
+            .filter(|source| source.sort_title.is_some())
+            .map(|source| source.subscription_id.as_str())
+            .collect::<HashSet<_>>();
+        let mut recorded: HashMap<(&str, &str), &PlexCollectionTitle> = HashMap::new();
+        for title in titles
             .iter()
             .filter(|title| title.connection_id == connection.id)
-            .collect::<Vec<_>>();
-        for title in recorded.iter().filter(|title| {
-            !sources.iter().any(|source| {
-                source.subscription_id == title.subscription_id && source.sort_title.is_some()
-            })
-        }) {
-            let _ = self
-                .repository
-                .delete_plex_collection_title(
-                    &title.connection_id,
-                    &title.subscription_id,
-                    &title.section_id,
-                )
-                .await;
+        {
+            if sorted_lists.contains(title.subscription_id.as_str()) {
+                recorded.insert(
+                    (title.subscription_id.as_str(), title.section_id.as_str()),
+                    title,
+                );
+            } else {
+                let _ = self
+                    .repository
+                    .delete_plex_collection_title(
+                        &title.connection_id,
+                        &title.subscription_id,
+                        &title.section_id,
+                    )
+                    .await;
+            }
         }
+        // A collection exists only once an item is in it.
+        let populated = desired
+            .keys()
+            .map(|(subscription_id, _)| subscription_id.as_str())
+            .collect::<HashSet<_>>();
         for source in sources {
             let Some(sort_title) = source.sort_title.as_deref() else {
                 continue;
             };
-            // A collection exists only once an item is in it.
-            if !desired
-                .keys()
-                .any(|(subscription_id, _)| subscription_id == &source.subscription_id)
-            {
+            if !populated.contains(source.subscription_id.as_str()) {
                 continue;
             }
             let collections = match plex.client.find_collections(connection, &source.name).await {
@@ -427,11 +572,10 @@ impl AppPosterOverlayServices {
             };
             for collection in collections {
                 let previous = recorded
-                    .iter()
-                    .find(|title| {
-                        title.subscription_id == source.subscription_id
-                            && title.section_id == collection.section_id
-                    })
+                    .get(&(
+                        source.subscription_id.as_str(),
+                        collection.section_id.as_str(),
+                    ))
                     .copied();
                 let same_collection =
                     previous.is_some_and(|title| title.collection_key == collection.rating_key);
@@ -544,45 +688,9 @@ impl AppPosterOverlayServices {
         Ok(true)
     }
 
-    /// The Plex items a title has on `connection`: the one the catalog scan
-    /// matched, else each version of a movie found by title and TMDB id.
-    async fn collection_items(
-        &self,
-        plex: &PlexPush,
-        connection: &MediaServerConnection,
-        title_id: &str,
-    ) -> AppResult<Vec<String>> {
-        let mapped = plex
-            .connections
-            .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Title, title_id)
-            .await?
-            .into_iter()
-            .filter(|item| item.connection_id == connection.id)
-            .map(|item| item.provider_item_id)
-            .collect::<Vec<_>>();
-        if !mapped.is_empty() {
-            return Ok(mapped);
-        }
-        let Some(inputs) = self.repository.load_inputs(title_id).await? else {
-            return Ok(Vec::new());
-        };
-        let (Some(name), Some(tmdb_id)) = (inputs.title_name, inputs.tmdb_id) else {
-            return Ok(Vec::new());
-        };
-        if inputs.facet.as_deref() != Some("movie") {
-            return Ok(Vec::new());
-        }
-        Ok(plex
-            .client
-            .find_movie_versions(connection, &name, &tmdb_id)
-            .await?
-            .into_iter()
-            .map(|version| version.item.rating_key)
-            .collect())
-    }
-
     /// Change each Plex item on `connection` whose managed collections
-    /// differ from `desired`, and record what each item now carries.
+    /// differ from `desired`, and record what each item now carries, in one
+    /// write for the server.
     async fn apply_collections(
         &self,
         plex: &PlexPush,
@@ -603,30 +711,38 @@ impl AppPosterOverlayServices {
                 )
             })
             .collect::<HashMap<_, _>>();
-        let mut item_keys = desired
+        // What each item should carry, and the rows recorded for it.
+        let mut wanted_by_item: BTreeMap<&str, Vec<(&MemberKey, &(String, String))>> =
+            BTreeMap::new();
+        for entry in desired {
+            wanted_by_item
+                .entry(entry.0.1.as_str())
+                .or_default()
+                .push(entry);
+        }
+        let mut rows_by_item: BTreeMap<&str, Vec<&PlexCollectionMember>> = BTreeMap::new();
+        for member in existing {
+            rows_by_item
+                .entry(member.provider_item_id.as_str())
+                .or_default()
+                .push(member);
+        }
+        let item_keys = wanted_by_item
             .keys()
-            .map(|(_, item)| item.clone())
+            .chain(rows_by_item.keys())
+            .copied()
             .collect::<BTreeSet<_>>();
-        item_keys.extend(
-            existing
-                .iter()
-                .map(|member| member.provider_item_id.clone()),
-        );
+        let no_rows = Vec::new();
+        let no_wanted = Vec::new();
+        let mut writes = MemberWrites::default();
 
         for item_key in item_keys {
-            // Names this item should carry, and the rows that ask for them.
-            let wanted = desired
-                .iter()
-                .filter(|((_, item), _)| item == &item_key)
-                .collect::<Vec<_>>();
+            let wanted = wanted_by_item.get(item_key).unwrap_or(&no_wanted);
+            let rows = rows_by_item.get(item_key).unwrap_or(&no_rows);
             let wanted_names = wanted
                 .iter()
                 .map(|(_, (_, name))| name.clone())
                 .collect::<BTreeSet<_>>();
-            let rows = existing
-                .iter()
-                .filter(|member| member.provider_item_id == item_key)
-                .collect::<Vec<_>>();
             let in_place = rows
                 .iter()
                 .filter(|member| member.pushed_at.is_some())
@@ -640,7 +756,7 @@ impl AppPosterOverlayServices {
                 .iter()
                 .filter(|((subscription_id, _), (_, name))| {
                     existing_by_key
-                        .get(&(subscription_id.clone(), item_key.clone()))
+                        .get(&(subscription_id.clone(), item_key.to_string()))
                         .is_none_or(|member| {
                             member.pushed_at.is_none()
                                 || member.last_error.is_some()
@@ -651,55 +767,48 @@ impl AppPosterOverlayServices {
                 .collect::<BTreeSet<_>>()
                 .into_iter()
                 .collect::<Vec<_>>();
+            let unwanted_rows = rows.iter().filter(|member| {
+                !desired.contains_key(&(
+                    member.subscription_id.clone(),
+                    member.provider_item_id.clone(),
+                ))
+            });
             if to_remove.is_empty() && to_add.is_empty() {
                 counts.unchanged += wanted.len();
                 // Rows of lists no longer mirrored whose name another list
                 // still uses: the item keeps the name, the row goes.
-                for member in rows.iter().filter(|member| {
-                    !desired.contains_key(&(
-                        member.subscription_id.clone(),
-                        member.provider_item_id.clone(),
-                    ))
-                }) {
-                    let _ = self.forget_member(member).await;
+                for member in unwanted_rows {
+                    writes.forget(member);
                 }
                 continue;
             }
 
             let outcome = self
-                .change_item(plex, connection, &item_key, &to_remove, &to_add)
+                .change_item(plex, connection, item_key, &to_remove, &to_add)
                 .await;
             match outcome {
                 Ok(true) => {
                     counts.added += to_add.len();
                     counts.removed += to_remove.len();
-                    for ((subscription_id, _), (title_id, name)) in &wanted {
-                        let _ = self
-                            .repository
-                            .save_plex_collection_member(&PlexCollectionMember {
-                                connection_id: connection.id.clone(),
-                                subscription_id: subscription_id.clone(),
-                                provider_item_id: item_key.clone(),
-                                title_id: title_id.clone(),
-                                collection_name: name.clone(),
-                                pushed_at: Some(Utc::now()),
-                                last_error: None,
-                            })
-                            .await;
+                    for ((subscription_id, _), (title_id, name)) in wanted {
+                        writes.saved.push(PlexCollectionMember {
+                            connection_id: connection.id.clone(),
+                            subscription_id: subscription_id.clone(),
+                            provider_item_id: item_key.to_string(),
+                            title_id: title_id.clone(),
+                            collection_name: name.clone(),
+                            pushed_at: Some(Utc::now()),
+                            last_error: None,
+                        });
                     }
-                    for member in rows.iter().filter(|member| {
-                        !desired.contains_key(&(
-                            member.subscription_id.clone(),
-                            member.provider_item_id.clone(),
-                        ))
-                    }) {
-                        let _ = self.forget_member(member).await;
+                    for member in unwanted_rows {
+                        writes.forget(member);
                     }
                 }
                 // The item is gone from Plex: nothing left to change there.
                 Ok(false) => {
-                    for member in &rows {
-                        let _ = self.forget_member(member).await;
+                    for member in rows {
+                        writes.forget(member);
                     }
                 }
                 Err(error) => {
@@ -711,46 +820,48 @@ impl AppPosterOverlayServices {
                         "could not update a Plex item's collections"
                     );
                     counts.failed += 1;
-                    for ((subscription_id, _), (title_id, name)) in &wanted {
+                    for ((subscription_id, _), (title_id, name)) in wanted {
                         let previous = existing_by_key
-                            .get(&(subscription_id.clone(), item_key.clone()))
+                            .get(&(subscription_id.clone(), item_key.to_string()))
                             .copied();
-                        let _ = self
-                            .repository
-                            .save_plex_collection_member(&PlexCollectionMember {
-                                connection_id: connection.id.clone(),
-                                subscription_id: subscription_id.clone(),
-                                provider_item_id: item_key.clone(),
-                                title_id: title_id.clone(),
-                                // Keep the name the item still carries so a
-                                // retried rename removes the right one.
-                                collection_name: previous
-                                    .filter(|member| member.pushed_at.is_some())
-                                    .map_or_else(
-                                        || name.clone(),
-                                        |member| member.collection_name.clone(),
-                                    ),
-                                pushed_at: previous.and_then(|member| member.pushed_at),
-                                last_error: Some(message.clone()),
-                            })
-                            .await;
+                        writes.saved.push(PlexCollectionMember {
+                            connection_id: connection.id.clone(),
+                            subscription_id: subscription_id.clone(),
+                            provider_item_id: item_key.to_string(),
+                            title_id: title_id.clone(),
+                            // Keep the name the item still carries so a
+                            // retried rename removes the right one.
+                            collection_name: previous
+                                .filter(|member| member.pushed_at.is_some())
+                                .map_or_else(
+                                    || name.clone(),
+                                    |member| member.collection_name.clone(),
+                                ),
+                            pushed_at: previous.and_then(|member| member.pushed_at),
+                            last_error: Some(message.clone()),
+                        });
                     }
-                    for member in rows.iter().filter(|member| {
-                        !desired.contains_key(&(
-                            member.subscription_id.clone(),
-                            member.provider_item_id.clone(),
-                        ))
-                    }) {
-                        let _ = self
-                            .repository
-                            .save_plex_collection_member(&PlexCollectionMember {
-                                last_error: Some(message.clone()),
-                                ..(*member).clone()
-                            })
-                            .await;
+                    for member in unwanted_rows {
+                        writes.saved.push(PlexCollectionMember {
+                            last_error: Some(message.clone()),
+                            ..(*member).clone()
+                        });
                     }
                 }
             }
+        }
+        if (!writes.saved.is_empty() || !writes.deleted.is_empty())
+            && let Err(error) = self
+                .repository
+                .write_plex_collection_members(&writes.saved, &writes.deleted)
+                .await
+        {
+            tracing::warn!(
+                connection_id = %connection.id,
+                %error,
+                "could not record Plex collection members"
+            );
+            counts.failed += 1;
         }
         counts
     }
@@ -782,16 +893,6 @@ impl AppPosterOverlayServices {
         Ok(true)
     }
 
-    async fn forget_member(&self, member: &PlexCollectionMember) -> AppResult<()> {
-        self.repository
-            .delete_plex_collection_member(
-                &member.connection_id,
-                &member.subscription_id,
-                &member.provider_item_id,
-            )
-            .await
-    }
-
     /// Ask the worker to sync list collections now.
     pub fn request_collection_sync(&self) {
         self.collections_wake.notify_one();
@@ -808,7 +909,12 @@ struct CollectionPlace {
 impl AppUseCase {
     fn require_collections(&self) -> AppResult<&AppPosterOverlayServices> {
         self.poster_overlays()
-            .ok_or_else(|| AppError::Validation("Plex collections are not available".into()))
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
+                    "Plex collections are not available",
+                )
+            })
     }
 
     async fn collection_subscriptions(&self) -> AppResult<Vec<ListSubscription>> {
@@ -1071,8 +1177,9 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| AppError::NotFound("list".into()))?;
         if subscription.scope != ListScope::Public {
-            return Err(AppError::Validation(
-                "only public lists can be mirrored into Plex".into(),
+            return Err(AppError::validation_refused(
+                super::reasons::COLLECTION_LIST_NOT_PUBLIC,
+                "only public lists can be mirrored into Plex",
             ));
         }
         Ok(subscription)
@@ -1150,8 +1257,9 @@ impl AppUseCase {
             .plex_collection_places(overlays, &subscriptions)
             .await?;
         let Some(place) = places.get(subscription_id).copied() else {
-            return Err(AppError::Validation(
-                "the list is not shown in Plex as a collection".into(),
+            return Err(AppError::validation_refused(
+                super::reasons::COLLECTION_NOT_SHOWN,
+                "the list is not shown in Plex as a collection",
             ));
         };
         let provider_lists = subscriptions
@@ -1193,8 +1301,9 @@ impl AppUseCase {
             .into_iter()
             .collect::<BTreeMap<_, _>>();
         if !slots.contains_key(provider) {
-            return Err(AppError::Validation(
-                "the provider has no lists shown in Plex".into(),
+            return Err(AppError::validation_refused(
+                super::reasons::COLLECTION_PROVIDER_NOT_SHOWN,
+                "the provider has no lists shown in Plex",
             ));
         }
         let moved = move_provider(&slots, provider, up);
@@ -1224,7 +1333,10 @@ impl AppUseCase {
                 parse_poster_colour(value)
                     .map(|_| value.to_ascii_uppercase())
                     .ok_or_else(|| {
-                        AppError::Validation(format!("\"{value}\" is not a colour; use #rrggbb"))
+                        AppError::validation_refused(
+                            super::reasons::COLLECTION_COLOUR_INVALID,
+                            format!("\"{value}\" is not a colour; use #rrggbb"),
+                        )
                     })
             })
             .transpose()?;
@@ -1236,9 +1348,10 @@ impl AppUseCase {
             .as_ref()
             .is_some_and(|text| text.chars().count() > MAX_COLLECTION_POSTER_TEXT)
         {
-            return Err(AppError::Validation(format!(
-                "the label may be at most {MAX_COLLECTION_POSTER_TEXT} characters"
-            )));
+            return Err(AppError::validation_refused(
+                super::reasons::COLLECTION_TEXT_TOO_LONG,
+                format!("the label may be at most {MAX_COLLECTION_POSTER_TEXT} characters"),
+            ));
         }
         let request = poster_request(
             &subscription.source.provider,
@@ -1347,8 +1460,9 @@ impl AppUseCase {
             .iter()
             .any(|list| list.subscription_id == subscription_id && list.enabled);
         if !mirrored {
-            return Err(AppError::Validation(
-                "show the list in Plex as a collection first".into(),
+            return Err(AppError::validation_refused(
+                super::reasons::COLLECTION_NOT_SHOWN,
+                "show the list in Plex as a collection first",
             ));
         }
         Ok(subscription)

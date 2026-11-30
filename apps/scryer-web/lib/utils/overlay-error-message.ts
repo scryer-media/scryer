@@ -1,31 +1,56 @@
 import type { Translate } from "@/components/root/types";
-import type { PosterPushServerKind } from "@/lib/types/poster-overlays";
 import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
 
 /**
- * Poster overlay refusals the server names with `extensions.reason`
- * (`crates/scryer-application/src/overlays/reasons.rs`). Each is said in the
- * viewer's language; any other failure shows the server's sentence.
+ * Poster overlay and Plex collection refusals the server names with
+ * `extensions.reason` (`crates/scryer-application/src/overlays/reasons.rs`).
+ * Each is said in the viewer's language; any other failure shows the
+ * server's sentence. A refusal whose sentence names what is wrong in a
+ * template or sample is left out, so its sentence is shown.
  */
 export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
-  OVERLAY_PUSH_SERVER_KIND_UNKNOWN:
-    "settings.posterOverlays.refusal.serverKindUnknown",
-  OVERLAY_PUSH_ADDRESS_INVALID: "settings.posterOverlays.refusal.addressInvalid",
-  OVERLAY_PUSH_ADDRESS_REQUIRED:
-    "settings.posterOverlays.refusal.addressRequired",
-  OVERLAY_PUSH_CONNECTION_MISSING:
-    "settings.posterOverlays.refusal.connectionMissing",
+  OVERLAY_UNAVAILABLE: "settings.posterOverlays.refusal.unavailable",
+  OVERLAY_PARALLELISM_OUT_OF_RANGE:
+    "settings.posterOverlays.refusal.parallelismOutOfRange",
+  OVERLAY_RECONCILE_INTERVAL_TOO_SHORT:
+    "settings.posterOverlays.refusal.reconcileIntervalTooShort",
+  OVERLAY_TEMPLATE_NAME_EMPTY: "settings.posterOverlays.refusal.templateNameEmpty",
+  OVERLAY_PREVIEW_FACET_UNKNOWN:
+    "settings.posterOverlays.refusal.previewFacetUnknown",
+  OVERLAY_PUSH_PROVIDER_UNSUPPORTED:
+    "settings.posterOverlays.refusal.pushProviderUnsupported",
+  OVERLAY_PLEX_COLLECTIONS_UNAVAILABLE:
+    "settings.posterOverlays.refusal.plexCollectionsUnavailable",
+  OVERLAY_COLLECTION_LIST_NOT_PUBLIC:
+    "settings.posterOverlays.refusal.collectionListNotPublic",
+  OVERLAY_COLLECTION_NOT_SHOWN: "settings.posterOverlays.refusal.collectionNotShown",
+  OVERLAY_COLLECTION_PROVIDER_NOT_SHOWN:
+    "settings.posterOverlays.refusal.collectionProviderNotShown",
+  OVERLAY_COLLECTION_COLOUR_INVALID:
+    "settings.posterOverlays.refusal.collectionColourInvalid",
+  OVERLAY_COLLECTION_TEXT_TOO_LONG:
+    "settings.posterOverlays.refusal.collectionTextTooLong",
+  OVERLAY_COLLECTION_LOGO_TOO_LARGE:
+    "settings.posterOverlays.refusal.collectionLogoTooLarge",
+  OVERLAY_COLLECTION_LOGO_UNSUPPORTED:
+    "settings.posterOverlays.refusal.collectionLogoUnsupported",
+  OVERLAY_COLLECTION_LOGO_SOURCE_UNKNOWN:
+    "settings.posterOverlays.refusal.collectionLogoSourceUnknown",
 };
+
+/** The translation key for a reason code, if this client knows it. */
+export function overlayReasonKey(reason: string | null | undefined): string | null {
+  return reason && Object.hasOwn(OVERLAY_REFUSAL_KEYS, reason)
+    ? OVERLAY_REFUSAL_KEYS[reason]
+    : null;
+}
 
 /** The translation key for an overlay refusal, if this client knows it. */
 export function overlayRefusalKey(error: unknown): string | null {
-  const reason = graphQlErrorExtension(error, "VALIDATION_ERROR", "reason");
-  return reason !== null && Object.hasOwn(OVERLAY_REFUSAL_KEYS, reason)
-    ? OVERLAY_REFUSAL_KEYS[reason]
-    : null;
+  return overlayReasonKey(graphQlErrorExtension(error, "VALIDATION_ERROR", "reason"));
 }
 
 /**
@@ -42,7 +67,15 @@ export function overlayErrorMessage(
   return key ? t(key) : userFacingGraphQlErrorMessage(error, fallback, t);
 }
 
-/** The push server's product name; not translated. */
-export function posterPushServerName(kind: PosterPushServerKind): string {
-  return kind === "jellyfin" ? "Jellyfin" : "Silo";
+/**
+ * A refusal returned as data, such as a template preview's: the translated
+ * reason when this client knows it, else the server's sentence.
+ */
+export function overlayPayloadError(
+  reason: string | null | undefined,
+  message: string | null,
+  t: Translate,
+): string | null {
+  const key = overlayReasonKey(reason);
+  return key ? t(key) : message;
 }

@@ -166,7 +166,10 @@ use scryer_application::overlays::{
 };
 
 fn invalid(message: impl Into<String>) -> AppError {
-    AppError::Validation(format!("overlay template: {}", message.into()))
+    AppError::validation_refused(
+        scryer_application::overlays::reasons::TEMPLATE_INVALID,
+        format!("overlay template: {}", message.into()),
+    )
 }
 
 /// Resolve conditionals and placeholders against `values`, fitting text

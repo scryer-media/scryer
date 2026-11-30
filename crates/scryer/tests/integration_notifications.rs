@@ -124,6 +124,8 @@ async fn insert_jellyfin_media_server_connection_with_api_key(
         api_key,
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings,
         created_at: now,
         updated_at: now,

@@ -9,8 +9,20 @@ use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
     PlexCollectionListPayload, PlexCollectionPosterInput, PlexCollectionPosterPreviewPayload,
     PosterOverlayOverviewPayload, PosterOverlayPassPayload, PosterOverlayTemplatePreviewPayload,
-    PosterOverlayTemplateValidationPayload, PreviewPosterOverlayTemplateInput,
+    PosterOverlayTemplateValidationPayload, PosterPushTargetPayload,
+    PreviewPosterOverlayTemplateInput,
 };
+
+/// A refusal shown inside a payload: its sentence and its reason code.
+fn refusal(error: &AppError) -> Option<(String, Option<String>)> {
+    match error {
+        AppError::Validation(message) => Some((message.clone(), None)),
+        AppError::ValidationRefused {
+            message, reason, ..
+        } => Some((message.clone(), Some((*reason).to_string()))),
+        _ => None,
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct PosterOverlayQueries;
@@ -42,6 +54,22 @@ impl PosterOverlayQueries {
         Ok(pass.into())
     }
 
+    /// Media-server connections rendered posters can be pushed to, each with
+    /// its push switch and counts. Requires catalog or library settings
+    /// access.
+    async fn poster_push_targets(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<PosterPushTargetPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let targets = app
+            .poster_push_targets(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(targets.into_iter().map(Into::into).collect())
+    }
+
     /// Public lists and whether each is mirrored into Plex as a collection.
     /// Requires list management permission.
     async fn plex_collection_lists(
@@ -66,34 +94,33 @@ impl PosterOverlayQueries {
     ) -> GqlResult<PlexCollectionPosterPreviewPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let logo = match input.logo_choice() {
-            Ok(logo) => logo,
-            Err(message) => {
-                return Ok(PlexCollectionPosterPreviewPayload {
-                    image: None,
-                    error: Some(message),
-                });
+        let drawn = match input.logo_choice() {
+            Ok(logo) => {
+                app.preview_plex_collection_poster(
+                    &actor,
+                    input.subscription_id.as_str(),
+                    input.background.as_deref(),
+                    input.text.as_deref(),
+                    logo,
+                )
+                .await
             }
+            Err(error) => Err(error),
         };
-        match app
-            .preview_plex_collection_poster(
-                &actor,
-                input.subscription_id.as_str(),
-                input.background.as_deref(),
-                input.text.as_deref(),
-                logo,
-            )
-            .await
-        {
+        match drawn {
             Ok(jpeg) => Ok(PlexCollectionPosterPreviewPayload {
                 image: Some(format!("data:image/jpeg;base64,{}", BASE64.encode(&jpeg))),
                 error: None,
+                error_reason: None,
             }),
-            Err(AppError::Validation(message)) => Ok(PlexCollectionPosterPreviewPayload {
-                image: None,
-                error: Some(message),
-            }),
-            Err(error) => Err(to_gql_error(error)),
+            Err(error) => match refusal(&error) {
+                Some((message, reason)) => Ok(PlexCollectionPosterPreviewPayload {
+                    image: None,
+                    error: Some(message),
+                    error_reason: reason,
+                }),
+                None => Err(to_gql_error(error)),
+            },
         }
     }
 
@@ -109,12 +136,16 @@ impl PosterOverlayQueries {
             Ok(()) => Ok(PosterOverlayTemplateValidationPayload {
                 valid: true,
                 error: None,
+                error_reason: None,
             }),
-            Err(AppError::Validation(message)) => Ok(PosterOverlayTemplateValidationPayload {
-                valid: false,
-                error: Some(message),
-            }),
-            Err(error) => Err(to_gql_error(error)),
+            Err(error) => match refusal(&error) {
+                Some((message, reason)) => Ok(PosterOverlayTemplateValidationPayload {
+                    valid: false,
+                    error: Some(message),
+                    error_reason: reason,
+                }),
+                None => Err(to_gql_error(error)),
+            },
         }
     }
 
@@ -149,15 +180,19 @@ impl PosterOverlayQueries {
                     .map(|poster| ID(poster.title_id.clone())),
                 poster_title_name: preview.poster.map(|poster| poster.name),
                 error: None,
+                error_reason: None,
             }),
-            Err(AppError::Validation(message)) => Ok(PosterOverlayTemplatePreviewPayload {
-                image: None,
-                library_poster: false,
-                poster_title_id: None,
-                poster_title_name: None,
-                error: Some(message),
-            }),
-            Err(error) => Err(to_gql_error(error)),
+            Err(error) => match refusal(&error) {
+                Some((message, reason)) => Ok(PosterOverlayTemplatePreviewPayload {
+                    image: None,
+                    library_poster: false,
+                    poster_title_id: None,
+                    poster_title_name: None,
+                    error: Some(message),
+                    error_reason: reason,
+                }),
+                None => Err(to_gql_error(error)),
+            },
         }
     }
 }

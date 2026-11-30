@@ -320,6 +320,10 @@ export type MediaServerConnection = {
   apiKeyPresent: boolean;
   embyServerIdPresent: boolean;
   embyConnectEnabled: boolean;
+  /** Native API address of a Silo server behind a Jellyfin connection. */
+  siloApiUrl: string | null;
+  /** The server answered as Silo there when the connection was last saved or tested. */
+  siloDetected: boolean;
   pathMappings: MediaServerPathMapping[];
   createdAt: string;
   updatedAt: string;
@@ -405,6 +409,8 @@ export type MediaServerConnectionDraft = {
   embyDiscoveredServers: EmbyConnectServer[];
   adminUsername: string;
   adminPassword: string;
+  /** Silo's native API address, for a Jellyfin connection served by Silo. */
+  siloApiUrl: string;
   pathMappingsText: string;
 };
 

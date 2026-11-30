@@ -1015,6 +1015,8 @@ export const MEDIA_SERVER_CONNECTION_FIELDS = `
     apiKeyPresent
     embyServerIdPresent
     embyConnectEnabled
+    siloApiUrl
+    siloDetected
     pathMappings {
       sourcePath
       destinationPath
@@ -6596,15 +6598,15 @@ export const plexCollectionListsQuery = `query PlexCollectionLists {
 }`;
 
 export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPoster($input: PlexCollectionPosterInput!) {
-  previewPlexCollectionPoster(input: $input) { image error }
+  previewPlexCollectionPoster(input: $input) { image error errorReason }
 }`;
 
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
-    settings { parallelism reconcileIntervalSeconds plexPushEnabled siloPushEnabled siloApiUrl siloServerKind }
+    settings { parallelism reconcileIntervalSeconds }
     libraries { libraryId libraryName facet enabled templateId }
     templates {${POSTER_OVERLAY_TEMPLATE_FIELDS}}
-    counts { enabledTitles rendered failed noArtwork plexPushed plexFailed plexChanged siloPushed siloFailed siloChanged siloMissing }
+    counts { enabledTitles rendered failed noArtwork }
     pass {${POSTER_OVERLAY_PASS_FIELDS}}
     builtinTemplate
     templateSpecVersion
@@ -6628,9 +6630,14 @@ export const previewPosterOverlayTemplateQuery = `query PreviewPosterOverlayTemp
     posterTitleId
     posterTitleName
     error
+    errorReason
   }
 }`;
 
 export const validatePosterOverlayTemplateQuery = `query ValidatePosterOverlayTemplate($svg: String!) {
-  validatePosterOverlayTemplate(svg: $svg) { valid error }
+  validatePosterOverlayTemplate(svg: $svg) { valid error errorReason }
+}`;
+
+export const posterPushTargetsQuery = `query PosterPushTargets {
+  posterPushTargets { connectionId displayName provider silo enabled available pushed changed failed }
 }`;

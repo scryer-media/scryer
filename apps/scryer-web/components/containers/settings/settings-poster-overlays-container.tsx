@@ -7,7 +7,11 @@ import {
 } from "@/components/views/settings/settings-poster-overlays-section";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { usePosterOverlayPreview, usePosterOverlays } from "@/lib/hooks/use-poster-overlays";
+import {
+  usePosterOverlayPreview,
+  usePosterOverlays,
+  usePosterPushTargets,
+} from "@/lib/hooks/use-poster-overlays";
 import type {
   PosterOverlayPreviewFacet,
   PosterOverlaySample,
@@ -43,6 +47,7 @@ export function SettingsPosterOverlaysContainer({
   const showStatus = useGlobalStatus();
   const overlays = usePosterOverlays();
   const { overview } = overlays;
+  const push = usePosterPushTargets(pane === "sync");
 
   const [settingsDraft, setSettingsDraft] = React.useState({
     parallelism: "",
@@ -198,10 +203,10 @@ export function SettingsPosterOverlaysContainer({
         settingsDraft={settingsDraft}
         setSettingsDraft={setSettingsDraft}
         onSaveSettings={saveSettings}
-        onSetPlexPush={(enabled) => void overlays.setPlexPush(enabled)}
-        onSetSiloPush={(enabled, apiUrl, serverKind) =>
-          overlays.setSiloPush(enabled, apiUrl, serverKind)
-        }
+        pushTargets={push.targets}
+        pushLoadError={push.loadError}
+        pushBusy={push.busy}
+        onSetPush={(target, enabled) => void push.setPush(target, enabled)}
         onRebuild={() => void overlays.rebuild()}
         onRequestRevertAll={() => setConfirmRevert(true)}
         templateDraft={templateDraft}

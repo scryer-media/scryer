@@ -3643,7 +3643,11 @@ export const setPosterOverlayLibraryMutation = `mutation SetPosterOverlayLibrary
 }`;
 
 export const updatePosterOverlaySettingsMutation = `mutation UpdatePosterOverlaySettings($input: UpdatePosterOverlaySettingsInput!) {
-  updatePosterOverlaySettings(input: $input) { parallelism reconcileIntervalSeconds plexPushEnabled siloPushEnabled siloApiUrl siloServerKind }
+  updatePosterOverlaySettings(input: $input) { parallelism reconcileIntervalSeconds }
+}`;
+
+export const setPosterPushConnectionMutation = `mutation SetPosterPushConnection($connectionId: ID!, $enabled: Boolean!) {
+  setPosterPushConnection(connectionId: $connectionId, enabled: $enabled)
 }`;
 
 export const savePosterOverlayTemplateMutation = `mutation SavePosterOverlayTemplate($input: SavePosterOverlayTemplateInput!) {

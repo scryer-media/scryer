@@ -313,6 +313,8 @@ fn plex_connection() -> MediaServerConnection {
         api_key: Some("token".into()),
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: Vec::new(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
@@ -411,6 +413,24 @@ async fn seed(datastore: &StoreDatastore) {
         vec![SqlArg::Text(VERSIONED_TITLE.into()), stamp()],
     )
     .await;
+    // Two cuts, so Plex may show the movie as two versions.
+    for (id, path) in [
+        ("file-v1", "/movies/Versions/Versions {edition-Theatrical Cut}.mkv"),
+        ("file-v2", "/movies/Versions/Versions {edition-Special Edition}.mkv"),
+    ] {
+        exec(
+            datastore,
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ({}, {}, {}, 1, {})",
+            vec![
+                SqlArg::Text(id.into()),
+                SqlArg::Text(VERSIONED_TITLE.into()),
+                SqlArg::Text(path.into()),
+                stamp(),
+            ],
+        )
+        .await;
+    }
     exec(
         datastore,
         "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)

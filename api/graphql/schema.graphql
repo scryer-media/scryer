@@ -2665,6 +2665,10 @@ input CreateMediaServerConnectionInput {
 	"""
 	embyConnectEnabled: Boolean
 	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
+	"""
 	Emby Connect account name used to authenticate the connection.
 	"""
 	embyConnectUsernameOrEmail: String
@@ -19643,6 +19647,15 @@ type MediaServerConnectionPayload {
 	"""
 	embyConnectEnabled: Boolean!
 	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
+	"""
+	Whether the server answered as Silo at that address when the
+	connection was last saved or tested.
+	"""
+	siloDetected: Boolean!
+	"""
 	Configured external-to-local path mappings.
 	"""
 	pathMappings: [MediaServerPathMappingPayload!]!
@@ -24110,8 +24123,7 @@ type MutationRoot {
 		input: SetPosterOverlayLibraryInput!
 	): Boolean!
 	"""
-	Change render parallelism, the safety-net reconcile interval and
-	whether posters are pushed to Plex.
+	Change render parallelism and the safety-net reconcile interval.
 	"""
 	updatePosterOverlaySettings(
 		"""
@@ -24119,6 +24131,21 @@ type MutationRoot {
 		"""
 		input: UpdatePosterOverlaySettingsInput!
 	): PosterOverlaySettings!
+	"""
+	Turn poster push on or off for one Plex, Jellyfin or Emby connection.
+	Turning it on starts a pass; turning it off puts back the server's
+	own posters on a later pass. Requires catalog settings management.
+	"""
+	setPosterPushConnection(
+		"""
+		The media-server connection.
+		"""
+		connectionId: ID!,
+		"""
+		Whether rendered posters are pushed to it.
+		"""
+		enabled: Boolean!
+	): Boolean!
 	"""
 	Create a template, or replace one when `id` is given. Posters using
 	it are rebuilt.
@@ -25482,6 +25509,10 @@ type PlexCollectionPosterPreview {
 	Why the design was rejected; null on success.
 	"""
 	error: String
+	"""
+	The rejection's reason code, when it has one.
+	"""
+	errorReason: String
 }
 
 """
@@ -26148,36 +26179,6 @@ type PosterOverlayCounts {
 	Of those, titles with no poster artwork to draw on yet.
 	"""
 	noArtwork: Int!
-	"""
-	Titles whose current overlay is the poster on a Plex server.
-	"""
-	plexPushed: Int!
-	"""
-	Titles whose last push to a Plex server failed.
-	"""
-	plexFailed: Int!
-	"""
-	Titles whose poster was changed in Plex after a push and left alone.
-	"""
-	plexChanged: Int!
-	"""
-	Titles whose current overlay is their poster in Silo.
-	"""
-	siloPushed: Int!
-	"""
-	Titles whose last push to Silo failed.
-	"""
-	siloFailed: Int!
-	"""
-	Titles whose poster was changed in Silo after a push and left alone.
-	"""
-	siloChanged: Int!
-	"""
-	Rendered titles with media files but no Silo push record: Silo has
-	no item under any of their IDs, or no pass has pushed them yet.
-	Titles with nothing downloaded are not counted.
-	"""
-	siloMissing: Int!
 }
 
 """
@@ -26341,24 +26342,6 @@ type PosterOverlaySettings {
 	upstream artwork.
 	"""
 	reconcileIntervalSeconds: Int!
-	"""
-	Whether rendered posters are uploaded to the Plex items their titles
-	are matched to.
-	"""
-	plexPushEnabled: Boolean!
-	"""
-	Whether rendered posters are uploaded to Silo as each title's artwork.
-	"""
-	siloPushEnabled: Boolean!
-	"""
-	Silo's native API address, or a Jellyfin server's address. The API
-	key comes from the Jellyfin connection whose host matches it.
-	"""
-	siloApiUrl: String
-	"""
-	The API that address speaks: `silo` or `jellyfin`.
-	"""
-	siloServerKind: String!
 }
 
 """
@@ -26419,6 +26402,11 @@ type PosterOverlayTemplatePreview {
 	Why the template or sample was rejected; null on success.
 	"""
 	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_PREVIEW_FACET_UNKNOWN`;
+	null on success.
+	"""
+	errorReason: String
 }
 
 """
@@ -26433,6 +26421,56 @@ type PosterOverlayTemplateValidation {
 	Why the template was rejected; null when valid.
 	"""
 	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_TEMPLATE_INVALID`;
+	null when valid.
+	"""
+	errorReason: String
+}
+
+"""
+A media-server connection rendered posters can be pushed to.
+"""
+type PosterPushTarget {
+	"""
+	The media-server connection.
+	"""
+	connectionId: ID!
+	"""
+	The connection's display name.
+	"""
+	displayName: String!
+	"""
+	The connection's server type.
+	"""
+	provider: MediaServerProviderValue!
+	"""
+	A Jellyfin connection detected as Silo; posters go through Silo's own
+	API.
+	"""
+	silo: Boolean!
+	"""
+	Whether rendered posters are pushed to this connection.
+	"""
+	enabled: Boolean!
+	"""
+	Whether Scryer can reach the connection now: it is enabled and holds
+	a credential, and a Plex connection has a server selected.
+	"""
+	available: Boolean!
+	"""
+	Items whose current overlay is their poster on the server.
+	"""
+	pushed: Int!
+	"""
+	Items whose poster was changed on the server after a push and left
+	alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last push or restore failed.
+	"""
+	failed: Int!
 }
 
 """
@@ -29522,6 +29560,12 @@ type QueryRoot {
 	access.
 	"""
 	posterOverlayPass: PosterOverlayPass!
+	"""
+	Media-server connections rendered posters can be pushed to, each with
+	its push switch and counts. Requires catalog or library settings
+	access.
+	"""
+	posterPushTargets: [PosterPushTarget!]!
 	"""
 	Public lists and whether each is mirrored into Plex as a collection.
 	Requires list management permission.
@@ -38298,6 +38342,10 @@ input UpdateMediaServerConnectionInput {
 	"""
 	embyConnectEnabled: Boolean
 	"""
+	Replacement Silo API address; omission preserves it and an empty value clears it.
+	"""
+	siloApiUrl: String
+	"""
 	Replacement Emby Connect username or email; omission preserves it.
 	"""
 	embyConnectUsernameOrEmail: String
@@ -38607,25 +38655,6 @@ input UpdatePosterOverlaySettingsInput {
 	Seconds between safety-net passes.
 	"""
 	reconcileIntervalSeconds: Int!
-	"""
-	Upload rendered posters to matched Plex items; null keeps the
-	current setting.
-	"""
-	plexPushEnabled: Boolean
-	"""
-	Upload rendered posters to Silo; null keeps the current setting.
-	"""
-	siloPushEnabled: Boolean
-	"""
-	Silo's native API address, such as `http://silo:8090`; null keeps the
-	current address and an empty string clears it.
-	"""
-	siloApiUrl: String
-	"""
-	The API that address speaks, `silo` or `jellyfin`; null keeps the
-	current one.
-	"""
-	siloServerKind: String
 }
 
 """

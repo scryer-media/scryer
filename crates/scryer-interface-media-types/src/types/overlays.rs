@@ -3,13 +3,18 @@
 
 use async_graphql::{ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use scryer_application::AppError;
+use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
     CHANNEL_LAYOUTS, LogoChoice, OverlayAudio, OverlayHdr, OverlayResolution, OverlaySampleValues,
     OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, PlexCollectionListStatus,
     PosterOverlayLibraryConfig, PosterOverlayOverview, PosterOverlayPassProgress,
     PosterOverlayPreviewChoice, PosterOverlaySettings, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
+    PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
 };
+use scryer_domain::MediaServerProvider;
+
+use super::MediaServerProviderValue;
 
 /// Render settings shared by every library.
 #[derive(SimpleObject, Clone)]
@@ -21,16 +26,6 @@ pub struct PosterOverlaySettingsPayload {
     /// Seconds between safety-net passes that pick up missed changes and new
     /// upstream artwork.
     pub reconcile_interval_seconds: i64,
-    /// Whether rendered posters are uploaded to the Plex items their titles
-    /// are matched to.
-    pub plex_push_enabled: bool,
-    /// Whether rendered posters are uploaded to Silo as each title's artwork.
-    pub silo_push_enabled: bool,
-    /// Silo's native API address, or a Jellyfin server's address. The API
-    /// key comes from the Jellyfin connection whose host matches it.
-    pub silo_api_url: Option<String>,
-    /// The API that address speaks: `silo` or `jellyfin`.
-    pub silo_server_kind: String,
 }
 
 impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
@@ -39,10 +34,6 @@ impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
             parallelism: i32::try_from(value.parallelism).unwrap_or(i32::MAX),
             reconcile_interval_seconds: i64::try_from(value.reconcile_interval_seconds)
                 .unwrap_or(i64::MAX),
-            plex_push_enabled: value.plex_push_enabled,
-            silo_push_enabled: value.silo_push_enabled,
-            silo_api_url: value.silo_api_url,
-            silo_server_kind: value.silo_server_kind.as_str().to_string(),
         }
     }
 }
@@ -119,22 +110,6 @@ pub struct PosterOverlayCountsPayload {
     pub failed: i64,
     /// Of those, titles with no poster artwork to draw on yet.
     pub no_artwork: i64,
-    /// Titles whose current overlay is the poster on a Plex server.
-    pub plex_pushed: i64,
-    /// Titles whose last push to a Plex server failed.
-    pub plex_failed: i64,
-    /// Titles whose poster was changed in Plex after a push and left alone.
-    pub plex_changed: i64,
-    /// Titles whose current overlay is their poster in Silo.
-    pub silo_pushed: i64,
-    /// Titles whose last push to Silo failed.
-    pub silo_failed: i64,
-    /// Titles whose poster was changed in Silo after a push and left alone.
-    pub silo_changed: i64,
-    /// Rendered titles with media files but no Silo push record: Silo has
-    /// no item under any of their IDs, or no pass has pushed them yet.
-    /// Titles with nothing downloaded are not counted.
-    pub silo_missing: i64,
 }
 
 impl From<PosterOverlayStatusCounts> for PosterOverlayCountsPayload {
@@ -144,13 +119,53 @@ impl From<PosterOverlayStatusCounts> for PosterOverlayCountsPayload {
             rendered: value.rendered,
             failed: value.failed,
             no_artwork: value.no_artwork,
-            plex_pushed: value.plex_pushed,
-            plex_failed: value.plex_failed,
-            plex_changed: value.plex_changed,
-            silo_pushed: value.silo_pushed,
-            silo_failed: value.silo_failed,
-            silo_changed: value.silo_changed,
-            silo_missing: value.silo_missing,
+        }
+    }
+}
+
+/// A media-server connection rendered posters can be pushed to.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterPushTarget")]
+pub struct PosterPushTargetPayload {
+    /// The media-server connection.
+    pub connection_id: ID,
+    /// The connection's display name.
+    pub display_name: String,
+    /// The connection's server type.
+    pub provider: MediaServerProviderValue,
+    /// A Jellyfin connection detected as Silo; posters go through Silo's own
+    /// API.
+    pub silo: bool,
+    /// Whether rendered posters are pushed to this connection.
+    pub enabled: bool,
+    /// Whether Scryer can reach the connection now: it is enabled and holds
+    /// a credential, and a Plex connection has a server selected.
+    pub available: bool,
+    /// Items whose current overlay is their poster on the server.
+    pub pushed: i64,
+    /// Items whose poster was changed on the server after a push and left
+    /// alone.
+    pub changed: i64,
+    /// Items whose last push or restore failed.
+    pub failed: i64,
+}
+
+impl From<PosterPushTarget> for PosterPushTargetPayload {
+    fn from(value: PosterPushTarget) -> Self {
+        Self {
+            connection_id: ID(value.connection_id),
+            display_name: value.display_name,
+            provider: match value.provider {
+                MediaServerProvider::Plex => MediaServerProviderValue::Plex,
+                MediaServerProvider::Jellyfin => MediaServerProviderValue::Jellyfin,
+                MediaServerProvider::Emby => MediaServerProviderValue::Emby,
+            },
+            silo: value.silo,
+            enabled: value.enabled,
+            available: value.available,
+            pushed: value.counts.pushed,
+            changed: value.counts.changed,
+            failed: value.counts.failed,
         }
     }
 }
@@ -310,6 +325,9 @@ pub struct PosterOverlayTemplateValidationPayload {
     pub valid: bool,
     /// Why the template was rejected; null when valid.
     pub error: Option<String>,
+    /// The rejection's reason code, such as `OVERLAY_TEMPLATE_INVALID`;
+    /// null when valid.
+    pub error_reason: Option<String>,
 }
 
 /// Overlay enablement and template for one library.
@@ -332,17 +350,6 @@ pub struct UpdatePosterOverlaySettingsInput {
     pub parallelism: i32,
     /// Seconds between safety-net passes.
     pub reconcile_interval_seconds: i64,
-    /// Upload rendered posters to matched Plex items; null keeps the
-    /// current setting.
-    pub plex_push_enabled: Option<bool>,
-    /// Upload rendered posters to Silo; null keeps the current setting.
-    pub silo_push_enabled: Option<bool>,
-    /// Silo's native API address, such as `http://silo:8090`; null keeps the
-    /// current address and an empty string clears it.
-    pub silo_api_url: Option<String>,
-    /// The API that address speaks, `silo` or `jellyfin`; null keeps the
-    /// current one.
-    pub silo_server_kind: Option<String>,
 }
 
 /// A custom template to create or replace.
@@ -427,6 +434,9 @@ pub struct PosterOverlayTemplatePreviewPayload {
     pub poster_title_name: Option<String>,
     /// Why the template or sample was rejected; null on success.
     pub error: Option<String>,
+    /// The rejection's reason code, such as `OVERLAY_PREVIEW_FACET_UNKNOWN`;
+    /// null on success.
+    pub error_reason: Option<String>,
 }
 
 /// A public list and its Plex collection, which carries the list's name.
@@ -493,7 +503,7 @@ pub struct PlexCollectionPosterInput {
 
 impl PlexCollectionPosterInput {
     /// The logo to draw, or why `logoSource` was refused.
-    pub fn logo_choice(&self) -> Result<LogoChoice, String> {
+    pub fn logo_choice(&self) -> Result<LogoChoice, AppError> {
         match self.logo_source.as_deref() {
             None => Ok(if self.show_logo {
                 LogoChoice::Provider
@@ -501,7 +511,10 @@ impl PlexCollectionPosterInput {
                 LogoChoice::None
             }),
             Some(value) => LogoChoice::parse(value).ok_or_else(|| {
-                format!("\"{value}\" is not a logo source; use provider, custom or none")
+                AppError::validation_refused(
+                    reasons::COLLECTION_LOGO_SOURCE_UNKNOWN,
+                    format!("\"{value}\" is not a logo source; use provider, custom or none"),
+                )
             }),
         }
     }
@@ -515,6 +528,8 @@ pub struct PlexCollectionPosterPreviewPayload {
     pub image: Option<String>,
     /// Why the design was rejected; null on success.
     pub error: Option<String>,
+    /// The rejection's reason code, when it has one.
+    pub error_reason: Option<String>,
 }
 
 impl From<PlexCollectionListStatus> for PlexCollectionListPayload {

@@ -14,54 +14,6 @@ pub struct PosterOverlaySettings {
     /// Upper bound on concurrent renders, and the size of the render pool.
     pub parallelism: usize,
     pub reconcile_interval_seconds: u64,
-    /// Upload rendered posters to every enabled Plex server the titles are
-    /// matched on, and lock them there.
-    pub plex_push_enabled: bool,
-    /// Upload rendered posters to Silo as each title's artwork.
-    pub silo_push_enabled: bool,
-    /// Silo's native API address, such as `http://silo:8090`, or a Jellyfin
-    /// server's address. The API key comes from the Jellyfin connection whose
-    /// host matches it.
-    pub silo_api_url: Option<String>,
-    /// Which API that address speaks.
-    pub silo_server_kind: PosterPushServerKind,
-}
-
-/// The API a Silo-style poster push target speaks. Both kinds hold their key
-/// on a Jellyfin connection and share the push records.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PosterPushServerKind {
-    /// Silo's native admin API (`/api/v2`).
-    #[default]
-    Silo,
-    /// A Jellyfin server's image API.
-    Jellyfin,
-}
-
-impl PosterPushServerKind {
-    pub const ALL: [Self; 2] = [Self::Silo, Self::Jellyfin];
-
-    /// The stored and wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Silo => "silo",
-            Self::Jellyfin => "jellyfin",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|kind| kind.as_str().eq_ignore_ascii_case(value.trim()))
-    }
-
-    /// The name shown to people.
-    pub fn display_name(self) -> &'static str {
-        match self {
-            Self::Silo => "Silo",
-            Self::Jellyfin => "Jellyfin",
-        }
-    }
 }
 
 impl Default for PosterOverlaySettings {
@@ -69,12 +21,16 @@ impl Default for PosterOverlaySettings {
         Self {
             parallelism: DEFAULT_OVERLAY_PARALLELISM,
             reconcile_interval_seconds: DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
-            plex_push_enabled: false,
-            silo_push_enabled: false,
-            silo_api_url: None,
-            silo_server_kind: PosterPushServerKind::Silo,
         }
     }
+}
+
+/// Whether rendered posters are pushed to one media-server connection. A
+/// connection without a stored switch is off.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PosterPushConnection {
+    pub connection_id: String,
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,40 +110,49 @@ pub struct PosterOverlayStatusCounts {
     pub failed: i64,
     /// Enabled titles with no poster artwork to draw on yet.
     pub no_artwork: i64,
-    /// Titles whose current overlay is the poster on a Plex server.
-    pub plex_pushed: i64,
-    /// Titles whose last push to a Plex server failed.
-    pub plex_failed: i64,
-    /// Titles whose poster was changed in Plex after a push and left alone.
-    pub plex_changed: i64,
-    /// Titles whose current overlay is their poster in Silo.
-    pub silo_pushed: i64,
-    /// Titles whose last push to Silo failed.
-    pub silo_failed: i64,
-    /// Titles whose poster was changed in Silo after a push and left alone.
-    pub silo_changed: i64,
-    /// Rendered titles with media files but no Silo push record: Silo has
-    /// no item under any of their IDs, or no pass has pushed them yet.
-    /// Titles with nothing downloaded are not counted.
-    pub silo_missing: i64,
 }
 
-/// What was pushed to one Plex server for one title.
+/// Push totals for one media-server connection.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct PosterOverlayPlexState {
+pub struct PosterPushConnectionCounts {
+    pub connection_id: String,
+    /// Items whose current overlay is their poster on the server.
+    pub pushed: i64,
+    /// Items whose poster was changed on the server after a push, left alone.
+    pub changed: i64,
+    /// Items whose last push or restore failed.
+    pub failed: i64,
+}
+
+/// What was pushed to one media server for one title and server item.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PosterPushState {
     pub connection_id: String,
     pub title_id: String,
-    /// The Plex item (`ratingKey`) the poster was uploaded to.
+    /// The server item the poster went to: a Plex `ratingKey`, a Jellyfin or
+    /// Emby item id, or a Silo content id.
     pub provider_item_id: String,
     /// Identity of what was uploaded: the title's output hash, or for one
     /// version of a movie, that version's input hash. `None` until an
     /// upload succeeds.
     pub pushed_output_hash: Option<String>,
-    /// The item's `thumb` right after the upload. A different value later
-    /// means the poster was changed in Plex.
+    /// The server's image tag right after the upload: Plex's `thumb`, the
+    /// Jellyfin or Emby primary image tag, or Silo's thumbhash. A different
+    /// value later means the poster was changed on the server.
     pub pushed_thumb: Option<String>,
     pub pushed_at: Option<DateTime<Utc>>,
+    /// The poster was changed on the server after the push and is left alone.
+    pub changed_on_server: bool,
     pub last_error: Option<String>,
+}
+
+impl PosterPushState {
+    /// Nothing is pending: the upload is current and nothing failed.
+    pub fn is_current(&self, change_key: &str) -> bool {
+        self.pushed_output_hash.as_deref() == Some(change_key)
+            && !self.changed_on_server
+            && self.last_error.is_none()
+    }
 }
 
 /// Whether a public list is mirrored into Plex as a collection.
@@ -279,19 +244,38 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn save_template(&self, template: &PosterOverlayTemplate) -> AppResult<()>;
     async fn delete_template(&self, template_id: &str) -> AppResult<bool>;
 
-    async fn load_inputs(&self, title_id: &str) -> AppResult<Option<PosterOverlayInputs>>;
-    /// Titles in overlay-enabled libraries, keyset-paged by id.
+    /// Everything the pipeline reads about each title, in a few statements
+    /// for the whole list. A title that no longer exists is absent.
+    async fn load_inputs_many(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayInputs>>;
+    async fn load_inputs(&self, title_id: &str) -> AppResult<Option<PosterOverlayInputs>> {
+        Ok(self
+            .load_inputs_many(&[title_id.to_string()])
+            .await?
+            .into_iter()
+            .next())
+    }
+    /// Titles in overlay-enabled libraries, keyset-paged by id, leaving out
+    /// titles of `excluded_facets`.
     async fn list_enabled_title_ids(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
+        excluded_facets: &[String],
     ) -> AppResult<Vec<String>>;
-    /// Titles that have overlay state, keyset-paged by id.
-    async fn list_state_title_ids(
+    /// Overlay state rows, keyset-paged by title id.
+    async fn list_states(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-    ) -> AppResult<Vec<String>>;
+    ) -> AppResult<Vec<PosterOverlayState>>;
+    /// Titles whose library no longer has overlays while their presented
+    /// poster URL still points at their overlay, as `(title id, output
+    /// hash)`, keyset-paged by title id.
+    async fn list_titles_to_unpresent(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>>;
 
     /// Titles with a stored original that can stand behind a template
     /// preview: `title_id` alone when given and usable, otherwise up to
@@ -303,52 +287,65 @@ pub trait PosterOverlayRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<PosterOverlayPreviewPoster>>;
 
-    async fn get_state(&self, title_id: &str) -> AppResult<Option<PosterOverlayState>>;
-    async fn save_state(&self, state: &PosterOverlayState) -> AppResult<()>;
-    async fn delete_state(&self, title_id: &str) -> AppResult<()>;
+    async fn get_states(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayState>>;
+    async fn get_state(&self, title_id: &str) -> AppResult<Option<PosterOverlayState>> {
+        Ok(self
+            .get_states(&[title_id.to_string()])
+            .await?
+            .into_iter()
+            .next())
+    }
+    /// Save every state, and point each title in `presented` at its overlay
+    /// version, in one transaction. A state whose title was deleted in the
+    /// meantime is skipped.
+    async fn save_states(
+        &self,
+        states: &[PosterOverlayState],
+        presented: &[(String, String)],
+    ) -> AppResult<()>;
+    async fn save_state(&self, state: &PosterOverlayState) -> AppResult<()> {
+        self.save_states(std::slice::from_ref(state), &[]).await
+    }
+    async fn delete_states(&self, title_ids: &[String]) -> AppResult<()>;
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts>;
 
-    async fn get_plex_state(
+    /// Every connection with a stored push switch.
+    async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>>;
+    async fn set_push_connection(&self, connection_id: &str, enabled: bool) -> AppResult<()>;
+    /// Push totals, one row per connection that has push records.
+    async fn push_counts(&self) -> AppResult<Vec<PosterPushConnectionCounts>>;
+    /// Every push record of these titles.
+    async fn list_push_states_for_titles(
         &self,
-        connection_id: &str,
-        title_id: &str,
-        provider_item_id: &str,
-    ) -> AppResult<Option<PosterOverlayPlexState>>;
-    async fn save_plex_state(&self, state: &PosterOverlayPlexState) -> AppResult<()>;
-    async fn delete_plex_state(
+        title_ids: &[String],
+    ) -> AppResult<Vec<PosterPushState>>;
+    /// Save these push records and remove those keyed in `deleted`, as
+    /// `(connection id, title id, provider item id)`, in one transaction.
+    async fn write_push_states(
         &self,
-        connection_id: &str,
-        title_id: &str,
-        provider_item_id: &str,
+        saved: &[PosterPushState],
+        deleted: &[(String, String, String)],
     ) -> AppResult<()>;
-    /// Every Plex push record for one title.
-    async fn list_plex_states_for_title(
-        &self,
-        title_id: &str,
-    ) -> AppResult<Vec<PosterOverlayPlexState>>;
-    /// Every Plex push record, keyset-paged by
-    /// `(title_id, connection_id, provider_item_id)`.
-    async fn list_plex_states(
+    /// Push records whose poster should be the original again: the
+    /// connection's push switch is off, or the title's library no longer has
+    /// overlays or the title has no render. Keyset-paged by
+    /// `(connection_id, title_id, provider_item_id)`.
+    async fn list_inactive_push_states(
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
-    ) -> AppResult<Vec<PosterOverlayPlexState>>;
+    ) -> AppResult<Vec<PosterPushState>>;
 
     /// The output hash to serve for a title, only when its library has
     /// overlays enabled and a render exists.
     async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>>;
 
-    /// Point the title's presented poster URL at the overlay version so
-    /// browsers holding the original under an immutable URL refetch.
-    async fn set_presented_poster_version(&self, title_id: &str, version: &str) -> AppResult<()>;
-    /// Point the title's presented poster URL back at the stored original
-    /// variant, but only while it still carries `overlay_version`: an image
-    /// refresh that already rewrote it is left alone.
-    async fn restore_presented_poster_version(
-        &self,
-        title_id: &str,
-        overlay_version: &str,
-    ) -> AppResult<()>;
+    /// Point each title's presented poster URL, given as `(title id,
+    /// overlay version)`, back at the stored original variant, but only while
+    /// it still carries that overlay version: an image refresh that already
+    /// rewrote it is left alone. One read and one transaction for the list.
+    async fn restore_presented_poster_versions(&self, titles: &[(String, String)])
+    -> AppResult<()>;
 
     /// Lists with a Plex collection setting, switched on or off.
     async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>> {
@@ -365,14 +362,13 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn list_plex_collection_members(&self) -> AppResult<Vec<PlexCollectionMember>> {
         Ok(Vec::new())
     }
-    async fn save_plex_collection_member(&self, _member: &PlexCollectionMember) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
-    async fn delete_plex_collection_member(
+    /// Save these members and remove those keyed in `deleted`, as
+    /// `(connection id, subscription id, provider item id)`, in one
+    /// transaction.
+    async fn write_plex_collection_members(
         &self,
-        _connection_id: &str,
-        _subscription_id: &str,
-        _provider_item_id: &str,
+        _saved: &[PlexCollectionMember],
+        _deleted: &[(String, String, String)],
     ) -> AppResult<()> {
         Err(plex_collections_unsupported())
     }
@@ -419,7 +415,10 @@ pub trait PosterOverlayRepository: Send + Sync {
 }
 
 fn plex_collections_unsupported() -> crate::AppError {
-    crate::AppError::Validation("Plex collections are not available here".into())
+    crate::AppError::validation_refused(
+        super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
+        "Plex collections are not available here",
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -525,42 +524,46 @@ pub struct PlexMaintenanceWindow {
     pub end_hour: u32,
 }
 
-/// Where the push target is, the API it speaks and the admin API key to use
-/// there.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiloServer {
-    /// The Jellyfin connection the key comes from; push records hang off it.
-    pub connection_id: String,
-    pub api_url: String,
-    pub api_key: String,
-    pub kind: PosterPushServerKind,
-}
-
-/// A title as Silo has it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SiloPosterItem {
-    /// The thumbhash of the poster Silo shows. It changes with the image,
-    /// so a value other than the one recorded at upload means the poster
-    /// was changed in Silo.
-    pub poster_thumbhash: Option<String>,
-}
-
-/// Reads and uploads Silo artwork through its native admin API.
+/// Reads and replaces posters on a Jellyfin or Emby server through a stored
+/// connection, and on a Silo server behind a Jellyfin connection through
+/// Silo's own v2 API. Every call names the connection; the key it holds is
+/// the credential. Nothing here deletes anything on the server.
 #[async_trait]
-pub trait PosterOverlaySiloClient: Send + Sync {
-    /// The title with this Silo content ID, or `None` when Silo has none.
-    async fn item(
+pub trait PosterOverlayJellyfinClient: Send + Sync {
+    /// Each item's primary image tag, `None` for an item without one. An item
+    /// the server no longer has is absent from the map.
+    async fn primary_tags(
         &self,
-        server: &SiloServer,
-        content_id: &str,
-    ) -> AppResult<Option<SiloPosterItem>>;
-    /// Store `poster` as the title's poster and lock it, returning the
-    /// stored image's thumbhash, or `None` when Silo reports none.
-    async fn upload_poster(
+        connection: &scryer_domain::MediaServerConnection,
+        item_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Option<String>>>;
+    /// Store `image` as the item's primary image.
+    async fn upload_primary(
         &self,
-        server: &SiloServer,
+        connection: &scryer_domain::MediaServerConnection,
+        item_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<()>;
+    /// The content ids among `content_ids` that the Silo server has.
+    async fn silo_existing(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
+        content_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>>;
+    /// The thumbhash of the poster Silo shows for the title, `Some(None)`
+    /// when it shows none, and `None` when Silo has no such title.
+    async fn silo_poster_thumbhash(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
         content_id: &str,
-        poster: Vec<u8>,
+    ) -> AppResult<Option<Option<String>>>;
+    /// Store `image` as the title's poster in Silo, which locks it, and
+    /// return the stored image's thumbhash.
+    async fn silo_upload_poster(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
+        content_id: &str,
+        image: Vec<u8>,
     ) -> AppResult<Option<String>>;
 }
 
@@ -686,8 +689,9 @@ pub trait PosterOverlayEngine: Send + Sync {
         _subscription_id: &str,
         _bytes: Vec<u8>,
     ) -> AppResult<()> {
-        Err(crate::AppError::Validation(
-            "collection logos are not available here".into(),
+        Err(crate::AppError::validation_refused(
+            super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
+            "collection logos are not available here",
         ))
     }
     /// The list's uploaded logo as PNG, if it has one.
@@ -699,8 +703,9 @@ pub trait PosterOverlayEngine: Send + Sync {
         &self,
         _request: CollectionPosterRequest,
     ) -> AppResult<Vec<u8>> {
-        Err(crate::AppError::Validation(
-            "collection posters are not available here".into(),
+        Err(crate::AppError::validation_refused(
+            super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
+            "collection posters are not available here",
         ))
     }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
