@@ -121,6 +121,60 @@ export function catalogSortInput(sort: {
   };
 }
 
+export const CATALOG_SORT_STORAGE_KEY = "scryer:catalog-sort";
+
+/**
+ * The sort this browser last chose for a catalog view, or null when none is
+ * stored or the stored key is not one this version sorts by.
+ */
+export function readStoredCatalogSort<K extends string>(
+  view: string,
+  isSortKey: (key: string) => key is K,
+): { key: K; direction: "asc" | "desc" } | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const stored: unknown = JSON.parse(
+      window.localStorage.getItem(`${CATALOG_SORT_STORAGE_KEY}:${view}`) ??
+        "null",
+    );
+    if (!stored || typeof stored !== "object") {
+      return null;
+    }
+    const { key, direction } = stored as { key?: unknown; direction?: unknown };
+    if (
+      typeof key !== "string" ||
+      !isSortKey(key) ||
+      (direction !== "asc" && direction !== "desc")
+    ) {
+      return null;
+    }
+    return { key, direction };
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredCatalogSort(
+  view: string,
+  sort: { key: string; direction: "asc" | "desc" },
+) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(
+      `${CATALOG_SORT_STORAGE_KEY}:${view}`,
+      JSON.stringify({ key: sort.key, direction: sort.direction }),
+    );
+  } catch {
+    // Ignore persistence failures.
+  }
+}
+
 /**
  * The visible columns saved on the profile for this device class and facet, or
  * null when nothing is saved. Rows for the active table layout win; the other

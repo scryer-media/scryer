@@ -131,6 +131,8 @@ function harness(
   return {
     mutations,
     settingsWrites,
+    // The profile the hook reads; a test may replace or unload it.
+    profile: uiSettings,
     render() {
       cursor = 0;
       const result = module.exports.useCatalogViewPreferences(
@@ -338,4 +340,84 @@ test("a saved sort this version cannot sort by is ignored", (t) => {
     tableColumns: [],
   }).render();
   assert.equal(rendered.sort, null);
+});
+
+test("a saved sort keeps its identity when the profile is replaced with equal content", (t) => {
+  installStorage(t, {});
+  const settings = (): Pick<UiSettings, "catalogViews" | "tableColumns"> => ({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  const h = harness(settings());
+  const first = h.render().sort;
+  h.profile.uiSettings = settings() as UiSettings;
+  const second = h.render().sort;
+  assert.deepEqual(second, { key: "size", direction: "desc" });
+  assert.equal(second, first);
+
+  // A different saved sort is a new value.
+  h.profile.uiSettings = {
+    ...settings(),
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "ASC" },
+      },
+    ],
+  } as UiSettings;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "asc" });
+});
+
+test("the sort this browser stored applies until the profile loads, then the profile's", async (t) => {
+  const storageKey = `${preferences.CATALOG_SORT_STORAGE_KEY}:series`;
+  const storage = installStorage(t, {
+    [storageKey]: JSON.stringify({ key: "size", direction: "desc" }),
+  });
+  const h = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "name", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  h.profile.uiSettingsLoaded = false;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "desc" });
+
+  h.profile.uiSettingsLoaded = true;
+  const loaded = h.render();
+  assert.deepEqual(loaded.sort, { key: "name", direction: "desc" });
+
+  // A new choice is stored in this browser as well as saved to the profile.
+  loaded.setSort({ key: "size", direction: "asc" });
+  assert.deepEqual(JSON.parse(storage.get(storageKey) ?? "null"), {
+    key: "size",
+    direction: "asc",
+  });
+  await Promise.resolve();
+  assert.equal(h.mutations.length, 1);
+});
+
+test("a stored sort this version cannot sort by is ignored", (t) => {
+  installStorage(t, {
+    [`${preferences.CATALOG_SORT_STORAGE_KEY}:series`]: JSON.stringify({
+      key: "retired",
+      direction: "desc",
+    }),
+  });
+  const h = harness({ catalogViews: [], tableColumns: [] });
+  h.profile.uiSettingsLoaded = false;
+  assert.equal(h.render().sort, null);
 });
