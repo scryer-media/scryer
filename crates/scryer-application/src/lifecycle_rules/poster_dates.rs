@@ -206,7 +206,7 @@ impl AppUseCase {
     }
 
     /// The change is already stored; a failed announcement never fails it.
-    async fn append_lifecycle_deletion_dates_event(
+    pub(super) async fn append_lifecycle_deletion_dates_event(
         &self,
         actor: &User,
         payload: DomainEventPayload,

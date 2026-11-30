@@ -945,22 +945,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
-        // Blocked, held and conflicting candidates act on nothing until
-        // something changes, so they have no date to show. Terminal rows are
-        // finished.
-        const COUNTED_STATES: [LifecycleCandidateState; 4] = [
-            LifecycleCandidateState::Observing,
-            LifecycleCandidateState::PendingAction,
-            LifecycleCandidateState::Due,
-            LifecycleCandidateState::Executing,
-        ];
-        let deletes = decided_action_heads_predicate(
-            &self.datastore,
-            &[
-                LifecycleActionHead::DeleteTitle,
-                LifecycleActionHead::DeleteFiles,
-            ],
-        );
+        let (counted, counted_args) = poster_counted_candidates_predicate(&self.datastore);
         let mut rows = Vec::new();
         for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
             // Served by the candidates' title index; the rule-set and
@@ -974,43 +959,12 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                    LEFT JOIN collections col
                      ON c.subject_kind = 'season' AND col.id = c.subject_id
                   WHERE c.title_id IN ({ids})
-                    AND c.state IN ({states})
-                    AND c.held_since IS NULL
-                    AND c.actions_conflict_json IS NULL
-                    AND rs.show_deletion_date_on_posters = {{}}
-                    AND rs.state = {{}}
-                    AND rs.destructive_confirmed_revision = rs.current_revision_number
-                    AND c.revision_number = rs.current_revision_number
-                    AND {deletes}
-                    AND NOT EXISTS (
-                        SELECT 1 FROM lifecycle_rule_exclusions e
-                         WHERE e.title_id = c.title_id
-                           AND (e.rule_set_id IS NULL OR e.rule_set_id = c.rule_set_id)
-                           AND (e.subject_kind = 'title'
-                                OR (e.subject_kind = c.subject_kind
-                                    AND e.subject_id = c.subject_id)
-                                OR (e.subject_kind = 'season'
-                                    AND c.subject_kind = 'episode'
-                                    AND EXISTS (
-                                        SELECT 1 FROM episodes ep
-                                         WHERE ep.id = c.subject_id
-                                           AND ep.collection_id = e.subject_id))))
+                    AND {counted}
                   GROUP BY c.title_id, c.subject_kind, c.subject_id, col.collection_index",
                 ids = id_placeholders(chunk.len()),
-                states = id_placeholders(COUNTED_STATES.len()),
             );
             let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
-            args.extend(
-                COUNTED_STATES
-                    .iter()
-                    .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
-            );
-            args.push(SqlArg::Bool(true));
-            args.push(SqlArg::Text(
-                scryer_domain::LifecycleRuleState::Enabled
-                    .as_storage_str()
-                    .to_string(),
-            ));
+            args.extend(counted_args.iter().cloned());
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
                 rows.push(LifecyclePosterDeletionDateRow {
                     title_id: row.text("title_id")?,
@@ -1023,6 +977,80 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         }
         Ok(rows)
     }
+
+    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
+        let (counted, args) = poster_counted_candidates_predicate(&self.datastore);
+        // Driven from the few rule sets that show dates: each one's
+        // candidates are read through the (rule set, state) index.
+        let sql = format!(
+            "SELECT DISTINCT c.library_id
+               FROM lifecycle_rule_sets rs
+               JOIN lifecycle_candidates c ON c.rule_set_id = rs.id
+              WHERE {counted}
+              ORDER BY c.library_id"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| row.text("library_id"))
+            .collect()
+    }
+}
+
+/// The conditions under which a candidate `c` of rule set `rs` puts a date
+/// on a poster, and the values they bind, in order.
+///
+/// Blocked, held and conflicting candidates act on nothing until something
+/// changes, so they have no date to show. Terminal rows are finished.
+fn poster_counted_candidates_predicate(datastore: &StoreDatastore) -> (String, Vec<SqlArg>) {
+    const COUNTED_STATES: [LifecycleCandidateState; 4] = [
+        LifecycleCandidateState::Observing,
+        LifecycleCandidateState::PendingAction,
+        LifecycleCandidateState::Due,
+        LifecycleCandidateState::Executing,
+    ];
+    let deletes = decided_action_heads_predicate(
+        datastore,
+        &[
+            LifecycleActionHead::DeleteTitle,
+            LifecycleActionHead::DeleteFiles,
+        ],
+    );
+    let sql = format!(
+        "c.state IN ({states})
+         AND c.held_since IS NULL
+         AND c.actions_conflict_json IS NULL
+         AND rs.show_deletion_date_on_posters = {{}}
+         AND rs.state = {{}}
+         AND rs.destructive_confirmed_revision = rs.current_revision_number
+         AND c.revision_number = rs.current_revision_number
+         AND {deletes}
+         AND NOT EXISTS (
+             SELECT 1 FROM lifecycle_rule_exclusions e
+              WHERE e.title_id = c.title_id
+                AND (e.rule_set_id IS NULL OR e.rule_set_id = c.rule_set_id)
+                AND (e.subject_kind = 'title'
+                     OR (e.subject_kind = c.subject_kind
+                         AND e.subject_id = c.subject_id)
+                     OR (e.subject_kind = 'season'
+                         AND c.subject_kind = 'episode'
+                         AND EXISTS (
+                             SELECT 1 FROM episodes ep
+                              WHERE ep.id = c.subject_id
+                                AND ep.collection_id = e.subject_id))))",
+        states = id_placeholders(COUNTED_STATES.len()),
+    );
+    let mut args: Vec<SqlArg> = COUNTED_STATES
+        .iter()
+        .map(|state| SqlArg::Text(state.as_storage_str().to_string()))
+        .collect();
+    args.push(SqlArg::Bool(true));
+    args.push(SqlArg::Text(
+        scryer_domain::LifecycleRuleState::Enabled
+            .as_storage_str()
+            .to_string(),
+    ));
+    (sql, args)
 }
 
 // ── Action runs ─────────────────────────────────────────────────────────────

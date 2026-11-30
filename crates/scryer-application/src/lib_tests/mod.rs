@@ -67,6 +67,7 @@ mod list_provider_settings;
 mod list_user_events;
 mod media_analysis;
 mod media_requests;
+mod media_server_season_items;
 mod media_server_signals;
 mod metadata_search;
 mod multilingual_title_matching;

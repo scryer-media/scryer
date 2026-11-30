@@ -3824,3 +3824,85 @@ async fn poster_dates_count_only_enabled_confirmed_rules_that_show_them() {
 
     let _ = std::fs::remove_file(db);
 }
+
+#[tokio::test]
+async fn poster_date_libraries_are_those_with_a_counting_candidate() {
+    let (services, db) = temp_services("scryer_lifecycle_poster_libraries").await;
+    let store = evaluation_store(&services);
+    let libraries = || async {
+        store
+            .list_poster_deletion_date_libraries()
+            .await
+            .expect("read libraries")
+    };
+    assert!(libraries().await.is_empty(), "no rules, no libraries");
+
+    seed_poster_rule(&services, "rule-shown", true, true).await;
+    seed_poster_rule(&services, "rule-hidden", false, true).await;
+    let in_library = |id: &str, rule: &str, title: &str, library: &str, actions| {
+        let mut row = poster_candidate(id, rule, title, "title", title, 3, actions);
+        row.library_id = library.to_string();
+        row
+    };
+    for row in [
+        in_library(
+            "a-1",
+            "rule-shown",
+            "title-a1",
+            "library-a",
+            deletes_title(),
+        ),
+        in_library(
+            "a-2",
+            "rule-shown",
+            "title-a2",
+            "library-a",
+            deletes_files(),
+        ),
+        in_library(
+            "b-1",
+            "rule-shown",
+            "title-b1",
+            "library-b",
+            deletes_files(),
+        ),
+        // Shown, but deletes nothing.
+        in_library(
+            "c-1",
+            "rule-shown",
+            "title-c1",
+            "library-c",
+            DecidedActions::default(),
+        ),
+        // Deletes, but its rule does not show dates.
+        in_library(
+            "d-1",
+            "rule-hidden",
+            "title-d1",
+            "library-d",
+            deletes_title(),
+        ),
+    ] {
+        store
+            .create_candidate(&row)
+            .await
+            .expect("candidate inserts");
+    }
+    // A held candidate puts no date on a poster.
+    let mut held = in_library(
+        "e-1",
+        "rule-shown",
+        "title-e1",
+        "library-e",
+        deletes_title(),
+    );
+    held.held_since = Some(Utc::now());
+    store.create_candidate(&held).await.expect("held inserts");
+
+    assert_eq!(
+        libraries().await,
+        vec!["library-a".to_string(), "library-b".to_string()]
+    );
+
+    let _ = std::fs::remove_file(db);
+}

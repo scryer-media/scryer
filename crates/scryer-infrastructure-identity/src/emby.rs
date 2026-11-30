@@ -24,7 +24,8 @@ const RECORD_LIMIT: usize = 10_000;
 const CONNECT_DISCOVERY_TIMEOUT: std::time::Duration = scryer_outbound_http::STANDARD_HTTP_TIMEOUT;
 const CONNECT_PROBE_CONCURRENCY: usize = 8;
 const CATALOG_PAGE_SIZE: usize = 500;
-const CATALOG_FIELDS: &str = "ProviderIds,SeriesId,ParentIndexNumber,IndexNumber,IndexNumberEnd";
+const CATALOG_FIELDS: &str =
+    "ProviderIds,SeriesId,SeasonId,ParentIndexNumber,IndexNumber,IndexNumberEnd";
 
 #[derive(Clone)]
 struct ConnectSession {
@@ -1811,6 +1812,12 @@ fn catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
             .get("SeriesId")
             .and_then(Value::as_str)
             .map(str::to_string),
+        season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
+            .then(|| value.get("SeasonId").and_then(Value::as_str))
+            .flatten()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string),
         season_number: value
             .get("ParentIndexNumber")
             .and_then(Value::as_i64)
@@ -1931,7 +1938,7 @@ mod tests {
                 "Items": [
                     {"Type": "Movie", "Id": "movie-1", "ProviderIds": {"Tmdb": "1001"}},
                     {"Type": "Episode", "Id": "episode-1", "SeriesId": "series-1",
-                     "ParentIndexNumber": 2, "IndexNumber": 3}
+                     "SeasonId": "season-1", "ParentIndexNumber": 2, "IndexNumber": 3}
                 ],
                 "TotalRecordCount": 2
             })))
@@ -1972,8 +1979,22 @@ mod tests {
             catalog[1].series_provider_item_id.as_deref(),
             Some("series-1")
         );
+        assert_eq!(
+            catalog[1].season_provider_item_id.as_deref(),
+            Some("season-1")
+        );
         assert_eq!(catalog[2].kind, MediaServerCatalogItemKind::Series);
         assert_eq!(catalog[2].provider_item_id, "series-1");
+    }
+
+    #[test]
+    fn an_emby_episode_without_a_season_item_carries_none() {
+        let item = catalog_item(&serde_json::json!({
+            "Type": "Episode", "Id": "episode-2", "SeriesId": "series-1",
+            "ParentIndexNumber": 1, "IndexNumber": 1
+        }))
+        .expect("episode should parse");
+        assert!(item.season_provider_item_id.is_none());
     }
 
     /// A full page of synthetic movies whose ids start at `first`.

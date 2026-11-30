@@ -1887,6 +1887,9 @@ fn plex_catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
         series_provider_item_id: value
             .get("grandparentRatingKey")
             .and_then(|value| json_value_string(Some(value))),
+        season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
+            .then(|| json_value_string(value.get("parentRatingKey")))
+            .flatten(),
         season_number: value
             .get("parentIndex")
             .and_then(Value::as_i64)
@@ -2023,14 +2026,29 @@ mod tests {
             "type": "episode",
             "ratingKey": "episode-12",
             "grandparentRatingKey": "series-7",
+            "parentRatingKey": "season-3",
             "parentIndex": 2,
             "index": 4
         }))
         .expect("episode should parse");
 
         assert_eq!(item.series_provider_item_id.as_deref(), Some("series-7"));
+        assert_eq!(item.season_provider_item_id.as_deref(), Some("season-3"));
         assert_eq!(item.season_number, Some(2));
         assert_eq!(item.episode_number, Some(4));
+    }
+
+    #[test]
+    fn plex_episode_without_a_parent_rating_key_carries_no_season_item() {
+        let item = plex_catalog_item(&json!({
+            "type": "episode",
+            "ratingKey": "episode-13",
+            "grandparentRatingKey": "series-7",
+            "parentIndex": 1,
+            "index": 1
+        }))
+        .expect("episode should parse");
+        assert!(item.season_provider_item_id.is_none());
     }
 
     #[test]

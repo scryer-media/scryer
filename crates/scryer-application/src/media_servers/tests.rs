@@ -1777,3 +1777,27 @@ async fn playback_mapping_upsert_preserves_untouched_items_and_full_replace_remo
             .is_empty()
     );
 }
+
+#[tokio::test]
+async fn playback_links_for_a_season_read_no_mappings() {
+    let repository = Arc::new(TestMediaServerConnectionRepository::new(vec![
+        grant_bearing_jellyfin_connection(),
+    ]));
+    let app = app_with_repository_and_verifier(
+        repository.clone(),
+        Arc::new(NoopExternalIdentityVerifier),
+    );
+    let actor = system_settings_user();
+
+    let links = app
+        .media_server_playback_links(
+            &actor,
+            MediaServerPlaybackEntityKind::Season,
+            "season-collection-1",
+        )
+        .await
+        .expect("a season has no links");
+
+    assert!(links.is_empty());
+    assert_eq!(repository.playback_entity_reads.load(Ordering::SeqCst), 0);
+}
