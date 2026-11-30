@@ -36,7 +36,8 @@ use url::Url;
 use crate::emby::client_authorization;
 use crate::jellyfin::JellyfinAuth;
 use crate::media_server_item_artwork::{
-    ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkUpload, read_image_body,
+    ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkUpload, SILO_MAX_UPLOAD_BYTES,
+    read_image_body, read_image_body_within,
 };
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -552,8 +553,10 @@ impl HttpJellyfinPosterClient {
     ) -> AppResult<ItemArtworkUpload> {
         let response = self.post_primary(connection, item_id, &image).await?;
         let status = response.status();
-        if status == StatusCode::NOT_FOUND {
-            return Ok(ItemArtworkUpload::NotFound);
+        match status {
+            StatusCode::NOT_FOUND => return Ok(ItemArtworkUpload::NotFound),
+            StatusCode::PAYLOAD_TOO_LARGE => return Ok(ItemArtworkUpload::TooLarge),
+            _ => {}
         }
         if !status.is_success() {
             return Err(status_error(
@@ -578,7 +581,9 @@ impl HttpJellyfinPosterClient {
 
     /// The poster a Silo season shows, at its original size, with its
     /// thumbhash. Silo takes no uploads for episodes, so an episode's image
-    /// is not read and the answer is `Unsupported`.
+    /// is not read and the answer is `Unsupported`. A poster larger than
+    /// Silo takes in an upload could not be put back, so it is `TooLarge`
+    /// and its bytes past that limit are not read.
     pub async fn silo_read_item_artwork(
         &self,
         connection: &MediaServerConnection,
@@ -610,9 +615,10 @@ impl HttpJellyfinPosterClient {
         let Some(poster_url) = detail.poster_url.filter(|url| !url.is_empty()) else {
             return Ok(ItemArtworkRead::Missing);
         };
-        // Silo answers with a short-lived presigned URL, either its own
-        // public artwork route or its artwork store. Neither takes the key,
-        // so none is sent.
+        // Silo answers with a short-lived signed URL: a root-relative one on
+        // its own public artwork route, or a presigned one on its artwork
+        // store. Neither takes the key, so none is sent. The client follows
+        // no redirects, so the request goes to this URL only.
         let image_url = Url::parse(address.trim())
             .and_then(|base| base.join(&poster_url))
             .ok()
@@ -632,8 +638,12 @@ impl HttpJellyfinPosterClient {
             }
             _ => {}
         }
+        let Some(bytes) = read_image_body_within("Silo", image, SILO_MAX_UPLOAD_BYTES).await?
+        else {
+            return Ok(ItemArtworkRead::TooLarge);
+        };
         Ok(ItemArtworkRead::Found(ItemArtwork {
-            bytes: read_image_body("Silo", image).await?,
+            bytes,
             tag: detail.poster_thumbhash.filter(|hash| !hash.is_empty()),
         }))
     }
@@ -656,8 +666,10 @@ impl HttpJellyfinPosterClient {
             .silo_post_poster(address, key, content_id, &image)
             .await?;
         let status = response.status();
-        if status == StatusCode::NOT_FOUND {
-            return Ok(ItemArtworkUpload::NotFound);
+        match status {
+            StatusCode::NOT_FOUND => return Ok(ItemArtworkUpload::NotFound),
+            StatusCode::PAYLOAD_TOO_LARGE => return Ok(ItemArtworkUpload::TooLarge),
+            _ => {}
         }
         if !status.is_success() {
             return Err(silo_status_error(
@@ -1136,6 +1148,214 @@ mod tests {
                 .windows(self.0.len())
                 .any(|window| window == self.0.as_slice())
         }
+    }
+
+    /// Matches a request that does not carry the header `0`.
+    struct NoHeader(&'static str);
+
+    impl wiremock::Match for NoHeader {
+        fn matches(&self, request: &wiremock::Request) -> bool {
+            !request.headers.contains_key(self.0)
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unchanged_tag_after_an_upload_is_read_back_as_the_items_tag() {
+        for provider in [MediaServerProvider::Jellyfin, MediaServerProvider::Emby] {
+            let server = MockServer::start().await;
+            // The server stores both images but keeps the item's tag.
+            Mock::given(method("POST"))
+                .and(path("/Items/season-1/Images/Primary"))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(2)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/Items"))
+                .and(query_param("Ids", "season-1"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "Items": [{ "Id": "season-1", "ImageTags": { "Primary": "tag-same" } }]
+                })))
+                .expect(2)
+                .mount(&server)
+                .await;
+            let client = client();
+            let connection = connection(provider, &server.uri());
+            let ids = ["season-1".to_string()];
+            let expected = HashMap::from([("season-1".to_string(), Some("tag-same".to_string()))]);
+            // After the overlay upload, the tag read back is the one the
+            // push records, so the next pass reads the same tag as ours.
+            assert_eq!(
+                client
+                    .upload_primary_artwork(&connection, "season-1", WEBP.to_vec())
+                    .await
+                    .unwrap(),
+                ItemArtworkUpload::Stored { tag: None }
+            );
+            assert_eq!(
+                client.primary_tags(&connection, &ids).await.unwrap(),
+                expected
+            );
+            assert_eq!(
+                client
+                    .restore_primary_artwork(&connection, "season-1", JPEG.to_vec())
+                    .await
+                    .unwrap(),
+                ItemArtworkUpload::Stored { tag: None }
+            );
+            assert_eq!(
+                client.primary_tags(&connection, &ids).await.unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_image_the_server_refuses_as_too_large_is_typed() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/Items/season-1/Images/Primary"))
+            .respond_with(ResponseTemplate::new(413))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let silo = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/api/v2/admin/items/season-tvdb-3003-2/images/upload"))
+            .respond_with(ResponseTemplate::new(413).set_body_json(json!({
+                "detail": "The image exceeds 10 MiB."
+            })))
+            .expect(1)
+            .mount(&silo)
+            .await;
+        let client = client();
+        assert_eq!(
+            client
+                .restore_primary_artwork(
+                    &connection(MediaServerProvider::Jellyfin, &server.uri()),
+                    "season-1",
+                    JPEG.to_vec()
+                )
+                .await
+                .unwrap(),
+            ItemArtworkUpload::TooLarge
+        );
+        assert_eq!(
+            client
+                .silo_restore_item_artwork(
+                    &silo_connection(&silo.uri()),
+                    ItemArtworkKind::Season,
+                    "season-tvdb-3003-2",
+                    JPEG.to_vec()
+                )
+                .await
+                .unwrap(),
+            ItemArtworkUpload::TooLarge
+        );
+    }
+
+    /// A Silo season whose detail points at `poster_url`.
+    async fn silo_season_detail(silo: &MockServer, content_id: &str, poster_url: &str) {
+        Mock::given(method("GET"))
+            .and(path(format!("/api/v2/catalog/items/{content_id}")))
+            .and(query_param("image_size", "original"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "content_id": content_id,
+                "poster_url": poster_url,
+                "poster_thumbhash": "hash-original"
+            })))
+            .expect(1)
+            .mount(silo)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_silo_poster_is_read_from_its_store_without_the_key_and_within_the_upload_limit() {
+        let silo = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/profiles"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "items": [{ "id": "p-parent", "is_primary": true }]
+            })))
+            .mount(&silo)
+            .await;
+        // Silo's artwork store, on another host, answers presigned URLs.
+        let store = MockServer::start().await;
+        let mut at_limit = JPEG.to_vec();
+        at_limit.resize(SILO_MAX_UPLOAD_BYTES, 0);
+        let mut over_limit = JPEG.to_vec();
+        over_limit.resize(SILO_MAX_UPLOAD_BYTES + 1, 0);
+        for (name, bytes) in [("at-limit", at_limit.clone()), ("over-limit", over_limit)] {
+            silo_season_detail(
+                &silo,
+                &format!("season-tvdb-3003-{name}"),
+                &format!("{}/posters/{name}.jpg?X-Amz-Signature=sig", store.uri()),
+            )
+            .await;
+            Mock::given(method("GET"))
+                .and(path(format!("/posters/{name}.jpg")))
+                .and(query_param("X-Amz-Signature", "sig"))
+                .and(NoHeader("authorization"))
+                .and(NoHeader("x-profile-id"))
+                .and(NoHeader("x-emby-token"))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes))
+                .expect(1)
+                .mount(&store)
+                .await;
+        }
+        // A poster URL that redirects is not followed.
+        silo_season_detail(
+            &silo,
+            "season-tvdb-3003-moved",
+            &format!("{}/posters/moved.jpg", store.uri()),
+        )
+        .await;
+        Mock::given(method("GET"))
+            .and(path("/posters/moved.jpg"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("Location", format!("{}/posters/elsewhere.jpg", store.uri())),
+            )
+            .expect(1)
+            .mount(&store)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/posters/elsewhere.jpg"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(JPEG.to_vec()))
+            .expect(0)
+            .mount(&store)
+            .await;
+        // A poster that could not be put back is never uploaded over.
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&silo)
+            .await;
+
+        let client = client();
+        let connection = silo_connection(&silo.uri());
+        let read = |content_id: &'static str| {
+            let client = &client;
+            let connection = &connection;
+            async move {
+                client
+                    .silo_read_item_artwork(connection, ItemArtworkKind::Season, content_id)
+                    .await
+            }
+        };
+        assert_eq!(
+            read("season-tvdb-3003-at-limit").await.unwrap(),
+            ItemArtworkRead::Found(ItemArtwork {
+                bytes: at_limit,
+                tag: Some("hash-original".into())
+            })
+        );
+        assert_eq!(
+            read("season-tvdb-3003-over-limit").await.unwrap(),
+            ItemArtworkRead::TooLarge
+        );
+        let error = read("season-tvdb-3003-moved").await.unwrap_err();
+        assert!(error.to_string().contains("302"), "{error}");
     }
 
     #[tokio::test]
