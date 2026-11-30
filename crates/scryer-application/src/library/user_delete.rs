@@ -285,6 +285,11 @@ enum MediaFileDeleteOrigin {
     /// A person previewed and confirmed this file, alone or as part of an
     /// episode selection.
     User,
+    /// A person deleting this one file on its own: the single-file delete
+    /// dialog or an API caller removing one file. The media path is judged by
+    /// where its entry sits, so a library link in the title's folder that
+    /// names a file elsewhere (a streaming mount) can be removed as a link.
+    SingleFile,
     /// A lifecycle policy chose the file with nobody confirming it.
     Automatic,
 }
@@ -764,7 +769,7 @@ impl AppUseCase {
         actor: &User,
         file_id: &str,
     ) -> AppResult<DeletePreview> {
-        self.media_file_preview_with_context(actor, file_id)
+        self.media_file_preview_with_context(actor, file_id, MediaFileDeleteOrigin::User)
             .await
             .map(|(preview, _)| preview)
     }
@@ -782,7 +787,9 @@ impl AppUseCase {
         file_id: &str,
         linked_film_other_previews: Option<bool>,
     ) -> AppResult<DeletePreview> {
-        let (mut preview, context) = self.media_file_preview_with_context(actor, file_id).await?;
+        let (mut preview, context) = self
+            .media_file_preview_with_context(actor, file_id, MediaFileDeleteOrigin::SingleFile)
+            .await?;
         if let Some(other_previews) = linked_film_other_previews {
             preview.linked_film = self
                 .linked_film_file_preview(actor, file_id, other_previews)
@@ -798,9 +805,10 @@ impl AppUseCase {
         &self,
         actor: &User,
         file_id: &str,
+        origin: MediaFileDeleteOrigin,
     ) -> AppResult<(DeletePreview, MediaFileDeleteContext)> {
         let context = self
-            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::User, None)
+            .resolve_media_file_delete_context(file_id, origin, None)
             .await?;
         self.require_delete_context_permission(actor, &context)
             .await?;
@@ -1291,7 +1299,7 @@ impl AppUseCase {
         PathBuf,
     )> {
         let context = self
-            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::User, None)
+            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::SingleFile, None)
             .await?;
         let manifest = self
             .validate_delete_context(
@@ -1349,6 +1357,67 @@ impl AppUseCase {
         crate::recycle_bin::recycle_file(config, &path, entry, depth)
             .await
             .map(|_| ())
+    }
+
+    /// Check, without removing anything, that one media file may leave the
+    /// disk on its own with no preview: its title and folder resolve, its
+    /// path sits in the title's folder (a library link judged by where it
+    /// sits) and its library root is available.
+    pub(crate) async fn validate_remove_media_file_only(&self, file_id: &str) -> AppResult<()> {
+        self.checked_media_file_only(file_id).await.map(|_| ())
+    }
+
+    /// Remove strictly the media file: into its root's recycle bin when that
+    /// bin is turned on, outright when it is off. Its `.nfo`, subtitles and
+    /// every other path a full delete would take stay where they are. A
+    /// library link leaves as a link; the file it names is never touched. A
+    /// file already gone from disk leaves nothing to remove.
+    pub(crate) async fn execute_remove_media_file_only(
+        &self,
+        file: &crate::TitleMediaFile,
+    ) -> AppResult<()> {
+        let (manifest, config, root) = self.checked_media_file_only(&file.id).await?;
+        if config.enabled {
+            return self
+                .recycle_confirmed_media_file(&config, &root, &manifest, file)
+                .await;
+        }
+        let path = normalize_absolute_path(&stored_path_to_path_buf(&file.file_path))?;
+        let Some(entry) = manifest.entries.iter().find(|entry| {
+            entry.path == path
+                && matches!(
+                    entry.delete_kind,
+                    DeletePathKind::File | DeletePathKind::Symlink
+                )
+        }) else {
+            return Ok(());
+        };
+        delete_single_path(entry).await.map_err(|error| {
+            AppError::Repository(format!(
+                "failed to delete {}: {error}",
+                entry.path.display()
+            ))
+        })
+    }
+
+    async fn checked_media_file_only(
+        &self,
+        file_id: &str,
+    ) -> AppResult<(
+        UserDeleteManifest,
+        crate::recycle_bin::RecycleBinConfig,
+        PathBuf,
+    )> {
+        let context = self
+            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::SingleFile, None)
+            .await?;
+        let manifest = self.build_delete_manifest(context.clone()).await?;
+        ensure_delete_context_roots_available(&context)?;
+        let UserDeleteContext::MediaFile(context) = context else {
+            unreachable!("media file resolver returned another context");
+        };
+        let (config, root) = self.media_file_recycle_bin(&context).await?;
+        Ok((manifest, config, root))
     }
 
     /// Remove the one reported file after the operator confirmed its preview,
@@ -2308,9 +2377,17 @@ impl AppUseCase {
                 let owned_path = crate::folder_ownership::resolved_folder_identity(
                     &stored_path_to_path_buf(&owned_folder),
                 )?;
-                let source_path = crate::folder_ownership::resolved_folder_identity(
-                    &stored_path_to_path_buf(&file_path),
-                )?;
+                // A single-file delete judges the entry by its own location:
+                // its folder is resolved, its final name is not, so a link
+                // naming a file outside the title's folder still belongs to
+                // the title. Only that link is ever removed or moved. Every
+                // other delete follows the final link as before.
+                let file_path = stored_path_to_path_buf(&file_path);
+                let source_path = if origin == MediaFileDeleteOrigin::SingleFile {
+                    crate::folder_ownership::resolved_entry_location(&file_path)?
+                } else {
+                    crate::folder_ownership::resolved_folder_identity(&file_path)?
+                };
                 if source_path == owned_path || !source_path.starts_with(&owned_path) {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
