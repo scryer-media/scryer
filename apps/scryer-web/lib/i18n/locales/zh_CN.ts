@@ -3498,7 +3498,6 @@ const zh_CN: LocaleDictionary = {
     "无法根据此下载验证现有输出。已将其保留以供检查。",
   "palette.title": "色彩配置",
   "palette.description": "为您的账号选择在所有装置上的外观。",
-  "palette.classic": "经典",
   "palette.scryerDefault": "Scryer 默认",
   "palette.slate": "石板",
   "palette.ocean": "海洋",
@@ -3507,9 +3506,7 @@ const zh_CN: LocaleDictionary = {
   "palette.ember": "余烬",
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草纸",
-  "palette.classicMode": "经典外观",
   "palette.choose": "选择色彩配置",
-  "palette.useAccent": "使用配置强调色",
   "palette.saveFailed": "无法保存您的外观。已还原先前的选择。",
   "titleDelete.refusal.selection": "请选择不重复的标题。",
   "titleDelete.refusal.busy": "删除操作已在进行中。",
@@ -3775,8 +3772,6 @@ const zh_CN: LocaleDictionary = {
   "settings.refSectionOutput": "规则输出格式",
   "settings.refOutputIntro":
     "规则必须定义一个 score_entry 规则，回传一个将字符串索引键（评分代码）对应至整数值（分数增减）的 map。正值提升发布版本，负值惩罚发布版本，而 scryer.block_score() 则提供可恢复的 -10000 惩罚分。资格是在计算所有贡献后决定的；强制的质量配置文件要求仍具阻挡性。以文件为基础的规则在下载前自然会成为无操作 (no-op)，因为 input.file 在下载后评估之前皆为 null。",
-  "settings.arrImportBlockScoreHelp":
-    "总分必须高于 -9000 且达到配置的最低分数。强制要求仍然有效。",
   "settings.arrImportTranslate": "翻译为 Rego",
   "settings.arrImportTranslationFailed":
     "翻译失败。您粘贴的 JSON 仍可供检视或重试。",
@@ -3909,7 +3904,6 @@ const zh_CN: LocaleDictionary = {
   "settings.refReleaseAudio":
     "主要音讯编解码器（例如 DDP、AAC、TRUEHD、DTSMA）",
   "settings.refReleaseAudioCodecs": "以数组形式列出所有检测到的音讯编解码器",
-  "settings.refReleaseGuideFacts": "从发布版本中继数据检测到的指南事实",
   "settings.refReleaseNormalizedTokens": "发布版本解析器产生的已排序规范化标记",
   "settings.refReleaseAudioChannels": "声道设置（例如 5.1、7.1、2.0）",
   "settings.refReleaseLangsAudio":
@@ -4532,7 +4526,6 @@ const zh_CN: LocaleDictionary = {
   "dashboard.storageLibrarySize": "此媒体库占 {{size}}",
   "dashboard.storageLibraryUsageHint":
     "此媒体库占用 {{library}} TB；磁盘区已使用 {{used}} TB",
-  "dashboard.storageLegend": "正常 · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "偏低",
   "dashboard.tagCrit": "紧急",
   "dashboard.queueCount": "{{count}} 个进行中",
@@ -4641,16 +4634,10 @@ const zh_CN: LocaleDictionary = {
   "settings.backups": "备份",
   "settings.enableFormLogin": "启用登录",
   "settings.securityLoginSettings": "登录设置",
-  "settings.securityEnableFormLoginHelp":
-    "启用时，Scryer 需要已验证的用户会话。禁用时，请求会以默认管理员用户身分处理。",
   "settings.securityPasswordMinLength": "密码长度下限",
   "settings.securitySessionDuration": "登录有效期限",
-  "settings.securitySessionDurationHelp":
-    "适用于此实例上所有人的新登录。若启用了“保持登录”，登录阶段将在浏览器重新启动后持续有效直至过期。既有登录阶段将保留其原始到期时间。",
   "settings.securitySessionDurationInvalid":
     "登录有效期限必须是 1 到 365 天之间的整数。",
-  "settings.securityPasswordMinLengthHelp":
-    "仅适用于全新或变更后的 Scryer 密码。既有的较短密码仍可继续使用。下限：{{min}}。",
   "settings.securityPasswordMinLengthInvalid":
     "密码长度下限必须至少为 {{min}}。",
   "settings.openMediaServers": "开启媒体服务器",
@@ -4777,7 +4764,6 @@ const zh_CN: LocaleDictionary = {
   "indexerClients.apiKey": "API 密钥",
   "indexerClients.keyActive": "密钥有效",
   "indexerClients.keyRevoked": "密钥已撤销",
-  "indexerClients.sourceCount": "已授权 {{count}} 个索引器",
   "indexerClients.lastUsed": "上次使用",
   "indexerClients.never": "从未",
   "indexerClients.outcome.caps": "已准备功能回应",
@@ -4928,8 +4914,6 @@ const zh_CN: LocaleDictionary = {
   "status.editingProxy": "正在编辑代理 {{name}}。",
   "status.proxyHostKeyReset":
     "已重置 {{name}} 的主机密钥。下次连接会重新固定。",
-  "settings.proxyEndpointHelpHttp3":
-    "https://host:port（默认为 443）。使用带有已验证 TLS 的 QUIC 上 HTTP/3 CONNECT。指派索引器以测试路由。",
   "settings.proxyEndpointHelpWireguard":
     "wireguard://主机:端口。省略端口时使用 51820。",
   "settings.proxyPrivateKeyHelpWireguard":
@@ -5398,9 +5382,6 @@ const zh_CN: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Torrent 延迟（分钟）",
   "settings.delayProfileTorrentDelayHelp":
     "抓取前保留 Torrent 版本的时间。0 = 立即抓取。",
-  "settings.delayProfilePreferred": "首选协议",
-  "settings.delayProfilePreferredHelp":
-    "基于分数的跳过仅适用于首选协议的版本。",
   "settings.delayProfileProtocolModeLabel": "协议模式",
   "settings.delayProfileProtocolModeHelp":
     "延迟从索引器发布版本的时间开始计算。首选协议会在其他条件相同的版本之间进行选择，并控制跳过延迟的资格。",
@@ -5557,7 +5538,6 @@ const zh_CN: LocaleDictionary = {
   "settings.mediaServerConfirmDiscardTitle": "放弃当前的媒体服务器编辑？",
   "settings.mediaServerConfirmDiscardDescription":
     "您当前的媒体服务器编辑内容将会遗失。",
-  "settings.mediaServerEnabled": "已启用媒体服务器",
   "settings.mediaServerAuthCapabilities": "验证功能",
   "settings.mediaServerAutoAddEnabled": "自动添加已启用",
   "settings.mediaServerRefreshOffer":
@@ -5651,12 +5631,9 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientRemoveFailedTorrentHelp":
     "“移除失败项”适用于在客户端中失败的下载。Scryer 拒绝导入的种子始终按已导入的方式处理：做种到目标后由客户端移除。",
   "settings.downloadClientUseSslInfo": "连接此下载客户端时使用 SSL/TLS。",
-  "settings.downloadClientEnabledInfo":
-    "禁用后，此客户端在下载路由中将被跳过。",
   "settings.downloadClientRemotePathMappings": "远程路径映射",
   "settings.downloadClientRemotePathMappingsHelp":
     "将下载客户端在其容器或主机内报告的路径映射到 Scryer 可读取的本地路径。每行输入一条规则，格式为 REMOTE => LOCAL。",
-  "settings.downloadClientEnabledLabel": "启用下载客户端",
   "settings.downloadClientFilesystemPathMapping": "文件系统路径对应（进阶）",
   "settings.downloadClientFilesystemPathMappingHelp":
     "很少需要远程路径对应。只有在 Scryer 与此下载客户端以不同的文件系统路径看到同一个下载文件夹时才使用。",
@@ -5700,7 +5677,6 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "启用",
   "settings.noDownloadClientsFound": "未找到下载客户端。",
   "settings.indexerRoutingScope": "{{scope}} 的索引器元数据",
-  "settings.indexerRoutingPriority": "优先级",
   "settings.indexerRoutingCategories": "分类",
   "settings.indexerRoutingGloballyEnabled": "全局启用",
   "settings.indexerRoutingEnabled": "启用",
@@ -6069,7 +6045,6 @@ const zh_CN: LocaleDictionary = {
   "theme.light": "浅色",
   "theme.dark": "深色",
   "theme.system": "系统",
-  "theme.switchLabel": "切换主题（当前：{{theme}}）",
   "search.globalPlaceholder": "搜索电影、剧集、动漫和设置…",
   "search.globalPlaceholderNoLibrary": "搜索电影、剧集、动漫、设置和操作…",
   "search.overlayPlaceholder": "搜索电影、剧集、动漫、媒体库和导航…",
@@ -6286,16 +6261,11 @@ const zh_CN: LocaleDictionary = {
   "title.viewModePoster": "海报视图",
   "title.viewModeGraph": "图谱视图",
   "libraryGraph.regionLabel": "媒体库图谱",
-  "libraryGraph.sizeByLabel": "大小依据",
-  "libraryGraph.sizeBy.ratingEvidence": "评分依据",
-  "libraryGraph.sizeBy.rating": "评分",
-  "libraryGraph.sizeBy.popularity": "热度",
   "libraryGraph.resetView": "适配图谱",
   "libraryGraph.clustersLabel": "聚类",
   "libraryGraph.clusterAroundTitle": "{{title}} 周边",
   "libraryGraph.unplaced": "未归类的作品",
   "libraryGraph.collapsedCluster": "{{name}}（{{count}} 部作品）",
-  "libraryGraph.collapseCluster": "折叠{{name}}",
   "libraryGraph.linkedBy": "关联原因",
   "libraryGraph.empty": "此视图中的作品尚未进入媒体库图谱。",
   "libraryGraph.edgeKind.semantic": "相似",
@@ -6320,8 +6290,6 @@ const zh_CN: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "推荐分组",
   "libraryGraph.notInLibrary": "不在你的媒体库中",
   "libraryGraph.inLibrary": "在你的媒体库中",
-  "libraryGraph.openTitle": "打开作品",
-  "libraryGraph.exploredGroup": "已探索",
   "libraryGraph.focusedOutsideLibrary": "{{title}}，不在你的媒体库中",
   "libraryGraph.trailLabel": "已探索",
   "libraryGraph.canvasLabel":
@@ -6330,8 +6298,6 @@ const zh_CN: LocaleDictionary = {
   "title.bulkSelectionPanelTitle": "批次选择",
   "title.bulkEditTitle": "编辑选择的作品",
   "title.bulkEditDescription": "将变更套用至 {{count}} 部选择的作品。",
-  "title.editOptionsTitle": "编辑作品选项",
-  "title.editOptionsDescription": "变更 {{name}} 的选项。",
   "title.bulkDeleteTitle": "删除选择的作品",
   "title.bulkDeleteDescription": "从目录中移除 {{count}} 部选择的作品。",
   "title.bulkRenameTitle": "重新命名选择的作品",
@@ -6345,7 +6311,6 @@ const zh_CN: LocaleDictionary = {
   "title.seasonsAndEpisodes": "季与剧集",
   "title.noTrackedSeasons": "此作品尚未跟踪任何季度。",
   "title.fetchingData": "正在获取数据",
-  "title.filesOnDisk": "磁盘上的文件",
   "title.files": "文件",
   "title.noFilesTracked": "没有已跟踪的文件。",
   "title.noFilesTrackedHint": "运行一次资料库扫描以检测磁盘上的文件。",
@@ -6396,8 +6361,6 @@ const zh_CN: LocaleDictionary = {
   "title.searchNeedsDownloadClientDescription":
     "在此标题页面使用搜索或交互式搜索之前，请先配置至少一个下载客户端。",
   "title.searchNeedsDownloadClientAction": "打开下载客户端",
-  "title.blockedReleases": "已阻止的发布资源",
-  "title.noBlockedReleases": "此电影没有记录任何已阻止的发布资源。",
   "title.qualityProfile": "质量配置",
   "title.rootFolder": "根目录",
   "title.catalogFilters.allRootFolders": "所有根文件夹",
@@ -6828,7 +6791,6 @@ const zh_CN: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "原始语言（按标题）",
   "title.requiredAudioLanguagesFacetInfo":
     "这些语言是在该方面的发布选择和导入验证期间强制执行的。",
-  "title.requiredAudioResetInherit": "重置为继承",
   "title.fixMatchHeading": "修复元数据匹配",
   "title.fixMatchAction": "修复匹配",
   "title.fixMatchDescriptionMovie":
@@ -7003,7 +6965,6 @@ const zh_CN: LocaleDictionary = {
   "activity.import": "导入",
   "activity.activity": "活动",
   "activity.history": "历史记录",
-  "activity.importFilter.importing": "正在导入",
   "activity.importFilter.pending": "待处理",
   "activity.importFilter.blocked": "已封锁",
   "activity.importFilter.failed": "失败",
@@ -7014,15 +6975,12 @@ const zh_CN: LocaleDictionary = {
   "activity.activityFilter.seeding": "做种中",
   "activity.activityFilter.warning": "警告",
   "activity.historyFilter.all": "全部",
-  "activity.historyFilter.success": "成功",
-  "activity.historyFilter.failed": "失败",
   "activity.scryerSubmitted": "由 Scryer 提交",
   "activity.selectAllImportItems": "选择所有导入项目",
   "activity.selectImportItem": "选择导入项目",
   "activity.selectedImportCount": "已选择 {{count}} 个",
   "activity.importEmpty": "没有导入项目。",
   "activity.activityEmpty": "没有进行中的下载。",
-  "activity.historyEmpty": "没有历史项目。",
   "activity.queueStale": "队列数据已过期；显示上次成功刷新的结果。",
   "queue.title": "标题",
   "queue.client": "客户端",
@@ -7235,8 +7193,6 @@ const zh_CN: LocaleDictionary = {
   "system.auditEmpty": "未找到稽核事件。",
   "system.auditTarget": "目标",
   "system.auditStream": "串流",
-  "system.notLoaded": "系统健康状态未加载。",
-  "system.refreshing": "刷新中",
   "system.loaded": "系统状态已加载。",
   "system.notReady": "服务未就绪。",
   "system.serviceReady": "服务已就绪",
@@ -7261,7 +7217,6 @@ const zh_CN: LocaleDictionary = {
   "settings.passwordMinLengthError": "密码长度必须至少为 {{min}} 个字符。",
   "settings.permissions": "权限",
   "settings.noUsers": "没有已加载的用户。",
-  "settings.updatePassword": "更新密码",
   "settings.temporaryPassword": "暂时密码",
   "settings.resetPassword": "重设密码",
   "settings.setTemporaryPassword": "设置暂时密码",
@@ -7313,7 +7268,6 @@ const zh_CN: LocaleDictionary = {
   "settings.managedByParent": "由上层提供方管理",
   "settings.managesIndexerCount": "管理 {{count}} 个索引器",
   "settings.managedIndexerReadOnly": "此索引器由外部提供方管理，在此处为唯读。",
-  "settings.managedIndexerReadOnlyShort": "唯读 (受管理)",
   "settings.indexerRateLimits": "速率限制",
   "settings.indexerDownloadClient": "下载客户端",
   "settings.indexerDownloadClientLabel": "{{name}} 的下载客户端",
@@ -7336,8 +7290,6 @@ const zh_CN: LocaleDictionary = {
     "选择的客户端当前无法使用。",
   "settings.downloadClientDeleteConfirmDescription":
     "确定要删除 {{name}} 吗？任何对应至此客户端的索引器将恢复为“自动”。",
-  "settings.newPassword": "新密码",
-  "settings.passwordManagedExternally": "密码由外部提供方管理",
   "settings.mfa": "多要素验证 (MFA)",
   "settings.passkey": "通行密钥",
   "settings.setUp": "已设置",
@@ -7371,7 +7323,6 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleConfirmDiscardDescription": "您当前的规则编辑内容将会遗失。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源码",
-  "settings.rulePriority": "优先级",
   "settings.ruleAppliedFacets": "适用类型",
   "settings.ruleAppliedFacetsHelp": "留空则适用于所有媒体类型。",
   "settings.ruleValidating": "验证中…",
@@ -7425,8 +7376,6 @@ const zh_CN: LocaleDictionary = {
   "settings.arrImportScoreReasonPreference": "格式名称表示一种偏好。",
   "settings.arrImportScoreReasonPenalty": "格式名称识别了不想要的内容。",
   "settings.arrImportScoreReasonExtras": "该格式看似识别了额外附加内容或范例。",
-  "settings.arrImportScoreSuggestionHelp":
-    "建议分数是可编辑的起点。符合的格式会将其分数累加；惩罚扣分可由其他加分抵销。",
   "settings.arrImportAmbiguousScore":
     "此格式有多个建议分数。请选择您想套用的分数。",
   "settings.subtitles": "字幕",
@@ -7503,15 +7452,10 @@ const zh_CN: LocaleDictionary = {
   "settings.pp.descriptionLabel": "描述",
   "settings.pp.descriptionPlaceholder": "这个脚本有什么作用？",
   "settings.pp.scriptType": "脚本类型",
-  "settings.pp.inline": "排队",
   "settings.pp.filePath": "文件路径",
-  "settings.pp.inlineHelp": "输入要执行的 shell 命令。",
   "settings.pp.filePathHelp": "服务器上可执行脚本的路径。",
   "settings.pp.blocking": "阻塞",
   "settings.pp.fireAndForget": "发射即忘",
-  "settings.pp.blockingHelp": "按优先顺序运行。下一个脚本等待此脚本完成。",
-  "settings.pp.fireAndForgetHelp":
-    "在背景执行而不阻挡导入流程。若有启用，输出仍会被获取。",
   "settings.pp.executionMode": "执行模式",
   "settings.pp.timeout": "超时（秒）",
   "settings.pp.timeoutLabel": "超时",
@@ -7519,8 +7463,6 @@ const zh_CN: LocaleDictionary = {
   "settings.pp.priorityHelp": "数字较小的先运行。",
   "settings.pp.facets": "适用于",
   "settings.pp.debug": "捕获脚本输出",
-  "settings.pp.debugHelp":
-    "启用后，每次执行的 stdout 与 stderr 都会被保存（包含背景执行）。适合用于疑难排解。",
   "settings.pp.runHistory": "运行历史",
   "settings.pp.noRuns": "尚未执行死刑。",
   "settings.pp.outputNotCaptured":
@@ -7594,10 +7536,6 @@ const zh_CN: LocaleDictionary = {
   "settings.pluginInstallOptimizedBuild": "安装优化构建",
   "status.pluginInstalled": "插件'{{name}}'已安装。",
   "status.pluginInstallAlreadyInProgress": "插件“{{name}}”已在安装或升级中。",
-  "status.pluginInstallFailedChecksumMismatch":
-    "无法安装插件“{{name}}”：发布的成品已与登录档的校验和不符。请刷新登录档或稍后再试。",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "无法安装插件“{{name}}”：发布的成品与登录档的 SDK 相容性中继数据不符。请刷新登录档或稍后再试。",
   "status.pluginInstallFailedWithReason": "无法安装插件“{{name}}”：{{reason}}",
   "status.pluginRevertedToBundled": "插件'{{name}}'已恢复为内置版本。",
   "status.pluginUninstalled": "插件'{{name}}'已卸载。",
@@ -7643,7 +7581,6 @@ const zh_CN: LocaleDictionary = {
   "qualityProfile.profileNameLabel": "配置名称",
   "qualityProfile.qualityTiersAndArchival": "质量级别与存档质量",
   "qualityProfile.qualityPreference": "质量偏好",
-  "qualityProfile.allowedQualityTiers": "允许的质量级别（已选）",
   "qualityProfile.noQualityTiersSelected": "未选择质量级别。",
   "qualityProfile.removeQualityTier": "移除 {{value}} 质量级别",
   "qualityProfile.addQualityTier": "将 {{value}} 添加到选择",
@@ -7755,7 +7692,6 @@ const zh_CN: LocaleDictionary = {
   "seriesOverview.officialEpisodeNumber": "官方集数：{{number}}",
   "seriesOverview.selectEpisodeForDelete": "选择 {{name}}",
   "seriesOverview.selectSeasonForDelete": "选择 {{name}} 中的所有单集",
-  "seriesOverview.clearEpisodeSelection": "清除选择",
   "seriesOverview.deleteSelectedEpisodeFiles": "删除选择的 {{count}} 个文件",
   "seriesOverview.deleteEpisodeFilesTitle": "删除选择的单集文件",
   "seriesOverview.deleteEpisodeFilesDescription":
@@ -7769,7 +7705,6 @@ const zh_CN: LocaleDictionary = {
   "mediaFile.reviewRequired": "需要审查",
   "mediaFile.discReviewInventory":
     "来自最新检查的标题。在您保存经过验证的选择前，已保存的选择与单集对应将保持不变。",
-  "mediaFile.score": "评分 {{score}}",
   "scoring.current": "当前分数",
   "scoring.score": "分数",
   "scoring.previous": "先前分数",
@@ -7778,7 +7713,6 @@ const zh_CN: LocaleDictionary = {
   "scoring.manualOverride": "手动选择",
   "scoring.needsRefresh": "需要刷新",
   "scoring.timeSensitive": "具时效性",
-  "scoring.breakdown": "分数明细",
   "scoring.customRule": "自订规则",
   "scoring.systemRule": "系统规则",
   "scoring.rejected": "已拒绝",
@@ -8103,7 +8037,6 @@ const zh_CN: LocaleDictionary = {
   "status.searchResultsExpired": "搜索结果已过期，请重新搜索",
   "status.deleteCatalogConfirm":
     "从目录中移除 {{name}}？使用下方选项可同时删除本地文件。",
-  "status.titleDeleted": "{{name}} 已从目录中移除。",
   "status.bulkMonitorSuccess": "已监控 {{count}} 部作品。",
   "status.bulkMonitorPartial": "已监控 {{count}} 部作品；{{failed}} 部失败。",
   "status.bulkMonitorFailed": "监控选择的作品失败。",
@@ -8267,7 +8200,6 @@ const zh_CN: LocaleDictionary = {
   "color.teal": "蓝绿",
   "color.emerald": "祖母绿",
   "color.green": "绿色",
-  "color.amber": "琥珀",
   "color.cyan": "青色",
   "color.rose": "玫瑰红",
   "color.red": "红色",
@@ -8281,7 +8213,6 @@ const zh_CN: LocaleDictionary = {
   "profile.passkeys": "通行密钥",
   "profile.passkeysDescription":
     "添加或移除通行密钥，以便在您的装置上更快速地登录。",
-  "profile.passkeysEmpty": "尚未添加任何通行密钥。",
   "profile.passkeyAdd": "添加通行密钥",
   "profile.passkeyAdding": "正在添加通行密钥…",
   "profile.passkeyLabel": "通行密钥",
@@ -8314,9 +8245,6 @@ const zh_CN: LocaleDictionary = {
   "profile.totpRegenerateRecoveryCodes": "重新产生恢复码",
   "profile.totpRecoveryCodesRegenerated": "已重新产生恢复码。",
   "profile.totpOperationFailed": "验证器请求失败。",
-  "profile.linkedAccounts": "关联账号",
-  "profile.linkedAccountsDescription":
-    "管理与此 Scryer 账号链接的 Jellyfin 身分。",
   "profile.linkedAccountsEmpty": "尚未链接任何外部账号。",
   "profile.linkedAccountsLoadFailed": "无法加载已关联的账号。",
   "profile.linkAccountLoadFailed": "无法加载关联选项。",
@@ -8349,7 +8277,6 @@ const zh_CN: LocaleDictionary = {
   "auth.signInFailedGeneric": "登录失败。请检查您的登录信息并重试。",
   "auth.signInRateLimited": "登录尝试次数过多。请稍候再试。",
   "auth.signInWithScryerPassword": "使用 Scryer 密码登录",
-  "auth.signInWithPasskey": "使用通行密钥登录",
   "auth.signInWithJellyfin": "使用 Jellyfin / Silo 登录",
   "auth.jellyfinFailed": "Jellyfin 登录失败。",
   "auth.signInWithPlex": "使用 Plex 登录",
@@ -8365,7 +8292,6 @@ const zh_CN: LocaleDictionary = {
   "auth.mfaSetupStartFailed": "无法开始设置 MFA。",
   "auth.mfaSetupCompleteFailed": "无法完成设置 MFA。",
   "auth.mfaSetupCancel": "返回登录页",
-  "auth.mfaSetupRestart": "重新开始设置 MFA",
   "auth.mfaRecoveryCodesDescription":
     "请将这些恢复码妥善存放在安全处。若无法访问验证器，每组恢复码可使用一次。",
   "auth.continue": "继续",
@@ -8457,7 +8383,6 @@ const zh_CN: LocaleDictionary = {
   "wanted.decSize": "大小",
   "wanted.decDate": "日期",
   "wanted.scoreBreakdown": "评分明细",
-  "wanted.scoreCode": "代码",
   "wanted.tabWanted": "想要的项目",
   "wanted.tabCutoff": "未达阈值",
   "cutoff.title": "升级",
@@ -8470,7 +8395,6 @@ const zh_CN: LocaleDictionary = {
   "cutoff.totalCount": "{{count}} 项低于阈值",
   "cutoff.filterFacet": "类型",
   "cutoff.allFacets": "所有类型",
-  "cutoff.searchTriggered": "已触发 {{name}} 的升级搜索",
   "settings.notifications": "通知",
   "settings.notificationChannels": "渠道",
   "settings.notificationSubscriptions": "订阅",
@@ -8583,15 +8507,7 @@ const zh_CN: LocaleDictionary = {
   "setup.stepConnect": "连接",
   "setup.stepRestore": "还原",
   "setup.restoreTitle": "从备份套件还原",
-  "setup.restoreDescription":
-    "上传 Scryer 备份套件，检查其信息列表，并还原至此全新实例。",
-  "setup.restoreSelectBundle": "备份套件",
   "setup.restoreDropTargetTitle": "将备份套件拖放至此处",
-  "setup.restoreDropTargetDescription":
-    "从您的装置选择备份文件，或拖放至此处以在还原前进行检查。",
-  "setup.restoreDropTargetSelected": "已选择套件，准备检查。",
-  "setup.restoreDropTargetEncryptedSelected":
-    "已选择加密套件。请输入创建备份时使用的密码以继续。",
   "setup.restoreDropTargetFormats": "仅支持加密的 .enc 备份。",
   "setup.restoreSelectFile": "选择文件",
   "setup.restoreClearFile": "清除选择",
@@ -8640,7 +8556,6 @@ const zh_CN: LocaleDictionary = {
     "某些服务（如 qBittorrent）需要先作为插件添加，然后才能在 Scryer 中配置。",
   "setup.pluginsBuiltInTitle": "已内置",
   "setup.pluginsBuiltInDescription": "NZBGet 和 SABnzbd 无需额外安装即可配置。",
-  "setup.pluginsAvailableHeading": "官方插件",
   "setup.pluginsAvailableHint":
     "安装您计划在此主机上使用的官方插件。稍后可在设置中更改。",
   "setup.pluginsNoneFound": "未找到插件。请刷新注册表或使用内置提供者继续。",
@@ -8851,8 +8766,6 @@ const zh_CN: LocaleDictionary = {
   "history.upgrade": "升级",
   "history.prospectiveEpisodes": "预期单集",
   "history.titleColumn": "标题",
-  "history.sourceTitle": "来源标题",
-  "history.quality": "质量",
   "history.date": "日期",
   "history.actor": "操作者",
   "history.allEvents": "所有事件",
@@ -8882,7 +8795,6 @@ const zh_CN: LocaleDictionary = {
   "history.subtitleBlocklisted": "字幕已屏蔽",
   "history.downloadIgnored": "已忽略",
   "history.downloadMissing": "客户端中不可见",
-  "history.facet": "分类",
   "history.actions": "操作",
   "history.expandDetails": "展开事件详情",
   "history.collapseDetails": "收起事件详情",
@@ -8985,8 +8897,6 @@ const zh_CN: LocaleDictionary = {
     "新备份将保存到 {{path}}。现有备份会留在原处，并在您切换回来之前隐藏。",
   "settings.backupLocationPickerTitle": "选择备份文件夹",
   "settings.backupLocationSaved": "已保存备份存放位置。",
-  "settings.backupsSection":
-    "创建可还原的 Scryer 备份套件。手动备份会在背景执行，因此即使自动备份正在进行，您仍可一边继续操作一边等待套件准备完成。",
   "settings.backupsEmpty": "尚未创建任何备份。",
   "settings.backupsCreate": "创建备份",
   "settings.backupsCreateTitle": "创建备份套件",
@@ -8995,7 +8905,6 @@ const zh_CN: LocaleDictionary = {
   "settings.backupsConfirmPassword": "确认密码",
   "settings.backupsPasswordMismatch": "密码不符",
   "settings.backupsQueued": "已在背景开始创建备份。",
-  "settings.backupsDeleted": "已删除备份。",
   "settings.backupsDeletedCount": "已删除 {{count}} 个备份。",
   "settings.backupsDeleteFailedCount": "删除 {{count}} 个备份失败。",
   "settings.backupsCreating": "正在创建",
@@ -9013,7 +8922,6 @@ const zh_CN: LocaleDictionary = {
   "settings.backupsDeleteSelected": "删除已选择项目",
   "settings.backupsDeleteSelectedConfirm":
     "确定要从服务器删除 {{count}} 个所选的备份套件吗？任何已下载的复本不受影响。",
-  "settings.backupsSelectedCount": "已选择 {{count}} 个",
   "settings.backupsSelect": "选择 {{name}}",
   "settings.backupsSelectAll": "全选备份",
   "settings.unsavedBackupChangesTitle": "未保存的备份设置",
@@ -9057,8 +8965,6 @@ const zh_CN: LocaleDictionary = {
   "settings.recycleBinUnassociatedFiles": "未关联的文件",
   "settings.recycleBinHistory": "相关作品纪录",
   "settings.recycleBinHistoryFor": "显示 {{name}} 的相关纪录",
-  "settings.recycleBinHistoryHelp":
-    "与此回收文件相关的抓取、导入、升级与删除，依时间顺序排列。",
   "settings.recycleBinHistoryEmpty":
     "此实例中没有可用的相关纪录。作品或事件可能不存在，或此项目早于保留文件与取得链接的时间。",
   "settings.recycleBinHistoryTruncated":
@@ -9101,7 +9007,6 @@ const zh_CN: LocaleDictionary = {
   "settings.recycleBinReplaceExisting": "取代现有文件",
   "settings.recycleBinReplaceExistingDescription":
     "将各个现有文件移至回收站，然后就地还原选择的文件。",
-  "status.recycleBinEmptied": "回收站已清空（{{count}} 项目已删除）。",
   "status.recycleBinSettingsSaved": "回收站设置已保存。",
   "settings.recycleBinPathExistingItems":
     "更改文件夹后，已在回收站中的项目会移动到新文件夹。无法移动的项目会留在原文件夹中，并在保存后显示在此处。",
@@ -9223,8 +9128,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleRuleViewTitle": "查看内置规则",
   "settings.lifecycleRuleSystemOwnedNote":
     "此规则随 Scryer 提供，无法编辑。请在规则列表中更改其状态。",
-  "settings.expiredRequestLeasesHelp":
-    "在请求租期到期且宽限期结束后，删除被请求的作品及其文件。变更宽限期会将规则设为“试执行”，直到您再次启用。与所有生命周期规则一样，它只在生命周期开启时执行。",
   "settings.lifecycleSwitchEnabled": "生命周期",
   "settings.lifecycleSwitchEnabledHelp": "在此实例上评估规则并显示其候选项目。",
   "settings.lifecycleSwitchActionsPaused": "暂停所有动作",
@@ -9368,7 +9271,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueDays": "已逾期 {{count}} 天",
 
   // ── 生命周期规则 — 运行与历史 ──
-  "settings.lifecycleRunsTitle": "运行与历史",
   "settings.lifecycleRunScope": "范围",
   "settings.lifecycleRunScopeAll": "全部规则",
   "settings.lifecycleRunEvaluationNow": "立即评估",
@@ -9391,7 +9293,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "状态",
   "settings.lifecycleRunColCounts": "计数",
   "settings.lifecycleRunColDuration": "耗时",
-  "settings.lifecycleRunColError": "错误",
   "settings.lifecycleRunCounts":
     "已评估 {{evaluated}} · 匹配 {{matched}} · 未匹配 {{noMatch}} · 未知 {{unknown}} · 错误 {{errors}}",
   "settings.lifecycleRunDuration": "{{seconds}} 秒",
@@ -9403,7 +9304,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "已满足",
   "settings.lifecycleRunStatusSkipped": "已跳过",
   "settings.lifecycleActionRunColAttempt": "尝试次数",
-  "settings.lifecycleActionRunColHoldReason": "挂起原因",
 
   // ── 生命周期规则 — 排除项 ──
   "settings.lifecycleExclusionsTitle": "排除项",
@@ -9595,13 +9495,6 @@ const zh_CN: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "这些文件在此处登记在两个剧集下，而在目标处它们是同一剧集。在那里每个文件只登记一次。",
   "move.mergeRoleUnnamedFile": "文件 {{id}}",
-  "move.modeHeading": "文件应如何到达那里？",
-  "move.mode.MOVE_WITH_SCRYER": "由 Scryer 移动",
-  "move.mode.FILES_ALREADY_THERE": "文件已经在那里",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer 会移动或复制文件，并在更改目录前逐个校验。",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer 会扫描目标位置并接管你自己移动的文件。",
   "move.catalogOnlyFastPath":
     "这些标题在磁盘上没有文件，因此这只是目录重新分配：不移动任何内容，也无需选择模式。",
   "move.selectDestinationPrompt": "选择一个目标根目录以查看计划。",
@@ -9640,29 +9533,13 @@ const zh_CN: LocaleDictionary = {
   "move.freeSpaceNotProbed": "无法测量目标卷。",
   "move.freeSpaceRecycleOtherVolume":
     "回收站位于另一个卷上，需要 {{required}}。",
-  "move.verificationStatementFull":
-    "全部 {{files}} 个文件（{{bytes}}）都会被完整回读并比对。",
-  "move.verificationStatementQuick":
-    "全部 {{files}} 个文件（{{bytes}}）都会按头部、尾部和大小进行核对。",
-  "move.verificationNotApplicable": "没有文件移动，因此无需校验。",
   "move.typedConfirmationPrompt": "输入短语以确认",
   "move.confirm": "开始移动",
   "move.startFailed": "无法开始移动。",
   "move.operationLoading": "正在加载操作…",
   "move.operationLoadFailed": "无法加载该操作。",
   "move.operationMissing": "该操作已不存在。",
-  "move.operationDismiss": "关闭",
   "move.operationProgress": "标题 {{titles}} · 文件 {{files}} · {{bytes}}",
-  "move.counterMerges": "已合并",
-  "move.counterDedups": "已去重",
-  "move.counterRenames": "已重命名",
-  "move.counterNoOps": "无变化",
-  "move.counterUnresolved": "未解决",
-  "move.counterBlocked": "已阻止",
-  "move.checkpointsHeading": "标题",
-  "move.checkpointsPending": "标题进入该操作时会显示在这里。",
-  "move.checkpointsShowAll": "显示全部 {{count}} 部作品",
-  "move.checkpointsShowLess": "显示较少作品",
   "move.transferShowMore": "显示更多",
   "move.groupShowing": "显示 {{shown}} / {{total}}",
   "move.groupShowMore": "再显示 {{count}} 个",
@@ -9671,7 +9548,6 @@ const zh_CN: LocaleDictionary = {
   "move.transferCopyProgress": "放置进度",
   "move.transferPlacementAwaitingComparison": "等待比对",
   "move.transferVerifyProgress": "验证进度",
-  "move.transferVerificationBytes": "已验证 {{done}} / {{total}}",
   "move.transferNoFiles": "此作品没有文件传输。",
   "move.transferFileState.QUEUED": "已排入队列",
   "move.transferFileState.WAITING_FOR_STORAGE":
@@ -9699,26 +9575,13 @@ const zh_CN: LocaleDictionary = {
   "move.transferRange": "第 {{from}}–{{to}} 项，共 {{total}} 项",
   "move.transferPrevious": "上一步",
   "move.transferNext": "下一步",
-  "move.transferException": "显示 {{title}} 的例外状况",
   "move.transferActive": "{{copying}} 个正在移动 · {{verifying}} 个正在验证",
   "move.transferActiveRecording":
     "{{copying}} 个移动中 · {{verifying}} 个验证中 · {{recording}} 个记录中",
   "move.transferTitleRecording": "正在记录结果",
   "move.transferDetailPending": "没有更多详细信息。",
-  "move.checkpointClass": "分类为",
-  "move.checkpointFrom": "从",
-  "move.checkpointTo": "到",
-  "move.checkpointMergedInto": "合并到",
-  "move.checkpointVerified": "已校验",
-  "move.checkpointVerifiedValue": "{{files}} 个文件 · {{bytes}}",
-  "move.checkpointDetail": "详情",
-  "move.assetsHeading": "已重命名和去重的文件",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} 与 {{to}} 重复，已去重",
-  "move.assetUnknownCounterpart": "一个未命名的文件",
-  "move.assetProvenance": "（来自 {{library}}）",
-  "move.assetStateDone": "已完成",
-  "move.assetStatePlanned": "计划中",
   "move.cancelAction": "取消操作",
   "move.cancelRequested": "已请求取消；操作会在下一个标题处停止。",
   "move.cancelNotPossible": "该操作已经结束。",
@@ -9946,21 +9809,12 @@ const zh_CN: LocaleDictionary = {
     "目标根目录当前不可读，因此无法针对其已有内容进行规划。",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "合并总是移动文件；此处不提供“文件已就位”。",
-  "indexerSearch.searchWithThisIndexer": "使用此索引器搜索",
   "indexerSearch.queryPlaceholder": "在所有索引器中搜索发布…",
-  "indexerSearch.kindLabel": "类型",
-  "indexerSearch.kind.movie": "电影",
-  "indexerSearch.kind.series": "剧集",
-  "indexerSearch.kind.anime": "动漫",
-  "indexerSearch.kind.raw": "原始",
   "indexerSearch.scope.indexers": "索引器",
   "indexerSearch.scope.indexersAll": "全部（{{count}}）",
   "indexerSearch.scope.indexersSome": "已选 {{count}} 个",
   "indexerSearch.scope.indexersAllOption": "所有索引器",
   "indexerSearch.scope.categories": "分类",
-  "indexerSearch.scope.categoriesDefault": "按类型默认",
-  "indexerSearch.scope.categoriesHelp":
-    "以逗号分隔的 Newznab 分类 ID。留空则使用所选类型的默认分类。",
   "indexerSearch.advanced": "高级",
   "indexerSearch.advanced.minSize": "最小体积",
   "indexerSearch.advanced.maxSize": "最大体积",
@@ -10072,7 +9926,6 @@ const zh_CN: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}} 个月",
   "indexerSearch.age.years": "{{count}} 年",
   "indexerSearch.footer.selected": "已选 {{count}} 个",
-  "indexerSearch.footer.nothingQueued": "在你抓取之前不会加入队列。",
   "indexerSearch.footer.grabSelected": "抓取所选",
   "indexerSearch.footer.downloadSelected": "下载 {{count}} 个",
   "indexerSearch.empty.prompt": "输入关键词以搜索索引器。",
@@ -10080,8 +9933,6 @@ const zh_CN: LocaleDictionary = {
   "indexerSearch.empty.noResults": "没有匹配的发布。",
   "grabDialog.title.one": "抓取发布",
   "grabDialog.title.many": "抓取 {{count}} 个发布",
-  "grabDialog.subtitle":
-    "选择本次抓取所属的媒体库标题。Scryer 会以该标题导入并重命名。",
   "grabDialog.summary.mix": "混合",
   "grabDialog.summary.mixed": "已选择 {{count}} 个发布",
   "grabDialog.assign.label": "分配到标题",
@@ -10089,8 +9940,6 @@ const zh_CN: LocaleDictionary = {
   "grabDialog.assign.count": "{{total}} 个标题中的 {{shown}} 个",
   "grabDialog.assign.loading": "正在搜索标题…",
   "grabDialog.assign.empty": "没有匹配的媒体库标题。",
-  "grabDialog.assign.unlinked":
-    "不关联直接抓取 — 直送下载客户端，稍后在导入中匹配",
   "grabDialog.gap.missing": "缺少 {{count}} 集",
   "grabDialog.gap.complete": "已完整",
   "grabDialog.gap.wanted": "待获取",
@@ -10107,17 +9956,10 @@ const zh_CN: LocaleDictionary = {
   "grabDialog.footer.partial": "已提交 {{count}} 个",
   "grabDialog.cta.grab": "抓取",
   "grabDialog.client": "下载客户端",
-  "grabDialog.client.routed": "按索引器映射",
   "grabDialog.client.placeholder": "选择下载客户端",
   "grabDialog.client.none": "没有启用任何下载客户端。",
   "grabDialog.option.replace": "用此发布替换现有文件",
   "grabDialog.option.acknowledge": "我了解此发布被 {{codes}} 拒绝",
-  "grabDialog.footer.linked": "将导入为 {{name}}",
-  "grabDialog.footer.unlinked": "不会关联任何内容 — 稍后在导入中匹配",
-  "grabDialog.footer.pickTitle": "请选择媒体库标题，或不关联直接抓取。",
-  "grabDialog.cta.assign": "抓取并分配",
-  "grabDialog.cta.assignAll": "全部抓取并分配",
-  "grabDialog.cta.unlinked": "不关联抓取",
   "grabDialog.conflict": "{{name}} 已有正在进行的下载。",
   "grabDialog.status.unlinked": "已将 {{name}} 发送到 {{client}}",
   "grabDialog.status.failed": "{{name}}：{{reason}}",
@@ -10261,7 +10103,6 @@ const zh_CN: LocaleDictionary = {
   "requests.preflightManualReview": "这需要人工审核",
   "requests.preflightDeny": "这将被拒绝：{{reasons}}",
   "requests.preflightTags": "将标记为 {{tags}}。",
-  "requests.preflightShaping": "若获批准，将变更为：{{changes}}。",
   "requests.shapingTitle": "批准时会变更为",
   "requests.shapingSetBy": "由 {{rule}} 设置",
   "requests.shapingConflict": "{{head}}：规则设置了不同数值，由人工决定",
@@ -10677,19 +10518,15 @@ const zh_CN: LocaleDictionary = {
   "title.tagsLabel": "标签",
   "title.tagsNone": "无标签",
   "title.tagsAdd": "添加标签…",
-  "title.tagsAllApplied": "所有已定义的标签都已套用",
   "title.tagsRemove": "移除 {{label}}",
   "title.tagsEmptyRegistry":
     "尚未定义任何标签。管理员可在“设置 > 标签”中定义。",
-  "title.tagsNoneDefined": "尚未定义任何标签",
-  "title.tagsCreateMore": "创建更多标签…",
   "title.bulkAddTags": "添加标签",
   "title.bulkRemoveTags": "移除标签",
   "title.catalogFilters.themes": "主题",
   "title.catalogFilters.selectThemes": "选择主题...",
   "title.catalogFilters.userTags": "标签",
   "title.catalogFilters.selectUserTags": "选择标签...",
-  "title.catalogFilters.files": "文件",
   "title.catalogFilters.incompleteFiles": "缺失或部分缺失",
   "title.catalogFilters.onDiskFiles": "完整或需要关注",
   "title.catalogFilters.presenceMissing": "缺失",
@@ -10764,7 +10601,6 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "抓取的发布",
   "mediaInfo.grabbedAt": "抓取时间",
   "mediaInfo.acquisitionScore": "取得分数",
-  "mediaInfo.scoringLog": "评分记录",
   "mediaInfo.sectionReleaseListing": "发布列表",
   "mediaInfo.listingPublishedAt": "发布时间",
   "mediaInfo.listingAgeAtGrab": "抓取时的年龄",
@@ -10802,7 +10638,6 @@ const zh_CN: LocaleDictionary = {
   "lists.tab.public": "公开列表",
   "lists.tab.exclusions": "排除项",
   "lists.exclusions.commandDescription": "任何列表都不能添加的作品。",
-  "lists.action.enabled": "关注 {{name}}",
   "lists.action.retry": "重试",
   "lists.action.syncAll": "全部同步",
   "lists.action.syncNow": "立即同步",
@@ -10922,17 +10757,11 @@ const zh_CN: LocaleDictionary = {
   "lists.follow.kinds": "包含",
   "lists.follow.modeHeading": "出现新作品时",
   "lists.follow.routesHeading": "作品去向",
-  "lists.follow.routesHelp":
-    "每种作品都需要一个媒体库。没有媒体库的类型永远不会被添加。",
   "lists.follow.filtersHeading": "过滤条件",
   "lists.follow.syncHeading": "同步",
   "lists.follow.maxPerSync": "每次同步最多作品数",
   "lists.follow.maxPerSyncPlaceholder": "不限",
-  "lists.follow.maxPerSyncHelp": "超出上限的作品会等到下次同步。",
   "lists.follow.onLeave": "作品离开列表时",
-  "lists.follow.onLeaveHelp":
-    "仅适用于由此列表添加、且不在其他任何列表中的作品。列表永远不会删除作品。",
-  "lists.follow.interval": "同步计划由提供方决定：每 {{interval}} 一次。",
   "lists.follow.problem.name": "请为列表命名。",
   "lists.follow.problem.kinds": "请至少包含一种作品类型。",
   "lists.follow.problem.mode": "请选择新作品的处理方式。",
@@ -10974,7 +10803,6 @@ const zh_CN: LocaleDictionary = {
   "lists.preview.heading": "预览",
   "lists.preview.nextSyncHeading": "下次同步将添加",
   "lists.preview.run": "预览",
-  "lists.preview.notRun": "预览列表，查看首次同步将添加的内容。",
   "lists.preview.failed": "无法预览此列表。",
   "lists.preview.total": "列表中",
   "lists.preview.inLibrary": "已在媒体库",
@@ -11708,8 +11536,6 @@ const zh_CN: LocaleDictionary = {
   "script.editor.fileRequired": "保存前请选择脚本文件。",
   "script.editor.required": "名称与脚本为必填。",
   "script.editor.schedule": "计划",
-  "script.editor.blockingHelp": "等待脚本完成，并记录其结束代码与输出。",
-  "script.editor.fireAndForgetHelp": "启动脚本，只记录它已启动。",
   "script.language.shell": "Shell",
   "script.language.python": "Python",
   "script.language.powershell": "PowerShell",
@@ -11789,9 +11615,6 @@ const zh_CN: LocaleDictionary = {
     "提供方会链接当前在该处登录的账号。若要添加其他账号，请在提供方窗口中登录该账号。",
   "lists.accounts.notConnected": "未链接",
   "lists.accounts.needsReconnect": "需要重新链接",
-  "lists.accounts.manage": "管理",
-  "lists.accounts.manageTitle": "管理 {{provider}} 账户",
-  "lists.accounts.private": "只有你能查看这些列表和账户信息。",
   "lists.accounts.waiting": "在提供方窗口中完成授权。系统会自动检查批准状态。",
   "lists.accounts.key.checking": "正在向提供方检查密钥…",
   "lists.accounts.key.where": "在哪里找到它",
@@ -11810,18 +11633,12 @@ const zh_CN: LocaleDictionary = {
   "lists.accounts.finishing": "正在完成账户连接…",
   "lists.accounts.linked": "账户已连接。",
   "lists.accounts.returnToLists": "返回个人列表",
-  "lists.accounts.noProviders": "尚未安装个人列表提供方。",
-  "lists.accounts.ownedLists": "你的列表",
-  "lists.accounts.statuses": "可用状态：{{statuses}}",
   "lists.accounts.unlink": "解除账户连接",
   "lists.accounts.confirmUnlink": "确认解除连接",
   "lists.accounts.unlinkHelp":
     "解除连接会移除使用此账户的订阅。你的媒体库文件将被保留。",
   "lists.accounts.unlinked": "账户连接已解除。",
-  "lists.accounts.personalRouting":
-    "个人列表属于你。添加和搜索模式需要在每个所选媒体库中拥有管理标题的权限。请求遵循你的列表策略和请求规则。",
   "lists.providerApps.heading": "自定义 OAuth",
-  "lists.providerApps.settingsLabel": "列表 · 自定义 OAuth",
   "lists.providerApps.copy":
     "默认项目应用无需注册即可使用。你也可以注册自己的 Trakt、AniList 或 MyAnimeList 应用，从此实例直接连接。",
   "lists.providerApps.simklDefault": "Simkl 使用默认项目应用。",
@@ -12017,8 +11834,6 @@ const zh_CN: LocaleDictionary = {
   "uiText.table": "数据表",
   "uiText.rows": "列",
   "uiText.restoreWarnings": "还原警告",
-  "uiText.scoringPreviewOnlyThisDoesNotSave": "仅为评分预览。这不会保存",
-  "uiText.admitADownloadOrCreateHistory": "、允许下载或创建纪录。",
   "uiText.libraryTitle": "媒体库作品",
   "uiText.sizeGiBOptional": "大小（GiB，选填）",
   "uiText.inputsChangedResultIsStale": "输入已变更；结果已过时。",
@@ -12119,9 +11934,6 @@ const zh_CN: LocaleDictionary = {
   "uiText.verifyCode": "验证代码",
   "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
     "此账号没有可用的重新验证要素。请退出登录后重新登录，再重试账号安全性变更。",
-  "uiText.community": "社区",
-  "uiText.chooseTheRulesToEnableAfterInstallationRulesStayManaged":
-    "选择安装后要启用的规则。规则仍受管理",
   "uiText.managedByThePackAuthor": "由规则包作者管理。",
   "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
     "若要通知媒体服务器（例如 Jellyfin），请先创建",
@@ -12226,7 +12038,6 @@ const zh_CN: LocaleDictionary = {
   "uiAttr.Filter_log_text": "筛选记录文字...",
   "uiAttr.App": "应用程序",
   "uiAttr.Replace_in_progress_download": "要取代进行中的下载吗？",
-  "uiAttr.Toggle_Sidebar": "切换侧边栏",
   "uiAttr.API_explorer": "API 浏览器",
   "uiAttr.Search_movies_shows_and_anime": "搜索电影、节目与动漫",
   "uiAttr.Library_title": "媒体库作品",
@@ -12287,11 +12098,6 @@ const zh_CN: LocaleDictionary = {
   "calendar.dateAtTime": "{{date}} {{time}}",
   "oauth.ui.OAuth_application_updated": "已更新 OAuth 应用程序。",
   "oauth.ui.OAuth_application_created": "已创建 OAuth 应用程序。",
-  "oauth.ui.Unable_to_copy_the_OAuth_client_ID": "无法复制 OAuth 客户端 ID。",
-  "oauth.ui.OAuth_client_ID_copied": "已复制 OAuth 客户端 ID。",
-  "oauth.ui.Unable_to_copy_the_Jellyfin_callback_URL":
-    "无法复制 Jellyfin 回调 URL。",
-  "oauth.ui.Jellyfin_callback_URL_copied": "已复制 Jellyfin 回调 URL。",
   "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
     "请输入有效的公开 HTTPS Jellyfin 基础 URL。",
   "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
@@ -12553,7 +12359,6 @@ const zh_CN: LocaleDictionary = {
   "apiKeys.ui.Policy_disabled": "已由政策禁用",
   "apiKeys.ui.Active": "有效",
   "apiKeys.ui.Enter_a_name_for_this_API_key": "请为此 API 密钥输入名称。",
-  "apiKeys.ui.Clipboard_access_is_unavailable": "无法访问剪贴板。",
   "apiKeys.ui.API_key_copied": "已复制 API 密钥",
   "apiKeys.ui.Copy_API_key": "复制 API 密钥",
   "apiKeys.ui.30_days": "30 天",

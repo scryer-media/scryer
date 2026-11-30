@@ -1446,7 +1446,6 @@ const cs: LocaleDictionary = {
     "Existující výstup se nepodařilo ověřit vůči tomuto stahování. Byl zachován ke kontrole.",
   "palette.title": "Barevná paleta",
   "palette.description": "Zvolte vzhled pro svůj účet na všech zařízeních.",
-  "palette.classic": "Klasický",
   "palette.scryerDefault": "Výchozí Scryer",
   "palette.slate": "Břidlice",
   "palette.ocean": "Oceán",
@@ -1455,9 +1454,7 @@ const cs: LocaleDictionary = {
   "palette.ember": "Žhavé uhlíky",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
-  "palette.classicMode": "Klasický vzhled",
   "palette.choose": "Zvolit barevnou paletu",
-  "palette.useAccent": "Použít akcentní barvu palety",
   "palette.saveFailed":
     "Vzhled se nepodařilo uložit. Byl obnoven předchozí výběr.",
   "titleDelete.refusal.selection": "Vyberte tituly bez duplicit.",
@@ -1917,7 +1914,6 @@ const cs: LocaleDictionary = {
   "dashboard.storageLibrarySize": "{{size}} v této knihovně",
   "dashboard.storageLibraryUsageHint":
     "Knihovna zabírá {{library}} TB; na svazku je obsazeno {{used}} TB",
-  "dashboard.storageLegend": "OK · 65 %+ · 80 %+ · 90 %+",
   "dashboard.tagLow": "NÍZKÉ",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "Aktivních: {{count}}",
@@ -2055,16 +2051,10 @@ const cs: LocaleDictionary = {
   "settings.backups": "Zálohy",
   "settings.enableFormLogin": "Zapnout přihlašování",
   "settings.securityLoginSettings": "Nastavení přihlašování",
-  "settings.securityEnableFormLoginHelp":
-    "Je-li zapnuto, Scryer vyžaduje ověřenou relaci uživatele. Je-li vypnuto, požadavky se řeší jako výchozí administrátorský uživatel.",
   "settings.securityPasswordMinLength": "Minimální délka hesla",
   "settings.securitySessionDuration": "Platnost přihlášení",
-  "settings.securitySessionDurationHelp":
-    "Platí pro nová přihlášení všech uživatelů na této instanci. Se zapnutou volbou Zůstat přihlášen přežijí relace restart prohlížeče až do vypršení platnosti. Stávající relace si zachovají původní platnost.",
   "settings.securitySessionDurationInvalid":
     "Doba platnosti relace musí být celé číslo od 1 do 365 dnů.",
-  "settings.securityPasswordMinLengthHelp":
-    "Platí jen pro nová nebo změněná hesla Scryer. Stávající kratší hesla fungují dál. Minimum: {{min}}.",
   "settings.securityPasswordMinLengthInvalid":
     "Minimální délka hesla musí být alespoň {{min}}.",
   "settings.openMediaServers": "Otevřít mediální servery",
@@ -2207,7 +2197,6 @@ const cs: LocaleDictionary = {
   "indexerClients.apiKey": "Klíč API",
   "indexerClients.keyActive": "Klíč aktivní",
   "indexerClients.keyRevoked": "Klíč odvolán",
-  "indexerClients.sourceCount": "Povolené indexery: {{count}}",
   "indexerClients.lastUsed": "Naposledy použito",
   "indexerClients.never": "Nikdy",
   "indexerClients.outcome.caps": "Odpověď se schopnostmi připravena",
@@ -2341,8 +2330,6 @@ const cs: LocaleDictionary = {
   "status.editingProxy": "Úprava proxy {{name}}.",
   "status.proxyHostKeyReset":
     "Klíč hostitele pro {{name}} resetován. Další připojení jej znovu připne.",
-  "settings.proxyEndpointHelpHttp3":
-    "https://host:port (výchozí 443). Používá HTTP/3 CONNECT přes QUIC s ověřeným TLS. Testujte trasu přiřazením indexeru.",
   "settings.proxyEndpointHelpWireguard":
     "wireguard://host:port. Když port vynecháte, použije se port 51820.",
   "settings.proxyPrivateKeyHelpWireguard":
@@ -2792,9 +2779,6 @@ const cs: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Zpoždění torrentu (minuty)",
   "settings.delayProfileTorrentDelayHelp":
     "Jak dlouho zadržet torrentová vydání před stažením. 0 = stáhnout okamžitě.",
-  "settings.delayProfilePreferred": "Preferovaný protokol",
-  "settings.delayProfilePreferredHelp":
-    "Obejití na základě skóre platí pouze pro vydání na preferovaném protokolu.",
   "settings.delayProfileProtocolModeLabel": "Režim protokolu",
   "settings.delayProfileProtocolModeHelp":
     "Zpoždění se měří od okamžiku, kdy indexer vydání zveřejnil. Preferovaný protokol rozhoduje mezi jinak rovnocennými vydáními a určuje nárok na obejití.",
@@ -2971,7 +2955,6 @@ const cs: LocaleDictionary = {
     "Zahodit aktuální úpravy mediálního serveru?",
   "settings.mediaServerConfirmDiscardDescription":
     "Aktuální úpravy mediálního serveru budou ztraceny.",
-  "settings.mediaServerEnabled": "Zapnout připojení mediálního serveru",
   "settings.mediaServerAuthCapabilities": "Oprávnění",
   "settings.mediaServerAutoAddEnabled":
     "Automaticky přidávat nové ověřené uživatele",
@@ -3075,9 +3058,6 @@ const cs: LocaleDictionary = {
     "„Odebrat neúspěšné“ platí pro stahování, která selhala v klientovi. Torrent, jehož import Scryer odmítl, se vždy uklidí jako importovaný: seeduje do svého cíle a pak ho klient odebere.",
   "settings.downloadClientUseSslInfo":
     "Při připojování k tomuto klientovi pro stahování použít SSL/TLS.",
-  "settings.downloadClientEnabledInfo":
-    "Když je vypnuto, tento klient se při směrování stahování přeskočí.",
-  "settings.downloadClientEnabledLabel": "Zapnout klienta pro stahování",
   "settings.downloadClientFilesystemPathMapping":
     "Mapování cesty v souborovém systému (pokročilé)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -3127,7 +3107,6 @@ const cs: LocaleDictionary = {
   "settings.noDownloadClientsFound":
     "Nebyli nalezeni žádní klienti pro stahování.",
   "settings.indexerRoutingScope": "Metadata indexeru pro {{scope}}",
-  "settings.indexerRoutingPriority": "Priorita",
   "settings.indexerRoutingCategories": "Kategorie",
   "settings.indexerRoutingGloballyEnabled": "Globálně zapnuto",
   "settings.indexerRoutingEnabled": "Zapnuto",
@@ -3520,7 +3499,6 @@ const cs: LocaleDictionary = {
   "theme.light": "Světlý",
   "theme.dark": "Tmavý",
   "theme.system": "Systémový",
-  "theme.switchLabel": "Přepnout motiv (aktuální: {{theme}})",
   "search.globalPlaceholder": "Hledat filmy, seriály, anime, akce a nastavení…",
   "search.globalPlaceholderNoLibrary":
     "Hledat filmy, seriály, anime, akce a nastavení…",
@@ -3757,16 +3735,11 @@ const cs: LocaleDictionary = {
   "title.viewModePoster": "Zobrazení plakátů",
   "title.viewModeGraph": "Zobrazení grafu",
   "libraryGraph.regionLabel": "Graf knihovny",
-  "libraryGraph.sizeByLabel": "Velikost podle",
-  "libraryGraph.sizeBy.ratingEvidence": "Podklad hodnocení",
-  "libraryGraph.sizeBy.rating": "Hodnocení",
-  "libraryGraph.sizeBy.popularity": "Popularita",
   "libraryGraph.resetView": "Přizpůsobit graf",
   "libraryGraph.clustersLabel": "Skupiny",
   "libraryGraph.clusterAroundTitle": "Kolem titulu {{title}}",
   "libraryGraph.unplaced": "Nezařazené tituly",
   "libraryGraph.collapsedCluster": "{{name}} (titulů: {{count}})",
-  "libraryGraph.collapseCluster": "Sbalit {{name}}",
   "libraryGraph.linkedBy": "Propojeno přes",
   "libraryGraph.empty":
     "Žádný titul v tomto zobrazení zatím není v grafu knihovny.",
@@ -3793,8 +3766,6 @@ const cs: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "Skupiny doporučení",
   "libraryGraph.notInLibrary": "Není ve vaší knihovně",
   "libraryGraph.inLibrary": "Ve vaší knihovně",
-  "libraryGraph.openTitle": "Otevřít titul",
-  "libraryGraph.exploredGroup": "Prozkoumáno",
   "libraryGraph.focusedOutsideLibrary": "{{title}}, není ve vaší knihovně",
   "libraryGraph.trailLabel": "Prozkoumáno",
   "libraryGraph.canvasLabel":
@@ -3803,8 +3774,6 @@ const cs: LocaleDictionary = {
   "title.bulkSelectionPanelTitle": "Hromadný výběr",
   "title.bulkEditTitle": "Upravit vybrané tituly",
   "title.bulkEditDescription": "Použít změny na vybrané tituly ({{count}}).",
-  "title.editOptionsTitle": "Upravit možnosti titulu",
-  "title.editOptionsDescription": "Změnit možnosti pro {{name}}.",
   "title.bulkDeleteTitle": "Smazat vybrané tituly",
   "title.bulkDeleteDescription":
     "Odebrat vybrané tituly ({{count}}) z katalogu.",
@@ -3821,7 +3790,6 @@ const cs: LocaleDictionary = {
   "title.noTrackedSeasons":
     "Pro tento seriál zatím nejsou sledovány žádné řady.",
   "title.fetchingData": "Načítání dat",
-  "title.filesOnDisk": "Soubory na disku",
   "title.files": "Soubory",
   "title.noFilesTracked": "Nejsou sledovány žádné soubory.",
   "title.noFilesTrackedHint":
@@ -3875,9 +3843,6 @@ const cs: LocaleDictionary = {
   "title.searchNeedsDownloadClientDescription":
     "Před použitím vyhledávání nebo interaktivního vyhledávání na této stránce titulu nastavte alespoň jednoho klienta pro stahování.",
   "title.searchNeedsDownloadClientAction": "Otevřít klienty pro stahování",
-  "title.blockedReleases": "Blokovaná vydání",
-  "title.noBlockedReleases":
-    "Pro tento film nejsou zaznamenána žádná blokovaná vydání.",
   "title.qualityProfile": "Profil kvality",
   "title.rootFolder": "Kořenová složka",
   "title.catalogFilters.allRootFolders": "Všechny kořenové složky",
@@ -4162,7 +4127,6 @@ const cs: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "Původní jazyk (podle titulu)",
   "title.requiredAudioLanguagesFacetInfo":
     "Tyto jazyky se vynucují při výběru vydání a při ověřování importu pro tuto oblast.",
-  "title.requiredAudioResetInherit": "Obnovit na dědění",
   "title.fixMatchHeading": "Opravit shodu metadat",
   "title.fixMatchAction": "Opravit shodu",
   "title.fixMatchDescriptionMovie":
@@ -4347,7 +4311,6 @@ const cs: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Aktivita",
   "activity.history": "Historie",
-  "activity.importFilter.importing": "Importuje se",
   "activity.importFilter.pending": "Čeká",
   "activity.importFilter.blocked": "Blokováno",
   "activity.importFilter.failed": "Selhalo",
@@ -4358,15 +4321,12 @@ const cs: LocaleDictionary = {
   "activity.activityFilter.seeding": "Seeduje se",
   "activity.activityFilter.warning": "Varování",
   "activity.historyFilter.all": "Vše",
-  "activity.historyFilter.success": "Úspěch",
-  "activity.historyFilter.failed": "Selhalo",
   "activity.scryerSubmitted": "Odesláno do Scryeru",
   "activity.selectAllImportItems": "Vybrat všechny položky importu",
   "activity.selectImportItem": "Vybrat položku importu",
   "activity.selectedImportCount": "Vybráno: {{count}}",
   "activity.importEmpty": "Žádné položky importu.",
   "activity.activityEmpty": "Žádná aktivní stahování.",
-  "activity.historyEmpty": "Žádné položky historie.",
   "activity.queueStale":
     "Data fronty jsou zastaralá; zobrazuje se poslední úspěšné obnovení.",
   "queue.title": "Titul",
@@ -4597,8 +4557,6 @@ const cs: LocaleDictionary = {
   "system.auditEmpty": "Nebyly nalezeny žádné auditní události.",
   "system.auditTarget": "Cíl",
   "system.auditStream": "Proud",
-  "system.notLoaded": "Stav systému nebyl načten.",
-  "system.refreshing": "Obnovování",
   "system.loaded": "Stav systému načten.",
   "system.notReady": "Služba není připravena.",
   "system.serviceReady": "Služba připravena",
@@ -4624,7 +4582,6 @@ const cs: LocaleDictionary = {
     "Heslo je příliš krátké. Minimální počet znaků: {{min}}.",
   "settings.permissions": "Oprávnění",
   "settings.noUsers": "Nebyli načteni žádní uživatelé.",
-  "settings.updatePassword": "Aktualizovat",
   "settings.temporaryPassword": "Dočasné heslo",
   "settings.resetPassword": "Obnovit heslo",
   "settings.setTemporaryPassword": "Nastavit dočasné heslo",
@@ -4682,7 +4639,6 @@ const cs: LocaleDictionary = {
   "settings.managesIndexerCount": "Spravuje indexerů: {{count}}",
   "settings.managedIndexerReadOnly":
     "Spravované indexery jsou řízeny synchronizací s nadřazeným indexerem a nelze je upravovat přímo.",
-  "settings.managedIndexerReadOnlyShort": "Pouze pro čtení",
   "settings.indexerRateLimits": "Omezení četnosti požadavků",
   "settings.indexerDownloadClient": "Klient pro stahování",
   "settings.indexerDownloadClientLabel": "Klient pro stahování pro {{name}}",
@@ -4708,8 +4664,6 @@ const cs: LocaleDictionary = {
     "Přiřazený klient pro stahování není dostupný. Zvolte platného klienta nebo Automaticky.",
   "settings.downloadClientDeleteConfirmDescription":
     "Smazat {{name}}? Indexery přiřazené k němu se vrátí na Automaticky.",
-  "settings.newPassword": "Nové heslo",
-  "settings.passwordManagedExternally": "Spravováno externě",
   "settings.mfa": "MFA",
   "settings.passkey": "Přístupový klíč",
   "settings.setUp": "Nastavit",
@@ -4746,7 +4700,6 @@ const cs: LocaleDictionary = {
     "Aktuální úpravy pravidla budou ztraceny.",
   "settings.ruleDescription": "Popis",
   "settings.ruleRegoSource": "Zdrojový kód Rego",
-  "settings.rulePriority": "Priorita",
   "settings.ruleAppliedFacets": "Platí pro oblasti",
   "settings.ruleAppliedFacetsHelp":
     "Ponechte prázdné pro použití na všechny typy médií.",
@@ -4809,12 +4762,8 @@ const cs: LocaleDictionary = {
     "Název formátu označuje něco nežádoucího.",
   "settings.arrImportScoreReasonExtras":
     "Formát pravděpodobně označuje bonusy nebo ukázky.",
-  "settings.arrImportScoreSuggestionHelp":
-    "Návrhy jsou upravitelným výchozím bodem. Skóre odpovídajících formátů se sčítá; penalizace lze vyvážit jinými skóre.",
   "settings.arrImportAmbiguousScore":
     "Tento formát má více navrhovaných skóre. Zvolte skóre, které chcete použít.",
-  "settings.arrImportBlockScoreHelp":
-    "Celkové skóre musí být vyšší než -9000 a splňovat minimum profilu. Povinné požadavky platí i nadále.",
   "settings.arrImportTranslate": "Přeložit do Rego",
   "settings.arrImportTranslationFailed":
     "Překlad se nezdařil. Vložený JSON je stále dostupný ke kontrole nebo opakování.",
@@ -4955,7 +4904,6 @@ const cs: LocaleDictionary = {
   "settings.refReleaseAudio":
     "Hlavní zvukový kodek (např. DDP, AAC, TRUEHD, DTSMA)",
   "settings.refReleaseAudioCodecs": "Všechny zjištěné zvukové kodeky jako pole",
-  "settings.refReleaseGuideFacts": "Fakta z průvodce zjištěná z metadat vydání",
   "settings.refReleaseNormalizedTokens":
     "Seřazené, normalizované tokeny vytvořené parserem vydání",
   "settings.refReleaseAudioChannels":
@@ -5338,18 +5286,11 @@ const cs: LocaleDictionary = {
   "settings.pp.descriptionLabel": "Popis",
   "settings.pp.descriptionPlaceholder": "Co tento skript dělá?",
   "settings.pp.scriptType": "Typ skriptu",
-  "settings.pp.inline": "Vložený shell",
   "settings.pp.filePath": "Cesta k souboru",
-  "settings.pp.inlineHelp":
-    "Zadejte shellový příkaz, který se spustí přes shell serveru.",
   "settings.pp.filePathHelp":
     "Absolutní cesta ke spustitelnému skriptu na serveru. Argumenty, přesměrování a shellová expanze se nepoužívají.",
   "settings.pp.blocking": "Blokující",
   "settings.pp.fireAndForget": "Spustit a nečekat",
-  "settings.pp.blockingHelp":
-    "Běží v pořadí podle priority. Další skript čeká, až tento skončí.",
-  "settings.pp.fireAndForgetHelp":
-    "Běží na pozadí bez blokování importu. Výstup lze stále zachytit, pokud je to zapnuto.",
   "settings.pp.executionMode": "Režim spouštění",
   "settings.pp.timeout": "Časový limit (sekundy)",
   "settings.pp.timeoutLabel": "Časový limit",
@@ -5357,8 +5298,6 @@ const cs: LocaleDictionary = {
   "settings.pp.priorityHelp": "Nižší číslo se spustí dřív.",
   "settings.pp.facets": "Platí pro",
   "settings.pp.debug": "Zachytávat výstup skriptu",
-  "settings.pp.debugHelp":
-    "Je-li zapnuto, uloží se stdout a stderr každého běhu, včetně běhů na pozadí. Užitečné pro řešení problémů.",
   "settings.pp.runHistory": "Historie spuštění",
   "settings.pp.noRuns": "Zatím žádná spuštění.",
   "settings.pp.outputNotCaptured":
@@ -5468,10 +5407,6 @@ const cs: LocaleDictionary = {
   "status.pluginInstalled": "Plugin „{{name}}“ nainstalován.",
   "status.pluginInstallAlreadyInProgress":
     "Plugin „{{name}}“ se už instaluje nebo upgraduje.",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Instalace pluginu „{{name}}“ selhala: publikovaný artefakt už neodpovídá kontrolnímu součtu registru. Obnovte registr nebo to zkuste znovu později.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Instalace pluginu „{{name}}“ selhala: publikovaný artefakt neodpovídá metadatům kompatibility SDK v registru. Obnovte registr nebo to zkuste znovu později.",
   "status.pluginInstallFailedWithReason":
     "Instalace pluginu „{{name}}“ selhala: {{reason}}",
   "status.pluginRevertedToBundled":
@@ -5529,7 +5464,6 @@ const cs: LocaleDictionary = {
   "qualityProfile.moveQualityTierUp": "Posunout {{value}} nahoru",
   "qualityProfile.moveQualityTierDown": "Posunout {{value}} dolů",
   "qualityProfile.dragQualityTier": "Přetažením změnit pořadí {{value}}",
-  "qualityProfile.allowedQualityTiers": "Povolené úrovně kvality (vybrané)",
   "qualityProfile.noQualityTiersSelected":
     "Nejsou vybrány žádné úrovně kvality.",
   "qualityProfile.removeQualityTier": "Odebrat úroveň kvality {{value}}",
@@ -5649,7 +5583,6 @@ const cs: LocaleDictionary = {
   "seriesOverview.officialEpisodeNumber": "Oficiální číslo: {{number}}",
   "seriesOverview.selectEpisodeForDelete": "Vybrat {{name}}",
   "seriesOverview.selectSeasonForDelete": "Vybrat všechny epizody v {{name}}",
-  "seriesOverview.clearEpisodeSelection": "Zrušit výběr",
   "seriesOverview.deleteSelectedEpisodeFiles": "Smazat vybrané ({{count}})",
   "seriesOverview.deleteEpisodeFilesTitle": "Smazat soubory vybraných epizod",
   "seriesOverview.deleteEpisodeFilesDescription":
@@ -5663,7 +5596,6 @@ const cs: LocaleDictionary = {
   "mediaFile.reviewRequired": "Vyžaduje kontrolu",
   "mediaFile.discReviewInventory":
     "Tituly z poslední inspekce. Uložený výběr a mapování epizod zůstávají v platnosti, dokud neuložíte ověřenou volbu.",
-  "mediaFile.score": "Skóre {{score}}",
   "scoring.current": "Aktuální skóre",
   "scoring.score": "Skóre",
   "scoring.previous": "Předchozí skóre",
@@ -5672,7 +5604,6 @@ const cs: LocaleDictionary = {
   "scoring.manualOverride": "Ruční výběr",
   "scoring.needsRefresh": "Vyžaduje obnovení",
   "scoring.timeSensitive": "Časově citlivé",
-  "scoring.breakdown": "Rozpis skóre",
   "scoring.customRule": "Vlastní pravidlo",
   "scoring.systemRule": "Systémové pravidlo",
   "scoring.rejected": "Zamítnuto",
@@ -6030,7 +5961,6 @@ const cs: LocaleDictionary = {
     "Platnost výsledků hledání vypršela, vyhledejte prosím znovu",
   "status.deleteCatalogConfirm":
     "Odebrat {{name}} z katalogu? Pomocí volby níže lze také odstranit lokální soubory.",
-  "status.titleDeleted": "{{name}} odebráno z katalogu.",
   "status.bulkMonitorSuccess": "Sledováno titulů: {{count}}.",
   "status.bulkMonitorPartial":
     "Sledováno titulů: {{count}}; selhalo: {{failed}}.",
@@ -6225,7 +6155,6 @@ const cs: LocaleDictionary = {
   "color.teal": "Petrolejová",
   "color.emerald": "Smaragdová",
   "color.green": "Zelená",
-  "color.amber": "Jantarová",
   "color.cyan": "Azurová",
   "color.rose": "Růžová",
   "color.red": "Červená",
@@ -6241,7 +6170,6 @@ const cs: LocaleDictionary = {
   "profile.passkeys": "Přístupové klíče",
   "profile.passkeysDescription":
     "Přidejte nebo odeberte přístupové klíče pro rychlejší přihlášení na vašich zařízeních.",
-  "profile.passkeysEmpty": "Zatím nebyl přidán žádný přístupový klíč.",
   "profile.passkeyAdd": "Přidat přístupový klíč",
   "profile.passkeyAdding": "Přidává se přístupový klíč…",
   "profile.passkeyLabel": "Přístupový klíč",
@@ -6275,9 +6203,6 @@ const cs: LocaleDictionary = {
   "profile.totpRegenerateRecoveryCodes": "Nové záložní kódy",
   "profile.totpRecoveryCodesRegenerated": "Záložní kódy byly obnoveny.",
   "profile.totpOperationFailed": "Požadavek na autentikátor selhal.",
-  "profile.linkedAccounts": "Propojené účty",
-  "profile.linkedAccountsDescription":
-    "Spravujte identity Jellyfin propojené s tímto účtem Scryer.",
   "profile.linkedAccountsEmpty": "Zatím není propojen žádný externí účet.",
   "profile.linkedAccountsLoadFailed": "Načtení propojených účtů se nezdařilo.",
   "profile.linkAccountLoadFailed": "Načtení možností propojení se nezdařilo.",
@@ -6313,7 +6238,6 @@ const cs: LocaleDictionary = {
   "auth.signInRateLimited":
     "Příliš mnoho pokusů o přihlášení. Počkejte chvíli a zkuste to znovu.",
   "auth.signInWithScryerPassword": "Přihlásit se heslem Scryer",
-  "auth.signInWithPasskey": "Přihlásit se přístupovým klíčem",
   "auth.signInWithJellyfin": "Přihlásit se přes Jellyfin / Silo",
   "auth.jellyfinFailed": "Přihlášení přes Jellyfin se nezdařilo.",
   "auth.signInWithPlex": "Přihlásit se přes Plex",
@@ -6330,7 +6254,6 @@ const cs: LocaleDictionary = {
   "auth.mfaSetupStartFailed": "Nastavení MFA se nepodařilo spustit.",
   "auth.mfaSetupCompleteFailed": "Nastavení MFA se nepodařilo dokončit.",
   "auth.mfaSetupCancel": "Zpět na přihlášení",
-  "auth.mfaSetupRestart": "Spustit nastavení MFA znovu",
   "auth.mfaRecoveryCodesDescription":
     "Uložte si tyto záložní kódy na bezpečném místě. Každý kód lze použít jednou, pokud se nedostanete k autentikátoru.",
   "auth.continue": "Pokračovat",
@@ -6382,13 +6305,6 @@ const cs: LocaleDictionary = {
   "calendar.dateAtTime": "{{date}} v {{time}}",
   "oauth.ui.OAuth_application_updated": "Aplikace OAuth aktualizována.",
   "oauth.ui.OAuth_application_created": "Aplikace OAuth vytvořena.",
-  "oauth.ui.Unable_to_copy_the_OAuth_client_ID":
-    "ID klienta OAuth se nepodařilo zkopírovat.",
-  "oauth.ui.OAuth_client_ID_copied": "ID klienta OAuth zkopírováno.",
-  "oauth.ui.Unable_to_copy_the_Jellyfin_callback_URL":
-    "URL zpětného volání Jellyfinu se nepodařilo zkopírovat.",
-  "oauth.ui.Jellyfin_callback_URL_copied":
-    "URL zpětného volání Jellyfinu zkopírována.",
   "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
     "Zadejte platnou veřejnou základní URL Jellyfinu s HTTPS.",
   "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
@@ -6668,7 +6584,6 @@ const cs: LocaleDictionary = {
   "wanted.decSize": "Velikost",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Rozpis hodnocení",
-  "wanted.scoreCode": "Kód",
   "wanted.tabWanted": "Požadované položky",
   "wanted.tabCutoff": "Nesplněný cutoff",
   "cutoff.title": "Upgrady",
@@ -6682,7 +6597,6 @@ const cs: LocaleDictionary = {
   "cutoff.totalCount": "Položek pod cutoff: {{count}}",
   "cutoff.filterFacet": "Typ",
   "cutoff.allFacets": "Všechny typy",
-  "cutoff.searchTriggered": "Vyhledání upgradu pro {{name}} bylo spuštěno",
   "settings.notifications": "Oznámení",
   "settings.notificationChannels": "Kanály",
   "settings.notificationSubscriptions": "Odběry",
@@ -6809,16 +6723,7 @@ const cs: LocaleDictionary = {
   "setup.stepConnect": "Připojit",
   "setup.stepRestore": "Obnovit",
   "setup.restoreTitle": "Obnovit z balíčku zálohy",
-  "setup.restoreDescription":
-    "Nahrajte balíček zálohy Scryeru, prohlédněte si jeho manifest a obnovte jej do této nové instance.",
-  "setup.restoreSelectBundle": "Balíček zálohy",
   "setup.restoreDropTargetTitle": "Přetáhněte sem balíček zálohy",
-  "setup.restoreDropTargetDescription":
-    "Vyberte soubor zálohy ze svého zařízení nebo jej sem přetáhněte pro prohlédnutí před obnovením.",
-  "setup.restoreDropTargetSelected":
-    "Balíček vybrán a připraven k prohlédnutí.",
-  "setup.restoreDropTargetEncryptedSelected":
-    "Vybrán šifrovaný balíček. Pro pokračování zadejte heslo použité při vytvoření zálohy.",
   "setup.restoreDropTargetFormats": "Podporované formáty: .tar.zst a .enc",
   "setup.restoreSelectFile": "Vybrat soubor",
   "setup.restoreClearFile": "Zrušit výběr",
@@ -6859,7 +6764,6 @@ const cs: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "Již součástí",
   "setup.pluginsBuiltInDescription":
     "NZBGet a SABnzbd jsou připraveny ke konfiguraci bez instalace čehokoli navíc.",
-  "setup.pluginsAvailableHeading": "Oficiální pluginy",
   "setup.pluginsAvailableHint":
     "Nainstalujte oficiální pluginy, které na tomto hostiteli plánujete používat. Později je stále můžete změnit v Nastavení.",
   "setup.pluginsNoneFound":
@@ -7115,8 +7019,6 @@ const cs: LocaleDictionary = {
   "history.upgrade": "Vylepšení",
   "history.prospectiveEpisodes": "Očekávané epizody",
   "history.titleColumn": "Titul",
-  "history.sourceTitle": "Zdrojový titul",
-  "history.quality": "Kvalita",
   "history.date": "Datum",
   "history.actor": "Aktér",
   "history.allEvents": "Všechny události",
@@ -7146,7 +7048,6 @@ const cs: LocaleDictionary = {
   "history.subtitleBlocklisted": "Titulky na černé listině",
   "history.downloadIgnored": "Ignorováno",
   "history.downloadMissing": "V klientovi není vidět",
-  "history.facet": "Oblast",
   "history.actions": "Akce",
   "history.expandDetails": "Rozbalit podrobnosti události",
   "history.collapseDetails": "Sbalit podrobnosti události",
@@ -7253,8 +7154,6 @@ const cs: LocaleDictionary = {
     "Nové zálohy se budou ukládat do {{path}}. Existující zálohy zůstanou, kde jsou, a budou skryté, dokud se nepřepnete zpět.",
   "settings.backupLocationPickerTitle": "Vybrat záložní složku",
   "settings.backupLocationSaved": "Umístění záloh uloženo.",
-  "settings.backupsSection":
-    "Vytvářejte obnovitelné záložní balíčky Scryer. Ruční zálohy běží na pozadí, takže můžete pokračovat v práci, zatímco se balíček připravuje, i když už běží automatická záloha.",
   "settings.backupsEmpty": "Zatím nebyly vytvořeny žádné zálohy.",
   "settings.backupsCreate": "Vytvořit zálohu",
   "settings.backupsCreateTitle": "Vytvořit záložní balíček",
@@ -7263,7 +7162,6 @@ const cs: LocaleDictionary = {
   "settings.backupsConfirmPassword": "Potvrdit heslo",
   "settings.backupsPasswordMismatch": "Hesla se neshodují",
   "settings.backupsQueued": "Vytváření zálohy bylo spuštěno na pozadí.",
-  "settings.backupsDeleted": "Záloha smazána.",
   "settings.backupsDeletedCount": "Smazáno záloh: {{count}}.",
   "settings.backupsDeleteFailedCount": "Nepodařilo se smazat záloh: {{count}}.",
   "settings.backupsCreating": "Vytváří se",
@@ -7281,7 +7179,6 @@ const cs: LocaleDictionary = {
   "settings.backupsDeleteSelected": "Smazat vybrané",
   "settings.backupsDeleteSelectedConfirm":
     "Smazat vybrané záložní balíčky ze serveru ({{count}})? Žádné stažené kopie nebudou ovlivněny.",
-  "settings.backupsSelectedCount": "Vybráno: {{count}}",
   "settings.backupsSelect": "Vybrat {{name}}",
   "settings.backupsSelectAll": "Vybrat všechny zálohy",
   "settings.unsavedBackupChangesTitle": "Neuložené nastavení záloh",
@@ -7343,8 +7240,6 @@ const cs: LocaleDictionary = {
   "settings.recycleBinUnassociatedFiles": "Nepřiřazené soubory",
   "settings.recycleBinHistory": "Související historie titulu",
   "settings.recycleBinHistoryFor": "Zobrazit související historii pro {{name}}",
-  "settings.recycleBinHistoryHelp":
-    "Stažení, importy, vylepšení a smazání spojená s tímto souborem v koši, v chronologickém pořadí.",
   "settings.recycleBinHistoryEmpty":
     "V této instanci není dostupná žádná propojená historie. Titul nebo události mohou chybět, nebo položka může být starší než uchovávaná propojení souborů a získávání.",
   "settings.recycleBinHistoryTruncated":
@@ -7389,7 +7284,6 @@ const cs: LocaleDictionary = {
   "settings.recycleBinReplaceExisting": "Nahradit existující",
   "settings.recycleBinReplaceExistingDescription":
     "Přesunout každý aktuální soubor do koše a poté na jeho místo obnovit vybraný soubor.",
-  "status.recycleBinEmptied": "Koš vyprázdněn (odstraněno položek: {{count}}).",
   "status.recycleBinSettingsSaved": "Nastavení koše uloženo.",
   "settings.recycleBinRelocatedOne":
     "Přesunuta {{count}} položka z koše do nové složky.",
@@ -7589,8 +7483,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleViewTitle": "Zobrazit vestavěné pravidlo",
   "settings.lifecycleRuleSystemOwnedNote":
     "Toto pravidlo je součástí Scryeru a nelze ho upravit. Jeho stav změníte v seznamu pravidel.",
-  "settings.expiredRequestLeasesHelp":
-    "Smaže požadovaný titul a jeho soubory poté, co vyprší nárok žádosti a uplyne ochranná doba. Změna ochranné doby nastaví pravidlo na zkušební běh, dokud jej znovu nezapnete. Stejně jako každé pravidlo životního cyklu funguje jen tehdy, když je životní cyklus zapnutý.",
   "settings.lifecycleSwitchEnabled": "Životní cyklus",
   "settings.lifecycleSwitchEnabledHelp":
     "Vyhodnocuje pravidla a zobrazuje jejich kandidáty na této instanci.",
@@ -7657,7 +7549,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "{{count}} min po splatnosti",
   "settings.lifecycleCountdownOverdueHours": "{{count}} h po splatnosti",
   "settings.lifecycleCountdownOverdueDays": "{{count}} d po splatnosti",
-  "settings.lifecycleRunsTitle": "Běhy a historie",
   "settings.lifecycleRunScope": "Rozsah",
   "settings.lifecycleRunScopeAll": "Každé pravidlo",
   "settings.lifecycleRunEvaluationNow": "Vyhodnotit nyní",
@@ -7682,7 +7573,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "Stav",
   "settings.lifecycleRunColCounts": "Počty",
   "settings.lifecycleRunColDuration": "Doba trvání",
-  "settings.lifecycleRunColError": "Chyba",
   "settings.lifecycleRunCounts":
     "Vyhodnoceno {{evaluated}} · shoda {{matched}} · bez shody {{noMatch}} · neznámé {{unknown}} · chyb {{errors}}",
   "settings.lifecycleRunDuration": "{{seconds}} s",
@@ -7694,7 +7584,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "Již splněno",
   "settings.lifecycleRunStatusSkipped": "Přeskočeno",
   "settings.lifecycleActionRunColAttempt": "Pokus",
-  "settings.lifecycleActionRunColHoldReason": "Důvod pozdržení",
   "settings.lifecycleExclusionsTitle": "Výjimky",
   "settings.lifecycleExclusionsSubtitle":
     "Tituly, na které pravidlo životního cyklu nesmí nikdy jednat. Globální výjimka platí pro každé pravidlo.",
@@ -8892,7 +8781,6 @@ const cs: LocaleDictionary = {
     "Toto pravidlo není akce a nic jiného ve zdroji ho nepoužívá. Pokud mělo být akcí, zkontrolujte pravopis.",
   "error.ruleMatchRequired":
     "Pro tento porovnávač životního cyklu definujte logické pravidlo match.",
-  "requests.preflightShaping": "Při schválení se změní na: {{changes}}.",
   "requests.shapingTitle": "Schválení by se změnilo na",
   "requests.shapingSetBy": "nastavilo {{rule}}",
   "requests.shapingConflict":
@@ -9525,13 +9413,6 @@ const cs: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "Tyto soubory jsou zde uvedeny pod dvěma epizodami, které jsou v cíli jednou epizodou. Tam je každý uveden jednou.",
   "move.mergeRoleUnnamedFile": "soubor {{id}}",
-  "move.modeHeading": "Jak se tam mají soubory dostat?",
-  "move.mode.MOVE_WITH_SCRYER": "Přesunout pomocí Scryeru",
-  "move.mode.FILES_ALREADY_THERE": "Soubory jsou již tam",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer soubory přesune nebo zkopíruje a každý z nich ověří dřív, než se změní katalog.",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer prohledá cíl a převezme soubory, které jste přesunuli sami.",
   "move.catalogOnlyFastPath":
     "Tyto tituly nemají žádné soubory na disku, takže jde jen o změnu v katalogu: nic se nepřesouvá a žádný režim není potřeba.",
   "move.selectDestinationPrompt": "Vyberte cílový kořen pro zobrazení plánu.",
@@ -9574,31 +9455,13 @@ const cs: LocaleDictionary = {
   "move.freeSpaceNotProbed": "Objem cíle se nepodařilo změřit.",
   "move.freeSpaceRecycleOtherVolume":
     "Koš je na jiném svazku a potřebuje {{required}}.",
-  "move.verificationStatementFull":
-    "Všechny soubory ({{files}}, {{bytes}}) budou plně přečteny zpět a porovnány.",
-  "move.verificationStatementQuick":
-    "Všechny soubory ({{files}}, {{bytes}}) budou zkontrolovány podle začátku, konce a velikosti.",
-  "move.verificationNotApplicable":
-    "Žádné soubory se nepřesouvají, takže není co ověřovat.",
   "move.typedConfirmationPrompt": "Pro potvrzení napište frázi",
   "move.confirm": "Spustit přesun",
   "move.startFailed": "Spuštění přesunu se nezdařilo.",
   "move.operationLoading": "Načítá se operace…",
   "move.operationLoadFailed": "Načtení operace se nezdařilo.",
   "move.operationMissing": "Tato operace už neexistuje.",
-  "move.operationDismiss": "Zavřít",
   "move.operationProgress": "Tituly {{titles}} · Soubory {{files}} · {{bytes}}",
-  "move.counterMerges": "Sloučeno",
-  "move.counterDedups": "Deduplikováno",
-  "move.counterRenames": "Přejmenováno",
-  "move.counterNoOps": "Beze změny",
-  "move.counterUnresolved": "Nevyřešeno",
-  "move.counterBlocked": "Blokováno",
-  "move.checkpointsHeading": "Tituly",
-  "move.checkpointsPending":
-    "Tituly se zde objeví, jakmile vstoupí do operace.",
-  "move.checkpointsShowAll": "Zobrazit všechny tituly ({{count}})",
-  "move.checkpointsShowLess": "Zobrazit méně titulů",
   "move.transferShowMore": "Zobrazit více",
   "move.groupShowing": "Zobrazeno {{shown}} z {{total}}",
   "move.groupShowMore": "Zobrazit dalších {{count}}",
@@ -9607,7 +9470,6 @@ const cs: LocaleDictionary = {
   "move.transferCopyProgress": "Umístění",
   "move.transferPlacementAwaitingComparison": "Čeká se na porovnání",
   "move.transferVerifyProgress": "Ověřování",
-  "move.transferVerificationBytes": "Ověřeno {{done}} / {{total}}",
   "move.transferNoFiles": "Pro tento titul nejsou žádné přenosy souborů.",
   "move.transferFileState.QUEUED": "Ve frontě",
   "move.transferFileState.WAITING_FOR_STORAGE":
@@ -9635,26 +9497,13 @@ const cs: LocaleDictionary = {
   "move.transferRange": "{{from}}–{{to}} z {{total}}",
   "move.transferPrevious": "Předchozí",
   "move.transferNext": "Další",
-  "move.transferException": "Zobrazit výjimku pro {{title}}",
   "move.transferActive": "{{copying}} se přesouvá · {{verifying}} se ověřuje",
   "move.transferActiveRecording":
     "přesouvání {{copying}} · ověřování {{verifying}} · zaznamenávání {{recording}}",
   "move.transferTitleRecording": "Zaznamenávání výsledků",
   "move.transferDetailPending": "Žádné další podrobnosti nejsou k dispozici.",
-  "move.checkpointClass": "Klasifikováno jako",
-  "move.checkpointFrom": "Odkud",
-  "move.checkpointTo": "Kam",
-  "move.checkpointMergedInto": "Sloučeno do",
-  "move.checkpointVerified": "Ověřeno",
-  "move.checkpointVerifiedValue": "Souborů: {{files}} · {{bytes}}",
-  "move.checkpointDetail": "Podrobnosti",
-  "move.assetsHeading": "Přejmenované a deduplikované soubory",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} deduplikováno vůči {{to}}",
-  "move.assetUnknownCounterpart": "nepojmenovaný soubor",
-  "move.assetProvenance": "(z {{library}})",
-  "move.assetStateDone": "Hotovo",
-  "move.assetStatePlanned": "Plánováno",
   "move.cancelAction": "Zrušit operaci",
   "move.cancelRequested":
     "Zrušení požadováno; probíhající práce se bezpečně dokončí.",
@@ -9905,21 +9754,12 @@ const cs: LocaleDictionary = {
     "Cílový kořen teď není čitelný, takže jeho stávající obsah nelze zohlednit.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "Sloučení vždy soubory přesune; možnost „soubory už tam jsou“ zde není nabízena.",
-  "indexerSearch.searchWithThisIndexer": "Hledat s tímto indexerem",
   "indexerSearch.queryPlaceholder": "Hledat vydání ve všech indexerech…",
-  "indexerSearch.kindLabel": "Druh",
-  "indexerSearch.kind.movie": "Film",
-  "indexerSearch.kind.series": "Seriál",
-  "indexerSearch.kind.anime": "Anime",
-  "indexerSearch.kind.raw": "Surové",
   "indexerSearch.scope.indexers": "Indexery",
   "indexerSearch.scope.indexersAll": "Všechny ({{count}})",
   "indexerSearch.scope.indexersSome": "Vybráno: {{count}}",
   "indexerSearch.scope.indexersAllOption": "Všechny indexery",
   "indexerSearch.scope.categories": "Kategorie",
-  "indexerSearch.scope.categoriesDefault": "Všechny kategorie",
-  "indexerSearch.scope.categoriesHelp":
-    "ID kategorií Newznab oddělená čárkami. Ponechte prázdné pro výchozí hodnoty podle vybraného druhu.",
   "indexerSearch.advanced": "Pokročilé",
   "indexerSearch.advanced.minSize": "Min. velikost",
   "indexerSearch.advanced.maxSize": "Max. velikost",
@@ -10042,8 +9882,6 @@ const cs: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}} měs.",
   "indexerSearch.age.years": "{{count}} r.",
   "indexerSearch.footer.selected": "Vybráno: {{count}}",
-  "indexerSearch.footer.nothingQueued":
-    "Dokud nic nestáhnete, nic se nezařadí do fronty.",
   "indexerSearch.footer.grabSelected": "Stáhnout vybrané",
   "indexerSearch.footer.downloadSelected": "Stáhnout {{count}}",
   "indexerSearch.empty.prompt": "Zadejte dotaz a prohledejte své indexery.",
@@ -10051,8 +9889,6 @@ const cs: LocaleDictionary = {
   "indexerSearch.empty.noResults": "Žádné vydání neodpovídá.",
   "grabDialog.title.one": "Stáhnout vydání",
   "grabDialog.title.many": "Stáhnout {{count}} vydání",
-  "grabDialog.subtitle":
-    "Odeslat vydání do klienta pro stahování, volitelně s přiřazením k titulu v knihovně.",
   "grabDialog.summary.mix": "MIX",
   "grabDialog.summary.mixed": "Vybraná vydání: {{count}}",
   "grabDialog.assign.label": "Přiřadit k titulu",
@@ -10060,8 +9896,6 @@ const cs: LocaleDictionary = {
   "grabDialog.assign.count": "{{shown}} z {{total}} titulů",
   "grabDialog.assign.loading": "Hledají se tituly…",
   "grabDialog.assign.empty": "Žádný titul v knihovně neodpovídá.",
-  "grabDialog.assign.unlinked":
-    "Stáhnout bez propojení — přímo do klienta, přiřazení později v Importu",
   "grabDialog.gap.missing": "chybí {{count}}",
   "grabDialog.gap.complete": "Kompletní",
   "grabDialog.gap.wanted": "Požadované",
@@ -10080,20 +9914,11 @@ const cs: LocaleDictionary = {
   "grabDialog.footer.partial": "Odesláno: {{count}}",
   "grabDialog.cta.grab": "Stáhnout",
   "grabDialog.client": "Klient pro stahování",
-  "grabDialog.client.routed": "Podle mapování indexeru",
   "grabDialog.client.placeholder": "Vyberte klienta pro stahování",
   "grabDialog.client.none": "Není zapnutý žádný klient pro stahování.",
   "grabDialog.option.replace": "Nahradit existující soubor tímto vydáním",
   "grabDialog.option.acknowledge":
     "Beru na vědomí, že toto vydání je zamítnuto podle {{codes}}",
-  "grabDialog.footer.linked": "Vybraný titul: {{name}}",
-  "grabDialog.footer.unlinked":
-    "Nic se nepřiřadí — přiřaďte to později v Importu",
-  "grabDialog.footer.pickTitle":
-    "Vyberte titul z knihovny, nebo stáhněte bez propojení.",
-  "grabDialog.cta.assign": "Stáhnout a přiřadit",
-  "grabDialog.cta.assignAll": "Stáhnout a přiřadit vše",
-  "grabDialog.cta.unlinked": "Stáhnout bez propojení",
   "grabDialog.conflict": "{{name}} už má stahování v průběhu.",
   "grabDialog.status.unlinked": "{{name}} odesláno do {{client}}",
   "grabDialog.status.failed": "{{name}}: {{reason}}",
@@ -10146,19 +9971,15 @@ const cs: LocaleDictionary = {
   "title.tagsLabel": "Štítky",
   "title.tagsNone": "Bez štítků",
   "title.tagsAdd": "Přidat štítek…",
-  "title.tagsAllApplied": "Všechny definované štítky jsou už uplatněny",
   "title.tagsRemove": "Odebrat {{label}}",
   "title.tagsEmptyRegistry":
     "Zatím nejsou definovány žádné štítky. Definuje je administrátor v Nastavení > Štítky.",
-  "title.tagsNoneDefined": "Zatím nejsou definovány žádné štítky",
-  "title.tagsCreateMore": "Vytvořit další štítky…",
   "title.bulkAddTags": "Přidat štítky",
   "title.bulkRemoveTags": "Odebrat štítky",
   "title.catalogFilters.themes": "Témata",
   "title.catalogFilters.selectThemes": "Vybrat témata...",
   "title.catalogFilters.userTags": "Štítky",
   "title.catalogFilters.selectUserTags": "Vybrat štítky...",
-  "title.catalogFilters.files": "Soubory",
   "title.catalogFilters.incompleteFiles": "Chybějící nebo částečné",
   "title.catalogFilters.onDiskFiles": "Kompletní nebo vyžadující pozornost",
   "title.catalogFilters.presenceMissing": "Chybí",
@@ -10229,7 +10050,6 @@ const cs: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Stažené vydání",
   "mediaInfo.grabbedAt": "Staženo",
   "mediaInfo.acquisitionScore": "Skóre získání",
-  "mediaInfo.scoringLog": "Protokol hodnocení",
   "mediaInfo.sectionReleaseListing": "Záznam z indexeru",
   "mediaInfo.listingPublishedAt": "Zveřejněno",
   "mediaInfo.listingAgeAtGrab": "Stáří při stažení",
@@ -10269,7 +10089,6 @@ const cs: LocaleDictionary = {
   "lists.tab.exclusions": "Výjimky",
   "lists.exclusions.commandDescription":
     "Tituly, které žádný seznam nesmí přidat.",
-  "lists.action.enabled": "Sledovat {{name}}",
   "lists.action.retry": "Zkusit znovu",
   "lists.action.syncAll": "Synchronizovat vše",
   "lists.action.syncNow": "Synchronizovat nyní",
@@ -10402,18 +10221,11 @@ const cs: LocaleDictionary = {
   "lists.follow.kinds": "Zahrnout",
   "lists.follow.modeHeading": "Když se objeví nový titul",
   "lists.follow.routesHeading": "Kam se tituly ukládají",
-  "lists.follow.routesHelp":
-    "Každý typ titulu potřebuje knihovnu. Typy bez knihovny se nikdy nepřidávají.",
   "lists.follow.filtersHeading": "Filtry",
   "lists.follow.syncHeading": "Synchronizace",
   "lists.follow.maxPerSync": "Nejvíce titulů na synchronizaci",
   "lists.follow.maxPerSyncPlaceholder": "Bez limitu",
-  "lists.follow.maxPerSyncHelp":
-    "Tituly nad limit čekají na další synchronizaci.",
   "lists.follow.onLeave": "Když titul opustí seznam",
-  "lists.follow.onLeaveHelp":
-    "Platí jen pro tituly, které přidal tento seznam a nedrží je žádný jiný seznam. Seznamy nikdy tituly nemažou.",
-  "lists.follow.interval": "Rozvrh určuje poskytovatel: každých {{interval}}.",
   "lists.follow.problem.name": "Zadejte název seznamu.",
   "lists.follow.problem.kinds": "Zahrňte alespoň jeden typ titulu.",
   "lists.follow.problem.mode": "Zvolte, co se stane s novými tituly.",
@@ -10455,8 +10267,6 @@ const cs: LocaleDictionary = {
   "lists.preview.heading": "Náhled",
   "lists.preview.nextSyncHeading": "Příští synchronizace by přidala",
   "lists.preview.run": "Náhled",
-  "lists.preview.notRun":
-    "Zobrazte náhled seznamu a uvidíte, co by přidala první synchronizace.",
   "lists.preview.failed": "Náhled tohoto seznamu se nezdařil.",
   "lists.preview.total": "Na seznamu",
   "lists.preview.inLibrary": "V knihovně",
@@ -10658,9 +10468,6 @@ const cs: LocaleDictionary = {
     "Poskytovatel připojí ten účet, který je u něj právě přihlášený. Chcete-li přidat jiný, přihlaste se k němu v okně poskytovatele.",
   "lists.accounts.notConnected": "Nepřipojeno",
   "lists.accounts.needsReconnect": "Je třeba znovu připojit",
-  "lists.accounts.manage": "Spravovat",
-  "lists.accounts.manageTitle": "Spravovat účet {{provider}}",
-  "lists.accounts.private": "Tyto seznamy a údaje o účtu vidíte jen vy.",
   "lists.accounts.waiting":
     "Dokončete autorizaci v okně poskytovatele. Schválení se kontroluje automaticky.",
   "lists.accounts.key.checking": "Ověřování klíče u poskytovatele…",
@@ -10685,19 +10492,12 @@ const cs: LocaleDictionary = {
   "lists.accounts.finishing": "Dokončování připojení účtu…",
   "lists.accounts.linked": "Účet připojen.",
   "lists.accounts.returnToLists": "Zpět na vaše osobní seznamy",
-  "lists.accounts.noProviders":
-    "Nejsou nainstalováni žádní poskytovatelé osobních seznamů.",
-  "lists.accounts.ownedLists": "Vaše seznamy",
-  "lists.accounts.statuses": "Dostupné stavy: {{statuses}}",
   "lists.accounts.unlink": "Odpojit účet",
   "lists.accounts.confirmUnlink": "Potvrdit odpojení",
   "lists.accounts.unlinkHelp":
     "Odpojením se odeberou odběry používající tento účet. Soubory ve vaší knihovně zůstanou zachovány.",
   "lists.accounts.unlinked": "Účet odpojen.",
-  "lists.accounts.personalRouting":
-    "Osobní seznamy patří vám. Režimy Přidat a Požádat vyžadují přístup ke správě titulů v každé zvolené knihovně. Žádosti se řídí vaší zásadou seznamů a pravidly žádostí.",
   "lists.providerApps.heading": "Vlastní OAuth",
-  "lists.providerApps.settingsLabel": "Seznamy · Vlastní OAuth",
   "lists.providerApps.copy":
     "Výchozí aplikace projektu fungují bez registrace. Volitelně můžete zaregistrovat vlastní aplikaci Trakt, AniList nebo MyAnimeList pro přímé připojení z této instance.",
   "lists.providerApps.simklDefault": "Simkl používá výchozí aplikaci projektu.",
@@ -10748,10 +10548,6 @@ const cs: LocaleDictionary = {
   "script.editor.fileRequired": "Před uložením vyberte soubor skriptu.",
   "script.editor.required": "Jsou vyžadovány název a skript.",
   "script.editor.schedule": "Plán",
-  "script.editor.blockingHelp":
-    "Čeká na dokončení skriptu a zaznamená jeho návratový kód a výstup.",
-  "script.editor.fireAndForgetHelp":
-    "Spustí skript a zaznamená jen to, že byl spuštěn.",
   "script.language.shell": "Shell",
   "script.language.python": "Python",
   "script.language.powershell": "PowerShell",
@@ -13376,8 +13172,6 @@ const cs: LocaleDictionary = {
   "apiKeys.ui.Policy_disabled": "Zakázáno zásadou",
   "apiKeys.ui.Active": "Aktivní",
   "apiKeys.ui.Enter_a_name_for_this_API_key": "Zadejte název tohoto klíče API.",
-  "apiKeys.ui.Clipboard_access_is_unavailable":
-    "Přístup ke schránce není k dispozici.",
   "apiKeys.ui.API_key_copied": "Klíč API zkopírován",
   "apiKeys.ui.Copy_API_key": "Kopírovat klíč API",
   "apiKeys.ui.30_days": "30 dní",
@@ -13542,10 +13336,6 @@ const cs: LocaleDictionary = {
   "uiText.table": "Tabulka",
   "uiText.rows": "Řádky",
   "uiText.restoreWarnings": "Varování obnovy",
-  "uiText.scoringPreviewOnlyThisDoesNotSave":
-    "Jen náhled hodnocení. Nic se neuloží",
-  "uiText.admitADownloadOrCreateHistory":
-    ", nepovolí stahování ani nevytvoří historii.",
   "uiText.libraryTitle": "Titul v knihovně",
   "uiText.sizeGiBOptional": "Velikost (GiB, nepovinné)",
   "uiText.inputsChangedResultIsStale":
@@ -13652,9 +13442,6 @@ const cs: LocaleDictionary = {
   "uiText.verifyCode": "Ověřit kód",
   "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
     "Tento účet nemá k dispozici žádný faktor pro opětovné ověření. Odhlaste se a znovu přihlaste, pak změnu zabezpečení účtu zopakujte.",
-  "uiText.community": "Komunita",
-  "uiText.chooseTheRulesToEnableAfterInstallationRulesStayManaged":
-    "Zvolte pravidla, která se po instalaci zapnou. Pravidla zůstanou spravovaná",
   "uiText.managedByThePackAuthor": "Spravováno autorem balíčku.",
   "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
     "Chcete-li upozorňovat mediální server (např. Jellyfin), nejprve vytvořte",
@@ -13764,7 +13551,6 @@ const cs: LocaleDictionary = {
   "uiAttr.Filter_log_text": "Filtrovat text protokolu...",
   "uiAttr.App": "Aplikace",
   "uiAttr.Replace_in_progress_download": "Nahradit probíhající stahování?",
-  "uiAttr.Toggle_Sidebar": "Přepnout postranní panel",
   "uiAttr.API_explorer": "Průzkumník API",
   "uiAttr.Search_movies_shows_and_anime": "Hledat filmy, seriály a anime",
   "uiAttr.Library_title": "Titul v knihovně",

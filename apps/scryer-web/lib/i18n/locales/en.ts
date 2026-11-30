@@ -4483,7 +4483,6 @@ const en: LocaleDictionary = {
   "palette.title": "Color palette",
   "palette.description":
     "Choose an appearance for your account on every device.",
-  "palette.classic": "Classic",
   "palette.scryerDefault": "Scryer Default",
   "palette.slate": "Slate",
   "palette.ocean": "Ocean",
@@ -4492,9 +4491,7 @@ const en: LocaleDictionary = {
   "palette.ember": "Ember",
   "palette.graphite": "Graphite",
   "palette.papyrus": "Papyrus",
-  "palette.classicMode": "Classic appearance",
   "palette.choose": "Choose color palette",
-  "palette.useAccent": "Use palette accent",
   "palette.saveFailed":
     "Could not save your appearance. Your previous selection has been restored.",
   "titleDelete.refusal.selection": "Select titles without duplicates.",
@@ -4956,7 +4953,6 @@ const en: LocaleDictionary = {
   "dashboard.storageLibrarySize": "{{size}} in this library",
   "dashboard.storageLibraryUsageHint":
     "This library holds {{library}} TB; {{used}} TB of the volume is in use",
-  "dashboard.storageLegend": "OK · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "LOW",
   "dashboard.tagCrit": "CRIT",
   "dashboard.queueCount": "{{count}} active",
@@ -5095,16 +5091,10 @@ const en: LocaleDictionary = {
   "settings.backups": "Backups",
   "settings.enableFormLogin": "Enable login",
   "settings.securityLoginSettings": "Login settings",
-  "settings.securityEnableFormLoginHelp":
-    "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securityPasswordMinLength": "Minimum password length",
   "settings.securitySessionDuration": "Login valid for",
-  "settings.securitySessionDurationHelp":
-    "Applies to new sign-ins for everyone on this instance. With Keep me signed in enabled, sessions survive browser restarts until they expire. Existing sessions keep their original expiry.",
   "settings.securitySessionDurationInvalid":
     "Session duration must be a whole number from 1 to 365 days.",
-  "settings.securityPasswordMinLengthHelp":
-    "Applies to new or changed Scryer passwords only. Existing shorter passwords keep working. Minimum: {{min}}.",
   "settings.securityPasswordMinLengthInvalid":
     "Minimum password length must be at least {{min}}.",
   "settings.openMediaServers": "Open Media Servers",
@@ -5239,7 +5229,6 @@ const en: LocaleDictionary = {
   "indexerClients.apiKey": "API key",
   "indexerClients.keyActive": "Key active",
   "indexerClients.keyRevoked": "Key revoked",
-  "indexerClients.sourceCount": "{{count}} granted indexers",
   "indexerClients.lastUsed": "Last used",
   "indexerClients.never": "Never",
   "indexerClients.outcome.caps": "Capabilities response prepared",
@@ -5373,8 +5362,6 @@ const en: LocaleDictionary = {
   "status.editingProxy": "Editing proxy {{name}}.",
   "status.proxyHostKeyReset":
     "Host key reset for {{name}}. The next connection pins the server again.",
-  "settings.proxyEndpointHelpHttp3":
-    "https://host:port (443 by default). Uses HTTP/3 CONNECT over QUIC with verified TLS. Assign an indexer to test the route.",
   "settings.proxyEndpointHelpWireguard":
     "wireguard://host:port. Port 51820 is used when you leave it out.",
   "settings.proxyPrivateKeyHelpWireguard":
@@ -5812,9 +5799,6 @@ const en: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Torrent delay (minutes)",
   "settings.delayProfileTorrentDelayHelp":
     "How long to hold torrent releases before grabbing. 0 = grab immediately.",
-  "settings.delayProfilePreferred": "Preferred protocol",
-  "settings.delayProfilePreferredHelp":
-    "Score-based bypass only applies to releases on the preferred protocol.",
   "settings.delayProfileProtocolModeLabel": "Protocol mode",
   "settings.delayProfileProtocolModeHelp":
     "Delays are measured from the time your indexer published the release. Preferred protocol selects between otherwise equivalent releases and controls bypass eligibility.",
@@ -5984,7 +5968,6 @@ const en: LocaleDictionary = {
     "Discard current media server edits?",
   "settings.mediaServerConfirmDiscardDescription":
     "Your current media server edits will be lost.",
-  "settings.mediaServerEnabled": "Enable media server connection",
   "settings.mediaServerAuthCapabilities": "Permissions",
   "settings.mediaServerAutoAddEnabled": "Auto-add new verified users",
   "settings.mediaServerRefreshOffer":
@@ -6088,9 +6071,6 @@ const en: LocaleDictionary = {
     "Remove Failed covers downloads that failed in the client. A torrent whose import Scryer refused is always cleaned up like an imported one: it seeds to its goal, then the client removes it.",
   "settings.downloadClientUseSslInfo":
     "Use SSL/TLS when connecting to this download client.",
-  "settings.downloadClientEnabledInfo":
-    "When disabled, this client is skipped during download routing.",
-  "settings.downloadClientEnabledLabel": "Enable download client",
   "settings.downloadClientFilesystemPathMapping":
     "Filesystem Path Mapping (Advanced)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -6139,7 +6119,6 @@ const en: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "Enabled",
   "settings.noDownloadClientsFound": "No download clients found.",
   "settings.indexerRoutingScope": "Indexer metadata for {{scope}}",
-  "settings.indexerRoutingPriority": "Priority",
   "settings.indexerRoutingCategories": "Categories",
   "settings.indexerRoutingGloballyEnabled": "Globally Enabled",
   "settings.indexerRoutingEnabled": "Enabled",
@@ -6530,7 +6509,6 @@ const en: LocaleDictionary = {
   "theme.light": "Light",
   "theme.dark": "Dark",
   "theme.system": "System",
-  "theme.switchLabel": "Switch theme (current: {{theme}})",
 
   "search.globalPlaceholder":
     "Search movies, series, anime, actions, and settings…",
@@ -6774,16 +6752,11 @@ const en: LocaleDictionary = {
   "title.viewModePoster": "Poster view",
   "title.viewModeGraph": "Graph view",
   "libraryGraph.regionLabel": "Library graph",
-  "libraryGraph.sizeByLabel": "Size by",
-  "libraryGraph.sizeBy.ratingEvidence": "Rating evidence",
-  "libraryGraph.sizeBy.rating": "Rating",
-  "libraryGraph.sizeBy.popularity": "Popularity",
   "libraryGraph.resetView": "Fit graph",
   "libraryGraph.clustersLabel": "Clusters",
   "libraryGraph.clusterAroundTitle": "Around {{title}}",
   "libraryGraph.unplaced": "Everything else",
   "libraryGraph.collapsedCluster": "{{name}} ({{count}} titles)",
-  "libraryGraph.collapseCluster": "Collapse {{name}}",
   "libraryGraph.linkedBy": "Linked by",
   "libraryGraph.empty": "No titles in this view are in the library graph yet.",
   "libraryGraph.edgeKind.semantic": "Similar",
@@ -6809,8 +6782,6 @@ const en: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "Recommendation groups",
   "libraryGraph.notInLibrary": "Not in your library",
   "libraryGraph.inLibrary": "In your library",
-  "libraryGraph.openTitle": "Open title",
-  "libraryGraph.exploredGroup": "Explored",
   "libraryGraph.focusedOutsideLibrary": "{{title}}, not in your library",
   "libraryGraph.trailLabel": "Explored",
   "libraryGraph.canvasLabel":
@@ -6819,8 +6790,6 @@ const en: LocaleDictionary = {
   "title.bulkSelectionPanelTitle": "Bulk selection",
   "title.bulkEditTitle": "Edit Selected Titles",
   "title.bulkEditDescription": "Apply changes to {{count}} selected titles.",
-  "title.editOptionsTitle": "Edit Title Options",
-  "title.editOptionsDescription": "Change options for {{name}}.",
   "title.bulkDeleteTitle": "Delete Selected Titles",
   "title.bulkDeleteDescription":
     "Remove {{count}} selected titles from the catalog.",
@@ -6836,7 +6805,6 @@ const en: LocaleDictionary = {
   "title.seasonsAndEpisodes": "Seasons and Episodes",
   "title.noTrackedSeasons": "No seasons are tracked for this show yet.",
   "title.fetchingData": "Fetching data",
-  "title.filesOnDisk": "Files on Disk",
   "title.files": "Files",
   "title.noFilesTracked": "No files tracked.",
   "title.noFilesTrackedHint": "Run a library scan to detect files on disk.",
@@ -6887,8 +6855,6 @@ const en: LocaleDictionary = {
   "title.searchNeedsDownloadClientDescription":
     "Configure at least one download client before using search or interactive search from this title page.",
   "title.searchNeedsDownloadClientAction": "Open Download Clients",
-  "title.blockedReleases": "Blocked Releases",
-  "title.noBlockedReleases": "No blocked releases recorded for this movie.",
   "title.qualityProfile": "Quality Profile",
   "title.rootFolder": "Root Folder",
   "title.catalogFilters.allRootFolders": "All root folders",
@@ -6907,7 +6873,6 @@ const en: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "Original language (per title)",
   "title.requiredAudioLanguagesFacetInfo":
     "These languages are enforced during release picking and import validation for this facet.",
-  "title.requiredAudioResetInherit": "Reset to inherit",
   "title.fixMatchHeading": "Fix metadata match",
   "title.fixMatchAction": "Fix Match",
   "title.fixMatchDescriptionMovie":
@@ -7096,7 +7061,6 @@ const en: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Activity",
   "activity.history": "History",
-  "activity.importFilter.importing": "Importing",
   "activity.importFilter.pending": "Pending",
   "activity.importFilter.blocked": "Blocked",
   "activity.importFilter.failed": "Failed",
@@ -7107,15 +7071,12 @@ const en: LocaleDictionary = {
   "activity.activityFilter.seeding": "Seeding",
   "activity.activityFilter.warning": "Warning",
   "activity.historyFilter.all": "All",
-  "activity.historyFilter.success": "Success",
-  "activity.historyFilter.failed": "Failed",
   "activity.scryerSubmitted": "Scryer submitted",
   "activity.selectAllImportItems": "Select all import items",
   "activity.selectImportItem": "Select import item",
   "activity.selectedImportCount": "{{count}} selected",
   "activity.importEmpty": "No import items.",
   "activity.activityEmpty": "No active downloads.",
-  "activity.historyEmpty": "No history items.",
   "activity.queueStale":
     "Queue data is stale; showing the last successful refresh.",
   "queue.title": "Title",
@@ -7349,8 +7310,6 @@ const en: LocaleDictionary = {
   "system.auditEmpty": "No audit events found.",
   "system.auditTarget": "Target",
   "system.auditStream": "Stream",
-  "system.notLoaded": "System health not loaded.",
-  "system.refreshing": "Refreshing",
   "system.loaded": "System state loaded.",
   "system.notReady": "Service not ready.",
   "system.serviceReady": "Service ready",
@@ -7377,7 +7336,6 @@ const en: LocaleDictionary = {
     "Password must be at least {{min}} characters.",
   "settings.permissions": "Permissions",
   "settings.noUsers": "No users loaded.",
-  "settings.updatePassword": "Update",
   "settings.temporaryPassword": "Temporary password",
   "settings.resetPassword": "Reset password",
   "settings.setTemporaryPassword": "Set temporary password",
@@ -7436,7 +7394,6 @@ const en: LocaleDictionary = {
   "settings.managesIndexerCount": "Manages {{count}} indexers",
   "settings.managedIndexerReadOnly":
     "Managed indexers are controlled by their parent sync and cannot be edited directly.",
-  "settings.managedIndexerReadOnlyShort": "Read-only",
   "settings.indexerRateLimits": "Rate limits",
   "settings.indexerDownloadClient": "Download client",
   "settings.indexerDownloadClientLabel": "Download client for {{name}}",
@@ -7461,8 +7418,6 @@ const en: LocaleDictionary = {
     "The mapped download client is unavailable. Choose a valid client or Automatic.",
   "settings.downloadClientDeleteConfirmDescription":
     "Delete {{name}}? Any indexers mapped to it will revert to Automatic.",
-  "settings.newPassword": "New Password",
-  "settings.passwordManagedExternally": "Managed externally",
   "settings.mfa": "MFA",
   "settings.passkey": "Passkey",
   "settings.setUp": "Set up",
@@ -7499,7 +7454,6 @@ const en: LocaleDictionary = {
     "Your current rule edits will be lost.",
   "settings.ruleDescription": "Description",
   "settings.ruleRegoSource": "Rego Source",
-  "settings.rulePriority": "Priority",
   "settings.ruleAppliedFacets": "Applied Facets",
   "settings.ruleAppliedFacetsHelp": "Leave empty to apply to all media types.",
   "settings.ruleValidating": "Validating…",
@@ -7561,12 +7515,8 @@ const en: LocaleDictionary = {
     "The format name identifies something undesirable.",
   "settings.arrImportScoreReasonExtras":
     "The format appears to identify extras or samples.",
-  "settings.arrImportScoreSuggestionHelp":
-    "Suggestions are editable starting points. Matching formats add their scores together; penalties can be offset by other scores.",
   "settings.arrImportAmbiguousScore":
     "This format has more than one suggested score. Choose the score you want to apply.",
-  "settings.arrImportBlockScoreHelp":
-    "The complete score must exceed -9000 and meet the profile minimum. Mandatory requirements still apply.",
   "settings.arrImportTranslate": "Translate into Rego",
   "settings.arrImportTranslationFailed":
     "Translation failed. Your pasted JSON is still available to review or retry.",
@@ -7707,8 +7657,6 @@ const en: LocaleDictionary = {
   "settings.refReleaseAudio":
     "Primary audio codec (e.g. DDP, AAC, TRUEHD, DTSMA)",
   "settings.refReleaseAudioCodecs": "All detected audio codecs as an array",
-  "settings.refReleaseGuideFacts":
-    "Guide facts detected from the release metadata",
   "settings.refReleaseNormalizedTokens":
     "Ordered, normalized tokens produced by the release parser",
   "settings.refReleaseAudioChannels":
@@ -8092,18 +8040,11 @@ const en: LocaleDictionary = {
   "settings.pp.descriptionLabel": "Description",
   "settings.pp.descriptionPlaceholder": "What does this script do?",
   "settings.pp.scriptType": "Script Type",
-  "settings.pp.inline": "Inline shell",
   "settings.pp.filePath": "File Path",
-  "settings.pp.inlineHelp":
-    "Enter a shell command to run through the server shell.",
   "settings.pp.filePathHelp":
     "Absolute path to an executable script on the server. Arguments, redirection, and shell expansion are not applied.",
   "settings.pp.blocking": "Blocking",
   "settings.pp.fireAndForget": "Fire & Forget",
-  "settings.pp.blockingHelp":
-    "Runs in priority order. Next script waits for this one to finish.",
-  "settings.pp.fireAndForgetHelp":
-    "Runs in the background without blocking import. Output can still be captured if enabled.",
   "settings.pp.executionMode": "Execution Mode",
   "settings.pp.timeout": "Timeout (seconds)",
   "settings.pp.timeoutLabel": "Timeout",
@@ -8111,8 +8052,6 @@ const en: LocaleDictionary = {
   "settings.pp.priorityHelp": "Lower number runs first.",
   "settings.pp.facets": "Applies To",
   "settings.pp.debug": "Capture script output",
-  "settings.pp.debugHelp":
-    "When enabled, stdout and stderr are saved for each run, including background runs. Useful for troubleshooting.",
   "settings.pp.runHistory": "Run History",
   "settings.pp.noRuns": "No executions yet.",
   "settings.pp.outputNotCaptured":
@@ -8220,10 +8159,6 @@ const en: LocaleDictionary = {
   "status.pluginInstalled": "Plugin '{{name}}' installed.",
   "status.pluginInstallAlreadyInProgress":
     "Plugin '{{name}}' is already installing or upgrading.",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Failed to install plugin '{{name}}': the published artifact no longer matches the registry checksum. Refresh the registry or try again later.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Failed to install plugin '{{name}}': the published artifact does not match the registry SDK compatibility metadata. Refresh the registry or try again later.",
   "status.pluginInstallFailedWithReason":
     "Failed to install plugin '{{name}}': {{reason}}",
   "status.pluginRevertedToBundled":
@@ -8281,7 +8216,6 @@ const en: LocaleDictionary = {
   "qualityProfile.moveQualityTierUp": "Move {{value}} up",
   "qualityProfile.moveQualityTierDown": "Move {{value}} down",
   "qualityProfile.dragQualityTier": "Drag to reorder {{value}}",
-  "qualityProfile.allowedQualityTiers": "Allowed quality tiers (selected)",
   "qualityProfile.noQualityTiersSelected": "No quality tiers selected.",
   "qualityProfile.removeQualityTier": "Remove {{value}} quality tier",
   "qualityProfile.addQualityTier": "Add {{value}} to selection",
@@ -8398,7 +8332,6 @@ const en: LocaleDictionary = {
   "seriesOverview.officialEpisodeNumber": "Official number: {{number}}",
   "seriesOverview.selectEpisodeForDelete": "Select {{name}}",
   "seriesOverview.selectSeasonForDelete": "Select all episodes in {{name}}",
-  "seriesOverview.clearEpisodeSelection": "Clear selection",
   "seriesOverview.deleteSelectedEpisodeFiles": "Delete {{count}} selected",
   "seriesOverview.deleteEpisodeFilesTitle": "Delete selected episode files",
   "seriesOverview.deleteEpisodeFilesDescription":
@@ -8412,7 +8345,6 @@ const en: LocaleDictionary = {
   "mediaFile.reviewRequired": "Review required",
   "mediaFile.discReviewInventory":
     "Titles from the latest inspection. Saved selection and episode mappings remain in place until you save a validated choice.",
-  "mediaFile.score": "Score {{score}}",
   "scoring.current": "Current score",
   "scoring.score": "Score",
   "scoring.previous": "Previous score",
@@ -8421,7 +8353,6 @@ const en: LocaleDictionary = {
   "scoring.manualOverride": "Manual selection",
   "scoring.needsRefresh": "Needs refresh",
   "scoring.timeSensitive": "Time-sensitive",
-  "scoring.breakdown": "Score breakdown",
   "scoring.customRule": "Custom Rule",
   "scoring.systemRule": "System Rule",
   "scoring.rejected": "Rejected",
@@ -8777,7 +8708,6 @@ const en: LocaleDictionary = {
   "status.searchResultsExpired": "Search results expired, please search again",
   "status.deleteCatalogConfirm":
     "Remove {{name}} from catalog? Use the option below to also remove local files.",
-  "status.titleDeleted": "{{name}} removed from catalog.",
   "status.bulkMonitorSuccess": "Monitored {{count}} titles.",
   "status.bulkMonitorPartial": "Monitored {{count}} titles; {{failed}} failed.",
   "status.bulkMonitorFailed": "Failed to monitor selected titles.",
@@ -8969,7 +8899,6 @@ const en: LocaleDictionary = {
   "color.teal": "Teal",
   "color.emerald": "Emerald",
   "color.green": "Green",
-  "color.amber": "Amber",
   "color.cyan": "Cyan",
   "color.rose": "Rose",
   "color.red": "Red",
@@ -8985,7 +8914,6 @@ const en: LocaleDictionary = {
   "profile.passkeys": "Passkeys",
   "profile.passkeysDescription":
     "Add or remove passkeys for faster sign-in on your devices.",
-  "profile.passkeysEmpty": "No passkeys have been added yet.",
   "profile.passkeyAdd": "Add passkey",
   "profile.passkeyAdding": "Adding passkey…",
   "profile.passkeyLabel": "Passkey",
@@ -9019,9 +8947,6 @@ const en: LocaleDictionary = {
   "profile.totpRegenerateRecoveryCodes": "New recovery codes",
   "profile.totpRecoveryCodesRegenerated": "Recovery codes regenerated.",
   "profile.totpOperationFailed": "Authenticator request failed.",
-  "profile.linkedAccounts": "Linked accounts",
-  "profile.linkedAccountsDescription":
-    "Manage Jellyfin identities linked to this Scryer account.",
   "profile.linkedAccountsEmpty": "No external accounts are linked yet.",
   "profile.linkedAccountsLoadFailed": "Failed to load linked accounts.",
   "profile.linkAccountLoadFailed": "Failed to load link options.",
@@ -9057,7 +8982,6 @@ const en: LocaleDictionary = {
   "auth.signInRateLimited":
     "Too many sign-in attempts. Please wait a moment and try again.",
   "auth.signInWithScryerPassword": "Sign in with Scryer password",
-  "auth.signInWithPasskey": "Sign in with passkey",
   "auth.signInWithJellyfin": "Sign in with Jellyfin / Silo",
   "auth.jellyfinFailed": "Jellyfin sign-in failed.",
   "auth.signInWithPlex": "Sign in with Plex",
@@ -9074,7 +8998,6 @@ const en: LocaleDictionary = {
   "auth.mfaSetupStartFailed": "Could not start MFA setup.",
   "auth.mfaSetupCompleteFailed": "Could not complete MFA setup.",
   "auth.mfaSetupCancel": "Return to sign in",
-  "auth.mfaSetupRestart": "Restart MFA setup",
   "auth.mfaRecoveryCodesDescription":
     "Save these recovery codes somewhere safe. Each code can be used once if you cannot access your authenticator.",
   "auth.continue": "Continue",
@@ -9231,7 +9154,6 @@ const en: LocaleDictionary = {
   "wanted.decSize": "Size",
   "wanted.decDate": "Date",
   "wanted.scoreBreakdown": "Scoring breakdown",
-  "wanted.scoreCode": "Code",
   "wanted.tabWanted": "Wanted Items",
   "wanted.tabCutoff": "Cutoff Unmet",
 
@@ -9246,7 +9168,6 @@ const en: LocaleDictionary = {
   "cutoff.totalCount": "{{count}} items below cutoff",
   "cutoff.filterFacet": "Type",
   "cutoff.allFacets": "All types",
-  "cutoff.searchTriggered": "Upgrade search triggered for {{name}}",
 
   "settings.notifications": "Notifications",
   "settings.notificationChannels": "Channels",
@@ -9374,15 +9295,7 @@ const en: LocaleDictionary = {
   "setup.stepConnect": "Connect",
   "setup.stepRestore": "Restore",
   "setup.restoreTitle": "Restore from a backup bundle",
-  "setup.restoreDescription":
-    "Upload a Scryer backup bundle, inspect its manifest, and restore it into this fresh instance.",
-  "setup.restoreSelectBundle": "Backup bundle",
   "setup.restoreDropTargetTitle": "Drag and drop a backup bundle here",
-  "setup.restoreDropTargetDescription":
-    "Choose a backup file from your device or drop it here to inspect before restoring.",
-  "setup.restoreDropTargetSelected": "Bundle selected and ready to inspect.",
-  "setup.restoreDropTargetEncryptedSelected":
-    "Encrypted bundle selected. Enter the password used during backup creation to continue.",
   "setup.restoreDropTargetFormats":
     "Only encrypted .enc backups are supported.",
   "setup.restoreSelectFile": "Select file",
@@ -9439,7 +9352,6 @@ const en: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "Already included",
   "setup.pluginsBuiltInDescription":
     "NZBGet and SABnzbd are ready to configure without installing anything extra.",
-  "setup.pluginsAvailableHeading": "Official plugins",
   "setup.pluginsAvailableHint":
     "Install the official plugins you plan to use on this host. You can still change them later in Settings.",
   "setup.pluginsNoneFound":
@@ -9747,8 +9659,6 @@ const en: LocaleDictionary = {
   "history.upgrade": "Upgrade",
   "history.prospectiveEpisodes": "Prospective Episodes",
   "history.titleColumn": "Title",
-  "history.sourceTitle": "Source Title",
-  "history.quality": "Quality",
   "history.date": "Date",
   "history.actor": "Actor",
   "history.allEvents": "All Events",
@@ -9778,7 +9688,6 @@ const en: LocaleDictionary = {
   "history.subtitleBlocklisted": "Subtitle blocklisted",
   "history.downloadIgnored": "Ignored",
   "history.downloadMissing": "Not visible in client",
-  "history.facet": "Facet",
   "history.actions": "Actions",
   "history.expandDetails": "Expand event details",
   "history.collapseDetails": "Collapse event details",
@@ -9891,8 +9800,6 @@ const en: LocaleDictionary = {
     "New backups will be saved to {{path}}. Existing backups stay where they are and are hidden until you switch back.",
   "settings.backupLocationPickerTitle": "Select backup folder",
   "settings.backupLocationSaved": "Backup location saved.",
-  "settings.backupsSection":
-    "Create restorable Scryer bundle backups. Manual backups run in the background so you can keep working while the bundle is prepared, even if an automatic backup is already running.",
   "settings.backupsEmpty": "No backups created yet.",
   "settings.backupsCreate": "Create backup",
   "settings.backupsCreateTitle": "Create backup bundle",
@@ -9901,7 +9808,6 @@ const en: LocaleDictionary = {
   "settings.backupsConfirmPassword": "Confirm password",
   "settings.backupsPasswordMismatch": "Passwords do not match",
   "settings.backupsQueued": "Backup creation started in the background.",
-  "settings.backupsDeleted": "Backup deleted.",
   "settings.backupsDeletedCount": "Deleted {{count}} backup(s).",
   "settings.backupsDeleteFailedCount": "Failed to delete {{count}} backup(s).",
   "settings.backupsCreating": "Creating",
@@ -9919,7 +9825,6 @@ const en: LocaleDictionary = {
   "settings.backupsDeleteSelected": "Delete selected",
   "settings.backupsDeleteSelectedConfirm":
     "Delete {{count}} selected backup bundles from the server? Any downloaded copies will be unaffected.",
-  "settings.backupsSelectedCount": "{{count}} selected",
   "settings.backupsSelect": "Select {{name}}",
   "settings.backupsSelectAll": "Select all backups",
   "settings.unsavedBackupChangesTitle": "Unsaved backup settings",
@@ -9978,8 +9883,6 @@ const en: LocaleDictionary = {
   "settings.recycleBinUnassociatedFiles": "Unassociated files",
   "settings.recycleBinHistory": "Related title history",
   "settings.recycleBinHistoryFor": "Show related history for {{name}}",
-  "settings.recycleBinHistoryHelp":
-    "Grabs, imports, upgrades and deletions linked to this recycled file, in chronological order.",
   "settings.recycleBinHistoryEmpty":
     "No linked history is available in this instance. The title or events may be absent, or the entry may predate retained file and acquisition links.",
   "settings.recycleBinHistoryTruncated":
@@ -10024,7 +9927,6 @@ const en: LocaleDictionary = {
   "settings.recycleBinReplaceExisting": "Replace existing",
   "settings.recycleBinReplaceExistingDescription":
     "Move each current file to the Recycle Bin, then restore the selected file in place.",
-  "status.recycleBinEmptied": "Recycle bin emptied ({{count}} items removed).",
   "status.recycleBinSettingsSaved": "Recycle bin settings saved.",
   "settings.recycleBinRelocatedOne":
     "Moved {{count}} recycled item to the new folder.",
@@ -10233,8 +10135,6 @@ const en: LocaleDictionary = {
   "settings.lifecycleRuleViewTitle": "View built-in rule",
   "settings.lifecycleRuleSystemOwnedNote":
     "This rule ships with Scryer and cannot be edited. Set its state from the rule list.",
-  "settings.expiredRequestLeasesHelp":
-    "Deletes a requested title and its files once its request lease has expired and the grace period has passed. Changing the grace period sets the rule to Dry run until you enable it again. Like every lifecycle rule, it only runs while Lifecycle is on.",
   "settings.lifecycleSwitchEnabled": "Lifecycle",
   "settings.lifecycleSwitchEnabledHelp":
     "Evaluate rules and show their candidates on this instance.",
@@ -10302,7 +10202,6 @@ const en: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueDays": "{{count}} d overdue",
 
   // ── Lifecycle rules — runs and history ──
-  "settings.lifecycleRunsTitle": "Runs and history",
   "settings.lifecycleRunScope": "Scope",
   "settings.lifecycleRunScopeAll": "Every rule",
   "settings.lifecycleRunEvaluationNow": "Evaluate now",
@@ -10325,7 +10224,6 @@ const en: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "Status",
   "settings.lifecycleRunColCounts": "Counts",
   "settings.lifecycleRunColDuration": "Duration",
-  "settings.lifecycleRunColError": "Error",
   "settings.lifecycleRunCounts":
     "{{evaluated}} evaluated · {{matched}} matched · {{noMatch}} no match · {{unknown}} unknown · {{errors}} errors",
   "settings.lifecycleRunDuration": "{{seconds}} s",
@@ -10337,7 +10235,6 @@ const en: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "Already satisfied",
   "settings.lifecycleRunStatusSkipped": "Skipped",
   "settings.lifecycleActionRunColAttempt": "Attempt",
-  "settings.lifecycleActionRunColHoldReason": "Hold reason",
 
   // ── Lifecycle rules — exclusions ──
   "settings.lifecycleExclusionsTitle": "Exclusions",
@@ -11315,8 +11212,6 @@ const en: LocaleDictionary = {
   "requests.preflightManualReview": "This needs approval",
   "requests.preflightDeny": "This would be denied: {{reasons}}",
   "requests.preflightTags": "It will be tagged {{tags}}.",
-  "requests.preflightShaping":
-    "If approved, it will be changed to: {{changes}}.",
   "requests.shapingTitle": "An approval would be changed to",
   "requests.shapingSetBy": "set by {{rule}}",
   "requests.shapingConflict":
@@ -11815,13 +11710,6 @@ const en: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "These files are listed under two episodes here that are one episode at the destination. Each is listed once there.",
   "move.mergeRoleUnnamedFile": "file {{id}}",
-  "move.modeHeading": "How should the files get there?",
-  "move.mode.MOVE_WITH_SCRYER": "Move with Scryer",
-  "move.mode.FILES_ALREADY_THERE": "Files are already there",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer moves or copies the files and verifies every one before the catalog changes.",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer scans the destination and adopts the files you moved yourself.",
   "move.catalogOnlyFastPath":
     "These titles have no files on disk, so this is a catalog-only reassignment: nothing moves and no mode is needed.",
   "move.selectDestinationPrompt": "Choose a destination root to see the plan.",
@@ -11864,30 +11752,13 @@ const en: LocaleDictionary = {
   "move.freeSpaceNotProbed": "The destination volume could not be measured.",
   "move.freeSpaceRecycleOtherVolume":
     "The recycle bin is on another volume and needs {{required}}.",
-  "move.verificationStatementFull":
-    "All {{files}} file(s) ({{bytes}}) will be read back in full and compared.",
-  "move.verificationStatementQuick":
-    "All {{files}} file(s) ({{bytes}}) will be checked against their head, tail, and size.",
-  "move.verificationNotApplicable":
-    "No files move, so nothing needs verifying.",
   "move.typedConfirmationPrompt": "Type the phrase to confirm",
   "move.confirm": "Start move",
   "move.startFailed": "Failed to start the move.",
   "move.operationLoading": "Loading the operation…",
   "move.operationLoadFailed": "Failed to load the operation.",
   "move.operationMissing": "That operation no longer exists.",
-  "move.operationDismiss": "Close",
   "move.operationProgress": "Titles {{titles}} · Files {{files}} · {{bytes}}",
-  "move.counterMerges": "Merged",
-  "move.counterDedups": "Deduplicated",
-  "move.counterRenames": "Renamed",
-  "move.counterNoOps": "No-ops",
-  "move.counterUnresolved": "Unresolved",
-  "move.counterBlocked": "Blocked",
-  "move.checkpointsHeading": "Titles",
-  "move.checkpointsPending": "Titles appear here as they enter the operation.",
-  "move.checkpointsShowAll": "Show all {{count}} titles",
-  "move.checkpointsShowLess": "Show fewer titles",
   "move.transferShowMore": "Show more",
   "move.groupShowing": "Showing {{shown}} of {{total}}",
   "move.groupShowMore": "Show {{count}} more",
@@ -11896,7 +11767,6 @@ const en: LocaleDictionary = {
   "move.transferCopyProgress": "Placement",
   "move.transferPlacementAwaitingComparison": "Awaiting comparison",
   "move.transferVerifyProgress": "Verification",
-  "move.transferVerificationBytes": "Verified {{done}} / {{total}}",
   "move.transferNoFiles": "No file transfers for this title.",
   "move.transferFileState.QUEUED": "Queued",
   "move.transferFileState.WAITING_FOR_STORAGE":
@@ -11924,26 +11794,13 @@ const en: LocaleDictionary = {
   "move.transferRange": "{{from}}–{{to}} of {{total}}",
   "move.transferPrevious": "Previous",
   "move.transferNext": "Next",
-  "move.transferException": "Show exception for {{title}}",
   "move.transferActive": "{{copying}} moving · {{verifying}} verifying",
   "move.transferActiveRecording":
     "{{copying}} moving · {{verifying}} verifying · {{recording}} recording",
   "move.transferTitleRecording": "Recording results",
   "move.transferDetailPending": "No further details available.",
-  "move.checkpointClass": "Classified as",
-  "move.checkpointFrom": "From",
-  "move.checkpointTo": "To",
-  "move.checkpointMergedInto": "Merged into",
-  "move.checkpointVerified": "Verified",
-  "move.checkpointVerifiedValue": "{{files}} files · {{bytes}}",
-  "move.checkpointDetail": "Detail",
-  "move.assetsHeading": "Renamed and deduplicated files",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} deduplicated against {{to}}",
-  "move.assetUnknownCounterpart": "an unnamed file",
-  "move.assetProvenance": "(from {{library}})",
-  "move.assetStateDone": "Done",
-  "move.assetStatePlanned": "Planned",
   "move.cancelAction": "Cancel operation",
   "move.cancelRequested":
     "Cancellation requested; finishing in-flight work safely.",
@@ -12190,21 +12047,12 @@ const en: LocaleDictionary = {
     "The destination root is not readable right now, so what it already holds cannot be planned against.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     'A consolidation always moves the files; "files are already there" is not offered here.',
-  "indexerSearch.searchWithThisIndexer": "Search with this indexer",
   "indexerSearch.queryPlaceholder": "Search every indexer for a release…",
-  "indexerSearch.kindLabel": "Kind",
-  "indexerSearch.kind.movie": "Movie",
-  "indexerSearch.kind.series": "Series",
-  "indexerSearch.kind.anime": "Anime",
-  "indexerSearch.kind.raw": "Raw",
   "indexerSearch.scope.indexers": "Indexers",
   "indexerSearch.scope.indexersAll": "All ({{count}})",
   "indexerSearch.scope.indexersSome": "{{count}} selected",
   "indexerSearch.scope.indexersAllOption": "All indexers",
   "indexerSearch.scope.categories": "Categories",
-  "indexerSearch.scope.categoriesDefault": "All categories",
-  "indexerSearch.scope.categoriesHelp":
-    "Comma-separated Newznab category ids. Leave empty to use the defaults for the selected kind.",
   "indexerSearch.advanced": "Advanced",
   "indexerSearch.advanced.minSize": "Min size",
   "indexerSearch.advanced.maxSize": "Max size",
@@ -12326,7 +12174,6 @@ const en: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}} mo",
   "indexerSearch.age.years": "{{count}} y",
   "indexerSearch.footer.selected": "{{count}} selected",
-  "indexerSearch.footer.nothingQueued": "Nothing is queued until you grab.",
   "indexerSearch.footer.grabSelected": "Grab selected",
   "indexerSearch.footer.downloadSelected": "Download {{count}}",
   "indexerSearch.empty.prompt": "Enter a query and search your indexers.",
@@ -12334,8 +12181,6 @@ const en: LocaleDictionary = {
   "indexerSearch.empty.noResults": "No releases matched.",
   "grabDialog.title.one": "Grab release",
   "grabDialog.title.many": "Grab {{count}} releases",
-  "grabDialog.subtitle":
-    "Send releases to a download client, with an optional library title assignment.",
   "grabDialog.summary.mix": "MIX",
   "grabDialog.summary.mixed": "{{count}} selected releases",
   "grabDialog.assign.label": "Assign to title",
@@ -12343,8 +12188,6 @@ const en: LocaleDictionary = {
   "grabDialog.assign.count": "{{shown}} of {{total}} titles",
   "grabDialog.assign.loading": "Searching titles…",
   "grabDialog.assign.empty": "No library title matched.",
-  "grabDialog.assign.unlinked":
-    "Grab without linking — straight to the client, match later in Import",
   "grabDialog.gap.missing": "{{count}} missing",
   "grabDialog.gap.complete": "Complete",
   "grabDialog.gap.wanted": "Wanted",
@@ -12363,20 +12206,11 @@ const en: LocaleDictionary = {
   "grabDialog.footer.partial": "{{count}} submitted",
   "grabDialog.cta.grab": "Grab",
   "grabDialog.client": "Download client",
-  "grabDialog.client.routed": "By indexer mapping",
   "grabDialog.client.placeholder": "Choose a download client",
   "grabDialog.client.none": "No download client is enabled.",
   "grabDialog.option.replace": "Replace the existing file with this release",
   "grabDialog.option.acknowledge":
     "I understand this release is rejected by {{codes}}",
-  "grabDialog.footer.linked": "Selected title: {{name}}",
-  "grabDialog.footer.unlinked":
-    "Nothing will be linked — match it later in Import",
-  "grabDialog.footer.pickTitle":
-    "Pick a library title, or grab without linking.",
-  "grabDialog.cta.assign": "Grab & Assign",
-  "grabDialog.cta.assignAll": "Grab & assign all",
-  "grabDialog.cta.unlinked": "Grab unlinked",
   "grabDialog.conflict": "{{name}} already has a download in progress.",
   "grabDialog.status.unlinked": "Sent {{name}} to {{client}}",
   "grabDialog.status.failed": "{{name}}: {{reason}}",
@@ -12427,19 +12261,15 @@ const en: LocaleDictionary = {
   "title.tagsLabel": "Tags",
   "title.tagsNone": "No tags",
   "title.tagsAdd": "Add a tag…",
-  "title.tagsAllApplied": "Every defined tag is already applied",
   "title.tagsRemove": "Remove {{label}}",
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
-  "title.tagsNoneDefined": "No tags are defined yet",
-  "title.tagsCreateMore": "Create more tags…",
   "title.bulkAddTags": "Add tags",
   "title.bulkRemoveTags": "Remove tags",
   "title.catalogFilters.themes": "Themes",
   "title.catalogFilters.selectThemes": "Select themes...",
   "title.catalogFilters.userTags": "Tags",
   "title.catalogFilters.selectUserTags": "Select tags...",
-  "title.catalogFilters.files": "Files",
   "title.catalogFilters.incompleteFiles": "Missing or partial",
   "title.catalogFilters.onDiskFiles": "Complete or needs attention",
   "title.catalogFilters.presenceMissing": "Missing",
@@ -12514,7 +12344,6 @@ const en: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Grabbed release",
   "mediaInfo.grabbedAt": "Grabbed at",
   "mediaInfo.acquisitionScore": "Acquisition score",
-  "mediaInfo.scoringLog": "Scoring log",
   "mediaInfo.sectionReleaseListing": "Release listing",
   "mediaInfo.listingPublishedAt": "Published",
   "mediaInfo.listingAgeAtGrab": "Age at grab",
@@ -12553,7 +12382,6 @@ const en: LocaleDictionary = {
   "lists.tab.public": "Public lists",
   "lists.tab.exclusions": "Exclusions",
   "lists.exclusions.commandDescription": "Titles that no list may add.",
-  "lists.action.enabled": "Follow {{name}}",
   "lists.action.retry": "Try again",
   "lists.action.syncAll": "Sync all",
   "lists.action.syncNow": "Sync now",
@@ -12680,19 +12508,11 @@ const en: LocaleDictionary = {
   "lists.follow.kinds": "Include",
   "lists.follow.modeHeading": "When a new title appears",
   "lists.follow.routesHeading": "Where titles go",
-  "lists.follow.routesHelp":
-    "Each kind of title needs a library. Kinds without one are never added.",
   "lists.follow.filtersHeading": "Filters",
   "lists.follow.syncHeading": "Sync",
   "lists.follow.maxPerSync": "Most titles per sync",
   "lists.follow.maxPerSyncPlaceholder": "No limit",
-  "lists.follow.maxPerSyncHelp":
-    "Titles over the limit wait for the next sync.",
   "lists.follow.onLeave": "When a title leaves the list",
-  "lists.follow.onLeaveHelp":
-    "Only applies to titles this list added and no other list still holds. Lists never delete titles.",
-  "lists.follow.interval":
-    "The provider sets the schedule: every {{interval}}.",
   "lists.follow.problem.name": "Give the list a name.",
   "lists.follow.problem.kinds": "Include at least one kind of title.",
   "lists.follow.problem.mode": "Choose what happens to new titles.",
@@ -12735,8 +12555,6 @@ const en: LocaleDictionary = {
   "lists.preview.heading": "Preview",
   "lists.preview.nextSyncHeading": "Next sync would add",
   "lists.preview.run": "Preview",
-  "lists.preview.notRun":
-    "Preview the list to see what the first sync would add.",
   "lists.preview.failed": "Couldn't preview this list.",
   "lists.preview.total": "On list",
   "lists.preview.inLibrary": "In library",
@@ -12939,10 +12757,6 @@ const en: LocaleDictionary = {
     "The provider connects whichever account is signed in there. To add a different one, sign in to it in the provider window.",
   "lists.accounts.notConnected": "Not connected",
   "lists.accounts.needsReconnect": "Needs reconnecting",
-  "lists.accounts.manage": "Manage",
-  "lists.accounts.manageTitle": "Manage {{provider}} account",
-  "lists.accounts.private":
-    "These lists and account details are visible only to you.",
   "lists.accounts.waiting":
     "Finish authorization in the provider window. Approval is checked automatically.",
   "lists.accounts.key.checking": "Checking the key with the provider…",
@@ -12967,18 +12781,12 @@ const en: LocaleDictionary = {
   "lists.accounts.finishing": "Completing your account connection…",
   "lists.accounts.linked": "Account connected.",
   "lists.accounts.returnToLists": "Return to your personal lists",
-  "lists.accounts.noProviders": "No personal-list providers are installed.",
-  "lists.accounts.ownedLists": "Your lists",
-  "lists.accounts.statuses": "Available statuses: {{statuses}}",
   "lists.accounts.unlink": "Unlink account",
   "lists.accounts.confirmUnlink": "Confirm unlink",
   "lists.accounts.unlinkHelp":
     "Unlinking removes subscriptions using this account. Your library files are preserved.",
   "lists.accounts.unlinked": "Account unlinked.",
-  "lists.accounts.personalRouting":
-    "Personal lists belong to you. Add and search modes require title-management access to each selected library. Requests follow your list policy and request rules.",
   "lists.providerApps.heading": "Custom OAuth",
-  "lists.providerApps.settingsLabel": "Lists · Custom OAuth",
   "lists.providerApps.copy":
     "Default project apps work without registration. Optionally register your own Trakt, AniList or MyAnimeList app to connect directly from this instance.",
   "lists.providerApps.simklDefault": "Simkl uses the default project app.",
@@ -13026,10 +12834,6 @@ const en: LocaleDictionary = {
   "script.editor.fileRequired": "Select a script file before saving.",
   "script.editor.required": "A name and a script are required.",
   "script.editor.schedule": "Schedule",
-  "script.editor.blockingHelp":
-    "Waits for the script to finish and records its exit code and output.",
-  "script.editor.fireAndForgetHelp":
-    "Starts the script and records only that it started.",
   "script.language.shell": "Shell",
   "script.language.python": "Python",
   "script.language.powershell": "PowerShell",
@@ -13282,10 +13086,6 @@ const en: LocaleDictionary = {
   "uiText.table": "Table",
   "uiText.rows": "Rows",
   "uiText.restoreWarnings": "Restore warnings",
-  "uiText.scoringPreviewOnlyThisDoesNotSave":
-    "Scoring preview only. This does not save",
-  "uiText.admitADownloadOrCreateHistory":
-    ", admit a download, or create history.",
   "uiText.libraryTitle": "Library title",
   "uiText.sizeGiBOptional": "Size (GiB, optional)",
   "uiText.inputsChangedResultIsStale": "Inputs changed; result is stale.",
@@ -13389,9 +13189,6 @@ const en: LocaleDictionary = {
   "uiText.verifyCode": "Verify code",
   "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
     "This account has no available reauthentication factor. Sign out and sign in again, then retry the account-security change.",
-  "uiText.community": "Community",
-  "uiText.chooseTheRulesToEnableAfterInstallationRulesStayManaged":
-    "Choose the rules to enable after installation. Rules stay managed",
   "uiText.managedByThePackAuthor": "Managed by the pack author.",
   "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
     "To notify a media server (ie. Jellyfin), first create a",
@@ -13502,7 +13299,6 @@ const en: LocaleDictionary = {
   "uiAttr.Filter_log_text": "Filter log text...",
   "uiAttr.App": "App",
   "uiAttr.Replace_in_progress_download": "Replace in-progress download?",
-  "uiAttr.Toggle_Sidebar": "Toggle Sidebar",
   "uiAttr.API_explorer": "API explorer",
   "uiAttr.Search_movies_shows_and_anime": "Search movies, shows, and anime",
   "uiAttr.Library_title": "Library title",
@@ -13564,12 +13360,6 @@ const en: LocaleDictionary = {
   "calendar.dateAtTime": "{{date}} at {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth application updated.",
   "oauth.ui.OAuth_application_created": "OAuth application created.",
-  "oauth.ui.Unable_to_copy_the_OAuth_client_ID":
-    "Unable to copy the OAuth client ID.",
-  "oauth.ui.OAuth_client_ID_copied": "OAuth client ID copied.",
-  "oauth.ui.Unable_to_copy_the_Jellyfin_callback_URL":
-    "Unable to copy the Jellyfin callback URL.",
-  "oauth.ui.Jellyfin_callback_URL_copied": "Jellyfin callback URL copied.",
   "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
     "Enter a valid public HTTPS Jellyfin base URL.",
   "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
@@ -13851,8 +13641,6 @@ const en: LocaleDictionary = {
   "apiKeys.ui.Policy_disabled": "Policy disabled",
   "apiKeys.ui.Active": "Active",
   "apiKeys.ui.Enter_a_name_for_this_API_key": "Enter a name for this API key.",
-  "apiKeys.ui.Clipboard_access_is_unavailable":
-    "Clipboard access is unavailable.",
   "apiKeys.ui.API_key_copied": "API key copied",
   "apiKeys.ui.Copy_API_key": "Copy API key",
   "apiKeys.ui.30_days": "30 days",

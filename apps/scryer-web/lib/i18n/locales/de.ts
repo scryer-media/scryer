@@ -236,8 +236,6 @@ const de: LocaleDictionary = {
   "scoring.finalScoreRejection": "Endpunktzahl abgelehnt",
   "settings.refFnBlockScore":
     "Gibt -10000 als Abzug zurück, den andere Punkte ausgleichen können",
-  "settings.arrImportBlockScoreHelp":
-    "Die Gesamtpunktzahl muss über -9000 liegen und den Profil-Mindestwert erreichen. Pflichtanforderungen gelten weiterhin.",
   "label.ready": "Bereit",
   "label.moreInfo": "Weitere Informationen",
   "label.search": "Suchen",
@@ -437,7 +435,6 @@ const de: LocaleDictionary = {
   "dashboard.storageFree": "{{size}} frei",
   "dashboard.storageUnavailable": "Belegung nicht verfügbar",
   "dashboard.storageUsage": "{{used}}/{{total}} TB",
-  "dashboard.storageLegend": "OK · 65 %+ · 80 %+ · 90 %+",
   "dashboard.tagLow": "KNAPP",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "{{count}} aktiv",
@@ -445,8 +442,6 @@ const de: LocaleDictionary = {
   "settings.profile": "Profil",
   "settings.general": "Allgemein",
   "settings.securityLoginSettings": "Login settings",
-  "settings.securityEnableFormLoginHelp":
-    "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
     "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
@@ -860,9 +855,6 @@ const de: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Torrent-Verzögerung (Minuten)",
   "settings.delayProfileTorrentDelayHelp":
     "Wie lange Torrent-Releases gehalten werden, bevor sie abgerufen werden. 0 = sofort abrufen.",
-  "settings.delayProfilePreferred": "Bevorzugtes Protokoll",
-  "settings.delayProfilePreferredHelp":
-    "Score-basiertes Umgehen gilt nur für Releases des bevorzugten Protokolls.",
   "settings.delayProfileProtocolModeLabel": "Protokollmodus",
   "settings.delayProfileProtocolModeHelp":
     "Verzögerungen werden ab dem Veröffentlichungszeitpunkt des Indexers gemessen. Das bevorzugte Protokoll entscheidet bei sonst gleichwertigen Releases und steuert die Bypass-Berechtigung.",
@@ -922,12 +914,9 @@ const de: LocaleDictionary = {
     "„Fehlgeschlagene entfernen“ gilt für Downloads, die im Client fehlgeschlagen sind. Ein Torrent, dessen Import Scryer abgelehnt hat, wird immer wie ein importierter behandelt: Er seedet bis zu seinem Ziel, dann entfernt ihn der Client.",
   "settings.downloadClientUseSslInfo":
     "SSL/TLS beim Verbinden mit diesem Download-Client verwenden.",
-  "settings.downloadClientEnabledInfo":
-    "Wenn deaktiviert, wird dieser Client beim Download-Routing übersprungen.",
   "settings.downloadClientRemotePathMappings": "Remote-Pfadzuordnungen",
   "settings.downloadClientRemotePathMappingsHelp":
     "Ordnet vom Download-Client in seinem Container oder Host gemeldete Pfade lokalen Pfaden zu, die Scryer lesen kann. Eine Regel pro Zeile als REMOTE => LOCAL eingeben.",
-  "settings.downloadClientEnabledLabel": "Enable download client",
   "settings.downloadClientFilesystemPathMapping":
     "Filesystem Path Mapping (Advanced)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -970,7 +959,6 @@ const de: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "Aktiviert",
   "settings.noDownloadClientsFound": "Keine Download-Clients gefunden.",
   "settings.indexerRoutingScope": "Indexer-Metadaten für {{scope}}",
-  "settings.indexerRoutingPriority": "Priorität",
   "settings.indexerRoutingCategories": "Kategorien",
   "settings.indexerRoutingGloballyEnabled": "Global aktiviert",
   "settings.indexerRoutingEnabled": "Aktiviert",
@@ -1163,7 +1151,6 @@ const de: LocaleDictionary = {
   "theme.light": "Hell",
   "theme.dark": "Dunkel",
   "theme.system": "System",
-  "theme.switchLabel": "Theme wechseln (aktuell: {{theme}})",
   "search.globalPlaceholder": "Filme, Serien, Anime, Einstellungen suchen…",
   "search.globalPlaceholderNoLibrary":
     "Filme, Serien, Anime, Einstellungen und Aktionen suchen…",
@@ -1311,16 +1298,11 @@ const de: LocaleDictionary = {
   "title.viewModePoster": "Posteransicht",
   "title.viewModeGraph": "Graphansicht",
   "libraryGraph.regionLabel": "Bibliotheksgraph",
-  "libraryGraph.sizeByLabel": "Größe nach",
-  "libraryGraph.sizeBy.ratingEvidence": "Bewertungsbasis",
-  "libraryGraph.sizeBy.rating": "Bewertung",
-  "libraryGraph.sizeBy.popularity": "Beliebtheit",
   "libraryGraph.resetView": "Graph einpassen",
   "libraryGraph.clustersLabel": "Cluster",
   "libraryGraph.clusterAroundTitle": "Rund um {{title}}",
   "libraryGraph.unplaced": "Nicht zugeordnete Titel",
   "libraryGraph.collapsedCluster": "{{name}} ({{count}} Titel)",
-  "libraryGraph.collapseCluster": "{{name}} einklappen",
   "libraryGraph.linkedBy": "Verbunden durch",
   "libraryGraph.empty":
     "Keiner der Titel in dieser Ansicht ist bereits im Bibliotheksgraphen.",
@@ -1347,8 +1329,6 @@ const de: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "Empfehlungsgruppen",
   "libraryGraph.notInLibrary": "Nicht in deiner Bibliothek",
   "libraryGraph.inLibrary": "In deiner Bibliothek",
-  "libraryGraph.openTitle": "Titel öffnen",
-  "libraryGraph.exploredGroup": "Erkundet",
   "libraryGraph.focusedOutsideLibrary": "{{title}}, nicht in deiner Bibliothek",
   "libraryGraph.trailLabel": "Erkundet",
   "libraryGraph.canvasLabel":
@@ -1361,7 +1341,6 @@ const de: LocaleDictionary = {
   "title.noTrackedSeasons":
     "Für diese Serie werden noch keine Staffeln überwacht.",
   "title.fetchingData": "Daten werden geladen",
-  "title.filesOnDisk": "Dateien auf dem Datenträger",
   "title.noFilesTracked": "Keine Dateien erfasst.",
   "title.noFilesTrackedHint":
     "Führe einen Bibliotheksscan aus, um Dateien auf dem Datenträger zu erkennen.",
@@ -1382,9 +1361,6 @@ const de: LocaleDictionary = {
   "title.searchNeedsDownloadClientDescription":
     "Konfiguriere mindestens einen Download-Client, bevor du auf dieser Titelseite Suche oder interaktive Suche verwendest.",
   "title.searchNeedsDownloadClientAction": "Download-Clients öffnen",
-  "title.blockedReleases": "Blockierte Releases",
-  "title.noBlockedReleases":
-    "Für diesen Film wurden keine blockierten Releases erfasst.",
   "title.qualityProfile": "Qualitätsprofil",
   "title.rootFolder": "Stammordner",
   "title.defaultRootFolder": "Standard ({{path}})",
@@ -1408,7 +1384,6 @@ const de: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "Originalsprache (pro Titel)",
   "title.requiredAudioLanguagesFacetInfo":
     "Diese Sprachen werden bei der Releaseauswahl und Importvalidierung für diesen Aspekt erzwungen.",
-  "title.requiredAudioResetInherit": "Auf Vererbung zurücksetzen",
   "title.fixMatchHeading": "Metadatenübereinstimmung korrigieren",
   "title.fixMatchAction": "Übereinstimmung korrigieren",
   "title.fixMatchDescriptionSeries":
@@ -1706,8 +1681,6 @@ const de: LocaleDictionary = {
   "system.diagnosticsBundle.refusal.failed":
     "Das Diagnosepaket konnte nicht erstellt werden. Details stehen im Serverprotokoll.",
   "system.jobsTitle": "Jobs",
-  "system.notLoaded": "Systemstatus nicht geladen.",
-  "system.refreshing": "Wird aktualisiert",
   "system.loaded": "Systemstatus geladen.",
   "system.notReady": "Dienst nicht bereit.",
   "system.serviceReady": "Dienst bereit",
@@ -1730,7 +1703,6 @@ const de: LocaleDictionary = {
   "settings.password": "Passwort",
   "settings.permissions": "Berechtigungen",
   "settings.noUsers": "Keine Benutzer geladen.",
-  "settings.updatePassword": "Passwort aktualisieren",
   "settings.apiKey": "API-Schlüssel",
   "settings.existingIndexers": "Vorhandene Indexer",
   "settings.indexerProvider": "Anbieter",
@@ -1766,7 +1738,6 @@ const de: LocaleDictionary = {
     "Das Anmeldebild hat ein Format, das Scryer nicht anzeigt.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "Das Anmeldebild ist zu groß zum Anzeigen.",
-  "settings.newPassword": "Neues Passwort",
   "settings.rules": "Benutzerdefinierte Regeln",
   "settings.noRulesFound": "Keine benutzerdefinierten Regeln konfiguriert.",
   "settings.trashPacksTitle": "TRaSH-Guides-Locale-Pakete",
@@ -1778,7 +1749,6 @@ const de: LocaleDictionary = {
   "settings.ruleUpdate": "Regel aktualisieren",
   "settings.ruleDescription": "Beschreibung",
   "settings.ruleRegoSource": "Rego-Quellcode",
-  "settings.rulePriority": "Priorität",
   "settings.ruleAppliedFacets": "Angewandte Typen",
   "settings.ruleAppliedFacetsHelp":
     "Leer lassen, um auf alle Medientypen anzuwenden.",
@@ -1832,16 +1802,11 @@ const de: LocaleDictionary = {
   "settings.pp.descriptionLabel": "Beschreibung",
   "settings.pp.descriptionPlaceholder": "Was macht dieses Skript?",
   "settings.pp.scriptType": "Skripttyp",
-  "settings.pp.inline": "Inline-Shell",
   "settings.pp.filePath": "Dateipfad",
-  "settings.pp.inlineHelp":
-    "Gib einen Shell-Befehl ein, der über die Server-Shell ausgeführt wird.",
   "settings.pp.filePathHelp":
     "Absoluter Pfad zu einem ausführbaren Skript auf dem Server. Argumente, Umleitungen und Shell-Erweiterungen werden nicht angewendet.",
   "settings.pp.blocking": "Blockierung",
   "settings.pp.fireAndForget": "Feuer & Vergessen",
-  "settings.pp.blockingHelp":
-    "Wird in Prioritätsreihenfolge ausgeführt. Das nächste Skript wartet darauf, dass dieses beendet wird.",
   "settings.pp.executionMode": "Ausführungsmodus",
   "settings.pp.timeout": "Timeout (Sekunden)",
   "settings.pp.timeoutLabel": "Timeout",
@@ -1917,10 +1882,6 @@ const de: LocaleDictionary = {
   "status.pluginInstalled": "Plugin '{{name}}' installiert.",
   "status.pluginInstallAlreadyInProgress":
     "Plugin '{{name}}' wird bereits installiert oder aktualisiert.",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Failed to install plugin '{{name}}': the published artifact no longer matches the registry checksum. Refresh the registry or try again later.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Failed to install plugin '{{name}}': the published artifact does not match the registry SDK compatibility metadata. Refresh the registry or try again later.",
   "status.pluginInstallFailedWithReason":
     "Failed to install plugin '{{name}}': {{reason}}",
   "status.pluginRevertedToBundled":
@@ -1944,7 +1905,6 @@ const de: LocaleDictionary = {
   "qualityProfile.profileNameLabel": "Profilname",
   "qualityProfile.qualityTiersAndArchival":
     "Qualitätsstufen und Archivierungsqualität",
-  "qualityProfile.allowedQualityTiers": "Erlaubte Qualitätsstufen (ausgewählt)",
   "qualityProfile.noQualityTiersSelected": "Keine Qualitätsstufen ausgewählt.",
   "qualityProfile.removeQualityTier": "Qualitätsstufe {{value}} entfernen",
   "qualityProfile.addQualityTier": "{{value}} zur Auswahl hinzufügen",
@@ -2058,7 +2018,6 @@ const de: LocaleDictionary = {
   "episode.alternate": "Alternativ",
   "mediaFile.pendingScan": "Scan ausstehend",
   "mediaFile.scanFailed": "Scan fehlgeschlagen",
-  "mediaFile.score": "Score {{score}}",
   "mediaFile.primary": "Primär",
   "mediaFile.additional": "Zusätzlich",
   "mediaFile.makePrimary": "Als primär festlegen",
@@ -2146,7 +2105,6 @@ const de: LocaleDictionary = {
     "Für die ausgewählte Veröffentlichung fehlt ein verifiziertes Candidate-Token.",
   "status.deleteCatalogConfirm":
     "{{name}} aus dem Katalog entfernen? Verwende die Option unten, um auch lokale Dateien zu löschen.",
-  "status.titleDeleted": "{{name}} aus dem Katalog entfernt.",
   "status.titleMatchUpdated": "Aktualisierte Übereinstimmung für {{name}}.",
   "status.languageChanged": "Oberflächensprache auf {{language}} gesetzt.",
   "status.editingIndexer": "Indexer {{name}} bearbeiten",
@@ -2336,7 +2294,6 @@ const de: LocaleDictionary = {
   "cutoff.totalCount": "{{count}} Einträge unter dem Cutoff",
   "cutoff.filterFacet": "Typ",
   "cutoff.allFacets": "Alle Typen",
-  "cutoff.searchTriggered": "Upgrade-Suche für {{name}} ausgelöst",
   "settings.notifications": "Benachrichtigungen",
   "settings.notificationChannels": "Kanäle",
   "settings.notificationSubscriptions": "Abonnements",
@@ -2473,7 +2430,6 @@ const de: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "Bereits enthalten",
   "setup.pluginsBuiltInDescription":
     "NZBGet und SABnzbd sind ohne zusätzliche Installation konfigurationsbereit.",
-  "setup.pluginsAvailableHeading": "Offizielle Plugins",
   "setup.pluginsAvailableHint":
     "Installiere die offiziellen Plugins, die du auf diesem Host verwenden möchtest. Du kannst sie später in den Einstellungen ändern.",
   "setup.pluginsNoneFound":
@@ -2531,8 +2487,6 @@ const de: LocaleDictionary = {
   "history.empty": "Keine Verlaufsereignisse",
   "history.event": "Ereignis",
   "history.titleColumn": "Titel",
-  "history.sourceTitle": "Quelltitel",
-  "history.quality": "Qualität",
   "history.date": "Datum",
   "history.allEvents": "Alle Ereignisse",
   "history.grabbed": "Geholt",
@@ -2555,7 +2509,6 @@ const de: LocaleDictionary = {
   "history.subtitleBlocklisted": "Untertitel gesperrt",
   "history.downloadIgnored": "Ignoriert",
   "history.downloadMissing": "Im Client nicht sichtbar",
-  "history.facet": "Kategorie",
   "history.actions": "Aktionen",
   "history.expandDetails": "Ereignisdetails erweitern",
   "history.collapseDetails": "Ereignisdetails ausblenden",
@@ -2585,8 +2538,6 @@ const de: LocaleDictionary = {
   "settings.recycleBinReason": "Grund",
   "settings.recycleBinSize": "Größe",
   "settings.recycleBinRecycled": "Recycelt",
-  "status.recycleBinEmptied":
-    "Papierkorb geleert ({{count}} Elemente entfernt).",
   "status.recycleBinSettingsSaved": "Papierkorbeinstellungen gespeichert.",
   "settings.recycleBinPathExistingItems":
     "Beim Ändern des Ordners werden bereits recycelte Elemente in den neuen Ordner verschoben. Ein Element, das nicht verschoben werden kann, bleibt im bisherigen Ordner und wird nach dem Speichern hier aufgeführt.",
@@ -2813,7 +2764,6 @@ const de: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueDays": "seit {{count}} T. überfällig",
 
   // ── Lebenszyklusregeln — Läufe und Verlauf ──
-  "settings.lifecycleRunsTitle": "Läufe und Verlauf",
   "settings.lifecycleRunScope": "Umfang",
   "settings.lifecycleRunScopeAll": "Alle Regeln",
   "settings.lifecycleRunEvaluationNow": "Jetzt auswerten",
@@ -2831,7 +2781,6 @@ const de: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "Status",
   "settings.lifecycleRunColCounts": "Zählungen",
   "settings.lifecycleRunColDuration": "Dauer",
-  "settings.lifecycleRunColError": "Fehler",
   "settings.lifecycleRunCounts":
     "{{evaluated}} ausgewertet · {{matched}} getroffen · {{noMatch}} kein Treffer · {{unknown}} unbekannt · {{errors}} Fehler",
   "settings.lifecycleRunDuration": "{{seconds}} s",
@@ -2843,7 +2792,6 @@ const de: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "Bereits erfüllt",
   "settings.lifecycleRunStatusSkipped": "Übersprungen",
   "settings.lifecycleActionRunColAttempt": "Versuch",
-  "settings.lifecycleActionRunColHoldReason": "Grund der Zurückhaltung",
 
   // ── Lebenszyklusregeln — Ausschlüsse ──
   "settings.lifecycleExclusionsTitle": "Ausschlüsse",
@@ -2921,13 +2869,6 @@ const de: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "Diese Dateien sind hier unter zwei Episoden eingetragen, die am Ziel eine Episode sind. Dort wird jede nur einmal geführt.",
   "move.mergeRoleUnnamedFile": "Datei {{id}}",
-  "move.modeHeading": "Wie sollen die Dateien dorthin gelangen?",
-  "move.mode.MOVE_WITH_SCRYER": "Mit Scryer verschieben",
-  "move.mode.FILES_ALREADY_THERE": "Dateien sind bereits dort",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer verschiebt oder kopiert die Dateien und prüft jede einzelne, bevor sich der Katalog ändert.",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer durchsucht das Ziel und übernimmt die Dateien, die du selbst verschoben hast.",
   "move.catalogOnlyFastPath":
     "Diese Titel haben keine Dateien auf der Festplatte, daher ist dies eine reine Katalogzuordnung: nichts wird verschoben und es ist kein Modus nötig.",
   "move.selectDestinationPrompt":
@@ -2958,43 +2899,15 @@ const de: LocaleDictionary = {
     "Der Ziel-Datenträger konnte nicht gemessen werden.",
   "move.freeSpaceRecycleOtherVolume":
     "Der Papierkorb liegt auf einem anderen Datenträger und benötigt {{required}}.",
-  "move.verificationStatementFull":
-    "Alle {{files}} Datei(en) ({{bytes}}) werden vollständig zurückgelesen und verglichen.",
-  "move.verificationStatementQuick":
-    "Alle {{files}} Datei(en) ({{bytes}}) werden anhand von Anfang, Ende und Größe geprüft.",
-  "move.verificationNotApplicable":
-    "Es werden keine Dateien verschoben, also ist nichts zu prüfen.",
   "move.typedConfirmationPrompt": "Gib den Satz zum Bestätigen ein",
   "move.confirm": "Verschieben starten",
   "move.startFailed": "Das Verschieben konnte nicht gestartet werden.",
   "move.operationLoading": "Vorgang wird geladen…",
   "move.operationLoadFailed": "Der Vorgang konnte nicht geladen werden.",
   "move.operationMissing": "Diesen Vorgang gibt es nicht mehr.",
-  "move.operationDismiss": "Schließen",
   "move.operationProgress": "Titel {{titles}} · Dateien {{files}} · {{bytes}}",
-  "move.counterMerges": "Zusammengeführt",
-  "move.counterDedups": "Dedupliziert",
-  "move.counterRenames": "Umbenannt",
-  "move.counterNoOps": "Ohne Änderung",
-  "move.counterUnresolved": "Ungelöst",
-  "move.counterBlocked": "Blockiert",
-  "move.checkpointsHeading": "Titel",
-  "move.checkpointsPending":
-    "Titel erscheinen hier, sobald sie in den Vorgang eintreten.",
-  "move.checkpointClass": "Eingestuft als",
-  "move.checkpointFrom": "Von",
-  "move.checkpointTo": "Nach",
-  "move.checkpointMergedInto": "Zusammengeführt mit",
-  "move.checkpointVerified": "Geprüft",
-  "move.checkpointVerifiedValue": "{{files}} Dateien · {{bytes}}",
-  "move.checkpointDetail": "Detail",
-  "move.assetsHeading": "Umbenannte und deduplizierte Dateien",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} gegen {{to}} dedupliziert",
-  "move.assetUnknownCounterpart": "eine unbenannte Datei",
-  "move.assetProvenance": "(aus {{library}})",
-  "move.assetStateDone": "Erledigt",
-  "move.assetStatePlanned": "Geplant",
   "move.cancelAction": "Vorgang abbrechen",
   "move.cancelRequested":
     "Abbruch angefordert; der Vorgang stoppt beim nächsten Titel.",
@@ -3209,22 +3122,13 @@ const de: LocaleDictionary = {
     "Der Ziel-Stammordner ist gerade nicht lesbar, sein vorhandener Inhalt lässt sich also nicht berücksichtigen.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "Eine Zusammenführung verschiebt die Dateien immer; „Dateien sind bereits dort“ wird hier nicht angeboten.",
-  "indexerSearch.searchWithThisIndexer": "Mit diesem Indexer suchen",
   "indexerSearch.queryPlaceholder":
     "Alle Indexer nach einem Release durchsuchen…",
-  "indexerSearch.kindLabel": "Art",
-  "indexerSearch.kind.movie": "Film",
-  "indexerSearch.kind.series": "Serie",
-  "indexerSearch.kind.anime": "Anime",
-  "indexerSearch.kind.raw": "Direkt",
   "indexerSearch.scope.indexers": "Indexer",
   "indexerSearch.scope.indexersAll": "Alle ({{count}})",
   "indexerSearch.scope.indexersSome": "{{count}} ausgewählt",
   "indexerSearch.scope.indexersAllOption": "Alle Indexer",
   "indexerSearch.scope.categories": "Kategorien",
-  "indexerSearch.scope.categoriesDefault": "Standard der Art",
-  "indexerSearch.scope.categoriesHelp":
-    "Newznab-Kategorie-IDs, durch Komma getrennt. Leer lassen, um die Standardwerte der gewählten Art zu verwenden.",
   "indexerSearch.advanced": "Erweitert",
   "indexerSearch.advanced.minSize": "Min. Größe",
   "indexerSearch.advanced.maxSize": "Max. Größe",
@@ -3300,8 +3204,6 @@ const de: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}} Mon.",
   "indexerSearch.age.years": "{{count}} J.",
   "indexerSearch.footer.selected": "{{count}} ausgewählt",
-  "indexerSearch.footer.nothingQueued":
-    "Es wird nichts eingereiht, bis Sie holen.",
   "indexerSearch.footer.grabSelected": "Auswahl holen",
   "indexerSearch.footer.downloadSelected": "{{count}} herunterladen",
   "indexerSearch.empty.prompt":
@@ -3310,8 +3212,6 @@ const de: LocaleDictionary = {
   "indexerSearch.empty.noResults": "Keine passenden Releases.",
   "grabDialog.title.one": "Release holen",
   "grabDialog.title.many": "{{count}} Releases holen",
-  "grabDialog.subtitle":
-    "Wähle den Bibliothekstitel, zu dem dieser Grab gehört. Scryer importiert und benennt ihn unter diesem Titel.",
   "grabDialog.summary.mix": "MIX",
   "grabDialog.summary.mixed": "{{count}} ausgewählte Releases",
   "grabDialog.assign.label": "Titel zuordnen",
@@ -3319,8 +3219,6 @@ const de: LocaleDictionary = {
   "grabDialog.assign.count": "{{shown}} von {{total}} Titeln",
   "grabDialog.assign.loading": "Titel werden gesucht…",
   "grabDialog.assign.empty": "Kein Bibliothekstitel gefunden.",
-  "grabDialog.assign.unlinked":
-    "Ohne Verknüpfung holen — direkt an den Client, später im Import zuordnen",
   "grabDialog.gap.missing": "{{count}} fehlen",
   "grabDialog.gap.complete": "Vollständig",
   "grabDialog.gap.wanted": "Gewünscht",
@@ -3331,7 +3229,6 @@ const de: LocaleDictionary = {
   "grabDialog.episodic.incomplete":
     "Gib Staffel und Episode zusammen an oder lass beide Felder leer.",
   "grabDialog.client": "Download-Client",
-  "grabDialog.client.routed": "Über Indexer-Zuordnung",
   "grabDialog.client.placeholder": "Download-Client wählen",
   "grabDialog.client.none": "Kein Download-Client ist aktiviert.",
   "grabDialog.importPath": "Importpfad",
@@ -3340,14 +3237,6 @@ const de: LocaleDictionary = {
     "Die vorhandene Datei durch dieses Release ersetzen",
   "grabDialog.option.acknowledge":
     "Mir ist bewusst, dass dieses Release abgelehnt wurde durch {{codes}}",
-  "grabDialog.footer.linked": "Wird importiert als {{name}}",
-  "grabDialog.footer.unlinked":
-    "Nichts wird verknüpft — später im Import zuordnen",
-  "grabDialog.footer.pickTitle":
-    "Wähle einen Bibliothekstitel oder hole ohne Verknüpfung.",
-  "grabDialog.cta.assign": "Holen & zuordnen",
-  "grabDialog.cta.assignAll": "Alle holen & zuordnen",
-  "grabDialog.cta.unlinked": "Ohne Verknüpfung holen",
   "grabDialog.conflict": "{{name}} hat bereits einen laufenden Download.",
   "grabDialog.status.unlinked": "{{name}} an {{client}} gesendet",
   "grabDialog.status.failed": "{{name}}: {{reason}}",
@@ -3470,7 +3359,6 @@ const de: LocaleDictionary = {
   "title.tagsLabel": "Tags",
   "title.tagsNone": "Keine Tags",
   "title.tagsAdd": "Tag hinzufügen…",
-  "title.tagsAllApplied": "Every defined tag is already applied",
   "title.tagsRemove": "{{label}} entfernen",
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
@@ -3541,7 +3429,6 @@ const de: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Grabbed release",
   "mediaInfo.grabbedAt": "Grabbed at",
   "mediaInfo.acquisitionScore": "Acquisition score",
-  "mediaInfo.scoringLog": "Scoring log",
   "mediaInfo.sectionReleaseListing": "Release listing",
   "mediaInfo.listingPublishedAt": "Published",
   "mediaInfo.listingAgeAtGrab": "Age at grab",
@@ -3580,7 +3467,6 @@ const de: LocaleDictionary = {
   "lists.tab.exclusions": "Ausschlüsse",
   "lists.exclusions.commandDescription":
     "Titel, die keine Liste hinzufügen darf.",
-  "lists.action.enabled": "{{name}} folgen",
   "lists.action.retry": "Erneut versuchen",
   "lists.action.syncAll": "Alle synchronisieren",
   "lists.action.syncNow": "Jetzt synchronisieren",
@@ -3673,19 +3559,11 @@ const de: LocaleDictionary = {
   "lists.follow.kinds": "Einbeziehen",
   "lists.follow.modeHeading": "Wenn ein neuer Titel erscheint",
   "lists.follow.routesHeading": "Wohin Titel gehen",
-  "lists.follow.routesHelp":
-    "Jede Titelart braucht eine Bibliothek. Arten ohne Bibliothek werden nie hinzugefügt.",
   "lists.follow.filtersHeading": "Filter",
   "lists.follow.syncHeading": "Synchronisierung",
   "lists.follow.maxPerSync": "Höchstens Titel pro Synchronisierung",
   "lists.follow.maxPerSyncPlaceholder": "Kein Limit",
-  "lists.follow.maxPerSyncHelp":
-    "Titel über dem Limit warten auf die nächste Synchronisierung.",
   "lists.follow.onLeave": "Wenn ein Titel die Liste verlässt",
-  "lists.follow.onLeaveHelp":
-    "Gilt nur für Titel, die diese Liste hinzugefügt hat und die keine andere Liste mehr enthält. Listen löschen nie Titel.",
-  "lists.follow.interval":
-    "Der Anbieter bestimmt den Zeitplan: alle {{interval}}.",
   "lists.follow.problem.name": "Gib der Liste einen Namen.",
   "lists.follow.problem.kinds": "Beziehe mindestens eine Titelart ein.",
   "lists.follow.problem.mode": "Wähle, was mit neuen Titeln passiert.",
@@ -3714,8 +3592,6 @@ const de: LocaleDictionary = {
   "lists.preview.nextSyncHeading":
     "Die nächste Synchronisierung würde hinzufügen",
   "lists.preview.run": "Vorschau",
-  "lists.preview.notRun":
-    "Zeige eine Vorschau, um zu sehen, was die erste Synchronisierung hinzufügen würde.",
   "lists.preview.failed":
     "Für diese Liste konnte keine Vorschau erstellt werden.",
   "lists.preview.total": "Auf der Liste",
@@ -3837,10 +3713,6 @@ const de: LocaleDictionary = {
   "lists.accounts.connect": "Verbinden",
   "lists.accounts.connected": "Verbunden",
   "lists.accounts.reconnect": "Erneut verbinden",
-  "lists.accounts.manage": "Verwalten",
-  "lists.accounts.manageTitle": "{{provider}}-Konto verwalten",
-  "lists.accounts.private":
-    "Diese Listen und Kontodaten sind nur für dich sichtbar.",
   "lists.accounts.waiting":
     "Schließe die Autorisierung im Anbieterfenster ab. Die Bestätigung wird automatisch geprüft.",
   "lists.accounts.linkFailed":
@@ -3856,19 +3728,12 @@ const de: LocaleDictionary = {
   "lists.accounts.finishing": "Kontoverbindung wird abgeschlossen…",
   "lists.accounts.linked": "Konto verbunden.",
   "lists.accounts.returnToLists": "Zurück zu deinen persönlichen Listen",
-  "lists.accounts.noProviders":
-    "Keine Anbieter für persönliche Listen installiert.",
-  "lists.accounts.ownedLists": "Deine Listen",
-  "lists.accounts.statuses": "Verfügbare Status: {{statuses}}",
   "lists.accounts.unlink": "Kontoverknüpfung aufheben",
   "lists.accounts.confirmUnlink": "Aufheben bestätigen",
   "lists.accounts.unlinkHelp":
     "Das Aufheben entfernt Abonnements dieses Kontos. Deine Bibliotheksdateien bleiben erhalten.",
   "lists.accounts.unlinked": "Kontoverknüpfung aufgehoben.",
-  "lists.accounts.personalRouting":
-    "Persönliche Listen gehören dir. Hinzufügen und Suchen erfordern die Berechtigung zur Titelverwaltung in jeder gewählten Bibliothek. Anfragen folgen deiner Listenrichtlinie und den Anfrageregeln.",
   "lists.providerApps.heading": "Eigenes OAuth",
-  "lists.providerApps.settingsLabel": "Listen · Eigenes OAuth",
   "lists.providerApps.copy":
     "Die Projekt-Apps funktionieren ohne Registrierung. Optional kannst du eine eigene Trakt-, AniList- oder MyAnimeList-App für die direkte Verbindung dieser Instanz registrieren.",
   "lists.providerApps.simklDefault": "Simkl verwendet die Projekt-App.",

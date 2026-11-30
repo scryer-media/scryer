@@ -234,8 +234,6 @@ const ko: LocaleDictionary = {
   "scoring.finalScoreRejection": "최종 점수 기준 미달",
   "settings.refFnBlockScore":
     "다른 점수로 상쇄할 수 있는 -10000점 감점을 반환합니다",
-  "settings.arrImportBlockScoreHelp":
-    "총점은 -9000을 초과하고 프로필의 최소 점수 이상이어야 합니다. 필수 조건은 계속 적용됩니다.",
   "label.ready": "준비됨",
   "label.moreInfo": "추가 정보",
   "label.search": "검색",
@@ -435,7 +433,6 @@ const ko: LocaleDictionary = {
   "dashboard.storageFree": "{{size}} 사용 가능",
   "dashboard.storageUnavailable": "사용량을 확인할 수 없음",
   "dashboard.storageUsage": "{{used}}/{{total}} TB",
-  "dashboard.storageLegend": "정상 · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "부족",
   "dashboard.tagCrit": "위험",
   "dashboard.queueCount": "{{count}}개 활성",
@@ -443,8 +440,6 @@ const ko: LocaleDictionary = {
   "settings.profile": "프로필",
   "settings.general": "일반",
   "settings.securityLoginSettings": "Login settings",
-  "settings.securityEnableFormLoginHelp":
-    "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
     "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
@@ -839,9 +834,6 @@ const ko: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Torrent 지연 (분)",
   "settings.delayProfileTorrentDelayHelp":
     "Torrent 릴리스를 가져오기 전에 보류하는 시간입니다. 0 = 즉시 가져오기.",
-  "settings.delayProfilePreferred": "선호 프로토콜",
-  "settings.delayProfilePreferredHelp":
-    "점수 기반 바이패스는 선호 프로토콜의 릴리스에만 적용됩니다.",
   "settings.delayProfileProtocolModeLabel": "프로토콜 모드",
   "settings.delayProfileProtocolModeHelp":
     "지연은 인덱서가 릴리스를 게시한 시점부터 측정됩니다. 선호 프로토콜은 동등한 릴리스 중에서 선택하며 바이패스 적용 가능 여부를 결정합니다.",
@@ -900,12 +892,9 @@ const ko: LocaleDictionary = {
     "'실패 시 제거'는 클라이언트에서 실패한 다운로드에 적용됩니다. Scryer가 가져오기를 거부한 토런트는 항상 가져온 토런트처럼 정리됩니다. 목표까지 시드한 뒤 클라이언트가 제거합니다.",
   "settings.downloadClientUseSslInfo":
     "이 다운로드 클라이언트에 연결할 때 SSL/TLS를 사용합니다.",
-  "settings.downloadClientEnabledInfo":
-    "비활성화하면 다운로드 라우팅에서 이 클라이언트를 건너뜁니다.",
   "settings.downloadClientRemotePathMappings": "Remote Path Mappings",
   "settings.downloadClientRemotePathMappingsHelp":
     "Map download-client paths reported inside its container or host to local paths Scryer can read. Enter one rule per line as REMOTE => LOCAL.",
-  "settings.downloadClientEnabledLabel": "Enable download client",
   "settings.downloadClientFilesystemPathMapping":
     "Filesystem Path Mapping (Advanced)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -946,7 +935,6 @@ const ko: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "활성화",
   "settings.noDownloadClientsFound": "다운로드 클라이언트를 찾을 수 없습니다.",
   "settings.indexerRoutingScope": "{{scope}}에 대한 인덱서 메타데이터",
-  "settings.indexerRoutingPriority": "우선순위",
   "settings.indexerRoutingCategories": "카테고리",
   "settings.indexerRoutingGloballyEnabled": "전역 활성화",
   "settings.indexerRoutingEnabled": "활성화",
@@ -1125,7 +1113,6 @@ const ko: LocaleDictionary = {
   "theme.light": "라이트",
   "theme.dark": "다크",
   "theme.system": "시스템",
-  "theme.switchLabel": "테마 전환 (현재: {{theme}})",
   "search.globalPlaceholder": "영화, 시리즈, 애니메이션, 설정 검색…",
   "search.globalPlaceholderNoLibrary":
     "영화, 시리즈, 애니메이션, 설정, 작업 검색…",
@@ -1270,16 +1257,11 @@ const ko: LocaleDictionary = {
   "title.viewModePoster": "포스터 보기",
   "title.viewModeGraph": "그래프 보기",
   "libraryGraph.regionLabel": "라이브러리 그래프",
-  "libraryGraph.sizeByLabel": "크기 기준",
-  "libraryGraph.sizeBy.ratingEvidence": "평점 근거",
-  "libraryGraph.sizeBy.rating": "평점",
-  "libraryGraph.sizeBy.popularity": "인기도",
   "libraryGraph.resetView": "그래프 맞추기",
   "libraryGraph.clustersLabel": "클러스터",
   "libraryGraph.clusterAroundTitle": "{{title}} 주변",
   "libraryGraph.unplaced": "분류되지 않은 작품",
   "libraryGraph.collapsedCluster": "{{name}} ({{count}}개 작품)",
-  "libraryGraph.collapseCluster": "{{name}} 접기",
   "libraryGraph.linkedBy": "연결 이유",
   "libraryGraph.empty": "이 보기의 작품은 아직 라이브러리 그래프에 없습니다.",
   "libraryGraph.edgeKind.semantic": "비슷함",
@@ -1305,8 +1287,6 @@ const ko: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "추천 그룹",
   "libraryGraph.notInLibrary": "라이브러리에 없음",
   "libraryGraph.inLibrary": "라이브러리에 있음",
-  "libraryGraph.openTitle": "타이틀 열기",
-  "libraryGraph.exploredGroup": "탐색함",
   "libraryGraph.focusedOutsideLibrary": "{{title}}, 라이브러리에 없음",
   "libraryGraph.trailLabel": "탐색함",
   "libraryGraph.canvasLabel":
@@ -1317,7 +1297,6 @@ const ko: LocaleDictionary = {
   "title.seasonsAndEpisodes": "시즌 및 에피소드",
   "title.noTrackedSeasons": "이 작품에서는 아직 모니터링 중인 시즌이 없습니다.",
   "title.fetchingData": "데이터를 가져오는 중",
-  "title.filesOnDisk": "디스크의 파일",
   "title.noFilesTracked": "추적 중인 파일이 없습니다.",
   "title.noFilesTrackedHint":
     "디스크에 있는 파일을 감지하려면 라이브러리 스캔을 실행하세요.",
@@ -1338,8 +1317,6 @@ const ko: LocaleDictionary = {
   "title.searchNeedsDownloadClientDescription":
     "이 제목 페이지에서 검색 또는 대화형 검색을 사용하기 전에 다운로드 클라이언트를 하나 이상 구성하세요.",
   "title.searchNeedsDownloadClientAction": "다운로드 클라이언트 열기",
-  "title.blockedReleases": "차단된 릴리스",
-  "title.noBlockedReleases": "이 영화에 기록된 차단된 릴리스가 없습니다.",
   "title.qualityProfile": "품질 프로필",
   "title.rootFolder": "루트 폴더",
   "title.defaultRootFolder": "기본값 ({{path}})",
@@ -1363,7 +1340,6 @@ const ko: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "원어(제목별)",
   "title.requiredAudioLanguagesFacetInfo":
     "이러한 언어는 이 패싯에 대한 릴리스 선택 및 가져오기 검증 중에 적용됩니다.",
-  "title.requiredAudioResetInherit": "상속으로 초기화",
   "title.fixMatchHeading": "메타데이터 일치 수정",
   "title.fixMatchAction": "경기 수정",
   "title.fixMatchDescriptionSeries":
@@ -1643,8 +1619,6 @@ const ko: LocaleDictionary = {
   "system.diagnosticsBundle.refusal.failed":
     "진단 번들을 만들 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
   "system.jobsTitle": "채용 정보",
-  "system.notLoaded": "시스템 상태가 로드되지 않았습니다.",
-  "system.refreshing": "새로고침 중",
   "system.loaded": "시스템 상태 로드됨.",
   "system.notReady": "서비스가 준비되지 않았습니다.",
   "system.serviceReady": "서비스 준비됨",
@@ -1667,7 +1641,6 @@ const ko: LocaleDictionary = {
   "settings.password": "비밀번호",
   "settings.permissions": "권한",
   "settings.noUsers": "로드된 사용자가 없습니다.",
-  "settings.updatePassword": "비밀번호 변경",
   "settings.apiKey": "API 키",
   "settings.existingIndexers": "기존 인덱서",
   "settings.indexerProvider": "제공자",
@@ -1702,7 +1675,6 @@ const ko: LocaleDictionary = {
     "로그인 이미지가 Scryer가 표시하지 않는 형식입니다.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "로그인 이미지가 너무 커서 표시할 수 없습니다.",
-  "settings.newPassword": "새 비밀번호",
   "settings.rules": "커스텀 규칙",
   "settings.noRulesFound": "커스텀 규칙이 설정되지 않았습니다.",
   "settings.trashPacksTitle": "TRaSH Guides 로케일 팩",
@@ -1714,7 +1686,6 @@ const ko: LocaleDictionary = {
   "settings.ruleUpdate": "규칙 업데이트",
   "settings.ruleDescription": "설명",
   "settings.ruleRegoSource": "Rego 소스",
-  "settings.rulePriority": "우선순위",
   "settings.ruleAppliedFacets": "적용 유형",
   "settings.ruleAppliedFacetsHelp": "비워두면 모든 미디어 유형에 적용됩니다.",
   "settings.ruleValidating": "검증 중…",
@@ -1763,14 +1734,10 @@ const ko: LocaleDictionary = {
   "settings.pp.descriptionLabel": "설명",
   "settings.pp.descriptionPlaceholder": "이 스크립트는 무엇을 합니까?",
   "settings.pp.scriptType": "스크립트 유형",
-  "settings.pp.inline": "인라인",
   "settings.pp.filePath": "파일 경로",
-  "settings.pp.inlineHelp": "실행할 쉘 명령을 입력하세요.",
   "settings.pp.filePathHelp": "서버에서 실행 가능한 스크립트의 경로입니다.",
   "settings.pp.blocking": "블로킹",
   "settings.pp.fireAndForget": "화재 및 잊어 버리기",
-  "settings.pp.blockingHelp":
-    "우선순위로 실행됩니다. 다음 스크립트는 이 스크립트가 완료될 때까지 기다립니다.",
   "settings.pp.executionMode": "실행 모드",
   "settings.pp.timeout": "시간 초과(초)",
   "settings.pp.timeoutLabel": "시간 초과",
@@ -1830,10 +1797,6 @@ const ko: LocaleDictionary = {
   "settings.pluginOptimizedBuildAvailable": "최적화된 빌드 사용 가능",
   "settings.pluginInstallOptimizedBuild": "최적화된 빌드 설치",
   "status.pluginInstalled": "'{{name}}' 플러그인이 설치되었습니다.",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Failed to install plugin '{{name}}': the published artifact no longer matches the registry checksum. Refresh the registry or try again later.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Failed to install plugin '{{name}}': the published artifact does not match the registry SDK compatibility metadata. Refresh the registry or try again later.",
   "status.pluginInstallFailedWithReason":
     "Failed to install plugin '{{name}}': {{reason}}",
   "status.pluginRevertedToBundled":
@@ -1856,7 +1819,6 @@ const ko: LocaleDictionary = {
   "qualityProfile.editProfile": "품질 프로필 편집",
   "qualityProfile.profileNameLabel": "프로필 이름",
   "qualityProfile.qualityTiersAndArchival": "품질 티어 및 보관 품질",
-  "qualityProfile.allowedQualityTiers": "허용 품질 티어 (선택됨)",
   "qualityProfile.noQualityTiersSelected": "품질 티어가 선택되지 않았습니다.",
   "qualityProfile.removeQualityTier": "{{value}} 품질 티어 제거",
   "qualityProfile.addQualityTier": "{{value}}을(를) 선택에 추가",
@@ -1967,7 +1929,6 @@ const ko: LocaleDictionary = {
   "episode.alternate": "대체",
   "mediaFile.pendingScan": "스캔 대기 중",
   "mediaFile.scanFailed": "스캔 실패",
-  "mediaFile.score": "점수 {{score}}",
   "mediaFile.primary": "기본",
   "mediaFile.additional": "추가",
   "mediaFile.makePrimary": "기본으로 설정",
@@ -2055,7 +2016,6 @@ const ko: LocaleDictionary = {
     "선택한 릴리스에 확인된 후보 토큰이 없습니다.",
   "status.deleteCatalogConfirm":
     "카탈로그에서 {{name}}을(를) 제거하시겠습니까? 아래 옵션으로 로컬 파일도 삭제할 수 있습니다.",
-  "status.titleDeleted": "카탈로그에서 {{name}}이(가) 제거되었습니다.",
   "status.titleMatchUpdated": "{{name}}에 대한 일치 항목이 업데이트되었습니다.",
   "status.languageChanged":
     "인터페이스 언어가 {{language}}(으)로 변경되었습니다.",
@@ -2242,8 +2202,6 @@ const ko: LocaleDictionary = {
   "cutoff.totalCount": "컷오프 미달 항목 {{count}}개",
   "cutoff.filterFacet": "유형",
   "cutoff.allFacets": "모든 유형",
-  "cutoff.searchTriggered":
-    "{{name}}에 대한 업그레이드 검색이 트리거되었습니다",
   "settings.notifications": "알림",
   "settings.notificationChannels": "채널",
   "settings.notificationSubscriptions": "구독",
@@ -2365,7 +2323,6 @@ const ko: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "기본 포함",
   "setup.pluginsBuiltInDescription":
     "NZBGet과 SABnzbd는 추가 설치 없이 바로 설정할 수 있습니다.",
-  "setup.pluginsAvailableHeading": "공식 플러그인",
   "setup.pluginsAvailableHint":
     "이 호스트에서 사용할 공식 플러그인을 설치하세요. 나중에 설정에서 변경할 수 있습니다.",
   "setup.pluginsNoneFound":
@@ -2423,8 +2380,6 @@ const ko: LocaleDictionary = {
   "history.empty": "기록 이벤트가 없습니다",
   "history.event": "이벤트",
   "history.titleColumn": "제목",
-  "history.sourceTitle": "소스 제목",
-  "history.quality": "품질",
   "history.date": "날짜",
   "history.allEvents": "모든 이벤트",
   "history.grabbed": "가져옴",
@@ -2447,7 +2402,6 @@ const ko: LocaleDictionary = {
   "history.subtitleBlocklisted": "자막 차단됨",
   "history.downloadIgnored": "무시됨",
   "history.downloadMissing": "클라이언트에 표시되지 않음",
-  "history.facet": "분류",
   "history.actions": "작업",
   "history.expandDetails": "이벤트 세부정보 펼치기",
   "history.collapseDetails": "이벤트 세부정보 접기",
@@ -2477,7 +2431,6 @@ const ko: LocaleDictionary = {
   "settings.recycleBinReason": "이유",
   "settings.recycleBinSize": "크기",
   "settings.recycleBinRecycled": "휴지통 이동 시간",
-  "status.recycleBinEmptied": "휴지통을 비웠습니다({{count}}개 항목이 제거됨).",
   "status.recycleBinSettingsSaved": "휴지통 설정이 저장되었습니다.",
   "settings.recycleBinPathExistingItems":
     "폴더를 변경하면 이미 휴지통에 있는 항목이 새 폴더로 이동됩니다. 이동할 수 없는 항목은 이전 폴더에 남으며 저장 후 여기에 표시됩니다.",
@@ -2699,7 +2652,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueDays": "{{count}}일 지남",
 
   // ── 수명 주기 규칙 — 실행과 기록 ──
-  "settings.lifecycleRunsTitle": "실행과 기록",
   "settings.lifecycleRunScope": "범위",
   "settings.lifecycleRunScopeAll": "모든 규칙",
   "settings.lifecycleRunEvaluationNow": "지금 평가",
@@ -2717,7 +2669,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "상태",
   "settings.lifecycleRunColCounts": "건수",
   "settings.lifecycleRunColDuration": "소요 시간",
-  "settings.lifecycleRunColError": "오류",
   "settings.lifecycleRunCounts":
     "평가 {{evaluated}} · 일치 {{matched}} · 불일치 {{noMatch}} · 알 수 없음 {{unknown}} · 오류 {{errors}}",
   "settings.lifecycleRunDuration": "{{seconds}}초",
@@ -2729,7 +2680,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "이미 충족됨",
   "settings.lifecycleRunStatusSkipped": "건너뜀",
   "settings.lifecycleActionRunColAttempt": "시도",
-  "settings.lifecycleActionRunColHoldReason": "보류 사유",
 
   // ── 수명 주기 규칙 — 제외 ──
   "settings.lifecycleExclusionsTitle": "제외 목록",
@@ -2806,13 +2756,6 @@ const ko: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "이 파일들은 여기서는 두 에피소드에 등록되어 있지만 대상에서는 하나의 에피소드입니다. 대상에서는 각 파일이 한 번만 등록됩니다.",
   "move.mergeRoleUnnamedFile": "파일 {{id}}",
-  "move.modeHeading": "파일을 어떻게 옮길까요?",
-  "move.mode.MOVE_WITH_SCRYER": "Scryer로 이동",
-  "move.mode.FILES_ALREADY_THERE": "파일이 이미 그곳에 있음",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer가 파일을 옮기거나 복사하고, 카탈로그를 바꾸기 전에 모든 파일을 검증합니다.",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer가 대상 위치를 검사하여 직접 옮긴 파일을 인수합니다.",
   "move.catalogOnlyFastPath":
     "이 타이틀에는 디스크상의 파일이 없으므로 카탈로그만 재할당됩니다. 아무것도 이동하지 않으며 모드를 고를 필요도 없습니다.",
   "move.selectDestinationPrompt": "계획을 보려면 대상 루트를 선택하세요.",
@@ -2841,43 +2784,16 @@ const ko: LocaleDictionary = {
   "move.freeSpaceNotProbed": "대상 볼륨을 측정할 수 없었습니다.",
   "move.freeSpaceRecycleOtherVolume":
     "휴지통이 다른 볼륨에 있어 {{required}}가 필요합니다.",
-  "move.verificationStatementFull":
-    "{{files}}개 파일({{bytes}}) 전부를 다시 읽어 비교합니다.",
-  "move.verificationStatementQuick":
-    "{{files}}개 파일({{bytes}})을 앞부분, 뒷부분, 크기로 확인합니다.",
-  "move.verificationNotApplicable":
-    "이동하는 파일이 없어 검증할 것이 없습니다.",
   "move.typedConfirmationPrompt": "확인하려면 문구를 입력하세요",
   "move.confirm": "이동 시작",
   "move.startFailed": "이동을 시작하지 못했습니다.",
   "move.operationLoading": "작업을 불러오는 중…",
   "move.operationLoadFailed": "작업을 불러오지 못했습니다.",
   "move.operationMissing": "해당 작업은 더 이상 존재하지 않습니다.",
-  "move.operationDismiss": "닫기",
   "move.operationProgress": "타이틀 {{titles}} · 파일 {{files}} · {{bytes}}",
-  "move.counterMerges": "병합됨",
-  "move.counterDedups": "중복 제거",
-  "move.counterRenames": "이름 변경",
-  "move.counterNoOps": "변경 없음",
-  "move.counterUnresolved": "미해결",
-  "move.counterBlocked": "차단됨",
-  "move.checkpointsHeading": "타이틀",
-  "move.checkpointsPending": "타이틀은 작업에 들어가는 대로 여기에 표시됩니다.",
-  "move.checkpointClass": "분류",
-  "move.checkpointFrom": "출발",
-  "move.checkpointTo": "도착",
-  "move.checkpointMergedInto": "병합 대상",
-  "move.checkpointVerified": "검증됨",
-  "move.checkpointVerifiedValue": "파일 {{files}} · {{bytes}}",
-  "move.checkpointDetail": "세부 정보",
-  "move.assetsHeading": "이름이 변경되고 중복 제거된 파일",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst":
     "{{from}}이(가) {{to}}와(과) 중복되어 제거됨",
-  "move.assetUnknownCounterpart": "이름 없는 파일",
-  "move.assetProvenance": "({{library}}에서)",
-  "move.assetStateDone": "완료됨",
-  "move.assetStatePlanned": "예정됨",
   "move.cancelAction": "작업 취소",
   "move.cancelRequested":
     "취소를 요청했습니다. 다음 타이틀에서 작업이 멈춥니다.",
@@ -3082,21 +2998,12 @@ const ko: LocaleDictionary = {
     "지금 대상 루트를 읽을 수 없어 이미 들어 있는 내용을 기준으로 계획할 수 없습니다.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "통합은 항상 파일을 옮깁니다. '파일이 이미 있음'은 여기서 제공되지 않습니다.",
-  "indexerSearch.searchWithThisIndexer": "이 인덱서로 검색",
   "indexerSearch.queryPlaceholder": "모든 인덱서에서 릴리스 검색…",
-  "indexerSearch.kindLabel": "종류",
-  "indexerSearch.kind.movie": "영화",
-  "indexerSearch.kind.series": "시리즈",
-  "indexerSearch.kind.anime": "애니메이션",
-  "indexerSearch.kind.raw": "원본",
   "indexerSearch.scope.indexers": "인덱서",
   "indexerSearch.scope.indexersAll": "전체 ({{count}})",
   "indexerSearch.scope.indexersSome": "{{count}}개 선택됨",
   "indexerSearch.scope.indexersAllOption": "모든 인덱서",
   "indexerSearch.scope.categories": "카테고리",
-  "indexerSearch.scope.categoriesDefault": "종류 기본값",
-  "indexerSearch.scope.categoriesHelp":
-    "쉼표로 구분한 Newznab 카테고리 ID입니다. 비워 두면 선택한 종류의 기본값을 사용합니다.",
   "indexerSearch.advanced": "고급",
   "indexerSearch.advanced.minSize": "최소 크기",
   "indexerSearch.advanced.maxSize": "최대 크기",
@@ -3172,8 +3079,6 @@ const ko: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}}개월",
   "indexerSearch.age.years": "{{count}}년",
   "indexerSearch.footer.selected": "{{count}}개 선택됨",
-  "indexerSearch.footer.nothingQueued":
-    "가져오기 전까지는 대기열에 추가되지 않습니다.",
   "indexerSearch.footer.grabSelected": "선택 항목 가져오기",
   "indexerSearch.footer.downloadSelected": "{{count}}개 다운로드",
   "indexerSearch.empty.prompt": "검색어를 입력해 인덱서를 검색하세요.",
@@ -3181,8 +3086,6 @@ const ko: LocaleDictionary = {
   "indexerSearch.empty.noResults": "일치하는 릴리스가 없습니다.",
   "grabDialog.title.one": "릴리스 가져오기",
   "grabDialog.title.many": "릴리스 {{count}}개 가져오기",
-  "grabDialog.subtitle":
-    "이 가져오기가 속할 라이브러리 제목을 선택하세요. Scryer가 해당 제목으로 가져오고 이름을 바꿉니다.",
   "grabDialog.summary.mix": "혼합",
   "grabDialog.summary.mixed": "선택한 릴리스 {{count}}개",
   "grabDialog.assign.label": "제목에 할당",
@@ -3190,8 +3093,6 @@ const ko: LocaleDictionary = {
   "grabDialog.assign.count": "제목 {{total}}개 중 {{shown}}개",
   "grabDialog.assign.loading": "제목을 검색하는 중…",
   "grabDialog.assign.empty": "일치하는 라이브러리 제목이 없습니다.",
-  "grabDialog.assign.unlinked":
-    "연결하지 않고 가져오기 — 클라이언트로 바로 보내고 나중에 가져오기에서 연결",
   "grabDialog.gap.missing": "{{count}}개 없음",
   "grabDialog.gap.complete": "완료",
   "grabDialog.gap.wanted": "필요함",
@@ -3202,7 +3103,6 @@ const ko: LocaleDictionary = {
   "grabDialog.episodic.incomplete":
     "시즌과 에피소드를 함께 입력하거나 둘 다 비워 두세요.",
   "grabDialog.client": "다운로드 클라이언트",
-  "grabDialog.client.routed": "인덱서 매핑에 따름",
   "grabDialog.client.placeholder": "다운로드 클라이언트 선택",
   "grabDialog.client.none": "활성화된 다운로드 클라이언트가 없습니다.",
   "grabDialog.importPath": "가져오기 경로",
@@ -3210,14 +3110,6 @@ const ko: LocaleDictionary = {
   "grabDialog.option.replace": "기존 파일을 이 릴리스로 교체",
   "grabDialog.option.acknowledge":
     "이 릴리스가 {{codes}}에 의해 거부된 것을 이해합니다",
-  "grabDialog.footer.linked": "{{name}}(으)로 가져옵니다",
-  "grabDialog.footer.unlinked":
-    "아무것도 연결되지 않습니다 — 나중에 가져오기에서 연결하세요",
-  "grabDialog.footer.pickTitle":
-    "라이브러리 제목을 선택하거나 연결하지 않고 가져오세요.",
-  "grabDialog.cta.assign": "가져와서 할당",
-  "grabDialog.cta.assignAll": "모두 가져와서 할당",
-  "grabDialog.cta.unlinked": "연결 없이 가져오기",
   "grabDialog.conflict": "{{name}}에는 이미 진행 중인 다운로드가 있습니다.",
   "grabDialog.status.unlinked": "{{name}}을(를) {{client}}(으)로 보냈습니다",
   "grabDialog.status.failed": "{{name}}: {{reason}}",
@@ -3336,7 +3228,6 @@ const ko: LocaleDictionary = {
   "title.tagsLabel": "태그",
   "title.tagsNone": "태그 없음",
   "title.tagsAdd": "태그 추가…",
-  "title.tagsAllApplied": "Every defined tag is already applied",
   "title.tagsRemove": "{{label}} 제거",
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
@@ -3407,7 +3298,6 @@ const ko: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Grabbed release",
   "mediaInfo.grabbedAt": "Grabbed at",
   "mediaInfo.acquisitionScore": "Acquisition score",
-  "mediaInfo.scoringLog": "Scoring log",
   "mediaInfo.sectionReleaseListing": "Release listing",
   "mediaInfo.listingPublishedAt": "Published",
   "mediaInfo.listingAgeAtGrab": "Age at grab",
@@ -3446,7 +3336,6 @@ const ko: LocaleDictionary = {
   "lists.tab.exclusions": "제외",
   "lists.exclusions.commandDescription":
     "어떤 목록도 추가할 수 없는 작품입니다.",
-  "lists.action.enabled": "{{name}} 팔로우",
   "lists.action.retry": "다시 시도",
   "lists.action.syncAll": "모두 동기화",
   "lists.action.syncNow": "지금 동기화",
@@ -3536,18 +3425,11 @@ const ko: LocaleDictionary = {
   "lists.follow.kinds": "포함",
   "lists.follow.modeHeading": "새 작품이 올라오면",
   "lists.follow.routesHeading": "작품을 추가할 위치",
-  "lists.follow.routesHelp":
-    "작품 종류마다 라이브러리가 필요합니다. 라이브러리가 없는 종류는 추가되지 않습니다.",
   "lists.follow.filtersHeading": "필터",
   "lists.follow.syncHeading": "동기화",
   "lists.follow.maxPerSync": "동기화당 최대 작품 수",
   "lists.follow.maxPerSyncPlaceholder": "제한 없음",
-  "lists.follow.maxPerSyncHelp":
-    "제한을 넘는 작품은 다음 동기화까지 기다립니다.",
   "lists.follow.onLeave": "작품이 목록에서 빠지면",
-  "lists.follow.onLeaveHelp":
-    "이 목록이 추가했고 다른 어떤 목록에도 없는 작품에만 적용됩니다. 목록은 작품을 삭제하지 않습니다.",
-  "lists.follow.interval": "일정은 제공자가 정합니다: {{interval}}마다.",
   "lists.follow.problem.name": "목록 이름을 입력하세요.",
   "lists.follow.problem.kinds": "작품 종류를 하나 이상 포함하세요.",
   "lists.follow.problem.mode": "새 작품을 어떻게 처리할지 선택하세요.",
@@ -3574,7 +3456,6 @@ const ko: LocaleDictionary = {
   "lists.preview.heading": "미리 보기",
   "lists.preview.nextSyncHeading": "다음 동기화에서 추가될 항목",
   "lists.preview.run": "미리 보기",
-  "lists.preview.notRun": "미리 보기로 첫 동기화에서 추가될 항목을 확인하세요.",
   "lists.preview.failed": "이 목록을 미리 볼 수 없습니다.",
   "lists.preview.total": "목록",
   "lists.preview.inLibrary": "라이브러리에 있음",
@@ -3691,9 +3572,6 @@ const ko: LocaleDictionary = {
   "lists.accounts.connect": "연결",
   "lists.accounts.connected": "연결됨",
   "lists.accounts.reconnect": "다시 연결",
-  "lists.accounts.manage": "관리",
-  "lists.accounts.manageTitle": "{{provider}} 계정 관리",
-  "lists.accounts.private": "이 목록과 계정 정보는 본인만 볼 수 있습니다.",
   "lists.accounts.waiting":
     "제공자 창에서 인증을 완료하세요. 승인은 자동으로 확인됩니다.",
   "lists.accounts.linkFailed":
@@ -3709,18 +3587,12 @@ const ko: LocaleDictionary = {
   "lists.accounts.finishing": "계정 연결을 완료하는 중…",
   "lists.accounts.linked": "계정이 연결되었습니다.",
   "lists.accounts.returnToLists": "개인 목록으로 돌아가기",
-  "lists.accounts.noProviders": "개인 목록 제공자가 설치되어 있지 않습니다.",
-  "lists.accounts.ownedLists": "내 목록",
-  "lists.accounts.statuses": "사용 가능한 상태: {{statuses}}",
   "lists.accounts.unlink": "계정 연결 해제",
   "lists.accounts.confirmUnlink": "연결 해제 확인",
   "lists.accounts.unlinkHelp":
     "연결을 해제하면 이 계정을 사용하는 구독이 제거됩니다. 라이브러리 파일은 보존됩니다.",
   "lists.accounts.unlinked": "계정 연결이 해제되었습니다.",
-  "lists.accounts.personalRouting":
-    "개인 목록은 본인 소유입니다. 추가 및 검색 모드는 선택한 모든 라이브러리의 제목 관리 권한이 필요합니다. 요청은 목록 정책과 요청 규칙을 따릅니다.",
   "lists.providerApps.heading": "사용자 지정 OAuth",
-  "lists.providerApps.settingsLabel": "목록 · 사용자 지정 OAuth",
   "lists.providerApps.copy":
     "기본 프로젝트 앱은 등록 없이 작동합니다. 이 인스턴스를 직접 연결하려면 자체 Trakt, AniList 또는 MyAnimeList 앱을 등록할 수 있습니다.",
   "lists.providerApps.simklDefault": "Simkl은 기본 프로젝트 앱을 사용합니다.",
