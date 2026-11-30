@@ -190,8 +190,7 @@ impl Volumes {
                     .roots
                     .iter()
                     .find(|volume| volume.root == root)
-                    .map(|volume| volume.learned.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|volume| volume.learned.clone());
                 Volume {
                     root,
                     class,

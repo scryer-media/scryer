@@ -186,7 +186,7 @@ fn code(text: &str) -> Vec<Cow<'_, str>> {
                 let end = opened[3..].find('\'').map_or(opened.len(), |end| end + 4);
                 rest = &opened[end..];
             } else if opened.starts_with('\'') && opened[1..].chars().nth(1) == Some('\'') {
-                let quoted = opened[1..].chars().next().map_or(0, char::len_utf8);
+                let quoted = opened[1..].chars().next().map_or_default(char::len_utf8);
                 rest = &opened[quoted + 2..];
             } else {
                 // A lifetime, or a division.
@@ -683,7 +683,7 @@ fn direct_filesystem_lines_carry_a_marker_and_markers_do_not_grow() {
         let allowed = UNMARKED
             .iter()
             .find(|(known, _)| known == file)
-            .map_or(0, |(_, allowed)| *allowed);
+            .map_or_default(|(_, allowed)| *allowed);
         if found.len() > allowed {
             offending.extend(found.iter().map(|line| format!("crates/{file}:{line}")));
         }
@@ -695,7 +695,7 @@ fn direct_filesystem_lines_carry_a_marker_and_markers_do_not_grow() {
         offending.join("\n")
     );
     for (file, allowed) in UNMARKED {
-        let found = unmarked.get(file).map_or(0, Vec::len);
+        let found = unmarked.get(file).map_or_default(Vec::len);
         assert_eq!(found, allowed, "lower the UNMARKED entry for {file}");
     }
     assert!(
@@ -782,7 +782,7 @@ fn hand_comparisons_of_file_reads_only_shrink() {
         COMPARED_BY_HAND
             .iter()
             .find(|(known, _)| *known == file)
-            .map_or(0, |(_, allowed)| *allowed)
+            .map_or_default(|(_, allowed)| *allowed)
     };
     let grown = found
         .iter()
