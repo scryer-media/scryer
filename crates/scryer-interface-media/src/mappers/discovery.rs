@@ -139,7 +139,7 @@ pub fn discovery_items_query_from_input(
                 input.section_rail_limit,
             )?,
             filters: discovery_home_filters_from_input(input.home_filters)?,
-            sort: input.sort.map(discovery_section_sort).unwrap_or_default(),
+            sort: input.sort.map_or_default(discovery_section_sort),
             hide_requested: input.hide_requested.unwrap_or(false),
         }),
         None => None,
@@ -158,7 +158,7 @@ pub fn discovery_items_query_from_input(
         include_unresolved: input.include_unresolved.unwrap_or(false),
         include_public: input.include_public.unwrap_or(false),
         limit: input.limit.map(|value| value.max(1) as usize).unwrap_or(50),
-        offset: input.offset.map(|value| value.max(0) as usize).unwrap_or(0),
+        offset: input.offset.map_or_default(|value| value.max(0) as usize),
         section,
     })
 }

@@ -165,8 +165,7 @@ async fn title_content_ratings(
         .map_err(to_gql_error)?
         .into_iter()
         .next()
-        .map(|(_, ratings)| ratings)
-        .unwrap_or_default())
+        .map_or_default(|(_, ratings)| ratings))
 }
 
 /// A title's episode progress counts, through the request's loader when there is
