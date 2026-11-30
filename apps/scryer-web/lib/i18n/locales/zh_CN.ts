@@ -5204,7 +5204,7 @@ const zh_CN: LocaleDictionary = {
     "{{names}} 保留其名称，文件仍保留在磁盘上。",
   "deletePreview.linkedFilm.bothNames": "移除两个名称",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "同时删除 {{names}} 及其文件。文件将从磁盘移除。",
+    "同时移除 {{names}} 的电影文件；{{names}} 会保留在媒体库中。文件将从磁盘移除。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "同时删除 {{names}} 的电影文件。两个标题都会保留。",
   "deletePreview.linkedFilm.otherTitleSummary":

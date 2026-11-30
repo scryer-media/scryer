@@ -108,31 +108,37 @@ pub struct DeleteTitlesPreview {
     /// request. When any is listed, a delete with files needs one
     /// [`crate::LinkedFilmChoice`] for all of them.
     pub linked_film_title_ids: Vec<String>,
-    /// The other titles a [`crate::LinkedFilmChoice::BothNames`] delete also
-    /// removes. Built only when asked for; empty otherwise.
+    /// The other titles whose film file a
+    /// [`crate::LinkedFilmChoice::BothNames`] delete also removes; the other
+    /// titles stay. Built only when asked for; empty otherwise.
     pub linked_film_others: Vec<LinkedFilmOtherTitlePreview>,
     /// Whether a [`crate::LinkedFilmChoice::BothNames`] delete needs the
-    /// typed confirmation, counting the other titles' files too. False when
-    /// the other titles were not asked for.
+    /// typed confirmation, counting the other titles' film files too. False
+    /// when the other titles were not asked for.
     pub both_names_requires_typed_confirmation: bool,
 }
 
-/// One other title a both-names bulk delete also removes.
+/// One other title whose film file a both-names bulk delete also removes.
+/// The title itself stays.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkedFilmOtherTitlePreview {
     /// Absent when the actor cannot manage the title.
     pub title_id: Option<String>,
     /// Absent when the actor cannot manage the title.
     pub title_name: Option<String>,
-    /// Whether the actor can delete the title. When any listed title is not
-    /// visible, only [`crate::LinkedFilmChoice::ThisNameOnly`] is offered.
+    /// Whether the actor can remove the title's film file. When any listed
+    /// title is not visible, only [`crate::LinkedFilmChoice::ThisNameOnly`]
+    /// is offered.
     pub visible: bool,
-    /// Files its delete removes from disk. Absent when not visible or its
-    /// preview failed.
+    /// Files removing its film file takes from disk. Absent when not
+    /// visible, when it holds more than one film file, or when the preview
+    /// failed.
     pub file_count: Option<i32>,
-    /// Bytes its media files take. Absent when not visible.
+    /// Bytes its film file takes. Absent when not visible or when it holds
+    /// more than one film file.
     pub size_bytes: Option<i64>,
-    /// The fingerprint to send back for it. Absent when not visible or its
+    /// The film file preview fingerprint to send back for it. Absent when
+    /// not visible, when it holds more than one film file, or when the
     /// preview failed.
     pub preview_fingerprint: Option<String>,
 }
@@ -378,57 +384,20 @@ impl AppUseCase {
             .await
     }
 
-    /// [`Self::preview_delete_titles_files`], with the other titles a
-    /// both-names delete also removes when `linked_film_others`: their
-    /// previews come from the same pass as the requested titles', their sizes
-    /// from one batched read, and the actor's grant once per library.
+    /// [`Self::preview_delete_titles_files`], with the other titles whose
+    /// film file a both-names delete also removes when
+    /// `linked_film_others_requested`: the other titles stay, and each one's
+    /// film file for the pair gets its own file delete preview. The actor's
+    /// grants are read once.
     pub async fn preview_delete_titles_files_with(
         &self,
         actor: &User,
         requested_title_ids: &[String],
-        linked_film_others: bool,
+        linked_film_others_requested: bool,
     ) -> AppResult<DeleteTitlesPreview> {
-        let (linked_film_title_ids, follower_ids) =
+        let (linked_film_title_ids, other_sides) =
             self.linked_film_sides_outside(requested_title_ids).await?;
-        let followers = if linked_film_others && !follower_ids.is_empty() {
-            let titles = self
-                .services
-                .catalog
-                .titles
-                .get_by_ids(&follower_ids)
-                .await?
-                .into_iter()
-                .map(|title| (title.id.clone(), title))
-                .collect::<HashMap<_, _>>();
-            let authorization = self.authorization_for_actor(actor).await?;
-            let mut followers = Vec::with_capacity(follower_ids.len());
-            for id in &follower_ids {
-                // A title already gone has nothing left to delete.
-                let Some(title) = titles.get(id) else {
-                    continue;
-                };
-                let visible = crate::authorization::effective_library_permission(
-                    &authorization,
-                    &title.library_id,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                );
-                followers.push((title.clone(), visible));
-            }
-            followers
-        } else {
-            Vec::new()
-        };
-        let visible_follower_ids = followers
-            .iter()
-            .filter(|(_, visible)| *visible)
-            .map(|(title, _)| title.id.clone())
-            .collect::<Vec<_>>();
-        let preview_ids = requested_title_ids
-            .iter()
-            .cloned()
-            .chain(visible_follower_ids.iter().cloned())
-            .collect::<Vec<_>>();
-        let title_ids = preview_ids.as_slice();
+        let title_ids = requested_title_ids;
         let mut items = Vec::with_capacity(title_ids.len());
         let title_infos = self
             .services
@@ -504,57 +473,98 @@ impl AppUseCase {
             }
         }
 
-        let follower_items = items.split_off(requested_title_ids.len());
         let preview = aggregate_delete_title_previews(&items);
-        let both_names_requires_typed_confirmation = !followers.is_empty()
-            && aggregate_delete_title_previews(
-                &items
-                    .iter()
-                    .chain(follower_items.iter())
-                    .cloned()
-                    .collect::<Vec<_>>(),
-            )
-            .requires_typed_confirmation;
-        let sizes = if visible_follower_ids.is_empty() {
-            HashMap::new()
-        } else {
-            self.services
-                .library
-                .media_files
-                .list_title_media_size_summaries(&visible_follower_ids)
+        // Removing both names removes each other title's film file for the
+        // pair; the other titles stay.
+        let mut linked_film_others = Vec::new();
+        let mut other_file_previews = Vec::new();
+        if linked_film_others_requested && !other_sides.is_empty() {
+            let mut other_ids = other_sides
+                .iter()
+                .map(|(title_id, _)| title_id.clone())
+                .collect::<Vec<_>>();
+            other_ids.dedup();
+            let titles = self
+                .services
+                .catalog
+                .titles
+                .get_by_ids(&other_ids)
                 .await?
                 .into_iter()
-                .map(|summary| (summary.title_id, summary.total_size_bytes))
-                .collect::<HashMap<_, _>>()
-        };
-        let follower_previews = follower_items
-            .into_iter()
-            .map(|item| (item.title_id, item.preview))
-            .collect::<HashMap<_, _>>();
-        let linked_film_others = followers
-            .into_iter()
-            .map(|(title, visible)| {
-                if !visible {
-                    return LinkedFilmOtherTitlePreview {
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>();
+            let authorization = self.authorization_for_actor(actor).await?;
+            for (title_id, series_movie_link_id) in &other_sides {
+                // A title already gone has nothing left to remove.
+                let Some(title) = titles.get(title_id) else {
+                    continue;
+                };
+                if !crate::authorization::effective_library_permission(
+                    &authorization,
+                    &title.library_id,
+                    scryer_domain::LibraryPermission::ManageTitles,
+                ) {
+                    linked_film_others.push(LinkedFilmOtherTitlePreview {
                         title_id: None,
                         title_name: None,
                         visible: false,
                         file_count: None,
                         size_bytes: None,
                         preview_fingerprint: None,
-                    };
+                    });
+                    continue;
                 }
-                let preview = follower_previews.get(&title.id).cloned().flatten();
-                LinkedFilmOtherTitlePreview {
-                    size_bytes: Some(sizes.get(&title.id).copied().unwrap_or_default()),
-                    file_count: preview.as_ref().map(|preview| preview.total_file_count),
-                    preview_fingerprint: preview.map(|preview| preview.fingerprint),
-                    title_name: Some(title.name),
-                    title_id: Some(title.id),
+                let files = crate::import_workflow::film_link::other_side_film_files(
+                    self,
+                    title_id,
+                    series_movie_link_id.as_deref(),
+                )
+                .await?;
+                let (file_count, size_bytes, preview_fingerprint) = match files.as_slice() {
+                    // No film file on that side: nothing of it goes.
+                    [] => continue,
+                    [file] => {
+                        let file_preview = self
+                            .preview_delete_media_file_unpaired(actor, &file.id)
+                            .await
+                            .ok();
+                        if let Some(file_preview) = &file_preview {
+                            other_file_previews.push(DeleteTitlePreviewResult {
+                                title_id: title_id.clone(),
+                                preview: Some(file_preview.clone()),
+                                error: None,
+                            });
+                        }
+                        (
+                            file_preview
+                                .as_ref()
+                                .map(|preview| preview.total_file_count),
+                            Some(file.size_bytes),
+                            file_preview.map(|preview| preview.fingerprint),
+                        )
+                    }
+                    // More than one film file: both names cannot be removed.
+                    _ => (None, None, None),
+                };
+                linked_film_others.push(LinkedFilmOtherTitlePreview {
+                    title_id: Some(title.id.clone()),
+                    title_name: Some(title.name.clone()),
                     visible: true,
-                }
-            })
-            .collect();
+                    file_count,
+                    size_bytes,
+                    preview_fingerprint,
+                });
+            }
+        }
+        let both_names_requires_typed_confirmation = !other_file_previews.is_empty()
+            && aggregate_delete_title_previews(
+                &items
+                    .iter()
+                    .chain(other_file_previews.iter())
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            )
+            .requires_typed_confirmation;
         Ok(DeleteTitlesPreview {
             preview,
             items,

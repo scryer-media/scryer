@@ -146,7 +146,7 @@ struct FileOffset {
 #[derive(Debug, Clone)]
 pub(crate) enum ArrSnapshotFileMatch {
     Ambiguous,
-    Evidence(ArrSnapshotFile),
+    Evidence(Box<ArrSnapshotFile>),
 }
 
 impl ArrSnapshotFileMatch {
@@ -155,7 +155,7 @@ impl ArrSnapshotFileMatch {
             Self::Evidence(file)
                 if file.size_bytes == Some(size_bytes) && file.owner.matches(title) =>
             {
-                Ok(file)
+                Ok(*file)
             }
             _ => Err(()),
         }
@@ -276,7 +276,7 @@ impl ArrFileSnapshot {
                                 conflicts += 1;
                                 ArrSnapshotFileMatch::Ambiguous
                             },
-                            ArrSnapshotFileMatch::Evidence,
+                            |file| ArrSnapshotFileMatch::Evidence(Box::new(file)),
                         );
                     matched.insert(path.to_owned(), file);
                 }

@@ -864,7 +864,7 @@ const ko: LocaleDictionary = {
     "{{names}}은(는) 이름을 유지하며 파일은 디스크에 남습니다.",
   "deletePreview.linkedFilm.bothNames": "두 이름 모두 제거",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "{{names}}도 해당 파일과 함께 삭제합니다. 파일이 디스크에서 제거됩니다.",
+    "{{names}}의 영화 파일도 삭제합니다. {{names}}은(는) 라이브러리에 남습니다. 파일이 디스크에서 제거됩니다.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "{{names}}의 영화 파일도 삭제합니다. 두 타이틀은 모두 유지됩니다.",
   "deletePreview.linkedFilm.otherTitleSummary":

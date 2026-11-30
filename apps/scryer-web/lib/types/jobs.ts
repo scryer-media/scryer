@@ -64,6 +64,8 @@ export type JobScheduleInfo = {
   nextRunAt: string | null;
   /** The scheduler's last visit that found nothing to do and recorded no run. */
   lastIdleCheckAt: string | null;
+  /** Reason code when the stored schedule cannot be evaluated; null when healthy. */
+  errorReason: string | null;
 };
 
 export type JobDefinition = {
