@@ -423,6 +423,9 @@ async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
     let chain = seed_chain_title(&ctx, media_root.path()).await;
     let actor = default_actor(&ctx).await;
     let before = file_paths(&ctx, &chain).await;
+    let numbering_before = numbering_of(&ctx, &chain.title_id).await;
+    let applied_before = layout_applied(&ctx, &chain.title_id).await;
+    assert_ne!(numbering_before, LibraryNumbering::Community);
     let plan = ctx
         .app
         .preview_library_numbering_switch(
@@ -457,7 +460,12 @@ async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
         error.validation_reason(),
         Some(scryer_application::error_reasons::library::LAYOUT_NOT_WRITTEN)
     );
-    assert!(!layout_applied(&ctx, &chain.title_id).await);
+    assert_eq!(
+        numbering_of(&ctx, &chain.title_id).await,
+        numbering_before,
+        "a refused switch leaves the numbering as it was"
+    );
+    assert_eq!(layout_applied(&ctx, &chain.title_id).await, applied_before);
     assert_eq!(file_paths(&ctx, &chain).await, before);
     for path in &before {
         assert!(std::path::Path::new(path).exists(), "{path}");

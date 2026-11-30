@@ -185,11 +185,7 @@ impl AppUseCase {
                 .await?;
             drop(layout_writes);
             self.invalidate_monitored_title_matcher().await;
-            self.reconcile_library_layout_after_setting_change(&updated, false)
-                .await
-                .map_err(|error| {
-                    crate::catalog::workflow::library_layout_not_written(&updated, &error)
-                })?;
+            self.require_library_layout_written(&updated, title).await?;
         }
         titles.set_library_layout_applied(&title.id).await?;
         self.clear_library_layout_choice(&title.id).await;

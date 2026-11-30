@@ -818,8 +818,9 @@ impl AppUseCase {
     /// settle is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Either
     /// way nothing changes.
     ///
-    /// Otherwise the setting and its layout are saved first, and the rename
-    /// is then built from the stored state and applied against the same
+    /// Otherwise the setting and its layout are saved first; a layout that
+    /// cannot be written puts the previous setting back and is refused with
+    /// `LIBRARY_LAYOUT_NOT_WRITTEN`. The rename is then built from the stored state and applied against the same
     /// fingerprint. A rename that fails or is refused at that point leaves the
     /// setting saved and the title not marked as following its layout; a later
     /// rename finishes it. A title without files is saved with no rename.
@@ -852,6 +853,7 @@ impl AppUseCase {
                     None,
                     Some(tags_with_library_numbering(&title.tags, numbering)),
                     None,
+                    false,
                     false,
                 )
                 .await?;
@@ -894,20 +896,24 @@ impl AppUseCase {
                 "the rename for this numbering has files it cannot move; the numbering was not changed",
             ));
         }
+        let previous = title;
         let title = self
             .update_title_metadata_checked(
                 actor,
-                &title.id,
+                &previous.id,
                 None,
                 None,
-                Some(tags_with_library_numbering(&title.tags, numbering)),
+                Some(tags_with_library_numbering(&previous.tags, numbering)),
                 None,
+                true,
                 true,
             )
             .await?;
         // Renaming to a layout that is not there would move the files to the
-        // old numbering and record them as following the new one.
-        self.require_library_layout_written(&title).await?;
+        // old numbering and record them as following the new one. A refusal
+        // puts the previous numbering back.
+        self.require_library_layout_written(&title, &previous)
+            .await?;
         self.clear_library_layout_choice(&title.id).await;
         let preview = self
             .preview_rename_for_title(actor, &title.id, facet.clone())

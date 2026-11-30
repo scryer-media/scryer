@@ -1731,13 +1731,58 @@ impl AppUseCase {
     }
 
     /// Write the layout for the Library numbering just saved on `title`
-    /// before recording that its files follow it. A hydration already queued
-    /// or not, this never starts one. A failure is refused with
+    /// before recording that its files follow it. This is the only layout
+    /// write for that save. On failure the numbering `previous` held is put
+    /// back, so the title is left as it was, and the call is refused with
     /// `LIBRARY_LAYOUT_NOT_WRITTEN`.
-    pub(crate) async fn require_library_layout_written(&self, title: &Title) -> AppResult<()> {
-        self.reconcile_library_layout_after_setting_change(title, true)
+    pub(crate) async fn require_library_layout_written(
+        &self,
+        title: &Title,
+        previous: &Title,
+    ) -> AppResult<()> {
+        let Err(error) = self
+            .reconcile_library_layout_after_setting_change(title, false)
             .await
-            .map_err(|error| library_layout_not_written(title, &error))
+        else {
+            return Ok(());
+        };
+        let refusal = library_layout_not_written(title, &error);
+        self.restore_library_numbering(previous).await;
+        Err(refusal)
+    }
+
+    /// Put back the Library numbering `previous` held, and its record that
+    /// the files follow the layout, after a layout write failed. Only the
+    /// numbering tag changes; any other tag saved since is kept.
+    async fn restore_library_numbering(&self, previous: &Title) {
+        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&previous.tags);
+        let titles = &self.services.catalog.titles;
+        let restored = async {
+            let layout_writes = library_layout_write_lock().lock().await;
+            let Some(current) = titles.get_by_id(&previous.id).await? else {
+                return Ok(());
+            };
+            let tags =
+                crate::library::rename::tags_with_library_numbering(&current.tags, numbering);
+            // The switch allowance: the files are still named for `previous`.
+            titles
+                .update_metadata_for_numbering_switch(&previous.id, None, None, Some(tags), None)
+                .await?;
+            drop(layout_writes);
+            if scryer_domain::library_layout_applied(&previous.tags) {
+                titles.set_library_layout_applied(&previous.id).await?;
+            }
+            AppResult::Ok(())
+        }
+        .await;
+        self.invalidate_monitored_title_matcher().await;
+        if let Err(error) = restored {
+            warn!(
+                title_id = %previous.id,
+                error = %error,
+                "failed to restore the library numbering after its layout could not be written"
+            );
+        }
     }
 
     /// Write the community layout `bridge` gives the title's episodes,
@@ -3051,6 +3096,6 @@ pub(crate) fn library_layout_not_written(title: &Title, error: &AppError) -> App
     );
     AppError::validation_refused(
         crate::error_reasons::library::LAYOUT_NOT_WRITTEN,
-        "the episode layout for this library numbering could not be written; the files were left as they are",
+        "the episode layout for this library numbering could not be written; the numbering and the files were left as they are",
     )
 }

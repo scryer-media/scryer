@@ -777,13 +777,24 @@ impl AppUseCase {
         tags: Option<Vec<String>>,
         root_folder_id: Option<Option<String>>,
     ) -> AppResult<Title> {
-        self.update_title_metadata_checked(actor, id, name, facet, tags, root_folder_id, false)
-            .await
+        self.update_title_metadata_checked(
+            actor,
+            id,
+            name,
+            facet,
+            tags,
+            root_folder_id,
+            false,
+            false,
+        )
+        .await
     }
 
     /// The metadata save behind both the plain update and the numbering
     /// switch. Only the switch passes `numbering_switch`, which lets a title
-    /// with files change its Library numbering.
+    /// with files change its Library numbering. A caller passing
+    /// `caller_writes_layout` writes the new numbering's layout itself, through
+    /// `require_library_layout_written`, so this save does not write it too.
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn update_title_metadata_checked(
         &self,
@@ -794,6 +805,7 @@ impl AppUseCase {
         tags: Option<Vec<String>>,
         root_folder_id: Option<Option<String>>,
         numbering_switch: bool,
+        caller_writes_layout: bool,
     ) -> AppResult<Title> {
         if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_FIELD_REQUIRED, "at least one title field must be provided"));
@@ -926,7 +938,8 @@ impl AppUseCase {
         // The layout columns follow Library numbering the same way. A
         // release numbering change above already queued a hydration unless
         // it pinned `official`, and that hydration writes the layout too.
-        if title.facet != MediaFacet::Movie
+        if !caller_writes_layout
+            && title.facet != MediaFacet::Movie
             && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
                 != previous_library_numbering
             && let Err(error) = self

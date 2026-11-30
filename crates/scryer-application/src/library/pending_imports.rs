@@ -1725,9 +1725,11 @@ impl AppUseCase {
                     Some(tags),
                     None,
                     false,
+                    true,
                 )
                 .await?;
-            self.require_library_layout_written(&updated).await?;
+            self.require_library_layout_written(&updated, &title)
+                .await?;
         }
         self.services
             .catalog

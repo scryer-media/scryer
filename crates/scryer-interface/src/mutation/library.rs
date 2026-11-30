@@ -521,8 +521,8 @@ impl LibraryMutations {
     /// the numbering unchanged. Otherwise the numbering is saved first and the
     /// rename applied after it, so an error from the rename itself leaves the
     /// new numbering saved. When the new numbering's episode layout cannot be
-    /// written, the numbering stays saved, no file moves, and the call is
-    /// refused with `LIBRARY_LAYOUT_NOT_WRITTEN`. A title without files is
+    /// written, the previous numbering is put back, no file moves, and the call
+    /// is refused with `LIBRARY_LAYOUT_NOT_WRITTEN`. A title without files is
     /// saved with no rename.
     async fn switch_library_numbering(
         &self,
