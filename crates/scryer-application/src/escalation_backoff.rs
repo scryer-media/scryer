@@ -128,7 +128,10 @@ fn parse_indexer_backoff_ladder(raw: Option<&str>) -> Option<EscalationLadder> {
         periods_secs.push(seconds.max(MINIMUM_INDEXER_BACKOFF_RUNG));
     }
 
-    if periods_secs.windows(2).any(|pair| pair[0] >= pair[1]) {
+    if periods_secs
+        .array_windows::<2>()
+        .any(|pair| pair[0] >= pair[1])
+    {
         tracing::warn!(
             env = INDEXER_BACKOFF_LADDER_ENV,
             value = raw,

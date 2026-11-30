@@ -416,7 +416,7 @@ async fn a_dripping_response_body_shares_the_request_deadline() {
             assert!(read > 0, "request ended before its headers");
             received += read;
             if request[..received]
-                .windows(4)
+                .array_windows::<4>()
                 .any(|bytes| bytes == b"\r\n\r\n")
             {
                 break;

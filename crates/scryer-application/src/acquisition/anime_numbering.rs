@@ -408,7 +408,7 @@ fn community_pack_projection(
 ) -> Option<Vec<(u32, u32, String)>> {
     if selected.is_empty()
         || selected
-            .windows(2)
+            .array_windows::<2>()
             .any(|pair| std::ptr::eq(pair[0], pair[1]))
     {
         return None;

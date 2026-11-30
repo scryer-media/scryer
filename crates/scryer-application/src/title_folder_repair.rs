@@ -101,7 +101,7 @@ pub fn title_folder_overlap_components(titles: &[TitleFolderRepairCandidate]) ->
         }
     };
     for indices in by_key.values() {
-        for pair in indices.windows(2) {
+        for pair in indices.array_windows::<2>() {
             union(&mut parent, pair[0], pair[1]);
         }
     }

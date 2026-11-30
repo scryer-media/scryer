@@ -553,7 +553,7 @@ fn detect_subtitle_format(path: &Path, content: &[u8]) -> Option<SubtitleTimingF
     if contains_ascii_case_insensitive(content, b"WEBVTT") {
         return Some(SubtitleTimingFormat::Vtt);
     }
-    if content.windows(3).any(|window| window == b"-->") {
+    if content.array_windows::<3>().any(|window| window == b"-->") {
         return Some(SubtitleTimingFormat::Srt);
     }
     if contains_ascii_case_insensitive(content, b"[Events]")
