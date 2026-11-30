@@ -103,8 +103,7 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
         .max_by_key(|(_, candidate)| candidate.raw_score)
         .map(|(index, _)| index);
     let mut ambiguity_margin = best_candidate_index
-        .map(|best_index| semantic_ambiguity_margin(&candidates, best_index))
-        .unwrap_or_default();
+        .map_or_default(|best_index| semantic_ambiguity_margin(&candidates, best_index));
     let mut disposition = if candidates.is_empty() {
         ParseDisposition::Unparseable
     } else if ambiguity_margin < 8 {
@@ -143,8 +142,7 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
         (ambiguity_margin < 8 && best_candidate_index.is_some()).then(|| {
             let best_score = best_candidate_index
                 .and_then(|index| candidates.get(index))
-                .map(|candidate| candidate.raw_score)
-                .unwrap_or_default();
+                .map_or_default(|candidate| candidate.raw_score);
             candidates
                 .iter()
                 .filter(|candidate| candidate.raw_score >= best_score.saturating_sub(8))
@@ -1142,7 +1140,7 @@ fn annotate_tokens(tokens: &[Token], context: &ContextIndex) -> Vec<TokenAnnotat
                 primary_role,
                 alternate_roles,
                 may_be_title_word,
-                role_confidence: roles.first().map(|role| role.confidence).unwrap_or(0),
+                role_confidence: roles.first().map_or_default(|role| role.confidence),
                 role_pruned,
             }
         })
@@ -2888,10 +2886,7 @@ fn prune_beam(states: Vec<ParseState>) -> Vec<ParseState> {
     let mut retained = deduped.into_values().collect::<Vec<_>>();
     retained.sort_by_key(|state| std::cmp::Reverse(state.score));
     retained.truncate(BEAM_WIDTH);
-    let top_score = retained
-        .first()
-        .map(|state| state.score)
-        .unwrap_or_default();
+    let top_score = retained.first().map_or_default(|state| state.score);
     retained.retain(|state| state.score >= top_score - 20);
     retained
 }
@@ -3729,8 +3724,7 @@ fn release_group_suffix_range(
             && tokens[start_token].raw.len() == 1;
         let current_depth = tokens
             .get(start_token)
-            .map(|token| token.bracket_depth)
-            .unwrap_or_default();
+            .map_or_default(|token| token.bracket_depth);
         let same_group = previous.group_id.is_some()
             && previous.group_id == tokens.get(start_token).and_then(|token| token.group_id)
             && previous.bracket_depth == current_depth;
@@ -3750,12 +3744,10 @@ fn release_group_suffix_range(
         kind: UnitKind::Token,
         raw: tokens
             .get(start_token)
-            .map(|token| token.raw.clone())
-            .unwrap_or_default(),
+            .map_or_default(|token| token.raw.clone()),
         normalized_tokens: tokens
             .get(start_token)
-            .map(|token| vec![token.normalized.clone()])
-            .unwrap_or_default(),
+            .map_or_default(|token| vec![token.normalized.clone()]),
         has_strong_anchor: false,
         has_metadata_role: false,
         has_title_like_token: true,
@@ -3832,7 +3824,7 @@ fn unit_alias_bonus(unit: &ParseUnit, context: &ContextIndex) -> i32 {
         .aliases
         .iter()
         .find(|alias| alias.tokens == unit.normalized_tokens)
-        .map_or(0, |alias| {
+        .map_or_default(|alias| {
             if alias.code == "context:title_alias_hit" {
                 6
             } else {
@@ -4368,12 +4360,10 @@ fn consume_unit_metadata(
         && is_dual_audio_pair(
             tokens
                 .get(unit.token_range.start_token)
-                .map(|token| token.normalized.as_str())
-                .unwrap_or_default(),
+                .map_or_default(|token| token.normalized.as_str()),
             tokens
                 .get(unit.token_range.start_token + 1)
-                .map(|token| token.normalized.as_str())
-                .unwrap_or_default(),
+                .map_or_default(|token| token.normalized.as_str()),
         )
     {
         state.score += 6;
@@ -4390,8 +4380,7 @@ fn consume_unit_metadata(
         && let Some(codec) = parse_split_video_codec(
             tokens
                 .get(unit.token_range.start_token)
-                .map(|token| token.normalized.as_str())
-                .unwrap_or_default(),
+                .map_or_default(|token| token.normalized.as_str()),
             tokens
                 .get(unit.token_range.start_token + 1)
                 .map(|token| token.normalized.as_str()),
