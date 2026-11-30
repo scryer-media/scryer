@@ -17,6 +17,10 @@ use scryer_domain::MediaServerPlaybackEntityKind;
 /// title-image pipeline puts on a source poster.
 pub const MAX_SERVER_IMAGE_BYTES: usize = 20 * 1024 * 1024;
 
+/// Largest image Silo takes as an item's poster (`MaxUploadedImageBytes`).
+/// A season poster past it could not be put back, so it is not read.
+pub const SILO_MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
+
 /// A media-server item whose own image an overlay is drawn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ItemArtworkKind {
@@ -64,6 +68,9 @@ pub enum ItemArtworkRead {
     /// The server cannot take images for this kind of item, so its image is
     /// not read.
     Unsupported,
+    /// The image is larger than the server takes back in an upload, so it
+    /// could not be restored and the item is left as it is.
+    TooLarge,
 }
 
 /// What uploading an image to an item did.
@@ -77,6 +84,8 @@ pub enum ItemArtworkUpload {
     /// The server cannot take images for this kind of item. Nothing was
     /// sent.
     Unsupported,
+    /// The server refused the image as too large (HTTP 413).
+    TooLarge,
 }
 
 /// Read a server's image body within [`MAX_SERVER_IMAGE_BYTES`] and check it
@@ -85,23 +94,34 @@ pub(crate) async fn read_image_body(
     server: &str,
     response: reqwest::Response,
 ) -> AppResult<Vec<u8>> {
-    let bytes = scryer_outbound_http::read_body_bounded(response, MAX_SERVER_IMAGE_BYTES)
-        .await
-        .map_err(|error| match error {
-            scryer_outbound_http::BoundedBodyError::TooLarge { limit } => {
-                AppError::Repository(format!(
-                    "{server} sent an image larger than {} MiB",
-                    limit / (1024 * 1024)
-                ))
-            }
-            scryer_outbound_http::BoundedBodyError::Read(_) => {
-                AppError::Repository(format!("{server} image read failed"))
-            }
-        })?;
+    read_image_body_within(server, response, MAX_SERVER_IMAGE_BYTES)
+        .await?
+        .ok_or_else(|| {
+            AppError::Repository(format!(
+                "{server} sent an image larger than {} MiB",
+                MAX_SERVER_IMAGE_BYTES / (1024 * 1024)
+            ))
+        })
+}
+
+/// Read a server's image body of at most `limit` bytes, `None` when it is
+/// larger, and check it is a JPEG, PNG, WebP or AVIF image.
+pub(crate) async fn read_image_body_within(
+    server: &str,
+    response: reqwest::Response,
+    limit: usize,
+) -> AppResult<Option<Vec<u8>>> {
+    let bytes = match scryer_outbound_http::read_body_bounded(response, limit).await {
+        Ok(bytes) => bytes,
+        Err(scryer_outbound_http::BoundedBodyError::TooLarge { .. }) => return Ok(None),
+        Err(scryer_outbound_http::BoundedBodyError::Read(_)) => {
+            return Err(AppError::Repository(format!("{server} image read failed")));
+        }
+    };
     if overlays::image_content_type(&bytes).is_none() {
         return Err(AppError::Repository(format!(
             "{server} sent an image that is not a JPEG, PNG, WebP or AVIF"
         )));
     }
-    Ok(bytes)
+    Ok(Some(bytes))
 }
