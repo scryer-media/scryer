@@ -1090,7 +1090,8 @@ fn valid_raster_bytes(content_type: &str, bytes: &[u8]) -> bool {
             bytes.len() >= 12
                 && bytes.starts_with(b"RIFF")
                 && &bytes[8..12] == b"WEBP"
-                && u32::from_le_bytes(bytes[4..8].try_into().unwrap_or_default()) as usize + 8
+                && u32::from_le_bytes(bytes[4..8].as_array().copied().unwrap_or_default()) as usize
+                    + 8
                     == bytes.len()
         }
         "image/avif" => {

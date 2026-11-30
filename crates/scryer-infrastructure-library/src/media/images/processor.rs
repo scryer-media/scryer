@@ -789,8 +789,8 @@ mod tests {
             let encoded = processor.encode_cached_jpeg(jpeg, target).await.unwrap();
             assert_eq!(image::guess_format(&encoded).unwrap(), ImageFormat::Avif);
             let ispe = encoded.windows(4).position(|v| v == b"ispe").unwrap();
-            let width = u32::from_be_bytes(encoded[ispe + 8..ispe + 12].try_into().unwrap());
-            let height = u32::from_be_bytes(encoded[ispe + 12..ispe + 16].try_into().unwrap());
+            let width = u32::from_be_bytes(*encoded[ispe + 8..ispe + 12].as_array().unwrap());
+            let height = u32::from_be_bytes(*encoded[ispe + 12..ispe + 16].as_array().unwrap());
             assert_eq!((width, height), expected);
         }
         assert!(
