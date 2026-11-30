@@ -3672,7 +3672,7 @@ mod lifecycle_moves {
         std::fs::write(&loose_destination, b"unrelated").expect("write loose destination file");
 
         // A trailing separator names the same configured root.
-        let root_b = format!("{}/", fixture.root_b().to_string_lossy());
+        let root_b = format!("{}/", fixture.root_b().display());
         let outcome = fixture
             .app
             .lifecycle_move_title(&title, LifecycleMoveTarget::Root(&root_b))
