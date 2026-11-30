@@ -2469,34 +2469,553 @@ const es: LocaleDictionary = {
     "La concesión de actualización sin autenticación ya no está permitida.",
   "error.reason.OAUTH_AUTHORIZATION_CODE_BINDING_MISMATCH":
     "Discrepancia en la vinculación del código de autorización.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_EXPIRED_ALREADY_USED":
+    "El código de autorización ha caducado o ya se ha usado.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_INVALID":
+    "El código de autorización no es válido.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_SESSION_UNAVAILABLE":
+    "La sesión del código de autorización ya no es válida.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_UNAVAILABLE":
+    "El código de autorización ya no es válido.",
+  "error.reason.OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "El cliente OAuth está desactivado o no está disponible.",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_REQUIRED":
+    "Se requiere el nombre visible del cliente OAuth.",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
+    "El nombre visible del cliente OAuth no debe superar los 120 caracteres.",
   "error.reason.OAUTH_CLIENT_NOT_FOUND": "No se encontró el cliente OAuth.",
+  "error.reason.OAUTH_CLIENT_UNKNOWN": "Cliente OAuth desconocido.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "El parámetro code_challenge debe ser un valor S256 base64url válido.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
     "El parámetro code_challenge_method debe ser S256.",
   "error.reason.OAUTH_CODE_VERIFIER_INVALID":
     "El parámetro code_verifier debe tener entre 43 y 128 caracteres no reservados según RFC 7636.",
+  "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
+    "Las URI de redirección OAuth personalizadas deben ser URL HTTPS absolutas sin credenciales.",
+  "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
+    "La concesión OAuth está revocada o no está disponible.",
+  "error.reason.OAUTH_INVALID_SCOPE":
+    "El ámbito de autorización solicitado no es compatible.",
+  "error.reason.OAUTH_JELLYFIN_CONNECTION_AMBIGUOUS":
+    "Coincide más de una conexión de Jellyfin. Elige una conexión.",
+  "error.reason.OAUTH_PKCE_VERIFICATION_FAILED": "Falló la verificación PKCE.",
+  "error.reason.OAUTH_REDIRECT_URIS_INVALID":
+    "Las URI de redirección OAuth deben ser únicas.",
   "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
     "El parámetro redirect_uri no debe contener un fragmento.",
+  "error.reason.OAUTH_REDIRECT_URI_INVALID":
+    "URI de redirección OAuth no válida.",
   "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
     "Este redirect_uri no está permitido para este cliente OAuth.",
+  "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
+    "Se requiere al menos una URI de redirección OAuth.",
+  "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
+    "El cliente del token de actualización no coincide.",
+  "error.reason.OAUTH_REFRESH_TOKEN_INVALID":
+    "El token de actualización no es válido.",
+  "error.reason.OAUTH_REFRESH_TOKEN_REUSED":
+    "El token de actualización se reutilizó.",
+  "error.reason.OAUTH_REFRESH_TOKEN_REVOKED":
+    "El token de actualización está revocado.",
+  "error.reason.OAUTH_REFRESH_TOKEN_SESSION_UNAVAILABLE":
+    "La sesión del token de actualización ya no es válida.",
+  "error.reason.OAUTH_TOKEN_MALFORMED":
+    "El token OAuth tiene un formato incorrecto.",
+  "error.reason.OAUTH_USER_NO_LONGER_EXISTS":
+    "El usuario de OAuth ya no existe.",
+  "error.reason.PLUGIN_ALREADY_INSTALLED": "Este plugin ya está instalado.",
+  "error.reason.PLUGIN_ALREADY_VERSION_SELECTED_RELEASE":
+    "El plugin ya está en la versión de la publicación seleccionada.",
+  "error.reason.PLUGIN_ARCHIVE_EXTRACTOR_CONFLICT":
+    "Varios plugins de extracción de archivos comprimidos activados admiten este formato. Desactiva uno en Ajustes → Plugins.",
+  "error.reason.PLUGIN_ARCHIVE_PATH_OUTSIDE_ROOT":
+    "La ruta del plugin de archivos comprimidos está fuera de la raíz permitida.",
+  "error.reason.PLUGIN_ARCHIVE_PATH_UNSAFE":
+    "La ruta del plugin de archivos comprimidos no es una ruta relativa segura.",
+  "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
+    "El artefacto del plugin debe incluir al menos un resumen.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
+    "No se permiten redirecciones para este artefacto de plugin.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
+    "Una redirección del artefacto de plugin no incluía un encabezado Location.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER":
+    "Una redirección del artefacto de plugin incluía un encabezado Location no válido.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL":
+    "Una redirección del artefacto de plugin incluía una URL de Location no válida.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "La descarga del artefacto del plugin se redirigió demasiadas veces.",
+  "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
+    "No se pudo confiar en el artefacto del plugin.",
+  "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
+    "Este plugin está bloqueado en esta versión de Scryer, así que no se puede probar.",
+  "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "La descompresión brotli de plugins no está compilada en este destino.",
+  "error.reason.PLUGIN_BUNDLED_PLUGIN":
+    "Este es un plugin incluido; desinstala cualquier sustitución descargada antes de subir una compilación local.",
+  "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
+    "No se puede revertir este plugin integrado porque no hay ninguna definición incluida disponible.",
+  "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
+    "Los plugins integrados no se pueden desinstalar; desactívalos en su lugar.",
+  "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
+    "La redirección del catálogo de plugins no contenía ningún artefacto.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
     "El valor catalog_version de una redirección del catálogo de plugins debe ser mayor que cero.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
+    "La redirección del catálogo de plugins no produjo un catálogo utilizable.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
+    "JSON de la redirección del catálogo de plugins no válido.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_OUT_OF_RANGE":
+    "La redirección del catálogo de plugins debe incluir al menos un artefacto.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_SCHEMA_UNSUPPORTED":
+    "La redirección del catálogo de plugins usa un esquema no compatible.",
+  "error.reason.PLUGIN_CATALOG_SCHEMA_UNSUPPORTED":
+    "El catálogo de plugins usa un esquema no compatible.",
+  "error.reason.PLUGIN_CATALOG_V3_JSON_INVALID":
+    "JSON del catálogo de plugins v3 no válido.",
+  "error.reason.PLUGIN_CATALOG_VERSION_INVALID":
+    "La versión del catálogo no es válida.",
+  "error.reason.PLUGIN_CATALOG_VERSION_OUT_OF_RANGE":
+    "La versión del catálogo de plugins debe ser mayor que cero.",
+  "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
+    "El plugin cambió mientras se preparaba su entorno de ejecución.",
   "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
     "Los ajustes del cliente de descarga no son válidos.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
+    "El nivel aprobado de una fuente de catálogo de la comunidad debe ser verified_community.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
+    "Una fuente de catálogo de la comunidad debe publicar exactamente un plugin.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_PUBLISHED_PLUGIN":
+    "La fuente de catálogo de la comunidad publicó un plugin distinto del que se aprobó.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SIGNER_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "El repositorio firmante de la fuente de catálogo de la comunidad no coincide con su repositorio aprobado.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SOURCE_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "El repositorio de origen de la fuente de catálogo de la comunidad no coincide con su repositorio aprobado.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SUPPORT_TIER_DOES_NOT_MATCH_APPROVED_TIER":
+    "El nivel de soporte de la fuente de catálogo de la comunidad no coincide con su nivel aprobado.",
+  "error.reason.PLUGIN_COMMUNITY_RULE_PACK_PUBLISH_FORBIDDEN":
+    "Una fuente de catálogo de la comunidad no debe publicar paquetes de reglas.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_ID_PLUGIN_CATALOG_DUPLICATED":
+    "El catálogo de plugins incluye el mismo id de fuente de la comunidad más de una vez.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_NESTING_FORBIDDEN":
+    "Una fuente de catálogo de la comunidad no debe publicar fuentes de la comunidad anidadas.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_SUPPORT_TIER_INVALID":
+    "El nivel de soporte de una fuente de la comunidad debe ser verified_community.",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_DIFFERS_PERSISTED_METADATA":
+    "El descriptor del componente difiere de sus metadatos guardados.",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_MISMATCH":
+    "El descriptor del componente inicializado difiere de los metadatos incrustados.",
+  "error.reason.PLUGIN_COMPONENT_REPLACEMENT_CHANGED_PLUGIN_IDENTITY":
+    "El reemplazo del componente cambió la identidad del plugin.",
+  "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
+    "La actualización del plugin está bloqueada por componentes instalados.",
+  "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "El contenido descomprimido supera su tamaño máximo.",
+  "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
+    "El límite de tamaño descomprimido supera el tamaño máximo de búfer de esta plataforma.",
+  "error.reason.PLUGIN_DESCRIPTOR_ID_MISMATCH":
+    "El id del descriptor del plugin descargado no coincide con el id del registro.",
+  "error.reason.PLUGIN_DIGEST_ALGORITHM_REQUIRED":
+    "Falta el algoritmo del resumen.",
+  "error.reason.PLUGIN_DIGEST_MISMATCH":
+    "El resumen blake3 del artefacto del plugin no coincide.",
+  "error.reason.PLUGIN_DIGEST_STRING_INVALID":
+    "La cadena del resumen no es válida.",
+  "error.reason.PLUGIN_DIGEST_VALUE_INVALID":
+    "El valor del resumen debe ser hexadecimal.",
+  "error.reason.PLUGIN_DIGEST_VALUE_REQUIRED": "Falta el valor del resumen.",
+  "error.reason.PLUGIN_DOES_NOT_INCLUDE_BLAKE3_DIGEST":
+    "El artefacto del plugin no incluye un resumen blake3.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PLUGIN_TYPE_BUT_REGISTRY_EXPECTS":
+    "El tipo de plugin del plugin descargado no coincide con lo que espera el registro.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PROVIDER_TYPE_BUT_REGISTRY_EXPECTS":
+    "El tipo de proveedor del plugin descargado no coincide con lo que espera el registro.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_SDK_VERSION_BUT_SELECTED_RELEASE":
+    "La versión del SDK del plugin descargado no coincide con la publicación seleccionada.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_VERSION_BUT_SELECTED_RELEASE":
+    "La versión del plugin descargado no coincide con la publicación seleccionada.",
+  "error.reason.PLUGIN_FIELD_REQUIRED": "Un campo obligatorio está vacío.",
+  "error.reason.PLUGIN_GITHUB_OWNER_REQUIRED":
+    "Falta el propietario de GitHub.",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_INVALID":
+    "El repositorio de GitHub debe incluir el propietario y el repositorio.",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_URL_INVALID":
+    "URL del repositorio de GitHub no válida.",
+  "error.reason.PLUGIN_GITHUB_REPO_NAME_REQUIRED":
+    "Falta el nombre del repositorio de GitHub.",
+  "error.reason.PLUGIN_ID_PLUGIN_CATALOG_DUPLICATED":
+    "El catálogo de plugins incluye el mismo id de plugin más de una vez.",
+  "error.reason.PLUGIN_INDEXER_HOST_FORBIDDEN":
+    "El host del indexador no está permitido en esta instancia.",
+  "error.reason.PLUGIN_INSTALLED_PACK_VERSION_INVALID":
+    "Versión del paquete instalado no válida.",
+  "error.reason.PLUGIN_INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE":
+    "El descriptor de ajustes del plugin instalado no está disponible.",
+  "error.reason.PLUGIN_INSTALLED_VERSION_INVALID":
+    "La versión instalada no es válida.",
+  "error.reason.PLUGIN_INVALID_PERSISTED_DESCRIPTOR_JSON":
+    "El descriptor guardado del plugin no es válido.",
+  "error.reason.PLUGIN_LIST_LINKED_ACCOUNT_REQUIRED":
+    "El proveedor de listas solo lee las listas propias de un miembro y necesita la cuenta vinculada de ese miembro.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_NOT_UTF_8":
+    "El catálogo de plugins manual no está en UTF-8.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_SOURCE_MISSING_GITHUB_REPO":
+    "A la fuente del catálogo de plugins manual le falta su repositorio de GitHub.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_MISSING_SOURCE_REPO":
+    "Al plugin manual le falta su repositorio de origen.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPOSITORIES_INVALID":
+    "Los repositorios de plugins manuales deben estar alojados en github.com.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_MUST_PUBLISH_EXACTLY_ONE_PLUGIN_ENTRY":
+    "Un repositorio de plugin manual debe publicar exactamente una entrada de plugin.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_NO_SDK_COMPATIBLE_RELEASE":
+    "El repositorio del plugin manual no tiene ninguna publicación compatible con el SDK.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_PUBLISHED_PLUGIN_SOURCE_REPO":
+    "El repositorio del plugin manual publicó un plugin de otro repositorio de origen.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED":
+    "Se requiere el nombre del archivo de la subida del plugin manual.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_INVALID":
+    "La subida del plugin manual debe ser un archivo .wasm o .wasm.zst.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID":
+    "El contenido de la subida del plugin manual no es base64 válido.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_REQUIRES_EXPLICIT_RISK_ACKNOWLEDGEMENT":
+    "La subida de un plugin manual requiere aceptar explícitamente el riesgo.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_DESCRIPTOR_JSON":
+    "Al plugin le falta su descriptor guardado.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_ALGORITHM":
+    "Al plugin le falta el algoritmo de su resumen WASM guardado.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_VALUE":
+    "Al plugin le falta el valor de su resumen WASM guardado.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_PAYLOAD":
+    "Al plugin le falta su contenido WASM guardado.",
+  "error.reason.PLUGIN_MISSING_USABLE_BLAKE3_DIGEST":
+    "Al artefacto del plugin le falta un resumen blake3 utilizable.",
+  "error.reason.PLUGIN_MUST_USE_SUPPORTED_ALGORITHM_HEX_DIGEST":
+    "Un resumen debe usar un formato <algorithm>:<hex> compatible.",
+  "error.reason.PLUGIN_NETWORK_ENDPOINT_RESOLUTION_FAILED":
+    "No se pudieron resolver los endpoints configurados del indexador.",
+  "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
+    "El perfil de proveedor Newznab seleccionado no es válido.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Este plugin no está disponible en el catálogo de plugins.",
+  "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
+    "El plugin ya no tiene una publicación compatible con esta versión de Scryer.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Este plugin ya no está instalado.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "El plugin oficial de NZBgeek no está disponible para la migración desde el indexador integrado.",
+  "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "El contenido supera su tamaño máximo.",
+  "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
+    "El contenido es demasiado grande para validar su tamaño descomprimido.",
+  "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
+    "Este tipo de proveedor está reservado para código propio.",
+  "error.reason.PLUGIN_PROXY_CONFIGURATION_NOT_FOUND":
+    "No se encontró la configuración del proxy.",
+  "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "El proxy está desactivado para este cliente de descarga.",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE":
+    "El tamaño de un artefacto de publicación de plugin debe ser mayor que cero.",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_INVALID":
+    "Un artefacto de publicación de plugin debe incluir wasm_digests.",
+  "error.reason.PLUGIN_RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS":
+    "Una publicación de plugin tiene filas duplicadas de variante y codificación de artefacto.",
+  "error.reason.PLUGIN_RELEASE_INVALID_MAX_SCRYER_VERSION":
+    "Una publicación de plugin tiene un max_scryer_version no válido.",
+  "error.reason.PLUGIN_RELEASE_INVALID_MIN_SCRYER_VERSION":
+    "Una publicación de plugin tiene un min_scryer_version no válido.",
+  "error.reason.PLUGIN_RELEASE_MIN_SCRYER_VERSION_GREATER_MAX_SCRYER_VERSION":
+    "Una publicación de plugin tiene un min_scryer_version mayor que su max_scryer_version.",
+  "error.reason.PLUGIN_RELEASE_OUT_OF_RANGE":
+    "Una publicación debe incluir al menos un artefacto.",
+  "error.reason.PLUGIN_RELEASE_VERSION_INVALID":
+    "La versión de la publicación del plugin no es válida.",
+  "error.reason.PLUGIN_RELEASE_VERSION_PLUGIN_DUPLICATED":
+    "Un plugin incluye la misma versión de publicación más de una vez.",
+  "error.reason.PLUGIN_REQUESTS_HOST_PROCESS_CAPABILITY_WHICH_RESERVED_OFFICIAL_PLUGINS":
+    "El plugin solicita la capacidad de proceso del host, que está reservada para plugins oficiales.",
+  "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
+    "Falta un ajuste obligatorio del plugin.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Este plugin no está instalado.",
+  "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
+    "El catálogo del paquete de reglas cambió durante la descarga.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
+    "El paquete de reglas contiene un id de regla duplicado.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_NO_RULES":
+    "El paquete de reglas no contiene reglas.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_RULE_REQUIRED_FIELDS_MISSING":
+    "El paquete de reglas contiene una regla a la que le faltan campos obligatorios.",
+  "error.reason.PLUGIN_RULE_PACK_DOES_NOT_MATCH_CATALOG_ID_VERSION":
+    "El paquete de reglas no coincide con el id y la versión del catálogo.",
+  "error.reason.PLUGIN_RULE_PACK_EMPTY":
+    "El paquete de reglas tiene un campo obligatorio vacío.",
+  "error.reason.PLUGIN_RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED":
+    "El catálogo de plugins incluye el mismo id de paquete de reglas más de una vez.",
+  "error.reason.PLUGIN_RULE_PACK_INVALID_MIN_SCRYER_VERSION":
+    "Un paquete de reglas tiene un min_scryer_version no válido.",
+  "error.reason.PLUGIN_RULE_PACK_NOT_FOUND":
+    "No se encontró el paquete de reglas.",
+  "error.reason.PLUGIN_RULE_PACK_NO_COMPATIBLE_ARTIFACT":
+    "El paquete de reglas no tiene ningún artefacto compatible.",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_INVALID":
+    "Una publicación de paquete de reglas debe incluir rule_pack_digests.",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_VERSION_DUPLICATED":
+    "Un paquete de reglas incluye la misma versión de publicación más de una vez.",
+  "error.reason.PLUGIN_RULE_PACK_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "El artefacto seleccionado del paquete de reglas tiene una codificación no compatible.",
+  "error.reason.PLUGIN_RULE_PACK_USES_UNSUPPORTED_SCHEMA_VERSION":
+    "El paquete de reglas usa una versión de esquema no compatible.",
+  "error.reason.PLUGIN_SDK_CONSTRAINT_PLUGIN_INVALID":
+    "Un plugin tiene un sdk_constraint no válido.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_BYTES_MISMATCH":
+    "El artefacto seleccionado del plugin no tiene el tamaño que indica el catálogo.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_TOO_LARGE_VALIDATE_BYTES":
+    "El artefacto seleccionado del plugin es demasiado grande para validarlo.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "El artefacto seleccionado del plugin tiene una codificación no compatible.",
+  "error.reason.PLUGIN_SETTING_UNKNOWN": "Ajuste del plugin desconocido.",
+  "error.reason.PLUGIN_SETTING_VALUE_INVALID":
+    "Valor del ajuste del plugin no válido.",
+  "error.reason.PLUGIN_SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET":
+    "La verificación de firmas de plugins no está compilada en este destino.",
+  "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
+    "El repositorio firmante del plugin no coincide con su repositorio de origen.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
     "Los ajustes del proveedor de subtítulos deben ser un objeto JSON.",
+  "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
+    "Al proveedor de subtítulos le falta un enlace de host obligatorio.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
+    "La ruta de entrada de subtítulos debe nombrar un archivo.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LARGE":
+    "La entrada de subtítulos supera el límite de tamaño.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LONG":
+    "La entrada de subtítulos supera el límite de duración.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_FILENAME_REQUIRED":
+    "La ruta de sincronización de subtítulos debe nombrar un archivo.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE":
+    "La salida del plugin de sincronización de subtítulos no es un archivo normal.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_OUTSIDE_DIRECTORY":
+    "La salida del plugin de sincronización de subtítulos sale del directorio de salida.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH":
+    "El plugin de sincronización de subtítulos devolvió una ruta de salida inesperada.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_TOO_LARGE":
+    "La salida de la sincronización de subtítulos supera el límite de tamaño.",
+  "error.reason.PLUGIN_TEST_CONNECTION_UNSUPPORTED":
+    "La prueba de conexión no es compatible con este tipo de cliente.",
+  "error.reason.PLUGIN_TYPE_BUILT_PREPARATION_UNSUPPORTED":
+    "Este tipo de plugin no es compatible con la preparación integrada.",
+  "error.reason.PLUGIN_TYPE_BUILT_RESTORE_UNSUPPORTED":
+    "Este tipo de plugin no es compatible con la restauración integrada.",
+  "error.reason.PLUGIN_TYPE_RUNTIME_REMOVAL_UNSUPPORTED":
+    "Este tipo de plugin no es compatible con la eliminación en tiempo de ejecución.",
+  "error.reason.PLUGIN_TYPE_RUNTIME_UPSERT_UNSUPPORTED":
+    "Este tipo de plugin no es compatible con la instalación o actualización en tiempo de ejecución.",
+  "error.reason.PLUGIN_URL_INVALID":
+    "La URL no es válida; debe usar http o https.",
+  "error.reason.PLUGIN_USES_UNSUPPORTED_DIGEST_ALGORITHM":
+    "El resumen usa un algoritmo no compatible.",
+  "error.reason.PLUGIN_WASM_ARTIFACT_TOO_LARGE":
+    "El artefacto WASM del plugin supera el límite de 128 MiB.",
+  "error.reason.PLUGIN_ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "La compresión zstd de plugins no está compilada en este destino.",
+  "error.reason.PLUGIN_ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "La descompresión zstd de plugins no está compilada en este destino.",
+  "error.reason.PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED":
+    "Este cliente no admite la descarga de artefactos.",
+  "error.reason.PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE":
+    "La codificación de JPEG en caché no está disponible.",
+  "error.reason.PORTS_CATEGORY_OUT_OF_RANGE":
+    "La categoría debe tener como máximo 255 bytes y no contener caracteres de control.",
+  "error.reason.PORTS_CLIENT_ROUTING_DISCOVERY_UNSUPPORTED":
+    "El descubrimiento del enrutamiento del cliente no es compatible.",
+  "error.reason.PORTS_DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER":
+    "Este analizador no admite la selección de títulos de disco.",
+  "error.reason.PORTS_INDEXER_CONFIGURATION_NOT_FOUND":
+    "No se encontró la configuración del indexador.",
+  "error.reason.PORTS_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "Los ajustes del indexador cambiaron durante la validación; recarga e inténtalo de nuevo.",
+  "error.reason.PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP":
+    "Se encontraron varios títulos al buscar por slug.",
+  "error.reason.PORTS_SELECT_DOWNLOAD_CLIENT":
+    "Selecciona un cliente de descarga.",
+  "error.reason.PORTS_STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER":
+    "Este analizador no admite diagnósticos estructurales.",
+  "error.reason.QUALITY_FILE_NOT_FOUND":
+    "No se encontró el archivo seleccionado.",
+  "error.reason.QUALITY_FILE_SCORE_EVALUATION_FAILED":
+    "Falló la evaluación de la puntuación del archivo; se conservó la evaluación anterior.",
+  "error.reason.QUALITY_FILE_SCORING_INPUTS_CHANGED":
+    "Los datos de puntuación del archivo cambiaron; vuelve a actualizar.",
+  "error.reason.QUALITY_MEDIA_FILE_NOT_FOUND":
+    "No se encontró el archivo multimedia.",
+  "error.reason.QUALITY_MEDIA_TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.QUALITY_SCORE_REFRESH_BELONGS_ANOTHER_USER":
+    "La actualización de puntuaciones pertenece a otro usuario.",
+  "error.reason.QUALITY_SCORE_REFRESH_QUEUE_FULL":
+    "La cola de actualización de puntuaciones está llena.",
+  "error.reason.QUALITY_SCORE_REFRESH_USER_NO_LONGER_EXISTS":
+    "El usuario de la actualización de puntuaciones ya no existe.",
+  "error.reason.QUALITY_SEASON_NOT_FOUND":
+    "No se encontró la temporada seleccionada.",
+  "error.reason.QUALITY_SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES":
+    "Selecciona entre 1 y 1000 archivos, temporadas o títulos.",
+  "error.reason.QUALITY_TITLE_NOT_FOUND":
+    "No se encontró el título seleccionado.",
+  "error.reason.RELEASE_TOKEN_EXPIRED":
+    "Los resultados de la búsqueda caducaron. Vuelve a buscar.",
+  "error.reason.RELEASE_TOKEN_INVALID":
+    "No se pudo verificar la selección del lanzamiento. Vuelve a buscar.",
+  "error.reason.REQUEST_RULE_ENGINE_BUILD_FAILED":
+    "No se pudo construir el motor de reglas de solicitudes.",
+  "error.reason.REQUEST_RULE_FIELD_REQUIRED":
+    "Un campo obligatorio está vacío.",
+  "error.reason.REQUEST_RULE_LEASE_OUT_OF_RANGE":
+    "Una concesión debe ser de 1 a 3650 días (diez años), o para siempre.",
+  "error.reason.REQUEST_RULE_LIBRARY_FACET_MISMATCH":
+    "El tipo de la biblioteca no coincide con el tipo de los medios solicitados.",
+  "error.reason.REQUEST_RULE_LIBRARY_NOT_FOUND":
+    "No se encontró la biblioteca.",
+  "error.reason.REQUEST_RULE_DECISION_READ_FORBIDDEN":
+    "No puedes leer la decisión de esta solicitud.",
+  "error.reason.REQUEST_RULE_MEDIA_REQUESTS_INVALID":
+    "Las solicitudes de medios deben incluir identificadores externos de SMG.",
+  "error.reason.REQUEST_RULE_MEDIA_REQUEST_ID_REQUIRED":
+    "Se requiere el id de la solicitud de medios.",
+  "error.reason.REQUEST_RULE_MEDIA_REQUEST_NOT_FOUND":
+    "No se encontró la solicitud de medios.",
+  "error.reason.REQUEST_RULE_PERSON_TARGETING_PERMISSION_REQUIRED":
+    "Esta regla lee datos sobre personas concretas, así que guardarla requiere permiso para gestionar permisos. Pide a un administrador que la guarde, o reescribe la regla sin esos datos.",
+  "error.reason.REQUEST_RULE_TAG_LIMIT_EXCEEDED":
+    "Una solicitud puede llevar como máximo 16 etiquetas.",
+  "error.reason.REQUEST_RULE_RULE_EVALUATION_FAILED":
+    "Falló la evaluación de la regla.",
+  "error.reason.REQUEST_RULE_COMPILE_FAILED": "La regla no se pudo compilar.",
+  "error.reason.REQUEST_RULE_RULE_VALIDATION_FAILED":
+    "Falló la validación de la regla.",
+  "error.reason.REQUEST_RULE_SAMPLE_LIBRARY_NOT_FOUND":
+    "No se encontró la biblioteca de ejemplo.",
+  "error.reason.REQUEST_RULE_SAMPLE_REQUESTER_NOT_FOUND":
+    "No se encontró el solicitante de ejemplo.",
+  "error.reason.REQUEST_RULE_SET_NOT_FOUND":
+    "No se encontró el conjunto de reglas de solicitudes.",
+  "error.reason.REQUEST_RULE_TAG_TOO_LONG":
+    "Una etiqueta puede tener como máximo 64 caracteres.",
+  "error.reason.REQUEST_RULE_TAG_CONTAINS_UNSUPPORTED_CHARACTER":
+    "Una etiqueta contiene un carácter no compatible; usa letras, dígitos, '.', '_', '-' o espacios.",
+  "error.reason.REQUEST_RULE_TAG_REQUIRED": "La etiqueta no debe estar vacía.",
+  "error.reason.REQUEST_RULE_TAG_USES_RESERVED_PREFIX":
+    "Una etiqueta no puede empezar por el prefijo reservado 'scryer:'.",
+  "error.reason.RULE_AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR":
+    "Las actualizaciones automáticas de paquetes de reglas requieren un parche estable en la versión mayor/menor instalada.",
+  "error.reason.RULE_BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "La instalación del paquete de reglas incluido entró en conflicto con otro cambio.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES":
+    "El paquete TRaSH incluido no contiene plantillas.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_INVALID":
+    "Paquete TRaSH incluido no válido.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA":
+    "El paquete TRaSH incluido tiene una identidad o un esquema no compatibles.",
+  "error.reason.RULE_CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES":
+    "No se pueden adoptar reglas de idioma heredadas duplicadas para esta plantilla.",
+  "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
+    "Copiar una regla rastreada requiere desactivar su origen.",
   "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
     "Para desactivar la regla original se necesita una regla de la que copiar.",
+  "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
+    "Las plantillas activadas deben ser miembros únicos del paquete seleccionado.",
+  "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
+    "No se puede seleccionar un episodio al probar una regla de películas.",
+  "error.reason.RULE_EPISODE_DOES_NOT_BELONG_TITLE":
+    "El episodio no pertenece a este título.",
+  "error.reason.RULE_EPISODE_NOT_FOUND": "No se encontró el episodio.",
+  "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
+    "Se requiere un episodio al probar una regla de series o anime.",
+  "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
+    "No se pudo construir el motor de reglas.",
+  "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
+    "Los idiomas del indexador son demasiado extensos para una vista previa de puntuación.",
+  "error.reason.RULE_INPUT_RETIRED":
+    "La regla usa un campo de entrada retirado.",
+  "error.reason.RULE_MANAGED_CONVENIENCE_SETTING":
+    "Esta regla la gestiona un ajuste de conveniencia. Cambia el ajuste en lugar de editar la regla directamente.",
+  "error.reason.RULE_MANAGED_LOCALE_FILTER_FORBIDDEN":
+    "Los paquetes de idioma gestionados de TRaSH Guides usan su política de idioma predefinida y no se pueden filtrar.",
+  "error.reason.RULE_MANAGED_TRACKED_RULES_INVALID":
+    "Las reglas gestionadas o rastreadas deben copiarse antes de editarlas.",
+  "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
+    "El archivo multimedia no cubre este episodio.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
     "No se encontró este archivo multimedia en el título.",
+  "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
+    "Solo una regla activada puede usar un grupo exclusivo.",
+  "error.reason.RULE_PACK_ALREADY_INSTALLED":
+    "Este paquete de reglas ya está instalado.",
+  "error.reason.RULE_PACK_FACET_INVALID":
+    "El tipo del paquete de reglas no es válido.",
+  "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "La instalación del paquete de reglas entró en conflicto con otro cambio.",
+  "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
+    "ID de plantilla de prioridad del paquete de reglas duplicado.",
+  "error.reason.RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE":
+    "Los ajustes del paquete de reglas hacen referencia a una plantilla desconocida o eliminada.",
+  "error.reason.RULE_PACK_TEMPLATE_ID_DUPLICATED":
+    "ID de plantilla del paquete de reglas duplicado.",
+  "error.reason.RULE_PACK_UPDATE_INVALID":
+    "La actualización del paquete de reglas debe ser una versión más reciente.",
+  "error.reason.RULE_PACK_UP_TO_DATE":
+    "El paquete de reglas ya está actualizado.",
+  "error.reason.RULE_PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE":
+    "La versión o el resumen del paquete de reglas no coincidió con la publicación verificada del catálogo.",
+  "error.reason.RULE_PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME":
+    "Una vista previa no puede editar y copiar una regla al mismo tiempo.",
+  "error.reason.RULE_PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET":
+    "Una vista previa requiere un borrador o un conjunto de reglas guardado.",
+  "error.reason.RULE_PUBLISHED_INVALID":
+    "La fecha de publicación debe ser una marca de tiempo RFC 2822 o RFC 3339.",
+  "error.reason.RULE_RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW":
+    "El nombre del lanzamiento es demasiado largo para una vista previa de puntuación.",
+  "error.reason.RULE_RULES_PACK_CANNOT_COPIED":
+    "Las reglas de este paquete no se pueden copiar.",
+  "error.reason.RULE_SET_FIELD_REQUIRED":
+    "Se debe indicar al menos un campo del conjunto de reglas.",
+  "error.reason.RULE_SET_NOT_FOUND": "No se encontró el conjunto de reglas.",
+  "error.reason.RULE_SET_NOT_TRACKED_RULE_PACK":
+    "El conjunto de reglas no lo rastrea ningún paquete de reglas.",
+  "error.reason.RULE_SIZE_BYTES_CANNOT_NEGATIVE":
+    "El tamaño en bytes no puede ser negativo.",
+  "error.reason.RULE_SOURCE_INVALID":
+    "El código fuente de la regla no es válido.",
+  "error.reason.RULE_SOURCE_USES_RETIRED_FIELDS":
+    "El código fuente de la regla usa campos retirados.",
+  "error.reason.RULE_STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS":
+    "Un archivo multimedia guardado se puntúa a partir de su propio tamaño y de los datos de su listado; los datos de tamaño y listado solo se aplican a un nombre de lanzamiento.",
+  "error.reason.RULE_TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS":
+    "Un filtro de etiquetas solo se aplica a conjuntos de reglas gestionados.",
+  "error.reason.RULE_TARGETS_PERSON":
+    "Las reglas de solicitudes no pueden apuntar a una persona.",
+  "error.reason.RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT":
+    "Probar una regla guardada no puede incluir un contexto de borrador, edición o copia.",
+  "error.reason.RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH":
+    "Prueba un nombre de lanzamiento o un archivo multimedia guardado, no ambos.",
+  "error.reason.RULE_TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED":
+    "Se requieren el título y un nombre de lanzamiento o un archivo multimedia guardado.",
+  "error.reason.RULE_TITLE_REQUIRED": "Se requiere un título.",
+  "error.reason.RULE_TRACKED_COMMUNITY_PACK":
+    "Esta regla la rastrea un paquete de la comunidad. Cambia sus ajustes a través del paquete rastreado para que las revisiones de pertenencia sigan siendo atómicas, o cópiala para personalizar su contenido.",
+  "error.reason.RULE_TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED":
+    "Las actualizaciones automáticas del paquete de reglas rastreado están desactivadas.",
+  "error.reason.RULE_TRACKED_RULE_PACK_CHANGED":
+    "El paquete de reglas rastreado cambió; recarga y reinténtalo.",
+  "error.reason.RULE_TRACKED_RULE_PACK_NOT_FOUND":
+    "No se encontró el paquete de reglas rastreado.",
+  "error.reason.RULE_TRACKED_RULE_REQUIRED": "Falta una regla rastreada.",
+  "error.reason.RULE_VALIDATION_ERROR": "Error de validación de la regla.",
+  "error.reason.RULE_VALIDATION_FAILED": "Falló la validación de la regla.",
+  "error.reason.RULE_VERSION_INVALID":
+    "La versión no es una versión semántica válida.",
+  "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
+    "Los votos no pueden ser negativos.",
+  "error.reason.SCRIPTS_SCHEDULE_INVALID":
+    "La programación del script no es válida.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato guardado ya no existe.",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "Este candidato guardado ya no está disponible. Actualiza la lista e inténtalo de nuevo.",
@@ -2508,14 +3027,419 @@ const es: LocaleDictionary = {
     "Esta publicación ya está en la cola de descargas.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Hay otra búsqueda o acción de cola en curso para este título. Inténtalo de nuevo cuando termine.",
+  "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
+    "La cuenta no tiene contraseña establecida.",
+  "error.reason.SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN":
+    "Declaración de capacidad del actor desconocida.",
+  "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
+    "Admin está desactivado por SCRYER_DISABLE_DEFAULT_ADMIN; quita ese ajuste y reinicia antes de usar el administrador predeterminado.",
+  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
+    "Se requiere la contraseña del administrador.",
+  "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
+    "SCRYER_ADMIN_PASSWORD_RESET requiere SCRYER_ADMIN_PASSWORD o SCRYER_ADMIN_PASSWORD_FILE.",
+  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED":
+    "Se requiere el nombre de usuario del administrador.",
+  "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
+    "SCRYER_DISABLE_DEFAULT_ADMIN requiere otro administrador completo local activado con una contraseña utilizable.",
+  "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
+    "Anonymous está reservado para la atribución de auditoría sin autenticación.",
+  "error.reason.SECURITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "La sesión de autenticación se invalidó.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD":
+    "Este paquete de copia de seguridad está cifrado y requiere una contraseña.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
+    "Esta copia de seguridad contiene algo distinto de archivos y carpetas, así que no se puede restaurar.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
+    "El paquete de copia de seguridad no es válido.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
+    "No se encontró el paquete de copia de seguridad.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
+    "No hay suficiente espacio libre en disco para desempaquetar esta copia de seguridad y restaurarla.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
+    "El paquete de copia de seguridad todavía se está creando.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
+    "Las tablas de la copia de seguridad no coinciden con lo que esta versión de Scryer puede restaurar.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
+    "Esta copia de seguridad contiene más entradas de las que tiene una copia de seguridad de Scryer, así que no se puede restaurar.",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
+    "El manifiesto de sumas de comprobación de la copia de seguridad está incompleto.",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
+    "Una suma de comprobación de la copia de seguridad no coincide.",
+  "error.reason.SECURITY_BACKUP_CREATION_FAILED":
+    "No se pudo crear la copia de seguridad.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_SUBJECT_UNKNOWN":
+    "Sujeto de descarga de la copia de seguridad desconocido.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_FILENAME_DOES_NOT_MATCH_REQUEST":
+    "El nombre de archivo del token de descarga de la copia de seguridad no coincide con la solicitud.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_INVALID":
+    "Token de descarga de la copia de seguridad no válido.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_KIND_INVALID":
+    "Tipo de token de descarga de la copia de seguridad no válido.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "El sujeto del token de descarga de la copia de seguridad no coincide con el actor.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_EMPTY":
+    "El sujeto del token de descarga de la copia de seguridad está vacío.",
+  "error.reason.SECURITY_BACKUP_ENCRYPTION_METADATA_INVALID":
+    "Los metadatos de cifrado de la copia de seguridad no son válidos.",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY":
+    "La exportación de copias de seguridad requiere una clave maestra de cifrado configurada.",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD":
+    "La exportación de copias de seguridad requiere una contraseña no vacía.",
+  "error.reason.SECURITY_BACKUP_FILENAME_INVALID":
+    "Nombre de archivo de la copia de seguridad no válido.",
+  "error.reason.SECURITY_BACKUP_FORMAT_VERSION_UNSUPPORTED":
+    "Esta versión del formato de copia de seguridad no es compatible.",
+  "error.reason.SECURITY_BACKUP_MANIFEST_INVALID":
+    "El manifiesto de la copia de seguridad no es válido.",
+  "error.reason.SECURITY_BACKUP_MANIFEST_MISSING":
+    "Falta el manifiesto de la copia de seguridad.",
+  "error.reason.SECURITY_BACKUP_METADATA_NOT_FOUND":
+    "No se encontraron los metadatos de la copia de seguridad.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT":
+    "La ruta de una parte de la copia de seguridad sale de la raíz del paquete.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_INVALID":
+    "La ruta de una parte de la copia de seguridad debe ser un archivo normal.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_UNREADABLE":
+    "La ruta de una parte de la copia de seguridad no se puede leer.",
+  "error.reason.SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS":
+    "Se requiere una contraseña para las copias de seguridad completas.",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_INVALID":
+    "El contenido de secretos de la copia de seguridad no es válido.",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_MISSING":
+    "Falta el contenido de secretos de la copia de seguridad.",
+  "error.reason.SECURITY_BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS":
+    "El administrador inicial no tiene credenciales utilizables.",
+  "error.reason.SECURITY_BOOTSTRAP_ADMIN_PASSWORD_REQUIRED":
+    "Un nuevo administrador inicial requiere SCRYER_ADMIN_PASSWORD o SCRYER_ADMIN_PASSWORD_FILE.",
+  "error.reason.SECURITY_CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER":
+    "No se puede cambiar el estado de inicio de sesión del usuario actual.",
+  "error.reason.SECURITY_CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "No se puede crear admin mientras SCRYER_DISABLE_DEFAULT_ADMIN sea true.",
+  "error.reason.SECURITY_CANNOT_DELETE_CURRENT_USER":
+    "No se puede eliminar el usuario actual.",
+  "error.reason.SECURITY_CANNOT_DELETE_DEFAULT_ADMIN":
+    "No se puede eliminar el administrador predeterminado; desactiva su inicio de sesión en su lugar.",
+  "error.reason.SECURITY_CANNOT_DELETE_LAST_FULL_ADMINISTRATOR":
+    "No se puede eliminar el último administrador completo.",
+  "error.reason.SECURITY_CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR":
+    "No se puede degradar al último administrador completo.",
+  "error.reason.SECURITY_CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR":
+    "No se puede desactivar admin sin otro administrador utilizable.",
+  "error.reason.SECURITY_CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR":
+    "No se puede desactivar el último administrador completo utilizable.",
+  "error.reason.SECURITY_CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "No se puede aprovisionar ni seleccionar admin mientras SCRYER_DISABLE_DEFAULT_ADMIN sea true.",
+  "error.reason.SECURITY_CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS":
+    "No puedes quitar tu propio acceso de gestión de usuarios o de gestión de permisos.",
+  "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
+    "No puedes restablecer tus propios factores de autenticación.",
+  "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
+    "No se puede resolver la clave de firma de descarga de copias de seguridad para este usuario.",
+  "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":
+    "No se puede resolver la clave de firma de candidatos de lanzamiento para este usuario.",
+  "error.reason.SECURITY_CONNECTION_DISABLED":
+    "Esta conexión de inicio de sesión está desactivada.",
+  "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
+    "Esta conexión de inicio de sesión no está configurada para el inicio de sesión externo.",
+  "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
+    "No se pudo asignar un nombre de usuario de Scryer a la cuenta externa.",
+  "error.reason.SECURITY_CREDENTIALS_INVALID": "Credenciales no válidas.",
+  "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
+    "Credenciales no disponibles.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INCORRECT":
+    "La contraseña actual es incorrecta.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INVALID":
+    "Contraseña actual no válida.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED":
+    "Se requiere la contraseña actual.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED_REAUTHENTICATION":
+    "Se requiere la contraseña actual para volver a autenticarte.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "La credencial de llave de acceso detectable cambió durante la autenticación.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_RESOLVED_USER":
+    "La credencial de llave de acceso detectable no pertenece al usuario resuelto.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND":
+    "No se encontró la credencial de llave de acceso detectable.",
+  "error.reason.SECURITY_EMBY_ACCOUNT_ALREADY_LINKED_INVITED":
+    "La cuenta de Emby ya está vinculada o invitada.",
+  "error.reason.SECURITY_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "La conexión de Emby no tiene una identidad de servidor verificada.",
+  "error.reason.SECURITY_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "El inicio de sesión con Emby Connect está desactivado para esta conexión.",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SAVED_INTEGRATION_API_KEY":
+    "Las invitaciones de Emby requieren una clave de API de integración guardada.",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SELECTING_EMBY_USER_PICKER":
+    "Las invitaciones de Emby requieren seleccionar un usuario de Emby en el selector.",
+  "error.reason.SECURITY_EMBY_SIGN_FAILED":
+    "Falló el inicio de sesión con Emby.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_HEADER_TRUNCATED":
+    "El encabezado de la copia de seguridad cifrada está truncado.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED":
+    "El encabezado de metadatos de la copia de seguridad cifrada está truncado.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_TRUNCATED":
+    "Los metadatos de la copia de seguridad cifrada están truncados.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID":
+    "La longitud del contenido de la copia de seguridad cifrada no es válida.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED":
+    "La longitud del contenido de la copia de seguridad cifrada está truncada.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID":
+    "El contenido de la copia de seguridad cifrada está truncado o no es válido.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
+    "Esta versión de copia de seguridad cifrada no es compatible.",
+  "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
+    "Los usuarios gestionados externamente no pueden establecer una contraseña de Scryer.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
+    "La cuenta externa está desactivada.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
+    "La cuenta externa está desactivada y debe repararla un administrador.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_FOUND":
+    "No se encontró la cuenta externa.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_INVITED":
+    "La cuenta externa no está invitada.",
+  "error.reason.SECURITY_FAILED_COMPUTE_NEXT_BACKUP_DAY":
+    "No se pudo calcular el próximo día de copia de seguridad.",
+  "error.reason.SECURITY_FAILED_DECRYPT_BACKUP_BUNDLE":
+    "No se pudo descifrar el paquete de copia de seguridad: contraseña incorrecta o datos dañados.",
+  "error.reason.SECURITY_FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD":
+    "No se pudo derivar la clave de cifrado de la copia de seguridad a partir de la contraseña.",
+  "error.reason.SECURITY_FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "No se pudo completar la autenticación con llave de acceso detectable.",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_AUTHENTICATION":
+    "No se pudo completar la autenticación con llave de acceso.",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION":
+    "No se pudo completar el registro de la llave de acceso.",
+  "error.reason.SECURITY_FAILED_IDENTIFY_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "No se pudo identificar la autenticación con llave de acceso detectable.",
+  "error.reason.SECURITY_FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME":
+    "No se pudo resolver la hora local configurada de la copia de seguridad.",
+  "error.reason.SECURITY_FAILED_START_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "No se pudo iniciar la autenticación con llave de acceso detectable.",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_AUTHENTICATION":
+    "No se pudo iniciar la autenticación con llave de acceso.",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_REGISTRATION":
+    "No se pudo iniciar el registro de la llave de acceso.",
+  "error.reason.SECURITY_JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED":
+    "La cuenta de Jellyfin ya está vinculada o invitada.",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED":
+    "La autorización de la conexión de Jellyfin cambió.",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_UNAVAILABLE":
+    "La conexión de Jellyfin no está disponible.",
+  "error.reason.SECURITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Credenciales de Jellyfin no válidas.",
+  "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
+    "Las invitaciones de Jellyfin requieren seleccionar un usuario de Jellyfin en el selector.",
+  "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
+    "Las invitaciones de Jellyfin requieren una clave de API de Jellyfin guardada para que Scryer pueda resolver el id de usuario inmutable.",
+  "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
+    "La autorización del vínculo de Jellyfin cambió.",
+  "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
+    "El ID de usuario de Jellyfin no es válido.",
+  "error.reason.SECURITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Falló la verificación del usuario de Jellyfin.",
+  "error.reason.SECURITY_LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN":
+    "No se puede desvincular el último inicio de sesión externo sin una contraseña local o una llave de acceso.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED":
+    "El desafío de verificación del inicio de sesión ya se usó.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_EXPIRED":
+    "El desafío de verificación del inicio de sesión ha caducado.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_INVALIDATED":
+    "El desafío de verificación del inicio de sesión se invalidó.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE":
+    "El desafío de verificación del inicio de sesión no está disponible.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_USER_UNAVAILABLE":
+    "El usuario de la verificación del inicio de sesión no está disponible.",
+  "error.reason.SECURITY_MALFORMED_BACKUP_DOWNLOAD_TOKEN":
+    "Token de descarga de la copia de seguridad con formato incorrecto.",
+  "error.reason.SECURITY_MALFORMED_TOKEN": "Token con formato incorrecto.",
+  "error.reason.SECURITY_MANUAL_BACKUP_ALREADY_RUNNING":
+    "Ya hay una copia de seguridad manual en curso.",
+  "error.reason.SECURITY_NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD":
+    "La nueva contraseña debe ser distinta de la contraseña temporal.",
+  "error.reason.SECURITY_NOT_ENABLED":
+    "Este proveedor de inicio de sesión no está activado para este uso.",
+  "error.reason.SECURITY_OAUTH_CLIENT_UNAVAILABLE":
+    "El cliente OAuth no está disponible.",
+  "error.reason.SECURITY_OAUTH_GRANT_UNAVAILABLE":
+    "La concesión OAuth no es apta para la vinculación con Jellyfin.",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "Los tokens OAuth no pueden llevar capacidades de actor.",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS":
+    "Los tokens OAuth no pueden llevar permisos de la aplicación.",
+  "error.reason.SECURITY_OAUTH_TOKEN_CLAIMS_INVALID":
+    "Declaraciones del token OAuth no válidas.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_NOT_CONFIGURED":
+    "La autenticación con llave de acceso no está configurada.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID":
+    "Contenido de la respuesta de autenticación con llave de acceso no válido.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_UNAVAILABLE_WHILE_FORM_LOGIN_DISABLED":
+    "La autenticación con llave de acceso no está disponible mientras el inicio de sesión con formulario esté desactivado.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_CURRENT_USER":
+    "El desafío de la llave de acceso no pertenece al usuario actual.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "El desafío de la llave de acceso no pertenece a esta verificación del inicio de sesión.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_EXPIRED":
+    "El desafío de la llave de acceso ha caducado.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_ACTOR_BOUND":
+    "El desafío de la llave de acceso no está vinculado a un actor.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY":
+    "El desafío de la llave de acceso no es una ceremonia de autenticación.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_FOUND":
+    "No se encontró el desafío de la llave de acceso.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY":
+    "El desafío de la llave de acceso no es una ceremonia de registro.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_SESSION_INVALIDATED":
+    "La sesión del desafío de la llave de acceso se ha invalidado.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY":
+    "El desafío de la llave de acceso guardó una ceremonia de autenticación.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY":
+    "El desafío de la llave de acceso guardó una ceremonia de registro.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_AUTHENTICATION_PURPOSE":
+    "El desafío de la llave de acceso tiene un propósito de autenticación inesperado.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_REGISTRATION_PURPOSE":
+    "El desafío de la llave de acceso tiene un propósito de registro inesperado.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "La credencial de la llave de acceso cambió durante la autenticación.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_CHALLENGE_USER":
+    "La credencial de la llave de acceso no pertenece al usuario del desafío.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "La credencial de la llave de acceso no pertenece a esta verificación del inicio de sesión.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_ID_ALREADY_REGISTERED":
+    "Ya hay registrada una llave de acceso con este id de credencial.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_NOT_FOUND":
+    "No se encontró la credencial de la llave de acceso.",
+  "error.reason.SECURITY_PASSKEY_FACTOR_UNAVAILABLE":
+    "El factor de llave de acceso ya no está disponible.",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_CHALLENGE_BELONGS_ANOTHER_USER":
+    "El desafío de reautenticación con llave de acceso pertenece a otro usuario.",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "La reautenticación con llave de acceso no está disponible para esta cuenta.",
+  "error.reason.SECURITY_PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID":
+    "Contenido de la respuesta de registro de la llave de acceso no válido.",
+  "error.reason.SECURITY_PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID":
+    "Declaraciones del token de registro de cambio de contraseña no válidas.",
+  "error.reason.SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED":
+    "Versión del hash de contraseña no compatible.",
+  "error.reason.SECURITY_PASSWORD_OUT_OF_RANGE":
+    "La contraseña debe tener al menos {{minLength}} caracteres.",
+  "error.passwordLengthRequirement":
+    "La contraseña no cumple el requisito de longitud configurado.",
+  "error.reason.SECURITY_PASSWORD_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "La reautenticación con contraseña no está disponible para esta cuenta.",
+  "error.reason.SECURITY_PASSWORD_REQUIRED": "Se requiere la contraseña.",
+  "error.reason.SECURITY_PLEX_ACCOUNT_ALREADY_LINKED_INVITED":
+    "La cuenta de Plex ya está vinculada o invitada.",
+  "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
+    "Las invitaciones de Plex requieren seleccionar un usuario de Plex en el selector.",
+  "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
+    "Las invitaciones de Plex requieren un token de Plex guardado para que Scryer pueda resolver el id de usuario inmutable.",
+  "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
+    "Se requiere descubrir el servidor Plex antes de usar Plex para la autenticación.",
+  "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
+    "El directorio de copia de seguridad preparado contiene una entrada no compatible.",
+  "error.reason.SECURITY_RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT":
+    "El inicio de sesión de recovery-admin lo gestiona el entorno.",
+  "error.reason.SECURITY_RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN":
+    "El usuario administrador de recuperación se gestiona externamente y no se puede reparar para el inicio de sesión local.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_EXPIRED":
+    "El candidato de lanzamiento caducó; vuelve a buscar.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_EMPTY_EPISODE_SET_SCOPE":
+    "El token del candidato de lanzamiento tiene un ámbito de conjunto de episodios vacío.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_KIND_INVALID":
+    "Tipo de token del candidato de lanzamiento no válido.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_COLLECTION_SCOPE_ID":
+    "Al token del candidato de lanzamiento le falta el id del ámbito de colección.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SCOPE_ID":
+    "Al token del candidato de lanzamiento le falta el id del ámbito de episodio.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SET_SCOPE_ID":
+    "Al token del candidato de lanzamiento le falta el id del ámbito de conjunto de episodios.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_SERIES_MOVIE_SCOPE_ID":
+    "Al token del candidato de lanzamiento le falta el id del ámbito de película de la serie.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_HINT":
+    "El token del candidato de lanzamiento requiere una pista de origen.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_TITLE":
+    "El token del candidato de lanzamiento requiere un título de origen.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SCOPE_DOES_NOT_MATCH_REQUEST":
+    "El ámbito del token del candidato de lanzamiento no coincide con la solicitud.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "El sujeto del token del candidato de lanzamiento no coincide con el actor.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_TITLE_DOES_NOT_MATCH_REQUEST":
+    "El título del token del candidato de lanzamiento no coincide con la solicitud.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE":
+    "El token del candidato de lanzamiento tiene un ámbito desconocido.",
+  "error.reason.SECURITY_RELEASE_REPORTS_SEEDERS_BELOW_MINIMUM_INDEXER":
+    "El lanzamiento indica menos seeders que el mínimo de este indexador.",
+  "error.reason.SECURITY_REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE":
+    "El factor de verificación del inicio de sesión solicitado no está disponible.",
+  "error.reason.SECURITY_RESERVED_INSTANCE_RECOVERY":
+    "El nombre de usuario recovery-admin está reservado para la recuperación de la instancia.",
+  "error.reason.SECURITY_RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "Los tokens de autenticación restringidos no pueden llevar capacidades de actor.",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME":
+    "SCRYER_ADMIN_USERNAME entra en conflicto con un nombre de usuario existente; usa su escritura exacta guardada.",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR":
+    "SCRYER_ADMIN_USERNAME debe nombrar a un administrador local no reservado.",
+  "error.reason.SECURITY_SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR":
+    "La cuenta inicial seleccionada ya debe ser un administrador completo local activado; usa la recuperación en caso de bloqueo.",
+  "error.reason.SECURITY_SELECTED_EMBY_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "No se encontró el usuario de Emby seleccionado en el servidor configurado.",
+  "error.reason.SECURITY_SELECTED_JELLYFIN_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "No se encontró el usuario de Jellyfin seleccionado en el servidor configurado.",
+  "error.reason.SECURITY_SELECTED_PLEX_USER_NOT_FOUND_CONFIGURED_ACCOUNT":
+    "No se encontró el usuario de Plex seleccionado en la cuenta configurada.",
+  "error.reason.SECURITY_SESSION_DURATION_OUT_OF_RANGE":
+    "La duración de la sesión debe estar entre 1 y 365 días.",
+  "error.reason.SECURITY_TOKEN_INVALID": "Token no válido.",
+  "error.reason.SECURITY_TOKEN_SUBJECT_NO_LONGER_EXISTS":
+    "El sujeto del token ya no existe.",
+  "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN":
+    "Sujeto del token desconocido.",
+  "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP ya está activado.",
   "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
     "El desafío TOTP caducó o no existe. Vuelve a iniciar sesión.",
+  "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
+    "El desafío de registro de TOTP ha caducado.",
+  "error.reason.SECURITY_USERNAME_REQUIRED":
+    "Se requiere el nombre de usuario.",
+  "error.reason.SECURITY_USER_ALREADY_EXISTS": "Este usuario ya existe.",
+  "error.reason.SECURITY_USER_NOT_FOUND": "No se encontró el usuario.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "Cambia tu propia contraseña desde tu perfil, no desde la gestión de usuarios.",
+  "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID":
+    "Hash de contraseña v2 no válido.",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
+    "La conexión de la identidad externa verificada no coincidió con la conexión solicitada.",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_PROVIDER_DID_NOT_MATCH_REQUESTED_PROVIDER":
+    "El proveedor de la identidad externa verificada no coincidió con el proveedor solicitado.",
+  "error.reason.SERVICES_ACTION_PERMISSION_DENIED":
+    "No tienes permiso para realizar esta acción.",
+  "error.reason.SERVICES_COMPLETED_DOWNLOAD_NOT_FOUND":
+    "No se encontró la descarga completada.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED":
+    "El cliente de descarga tiene asignado un proxy que está desactivado.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "Se requiere el id del elemento del cliente de descarga.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
     "Este cliente de descarga usa un proxy que ya no existe. Elige otro proxy para él.",
+  "error.reason.SERVICES_LIBRARY_ACCESS_DENIED":
+    "No tienes acceso a esta biblioteca.",
+  "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
+    "Operación de mantenimiento en curso.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG no devolvió metadatos para esta película.",
+  "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED":
+    "Se requiere una identidad de título.",
+  "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE":
+    "Los ids de título deben ser positivos.",
+  "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
+    "El intervalo de sondeo de adquisición debe ser de al menos 1 segundo.",
+  "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
+    "Los umbrales de adquisición no pueden ser negativos.",
+  "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
+    "El intervalo de recorrido de adquisición debe ser de al menos 1 segundo.",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
+    "Los ajustes específicos de anime requieren una biblioteca de anime.",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
+    "Los ajustes específicos de anime requieren el ámbito anime.",
   "wanted.standby": "Reserva · {{count}}",
   "wanted.standbyTooltip":
     "Se probarán {{count}} candidatos guardados si falla la captura actual.",
@@ -4397,14 +5321,68 @@ const es: LocaleDictionary = {
   "title.preferredAudioLanguages": "Idiomas de audio preferidos",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer no reconoce ese idioma de audio.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
+    "Las copias de seguridad automáticas requieren una clave de copia de seguridad.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
     "La clave de copias de seguridad automáticas no se puede borrar mientras estén activadas. Desactiva primero las copias de seguridad automáticas.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
+    "La clave de copia de seguridad automática no se puede reemplazar y borrar en la misma solicitud.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
+    "La clave de copia de seguridad automática debe tener al menos 8 caracteres que no sean espacios en blanco.",
+  "error.reason.SETTINGS_BACKUP_PATH_INVALID":
+    "La ruta de copias de seguridad debe ser un directorio.",
+  "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
+    "No se puede escribir en la ruta de copias de seguridad.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
+    "No se puede quitar este perfil de calidad porque es el predeterminado global.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS":
+    "No se puede quitar este perfil de calidad porque una biblioteca lo permite para solicitudes.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES":
+    "No se puede quitar este perfil de calidad porque lo usa una biblioteca.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED":
+    "No se puede quitar este perfil de calidad porque es el perfil configurado para un tipo de medio.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE":
+    "No se puede quitar este perfil de calidad porque lo usan solicitudes de medios pendientes.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE":
+    "No se puede quitar este perfil de calidad porque lo usan títulos.",
+  "error.reason.SETTINGS_CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER":
+    "No se pueden guardar y restablecer los proxies de confianza a la vez.",
+  "error.reason.SETTINGS_CATALOG_VIEW_COLUMNS_INVALID":
+    "Las columnas de la vista del catálogo deben coincidir con la clase de dispositivo y el tipo guardados.",
+  "error.reason.SETTINGS_CERTIFICATE_BUNDLE_EMPTY":
+    "El paquete de certificados de confianza no contenía ningún certificado X.509 legible.",
+  "error.reason.SETTINGS_CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN":
+    "Cambia la contraseña del administrador predeterminado antes de activar el inicio de sesión con formulario.",
+  "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
+    "Configura un inicio de sesión de administrador completo activado antes de activar el inicio de sesión con formulario.",
+  "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
+    "El límite de ámbito por ciclo de convergencia debe ser al menos 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Este tipo de medio no tiene biblioteca predeterminada.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "La disponibilidad predeterminada de películas debe ser announced, in_cinemas o released.",
+  "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
+    "Se requiere el id del perfil de retraso.",
+  "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
+    "Un perfil de retraso nombra una biblioteca desconocida.",
+  "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
+    "No se encontró el perfil de retraso.",
   "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
     "Cada entrada de enrutamiento de clientes de descarga debe indicar un cliente de descarga.",
+  "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
+    "Cada entrada de certificado de confianza debe contener exactamente un certificado X.509.",
+  "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY":
+    "No se pudo crear el directorio de copias de seguridad.",
+  "error.reason.SETTINGS_FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE":
+    "No se pudo analizar el contenido PEM final del certificado de confianza.",
+  "error.reason.SETTINGS_FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK":
+    "No se pudo analizar el bloque PEM del certificado de confianza.",
+  "error.reason.SETTINGS_FAILED_REMOVE_BACKUP_PATH_PROBE":
+    "No se pudo quitar la sonda de la ruta de copias de seguridad.",
+  "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
+    "El inicio de sesión con formulario no se puede desactivar mientras SCRYER_DISABLE_DEFAULT_ADMIN sea true, porque funcionar sin inicio de sesión usa la cuenta de administrador predeterminada; quita primero ese ajuste y reinicia.",
+  "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
+    "Los días de retención del historial deben ser al menos 1.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
     "Cada entrada de enrutamiento de indexadores debe indicar un indexador.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
