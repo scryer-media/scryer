@@ -3,14 +3,15 @@ use chrono::{DateTime, Utc};
 use std::collections::HashSet;
 
 use scryer_application::{
-    AppError, AppResult, ArchiveExtractionRecord, ArchiveExtractionRepository,
-    ArchiveExtractionState, ArchiveScratchSummary, UnsettledArchiveExtraction,
+    AppError, AppResult, ArchiveExtractionFailureKind, ArchiveExtractionRecord,
+    ArchiveExtractionRepository, ArchiveExtractionState, ArchiveScratchSummary,
+    UnsettledArchiveExtraction,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const COLUMNS: &str = "client_id, client_item_id, state, workspace_path, archive_digest, \
-                       attempts, last_reason_code, output_count, output_bytes, \
+                       attempts, last_reason_code, last_failure_kind, output_count, output_bytes, \
                        next_attempt_at, settled_at, created_at, updated_at";
 
 /// `archive_extractions` (migration 0357): one row per tracked download whose
@@ -77,6 +78,16 @@ fn record_from_row(row: &SqlRow) -> AppResult<ArchiveExtractionRecord> {
         archive_digest: row.opt_text("archive_digest")?,
         attempts: row.i64("attempts")?.clamp(0, i64::from(u32::MAX)) as u32,
         last_reason_code: row.opt_text("last_reason_code")?,
+        last_failure_kind: row
+            .opt_text("last_failure_kind")?
+            .map(|kind| {
+                ArchiveExtractionFailureKind::parse(&kind).ok_or_else(|| {
+                    AppError::Repository(format!(
+                        "unknown archive extraction failure kind {kind:?}"
+                    ))
+                })
+            })
+            .transpose()?,
         output_count: row.i64("output_count")?.max(0) as u64,
         output_bytes: row.i64("output_bytes")?.max(0) as u64,
         next_attempt_at: row.opt_timestamp("next_attempt_at")?,
@@ -177,13 +188,14 @@ impl ArchiveExtractionRepository for ArchiveExtractionStore {
                     SqlExec::Tx(tx),
                     &format!(
                         "INSERT INTO archive_extractions ({COLUMNS}) \
-                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}) \
+                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}) \
                          ON CONFLICT(client_id, client_item_id) DO UPDATE SET \
                             state = excluded.state, \
                             workspace_path = excluded.workspace_path, \
                             archive_digest = excluded.archive_digest, \
                             attempts = excluded.attempts, \
                             last_reason_code = excluded.last_reason_code, \
+                            last_failure_kind = excluded.last_failure_kind, \
                             output_count = excluded.output_count, \
                             output_bytes = excluded.output_bytes, \
                             next_attempt_at = excluded.next_attempt_at, \
@@ -199,6 +211,7 @@ impl ArchiveExtractionRepository for ArchiveExtractionStore {
                         SqlArg::OptText(record.archive_digest),
                         SqlArg::I64(i64::from(record.attempts)),
                         SqlArg::OptText(record.last_reason_code),
+                        SqlArg::OptText(record.last_failure_kind.map(|kind| kind.as_str().to_string())),
                         SqlArg::I64(i64::try_from(record.output_count).unwrap_or(i64::MAX)),
                         SqlArg::I64(i64::try_from(record.output_bytes).unwrap_or(i64::MAX)),
                         SqlArg::OptTimestamp(record.next_attempt_at),
@@ -393,6 +406,12 @@ mod tests {
         .execute(&pool)
         .await
         .expect("archive extraction migration applies");
+        sqlx::raw_sql(include_str!(
+            "../../../../scryer/src/db/migrations/0375_archive_extraction_failure_kind.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("archive extraction failure kind migration applies");
         ArchiveExtractionStore::new(StoreDatastore::Sqlite {
             pool,
             writer_gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -412,6 +431,7 @@ mod tests {
             archive_digest: Some("digest".to_string()),
             attempts: 1,
             last_reason_code: None,
+            last_failure_kind: None,
             output_count: 0,
             output_bytes: 0,
             next_attempt_at: None,
@@ -434,6 +454,7 @@ mod tests {
         let extracted = ArchiveExtractionRecord {
             state: ArchiveExtractionState::Extracted,
             last_reason_code: Some("ARCHIVE_EXTRACTION_INTERRUPTED".to_string()),
+            last_failure_kind: Some(ArchiveExtractionFailureKind::Environment),
             output_count: 3,
             output_bytes: 5_000_000_000,
             next_attempt_at: Some(at(5)),

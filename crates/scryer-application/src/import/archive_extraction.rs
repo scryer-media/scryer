@@ -10,8 +10,10 @@
 //! Nothing is written for a download without archives, or while no installed
 //! plugin can extract them.
 //!
-//! A download gets [`MAX_ATTEMPTS`] attempts, spaced by a backoff; after that
-//! it is blocked until an operator retries. The workspace lives as long as the
+//! A download gets [`MAX_ATTEMPTS`] attempts that fail on its archives'
+//! content, spaced by a backoff; after that it is blocked until an operator
+//! retries. A failure on Scryer's side (a restart, a timeout, a full disk, a
+//! taken workspace) backs off and is retried without counting. The workspace lives as long as the
 //! download is unsettled: it goes when the download is imported, and a day
 //! after the download ends any other way. A download the tracker stopped
 //! following, or whose client is no longer configured, counts as ended.
@@ -86,6 +88,45 @@ impl ArchiveExtractionState {
     }
 }
 
+/// What a failed extraction attempt failed on. Only a failure of the archives
+/// themselves counts toward blocking the download, and only a block caused
+/// by them fails the download it came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchiveExtractionFailureKind {
+    /// The archives are corrupt, incomplete, unsupported or otherwise invalid.
+    Content,
+    /// Scryer's side failed: a restart, a timeout, a full disk, a taken
+    /// workspace, a read or write it could not make. Retried, never counted.
+    Environment,
+}
+
+impl ArchiveExtractionFailureKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Content => "content",
+            Self::Environment => "environment",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "content" => Self::Content,
+            "environment" => Self::Environment,
+            _ => return None,
+        })
+    }
+
+    /// The kind of an extraction error. The extractor turns a failure of the
+    /// archives into `ArchiveExtractionFailed`; anything else is Scryer's side.
+    fn of(error: &AppError) -> Self {
+        if matches!(error, AppError::ArchiveExtractionFailed { .. }) {
+            Self::Content
+        } else {
+            Self::Environment
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArchiveExtractionRecord {
     pub client_id: String,
@@ -93,9 +134,14 @@ pub struct ArchiveExtractionRecord {
     pub state: ArchiveExtractionState,
     pub workspace_path: String,
     pub archive_digest: Option<String>,
-    /// Extraction attempts started, including one a restart interrupted.
+    /// Attempts counted against [`MAX_ATTEMPTS`]: those that failed on the
+    /// archives' content, and one running now.
     pub attempts: u32,
     pub last_reason_code: Option<String>,
+    /// What the last failed attempt failed on, beside its reason code. `None`
+    /// with no failure since the count started, and on a row written before
+    /// the kind was stored, whose attempts are then not counted.
+    pub last_failure_kind: Option<ArchiveExtractionFailureKind>,
     pub output_count: u64,
     pub output_bytes: u64,
     pub next_attempt_at: Option<DateTime<Utc>>,
@@ -378,6 +424,7 @@ impl DownloadExtractionKey {
             archive_digest: None,
             attempts: 1,
             last_reason_code: None,
+            last_failure_kind: None,
             output_count: 0,
             output_bytes: 0,
             next_attempt_at: None,
@@ -1052,21 +1099,23 @@ pub(crate) async fn extract_download_archives(
             }
             ArchiveExtractionState::Extracting => {
                 // Nothing in this process runs it, so the process that did
-                // stopped. That attempt counts, and its partial output goes.
+                // stopped. A stop is Scryer's side, so that attempt does not
+                // count; its partial output goes, and the next pass retries.
                 archive_extractor::remove_download_workspace(&recorded, &owner_id).await;
-                record.state = if record.attempts >= MAX_ATTEMPTS {
-                    ArchiveExtractionState::Blocked
-                } else {
-                    ArchiveExtractionState::Failed
-                };
+                record.state = ArchiveExtractionState::Failed;
+                record.attempts = counted_attempts(record).saturating_sub(1);
                 record.last_reason_code = Some(reasons::INTERRUPTED.to_string());
+                record.last_failure_kind = Some(ArchiveExtractionFailureKind::Environment);
                 record.updated_at = now;
                 repository.save(record).await?;
-                if record.state == ArchiveExtractionState::Blocked {
-                    return Err(blocked_error());
-                }
             }
-            ArchiveExtractionState::Blocked => return Err(blocked_error()),
+            // Only the archives' own failures block. A row blocked before the
+            // kind was stored counts as Scryer's side and is tried again.
+            ArchiveExtractionState::Blocked
+                if record.last_failure_kind == Some(ArchiveExtractionFailureKind::Content) =>
+            {
+                return Err(blocked_error());
+            }
             ArchiveExtractionState::Failed
                 if record.next_attempt_at.is_some_and(|due| due > now) =>
             {
@@ -1116,7 +1165,7 @@ pub(crate) async fn extract_download_archives(
     let attempts = previous
         .as_ref()
         .filter(|record| record.state != ArchiveExtractionState::Extracted)
-        .map_or(0, |record| record.attempts)
+        .map_or(0, counted_attempts)
         .saturating_add(1);
     let base = ArchiveExtractionRecord {
         client_id: key.client_id.clone(),
@@ -1128,6 +1177,10 @@ pub(crate) async fn extract_download_archives(
         last_reason_code: previous
             .as_ref()
             .and_then(|record| record.last_reason_code.clone()),
+        last_failure_kind: previous
+            .as_ref()
+            .filter(|record| record.state != ArchiveExtractionState::Extracted)
+            .and_then(|record| record.last_failure_kind),
         output_count: 0,
         output_bytes: 0,
         next_attempt_at: None,
@@ -1137,11 +1190,11 @@ pub(crate) async fn extract_download_archives(
         updated_at: now,
     };
     if occupied {
-        // Only an operator can clear the path, so a taken workspace counts
-        // as an attempt and ends blocked rather than being retried forever.
+        // A taken workspace is not the archives' fault: it backs off and is
+        // retried, never counted, until the path is cleared.
         let error = workspace_occupied_error();
         let saved = repository
-            .save(&failed_attempt(base, reasons::WORKSPACE_OCCUPIED, now))
+            .save(&environment_failure(base, reasons::WORKSPACE_OCCUPIED, now))
             .await;
         if saved.is_err() {
             tracing::warn!("archive extraction refusal could not be recorded");
@@ -1176,6 +1229,7 @@ pub(crate) async fn extract_download_archives(
                 .save(&ArchiveExtractionRecord {
                     state: ArchiveExtractionState::Extracted,
                     last_reason_code: None,
+                    last_failure_kind: None,
                     output_count: output.files,
                     output_bytes: output.bytes,
                     updated_at: app.runtime.environment.now(),
@@ -1220,7 +1274,14 @@ pub(crate) async fn extract_download_archives(
                     ..extracting
                 }
             } else {
-                failed_attempt(extracting, failure_reason, finished)
+                match ArchiveExtractionFailureKind::of(&error) {
+                    ArchiveExtractionFailureKind::Content => {
+                        failed_attempt(extracting, failure_reason, finished)
+                    }
+                    ArchiveExtractionFailureKind::Environment => {
+                        environment_failure(extracting, failure_reason, finished)
+                    }
+                }
             };
             let blocked = record.state == ArchiveExtractionState::Blocked;
             if repository.save(&record).await.is_err() {
@@ -1248,8 +1309,19 @@ pub(crate) async fn extract_download_archives(
     }
 }
 
-/// A failed attempt: retried after its backoff, or blocked once it was the
-/// last allowed.
+/// Attempts of `record` that count against [`MAX_ATTEMPTS`]. A row with no
+/// failure kind was either never failed or written before the kind was
+/// stored; neither has attempts that count.
+fn counted_attempts(record: &ArchiveExtractionRecord) -> u32 {
+    if record.last_failure_kind.is_some() {
+        record.attempts
+    } else {
+        0
+    }
+}
+
+/// An attempt that failed on the archives' content: retried after its
+/// backoff, or blocked once it was the last allowed.
 fn failed_attempt(
     record: ArchiveExtractionRecord,
     reason: &str,
@@ -1263,7 +1335,27 @@ fn failed_attempt(
             ArchiveExtractionState::Failed
         },
         last_reason_code: Some(reason.to_string()),
+        last_failure_kind: Some(ArchiveExtractionFailureKind::Content),
         next_attempt_at: (!blocked).then(|| now + attempt_backoff(record.attempts)),
+        updated_at: now,
+        ..record
+    }
+}
+
+/// An attempt that failed on Scryer's side: it is given back, so it never
+/// blocks the download, and the next one waits out the backoff.
+fn environment_failure(
+    record: ArchiveExtractionRecord,
+    reason: &str,
+    now: DateTime<Utc>,
+) -> ArchiveExtractionRecord {
+    let attempts = record.attempts.saturating_sub(1);
+    ArchiveExtractionRecord {
+        state: ArchiveExtractionState::Failed,
+        attempts,
+        last_reason_code: Some(reason.to_string()),
+        last_failure_kind: Some(ArchiveExtractionFailureKind::Environment),
+        next_attempt_at: Some(now + attempt_backoff(attempts)),
         updated_at: now,
         ..record
     }
@@ -1292,6 +1384,7 @@ pub(crate) async fn reset_download_extraction(app: &AppUseCase, key: &DownloadEx
             state: ArchiveExtractionState::Pending,
             attempts: 0,
             last_reason_code: None,
+            last_failure_kind: None,
             next_attempt_at: None,
             settled_at: None,
             updated_at: app.runtime.environment.now(),

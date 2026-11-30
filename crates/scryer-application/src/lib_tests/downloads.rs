@@ -24925,6 +24925,9 @@ mod held_sources {
         /// partial file into its output directory, then reports failure.
         struct FailingArchiveClient {
             calls: Arc<std::sync::atomic::AtomicUsize>,
+            /// The reported failure: `corrupt_archive` fails on the archives'
+            /// content; a code the host does not classify is Scryer's side.
+            error_code: &'static str,
         }
 
         #[async_trait::async_trait]
@@ -24952,7 +24955,7 @@ mod held_sources {
                     expanded_bytes: None,
                     copied_bytes: None,
                     staged_bytes: None,
-                    error_code: Some("corrupt_archive".to_string()),
+                    error_code: Some(self.error_code.to_string()),
                     message: None,
                 })
             }
@@ -25091,6 +25094,7 @@ mod held_sources {
                 Arc::new(ExtractingArchiveProvider {
                     client: Arc::new(FailingArchiveClient {
                         calls: calls.clone(),
+                        error_code: "corrupt_archive",
                     }),
                 });
             let app = &download.fixture.app;
@@ -25125,7 +25129,7 @@ mod held_sources {
         }
 
         #[tokio::test]
-        async fn an_interrupted_extraction_counts_and_its_partial_output_is_replaced() {
+        async fn an_interrupted_extraction_does_not_count_and_its_partial_output_is_replaced() {
             let download = archive_download("Interrupted Extraction Movie").await;
             let output_dirs = OutputDirs::default();
             let provider = extracting_provider(&download.video_name, &output_dirs);
@@ -25149,7 +25153,10 @@ mod held_sources {
             assert_eq!(output_dirs.lock().unwrap().len(), 2);
             let record = download.key.record_in(app).await.unwrap();
             assert_eq!(record.state, crate::ArchiveExtractionState::Extracted);
-            assert_eq!(record.attempts, 2, "the interrupted attempt counted");
+            assert_eq!(
+                record.attempts, 1,
+                "a restart is Scryer's side, so the interrupted attempt is not counted"
+            );
             assert!(download.archive.exists());
         }
 
@@ -25173,11 +25180,15 @@ mod held_sources {
             );
             assert!(occupant.exists());
             assert!(output_dirs.lock().unwrap().is_empty());
-            // Only an operator can clear the path, so the refusal counts as an
-            // attempt and backs off like a failure.
+            // A taken path is not the archives' fault: the refusal backs off
+            // like a failure but is never counted toward blocking.
             let record = download.key.record_in(app).await.expect("recorded");
             assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
-            assert_eq!(record.attempts, 1);
+            assert_eq!(record.attempts, 0);
+            assert_eq!(
+                record.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Environment)
+            );
             assert_eq!(
                 record.last_reason_code.as_deref(),
                 Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
@@ -25209,11 +25220,119 @@ mod held_sources {
         fn failing_provider(
             calls: &Arc<std::sync::atomic::AtomicUsize>,
         ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
+            failing_provider_with(calls, "corrupt_archive")
+        }
+
+        fn failing_provider_with(
+            calls: &Arc<std::sync::atomic::AtomicUsize>,
+            error_code: &'static str,
+        ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
             Arc::new(ExtractingArchiveProvider {
                 client: Arc::new(FailingArchiveClient {
                     calls: calls.clone(),
+                    error_code,
                 }),
             })
+        }
+
+        #[tokio::test]
+        async fn failures_on_scryers_side_never_count_toward_the_block() {
+            let download = archive_download("Environment Failure Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let environment = failing_provider_with(&calls, "synthetic_host_io_error");
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            for attempt in 1..=crate::import::archive_extraction::MAX_ATTEMPTS + 2 {
+                let error = download
+                    .extract(app, Some(environment.clone()))
+                    .await
+                    .expect_err("the plugin failed");
+                assert_ne!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::BLOCKED),
+                    "attempt {attempt}"
+                );
+                assert_eq!(
+                    crate::import::workflow::completed_import_error_skip_reason(&error),
+                    None,
+                    "attempt {attempt}"
+                );
+                let record = download.key.record_in(app).await.expect("recorded");
+                assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
+                assert_eq!(record.attempts, 0, "attempt {attempt}");
+                assert_eq!(
+                    record.last_failure_kind,
+                    Some(crate::ArchiveExtractionFailureKind::Environment)
+                );
+                assert!(record.next_attempt_at.is_some_and(|due| due > clock.now()));
+                clock.advance(app, chrono::Duration::minutes(21));
+            }
+
+            // The archives' own failures still get their full count.
+            let content = failing_provider(&calls);
+            for _ in 0..crate::import::archive_extraction::MAX_ATTEMPTS - 1 {
+                let error = download
+                    .extract(app, Some(content.clone()))
+                    .await
+                    .expect_err("the archive is corrupt");
+                assert_eq!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::FAILED)
+                );
+                clock.advance(app, chrono::Duration::minutes(21));
+            }
+            let error = download
+                .extract(app, Some(content))
+                .await
+                .expect_err("the last content attempt failed");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::BLOCKED)
+            );
+            let blocked = download.key.record_in(app).await.unwrap();
+            assert_eq!(blocked.state, crate::ArchiveExtractionState::Blocked);
+            assert_eq!(
+                blocked.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Content)
+            );
+            assert!(download.archive.exists());
+        }
+
+        #[tokio::test]
+        async fn a_block_stored_without_a_failure_kind_is_tried_again() {
+            let download = archive_download("Legacy Block Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let provider = failing_provider(&calls);
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            let mut legacy = download.key.test_record(
+                &download.workspace(),
+                crate::ArchiveExtractionState::Blocked,
+                clock.now(),
+            );
+            legacy.attempts = crate::import::archive_extraction::MAX_ATTEMPTS;
+            legacy.last_reason_code =
+                Some(crate::error_reasons::archive_extraction::FAILED.to_string());
+            download.key.save_in(app, &legacy).await;
+
+            let error = download
+                .extract(app, Some(provider))
+                .await
+                .expect_err("the archive is corrupt");
+
+            assert_eq!(calls_of(&calls), 1, "the legacy block did not hold");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::FAILED),
+                "its old attempts were not counted"
+            );
+            let record = download.key.record_in(app).await.unwrap();
+            assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
+            assert_eq!(record.attempts, 1);
+            assert_eq!(
+                record.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Content)
+            );
         }
 
         fn calls_of(calls: &Arc<std::sync::atomic::AtomicUsize>) -> usize {
