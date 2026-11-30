@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use scryer_domain::{DomainEventFilter, DomainEventType};
+use scryer_domain::{DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType};
 use tokio_util::sync::CancellationToken;
 
 use crate::AppUseCase;
@@ -11,7 +11,9 @@ const OVERLAY_EVENT_BATCH_LIMIT: usize = 500;
 const OVERLAY_EVENT_RETRY_DELAY: Duration = Duration::from_secs(30);
 
 /// Events after which a title's badges or existence may have changed. Probe
-/// data lands with `MediaFileAnalyzed`, not with the import itself.
+/// data lands with `MediaFileAnalyzed`, not with the import itself. A
+/// lifecycle deletion date that moved, appeared or went away, and the local
+/// midnight that moves every countdown on, change the countdown badge.
 const OVERLAY_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::MediaFileAnalyzed,
     DomainEventType::MediaFileImported,
@@ -19,7 +21,49 @@ const OVERLAY_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::MediaFileDeleted,
     DomainEventType::MediaFileRestored,
     DomainEventType::TitleDeleted,
+    DomainEventType::LifecycleDeletionDatesChanged,
 ];
+
+/// The posters a batch of events asks to be brought up to date.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct OverlayEventScope {
+    /// Titles named by an event.
+    pub(crate) titles: BTreeSet<String>,
+    /// Libraries whose every title is checked: a deletion-date change that
+    /// named its library but not its titles.
+    pub(crate) libraries: BTreeSet<String>,
+    /// Every title: a deletion-date change that named no library.
+    pub(crate) everything: bool,
+}
+
+impl OverlayEventScope {
+    pub(crate) fn add(&mut self, event: &DomainEvent) {
+        self.add_payload(event.title_id.as_deref(), &event.payload);
+    }
+
+    fn add_payload(&mut self, title_id: Option<&str>, payload: &DomainEventPayload) {
+        match payload {
+            DomainEventPayload::LifecycleDeletionDatesChanged(data) => {
+                if !data.title_ids.is_empty() {
+                    self.titles.extend(data.title_ids.iter().cloned());
+                } else if let Some(library_id) = &data.library_id {
+                    self.libraries.insert(library_id.clone());
+                } else {
+                    self.everything = true;
+                }
+            }
+            _ => {
+                if let Some(title_id) = title_id {
+                    self.titles.insert(title_id.to_string());
+                }
+            }
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.titles.is_empty() && self.libraries.is_empty() && !self.everything
+    }
+}
 
 /// Rebuild posters on import, analysis, upgrade and delete events, and run a
 /// slow library-wide reconcile as a safety net (it is also the only way new
@@ -141,7 +185,7 @@ pub async fn drain_overlay_events(
     mut after_sequence: i64,
 ) -> crate::AppResult<i64> {
     let events = app.services.events.domain_events.clone();
-    let mut excluded_facets: Option<Vec<String>> = None;
+    let mut pass: Option<super::OverlayPass> = None;
     loop {
         let batch = events
             .list(&DomainEventFilter {
@@ -154,32 +198,114 @@ pub async fn drain_overlay_events(
         let Some(last) = batch.last().map(|event| event.sequence) else {
             return Ok(after_sequence);
         };
-        let title_ids = batch
-            .into_iter()
-            .filter_map(|event| event.title_id)
-            .collect::<BTreeSet<_>>();
-        if !title_ids.is_empty()
+        let mut scope = OverlayEventScope::default();
+        for event in &batch {
+            scope.add(event);
+        }
+        if !scope.is_empty()
             && let Some(overlays) = app.poster_overlays()
         {
-            if excluded_facets.is_none() {
-                excluded_facets = Some(app.overlay_excluded_facets().await?);
+            if pass.is_none() {
+                pass = Some(app.overlay_pass().await?);
             }
-            let summary = overlays
-                .process_titles(
-                    title_ids.into_iter().collect(),
-                    excluded_facets.as_deref().unwrap_or_default(),
-                )
-                .await;
-            if summary.rendered > 0 {
-                tracing::info!(
-                    rendered = summary.rendered,
-                    "rebuilt poster overlays after media changes"
-                );
+            let pass = pass.as_ref().expect("pass read above");
+            if scope.everything {
+                // A library-wide pass covers every title named as well.
+                overlays.request_pass();
+            } else {
+                let mut summary = overlays
+                    .process_titles_in(scope.titles.into_iter().collect(), pass)
+                    .await;
+                for library_id in &scope.libraries {
+                    summary.merge(overlays.process_library_titles(library_id, pass).await?);
+                }
+                if summary.rendered > 0 {
+                    tracing::info!(
+                        rendered = summary.rendered,
+                        "rebuilt poster overlays after media or lifecycle changes"
+                    );
+                }
             }
         }
         events
             .set_subscriber_offset(POSTER_OVERLAY_SUBSCRIBER, last)
             .await?;
         after_sequence = last;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use scryer_domain::LifecycleDeletionDatesChangedEventData;
+
+    use super::*;
+
+    fn dates_changed(library_id: Option<&str>, title_ids: &[&str]) -> DomainEventPayload {
+        DomainEventPayload::LifecycleDeletionDatesChanged(LifecycleDeletionDatesChangedEventData {
+            library_id: library_id.map(str::to_string),
+            title_ids: title_ids.iter().map(|id| id.to_string()).collect(),
+        })
+    }
+
+    fn set(ids: &[&str]) -> BTreeSet<String> {
+        ids.iter().map(|id| id.to_string()).collect()
+    }
+
+    #[test]
+    fn named_titles_rebuild_only_those_titles() {
+        let mut scope = OverlayEventScope::default();
+        scope.add_payload(
+            None,
+            &dates_changed(Some("library-1"), &["title-1", "title-2"]),
+        );
+        assert_eq!(
+            scope,
+            OverlayEventScope {
+                titles: set(&["title-1", "title-2"]),
+                ..OverlayEventScope::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_library_without_titles_rebuilds_that_library() {
+        let mut scope = OverlayEventScope::default();
+        scope.add_payload(None, &dates_changed(Some("library-1"), &[]));
+        assert_eq!(
+            scope,
+            OverlayEventScope {
+                libraries: set(&["library-1"]),
+                ..OverlayEventScope::default()
+            }
+        );
+    }
+
+    #[test]
+    fn no_library_rebuilds_everything() {
+        let mut scope = OverlayEventScope::default();
+        assert!(scope.is_empty());
+        scope.add_payload(None, &dates_changed(None, &[]));
+        assert!(scope.everything);
+        assert!(scope.titles.is_empty() && scope.libraries.is_empty());
+        assert!(!scope.is_empty());
+    }
+
+    #[test]
+    fn shapes_in_one_batch_add_up() {
+        let mut scope = OverlayEventScope::default();
+        scope.add_payload(None, &dates_changed(Some("library-1"), &["title-1"]));
+        scope.add_payload(None, &dates_changed(Some("library-2"), &[]));
+        scope.add_payload(
+            None,
+            &dates_changed(Some("library-1"), &["title-1", "title-3"]),
+        );
+        assert_eq!(
+            scope,
+            OverlayEventScope {
+                titles: set(&["title-1", "title-3"]),
+                libraries: set(&["library-2"]),
+                everything: false,
+            }
+        );
     }
 }

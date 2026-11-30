@@ -2,8 +2,8 @@
 //! per server type, and its size.
 //!
 //! Formats are tried in a fixed order of preference: AVIF, then lossless
-//! WebP, then JPEG only where nothing else is taken. Lossy WebP is never
-//! produced. A server that refuses a format as unsupported (HTTP 415) moves
+//! WebP, then PNG, then JPEG only where nothing lossless is taken. Lossy
+//! WebP is never produced. A server that refuses a format as unsupported (HTTP 415) moves
 //! its connection to the next format in its row, and the connection keeps
 //! that format from then on.
 
@@ -16,6 +16,8 @@ pub enum PushImageFormat {
     Avif,
     /// Lossless (VP8L) WebP.
     WebpLossless,
+    /// PNG, lossless.
+    Png,
     /// Baseline JPEG, 4:4:4.
     Jpeg,
 }
@@ -25,6 +27,7 @@ impl PushImageFormat {
         match self {
             Self::Avif => "avif",
             Self::WebpLossless => "webp_lossless",
+            Self::Png => "png",
             Self::Jpeg => "jpeg",
         }
     }
@@ -33,6 +36,7 @@ impl PushImageFormat {
         match value {
             "avif" => Some(Self::Avif),
             "webp_lossless" => Some(Self::WebpLossless),
+            "png" => Some(Self::Png),
             "jpeg" => Some(Self::Jpeg),
             _ => None,
         }
@@ -42,6 +46,7 @@ impl PushImageFormat {
         match self {
             Self::Avif => "image/avif",
             Self::WebpLossless => "image/webp",
+            Self::Png => "image/png",
             Self::Jpeg => "image/jpeg",
         }
     }
@@ -70,13 +75,16 @@ impl PushServer {
     /// The formats this server type is sent, best first. No server is
     /// known to decode AVIF posters yet, so no row starts with it; adding it
     /// to a row is all it takes to push AVIF there. Emby is only known to
-    /// take JPEG and PNG.
+    /// take PNG and JPEG: a WebP it accepted but could not show would be
+    /// worse than a larger file.
     pub const fn formats(self) -> &'static [PushImageFormat] {
         match self {
-            Self::Plex | Self::Jellyfin | Self::Silo => {
-                &[PushImageFormat::WebpLossless, PushImageFormat::Jpeg]
-            }
-            Self::Emby => &[PushImageFormat::Jpeg],
+            Self::Plex | Self::Jellyfin | Self::Silo => &[
+                PushImageFormat::WebpLossless,
+                PushImageFormat::Png,
+                PushImageFormat::Jpeg,
+            ],
+            Self::Emby => &[PushImageFormat::Png, PushImageFormat::Jpeg],
         }
     }
 
@@ -163,12 +171,13 @@ mod tests {
     #[test]
     fn each_server_type_has_its_formats_in_order() {
         use PushImageFormat::*;
-        assert_eq!(PushServer::Plex.formats(), &[WebpLossless, Jpeg]);
-        assert_eq!(PushServer::Jellyfin.formats(), &[WebpLossless, Jpeg]);
-        assert_eq!(PushServer::Silo.formats(), &[WebpLossless, Jpeg]);
-        assert_eq!(PushServer::Emby.formats(), &[Jpeg]);
-        // Preference order is AVIF, lossless WebP, JPEG, and every row keeps it.
-        assert!(Avif < WebpLossless && WebpLossless < Jpeg);
+        assert_eq!(PushServer::Plex.formats(), &[WebpLossless, Png, Jpeg]);
+        assert_eq!(PushServer::Jellyfin.formats(), &[WebpLossless, Png, Jpeg]);
+        assert_eq!(PushServer::Silo.formats(), &[WebpLossless, Png, Jpeg]);
+        assert_eq!(PushServer::Emby.formats(), &[Png, Jpeg]);
+        // Preference order is AVIF, lossless WebP, PNG, JPEG, and every row
+        // keeps it.
+        assert!(Avif < WebpLossless && WebpLossless < Png && Png < Jpeg);
         for server in [
             PushServer::Plex,
             PushServer::Jellyfin,
@@ -182,13 +191,21 @@ mod tests {
     #[test]
     fn a_remembered_format_starts_the_row_there() {
         use PushImageFormat::*;
-        assert_eq!(PushServer::Plex.formats_from(None), &[WebpLossless, Jpeg]);
+        assert_eq!(
+            PushServer::Plex.formats_from(None),
+            &[WebpLossless, Png, Jpeg]
+        );
+        assert_eq!(PushServer::Plex.formats_from(Some(Png)), &[Png, Jpeg]);
         assert_eq!(PushServer::Plex.formats_from(Some(Jpeg)), &[Jpeg]);
+        assert_eq!(PushServer::Emby.formats_from(Some(Png)), &[Png, Jpeg]);
         // A format no longer in the row starts it from the top.
-        assert_eq!(PushServer::Emby.formats_from(Some(WebpLossless)), &[Jpeg]);
+        assert_eq!(
+            PushServer::Emby.formats_from(Some(WebpLossless)),
+            &[Png, Jpeg]
+        );
         assert_eq!(
             PushServer::Silo.formats_from(Some(Avif)),
-            &[WebpLossless, Jpeg]
+            &[WebpLossless, Png, Jpeg]
         );
     }
 
@@ -197,6 +214,7 @@ mod tests {
         for format in [
             PushImageFormat::Avif,
             PushImageFormat::WebpLossless,
+            PushImageFormat::Png,
             PushImageFormat::Jpeg,
         ] {
             assert_eq!(PushImageFormat::parse(format.as_str()), Some(format));

@@ -40,8 +40,8 @@ use chrono::Utc;
 use scryer_domain::{MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider};
 
 use super::fields::{
-    OverlayFields, OverlayMediaFacts, edition_token, input_hash, pushed_bytes_digest,
-    source_digest, template_version,
+    OverlayMediaFacts, edition_token, input_hash, pushed_bytes_digest, source_digest,
+    template_version,
 };
 use super::plex::{PlexPush, is_pushable};
 use super::ports::{
@@ -537,10 +537,7 @@ impl AppPosterOverlayServices {
             .filter(|bytes| !self.engine.has_marker(bytes))
             .ok_or_else(|| AppError::Repository("the stored original poster is missing".into()))?;
         let values = match &target.values {
-            PosterValues::Title(inputs) => OverlayFields::aggregate(&inputs.files)
-                .with_title(inputs.facet.as_deref(), inputs.content_status.as_deref())
-                .with_ratings(&inputs.ratings)
-                .template_values(),
+            PosterValues::Title(inputs) => inputs.fields().template_values(),
             PosterValues::Version(values) => values.clone(),
         };
         let bytes = Arc::new(
@@ -932,9 +929,7 @@ impl AppPosterOverlayServices {
             for facts in &mut files {
                 facts.additional = false;
             }
-            let fields = OverlayFields::aggregate(&files)
-                .with_title(inputs.facet.as_deref(), inputs.content_status.as_deref())
-                .with_ratings(&inputs.ratings);
+            let fields = inputs.fields_for(&files);
             let input = input_hash(&original_hash, &version_tag, &fields);
             items.push((
                 version.item.rating_key,

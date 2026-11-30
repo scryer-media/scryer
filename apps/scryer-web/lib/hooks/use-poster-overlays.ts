@@ -366,6 +366,8 @@ export function usePosterOverlayPreview(
             input: {
               svg,
               ...sample,
+              lifecycleDaysLeft:
+                sample.lifecycleDaysLeft === "" ? null : Number(sample.lifecycleDaysLeft),
               posterFacet: facet,
               posterTitleId: pinned,
             },

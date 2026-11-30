@@ -381,6 +381,9 @@ pub struct PreviewPosterOverlayTemplateInput {
     pub video_codec: Option<String>,
     /// A source token from `sampleOptions.source`.
     pub source: Option<String>,
+    /// Days until a lifecycle rule deletes the title, from 0 (today) up to
+    /// 9999. No countdown when null.
+    pub lifecycle_days_left: Option<u32>,
     /// Draw on a poster from this kind of library: `movie`, `series` or
     /// `anime`. Any library when null.
     pub poster_facet: Option<String>,
@@ -407,6 +410,7 @@ impl PreviewPosterOverlayTemplateInput {
             series_status: self.series_status.clone(),
             video_codec: self.video_codec.clone(),
             source: self.source.clone(),
+            lifecycle_days_left: self.lifecycle_days_left,
         }
     }
 }

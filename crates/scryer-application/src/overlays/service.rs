@@ -3,21 +3,22 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use scryer_domain::{AppPermission, Id, MediaServerProvider, User};
 
 use super::fields::{
-    OverlayFields, OverlaySampleValues, input_hash, source_digest, template_digest,
-    template_version,
+    OverlayCountdown, OverlayFields, OverlaySampleValues, input_hash, source_digest,
+    template_digest, template_version,
 };
 use super::plex::PlexPush;
 use super::ports::{
-    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PosterOverlayEngine, PosterOverlayInputs,
-    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayPlexClient,
-    PosterOverlayPreviewPoster, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
-    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnectionCounts,
+    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PosterOverlayDeletionDates, PosterOverlayEngine,
+    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
+    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
+    PosterOverlayRenderRequest, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant,
+    PosterPushConnectionCounts,
 };
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
@@ -36,6 +37,30 @@ const PRESENTED_VERSION_LEN: usize = 16;
 const RENDERS_IN_FLIGHT: usize = 4;
 
 type ConnectionCache = Arc<Mutex<Option<(Instant, Vec<super::push::PushConnection>)>>>;
+
+/// What a pass needs besides its titles, worked out once per pass.
+#[derive(Clone, Default)]
+pub struct OverlayPass {
+    /// Facets turned off for the instance; their titles are left alone.
+    pub excluded_facets: Vec<String>,
+    /// Where countdown dates come from. `None` when no lifecycle rule shows
+    /// dates on posters or lifecycle is off: no date is read and no title
+    /// carries a countdown, so badges drawn earlier come off.
+    pub deletion_dates: Option<Arc<dyn PosterOverlayDeletionDates>>,
+    /// The moment countdowns count from; the time of each page when `None`.
+    pub now: Option<DateTime<Utc>>,
+}
+
+impl OverlayPass {
+    /// A pass that leaves out `excluded_facets` and draws no countdowns.
+    pub fn without_countdowns(excluded_facets: &[String]) -> Self {
+        Self {
+            excluded_facets: excluded_facets.to_vec(),
+            deletion_dates: None,
+            now: None,
+        }
+    }
+}
 
 /// Poster overlays: the store, the render engine, and the wake handle the
 /// worker listens on. Absent in assemblies without an overlay data root.
@@ -189,7 +214,9 @@ impl AppPosterOverlayServices {
     /// `input_hash` is unchanged is not re-rendered. Failures are recorded
     /// on the title's state and the previous output keeps being served.
     pub async fn process_title(&self, title_id: &str) -> PosterOverlayOutcome {
-        let (_, mut outcomes) = self.process_page(&[title_id.to_string()], &[], false).await;
+        let (_, mut outcomes) = self
+            .process_page(&[title_id.to_string()], &OverlayPass::default(), false)
+            .await;
         outcomes
             .pop()
             .map(|(_, outcome)| outcome)
@@ -202,11 +229,51 @@ impl AppPosterOverlayServices {
         title_ids: Vec<String>,
         excluded_facets: &[String],
     ) -> PosterOverlayPassSummary {
+        self.process_titles_in(title_ids, &OverlayPass::without_countdowns(excluded_facets))
+            .await
+    }
+
+    /// Process titles page by page, as `pass` says.
+    pub async fn process_titles_in(
+        &self,
+        title_ids: Vec<String>,
+        pass: &OverlayPass,
+    ) -> PosterOverlayPassSummary {
         let mut summary = PosterOverlayPassSummary::default();
         for page in title_ids.chunks(OVERLAY_PASS_PAGE) {
-            summary.merge(self.process_page(page, excluded_facets, false).await.0);
+            summary.merge(self.process_page(page, pass, false).await.0);
         }
         summary
+    }
+
+    /// Every title of one overlay-enabled library, page by page, as `pass`
+    /// says. Nothing is restored or unpresented: a [`Self::reconcile_in`]
+    /// does that.
+    pub async fn process_library_titles(
+        &self,
+        library_id: &str,
+        pass: &OverlayPass,
+    ) -> AppResult<PosterOverlayPassSummary> {
+        let mut summary = PosterOverlayPassSummary::default();
+        let mut after: Option<(String, String)> = None;
+        loop {
+            let page = self
+                .repository
+                .list_enabled_library_title_ids(
+                    library_id,
+                    after.as_ref().map(|(key, id)| (key.as_str(), id.as_str())),
+                    OVERLAY_PASS_PAGE,
+                    &pass.excluded_facets,
+                )
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            let title_ids = page.into_iter().map(|(_, id)| id).collect::<Vec<_>>();
+            summary.merge(self.process_page(&title_ids, pass, false).await.0);
+            after = Some(last);
+        }
+        Ok(summary)
     }
 
     /// One page of titles: their inputs, states and templates are read
@@ -216,14 +283,15 @@ impl AppPosterOverlayServices {
     async fn process_page(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        pass: &OverlayPass,
         track: bool,
     ) -> (
         PosterOverlayPassSummary,
         Vec<(String, PosterOverlayOutcome)>,
     ) {
         let mut summary = PosterOverlayPassSummary::default();
-        let page = match self.read_page(title_ids).await {
+        let excluded_facets = pass.excluded_facets.as_slice();
+        let page = match self.read_page(title_ids, pass).await {
             Ok(page) => page,
             Err(error) => {
                 tracing::warn!(%error, "could not read poster overlay inputs");
@@ -308,14 +376,31 @@ impl AppPosterOverlayServices {
         (summary, outcomes)
     }
 
-    async fn read_page(&self, title_ids: &[String]) -> AppResult<PageInputs> {
-        let inputs = self
+    async fn read_page(&self, title_ids: &[String], pass: &OverlayPass) -> AppResult<PageInputs> {
+        let mut inputs = self
             .repository
             .load_inputs_many(title_ids)
             .await?
             .into_iter()
             .map(|inputs| (inputs.title_id.clone(), inputs))
             .collect::<HashMap<_, _>>();
+        if let Some(dates) = &pass.deletion_dates {
+            // One read for the whole page, of the titles that get a poster.
+            let dated = inputs
+                .values()
+                .filter(|inputs| inputs.overlay_enabled)
+                .map(|inputs| inputs.title_id.clone())
+                .collect::<Vec<_>>();
+            if !dated.is_empty() {
+                let due = dates.title_deletion_dates(&dated).await?;
+                let now = pass.now.unwrap_or_else(Utc::now);
+                for (title_id, due_at) in due {
+                    if let Some(inputs) = inputs.get_mut(&title_id) {
+                        inputs.countdown = Some(OverlayCountdown::until(due_at, now));
+                    }
+                }
+            }
+        }
         let states = self
             .repository
             .get_states(title_ids)
@@ -411,9 +496,7 @@ impl AppPosterOverlayServices {
             ..PosterOverlayState::default()
         });
         let version = template_version(template_svg);
-        let fields = OverlayFields::aggregate(&inputs.files)
-            .with_title(inputs.facet.as_deref(), inputs.content_status.as_deref())
-            .with_ratings(&inputs.ratings);
+        let fields = inputs.fields();
         let same_source = state.source_identity.as_deref() == Some(source_identity.as_str());
 
         // The stored original is trusted while the upstream artwork is the
@@ -510,6 +593,13 @@ impl AppPosterOverlayServices {
         &self,
         excluded_facets: &[String],
     ) -> AppResult<PosterOverlayPassSummary> {
+        self.reconcile_in(&OverlayPass::without_countdowns(excluded_facets))
+            .await
+    }
+
+    /// [`Self::reconcile`], as `pass` says.
+    pub async fn reconcile_in(&self, pass: &OverlayPass) -> AppResult<PosterOverlayPassSummary> {
+        let excluded_facets = pass.excluded_facets.as_slice();
         let repository = &self.repository;
         // A request made from here on asks for another pass after this one.
         self.update_pass(|pass| pass.queued = false);
@@ -524,7 +614,7 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().cloned() else {
                 break;
             };
-            summary.merge(self.process_page(&page, excluded_facets, true).await.0);
+            summary.merge(self.process_page(&page, pass, true).await.0);
             after = Some(last);
         }
 
@@ -799,7 +889,7 @@ pub struct PosterOverlayPassSummary {
 }
 
 impl PosterOverlayPassSummary {
-    fn merge(&mut self, other: Self) {
+    pub(crate) fn merge(&mut self, other: Self) {
         self.rendered += other.rendered;
         self.unchanged += other.unchanged;
         self.skipped += other.skipped;
@@ -1218,8 +1308,35 @@ impl AppUseCase {
 
     pub async fn reconcile_poster_overlays(&self) -> AppResult<PosterOverlayPassSummary> {
         let overlays = self.require_poster_overlays()?;
-        let excluded = self.overlay_excluded_facets().await?;
-        overlays.reconcile(&excluded).await
+        let pass = self.overlay_pass().await?;
+        overlays.reconcile_in(&pass).await
+    }
+
+    /// What every overlay pass reads once before it starts: the facets
+    /// turned off for the instance, and whether countdowns are drawn. They
+    /// are when a lifecycle rule shows dates on posters and lifecycle is on;
+    /// otherwise no date is read.
+    pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
+        let excluded_facets = self.overlay_excluded_facets().await?;
+        let deletion_dates = if self
+            .services
+            .customization
+            .lifecycle_rule_sets
+            .any_rule_set_shows_deletion_dates()
+            .await?
+            && self.load_lifecycle_gates().await?.enabled()
+        {
+            Some(Arc::new(LifecycleTitleDeletionDates {
+                candidates: self.services.customization.lifecycle_evaluation.clone(),
+            }) as Arc<dyn PosterOverlayDeletionDates>)
+        } else {
+            None
+        };
+        Ok(OverlayPass {
+            excluded_facets,
+            deletion_dates,
+            now: None,
+        })
     }
 }
 
@@ -1254,4 +1371,43 @@ pub(crate) fn presented_version(output_hash: &str) -> &str {
         .nth(PRESENTED_VERSION_LEN)
         .map_or(output_hash.len(), |(index, _)| index);
     &output_hash[..end]
+}
+
+/// Title deletion dates from the lifecycle candidates, read the way
+/// [`AppUseCase::lifecycle_deletion_dates_for_titles`] reads them once the
+/// pass has checked the gates.
+struct LifecycleTitleDeletionDates {
+    candidates: Arc<dyn crate::ports::LifecycleEvaluationRepository>,
+}
+
+#[async_trait::async_trait]
+impl PosterOverlayDeletionDates for LifecycleTitleDeletionDates {
+    async fn title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, chrono::DateTime<Utc>>> {
+        let rows = self
+            .candidates
+            .list_poster_deletion_dates(title_ids)
+            .await?;
+        Ok(earliest_title_dates(rows))
+    }
+}
+
+/// The earliest title-level date of each title; season and episode rows
+/// badge other posters.
+pub(crate) fn earliest_title_dates(
+    rows: Vec<crate::ports::LifecyclePosterDeletionDateRow>,
+) -> HashMap<String, chrono::DateTime<Utc>> {
+    let mut earliest: HashMap<String, chrono::DateTime<Utc>> = HashMap::new();
+    for row in rows {
+        if row.subject_kind != "title" {
+            continue;
+        }
+        earliest
+            .entry(row.title_id)
+            .and_modify(|due| *due = (*due).min(row.due_at))
+            .or_insert(row.due_at);
+    }
+    earliest
 }

@@ -402,6 +402,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .map(|title| {
                 let title_id = title.text("id")?;
                 Ok(PosterOverlayInputs {
+                    countdown: None,
                     library_id: title.opt_text("library_id")?,
                     overlay_enabled: title.opt_bool("enabled")?.unwrap_or(false),
                     template_id: title.opt_text("template_id")?,
@@ -465,6 +466,48 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .await?
             .iter()
             .map(|row| row.text("id"))
+            .collect()
+    }
+
+    async fn list_enabled_library_title_ids(
+        &self,
+        library_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND t.facet NOT IN ({})",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        // Walks idx_titles_library_name (library_id, LOWER(name), id), so a
+        // page reads only its own rows.
+        let sql = format!(
+            "SELECT LOWER(t.name) AS name_key, t.id
+               FROM titles t
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE t.library_id = {{}} AND pol.enabled = {{}}
+                AND (LOWER(t.name), t.id) > ({{}}, {{}}){facet_filter}
+              ORDER BY LOWER(t.name), t.id
+              LIMIT {{}}"
+        );
+        let (after_key, after_id) = after.unwrap_or(("", ""));
+        let mut args = vec![
+            SqlArg::Text(library_id.to_string()),
+            SqlArg::Bool(true),
+            SqlArg::Text(after_key.to_string()),
+            SqlArg::Text(after_id.to_string()),
+        ];
+        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| Ok((row.text("name_key")?, row.text("id")?)))
             .collect()
     }
 

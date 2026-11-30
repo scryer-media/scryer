@@ -10,14 +10,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{DateTime, Duration, Utc};
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
-    PosterOverlayJellyfinClient, PosterOverlayOutcome, PosterOverlayPlexClient,
-    PosterOverlayRepository, PosterPushState, PushImageFormat, image_content_type,
-    overlay_title_for_proxy_source, reasons,
+    AppPosterOverlayServices, OverlayPass, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
+    PosterOverlayDeletionDates, PosterOverlayJellyfinClient, PosterOverlayOutcome,
+    PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState, PushImageFormat,
+    image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
@@ -369,6 +369,128 @@ async fn render_then_rebuild_only_when_inputs_change(
             .iter()
             .all(|library| !library.enabled)
     );
+}
+
+/// Deletion dates by title, recording every read.
+#[derive(Default)]
+struct ScriptedDates {
+    dates: Mutex<HashMap<String, DateTime<Utc>>>,
+    reads: Mutex<Vec<Vec<String>>>,
+}
+
+#[async_trait]
+impl PosterOverlayDeletionDates for ScriptedDates {
+    async fn title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, DateTime<Utc>>> {
+        self.reads.lock().unwrap().push(title_ids.to_vec());
+        let dates = self.dates.lock().unwrap();
+        Ok(title_ids
+            .iter()
+            .filter_map(|id| dates.get(id).map(|due| (id.clone(), *due)))
+            .collect())
+    }
+}
+
+#[tokio::test]
+async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    for (id, name) in [("title-2", "Second"), ("title-3", "Third")] {
+        exec(
+            &datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, {}, 'movie', {}, {}, 'root-1')",
+            vec![
+                SqlArg::Text(id.into()),
+                SqlArg::Text(name.into()),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(LIBRARY.into()),
+            ],
+        )
+        .await;
+    }
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    let titles = vec![TITLE.to_string(), "title-2".into(), "title-3".into()];
+    let dates = Arc::new(ScriptedDates::default());
+    // Noon in the local zone, so three days on is three calendar days on.
+    let now = chrono::Local::now()
+        .date_naive()
+        .and_hms_opt(12, 0, 0)
+        .unwrap()
+        .and_local_timezone(chrono::Local)
+        .earliest()
+        .unwrap()
+        .with_timezone(&Utc);
+    let pass = OverlayPass {
+        excluded_facets: Vec::new(),
+        deletion_dates: Some(dates.clone()),
+        now: Some(now),
+    };
+    let output_hash = || async {
+        store
+            .get_state(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .output_hash
+            .unwrap()
+    };
+
+    // No date: the built-in template's quality badges only.
+    overlays.process_titles_in(titles.clone(), &pass).await;
+    let undated = output_hash().await;
+    let reads = dates.reads.lock().unwrap().clone();
+    assert_eq!(reads.len(), 1, "one read for the whole page");
+    let mut read = reads[0].clone();
+    read.sort();
+    assert_eq!(read, titles, "every title of the page in it");
+
+    // A date three days out: rebuilt with the countdown.
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let summary = overlays.process_titles_in(titles.clone(), &pass).await;
+    assert_eq!(summary.rendered, 1);
+    let dated = output_hash().await;
+    assert_ne!(dated, undated);
+    let state = store.get_state(TITLE).await.unwrap().unwrap();
+    let fields = state.fields_json.unwrap();
+    assert!(fields.contains("\"lifecycle_days_left\":\"3\""), "{fields}");
+    assert!(
+        fields.contains("\"lifecycle_days_text\":\"Leaving in 3 days\""),
+        "{fields}"
+    );
+    assert_eq!(dates.reads.lock().unwrap().len(), 2);
+
+    // The same date again: nothing to do.
+    let summary = overlays.process_titles_in(titles.clone(), &pass).await;
+    assert_eq!(summary.rendered, 0);
+
+    // The date goes away: rebuilt without the badge, as it was before.
+    dates.dates.lock().unwrap().clear();
+    let summary = overlays.process_titles_in(titles.clone(), &pass).await;
+    assert_eq!(summary.rendered, 1);
+    assert_eq!(output_hash().await, undated);
+
+    // A pass that shows no dates reads none.
+    let reads = dates.reads.lock().unwrap().len();
+    overlays.process_titles(titles, &[]).await;
+    assert_eq!(dates.reads.lock().unwrap().len(), reads);
 }
 
 #[tokio::test]
@@ -738,20 +860,20 @@ async fn a_refused_format_steps_to_the_next_and_is_remembered() {
     store.set_library_config(LIBRARY, true, None).await.unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
-    // Lossless WebP is refused, so the same pass sends JPEG once.
+    // Lossless WebP is refused, so the same pass sends PNG once.
     let summary = overlays.reconcile(&[]).await.unwrap();
     assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
     assert_eq!(
         *plex.attempts.lock().unwrap(),
-        vec!["image/webp", "image/jpeg"]
+        vec!["image/webp", "image/png"]
     );
     let (shown, locked, _) = plex.snapshot();
-    assert_eq!(image_content_type(&shown), Some("image/jpeg"));
+    assert_eq!(image_content_type(&shown), Some("image/png"));
     assert!(has_marker(&shown) && locked);
     let records = push_records(&store, PLEX_CONNECTION).await;
-    assert_eq!(records[0].pushed_format, Some(PushImageFormat::Jpeg));
+    assert_eq!(records[0].pushed_format, Some(PushImageFormat::Png));
     let connections = store.list_push_connections().await.unwrap();
-    assert_eq!(connections[0].format, Some(PushImageFormat::Jpeg));
+    assert_eq!(connections[0].format, Some(PushImageFormat::Png));
 
     // A later push on a fresh service starts from the remembered format.
     plex.attempts.lock().unwrap().clear();
@@ -763,14 +885,34 @@ async fn a_refused_format_steps_to_the_next_and_is_remembered() {
     )
     .await;
     overlays.reconcile(&[]).await.unwrap();
-    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/jpeg"]);
+    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/png"]);
+
+    // JPEG is sent only once PNG is refused too, and is then remembered.
+    plex.attempts.lock().unwrap().clear();
+    plex.refused.lock().unwrap().push("image/png");
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
+    assert_eq!(
+        *plex.attempts.lock().unwrap(),
+        vec!["image/png", "image/jpeg"]
+    );
+    let (shown, _, _) = plex.snapshot();
+    assert_eq!(image_content_type(&shown), Some("image/jpeg"));
+    let connections = store.list_push_connections().await.unwrap();
+    assert_eq!(connections[0].format, Some(PushImageFormat::Jpeg));
 
     // A server that refuses every format fails the title, once per format.
     plex.attempts.lock().unwrap().clear();
     plex.refused.lock().unwrap().push("image/jpeg");
     exec(
         &datastore,
-        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        "UPDATE media_files SET video_width = 720, video_height = 480 WHERE id = 'file-1'",
         vec![],
     )
     .await;

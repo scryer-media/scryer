@@ -134,6 +134,18 @@ test("badge conditions round-trip through the dropdown model", () => {
   }
 });
 
+test("a countdown condition shows a layer only while a title has a deletion date", () => {
+  assert.deepEqual(parseBadgeCondition("lifecycle_days_left", "lifecycle_days_left=0"), {
+    field: "lifecycle_days_left",
+    show: "all",
+    hide: ["0"],
+  });
+  assert.deepEqual(formatBadgeCondition({ field: "lifecycle_days_left", show: "all", hide: [] }), {
+    showWhen: "lifecycle_days_left",
+    hideWhen: "",
+  });
+});
+
 test("hide is written as a separate condition so it overrides show", () => {
   assert.deepEqual(formatBadgeCondition({ field: "resolution", show: "all", hide: ["2160p"] }), {
     showWhen: "resolution",
