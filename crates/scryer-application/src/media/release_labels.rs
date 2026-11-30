@@ -153,18 +153,6 @@ pub(crate) fn normalize_video_codec_for_release(
 
 pub(crate) use scryer_media_types::normalize_audio_codec_for_release;
 
-/// Convert a measured release label into its base codec. The analysis keeps
-/// the full label for display and reports Atmos as a separate scoring fact.
-pub(crate) fn parse_analysis_audio_codec(label: &str) -> Option<crate::release_parser::AudioCodec> {
-    use crate::release_parser::AudioCodec;
-
-    match label {
-        "TrueHD Atmos" => Some(AudioCodec::TrueHd),
-        "EAC3 Atmos" => Some(AudioCodec::Eac3),
-        _ => AudioCodec::parse(label),
-    }
-}
-
 pub(crate) fn format_audio_channels_for_release(channels: i32) -> String {
     match channels {
         8 => "7.1".to_string(),

@@ -2,9 +2,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use crate::domain_events::{DomainEventActor, new_title_domain_event, title_context_snapshot};
-use crate::media::release_labels::{
-    parse_analysis_audio_codec, resolve_release_labels_from_analysis,
-};
+use crate::media::release_labels::resolve_release_labels_from_analysis;
 use crate::release_parser::AudioCodec;
 use crate::{
     AppUseCase, NewBlocklistEntry, ReleaseDownloadAttemptOutcome,
@@ -1937,13 +1935,15 @@ pub(crate) fn rescore_parsed_from_analysis(
         }
     }
 
-    let audio_codec = resolved
-        .audio_codec
-        .as_deref()
-        .and_then(parse_analysis_audio_codec);
     // Explicit track evidence must not borrow missing fields from release-name audio.
     if !analysis.audio_streams.is_empty() {
-        if audio_codec.is_none() && merged.audio.take().is_some() {
+        if resolved
+            .audio_codec
+            .as_deref()
+            .and_then(AudioCodec::parse)
+            .is_none()
+            && merged.audio.take().is_some()
+        {
             changes.push("audio: primary track codec unknown".to_string());
         }
         if resolved.audio_channels.is_none() && merged.audio_channels.take().is_some() {
@@ -1952,7 +1952,7 @@ pub(crate) fn rescore_parsed_from_analysis(
     }
 
     if let Some(ref normalized) = resolved.audio_codec
-        && let Some(codec) = audio_codec
+        && let Some(codec) = AudioCodec::parse(normalized)
         && merged.audio.as_ref() != Some(&codec)
     {
         changes.push(format!(
