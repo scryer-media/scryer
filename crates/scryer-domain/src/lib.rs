@@ -7196,6 +7196,12 @@ impl LifecycleRuleSet {
             && self.destructive_confirmed_revision == Some(self.current_revision_number)
     }
 
+    /// Whether posters count this rule's candidates: it shows deletion dates
+    /// and may delete.
+    pub fn shows_deletion_dates(&self) -> bool {
+        self.show_deletion_date_on_posters && self.destructive_confirmed()
+    }
+
     /// What a source or scope edit does to the rule's state: an enabled rule
     /// drops to dry run and is flagged for review, and any deletion
     /// confirmation is cleared.

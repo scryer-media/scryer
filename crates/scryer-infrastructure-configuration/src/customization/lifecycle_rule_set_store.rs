@@ -449,6 +449,23 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
         .await
     }
 
+    async fn any_rule_set_shows_deletion_dates(&self) -> AppResult<bool> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 AS present FROM lifecycle_rule_sets
+              WHERE show_deletion_date_on_posters = {}
+                AND state = {}
+                AND destructive_confirmed_revision = current_revision_number
+              LIMIT 1",
+            &[
+                SqlArg::Bool(true),
+                SqlArg::Text(LifecycleRuleState::Enabled.as_storage_str().to_string()),
+            ],
+        )
+        .await?;
+        Ok(row.is_some())
+    }
+
     async fn delete_rule_set(&self, id: &str) -> AppResult<()> {
         execute_write(
             &self.datastore,

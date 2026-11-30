@@ -364,6 +364,15 @@ impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
         Ok(true)
     }
 
+    async fn any_rule_set_shows_deletion_dates(&self) -> AppResult<bool> {
+        Ok(self
+            .rule_sets
+            .lock()
+            .await
+            .iter()
+            .any(LifecycleRuleSet::shows_deletion_dates))
+    }
+
     async fn update_rule_set_state(
         &self,
         id: &str,

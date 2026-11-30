@@ -3694,3 +3694,28 @@ async fn the_poster_switch_writes_only_a_change() {
 
     let _ = std::fs::remove_file(db);
 }
+
+#[tokio::test]
+async fn poster_dates_count_only_enabled_confirmed_rules_that_show_them() {
+    let (services, db) = temp_services("scryer_lifecycle_poster_any_rule").await;
+    let rules = crate::LifecycleRuleSetStore::new(services.datastore());
+    let any = || async {
+        rules
+            .any_rule_set_shows_deletion_dates()
+            .await
+            .expect("read")
+    };
+
+    assert!(!any().await, "no rules");
+    seed_poster_rule(&services, "shown-dry-run", true, false).await;
+    assert!(!any().await, "a dry run is not counted");
+    seed_poster_rule(&services, "enabled-hidden", false, true).await;
+    assert!(
+        !any().await,
+        "an enabled rule with the switch off is not counted"
+    );
+    seed_poster_rule(&services, "enabled-shown", true, true).await;
+    assert!(any().await);
+
+    let _ = std::fs::remove_file(db);
+}

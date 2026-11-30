@@ -3261,3 +3261,54 @@ async fn the_poster_switch_announces_only_a_change() {
         [rule_wide.clone(), rule_wide]
     );
 }
+
+#[tokio::test]
+async fn a_global_exclusion_announces_only_when_an_enabled_rule_shows_dates() {
+    let fixture = evaluation_app();
+    let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    // Shows dates but only dry runs, so posters count none of its candidates.
+    let dry_run = fixture.armed_rule(MONITORED_SOURCE, 7).await;
+    fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &dry_run, true)
+        .await
+        .expect("show deletion date");
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    let quiet = fixture
+        .app
+        .exclude_lifecycle_subject(&fixture.user, &title.id, None, None)
+        .await
+        .expect("exclude title");
+    fixture
+        .app
+        .remove_lifecycle_exclusion(&fixture.user, &quiet.exclusion.id)
+        .await
+        .expect("remove exclusion");
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        before,
+        "no counted rule, so neither change moves a poster"
+    );
+
+    fixture.deleting_rule(true).await;
+    let before = deletion_date_announcements(&fixture).await.len();
+    let counted = fixture
+        .app
+        .exclude_lifecycle_subject(&fixture.user, &title.id, None, None)
+        .await
+        .expect("exclude title");
+    fixture
+        .app
+        .remove_lifecycle_exclusion(&fixture.user, &counted.exclusion.id)
+        .await
+        .expect("remove exclusion");
+    let named = scryer_domain::LifecycleDeletionDatesChangedEventData {
+        library_id: Some(title.library_id.clone()),
+        title_ids: vec![title.id.clone()],
+    };
+    assert_eq!(
+        deletion_date_announcements(&fixture).await[before..],
+        [named.clone(), named]
+    );
+}

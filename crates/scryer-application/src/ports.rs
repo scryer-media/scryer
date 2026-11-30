@@ -12346,6 +12346,15 @@ pub trait LifecycleRuleSetRepository: Send + Sync {
         ))
     }
 
+    /// Whether any rule's candidates count on posters: it shows deletion
+    /// dates, is enabled, and its deletion is confirmed for the revision in
+    /// force.
+    async fn any_rule_set_shows_deletion_dates(&self) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "lifecycle rule poster dates are not configured".into(),
+        ))
+    }
+
     /// Atomically write a rule's state, clear the edited-since-enabled flag,
     /// and set its deletion confirmation in the same statement.
     ///
