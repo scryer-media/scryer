@@ -490,7 +490,7 @@ impl Imported {
             None => (path.trim(), None),
         };
         let path = path.trim_start_matches("::");
-        let path = path.strip_suffix("::self").unwrap_or(path);
+        let path = path.trim_suffix("::self");
         // Everything of the crate, its `fs` module included.
         if path == "std::*" || path == "tokio::*" {
             return self.modules.push("fs".to_owned());
@@ -651,7 +651,7 @@ fn guarded_sources(crates: &Path) -> Vec<(String, String)> {
         .zip(texts)
         .filter(|(path, _)| !path.ancestors().any(|at| test_files.contains(at)))
         .map(|(path, text)| {
-            let shown = path.strip_prefix(crates).unwrap_or(&path);
+            let shown = path.trim_prefix(crates);
             (shown.to_string_lossy().replace('\\', "/"), text)
         })
         .collect()
