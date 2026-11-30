@@ -2628,7 +2628,10 @@ mod tests {
                             break;
                         }
                         received.extend_from_slice(&buffer[..read]);
-                        if received.windows(4).any(|window| window == b"\r\n\r\n") {
+                        if received
+                            .array_windows::<4>()
+                            .any(|window| window == b"\r\n\r\n")
+                        {
                             break;
                         }
                     }

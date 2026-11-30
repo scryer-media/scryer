@@ -2102,7 +2102,10 @@ mod tests {
                                 break;
                             }
                             received.extend_from_slice(&buffer[..read]);
-                            if received.windows(4).any(|window| window == b"\r\n\r\n") {
+                            if received
+                                .array_windows::<4>()
+                                .any(|window| window == b"\r\n\r\n")
+                            {
                                 break;
                             }
                         }
@@ -2725,8 +2728,9 @@ mod tests {
                                 return;
                             }
                             received.extend_from_slice(&buffer[..read]);
-                            if let Some(at) =
-                                received.windows(4).position(|window| window == b"\r\n\r\n")
+                            if let Some(at) = received
+                                .array_windows::<4>()
+                                .position(|window| window == b"\r\n\r\n")
                             {
                                 break at + 4;
                             }
@@ -3904,7 +3908,10 @@ mod tests {
             let (mut stream, _) = listener.accept().expect("accept fixture request");
             let mut buffer = [0_u8; 4096];
             let mut seen = Vec::new();
-            while !seen.windows(4).any(|window| window == b"\r\n\r\n") {
+            while !seen
+                .array_windows::<4>()
+                .any(|window| window == b"\r\n\r\n")
+            {
                 let read = stream.read(&mut buffer).expect("read fixture request");
                 assert!(read > 0, "client closed before sending its request");
                 seen.extend_from_slice(&buffer[..read]);
