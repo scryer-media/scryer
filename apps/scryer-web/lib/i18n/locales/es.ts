@@ -3,6 +3,41 @@ import type { LocaleDictionary } from "../types";
 const es: LocaleDictionary = {
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Esta versión de Prowlarr no es compatible. Actualiza Prowlarr a la 2.0 o posterior.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "No se encontró este elemento buscado. Actualiza la página.",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG no devolvió metadatos para esta película.",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "Este lanzamiento ya no está en los resultados de búsqueda. Vuelve a buscar.",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "No hay ninguna instalación en curso de este plugin.",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "Los resultados de la comprobación de importación de Sonarr o Radarr ya no están disponibles. Vuelve a iniciar la comprobación.",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "Los datos de limpieza de NZBGet de esta descarga ya no están disponibles.",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "Los resultados de la comprobación de importación de Prowlarr ya no están disponibles. Vuelve a iniciar la comprobación.",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "La cuenta de esta lista cambió durante la solicitud. Actualiza la página y vuelve a intentarlo.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "No existe ninguna de las carpetas superiores del destino de recuperación.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "Ningún archivo de destino coincide con el hash del contenido completo del origen que falta.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "El plan de recuperación no tiene destino.",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "La raíz de biblioteca de esta recuperación ya no está configurada.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "Faltan tanto el origen como el destino.",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG no devolvió metadatos para esta película.",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "Ningún plugin de notificaciones instalado admite este tipo de canal.",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "Este plugin no está disponible en el catálogo de plugins.",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "Este plugin ya no está instalado.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Este plugin no está instalado.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato guardado ya no existe.",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "Este candidato guardado ya no está disponible. Actualiza la lista e inténtalo de nuevo.",
@@ -14,6 +49,8 @@ const es: LocaleDictionary = {
     "Esta publicación ya está en la cola de descargas.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Hay otra búsqueda o acción de cola en curso para este título. Inténtalo de nuevo cuando termine.",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG no devolvió metadatos para esta película.",
   "wanted.standby": "Reserva · {{count}}",
   "wanted.standbyTooltip":
     "Se probarán {{count}} candidatos guardados si falla la captura actual.",
@@ -1404,6 +1441,10 @@ const es: LocaleDictionary = {
   "title.preferredAudioLanguages": "Idiomas de audio preferidos",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer no reconoce ese idioma de audio.",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "Ningún plugin de subtítulos instalado admite este tipo de proveedor.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "Este proveedor de subtítulos no está configurado.",
   "lists.refusal.routeAudioLanguageUnknown":
     "Scryer no reconoce el idioma de audio de una ruta.",
   "requests.requestedAudioLanguages": "Idiomas de audio solicitados",

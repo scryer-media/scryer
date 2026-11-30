@@ -3,6 +3,42 @@ import type { LocaleDictionary } from "../types";
 const ja: LocaleDictionary = {
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "この Prowlarr のバージョンはサポートされていません。Prowlarr を 2.0 以降に更新してください。",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "この未取得アイテムが見つかりません。ページを再読み込みしてください。",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG はこの映画のメタデータを返しませんでした。",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "このリリースは検索結果にもうありません。もう一度検索してください。",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "このプラグインのインストールは実行されていません。",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "Sonarr または Radarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "このダウンロードの NZBGet クリーンアップ情報は利用できなくなりました。",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "Prowlarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "リクエストの処理中にこのリストのアカウントが変更されました。ページを再読み込みして、もう一度お試しください。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "復旧先の親フォルダーがどれも存在しません。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "欠落したソースの全内容ハッシュに一致する移動先ファイルがありません。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "復旧計画に移動先がありません。",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "この復旧のライブラリルートはもう設定されていません。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "ソースと移動先の両方が見つかりません。",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG はこの映画のメタデータを返しませんでした。",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "この種類のチャネルに対応する通知プラグインがインストールされていません。",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "このプラグインはプラグインカタログにありません。",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "このプラグインはもうインストールされていません。",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
+    "このプラグインはインストールされていません。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "この保存済み候補は利用できなくなりました。一覧を更新して再試行してください。",
@@ -14,6 +50,8 @@ const ja: LocaleDictionary = {
     "このリリースはすでにダウンロードキューにあります。",
   "error.reason.STANDBY_TITLE_BUSY":
     "このタイトルで別の検索またはキュー操作が実行中です。完了後に再試行してください。",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG はこの映画のメタデータを返しませんでした。",
   "wanted.standby": "スタンバイ · {{count}}",
   "wanted.standbyTooltip":
     "現在の取得が失敗した場合、保存済みの候補 {{count}} 件が順に試されます。",
@@ -1350,6 +1388,10 @@ const ja: LocaleDictionary = {
   "title.preferredAudioLanguages": "優先オーディオ言語",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "そのオーディオ言語は Scryer で認識できません。",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "この種類のプロバイダーに対応する字幕プラグインがインストールされていません。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "この字幕プロバイダーは設定されていません。",
   "lists.refusal.routeAudioLanguageUnknown":
     "ルートのオーディオ言語は Scryer で認識できません。",
   "requests.requestedAudioLanguages": "リクエストされたオーディオ言語",

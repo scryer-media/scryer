@@ -32,7 +32,7 @@ const zh_CN: LocaleDictionary = {
     "找不到路由指定的下载客户端。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 密钥或用户名／密码。",
-  "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "找不到取得范围。",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "找不到此待寻项目。请刷新页面。",
   "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED": "搜索执行者已禁用。",
   "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
     "搜索执行者已不存在。",
@@ -200,7 +200,7 @@ const zh_CN: LocaleDictionary = {
     "一次最多可下载 50 个发布。",
   "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND": "找不到电影实体。",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "电影中继数据回应缺少作品名称。",
+    "SMG 没有返回此电影的元数据。",
   "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "电影搜索不能包含季或集。",
   "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
@@ -220,7 +220,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
     "请至少选择一个要下载的发布。",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
-    "此发布已不在本次搜索结果中。",
+    "此发布已不在搜索结果中。请重新搜索。",
   "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "此发布没有协议。",
   "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
     "此发布没有可用的下载来源。",
@@ -431,7 +431,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
     "某行远程路径对应缺少远程路径。",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
-    "找不到进行中的插件安装进度。",
+    "此插件当前没有进行中的安装。",
   "error.reason.EVENTS_EPISODE_NOT_FOUND": "找不到此集。",
   "error.reason.EVENTS_LIBRARY_ACCESS_DENIED": "您没有此媒体库的访问权。",
   "error.reason.EXTERNAL_ACCOUNT_IDENTITY_MISMATCH":
@@ -749,7 +749,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
     "压缩包暂存输出目录不是空的。",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
-    "找不到 Arr 来源预热结果。",
+    "Sonarr 或 Radarr 导入检查结果已无法获取。请重新开始检查。",
   "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
     "要求重试时导入已变更；请刷新其纪录。",
   "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
@@ -942,7 +942,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
     "NZBGet 原生删除路径未经验证。",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
-    "无法取得 NZBGet 最终清理中继数据。",
+    "此下载的 NZBGet 清理信息已无法获取。",
   "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
     "拒绝升级，因为旧文件位于当前的媒体根目录之外；在现有文件被移动、取代或删除之前，请保留旧的根目录设置。",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
@@ -953,7 +953,7 @@ const zh_CN: LocaleDictionary = {
     "下载客户端内容路径不得为文件系统根目录，也不得往上层目录移动。",
   "error.reason.IMPORT_PERMISSION_DENIED": "文件系统拒绝了导入的访问。",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
-    "找不到 Prowlarr 预热结果。",
+    "Prowlarr 导入检查结果已无法获取。请重新开始检查。",
   "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
     "导入纪录与其已完成的来源身分冲突；请使用手动导入。",
   "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
@@ -1533,7 +1533,7 @@ const zh_CN: LocaleDictionary = {
     "此成员不允许使用个人列表。",
   "error.reason.LIST_PROVIDER_NOT_FOUND": "找不到列表提供方。",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
-    "列表订阅已变更或找不到。",
+    "此列表的账号在请求期间已更改。请刷新页面后重试。",
   "error.reason.LIST_SUBSCRIPTION_NOT_FOUND": "找不到列表订阅。",
   "error.reason.LIST_TITLE_NOT_FOUND": "找不到作品。",
   "error.reason.LIST_USER_NOT_FOUND": "找不到用户。",
@@ -1601,7 +1601,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
     "已达内容探索上限。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
-    "恢复目的地没有已存在的上层目录。",
+    "恢复目标的上级文件夹都不存在。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
     "恢复目的地不是有效的作品文件夹。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
@@ -1613,14 +1613,14 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
     "有多个目的地文件符合遗失来源的哈希。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
-    "没有目的地符合遗失来源的完整内容哈希。",
+    "没有任何目标文件与缺失来源的完整内容哈希匹配。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
     "有多个目的地文件与遗失来源的名称和大小相同。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
     "没有目的地文件与遗失来源的名称和大小相同。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
     "超过产生的目的地清查上限。",
-  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND": "找不到恢复目的地。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND": "恢复计划没有目标。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
     "目的地位于作品媒体库之外。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
@@ -1693,13 +1693,14 @@ const zh_CN: LocaleDictionary = {
     "作品媒体库没有已设置的根目录。",
   "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
     "作品归属不属于根目录损毁的情况。",
-  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND": "找不到恢复根目录。",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "此恢复所用的媒体库根目录已不再设置。",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
     "找不到所选的根目录。",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
     "所选的根目录不在损毁的上层目录之下。",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
-    "来源与目的地都遗失了。",
+    "来源和目标都不存在。",
   "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED": "验证期间来源已变更。",
   "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
     "遗失的来源没有完整内容证明。",
@@ -1962,7 +1963,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
     "进阶监控至少需要一季或一部剧集电影。",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "电影中继数据回应缺少标题。",
+    "SMG 没有返回此电影的元数据。",
   "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
     "只有已关闭的媒体请求可以重新开启。",
   "error.reason.MEDIA_REQUEST_NOT_FOUND": "找不到请求。",
@@ -2139,7 +2140,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
     "Plex 媒体服务器基础 URL 无效。",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
-    "找不到此管道类型的通知插件。",
+    "没有已安装的通知插件支持此渠道类型。",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
     "此通知提供方不支持所选事件之一。",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
@@ -2399,7 +2400,7 @@ const zh_CN: LocaleDictionary = {
     "此插件要求主机处理程序功能，而该功能仅保留给官方插件。",
   "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
     "缺少必要的插件设置。",
-  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "插件未安装。",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "此插件尚未安装。",
   "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
     "下载期间规则包目录已变更。",
   "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
@@ -3000,7 +3001,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SERVICES_LIBRARY_ACCESS_DENIED": "您没有此媒体库的访问权。",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS": "维护作业进行中。",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "电影中继数据回应缺少标题。",
+    "SMG 没有返回此电影的元数据。",
   "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED": "需要作品身分。",
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE": "作品 ID 必须为正数。",
   "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
@@ -6563,7 +6564,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
     "无效的字幕语言代码。",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
-    "找不到此提供方类型的字幕插件。",
+    "没有已安装的字幕插件支持此提供方类型。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "必须提供至少一个字幕提供方设置字段。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
@@ -6573,7 +6574,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
     "找不到字幕提供方设置。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
-    "字幕提供方未设置。",
+    "此字幕提供方尚未设置。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
     "字幕提供方类型不得为空。",
   "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":

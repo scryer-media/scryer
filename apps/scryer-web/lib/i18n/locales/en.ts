@@ -558,7 +558,7 @@ const en: LocaleDictionary = {
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd requires an API key or username/password.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
-    "No acquisition scope for was not found.",
+    "This wanted item could not be found. Refresh the page.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED": "Search actor is disabled.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
     "Search actor no longer exists.",
@@ -745,7 +745,7 @@ const en: LocaleDictionary = {
     "At most 50 releases can be downloaded at once.",
   "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND": "Movie entity was not found.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "Movie metadata response missing title was not found.",
+    "SMG returned no metadata for this movie.",
   "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Movie searches cannot include season or episode.",
   "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
@@ -765,7 +765,7 @@ const en: LocaleDictionary = {
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
     "Select at least one release to download.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
-    "Release is no longer in this search was not found.",
+    "This release is no longer in the search results. Run the search again.",
   "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "Release has no protocol.",
   "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
     "Release has no usable download source.",
@@ -990,7 +990,7 @@ const en: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
     "A remote path mapping line is missing its remote path.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
-    "No active plugin install progress for was not found.",
+    "This plugin has no installation in progress.",
   "error.reason.EVENTS_EPISODE_NOT_FOUND": "Episode was not found.",
   "error.reason.EVENTS_LIBRARY_ACCESS_DENIED":
     "You do not have access to this library.",
@@ -1341,7 +1341,7 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
     "The archive staging output directory is not empty.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
-    "No arr source warmup result was not found.",
+    "The Sonarr or Radarr import check results are no longer available. Start the check again.",
   "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
     "The import changed while retry was requested; refresh its history.",
   "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
@@ -1543,7 +1543,7 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
     "NZBGet native deletion path is unverified.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
-    "Nzbget terminal cleanup metadata is unavailable was not found.",
+    "The NZBGet cleanup details for this download are no longer available.",
   "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
     "Refusing to upgrade because the old file is outside the current media roots; keep the old root configured until existing files are moved, replaced, or deleted.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
@@ -1555,7 +1555,7 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_PERMISSION_DENIED":
     "The filesystem denied access to the import.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
-    "No prowlarr warmup result was not found.",
+    "The Prowlarr import check results are no longer available. Start the check again.",
   "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
     "The import record conflicts with its completed source identity; use manual import.",
   "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
@@ -2194,7 +2194,7 @@ const en: LocaleDictionary = {
     "Personal lists are not allowed for this member.",
   "error.reason.LIST_PROVIDER_NOT_FOUND": "List provider was not found.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
-    "List subscription changed was not found.",
+    "This list's account changed while the request ran. Refresh the page and try again.",
   "error.reason.LIST_SUBSCRIPTION_NOT_FOUND":
     "List subscription was not found.",
   "error.reason.LIST_TITLE_NOT_FOUND": "Title was not found.",
@@ -2272,7 +2272,7 @@ const en: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
     "Content discovery limit reached.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
-    "Recovery destination has no existing ancestor was not found.",
+    "None of the recovery destination's parent folders exist.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
     "Recovery destination is not a valid title folder.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
@@ -2284,7 +2284,7 @@ const en: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
     "Multiple destination files match the missing source hash.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
-    "No destination matches the missing source's full-content hash was not found.",
+    "No destination file matches the missing source's full-content hash.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
     "More than one destination file has the missing source's name and size.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
@@ -2292,7 +2292,7 @@ const en: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
     "Generated destination inventory limit exceeded.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
-    "Recovery destination missing was not found.",
+    "The recovery plan has no destination.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
     "Destination is outside the title library.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
@@ -2371,13 +2371,13 @@ const en: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
     "Title ownership is not a root corruption case.",
   "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
-    "Recovery root missing was not found.",
+    "The library root for this recovery is no longer configured.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
     "Selected root was not found.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
     "Selected root is not below the corrupt ancestor.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
-    "Both source and destination are missing was not found.",
+    "Both the source and the destination are missing.",
   "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED":
     "Source changed while verifying.",
   "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
@@ -2686,7 +2686,7 @@ const en: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
     "Advanced monitoring requires at least one season or series movie.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "Movie metadata response missing title was not found.",
+    "SMG returned no metadata for this movie.",
   "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
     "Only a dismissed media request can be reopened.",
   "error.reason.MEDIA_REQUEST_NOT_FOUND": "The request could not be found.",
@@ -2885,7 +2885,7 @@ const en: LocaleDictionary = {
   "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
     "The Plex media server base URL is invalid.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
-    "No notification plugin for channel type was not found.",
+    "No installed notification plugin handles this channel type.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
     "This notification provider does not support one of the selected events.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
@@ -3129,11 +3129,11 @@ const en: LocaleDictionary = {
   "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
     "The selected Newznab provider profile is invalid.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
-    "Plugin  is not available from the plugin catalog was not found.",
+    "This plugin is not available from the plugin catalog.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
     "The plugin no longer has a release compatible with this Scryer version.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
-    "Plugin is no longer installed was not found.",
+    "This plugin is no longer installed.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "Official nzbgeek plugin is not available for builtin migration.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
@@ -3168,8 +3168,7 @@ const en: LocaleDictionary = {
     "The plugin requests the host-process capability, which is reserved for official plugins.",
   "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
     "Required plugin setting is missing.",
-  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
-    "Plugin  not installed was not found.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "This plugin is not installed.",
   "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
     "Rule pack catalog changed during download.",
   "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
@@ -3831,7 +3830,7 @@ const en: LocaleDictionary = {
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
     "Maintenance operation in progress.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "Movie metadata response missing title was not found.",
+    "SMG returned no metadata for this movie.",
   "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED":
     "A title identity is required.",
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE": "Title ids must be positive.",
@@ -4044,7 +4043,7 @@ const en: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
     "Invalid subtitle language code.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
-    "No subtitle plugin for provider type was not found.",
+    "No installed subtitle plugin handles this provider type.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "At least one subtitle provider config field must be provided.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
@@ -4054,7 +4053,7 @@ const en: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
     "Subtitle provider config was not found.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
-    "Subtitle provider  is not configured was not found.",
+    "This subtitle provider is not configured.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
     "Subtitle provider type must not be empty.",
   "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":

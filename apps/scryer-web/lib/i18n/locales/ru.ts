@@ -7118,7 +7118,8 @@ const ru: LocaleDictionary = {
     "Не удалось найти клиент загрузки, выбранный маршрутизацией.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd требует ключ API или имя пользователя и пароль.",
-  "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "Область получения не найдена.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "Этот элемент списка «Разыскиваемое» не найден. Обновите страницу.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED":
     "Исполнитель поиска отключён.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
@@ -7309,7 +7310,7 @@ const ru: LocaleDictionary = {
     "Одновременно можно загрузить не более 50 релизов.",
   "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND": "Сущность фильма не найдена.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "В ответе с метаданными фильма отсутствует искомый тайтл.",
+    "SMG не вернул метаданные для этого фильма.",
   "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Поиск фильмов не может включать сезон или эпизод.",
   "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
@@ -7329,7 +7330,7 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
     "Выберите хотя бы один релиз для загрузки.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
-    "Релиз больше не найден в этом поиске.",
+    "Этого релиза больше нет в результатах поиска. Запустите поиск ещё раз.",
   "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "У релиза не указан протокол.",
   "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
     "У релиза нет пригодного источника загрузки.",
@@ -7562,7 +7563,7 @@ const ru: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
     "В строке сопоставления удалённых путей отсутствует удалённый путь.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
-    "Сведения о ходе активной установки плагина не найдены.",
+    "Для этого плагина нет выполняющейся установки.",
   "error.reason.EVENTS_EPISODE_NOT_FOUND": "Эпизод не найден.",
   "error.reason.EVENTS_LIBRARY_ACCESS_DENIED":
     "У вас нет доступа к этой библиотеке.",
@@ -7919,7 +7920,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
     "Промежуточный каталог вывода архива не пуст.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
-    "Результат предварительной подготовки источника arr не найден.",
+    "Результаты проверки импорта из Sonarr или Radarr больше недоступны. Запустите проверку ещё раз.",
   "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
     "Импорт изменился во время запроса повторной попытки; обновите его историю.",
   "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
@@ -8120,7 +8121,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
     "Путь для встроенного удаления NZBGet не подтверждён.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
-    "Метаданные окончательной очистки NZBGet недоступны: не найдены.",
+    "Данные NZBGet для очистки этой загрузки больше недоступны.",
   "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
     "Обновление запрещено: старый файл находится вне текущих медиакорней; оставьте старый корень в настройках, пока существующие файлы не будут перемещены, заменены или удалены.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
@@ -8132,7 +8133,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_PERMISSION_DENIED":
     "Файловая система отказала в доступе при импорте.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
-    "Результат предварительного запроса Prowlarr не найден.",
+    "Результаты проверки импорта из Prowlarr больше недоступны. Запустите проверку ещё раз.",
   "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
     "Запись импорта конфликтует с идентификационными данными завершённого источника; используйте ручной импорт.",
   "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
@@ -8777,7 +8778,7 @@ const ru: LocaleDictionary = {
     "Личные списки не разрешены для этого участника.",
   "error.reason.LIST_PROVIDER_NOT_FOUND": "Провайдер списков не найден.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
-    "Изменённая подписка на список не найдена.",
+    "Учётная запись этого списка изменилась во время запроса. Обновите страницу и повторите попытку.",
   "error.reason.LIST_SUBSCRIPTION_NOT_FOUND": "Подписка на список не найдена.",
   "error.reason.LIST_TITLE_NOT_FOUND": "Тайтл не найден.",
   "error.reason.LIST_USER_NOT_FOUND": "Пользователь не найден.",
@@ -8855,7 +8856,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
     "Достигнут лимит обнаружения содержимого.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
-    "Для пути назначения восстановления не найден ни один существующий родительский каталог.",
+    "Ни одна из родительских папок места восстановления не существует.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
     "Путь назначения восстановления не является допустимой папкой тайтла.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
@@ -8867,7 +8868,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
     "Несколько файлов назначения соответствуют хешу отсутствующего источника.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
-    "Не найден файл назначения с хешем полного содержимого, совпадающим с отсутствующим источником.",
+    "Ни один файл в месте назначения не совпадает с хешем полного содержимого отсутствующего источника.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
     "В папке назначения несколько файлов с именем и размером отсутствующего источника.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
@@ -8875,7 +8876,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
     "Превышен лимит создаваемой описи места назначения.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
-    "Путь назначения восстановления не найден.",
+    "В плане восстановления нет места назначения.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
     "Путь назначения находится за пределами библиотеки тайтла.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
@@ -8955,13 +8956,13 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
     "Проблема принадлежности тайтла не связана с повреждением корневого каталога.",
   "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
-    "Корневой каталог восстановления не найден.",
+    "Корневая папка библиотеки для этого восстановления больше не настроена.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
     "Выбранный корневой каталог не найден.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
     "Выбранный корневой каталог не находится ниже повреждённого родительского каталога.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
-    "Не найдены ни источник, ни файл назначения.",
+    "Отсутствуют и источник, и место назначения.",
   "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED":
     "Источник изменился во время проверки.",
   "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
@@ -9280,7 +9281,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
     "Для расширенного отслеживания требуется хотя бы один сезон или фильм сериала.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "Тайтл, отсутствующий в ответе с метаданными фильма, не найден.",
+    "SMG не вернул метаданные для этого фильма.",
   "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
     "Повторно открыть можно только отклонённый запрос медиа.",
   "error.reason.MEDIA_REQUEST_NOT_FOUND": "Запрос не найден.",
@@ -9479,7 +9480,7 @@ const ru: LocaleDictionary = {
   "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
     "Некорректный базовый URL медиасервера Plex.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
-    "Плагин уведомлений для этого типа канала не найден.",
+    "Ни один установленный плагин уведомлений не поддерживает этот тип канала.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
     "Этот поставщик уведомлений не поддерживает одно из выбранных событий.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
@@ -9725,11 +9726,11 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
     "Выбранный профиль провайдера Newznab недопустим.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
-    "Плагин не найден в каталоге плагинов и недоступен для установки.",
+    "Этот плагин недоступен в каталоге плагинов.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
     "У плагина больше нет релиза, совместимого с этой версией Scryer.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
-    "Плагин не найден: он больше не установлен.",
+    "Этот плагин больше не установлен.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "Официальный плагин nzbgeek недоступен для миграции встроенного плагина.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
@@ -9764,8 +9765,7 @@ const ru: LocaleDictionary = {
     "Плагин запрашивает возможность host-process, которая зарезервирована для официальных плагинов.",
   "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
     "Отсутствует обязательная настройка плагина.",
-  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
-    "Плагин не найден: он не установлен.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Этот плагин не установлен.",
   "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
     "Каталог пакетов правил изменился во время загрузки.",
   "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
@@ -10430,7 +10430,7 @@ const ru: LocaleDictionary = {
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
     "Выполняется операция обслуживания.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "В ответе с метаданными фильма не найдено отсутствующее название.",
+    "SMG не вернул метаданные для этого фильма.",
   "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED":
     "Необходим идентификатор тайтла.",
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE":
@@ -10642,7 +10642,7 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
     "Недопустимый код языка субтитров.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
-    "Плагин субтитров для данного типа провайдера не найден.",
+    "Ни один установленный плагин субтитров не поддерживает этот тип провайдера.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "Необходимо указать хотя бы одно поле конфигурации провайдера субтитров.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
@@ -10652,7 +10652,7 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
     "Конфигурация провайдера субтитров не найдена.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
-    "Провайдер субтитров не настроен и не найден.",
+    "Этот провайдер субтитров не настроен.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
     "Тип провайдера субтитров не должен быть пустым.",
   "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":

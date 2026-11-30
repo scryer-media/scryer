@@ -37,7 +37,8 @@ const cs: LocaleDictionary = {
     "Klienta pro stahování určeného směrováním se nepodařilo najít.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vyžaduje klíč API nebo uživatelské jméno a heslo.",
-  "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "Rozsah získávání nebyl nalezen.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "Tuto požadovanou položku se nepodařilo najít. Obnovte stránku.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED": "Aktér hledání je vypnutý.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
     "Aktér hledání už neexistuje.",
@@ -226,7 +227,7 @@ const cs: LocaleDictionary = {
   "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND":
     "Entita filmu nebyla nalezena.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "V odpovědi s metadaty filmu chybí název.",
+    "SMG pro tento film nevrátil žádná metadata.",
   "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Hledání filmů nemůže obsahovat sezónu ani epizodu.",
   "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
@@ -246,7 +247,7 @@ const cs: LocaleDictionary = {
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
     "Vyberte alespoň jedno vydání ke stažení.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
-    "Vydání už v tomto hledání není.",
+    "Toto vydání už ve výsledcích hledání není. Spusťte hledání znovu.",
   "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "Vydání nemá protokol.",
   "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
     "Vydání nemá použitelný zdroj ke stažení.",
@@ -4058,7 +4059,7 @@ const cs: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
     "Neplatný kód jazyka titulků.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
-    "Pro tento typ poskytovatele nebyl nalezen žádný plugin titulků.",
+    "Žádný nainstalovaný plugin titulků tento typ poskytovatele nepodporuje.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "Je nutné zadat alespoň jedno pole konfigurace poskytovatele titulků.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
@@ -4068,7 +4069,7 @@ const cs: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
     "Konfigurace poskytovatele titulků nebyla nalezena.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
-    "Poskytovatel titulků není nastaven.",
+    "Tento poskytovatel titulků není nastaven.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
     "Typ poskytovatele titulků nesmí být prázdný.",
   "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":
@@ -10897,7 +10898,7 @@ const cs: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
     "V řádku mapování vzdálené cesty chybí vzdálená cesta.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
-    "Nebyl nalezen průběh žádné aktivní instalace pluginu.",
+    "U tohoto pluginu neprobíhá žádná instalace.",
   "error.reason.EVENTS_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
   "error.reason.EVENTS_LIBRARY_ACCESS_DENIED":
     "K této knihovně nemáte přístup.",
@@ -11252,7 +11253,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
     "Přípravná výstupní složka archivu není prázdná.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
-    "Výsledek zahřívání zdroje Arr nebyl nalezen.",
+    "Výsledky kontroly importu ze Sonarru nebo Radarru už nejsou k dispozici. Spusťte kontrolu znovu.",
   "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
     "Import se změnil během žádosti o opakování; obnovte jeho historii.",
   "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
@@ -11453,7 +11454,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
     "Cesta pro nativní mazání NZBGet není ověřena.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
-    "Metadata závěrečného úklidu NZBGet nejsou dostupná.",
+    "Údaje NZBGet pro úklid tohoto stahování už nejsou k dispozici.",
   "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
     "Upgrade byl odmítnut, protože starý soubor je mimo aktuální kořenové složky médií; ponechte starou kořenovou složku nastavenou, dokud nebudou existující soubory přesunuty, nahrazeny nebo smazány.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
@@ -11465,7 +11466,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_PERMISSION_DENIED":
     "Souborový systém odepřel importu přístup.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
-    "Výsledek zahřívání Prowlarru nebyl nalezen.",
+    "Výsledky kontroly importu z Prowlarru už nejsou k dispozici. Spusťte kontrolu znovu.",
   "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
     "Záznam importu je v rozporu s identitou dokončeného zdroje; použijte ruční import.",
   "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
@@ -11840,7 +11841,7 @@ const cs: LocaleDictionary = {
     "Osobní seznamy nejsou pro tohoto člena povoleny.",
   "error.reason.LIST_PROVIDER_NOT_FOUND": "Poskytovatel seznamu nebyl nalezen.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
-    "Odběr seznamu se změnil nebo nebyl nalezen.",
+    "Účet tohoto seznamu se během požadavku změnil. Obnovte stránku a zkuste to znovu.",
   "error.reason.LIST_SUBSCRIPTION_NOT_FOUND": "Odběr seznamu nebyl nalezen.",
   "error.reason.LIST_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
   "error.reason.LIST_USER_NOT_FOUND": "Uživatel nebyl nalezen.",
@@ -11917,7 +11918,7 @@ const cs: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
     "Bylo dosaženo limitu vyhledávání obsahu.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
-    "Cíl obnovy nemá žádnou existující nadřazenou složku.",
+    "Žádná z nadřazených složek cíle obnovy neexistuje.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
     "Cíl obnovy není platná složka titulu.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
@@ -11929,14 +11930,15 @@ const cs: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
     "Hashi chybějícího zdroje odpovídá více cílových souborů.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
-    "Hashi celého obsahu chybějícího zdroje neodpovídá žádný cíl.",
+    "Žádný cílový soubor neodpovídá hashi celého obsahu chybějícího zdroje.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
     "Název a velikost chybějícího zdroje má více než jeden cílový soubor.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
     "Žádný cílový soubor nemá název a velikost chybějícího zdroje.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
     "Byl překročen limit inventury vygenerovaného cíle.",
-  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND": "Cíl obnovy chybí.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "Plán obnovy nemá cíl.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
     "Cíl je mimo knihovnu titulu.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
@@ -12013,7 +12015,7 @@ const cs: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
     "Vlastnictví titulu není případem poškozené kořenové složky.",
   "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
-    "Kořenová složka obnovy chybí.",
+    "Kořen knihovny pro tuto obnovu už není nastaven.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
     "Vybraná kořenová složka nebyla nalezena.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
@@ -12326,7 +12328,7 @@ const cs: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
     "Pokročilé sledování vyžaduje alespoň jednu řadu nebo film seriálu.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "V odpovědi s metadaty filmu chybí titul.",
+    "SMG pro tento film nevrátil žádná metadata.",
   "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
     "Znovu otevřít lze jen zamítnutou žádost o média.",
   "error.reason.MEDIA_REQUEST_NOT_FOUND": "Žádost nebyla nalezena.",
@@ -12522,7 +12524,7 @@ const cs: LocaleDictionary = {
   "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
     "Základní URL mediálního serveru Plex je neplatná.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
-    "Pro tento typ kanálu nebyl nalezen žádný plugin oznámení.",
+    "Žádný nainstalovaný plugin oznámení tento typ kanálu nepodporuje.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
     "Tento poskytovatel oznámení nepodporuje jednu z vybraných událostí.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
@@ -12764,11 +12766,11 @@ const cs: LocaleDictionary = {
   "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
     "Vybraný profil poskytovatele Newznab je neplatný.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
-    "Plugin není v katalogu pluginů k dispozici.",
+    "Tento plugin není v katalogu pluginů k dispozici.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
     "Plugin už nemá vydání kompatibilní s touto verzí Scryeru.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
-    "Plugin už není nainstalován.",
+    "Tento plugin už není nainstalován.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "Oficiální plugin nzbgeek není pro migraci vestavěného pluginu k dispozici.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
@@ -12803,7 +12805,7 @@ const cs: LocaleDictionary = {
     "Plugin požaduje schopnost hostitelského procesu, která je vyhrazena oficiálním pluginům.",
   "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
     "Chybí povinné nastavení pluginu.",
-  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Plugin není nainstalován.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Tento plugin není nainstalován.",
   "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
     "Katalog balíčků pravidel se během stahování změnil.",
   "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
@@ -12929,7 +12931,7 @@ const cs: LocaleDictionary = {
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
     "Probíhá operace údržby.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "V odpovědi s metadaty filmu chybí titul.",
+    "SMG pro tento film nevrátil žádná metadata.",
   "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED":
     "Identita titulu je povinná.",
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE": "ID titulů musí být kladná.",

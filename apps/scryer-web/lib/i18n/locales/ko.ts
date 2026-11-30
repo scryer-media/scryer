@@ -3,6 +3,42 @@ import type { LocaleDictionary } from "../types";
 const ko: LocaleDictionary = {
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "이 Prowlarr 버전은 지원되지 않습니다. Prowlarr를 2.0 이상으로 업그레이드하세요.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "이 원하는 항목을 찾을 수 없습니다. 페이지를 새로 고치세요.",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG가 이 영화의 메타데이터를 반환하지 않았습니다.",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "이 릴리스는 더 이상 검색 결과에 없습니다. 다시 검색하세요.",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "이 플러그인은 진행 중인 설치가 없습니다.",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "Sonarr 또는 Radarr 가져오기 확인 결과를 더 이상 사용할 수 없습니다. 확인을 다시 시작하세요.",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "이 다운로드의 NZBGet 정리 정보를 더 이상 사용할 수 없습니다.",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "Prowlarr 가져오기 확인 결과를 더 이상 사용할 수 없습니다. 확인을 다시 시작하세요.",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "요청을 처리하는 동안 이 목록의 계정이 변경되었습니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "복구 대상의 상위 폴더가 하나도 존재하지 않습니다.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "없어진 원본의 전체 내용 해시와 일치하는 대상 파일이 없습니다.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "복구 계획에 대상이 없습니다.",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "이 복구의 라이브러리 루트가 더 이상 설정되어 있지 않습니다.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "원본과 대상이 모두 없습니다.",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG가 이 영화의 메타데이터를 반환하지 않았습니다.",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "이 채널 유형을 지원하는 알림 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "이 플러그인은 플러그인 카탈로그에 없습니다.",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "이 플러그인은 더 이상 설치되어 있지 않습니다.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
+    "이 플러그인은 설치되어 있지 않습니다.",
   "error.reason.STANDBY_NOT_FOUND":
     "이 저장된 후보는 더 이상 존재하지 않습니다.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -15,6 +51,8 @@ const ko: LocaleDictionary = {
     "이 릴리스는 이미 다운로드 대기열에 있습니다.",
   "error.reason.STANDBY_TITLE_BUSY":
     "이 타이틀에 대해 다른 검색 또는 대기열 작업이 실행 중입니다. 완료된 뒤 다시 시도하세요.",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG가 이 영화의 메타데이터를 반환하지 않았습니다.",
   "wanted.standby": "대기 · {{count}}",
   "wanted.standbyTooltip":
     "현재 가져오기가 실패하면 저장된 후보 {{count}}개를 순서대로 시도합니다.",
@@ -1331,6 +1369,10 @@ const ko: LocaleDictionary = {
   "title.preferredAudioLanguages": "선호 오디오 언어",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer가 인식하지 못하는 오디오 언어입니다.",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "이 제공자 유형을 지원하는 자막 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "이 자막 제공자는 설정되어 있지 않습니다.",
   "lists.refusal.routeAudioLanguageUnknown":
     "경로의 오디오 언어를 Scryer가 인식하지 못합니다.",
   "requests.requestedAudioLanguages": "요청한 오디오 언어",

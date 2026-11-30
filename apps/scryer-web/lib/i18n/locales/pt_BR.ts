@@ -3,6 +3,41 @@ import type { LocaleDictionary } from "../types";
 const pt_BR: LocaleDictionary = {
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Esta versão do Prowlarr não é compatível. Atualize o Prowlarr para a 2.0 ou posterior.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "Não foi possível encontrar este item procurado. Atualize a página.",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "O SMG não retornou metadados para este filme.",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "Este lançamento não está mais nos resultados da pesquisa. Pesquise novamente.",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "Não há instalação deste plugin em andamento.",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "Os resultados da verificação de importação do Sonarr ou Radarr não estão mais disponíveis. Inicie a verificação novamente.",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "Os dados de limpeza do NZBGet deste download não estão mais disponíveis.",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "Os resultados da verificação de importação do Prowlarr não estão mais disponíveis. Inicie a verificação novamente.",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "A conta desta lista mudou durante a solicitação. Atualize a página e tente novamente.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "Nenhuma das pastas superiores do destino da recuperação existe.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "Nenhum arquivo de destino corresponde ao hash do conteúdo completo da origem ausente.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "O plano de recuperação não tem destino.",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "A raiz da biblioteca desta recuperação não está mais configurada.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "Tanto a origem quanto o destino estão ausentes.",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "O SMG não retornou metadados para este filme.",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "Nenhum plugin de notificação instalado oferece suporte a este tipo de canal.",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "Este plugin não está disponível no catálogo de plugins.",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "Este plugin não está mais instalado.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Este plugin não está instalado.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato salvo não existe mais.",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "Este candidato salvo não está mais disponível. Atualize a lista e tente novamente.",
@@ -14,6 +49,8 @@ const pt_BR: LocaleDictionary = {
     "Este release já está na fila de downloads.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Outra busca ou ação de fila está em andamento neste título. Tente novamente quando terminar.",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "O SMG não retornou metadados para este filme.",
   "wanted.standby": "Reserva · {{count}}",
   "wanted.standbyTooltip":
     "{{count}} candidatos salvos serão tentados se a captura atual falhar.",
@@ -1397,6 +1434,10 @@ const pt_BR: LocaleDictionary = {
   "title.preferredAudioLanguages": "Idiomas de áudio preferidos",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "O Scryer não reconhece esse idioma de áudio.",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "Nenhum plugin de legendas instalado oferece suporte a este tipo de provedor.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "Este provedor de legendas não está configurado.",
   "lists.refusal.routeAudioLanguageUnknown":
     "O Scryer não reconhece o idioma de áudio de uma rota.",
   "requests.requestedAudioLanguages": "Idiomas de áudio solicitados",

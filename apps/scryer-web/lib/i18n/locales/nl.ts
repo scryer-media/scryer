@@ -3,6 +3,42 @@ import type { LocaleDictionary } from "../types";
 const nl: LocaleDictionary = {
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Deze Prowlarr-versie wordt niet ondersteund. Werk Prowlarr bij naar 2.0 of nieuwer.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "Dit gezochte item is niet gevonden. Vernieuw de pagina.",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG heeft geen metadata voor deze film teruggegeven.",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "Deze release staat niet meer in de zoekresultaten. Zoek opnieuw.",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "Er loopt geen installatie van deze plug-in.",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "De resultaten van de Sonarr- of Radarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "De NZBGet-opruimgegevens voor deze download zijn niet meer beschikbaar.",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "De resultaten van de Prowlarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "Het account van deze lijst is tijdens het verzoek gewijzigd. Vernieuw de pagina en probeer het opnieuw.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "Geen van de bovenliggende mappen van de herstelbestemming bestaat.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "Geen enkel bestemmingsbestand komt overeen met de hash van de volledige inhoud van de ontbrekende bron.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "Het herstelplan heeft geen bestemming.",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "De bibliotheekmap voor dit herstel is niet meer ingesteld.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "Zowel de bron als de bestemming ontbreken.",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG heeft geen metadata voor deze film teruggegeven.",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "Geen enkele geïnstalleerde meldingsplug-in ondersteunt dit kanaaltype.",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "Deze plug-in is niet beschikbaar in de plug-incatalogus.",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "Deze plug-in is niet meer geïnstalleerd.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
+    "Deze plug-in is niet geïnstalleerd.",
   "error.reason.STANDBY_NOT_FOUND":
     "Deze opgeslagen kandidaat bestaat niet meer.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -15,6 +51,8 @@ const nl: LocaleDictionary = {
     "Deze release staat al in de downloadwachtrij.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Er loopt al een andere zoekopdracht of wachtrijactie voor deze titel. Probeer het opnieuw zodra die klaar is.",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG heeft geen metadata voor deze film teruggegeven.",
   "wanted.downloadStandby": "Downloaden",
   "wanted.downloadStandbyLabel": "{{name}} downloaden",
   "wanted.standbyConflictTitle": "Downloads al bezig",
@@ -1775,6 +1813,10 @@ const nl: LocaleDictionary = {
   "title.preferredAudioLanguages": "Voorkeursaudiotalen",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer herkent die audiotaal niet.",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "Geen enkele geïnstalleerde ondertitelplug-in ondersteunt dit aanbiedertype.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "Deze ondertitelaanbieder is niet ingesteld.",
   "lists.refusal.routeAudioLanguageUnknown":
     "Scryer herkent de audiotaal van een route niet.",
   "requests.requestedAudioLanguages": "Aangevraagde audiotalen",

@@ -32,7 +32,8 @@ const zh_HK: LocaleDictionary = {
     "找不到路由指定的下載客戶端。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 密鑰或用戶名稱／密碼。",
-  "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "找不到取得範圍。",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "找不到此待尋項目。請重新整理頁面。",
   "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED": "搜尋執行者已停用。",
   "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
     "搜尋執行者已不存在。",
@@ -200,7 +201,7 @@ const zh_HK: LocaleDictionary = {
     "一次最多可下載 50 個發行。",
   "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND": "找不到電影實體。",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "電影中繼資料回應缺少作品名稱。",
+    "SMG 沒有傳回此電影的元數據。",
   "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "電影搜尋不能包含季或集。",
   "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
@@ -220,7 +221,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
     "請至少選取一個要下載的發行。",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
-    "此發行已不在本次搜尋結果中。",
+    "此發佈已不在搜尋結果中。請重新搜尋。",
   "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "此發行沒有協定。",
   "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
     "此發行沒有可用的下載來源。",
@@ -3550,7 +3551,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
     "無效的字幕語言代碼。",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
-    "找不到此提供者類型的字幕插件。",
+    "沒有已安裝的字幕插件支援此提供者類型。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "必須提供至少一個字幕提供者設定欄位。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
@@ -3560,7 +3561,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
     "找不到字幕提供者設定。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
-    "字幕提供者未設定。",
+    "此字幕提供者尚未設定。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
     "字幕提供者類型不得為空。",
   "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":
@@ -9647,7 +9648,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
     "某行遠端路徑對應缺少遠端路徑。",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
-    "找不到進行中的插件安裝進度。",
+    "此插件目前沒有進行中的安裝。",
   "error.reason.EVENTS_EPISODE_NOT_FOUND": "找不到此集。",
   "error.reason.EVENTS_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
   "error.reason.EXTERNAL_ACCOUNT_IDENTITY_MISMATCH":
@@ -9968,7 +9969,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
     "壓縮檔暫存輸出目錄不是空的。",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
-    "找不到 Arr 來源預熱結果。",
+    "Sonarr 或 Radarr 導入檢查結果已無法取得。請重新開始檢查。",
   "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
     "要求重試時導入已變更；請重新整理其紀錄。",
   "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
@@ -10161,7 +10162,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
     "NZBGet 原生刪除路徑未經驗證。",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
-    "無法取得 NZBGet 最終清理中繼資料。",
+    "此下載的 NZBGet 清理資訊已無法取得。",
   "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
     "拒絕升級，因為舊檔案位於目前的媒體根目錄之外；在現有檔案被移動、取代或刪除之前，請保留舊的根目錄設定。",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
@@ -10172,7 +10173,7 @@ const zh_HK: LocaleDictionary = {
     "下載客戶端內容路徑不得為檔案系統根目錄，也不得往上層目錄移動。",
   "error.reason.IMPORT_PERMISSION_DENIED": "檔案系統拒絕了導入的存取。",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
-    "找不到 Prowlarr 預熱結果。",
+    "Prowlarr 導入檢查結果已無法取得。請重新開始檢查。",
   "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
     "導入紀錄與其已完成的來源身分衝突；請使用手動導入。",
   "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
@@ -10755,7 +10756,7 @@ const zh_HK: LocaleDictionary = {
     "此成員不允許使用個人清單。",
   "error.reason.LIST_PROVIDER_NOT_FOUND": "找不到清單提供者。",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
-    "清單訂閱已變更或找不到。",
+    "此清單的帳號在請求期間已變更。請重新整理頁面後再試一次。",
   "error.reason.LIST_SUBSCRIPTION_NOT_FOUND": "找不到清單訂閱。",
   "error.reason.LIST_TITLE_NOT_FOUND": "找不到作品。",
   "error.reason.LIST_USER_NOT_FOUND": "找不到用戶。",
@@ -10823,7 +10824,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
     "已達內容探索上限。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
-    "復原目的地沒有已存在的上層目錄。",
+    "復原目的地的上層資料夾都不存在。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
     "復原目的地不是有效的作品資料夾。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
@@ -10835,14 +10836,15 @@ const zh_HK: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
     "有多個目的地檔案符合遺失來源的雜湊。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
-    "沒有目的地符合遺失來源的完整內容雜湊。",
+    "沒有任何目的地檔案符合遺失來源的完整內容雜湊。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
     "有多個目的地檔案與遺失來源的名稱和大小相同。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
     "沒有目的地檔案與遺失來源的名稱和大小相同。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
     "超過產生的目的地清查上限。",
-  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND": "找不到復原目的地。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "復原計劃沒有目的地。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
     "目的地位於作品媒體庫之外。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
@@ -10915,13 +10917,14 @@ const zh_HK: LocaleDictionary = {
     "作品媒體庫沒有已設定的根目錄。",
   "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
     "作品歸屬不屬於根目錄損毀的情況。",
-  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND": "找不到復原根目錄。",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "此復原所用的媒體庫根目錄已不再設定。",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
     "找不到所選的根目錄。",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
     "所選的根目錄不在損毀的上層目錄之下。",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
-    "來源與目的地都遺失了。",
+    "來源與目的地都不存在。",
   "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED": "驗證期間來源已變更。",
   "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
     "遺失的來源沒有完整內容證明。",
@@ -11184,7 +11187,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
     "進階監控至少需要一季或一部劇集電影。",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "電影中繼資料回應缺少標題。",
+    "SMG 沒有傳回此電影的元數據。",
   "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
     "只有已關閉的媒體請求可以重新開啟。",
   "error.reason.MEDIA_REQUEST_NOT_FOUND": "找不到請求。",
@@ -11361,7 +11364,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
     "Plex 媒體伺服器基礎 URL 無效。",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
-    "找不到此管道類型的通知插件。",
+    "沒有已安裝的通知插件支援此頻道類型。",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
     "此通知提供者不支援所選事件之一。",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
@@ -11623,7 +11626,7 @@ const zh_HK: LocaleDictionary = {
     "此插件要求主機處理程序功能，而該功能僅保留給官方插件。",
   "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
     "缺少必要的插件設定。",
-  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "插件未安裝。",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "此插件尚未安裝。",
   "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
     "下載期間規則包目錄已變更。",
   "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
@@ -11738,7 +11741,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.RELEASE_TOKEN_INVALID": "無法驗證發行選取。請重新搜尋。",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS": "維護作業進行中。",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "電影中繼資料回應缺少標題。",
+    "SMG 沒有傳回此電影的元數據。",
   "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED": "需要作品身分。",
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE": "作品 ID 必須為正數。",
   "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
