@@ -96,7 +96,9 @@ fn restore_target_fingerprint(reading: PathReading) -> String {
     scryer_disk::restore_target_state(reading)
 }
 
-/// Whether the file `reading` shows at `path` may be replaced.
+/// Whether the file `reading` shows at `path` may be replaced. A link is
+/// replaced like a file: the recycle bin takes it as the same link, and never
+/// reads or touches what it names.
 fn validate_replace_existing_restore_target(
     path: &Path,
     reading: PathReading,
@@ -106,16 +108,7 @@ fn validate_replace_existing_restore_target(
         return Ok(());
     };
 
-    if kind == EntryKind::Symlink {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::SYMLINK_REFUSED,
-            format!(
-                "refusing to replace restore destination {} because it is a symlink",
-                path.display()
-            ),
-        ));
-    }
-    if kind != EntryKind::File {
+    if kind != EntryKind::File && kind != EntryKind::Symlink {
         return Err(AppError::validation_refused(
             crate::error_reasons::jobs::REGULAR_FILE_REQUIRED,
             format!(
@@ -2381,6 +2374,11 @@ impl AppUseCase {
         let Some(title_id) = context.manifest.title_id.as_deref() else {
             return Ok(None);
         };
+        // A recycled link holds no content of its own, and what it names is
+        // never read.
+        if context.manifest.link_target.is_some() {
+            return Ok(None);
+        }
         if !identities.contains_key(title_id) {
             let loaded = self
                 .services
@@ -2577,8 +2575,7 @@ impl AppUseCase {
                 let recycled_file =
                     crate::recycle_bin::recycled_payload_path(&entry_dir, &manifest).await?;
                 let payload_size =
-                    crate::recycle_bin::ensure_recycled_restore_source_is_regular(&recycled_file)
-                        .await?;
+                    crate::recycle_bin::ensure_recycled_restore_source(&recycled_file).await?;
 
                 return Ok(RestoreRecycledItemContext {
                     entry_dir,
@@ -2738,6 +2735,8 @@ impl AppUseCase {
                 .map(|value| value.to_string_lossy().into_owned())
                 .unwrap_or_default(),
             nfo_path: None,
+            // The row carries the size of the file a restored link names, as
+            // an imported link's row does; a dead link has none.
             size_bytes: (Disk::process().follow(restored_to).await.size())
                 .and_then(|len| i64::try_from(len).ok()),
             source_signature_scheme: None,
@@ -2972,6 +2971,7 @@ impl AppUseCase {
             media_row: incumbent
                 .as_ref()
                 .map(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file),
+            link_target: None,
         };
         let displaced = crate::recycle_bin::recycle_file_pending(
             &context.recycle_config,
