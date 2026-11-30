@@ -1457,12 +1457,13 @@ const zh_CN: LocaleDictionary = {
     "资源回收项目 ID 不是有效的不透明 ID。",
   "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
     "拒绝删除或还原此文件，因为它不是一般文件。",
-  "error.reason.LIBRARY_RENAMER_DISABLED": "重新命名功能已禁用。",
+  "error.reason.LIBRARY_RENAMER_DISABLED": "此媒体类型已关闭重命名。",
   "error.reason.LIBRARY_RENAME_ALREADY_RUNNING": "此作品已有重新命名正在执行。",
   "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP": "所选的作品文件夹重叠。",
   "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
     "建议的重新命名路径位于其媒体库根目录之外。",
-  "error.reason.LIBRARY_RENAME_STALE_PLAN": "重新命名计画已过时。",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "预览重命名后文件已更改。请重新预览重命名。",
   "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
     "要求的媒体类型与作品的媒体类型不符。",
   "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "找不到媒体库。",

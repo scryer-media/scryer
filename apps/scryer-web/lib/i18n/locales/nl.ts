@@ -21,6 +21,10 @@ const nl: LocaleDictionary = {
     "De resultaten van de Prowlarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Dit mediatype heeft geen standaardbibliotheek.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Hernoemen staat uit voor dit mediatype.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "De bestanden zijn gewijzigd na het voorbeeld van de hernoeming. Bekijk het voorbeeld opnieuw.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "Het account van deze lijst is tijdens het verzoek gewijzigd. Vernieuw de pagina en probeer het opnieuw.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":

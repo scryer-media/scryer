@@ -21,6 +21,10 @@ const pt_BR: LocaleDictionary = {
     "Os resultados da verificação de importação do Prowlarr não estão mais disponíveis. Inicie a verificação novamente.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Este tipo de mídia não tem biblioteca padrão.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "A renomeação está desativada para este tipo de mídia.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Os arquivos mudaram depois da prévia da renomeação. Gere a prévia novamente.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "A conta desta lista mudou durante a solicitação. Atualize a página e tente novamente.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":

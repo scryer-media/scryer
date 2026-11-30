@@ -8685,14 +8685,16 @@ const ru: LocaleDictionary = {
     "Идентификатор элемента корзины не является допустимым непрозрачным идентификатором.",
   "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
     "Удаление или восстановление этого файла запрещено: это не обычный файл.",
-  "error.reason.LIBRARY_RENAMER_DISABLED": "Переименование отключено.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Для этого типа медиа переименование отключено.",
   "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
     "Для этого тайтла уже выполняется переименование.",
   "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP":
     "Папки выбранных тайтлов пересекаются.",
   "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
     "Предлагаемый путь переименования находится за пределами корневого каталога библиотеки.",
-  "error.reason.LIBRARY_RENAME_STALE_PLAN": "План переименования устарел.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Файлы изменились после предпросмотра переименования. Откройте предпросмотр ещё раз.",
   "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
     "Запрошенная категория не соответствует категории тайтла.",
   "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "Библиотека не найдена.",

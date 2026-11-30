@@ -21,6 +21,10 @@ const ja: LocaleDictionary = {
     "Prowlarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "このメディアタイプには既定のライブラリがありません。",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "このメディアタイプでは名前の変更がオフになっています。",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "名前変更のプレビュー後にファイルが変更されました。もう一度プレビューしてください。",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "リクエストの処理中にこのリストのアカウントが変更されました。ページを再読み込みして、もう一度お試しください。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":

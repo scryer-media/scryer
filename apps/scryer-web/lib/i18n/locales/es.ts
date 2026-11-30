@@ -21,6 +21,10 @@ const es: LocaleDictionary = {
     "Los resultados de la comprobación de importación de Prowlarr ya no están disponibles. Vuelve a iniciar la comprobación.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Este tipo de medio no tiene biblioteca predeterminada.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "El cambio de nombre está desactivado para este tipo de medio.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Los archivos cambiaron después de la vista previa del cambio de nombre. Vuelve a generar la vista previa.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "La cuenta de esta lista cambió durante la solicitud. Actualiza la página y vuelve a intentarlo.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":

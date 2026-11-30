@@ -10680,12 +10680,13 @@ const zh_HK: LocaleDictionary = {
     "資源回收項目 ID 不是有效的不透明 ID。",
   "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
     "拒絕刪除或還原此檔案，因為它不是一般檔案。",
-  "error.reason.LIBRARY_RENAMER_DISABLED": "重新命名功能已停用。",
+  "error.reason.LIBRARY_RENAMER_DISABLED": "此媒體類型已關閉重新命名。",
   "error.reason.LIBRARY_RENAME_ALREADY_RUNNING": "此作品已有重新命名正在執行。",
   "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP": "所選的作品資料夾重疊。",
   "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
     "建議的重新命名路徑位於其媒體庫根目錄之外。",
-  "error.reason.LIBRARY_RENAME_STALE_PLAN": "重新命名計畫已過時。",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "預覽重新命名後檔案已變更。請重新預覽重新命名。",
   "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
     "要求的媒體類型與作品的媒體類型不符。",
   "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "找不到媒體庫。",

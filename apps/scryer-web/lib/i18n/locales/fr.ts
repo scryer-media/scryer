@@ -21,6 +21,10 @@ const fr: LocaleDictionary = {
     "Les résultats de la vérification d'import Prowlarr ne sont plus disponibles. Relancez la vérification.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Ce type de média n'a pas de bibliothèque par défaut.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Le renommage est désactivé pour ce type de média.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Les fichiers ont changé après l'aperçu du renommage. Relancez l'aperçu du renommage.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "Le compte de cette liste a changé pendant la requête. Actualisez la page et réessayez.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":

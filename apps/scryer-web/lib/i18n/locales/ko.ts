@@ -21,6 +21,10 @@ const ko: LocaleDictionary = {
     "Prowlarr 가져오기 확인 결과를 더 이상 사용할 수 없습니다. 확인을 다시 시작하세요.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "이 미디어 유형에는 기본 라이브러리가 없습니다.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "이 미디어 유형에서는 이름 변경이 꺼져 있습니다.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "이름 변경 미리 보기 이후 파일이 변경되었습니다. 미리 보기를 다시 실행하세요.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "요청을 처리하는 동안 이 목록의 계정이 변경되었습니다. 페이지를 새로 고친 후 다시 시도하세요.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":

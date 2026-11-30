@@ -21,6 +21,10 @@ const de: LocaleDictionary = {
     "Die Ergebnisse der Prowlarr-Importprüfung sind nicht mehr verfügbar. Starte die Prüfung erneut.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Für diesen Medientyp gibt es keine Standardbibliothek.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Umbenennen ist für diesen Medientyp ausgeschaltet.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Die Dateien haben sich nach der Vorschau der Umbenennung geändert. Zeige die Vorschau erneut an.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "Das Konto dieser Liste hat sich während der Anfrage geändert. Lade die Seite neu und versuche es erneut.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":

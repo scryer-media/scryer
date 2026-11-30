@@ -2103,14 +2103,16 @@ const en: LocaleDictionary = {
     "Recycle entry id is not a valid opaque id.",
   "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
     "Refusing to delete or restore this file because it is not a regular file.",
-  "error.reason.LIBRARY_RENAMER_DISABLED": "Renamer_disabled.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Renaming is turned off for this media type.",
   "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
     "A rename is already running for this title.",
   "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP":
     "The selected title folders overlap.",
   "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
     "The proposed rename path lies outside its library root.",
-  "error.reason.LIBRARY_RENAME_STALE_PLAN": "Rename_stale_plan.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "The files changed after this rename was previewed. Preview the rename again.",
   "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
     "Requested facet does not match title facet.",
   "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "Library was not found.",

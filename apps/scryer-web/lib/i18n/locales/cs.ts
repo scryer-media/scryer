@@ -11751,14 +11751,16 @@ const cs: LocaleDictionary = {
     "ID položky koše není platné neprůhledné ID.",
   "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
     "Tento soubor nelze smazat ani obnovit, protože to není běžný soubor.",
-  "error.reason.LIBRARY_RENAMER_DISABLED": "Přejmenovávání je vypnuté.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Přejmenování je pro tento typ médií vypnuté.",
   "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
     "Pro tento titul už probíhá přejmenování.",
   "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP":
     "Vybrané složky titulů se překrývají.",
   "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
     "Navržená cesta přejmenování leží mimo kořenovou složku knihovny.",
-  "error.reason.LIBRARY_RENAME_STALE_PLAN": "Plán přejmenování je zastaralý.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Soubory se po náhledu přejmenování změnily. Zobrazte náhled přejmenování znovu.",
   "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
     "Požadovaný typ média neodpovídá typu média titulu.",
   "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "Knihovna nebyla nalezena.",

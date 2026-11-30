@@ -21,6 +21,10 @@ const it: LocaleDictionary = {
     "I risultati del controllo di importazione da Prowlarr non sono più disponibili. Avvia di nuovo il controllo.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Questo tipo di media non ha una libreria predefinita.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "La rinomina è disattivata per questo tipo di media.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "I file sono cambiati dopo l'anteprima della rinomina. Genera di nuovo l'anteprima.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "L'account di questo elenco è cambiato durante la richiesta. Aggiorna la pagina e riprova.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
