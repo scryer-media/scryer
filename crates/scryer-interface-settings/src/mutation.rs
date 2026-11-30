@@ -763,9 +763,7 @@ fn quality_profile_from_input(
             video_codec_blocklist,
             audio_codec_allowlist,
             audio_codec_blocklist,
-            atmos_preferred: existing
-                .map(|profile| profile.criteria.atmos_preferred)
-                .unwrap_or(false),
+            atmos_preferred: existing.map_or_default(|profile| profile.criteria.atmos_preferred),
             dolby_vision_allowed: criteria.dolby_vision_allowed,
             detected_hdr_allowed: criteria.detected_hdr_allowed,
             prefer_remux: criteria.prefer_remux,
@@ -798,8 +796,7 @@ fn quality_profile_from_input(
                 }),
             // Settled below from the input, else kept from the stored profile.
             decision_pipeline: existing
-                .map(|profile| profile.criteria.decision_pipeline)
-                .unwrap_or_default(),
+                .map_or_default(|profile| profile.criteria.decision_pipeline),
             facet_persona_overrides: std::collections::HashMap::new(),
         },
     });
@@ -1640,8 +1637,7 @@ impl SettingsMutations {
                 .map_err(to_gql_error)?
                 .into_iter()
                 .find(|profile| profile.id.trim() == profile_id.trim())
-                .map(|profile| profile.library_ids)
-                .unwrap_or_default(),
+                .map_or_default(|profile| profile.library_ids),
         };
         let profile = app
             .upsert_delay_profile(
