@@ -17,3 +17,24 @@ CREATE TABLE IF NOT EXISTS arr_compat_ids (
     scryer_id TEXT NOT NULL,
     UNIQUE (kind, scryer_id)
 );
+
+-- Commands started through the compatibility API (POST /api/v3/command). A
+-- command has its own integer id, never reused, and records the user who
+-- posted it: only that user may read it back.
+--
+-- Retention: a command is removed by the workflow-operation housekeeping pass
+-- once none of its search runs remain in workflow_operations, and its run rows
+-- go with it in the same pass.
+CREATE TABLE IF NOT EXISTS arr_compat_commands (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    actor_user_id TEXT NOT NULL
+);
+
+-- The search runs one command started, in the order its ids were named. The
+-- primary key serves both reads: a command's runs, and the prune by command.
+CREATE TABLE IF NOT EXISTS arr_compat_command_runs (
+    command_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    run_id TEXT NOT NULL,
+    PRIMARY KEY (command_id, position)
+);

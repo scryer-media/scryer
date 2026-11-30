@@ -1,17 +1,17 @@
 //! Commands of the Sonarr/Radarr compatibility API.
 //!
 //! A search command starts the per-item acquisition search the Wanted page
-//! starts, once per movie or episode it names, and is remembered as the job
-//! runs it started: its Arr id is allocated for those run ids, so a command
-//! can be read back for as long as its runs are kept. Housekeeping drops a
-//! command's id once its runs are gone.
+//! starts, once per movie or episode it names. A command is stored with the
+//! user who posted it and the job runs it started, under an Arr id of its own,
+//! so its poster can read it back for as long as its runs are kept.
+//! Housekeeping drops a command once its runs are gone.
 
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{LibraryPermission, MediaFacet, Title, User};
 
-use super::{ArrCommandRunRow, ArrCompatScope, ArrIdKind, refusal};
+use super::{ArrCommandRecord, ArrCommandRunRow, ArrCompatScope, ArrIdKind, refusal};
 use crate::{
     AcquisitionSearchRequest, AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunStatus,
     WantedKind,
@@ -300,15 +300,10 @@ impl AppUseCase {
                 run_ids.push(run.id);
             }
         }
-        let command_key = run_ids.join(",");
-        let arr_id = *self
+        let arr_id = self
             .arr_compat()
-            .arr_ids(ArrIdKind::Command, std::slice::from_ref(&command_key))
-            .await?
-            .get(&command_key)
-            .ok_or_else(|| {
-                AppError::Repository("no Arr compatibility id was allocated for a command".into())
-            })?;
+            .create_command(&actor.id, &run_ids)
+            .await?;
         let rows = self.arr_compat().command_runs(&run_ids).await?;
         let runs: Vec<CommandRun> = rows.iter().filter_map(CommandRun::from_row).collect();
         let status = aggregate(&runs, false);
@@ -318,27 +313,22 @@ impl AppUseCase {
         }))
     }
 
-    /// The command `arr_id` names, when `actor` started it and any of its
-    /// runs is still kept.
+    /// The command `arr_id` names, when `actor` posted it and any of its
+    /// runs is still kept. Whose runs they are does not matter: a command for
+    /// an item another user is already searching reports that search.
     pub async fn arr_compat_command(
         &self,
         actor: &User,
         arr_id: i64,
     ) -> AppResult<Option<ArrCommandView>> {
-        let Some(key) = self
-            .arr_compat()
-            .scryer_id(ArrIdKind::Command, arr_id)
-            .await?
-        else {
+        let Some(record) = self.arr_compat().command(arr_id).await? else {
             return Ok(None);
         };
-        let run_ids: Vec<String> = key.split(',').map(str::to_owned).collect();
-        let rows = self.arr_compat().command_runs(&run_ids).await?;
-        if rows.is_empty()
-            || rows
-                .iter()
-                .any(|row| row.actor_user_id.as_deref() != Some(actor.id.as_str()))
-        {
+        if record.actor_user_id != actor.id {
+            return Ok(None);
+        }
+        let rows = self.arr_compat().command_runs(&record.run_ids).await?;
+        if rows.is_empty() {
             return Ok(None);
         }
         let runs: Vec<CommandRun> = rows.iter().filter_map(CommandRun::from_row).collect();
@@ -347,35 +337,39 @@ impl AppUseCase {
         Ok(views.pop())
     }
 
-    /// The commands `actor` started that still have a waiting or running
-    /// search, read from the active runs. `commands` maps each run id this
-    /// process started for a command to that command's id and run count.
+    /// The commands `actor` posted that still have a waiting or running
+    /// search, read from the active runs. `commands` holds the commands this
+    /// process started, by Arr id.
     pub async fn arr_compat_active_commands(
         &self,
         actor: &User,
-        commands: &HashMap<String, (i64, usize)>,
+        commands: &HashMap<i64, ArrCommandRecord>,
     ) -> AppResult<Vec<ArrCommandView>> {
-        let mut grouped: HashMap<i64, (usize, Vec<CommandRun>)> = HashMap::new();
-        for run in self.runtime.jobs.job_run_tracker.list_active().await {
-            if run.job_key != JobKey::AcquisitionSearch
-                || run.actor_user_id.as_deref() != Some(actor.id.as_str())
-            {
-                continue;
-            }
-            let Some((arr_id, total)) = commands.get(&run.id) else {
-                continue;
-            };
-            grouped
-                .entry(*arr_id)
-                .or_insert_with(|| (*total, Vec::new()))
-                .1
-                .push(CommandRun::from_active(&run));
-        }
-        let mut commands: Vec<(i64, Vec<CommandRun>, ArrCommandStatus)> = grouped
+        let active: HashMap<String, JobRun> = self
+            .runtime
+            .jobs
+            .job_run_tracker
+            .list_active()
+            .await
             .into_iter()
-            .map(|(arr_id, (total, runs))| {
-                let status = aggregate(&runs, runs.len() < total);
-                (arr_id, runs, status)
+            .filter(|run| run.job_key == JobKey::AcquisitionSearch)
+            .map(|run| (run.id.clone(), run))
+            .collect();
+        let mut commands: Vec<(i64, Vec<CommandRun>, ArrCommandStatus)> = commands
+            .iter()
+            .filter(|(_, record)| record.actor_user_id == actor.id)
+            .filter_map(|(arr_id, record)| {
+                let runs: Vec<CommandRun> = record
+                    .run_ids
+                    .iter()
+                    .filter_map(|id| active.get(id))
+                    .map(CommandRun::from_active)
+                    .collect();
+                if runs.is_empty() {
+                    return None;
+                }
+                let status = aggregate(&runs, runs.len() < record.run_ids.len());
+                Some((*arr_id, runs, status))
             })
             .collect();
         commands.sort_by_key(|(arr_id, _, _)| *arr_id);

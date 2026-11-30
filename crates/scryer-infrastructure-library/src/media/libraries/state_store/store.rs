@@ -2200,13 +2200,23 @@ impl HousekeepingRepository for HousekeepingStore {
             Vec::new(),
         )
         .await?;
-        // A compatibility-API command is kept as long as its runs are.
+        // A compatibility-API command is kept as long as any of its runs is,
+        // and its run rows go with it.
         execute_housekeeping_delete_batched(
             &self.datastore,
             "delete_orphaned_arr_compat_commands",
-            "arr_compat_ids",
+            "arr_compat_commands",
             "id",
-            &crate::media::arr_compat_store::orphaned_command_predicate(&self.datastore),
+            crate::media::arr_compat_store::ORPHANED_COMMAND_PREDICATE,
+            Vec::new(),
+        )
+        .await?;
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_command_runs",
+            "arr_compat_command_runs",
+            "command_id",
+            crate::media::arr_compat_store::ORPHANED_COMMAND_RUN_PREDICATE,
             Vec::new(),
         )
         .await?;

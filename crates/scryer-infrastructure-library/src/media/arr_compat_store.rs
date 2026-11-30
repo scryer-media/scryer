@@ -1,9 +1,11 @@
 //! Persistence for the Sonarr/Radarr compatibility API: the integer id map
-//! (`arr_compat_ids`) and the narrow catalog reads its endpoints emit.
+//! (`arr_compat_ids`), the commands clients started (`arr_compat_commands` and
+//! their runs in `arr_compat_command_runs`), and the narrow catalog reads its
+//! endpoints emit.
 //!
 //! Every read selects only the emitted columns and is served by an index:
 //! `arr_compat_ids` by its `(kind, scryer_id)` unique key one way and its
-//! primary key the other, `media_files` by `idx_media_files_title_path` or its
+//! primary key the other, a command and its runs by their primary keys, `media_files` by `idx_media_files_title_path` or its
 //! primary key, `episodes` by `idx_episodes_title`, and `file_episode_map` by
 //! its `(file_id, episode_id)` primary key or `idx_file_episode_map_episode`.
 
@@ -12,13 +14,13 @@ use std::collections::{HashMap, HashSet};
 use async_trait::async_trait;
 use scryer_application::AppResult;
 use scryer_application::arr_compat::{
-    ArrCommandRunRow, ArrCompatEpisodeLink, ArrCompatEpisodeRow, ArrCompatFileRow,
-    ArrCompatRepository, ArrEpisodeLinkScope, ArrIdKind,
+    ArrCommandRecord, ArrCommandRunRow, ArrCompatEpisodeLink, ArrCompatEpisodeRow,
+    ArrCompatFileRow, ArrCompatRepository, ArrEpisodeLinkScope, ArrIdKind,
 };
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::media::search::media_file_store::live_media_file_predicate_for;
-use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 /// Ids per statement once a list is too long for one statement.
 const ID_CHUNK: usize = 500;
@@ -91,22 +93,18 @@ impl ArrCompatStore {
     }
 }
 
-/// Selects the command ids whose first job run is gone. A command's runs are
-/// started together and age out together, so its first run stands for all of
-/// them. The run is found by its primary key.
-pub(crate) fn orphaned_command_predicate(datastore: &StoreDatastore) -> String {
-    let first_run = match datastore {
-        StoreDatastore::Sqlite { .. } => {
-            "substr(arr_compat_ids.scryer_id, 1, instr(arr_compat_ids.scryer_id || ',', ',') - 1)"
-        }
-        StoreDatastore::Postgres { .. } => "split_part(arr_compat_ids.scryer_id, ',', 1)",
-    };
-    format!(
-        "arr_compat_ids.kind = '{}'
-           AND NOT EXISTS (SELECT 1 FROM workflow_operations wo WHERE wo.id = {first_run})",
-        ArrIdKind::Command.as_str()
-    )
-}
+/// Selects the commands none of whose job runs remain. Each probe goes
+/// through primary keys: the command's runs by `command_id`, then each run in
+/// `workflow_operations` by id.
+pub(crate) const ORPHANED_COMMAND_PREDICATE: &str = "NOT EXISTS (
+    SELECT 1 FROM arr_compat_command_runs r
+      JOIN workflow_operations wo ON wo.id = r.run_id
+     WHERE r.command_id = arr_compat_commands.id)";
+
+/// Selects the run rows of commands that are gone, by the primary key of
+/// `arr_compat_commands`.
+pub(crate) const ORPHANED_COMMAND_RUN_PREDICATE: &str = "NOT EXISTS (
+    SELECT 1 FROM arr_compat_commands c WHERE c.id = arr_compat_command_runs.command_id)";
 
 /// Ids per statement for a split list: [`ID_CHUNK`], or fewer when the
 /// engine's bind limit leaves less room beside `other_binds`.
@@ -240,6 +238,79 @@ impl ArrCompatRepository for ArrCompatStore {
         .iter()
         .map(episode_row)
         .collect()
+    }
+
+    async fn create_command(&self, actor_user_id: &str, run_ids: &[String]) -> AppResult<i64> {
+        let actor_user_id = actor_user_id.to_owned();
+        let run_ids = run_ids.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "arr_compat_create_command", move |tx| {
+            let actor_user_id = actor_user_id.clone();
+            let run_ids = run_ids.clone();
+            Box::pin(async move {
+                let id = SqlRuntime::fetch_all(
+                    SqlExec::Tx(tx),
+                    "INSERT INTO arr_compat_commands (actor_user_id) VALUES ({}) RETURNING id",
+                    &[SqlArg::Text(actor_user_id)],
+                )
+                .await?
+                .first()
+                .map(|row| row.i64("id"))
+                .transpose()?
+                .ok_or_else(|| {
+                    scryer_application::AppError::Repository(
+                        "inserting an Arr compatibility command returned no id".into(),
+                    )
+                })?;
+                let rows: Vec<Vec<SqlArg>> = run_ids
+                    .into_iter()
+                    .enumerate()
+                    .map(|(position, run_id)| {
+                        vec![
+                            SqlArg::I64(id),
+                            SqlArg::I64(position as i64),
+                            SqlArg::Text(run_id),
+                        ]
+                    })
+                    .collect();
+                SqlRuntime::execute_batch_insert(
+                    tx,
+                    "INSERT INTO arr_compat_command_runs (command_id, position, run_id)",
+                    3,
+                    rows,
+                    "",
+                )
+                .await?;
+                Ok(id)
+            })
+        })
+        .await
+    }
+
+    async fn command(&self, arr_id: i64) -> AppResult<Option<ArrCommandRecord>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT c.actor_user_id, r.run_id
+               FROM arr_compat_commands c
+               LEFT JOIN arr_compat_command_runs r ON r.command_id = c.id
+              WHERE c.id = {}
+              ORDER BY r.position",
+            &[SqlArg::I64(arr_id)],
+        )
+        .await?;
+        let Some(first) = rows.first() else {
+            return Ok(None);
+        };
+        let actor_user_id = first.text("actor_user_id")?;
+        let mut run_ids = Vec::with_capacity(rows.len());
+        for row in &rows {
+            if let Some(run_id) = row.opt_text("run_id")? {
+                run_ids.push(run_id);
+            }
+        }
+        Ok(Some(ArrCommandRecord {
+            actor_user_id,
+            run_ids,
+        }))
     }
 
     async fn command_runs(&self, run_ids: &[String]) -> AppResult<Vec<ArrCommandRunRow>> {

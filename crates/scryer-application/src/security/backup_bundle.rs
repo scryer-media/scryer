@@ -1108,6 +1108,16 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "arr_compat_ids",
         classification: BackupTableClassification::Export,
     },
+    // Commands travel with the job runs they report, and keep their ids from
+    // being issued again after a restore.
+    BackupTableCatalogEntry {
+        table: "arr_compat_commands",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "arr_compat_command_runs",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "media_server_connections",
         classification: BackupTableClassification::Export,

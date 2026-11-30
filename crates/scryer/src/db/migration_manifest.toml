@@ -4614,7 +4614,7 @@ scope = "all"
 
 [[migration]]
 version = 375
-description = "arr compatibility ids"
+description = "arr compatibility ids and commands"
 checksum_algo = "blake3"
 
 [[migration.steps]]

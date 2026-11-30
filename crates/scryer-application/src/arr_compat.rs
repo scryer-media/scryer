@@ -28,9 +28,6 @@ pub enum ArrIdKind {
     Title,
     Episode,
     MediaFile,
-    /// A command a client started. Its Scryer id is the id of the job run it
-    /// started, or the ids of several runs joined by commas.
-    Command,
 }
 
 impl ArrIdKind {
@@ -40,7 +37,6 @@ impl ArrIdKind {
             Self::Title => "title",
             Self::Episode => "episode",
             Self::MediaFile => "media_file",
-            Self::Command => "command",
         }
     }
 }
@@ -83,6 +79,14 @@ pub enum ArrEpisodeLinkScope<'a> {
     Episodes(&'a [String]),
 }
 
+/// A command as stored: who posted it, and the runs it started in the order
+/// their ids were named.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArrCommandRecord {
+    pub actor_user_id: String,
+    pub run_ids: Vec<String>,
+}
+
 /// The job-run columns a command reports.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArrCommandRunRow {
@@ -114,6 +118,13 @@ pub trait ArrCompatRepository: Send + Sync {
 
     /// The episodes among `episode_ids` that exist.
     async fn episodes_by_ids(&self, episode_ids: &[String]) -> AppResult<Vec<ArrCompatEpisodeRow>>;
+
+    /// Stores a command posted by `actor_user_id` that started `run_ids`, and
+    /// returns its new Arr id. Every call allocates a new id.
+    async fn create_command(&self, actor_user_id: &str, run_ids: &[String]) -> AppResult<i64>;
+
+    /// The command with Arr id `arr_id`, if it is still kept.
+    async fn command(&self, arr_id: i64) -> AppResult<Option<ArrCommandRecord>>;
 
     /// The job runs among `run_ids` that still exist.
     async fn command_runs(&self, run_ids: &[String]) -> AppResult<Vec<ArrCommandRunRow>>;
@@ -155,6 +166,12 @@ impl ArrCompatRepository for NullArrCompatRepository {
         Err(unconfigured())
     }
     async fn episodes_by_ids(&self, _: &[String]) -> AppResult<Vec<ArrCompatEpisodeRow>> {
+        Err(unconfigured())
+    }
+    async fn create_command(&self, _: &str, _: &[String]) -> AppResult<i64> {
+        Err(unconfigured())
+    }
+    async fn command(&self, _: i64) -> AppResult<Option<ArrCommandRecord>> {
         Err(unconfigured())
     }
     async fn command_runs(&self, _: &[String]) -> AppResult<Vec<ArrCommandRunRow>> {

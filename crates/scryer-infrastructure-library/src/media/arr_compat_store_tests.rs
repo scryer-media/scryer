@@ -132,3 +132,25 @@ async fn lists_longer_than_one_statement_are_split() {
     let distinct: HashSet<i64> = allocated.values().copied().collect();
     assert_eq!(distinct.len(), 7);
 }
+
+#[tokio::test]
+async fn a_command_naming_the_most_ids_is_stored_and_read_back_in_order() {
+    let (store, _pool) = store().await;
+    let run_ids: Vec<String> = (0..scryer_application::arr_compat::ARR_COMMAND_MAX_IDS)
+        .rev()
+        .map(|n| format!("{n:08x}-0000-4000-8000-{n:012x}"))
+        .collect();
+    let first = store.create_command("user-a", &run_ids).await.unwrap();
+    let record = store.command(first).await.unwrap().expect("stored command");
+    assert_eq!(record.actor_user_id, "user-a");
+    assert_eq!(record.run_ids, run_ids);
+
+    // The same runs posted again make a new command, never a conflict.
+    let second = store.create_command("user-b", &run_ids).await.unwrap();
+    assert_ne!(second, first);
+    assert_eq!(
+        store.command(second).await.unwrap().unwrap().actor_user_id,
+        "user-b"
+    );
+    assert_eq!(store.command(second + 1).await.unwrap(), None);
+}

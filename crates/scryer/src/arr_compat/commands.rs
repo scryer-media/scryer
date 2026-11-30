@@ -12,16 +12,16 @@ use axum::{
 };
 use chrono::SecondsFormat;
 use scryer_application::AppError;
-use scryer_application::arr_compat::{ArrCommandName, ArrCommandView, refusal};
+use scryer_application::arr_compat::{ArrCommandName, ArrCommandRecord, ArrCommandView, refusal};
 use serde_json::{Value, json};
 
 use super::repair::{arr_error, not_found, path_id, read_scope};
 use super::{CompatState, Flavor, LibraryPath, validation};
 
-/// The commands this process started, by job run id: the command's Arr id
-/// and how many runs it started. Only consulted to list the commands whose
-/// runs are still active; a command read by id is read from the database.
-pub(super) type CommandIndex = Arc<Mutex<HashMap<String, (i64, usize)>>>;
+/// The commands this process started, by Arr id, with who posted each and the
+/// runs it started. Only consulted to list the commands whose runs are still
+/// active; a command read by id is read from the database.
+pub(super) type CommandIndex = Arc<Mutex<HashMap<i64, ArrCommandRecord>>>;
 
 fn command_json(view: &ArrCommandView) -> Value {
     let time =
@@ -54,7 +54,7 @@ fn command_json(view: &ArrCommandView) -> Value {
 async fn retain_active(state: &CompatState) {
     let active = state.auth.app.arr_compat_active_search_run_ids().await;
     if let Ok(mut index) = state.commands.lock() {
-        index.retain(|run_id, _| active.contains(run_id));
+        index.retain(|_, command| command.run_ids.iter().any(|id| active.contains(id)));
     }
 }
 
@@ -116,10 +116,13 @@ pub(super) async fn start(
     {
         Ok(Some(started)) => {
             if let Ok(mut index) = state.commands.lock() {
-                let total = started.run_ids.len();
-                for run_id in started.run_ids {
-                    index.insert(run_id, (started.view.arr_id, total));
-                }
+                index.insert(
+                    started.view.arr_id,
+                    ArrCommandRecord {
+                        actor_user_id: actor.id.clone(),
+                        run_ids: started.run_ids,
+                    },
+                );
             }
             let mut response =
                 (StatusCode::CREATED, Json(command_json(&started.view))).into_response();
@@ -165,8 +168,12 @@ pub(super) async fn list(
         Err(response) => return response,
     };
     retain_active(&state).await;
-    let index = match state.commands.lock() {
-        Ok(index) => index.clone(),
+    let index: HashMap<i64, ArrCommandRecord> = match state.commands.lock() {
+        Ok(index) => index
+            .iter()
+            .filter(|(_, command)| command.actor_user_id == actor.id)
+            .map(|(id, command)| (*id, command.clone()))
+            .collect(),
         Err(_) => HashMap::new(),
     };
     match state

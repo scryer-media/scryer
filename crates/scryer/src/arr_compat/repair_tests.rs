@@ -818,6 +818,105 @@ async fn arr_compat_command_reads_back_after_a_restart() {
     .expect("bounded command restart fixture");
 }
 
+/// A command belongs to the user who posted it, whoever's searches it reports.
+#[tokio::test]
+async fn arr_compat_command_is_read_only_by_its_poster() {
+    use scryer_application::arr_compat::ArrCompatRepository;
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let admin_key = api_key(&context, &admin).await;
+        let movies = library(&context, &admin, MediaFacet::Movie, "/fixture/movies").await;
+        title(
+            &context,
+            &admin,
+            &movies,
+            MediaFacet::Movie,
+            "Quiet Harbour",
+        )
+        .await;
+        let poster = context
+            .app
+            .create_user(
+                &admin,
+                "repair-fixture-second".into(),
+                "repair-fixture-second-password".into(),
+                scryer_domain::AppPermissionMask::NONE,
+                vec![scryer_domain::LibraryGrant {
+                    user_id: String::new(),
+                    library_id: movies.id.clone(),
+                    permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                        scryer_domain::LibraryPermission::View,
+                        scryer_domain::LibraryPermission::ManageTitles,
+                    ]),
+                }],
+            )
+            .await
+            .unwrap();
+        let poster_key = api_key(&context, &poster).await;
+        let router = test_router(&context);
+        let (_, list) = get(&router, &admin_key, "/compat/radarr/api/v3/movie").await;
+        let movie_id = id(&list[0]);
+        let search = json!({ "name": "MoviesSearch", "movieIds": [movie_id] });
+        let command_uri =
+            |command: &Value| format!("/compat/radarr/api/v3/command/{}", id(command));
+
+        // Both users search the same movie; each gets a command of their own,
+        // and only its poster can read it.
+        let (status, first) = post(
+            &router,
+            &admin_key,
+            "/compat/radarr/api/v3/command",
+            search.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{first}");
+        let (status, second) = post(
+            &router,
+            &poster_key,
+            "/compat/radarr/api/v3/command",
+            search.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{second}");
+        assert_ne!(first["id"], second["id"]);
+        let (status, read) = get(&router, &poster_key, &command_uri(&second)).await;
+        assert_eq!(status, StatusCode::OK, "{read}");
+        assert_eq!(read["body"]["movieIds"], json!([movie_id]));
+        assert_eq!(
+            get(&router, &admin_key, &command_uri(&second)).await.0,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get(&router, &poster_key, &command_uri(&first)).await.0,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get(&router, &admin_key, &command_uri(&first)).await.0,
+            StatusCode::OK
+        );
+
+        // While the first user's search is active, the second user's command
+        // for the same movie reports that search. Stored as such a POST stores
+        // it, the command is the second user's to read, not the first's.
+        let store = scryer_infrastructure_library::media::arr_compat_store::ArrCompatStore::new(
+            context.db.datastore(),
+        );
+        let first_runs = store.command(id(&first)).await.unwrap().unwrap().run_ids;
+        let shared = store.create_command(&poster.id, &first_runs).await.unwrap();
+        let shared_uri = format!("/compat/radarr/api/v3/command/{shared}");
+        let (status, read) = get(&router, &poster_key, &shared_uri).await;
+        assert_eq!(status, StatusCode::OK, "{read}");
+        assert_eq!(read["body"]["movieIds"], json!([movie_id]));
+        assert_eq!(
+            get(&router, &admin_key, &shared_uri).await.0,
+            StatusCode::NOT_FOUND
+        );
+    })
+    .await
+    .expect("bounded command owner fixture");
+}
+
 #[tokio::test]
 async fn arr_compat_episode_reads_by_id_and_camel_case_paths() {
     tokio::time::timeout(BOUND, async {
