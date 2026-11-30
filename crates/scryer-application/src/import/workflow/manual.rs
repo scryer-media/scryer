@@ -1020,7 +1020,10 @@ fn followed_manual_import_entry(reading: PathReading) -> std::io::Result<(EntryK
 }
 
 /// The canonical path of a manual import source that must lie under
-/// `trusted_root`, with the size it read for that file. The root is read only
+/// `trusted_root`, with the size it read for that file. A link under the root
+/// whose target is a regular file outside it answers with the link's own
+/// location (its canonical parent joined with its name) instead, so the link
+/// is what gets imported. The root is read only
 /// when the source lies outside
 /// it: a source strictly under the resolved root proves the root is a
 /// directory, and a source that is the root is answered by its own reading.
@@ -1081,9 +1084,10 @@ fn canonical_manual_import_source_with_metadata(
             ),
         )
     };
-    let entry_inside_root = || -> AppResult<()> {
-        if source_entry_location_under_parent(source_path)?.starts_with(&canonical_trusted_root) {
-            return Ok(());
+    let entry_inside_root = || -> AppResult<PathBuf> {
+        let entry = source_entry_location_under_parent(source_path)?;
+        if entry.starts_with(&canonical_trusted_root) {
+            return Ok(entry);
         }
         Err(AppError::validation_refused(
             import_reason::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT,
@@ -1099,7 +1103,7 @@ fn canonical_manual_import_source_with_metadata(
             .map_err(root_error)?
         {
             (EntryKind::File, len) => Ok((canonical, len)),
-            (EntryKind::Directory, _) => entry_inside_root().and_then(|()| Err(not_file())),
+            (EntryKind::Directory, _) => entry_inside_root().and_then(|_| Err(not_file())),
             _ => Err(not_file_or_directory()),
         };
     }
@@ -1109,7 +1113,21 @@ fn canonical_manual_import_source_with_metadata(
             .0
         {
             EntryKind::File => Err(outside()),
-            EntryKind::Directory => entry_inside_root().and_then(|()| Err(outside())),
+            EntryKind::Directory => {
+                // An entry that sits under the root while its resolved path
+                // does not is a link out of the root, as mount-style download
+                // clients leave in their completed folder. A link to a regular
+                // file is accepted under the link's own location, so the
+                // importer receives the link and places it the way automatic
+                // import does. Every other target stays outside the root.
+                let entry = entry_inside_root()?;
+                match followed_manual_import_entry(disk.follow_blocking(&canonical))
+                    .map_err(file_error)?
+                {
+                    (EntryKind::File, len) => Ok((entry, len)),
+                    _ => Err(outside()),
+                }
+            }
             _ => Err(not_file_or_directory()),
         };
     }
@@ -6061,33 +6079,100 @@ mod manual_source_validation_tests {
         let error = validate_manual_import_source_under_trusted_root(&link, &trusted_root)
             .expect_err("symlink path outside root should be rejected");
 
-        assert!(
-            error
-                .to_string()
-                .contains("file path is outside the trusted source root")
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT)
+        );
+    }
+
+    /// A mount-style download client leaves a link in its completed folder
+    /// that points into a separate mount. The link sits under the root, so it
+    /// is accepted, and it answers with the link's own location rather than
+    /// the target, so the link is what reaches the importer.
+    #[test]
+    fn manual_import_source_validation_accepts_link_under_root_to_file_outside_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().join("downloads");
+        let mount = dir.path().join("mount");
+        std::fs::create_dir_all(&root).expect("create root");
+        std::fs::create_dir_all(&mount).expect("create mount");
+        let target = mount.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::fs::write(&target, b"video").expect("write target");
+        let link = root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+        let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
+
+        let (path, len) = canonical_manual_import_source_with_metadata(&link, &trusted_root)
+            .expect("link under root to a file outside it should validate");
+
+        assert_eq!(path, trusted_root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv"));
+        assert_eq!(len, 5);
+        // The returned location validates again, as it does when a stored
+        // selection is executed.
+        assert_eq!(
+            canonical_manual_import_source_with_metadata(&path, &trusted_root)
+                .expect("returned location revalidates")
+                .0,
+            path
         );
     }
 
     #[test]
-    fn manual_import_source_validation_rejects_symlink_target_outside_root() {
+    fn manual_import_source_validation_rejects_regular_file_outside_root() {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path().join("downloads");
         let outside = dir.path().join("outside");
         std::fs::create_dir_all(&root).expect("create root");
         std::fs::create_dir_all(&outside).expect("create outside");
-        let target = outside.join("movie.mkv");
-        std::fs::write(&target, b"video").expect("write target");
-        let link = root.join("linked.mkv");
-        std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+        let file = outside.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::fs::write(&file, b"video").expect("write file");
+        let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
+
+        let error = validate_manual_import_source_under_trusted_root(&file, &trusted_root)
+            .expect_err("regular file outside root should be rejected");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT)
+        );
+    }
+
+    #[test]
+    fn manual_import_source_validation_rejects_link_under_root_to_directory_outside_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().join("downloads");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(&root).expect("create root");
+        std::fs::create_dir_all(&outside).expect("create outside");
+        let link = root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::os::unix::fs::symlink(&outside, &link).expect("create symlink");
         let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
 
         let error = validate_manual_import_source_under_trusted_root(&link, &trusted_root)
-            .expect_err("symlink target outside root should be rejected");
+            .expect_err("link to a directory outside root should be rejected");
 
-        assert!(
-            error
-                .to_string()
-                .contains("file is outside the trusted source root")
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT)
+        );
+    }
+
+    #[test]
+    fn manual_import_source_validation_rejects_dangling_link() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().join("downloads");
+        std::fs::create_dir_all(&root).expect("create root");
+        let link = root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::os::unix::fs::symlink(dir.path().join("missing.mkv"), &link)
+            .expect("create symlink");
+        let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
+
+        let error = validate_manual_import_source_under_trusted_root(&link, &trusted_root)
+            .expect_err("dangling link should be rejected");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::FILE_NOT_FOUND)
         );
     }
 }
