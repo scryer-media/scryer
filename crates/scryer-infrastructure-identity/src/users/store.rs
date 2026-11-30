@@ -3351,9 +3351,8 @@ mod tests {
 
         // More ids than one statement binds, with the requested users split
         // across statements and one repeated: the answer is the same.
-        let mut split_request: Vec<String> = (0..1_200)
-            .map(|index| format!("absent-{index:04}"))
-            .collect();
+        let mut split_request: Vec<String> =
+            Vec::from_fn(1_200, |index| format!("absent-{index:04}"));
         for (offset, user_id) in requested.iter().enumerate() {
             split_request.insert(offset * 400, user_id.clone());
         }

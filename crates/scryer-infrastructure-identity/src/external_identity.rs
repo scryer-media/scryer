@@ -2078,9 +2078,7 @@ mod tests {
     #[tokio::test]
     async fn plex_catalog_pagination_reads_every_page() {
         let server = MockServer::start().await;
-        let first_page = (0..500)
-            .map(|index| json!({ "ratingKey": index.to_string() }))
-            .collect::<Vec<_>>();
+        let first_page = Vec::from_fn(500, |index| json!({ "ratingKey": index.to_string() }));
         Mock::given(method("GET"))
             .and(path("/library"))
             .and(query_param("X-Plex-Container-Start", "0"))

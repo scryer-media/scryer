@@ -2963,16 +2963,14 @@ mod tests {
 
         let server = MockServer::start().await;
 
-        let mut first_page = (0..SIGNAL_PAGE_SIZE - 1)
-            .map(|index| {
-                json!({
-                    "Id": format!("jf-filler-{index}"),
-                    "Type": "Movie",
-                    "ProviderIds": { "Tmdb": index.to_string() },
-                    "UserData": { "Played": true, "PlayCount": 1 }
-                })
+        let mut first_page = Vec::from_fn(SIGNAL_PAGE_SIZE - 1, |index| {
+            json!({
+                "Id": format!("jf-filler-{index}"),
+                "Type": "Movie",
+                "ProviderIds": { "Tmdb": index.to_string() },
+                "UserData": { "Played": true, "PlayCount": 1 }
             })
-            .collect::<Vec<_>>();
+        });
         first_page.push(movie_item());
 
         Mock::given(method("GET"))
@@ -4034,9 +4032,10 @@ mod tests {
         .await;
         assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
 
-        let full_page = (0..SIGNAL_PAGE_SIZE)
-            .map(|index| json!({ "ratingKey": index.to_string(), "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }))
-            .collect::<Vec<_>>();
+        let full_page = Vec::from_fn(
+            SIGNAL_PAGE_SIZE,
+            |index| json!({ "ratingKey": index.to_string(), "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }),
+        );
 
         // A server that ignores the paging headers and answers from the top.
         let error = history_error(ResponseTemplate::new(200).set_body_json(json!({
@@ -4938,16 +4937,14 @@ mod tests {
 
         // Every request starts the listing again, under a total of two pages.
         let repeating = MockServer::start().await;
-        let first_page = (0..SIGNAL_PAGE_SIZE)
-            .map(|index| {
-                json!({
-                    "Id": format!("jf-generated-{index}"),
-                    "Type": "Movie",
-                    "ProviderIds": { "Tmdb": index.to_string() },
-                    "UserData": { "Played": true, "PlayCount": 1 }
-                })
+        let first_page = Vec::from_fn(SIGNAL_PAGE_SIZE, |index| {
+            json!({
+                "Id": format!("jf-generated-{index}"),
+                "Type": "Movie",
+                "ProviderIds": { "Tmdb": index.to_string() },
+                "UserData": { "Played": true, "PlayCount": 1 }
             })
-            .collect::<Vec<_>>();
+        });
         Mock::given(method("GET"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "Items": first_page,
@@ -5021,16 +5018,14 @@ mod tests {
         use wiremock::{Mock, MockServer};
 
         let page = |offset: usize| {
-            let rows = (0..SIGNAL_PAGE_SIZE)
-                .map(|index| {
-                    json!({
-                        "ratingKey": index.to_string(),
-                        "type": "movie",
-                        "viewCount": 1,
-                        "lastViewedAt": 1_700_000_000
-                    })
+            let rows = Vec::from_fn(SIGNAL_PAGE_SIZE, |index| {
+                json!({
+                    "ratingKey": index.to_string(),
+                    "type": "movie",
+                    "viewCount": 1,
+                    "lastViewedAt": 1_700_000_000
                 })
-                .collect::<Vec<_>>();
+            });
             json!({ "MediaContainer": {
                 "size": SIGNAL_PAGE_SIZE,
                 "offset": offset,
@@ -5965,9 +5960,7 @@ mod tests {
         mount_user_items(&server, "", "jf-user-1", items_by_id(&[], &[])).await;
         mount_user_items(&server, "", "jf-user-2", items_by_id(&[], &[])).await;
 
-        let ids: Vec<String> = (0..EPISODES)
-            .map(|index| format!("jf-ep-{index}"))
-            .collect();
+        let ids: Vec<String> = Vec::from_fn(EPISODES, |index| format!("jf-ep-{index}"));
         let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
         let rechecks = jellyfin_recheck(&server, &id_refs, &["jf-user-1"])
             .await
@@ -6142,7 +6135,7 @@ mod tests {
         let items = read_history_of(
             &server,
             LiveHistory {
-                plays: std::sync::Mutex::new((0..initial).map(history_play).collect()),
+                plays: std::sync::Mutex::new(Vec::from_fn(initial, history_play)),
                 arrivals: std::sync::Mutex::new(vec![history_play(initial)]),
                 requests: std::sync::atomic::AtomicUsize::new(0),
             },
@@ -6195,7 +6188,7 @@ mod tests {
         let failure = read_history_of(
             &server,
             LiveHistory {
-                plays: std::sync::Mutex::new((0..initial).map(history_play).collect()),
+                plays: std::sync::Mutex::new(Vec::from_fn(initial, history_play)),
                 arrivals: std::sync::Mutex::new(vec![backfilled]),
                 requests: std::sync::atomic::AtomicUsize::new(0),
             },
@@ -6267,7 +6260,7 @@ mod tests {
         let server = wiremock::MockServer::start().await;
         let failure = read_history_of(
             &server,
-            SwappingHistory::new((0..total).map(history_play).collect()),
+            SwappingHistory::new(Vec::from_fn(total, history_play)),
         )
         .await
         .expect_err("a play passed over at the boundary is not a complete history");
@@ -6284,16 +6277,14 @@ mod tests {
         let server = wiremock::MockServer::start().await;
         mount_plex_owner(&server).await;
         mount_plex_item_metadata(&server, PLEX_TOKEN, plex_movie(1, 1_756_100_000)).await;
-        let rows = (0..total)
-            .map(|index| {
-                json!({
-                    "ratingKey": "101",
-                    "type": "movie",
-                    "accountID": 9009,
-                    "viewedAt": 1_700_000_000 + index as i64
-                })
+        let rows = Vec::from_fn(total, |index| {
+            json!({
+                "ratingKey": "101",
+                "type": "movie",
+                "accountID": 9009,
+                "viewedAt": 1_700_000_000 + index as i64
             })
-            .collect();
+        });
         Mock::given(method("GET"))
             .and(path("/status/sessions/history/all"))
             .and(query_param("metadataItemID", "101"))
