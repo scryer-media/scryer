@@ -2035,7 +2035,10 @@ fn manual_import_layout_index(
     index
 }
 
-/// The laid-out episode a single-episode file name points at.
+/// The laid-out episode a file name points at: its first episode, when every
+/// episode number the name carries is laid out. A file naming one number
+/// that is not laid out goes through the usual translation instead, so a
+/// multi-episode file is never matched on its first number alone.
 fn manual_import_layout_match<'a>(
     parsed: &crate::ParsedEpisodeMetadata,
     index: &HashMap<(u32, u32), &'a scryer_domain::Episode>,
@@ -2050,8 +2053,14 @@ fn manual_import_layout_match<'a>(
         return None;
     }
     let season = parsed.season.filter(|season| *season > 0)?;
-    let number = *parsed.episode_numbers.first()?;
-    index.get(&(season, number)).copied()
+    let (first, rest) = parsed.episode_numbers.split_first()?;
+    if rest
+        .iter()
+        .any(|number| !index.contains_key(&(season, *number)))
+    {
+        return None;
+    }
+    index.get(&(season, *first)).copied()
 }
 
 fn manual_import_episode_label(episode: &scryer_domain::Episode) -> String {
