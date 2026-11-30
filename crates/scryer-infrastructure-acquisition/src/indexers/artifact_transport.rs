@@ -1496,7 +1496,7 @@ pub(crate) fn nzb_header_passwords(
 /// skipped, as an XML reader does.
 fn looks_nzb(bytes: &[u8]) -> bool {
     let head = &bytes[..bytes.len().min(4096)];
-    let head = head.strip_prefix(b"\xef\xbb\xbf").unwrap_or(head);
+    let head = head.trim_prefix(b"\xef\xbb\xbf");
     let head = head.trim_ascii_start().to_ascii_lowercase();
     let contains = |needle: &[u8]| head.windows(needle.len()).any(|window| window == needle);
     (head.starts_with(b"<?xml") && contains(b"<nzb"))
@@ -1579,7 +1579,7 @@ fn parse_bencode_value(bytes: &[u8], offset: usize, depth: usize) -> Result<usiz
                 .map(|p| offset + p + 1)
                 .ok_or(())?;
             let integer = &bytes[offset + 1..end];
-            let digits = integer.strip_prefix(b"-").unwrap_or(integer);
+            let digits = integer.trim_prefix(b"-");
             if digits.is_empty()
                 || !digits.iter().all(u8::is_ascii_digit)
                 || (digits.len() > 1 && digits[0] == b'0')
