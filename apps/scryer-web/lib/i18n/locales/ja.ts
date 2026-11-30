@@ -11,6 +11,10 @@ const ja: LocaleDictionary = {
     "SMG はこの映画のメタデータを返しませんでした。",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "このリリースは検索結果にもうありません。もう一度検索してください。",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "SMG ID は正の数である必要があります。",
+  "error.reason.CATALOG_TVDB_ID_INVALID":
+    "TVDB ID は数値である必要があります。",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "設定の上書きを削除するには、設定のスコープとキーが必要です。",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -23,6 +27,10 @@ const ja: LocaleDictionary = {
     "保存されているリモートパスマッピングが無効です。",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "このプラグインのインストールは実行されていません。",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "WebAuthn チャレンジが見つかりません。",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "WebAuthn 資格情報が見つかりません。",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Sonarr または Radarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
@@ -41,6 +49,8 @@ const ja: LocaleDictionary = {
     "管理対象の子インデクサーの各エントリには子キーが必要です。",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "プロキシのベース URL が無効です。対応するスキーム、ホスト、ポートを含む完全な URL を入力してください。",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "socks5h:// と socks4a:// のスキームはプロキシ側で名前を解決します。ローカルで解決するには socks5:// または socks4:// を使用してください。",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "このメディアタイプには既定のライブラリがありません。",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -67,6 +77,7 @@ const ja: LocaleDictionary = {
     "タイトル画像が許可されている最大サイズを超えています。",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "この種類のチャネルに対応する通知プラグインがインストールされていません。",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "OAuth クライアントが見つかりません。",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "code_challenge は有効な S256 の base64url 値である必要があります。",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
@@ -85,6 +96,8 @@ const ja: LocaleDictionary = {
     "このプラグインはプラグインカタログにありません。",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "このプラグインはもうインストールされていません。",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "公式の NZBgeek プラグインは、組み込みインデクサーからの移行に使用できません。",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "このプラグインはインストールされていません。",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
@@ -104,6 +117,8 @@ const ja: LocaleDictionary = {
     "このリリースはすでにダウンロードキューにあります。",
   "error.reason.STANDBY_TITLE_BUSY":
     "このタイトルで別の検索またはキュー操作が実行中です。完了後に再試行してください。",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "TOTP チャレンジの有効期限が切れたか、存在しません。もう一度サインインしてください。",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "自分のパスワードはユーザー管理ではなくプロフィールから変更してください。",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
@@ -156,12 +171,18 @@ const ja: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "システム時計が5分以上ずれているため、Scryerはメタデータゲートウェイに接続できません。システム時計を同期してScryerを再起動してください。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd には API キー、またはユーザー名とパスワードが必要です。",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "インデクサーのベース URL が無効です。",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "インデクサーの機能を更新するにはベース URL が必要です。",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "インデクサーの設定が無効です。",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "NZBGet のジョブ ID が無効です。",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "NZBGet のキュー ID が無効です。",
   "httpRelease.refusal.detailsUnavailable":
     "このリリースの詳細は利用できなくなりました。もう一度検索して取得してください。",
   "httpRelease.refusal.live":
@@ -2894,6 +2915,9 @@ const ja: LocaleDictionary = {
   "settings.lifecycleExcludeConfirm": "除外する",
   "settings.lifecycleExcluded":
     "{{title}} をライフサイクルルールから除外しました。",
+  "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
+  "settings.refLifecycleEpisodeId": "判定中のエピソードの ID。",
+  "settings.refLifecycleStorageRootId": "設定済みルートの ID。",
   "move.dialogTitle": "タイトルを移動",
   "move.destinationLibrary": "移動先ライブラリ",
   "move.destinationRoot": "移動先ルート",
@@ -3754,6 +3778,8 @@ const ja: LocaleDictionary = {
     "RFC3339 形式のタイムスタンプ。まだ対象を含むリストがある間は理由 not_left_every_list で値なし",
   "settings.refLifecycleFactsListsLastListNameValue":
     "その公開リストの名前。対象が公開リストから外れたことがない場合は理由 no_public_list_left で値なし",
+  "settings.refLifecycleWatcherUserId": "Scryer ユーザーの ID。",
+  "settings.refLifecycleWatchProgressUserId": "Scryer ユーザーの ID。",
   "lists.providerSettings.heading": "プロバイダー設定",
   "lists.providerSettings.copy":
     "このサーバー上のこのプロバイダーのすべてのリストで共有されます。",

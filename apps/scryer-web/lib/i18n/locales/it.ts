@@ -11,6 +11,9 @@ const it: LocaleDictionary = {
     "SMG non ha restituito metadati per questo film.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Questa release non è più nei risultati della ricerca. Esegui di nuovo la ricerca.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "L'ID SMG deve essere un numero positivo.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "L'ID TVDB deve essere un numero.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Per eliminare una sostituzione di un'impostazione servono ambito e chiave dell'impostazione.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -23,6 +26,10 @@ const it: LocaleDictionary = {
     "Le mappature dei percorsi remoti salvate non sono valide.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Non è in corso alcuna installazione di questo plugin.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "Impossibile trovare la verifica WebAuthn.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "Impossibile trovare la credenziale WebAuthn.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "I risultati del controllo di importazione da Sonarr o Radarr non sono più disponibili. Avvia di nuovo il controllo.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
@@ -41,6 +48,8 @@ const it: LocaleDictionary = {
     "Ogni voce di indexer figlio gestito richiede una chiave figlio.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "L'URL di base del proxy non è valido. Inserisci un URL completo con uno schema supportato, un host e una porta.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "Gli schemi socks5h:// e socks4a:// risolvono i nomi sul proxy. Usa socks5:// o socks4:// per risolverli in locale.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Questo tipo di media non ha una libreria predefinita.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -67,6 +76,7 @@ const it: LocaleDictionary = {
     "L'immagine del titolo supera la dimensione massima consentita.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Nessun plugin di notifica installato supporta questo tipo di canale.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Impossibile trovare il client OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "Il parametro code_challenge deve essere un valore S256 base64url valido.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
@@ -85,6 +95,8 @@ const it: LocaleDictionary = {
     "Questo plugin non è disponibile nel catalogo dei plugin.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Questo plugin non è più installato.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "Il plugin ufficiale NZBgeek non è disponibile per la migrazione dall'indexer integrato.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Questo plugin non è installato.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
     "Le impostazioni del provider di sottotitoli devono essere un oggetto JSON.",
@@ -103,6 +115,8 @@ const it: LocaleDictionary = {
     "Questa release è già nella coda di download.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Un'altra ricerca o azione di coda è in corso su questo titolo. Riprova quando sarà terminata.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "La verifica TOTP è scaduta o non esiste. Accedi di nuovo.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "Cambia la tua password dal tuo profilo, non dalla gestione utenti.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
@@ -155,12 +169,18 @@ const it: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer non può connettersi al gateway dei metadati perché l’orologio di sistema ha uno scarto superiore a 5 minuti. Sincronizza l’orologio di sistema e riavvia Scryer.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd richiede una chiave API oppure nome utente e password.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "L'URL di base dell'indexer non è valido.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "Per aggiornare le funzionalità dell'indexer serve il suo URL di base.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "Le impostazioni dell'indexer non sono valide.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "L'ID del job NZBGet non è valido.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "L'ID della coda NZBGet non è valido.",
   "httpRelease.refusal.detailsUnavailable":
     "I dettagli di questa release non sono più disponibili. Ripeti la ricerca per scaricarla.",
   "httpRelease.refusal.live":
@@ -2979,6 +2999,9 @@ const it: LocaleDictionary = {
   "settings.lifecycleExcludeConfirm": "Escludi",
   "settings.lifecycleExcluded":
     "{{title}} escluso dalle regole del ciclo di vita.",
+  "settings.refLifecycleSeasonId": "ID della stagione in fase di decisione.",
+  "settings.refLifecycleEpisodeId": "ID dell'episodio in fase di decisione.",
+  "settings.refLifecycleStorageRootId": "ID della radice configurata.",
   "move.dialogTitle": "Sposta titoli",
   "move.destinationLibrary": "Libreria di destinazione",
   "move.destinationRoot": "Radice di destinazione",
@@ -3851,6 +3874,8 @@ const it: LocaleDictionary = {
     "Timestamp RFC3339; assente con motivo not_left_every_list finché una lista contiene l'elemento",
   "settings.refLifecycleFactsListsLastListNameValue":
     "Nome di quella lista pubblica; assente con motivo no_public_list_left se l'elemento non è mai uscito da una lista pubblica",
+  "settings.refLifecycleWatcherUserId": "ID dell'utente Scryer.",
+  "settings.refLifecycleWatchProgressUserId": "ID dell'utente Scryer.",
   "lists.providerSettings.heading": "Impostazioni del provider",
   "lists.providerSettings.copy":
     "Condivise da tutte le liste di questo provider su questo server.",

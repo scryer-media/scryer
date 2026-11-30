@@ -11,6 +11,9 @@ const fr: LocaleDictionary = {
     "SMG n'a renvoyé aucune métadonnée pour ce film.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Cette release ne figure plus dans les résultats de recherche. Relancez la recherche.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "L'ID SMG doit être un nombre positif.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "L'ID TVDB doit être un nombre.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "La portée et la clé du paramètre sont requises pour supprimer une surcharge de paramètre.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -23,6 +26,10 @@ const fr: LocaleDictionary = {
     "Les correspondances de chemins distants enregistrées ne sont pas valides.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Aucune installation de ce plugin n'est en cours.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "Le défi WebAuthn est introuvable.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "L'identifiant WebAuthn est introuvable.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Les résultats de la vérification d'import Sonarr ou Radarr ne sont plus disponibles. Relancez la vérification.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
@@ -41,6 +48,8 @@ const fr: LocaleDictionary = {
     "Chaque entrée d'indexeur enfant géré nécessite une clé enfant.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "L'URL de base du proxy n'est pas valide. Saisissez une URL complète avec un schéma pris en charge, un hôte et un port.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "Les schémas socks5h:// et socks4a:// résolvent les noms au niveau du proxy. Utilisez socks5:// ou socks4:// pour les résoudre localement.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Ce type de média n'a pas de bibliothèque par défaut.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -67,6 +76,7 @@ const fr: LocaleDictionary = {
     "L'image du titre dépasse la taille maximale autorisée.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Aucun plugin de notification installé ne prend en charge ce type de canal.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Le client OAuth est introuvable.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "Le paramètre code_challenge doit être une valeur S256 base64url valide.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
@@ -85,6 +95,8 @@ const fr: LocaleDictionary = {
     "Ce plugin n'est pas disponible dans le catalogue de plugins.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Ce plugin n'est plus installé.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "Le plugin officiel NZBgeek n'est pas disponible pour la migration depuis l'indexeur intégré.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Ce plugin n'est pas installé.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
     "Les paramètres du fournisseur de sous-titres doivent être un objet JSON.",
@@ -196,12 +208,18 @@ const fr: LocaleDictionary = {
     "Vous avez utilisé un mot de passe administrateur temporaire. Remplacez-le par un mot de passe différent que vous seul connaissez.",
   "initialAuth.showPasswords": "Afficher les mots de passe",
   "initialAuth.signOut": "Se déconnecter",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd nécessite une clé API ou un nom d'utilisateur et un mot de passe.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "L'URL de base de l'indexeur n'est pas valide.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "L'actualisation des capacités de l'indexeur nécessite son URL de base.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "Les paramètres de l'indexeur ne sont pas valides.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "L'ID de tâche NZBGet n'est pas valide.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "L'ID de file d'attente NZBGet n'est pas valide.",
   "httpRelease.refusal.detailsUnavailable":
     "Les détails de cette release ne sont plus disponibles. Relancez la recherche pour la récupérer.",
   "httpRelease.refusal.live":
@@ -432,6 +450,8 @@ const fr: LocaleDictionary = {
   "folderBrowser.newFolderFailed": "Impossible de créer le dossier.",
   "error.passwordLengthRequirement":
     "Le mot de passe ne respecte pas la longueur requise par la configuration.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "Le défi TOTP a expiré ou n'existe pas. Reconnectez-vous.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "Modifiez votre propre mot de passe depuis votre profil, pas depuis la gestion des utilisateurs.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
@@ -3051,6 +3071,9 @@ const fr: LocaleDictionary = {
     "Pourquoi ce titre est exclu (facultatif)",
   "settings.lifecycleExcludeConfirm": "Exclure",
   "settings.lifecycleExcluded": "{{title}} exclu des règles de cycle de vie.",
+  "settings.refLifecycleSeasonId": "ID de la saison en cours de décision.",
+  "settings.refLifecycleEpisodeId": "ID de l'épisode en cours de décision.",
+  "settings.refLifecycleStorageRootId": "ID de la racine configurée.",
   "move.dialogTitle": "Déplacer des titres",
   "move.destinationLibrary": "Bibliothèque de destination",
   "move.destinationRoot": "Racine de destination",
@@ -3930,6 +3953,8 @@ const fr: LocaleDictionary = {
     "Horodatage RFC3339 ; absent avec le motif not_left_every_list tant qu'une liste contient l'élément",
   "settings.refLifecycleFactsListsLastListNameValue":
     "Nom de cette liste publique ; absent avec le motif no_public_list_left si l'élément n'a jamais quitté de liste publique",
+  "settings.refLifecycleWatcherUserId": "ID de l'utilisateur Scryer.",
+  "settings.refLifecycleWatchProgressUserId": "ID de l'utilisateur Scryer.",
   "lists.providerSettings.heading": "Paramètres du fournisseur",
   "lists.providerSettings.copy":
     "Partagés par toutes les listes de ce fournisseur sur ce serveur.",

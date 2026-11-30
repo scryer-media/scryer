@@ -11,6 +11,9 @@ const de: LocaleDictionary = {
     "SMG hat keine Metadaten für diesen Film geliefert.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Dieses Release ist nicht mehr in den Suchergebnissen. Starte die Suche erneut.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "Die SMG-ID muss eine positive Zahl sein.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "Die TVDB-ID muss eine Zahl sein.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Zum Löschen einer Einstellungsüberschreibung werden Bereich und Schlüssel der Einstellung benötigt.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -23,6 +26,10 @@ const de: LocaleDictionary = {
     "Die gespeicherten Remote-Pfadzuordnungen sind ungültig.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Für dieses Plugin läuft keine Installation.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "Die WebAuthn-Abfrage wurde nicht gefunden.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "Die WebAuthn-Anmeldedaten wurden nicht gefunden.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Die Ergebnisse der Sonarr- oder Radarr-Importprüfung sind nicht mehr verfügbar. Starte die Prüfung erneut.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
@@ -41,6 +48,8 @@ const de: LocaleDictionary = {
     "Jeder verwaltete untergeordnete Indexer-Eintrag braucht einen Kindschlüssel.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "Die Basis-URL des Proxys ist ungültig. Gib eine vollständige URL mit unterstütztem Schema, Host und Port ein.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "Die Schemata socks5h:// und socks4a:// lösen Namen am Proxy auf. Nutze socks5:// oder socks4://, um sie lokal aufzulösen.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Für diesen Medientyp gibt es keine Standardbibliothek.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -67,6 +76,8 @@ const de: LocaleDictionary = {
     "Das Titelbild ist größer als die zulässige Höchstgröße.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Kein installiertes Benachrichtigungs-Plugin unterstützt diesen Kanaltyp.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND":
+    "Der OAuth-Client wurde nicht gefunden.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "Der Parameter code_challenge muss ein gültiger S256-Wert in base64url sein.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
@@ -85,6 +96,8 @@ const de: LocaleDictionary = {
     "Dieses Plugin ist im Plugin-Katalog nicht verfügbar.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Dieses Plugin ist nicht mehr installiert.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "Das offizielle NZBgeek-Plugin ist für die Umstellung vom integrierten Indexer nicht verfügbar.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "Dieses Plugin ist nicht installiert.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
@@ -105,6 +118,8 @@ const de: LocaleDictionary = {
     "Dieses Release befindet sich bereits in der Download-Warteschlange.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Für diesen Titel läuft bereits eine Suche oder Einreihung. Erneut versuchen, sobald sie abgeschlossen ist.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "Die TOTP-Abfrage ist abgelaufen oder existiert nicht. Melde dich erneut an.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "Ändere dein eigenes Passwort in deinem Profil, nicht in der Benutzerverwaltung.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
@@ -156,12 +171,18 @@ const de: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer kann keine Verbindung zum Metadaten-Gateway herstellen, da Ihre Systemuhr um mehr als 5 Minuten abweicht. Synchronisieren Sie Ihre Systemuhr und starten Sie Scryer neu.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd braucht einen API-Schlüssel oder einen Benutzernamen und ein Passwort.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "Die Basis-URL des Indexers ist ungültig.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "Zum Aktualisieren der Indexer-Fähigkeiten wird seine Basis-URL benötigt.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "Die Indexer-Einstellungen sind ungültig.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "Die NZBGet-Job-ID ist ungültig.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "Die NZBGet-Warteschlangen-ID ist ungültig.",
   "httpRelease.refusal.detailsUnavailable":
     "Die Details dieses Releases sind nicht mehr verfügbar. Suche erneut, um es zu holen.",
   "httpRelease.refusal.live":
@@ -2946,6 +2967,10 @@ const de: LocaleDictionary = {
   "settings.lifecycleExcludeConfirm": "Ausschließen",
   "settings.lifecycleExcluded":
     "{{title}} von Lebenszyklusregeln ausgeschlossen.",
+  "settings.refLifecycleSeasonId": "ID der Staffel, über die entschieden wird.",
+  "settings.refLifecycleEpisodeId":
+    "ID der Episode, über die entschieden wird.",
+  "settings.refLifecycleStorageRootId": "ID des eingerichteten Stammordners.",
   "move.dialogTitle": "Titel verschieben",
   "move.destinationLibrary": "Zielbibliothek",
   "move.destinationRoot": "Ziel-Stammverzeichnis",
@@ -3822,6 +3847,8 @@ const de: LocaleDictionary = {
     "RFC3339-Zeitstempel; fehlt mit Grund not_left_every_list, solange eine Liste das Objekt noch enthält",
   "settings.refLifecycleFactsListsLastListNameValue":
     "Name dieser öffentlichen Liste; fehlt mit Grund no_public_list_left, wenn das Objekt nie eine öffentliche Liste verlassen hat",
+  "settings.refLifecycleWatcherUserId": "ID des Scryer-Benutzers.",
+  "settings.refLifecycleWatchProgressUserId": "ID des Scryer-Benutzers.",
   "lists.providerSettings.heading": "Anbietereinstellungen",
   "lists.providerSettings.copy":
     "Gilt für alle Listen dieses Anbieters auf diesem Server.",

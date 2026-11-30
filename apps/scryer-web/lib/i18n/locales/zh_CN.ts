@@ -241,7 +241,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.CATALOG_SERIES_MOVIE_REQUIRED": "必须提供至少一部剧集电影。",
   "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "剧集电影搜索不能包含季或集。",
-  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID 必须为正数。",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID 必须是正数。",
   "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND": "SMG 没有此作品的剧集。",
   "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID": "快照 JSON 无效。",
   "error.reason.CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS":
@@ -679,7 +679,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
     "找不到 WebAuthn 挑战。",
   "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
-    "找不到 WebAuthn 认证。",
+    "找不到 WebAuthn 凭据。",
   "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
     "找不到进行中的导入串流。",
   "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
@@ -1235,7 +1235,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
     "SOCKS4 Proxy 基础 URL 必须使用 socks4 或 socks4a。",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
-    "socks5h:// 与 socks4a:// 会在 Proxy 端解析名称；若要在本地解析，请使用 socks5:// 或 socks4://。",
+    "socks5h:// 和 socks4a:// 协议会在代理端解析名称。若要在本地解析，请使用 socks5:// 或 socks4://。",
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "SOCKS5 Proxy 基础 URL 必须使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "无法读取 SSH 私密密钥。",
@@ -2372,7 +2372,7 @@ const zh_CN: LocaleDictionary = {
     "此插件已没有与此 Scryer 版本相容的发布。",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND": "此插件已不再安装。",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
-    "官方 NZBgeek 插件无法用于内建移转。",
+    "官方 NZBgeek 插件无法用于从内置索引器迁移。",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "内容超过大小上限。",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
@@ -2979,7 +2979,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SECURITY_TOKEN_SUBJECT_NO_LONGER_EXISTS": "令牌主体已不存在。",
   "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "不明的令牌主体。",
   "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP 已启用。",
-  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND": "找不到 TOTP 挑战。",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "TOTP 验证已过期或不存在。请重新登录。",
   "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
     "TOTP 注册挑战已过期。",
   "error.reason.SECURITY_USERNAME_REQUIRED": "用户名为必填。",
@@ -3339,7 +3340,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
     "找不到下载客户端设置。",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
-    "下载客户端（sabnzbd）需要 API 密钥或用户名／密码。",
+    "SABnzbd 需要 API 密钥，或用户名和密码。",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED": "下载客户端已禁用。",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
     "无法从设置计算基础 URL－需要主机。",
@@ -3441,12 +3442,12 @@ const zh_CN: LocaleDictionary = {
     "相符的集数已暂停或正在下载。请恢复已暂停的取得，或等待下载完成。",
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "路由未允许任何已启用且相容的下载客户端。",
-  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "nzbget 工作 ID 无效。",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "NZBGet 任务 ID 无效。",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
     "NZBGet 的 KeepHistory 设置为 0，因此完成的下载会在 Scryer 导入前被移除。请在 NZBGet 中将 KeepHistory 设为至少 1。",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet 不支持此请求格式。",
-  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID": "nzbget 队列 ID 无效。",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID": "NZBGet 队列 ID 无效。",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
     "此 NZBGet 版本过旧。Scryer 需要 NZBGet 12.0 或更新版本。",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
@@ -9384,7 +9385,7 @@ const zh_CN: LocaleDictionary = {
     "季本身的事实，由季动作（例如 delete_season_files）读取。",
   "settings.refLifecycleSeasonObservations": "季事实的观察封套。",
   "settings.refLifecycleSectionEpisode": "集数（仅限集数动作）",
-  "settings.refLifecycleEpisodeId": "正在判断的集数 ID。",
+  "settings.refLifecycleEpisodeId": "正在判断的集 ID。",
   "settings.refLifecycleEpisodeNumber": "集数在该季内的编号（若已知）。",
   "settings.refLifecycleEpisodeFacts":
     "集数本身的事实，由集数动作（例如 delete_episode_files）读取。",
@@ -11115,7 +11116,7 @@ const zh_CN: LocaleDictionary = {
     "— input.facts.watched_by_users 中每位观看者一笔项目",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— input.observations.watched_by_users.value 中每位观看者一笔项目",
-  "settings.refLifecycleWatcherUserId": "Scryer 用户的 Id",
+  "settings.refLifecycleWatcherUserId": "Scryer 用户的 ID。",
   "settings.refLifecycleWatcherUsername": "Scryer 用户的用户名",
   "settings.refLifecycleWatcherLastPlayedAt":
     "最近一次播放该对象的时间；若其某次播放没有时间则为 null",
@@ -11137,7 +11138,7 @@ const zh_CN: LocaleDictionary = {
     "单一请求者已播放或正在播放的该季最高集数，不论播出日期；若没有则为 null",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "任何已链接用户播放过的该季已播出集数；若已播出数为 null 则为 null",
-  "settings.refLifecycleWatchProgressUserId": "Scryer 用户的 Id",
+  "settings.refLifecycleWatchProgressUserId": "Scryer 用户的 ID。",
   "settings.refLifecycleWatchProgressUsername": "Scryer 用户的用户名",
   "settings.refLifecycleWatchProgressIsRequester": "该用户是否请求了此作品",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":

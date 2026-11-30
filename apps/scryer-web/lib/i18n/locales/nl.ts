@@ -11,6 +11,9 @@ const nl: LocaleDictionary = {
     "SMG heeft geen metadata voor deze film teruggegeven.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Deze release staat niet meer in de zoekresultaten. Zoek opnieuw.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "De SMG-ID moet een positief getal zijn.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "De TVDB-ID moet een getal zijn.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Een bereik en sleutel van de instelling zijn nodig om een instellingsoverschrijving te verwijderen.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -23,6 +26,10 @@ const nl: LocaleDictionary = {
     "De opgeslagen externe koppelingen van mappen zijn ongeldig.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Er loopt geen installatie van deze plug-in.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "De WebAuthn-controle is niet gevonden.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "De WebAuthn-referentie is niet gevonden.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "De resultaten van de Sonarr- of Radarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
@@ -41,6 +48,8 @@ const nl: LocaleDictionary = {
     "Elke beheerde onderliggende indexervermelding heeft een onderliggende sleutel nodig.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "De basis-URL van de proxy is ongeldig. Voer een volledige URL in met een ondersteund schema, een host en een poort.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "De schema's socks5h:// en socks4a:// zetten namen om bij de proxy. Gebruik socks5:// of socks4:// om ze lokaal om te zetten.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Dit mediatype heeft geen standaardbibliotheek.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -67,6 +76,7 @@ const nl: LocaleDictionary = {
     "De titelafbeelding is groter dan de toegestane maximale grootte.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Geen enkele geïnstalleerde meldingsplug-in ondersteunt dit kanaaltype.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "De OAuth-client is niet gevonden.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "De parameter code_challenge moet een geldige S256-waarde in base64url zijn.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
@@ -85,6 +95,8 @@ const nl: LocaleDictionary = {
     "Deze plug-in is niet beschikbaar in de plug-incatalogus.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Deze plug-in is niet meer geïnstalleerd.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "De officiële NZBgeek-plug-in is niet beschikbaar voor de migratie van de ingebouwde indexer.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "Deze plug-in is niet geïnstalleerd.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
@@ -105,6 +117,8 @@ const nl: LocaleDictionary = {
     "Deze release staat al in de downloadwachtrij.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Er loopt al een andere zoekopdracht of wachtrijactie voor deze titel. Probeer het opnieuw zodra die klaar is.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "De TOTP-controle is verlopen of bestaat niet. Meld je opnieuw aan.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "Wijzig je eigen wachtwoord in je profiel, niet in het gebruikersbeheer.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
@@ -141,12 +155,18 @@ const nl: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer kan geen verbinding maken met de metadatagateway omdat uw systeemklok meer dan 5 minuten afwijkt. Synchroniseer uw systeemklok en start Scryer opnieuw.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd heeft een API-sleutel of een gebruikersnaam en wachtwoord nodig.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "De basis-URL van de indexer is ongeldig.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "Voor het vernieuwen van de mogelijkheden van de indexer is de basis-URL nodig.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "De indexerinstellingen zijn ongeldig.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "De NZBGet-taak-ID is ongeldig.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "De NZBGet-wachtrij-ID is ongeldig.",
   "httpRelease.refusal.detailsUnavailable":
     "De details van deze release zijn niet meer beschikbaar. Zoek opnieuw om hem op te halen.",
   "httpRelease.refusal.live":
@@ -4321,6 +4341,10 @@ const nl: LocaleDictionary = {
   "appUpgrade.installationKind.unsupported": "Niet ondersteund",
   "appUpgrade.success": "Geüpgraded naar {{version}}",
   "appUpgrade.failed": "Upgrade mislukt.",
+  "settings.refLifecycleSeasonId": "ID van het seizoen waarover wordt beslist.",
+  "settings.refLifecycleEpisodeId":
+    "ID van de aflevering waarover wordt beslist.",
+  "settings.refLifecycleStorageRootId": "ID van de ingestelde hoofdmap.",
   "mediaFile.allInfo": "Info",
   "mediaFile.noAnalysis": "No native analysis recorded for this file yet.",
   "mediaInfo.sectionFile": "File",
@@ -4629,6 +4653,8 @@ const nl: LocaleDictionary = {
     "RFC3339-tijdstempel; ontbreekt met reden not_left_every_list zolang een lijst het onderwerp nog bevat",
   "settings.refLifecycleFactsListsLastListNameValue":
     "Naam van die openbare lijst; ontbreekt met reden no_public_list_left als het onderwerp nooit een openbare lijst verliet",
+  "settings.refLifecycleWatcherUserId": "ID van de Scryer-gebruiker.",
+  "settings.refLifecycleWatchProgressUserId": "ID van de Scryer-gebruiker.",
   "lists.providerSettings.heading": "Providerinstellingen",
   "lists.providerSettings.copy":
     "Gedeeld door alle lijsten van deze provider op deze server.",

@@ -11,6 +11,8 @@ const ko: LocaleDictionary = {
     "SMG가 이 영화의 메타데이터를 반환하지 않았습니다.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "이 릴리스는 더 이상 검색 결과에 없습니다. 다시 검색하세요.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID는 양수여야 합니다.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "TVDB ID는 숫자여야 합니다.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "설정 재정의를 삭제하려면 설정 범위와 키가 필요합니다.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -23,6 +25,10 @@ const ko: LocaleDictionary = {
     "저장된 원격 경로 매핑이 올바르지 않습니다.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "이 플러그인은 진행 중인 설치가 없습니다.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "WebAuthn 인증 요청을 찾을 수 없습니다.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "WebAuthn 자격 증명을 찾을 수 없습니다.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Sonarr 또는 Radarr 가져오기 확인 결과를 더 이상 사용할 수 없습니다. 확인을 다시 시작하세요.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
@@ -41,6 +47,8 @@ const ko: LocaleDictionary = {
     "관리되는 각 하위 인덱서 항목에는 하위 키가 필요합니다.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "프록시 기본 URL이 올바르지 않습니다. 지원되는 스킴, 호스트, 포트를 포함한 전체 URL을 입력하세요.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "socks5h:// 및 socks4a:// 스킴은 프록시에서 이름을 확인합니다. 로컬에서 확인하려면 socks5:// 또는 socks4://를 사용하세요.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "이 미디어 유형에는 기본 라이브러리가 없습니다.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -67,6 +75,7 @@ const ko: LocaleDictionary = {
     "타이틀 이미지가 허용된 최대 크기보다 큽니다.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "이 채널 유형을 지원하는 알림 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "OAuth 클라이언트를 찾을 수 없습니다.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "code_challenge는 올바른 S256 base64url 값이어야 합니다.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
@@ -85,6 +94,8 @@ const ko: LocaleDictionary = {
     "이 플러그인은 플러그인 카탈로그에 없습니다.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "이 플러그인은 더 이상 설치되어 있지 않습니다.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "공식 NZBgeek 플러그인은 기본 제공 인덱서에서 전환하는 데 사용할 수 없습니다.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "이 플러그인은 설치되어 있지 않습니다.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
@@ -105,6 +116,8 @@ const ko: LocaleDictionary = {
     "이 릴리스는 이미 다운로드 대기열에 있습니다.",
   "error.reason.STANDBY_TITLE_BUSY":
     "이 타이틀에 대해 다른 검색 또는 대기열 작업이 실행 중입니다. 완료된 뒤 다시 시도하세요.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "TOTP 인증 요청이 만료되었거나 존재하지 않습니다. 다시 로그인하세요.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "자신의 비밀번호는 사용자 관리가 아니라 프로필에서 변경하세요.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
@@ -156,12 +169,18 @@ const ko: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "시스템 시계가 5분 이상 차이 나서 Scryer가 메타데이터 게이트웨이에 연결할 수 없습니다. 시스템 시계를 동기화한 후 Scryer를 다시 시작하세요.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd에는 API 키 또는 사용자 이름과 비밀번호가 필요합니다.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "인덱서 기본 URL이 올바르지 않습니다.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "인덱서 기능을 새로 고치려면 기본 URL이 필요합니다.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "인덱서 설정이 올바르지 않습니다.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "NZBGet 작업 ID가 올바르지 않습니다.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "NZBGet 대기열 ID가 올바르지 않습니다.",
   "httpRelease.refusal.detailsUnavailable":
     "이 릴리스의 세부 정보를 더 이상 사용할 수 없습니다. 다시 검색해서 가져오세요.",
   "httpRelease.refusal.live":
@@ -2833,6 +2852,9 @@ const ko: LocaleDictionary = {
   "settings.lifecycleExcludeConfirm": "제외",
   "settings.lifecycleExcluded":
     "{{title}}을(를) 수명 주기 규칙에서 제외했습니다.",
+  "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
+  "settings.refLifecycleEpisodeId": "판단 중인 에피소드의 ID입니다.",
+  "settings.refLifecycleStorageRootId": "설정된 루트의 ID입니다.",
   "move.dialogTitle": "타이틀 이동",
   "move.destinationLibrary": "대상 라이브러리",
   "move.destinationRoot": "대상 루트",
@@ -3680,6 +3702,8 @@ const ko: LocaleDictionary = {
     "RFC3339 타임스탬프. 대상을 포함하는 목록이 남아 있으면 사유 not_left_every_list로 값 없음",
   "settings.refLifecycleFactsListsLastListNameValue":
     "해당 공개 목록의 이름. 대상이 공개 목록에서 빠진 적이 없으면 사유 no_public_list_left로 값 없음",
+  "settings.refLifecycleWatcherUserId": "Scryer 사용자의 ID입니다.",
+  "settings.refLifecycleWatchProgressUserId": "Scryer 사용자의 ID입니다.",
   "lists.providerSettings.heading": "제공자 설정",
   "lists.providerSettings.copy":
     "이 서버에서 이 제공자의 모든 목록이 공유합니다.",

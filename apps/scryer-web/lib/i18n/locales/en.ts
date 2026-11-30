@@ -375,7 +375,7 @@ const en: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
     "The download client config could not be found.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
-    "Download client (sabnzbd) requires an API key or username/password.",
+    "SABnzbd needs an API key or a username and password.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
     "Download client is disabled.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
@@ -488,13 +488,14 @@ const en: LocaleDictionary = {
     "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "No enabled compatible download client is allowed by routing.",
-  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "Invalid nzbget job ID.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "The NZBGet job ID is not valid.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
     "NZBGet's KeepHistory setting is 0, so finished downloads are removed before Scryer can import them. Set KeepHistory to at least 1 in NZBGet.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet does not support this request signature.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
-    "Invalid nzbget queue id.",
+    "The NZBGet queue ID is not valid.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
     "This NZBGet version is too old. Scryer needs NZBGet 12.0 or newer.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
@@ -789,7 +790,8 @@ const en: LocaleDictionary = {
     "At least one series movie must be provided.",
   "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Series movie searches cannot include season or episode.",
-  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "Smg id must be positive.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "The SMG ID must be a positive number.",
   "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND":
     "SMG has no series for this title.",
   "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID": "Invalid snapshot JSON.",
@@ -814,7 +816,7 @@ const en: LocaleDictionary = {
     "A title tag changed while its rename was pending.",
   "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
     "Too many concurrent interactive searches.",
-  "error.reason.CATALOG_TVDB_ID_INVALID": "Tvdb id must be numeric.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "The TVDB ID must be a number.",
   "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
     "A candidate transition must name the states it expects.",
   "error.reason.CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED":
@@ -1269,9 +1271,9 @@ const en: LocaleDictionary = {
   "error.reason.IDENTITY_USER_UI_SETTINGS_NOT_FOUND":
     "The user UI settings could not be found.",
   "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
-    "The webauthn challenge could not be found.",
+    "The WebAuthn challenge could not be found.",
   "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
-    "The webauthn credential could not be found.",
+    "The WebAuthn credential could not be found.",
   "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
     "Active import stream was not found.",
   "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
@@ -1855,7 +1857,7 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
     "SOCKS4 proxy base URL must use socks4 or socks4a.",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
-    "Socks5h:// and socks4a:// resolve names at the proxy; use socks5:// or socks4:// to resolve them locally.",
+    "The socks5h:// and socks4a:// schemes resolve names at the proxy. Use socks5:// or socks4:// to resolve them locally.",
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "SOCKS5 proxy base URL must use socks5 or socks5h.",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
@@ -2927,7 +2929,7 @@ const en: LocaleDictionary = {
     "OAuth client display name is required.",
   "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
     "OAuth client display name must not exceed 120 characters.",
-  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Oauth client was not found.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "The OAuth client could not be found.",
   "error.reason.OAUTH_CLIENT_UNKNOWN": "Unknown OAuth client.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "The code_challenge must be a valid S256 base64url value.",
@@ -3138,7 +3140,7 @@ const en: LocaleDictionary = {
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "This plugin is no longer installed.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
-    "Official nzbgeek plugin is not available for builtin migration.",
+    "The official NZBgeek plugin is not available for the migration from the built-in indexer.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "The payload exceeds its maximum size.",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
@@ -3805,7 +3807,7 @@ const en: LocaleDictionary = {
   "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "Unknown token subject.",
   "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP is already enabled.",
   "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
-    "Totp challenge was not found.",
+    "The TOTP challenge has expired or does not exist. Sign in again.",
   "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
     "TOTP enrollment challenge has expired.",
   "error.reason.SECURITY_USERNAME_REQUIRED": "Username is required.",
@@ -10318,13 +10320,13 @@ const en: LocaleDictionary = {
     "Identifier of the library holding the subject",
   "settings.refLifecycleLibraryName": "Display name of that library",
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
-  "settings.refLifecycleSeasonId": "Id of the season being decided.",
+  "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":
     "The season's own facts, read by season heads such as delete_season_files.",
   "settings.refLifecycleSeasonObservations":
     "Observation envelopes for the season's facts.",
   "settings.refLifecycleSectionEpisode": "Episode (episode heads only)",
-  "settings.refLifecycleEpisodeId": "Id of the episode being decided.",
+  "settings.refLifecycleEpisodeId": "ID of the episode being decided.",
   "settings.refLifecycleEpisodeNumber":
     "Episode number within its season, when known.",
   "settings.refLifecycleEpisodeFacts":
@@ -10334,7 +10336,7 @@ const en: LocaleDictionary = {
   "settings.refLifecycleFactsStorageRoots":
     "One entry for each configured root the subject's files are on, with that root's free space. Unknown when any of those roots cannot be read.",
   "settings.refLifecycleSectionStorageRoots": "Storage root",
-  "settings.refLifecycleStorageRootId": "Id of the configured root.",
+  "settings.refLifecycleStorageRootId": "ID of the configured root.",
   "settings.refLifecycleStorageRootPath": "Path of the configured root.",
   "settings.refLifecycleStorageRootAvailableBytes":
     "Bytes free on the root's volume.",
@@ -10654,7 +10656,7 @@ const en: LocaleDictionary = {
     "— One entry per watcher in input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— One entry per watcher in input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "Id of the Scryer user",
+  "settings.refLifecycleWatcherUserId": "ID of the Scryer user.",
   "settings.refLifecycleWatcherUsername": "Username of the Scryer user",
   "settings.refLifecycleWatcherLastPlayedAt":
     "When they last played the subject; null when one of their plays has no time",
@@ -10677,7 +10679,7 @@ const en: LocaleDictionary = {
     "The highest episode of the season one requester has played or is playing now, whatever its air date; null when none has",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Aired episodes of the season any linked user has played; null when the aired count is null",
-  "settings.refLifecycleWatchProgressUserId": "Id of the Scryer user",
+  "settings.refLifecycleWatchProgressUserId": "ID of the Scryer user.",
   "settings.refLifecycleWatchProgressUsername": "Username of the Scryer user",
   "settings.refLifecycleWatchProgressIsRequester":
     "Whether the user requested the title",

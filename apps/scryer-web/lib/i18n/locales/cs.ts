@@ -272,7 +272,7 @@ const cs: LocaleDictionary = {
     "Je nutné zadat alespoň jeden film ze seriálu.",
   "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Hledání filmů ze seriálu nemůže obsahovat sezónu ani epizodu.",
-  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "ID SMG musí být kladné.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID musí být kladné číslo.",
   "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND":
     "SMG pro tento titul nemá žádný seriál.",
   "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID": "Neplatný JSON snímku.",
@@ -297,7 +297,7 @@ const cs: LocaleDictionary = {
     "Štítek titulu se změnil, zatímco čekalo jeho přejmenování.",
   "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
     "Příliš mnoho souběžných interaktivních hledání.",
-  "error.reason.CATALOG_TVDB_ID_INVALID": "ID TVDB musí být číselné.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "TVDB ID musí být číslo.",
   "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
     "Přechod kandidáta musí uvádět očekávané stavy.",
   "error.reason.INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED":
@@ -390,7 +390,7 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
     "Základní URL proxy SOCKS4 musí používat socks4 nebo socks4a.",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
-    "Socks5h:// a socks4a:// překládají názvy na proxy; pro místní překlad použijte socks5:// nebo socks4://.",
+    "Schémata socks5h:// a socks4a:// překládají názvy na proxy. Pro místní překlad použijte socks5:// nebo socks4://.",
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "Základní URL proxy SOCKS5 musí používat socks5 nebo socks5h.",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
@@ -940,7 +940,7 @@ const cs: LocaleDictionary = {
   "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "Neznámý subjekt tokenu.",
   "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP už je zapnuté.",
   "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
-    "Výzva TOTP nebyla nalezena.",
+    "Výzva TOTP vypršela nebo neexistuje. Přihlaste se znovu.",
   "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
     "Platnost výzvy k registraci TOTP vypršela.",
   "error.reason.SECURITY_USERNAME_REQUIRED": "Uživatelské jméno je povinné.",
@@ -1317,7 +1317,7 @@ const cs: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
     "Konfiguraci klienta pro stahování se nepodařilo najít.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
-    "Klient pro stahování (sabnzbd) vyžaduje klíč API nebo uživatelské jméno a heslo.",
+    "SABnzbd potřebuje klíč API nebo uživatelské jméno a heslo.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
     "Klient pro stahování je vypnutý.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
@@ -7662,12 +7662,12 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleLibraryId": "Identifikátor knihovny obsahující subjekt",
   "settings.refLifecycleLibraryName": "Zobrazovaný název této knihovny",
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
-  "settings.refLifecycleSeasonId": "Id posuzované řady.",
+  "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
     "Vlastní údaje řady, které čtou akce pro řadu, například delete_season_files.",
   "settings.refLifecycleSeasonObservations": "Obálky pozorování údajů řady.",
   "settings.refLifecycleSectionEpisode": "Epizoda (jen akce pro epizodu)",
-  "settings.refLifecycleEpisodeId": "Id posuzované epizody.",
+  "settings.refLifecycleEpisodeId": "ID posuzované epizody.",
   "settings.refLifecycleEpisodeNumber": "Číslo epizody v řadě, je-li známé.",
   "settings.refLifecycleEpisodeFacts":
     "Vlastní údaje epizody, které čtou akce pro epizodu, například delete_episode_files.",
@@ -7676,7 +7676,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsStorageRoots":
     "Jedna položka pro každý nastavený kořen, na kterém jsou soubory subjektu, s volným místem daného kořene. Neznámé, pokud některý z těchto kořenů nelze přečíst.",
   "settings.refLifecycleSectionStorageRoots": "Kořen úložiště",
-  "settings.refLifecycleStorageRootId": "Id nastaveného kořene.",
+  "settings.refLifecycleStorageRootId": "ID nastaveného kořene.",
   "settings.refLifecycleStorageRootPath": "Cesta nastaveného kořene.",
   "settings.refLifecycleStorageRootAvailableBytes":
     "Volné bajty na svazku kořene.",
@@ -7986,7 +7986,7 @@ const cs: LocaleDictionary = {
     "— Jedna položka na diváka v input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Jedna položka na diváka v input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "ID uživatele Scryeru",
+  "settings.refLifecycleWatcherUserId": "ID uživatele Scryeru.",
   "settings.refLifecycleWatcherUsername": "Uživatelské jméno uživatele Scryeru",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Kdy subjekt naposledy přehrál; null, pokud některé z jeho přehrání nemá čas",
@@ -8009,7 +8009,7 @@ const cs: LocaleDictionary = {
     "Nejvyšší epizoda řady, kterou jeden žadatel přehrál nebo právě přehrává, bez ohledu na datum vysílání; null, pokud žádnou",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Odvysílané epizody řady, které přehrál kterýkoli propojený uživatel; null, pokud je počet odvysílaných null",
-  "settings.refLifecycleWatchProgressUserId": "ID uživatele Scryeru",
+  "settings.refLifecycleWatchProgressUserId": "ID uživatele Scryeru.",
   "settings.refLifecycleWatchProgressUsername":
     "Uživatelské jméno uživatele Scryeru",
   "settings.refLifecycleWatchProgressIsRequester": "Zda uživatel titul vyžádal",
@@ -10686,13 +10686,14 @@ const cs: LocaleDictionary = {
     "Odpovídající epizody jsou pozastavené nebo se už stahují. Obnovte pozastavené získávání nebo počkejte na dokončení stahování.",
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "Směrování nepovoluje žádný zapnutý kompatibilní klient pro stahování.",
-  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "Neplatné ID úlohy nzbget.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "ID úlohy NZBGet není platné.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
     "Nastavení KeepHistory v NZBGet je 0, takže dokončená stahování jsou odstraněna dřív, než je Scryer stihne importovat. Nastavte v NZBGet KeepHistory alespoň na 1.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet tuto signaturu požadavku nepodporuje.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
-    "Neplatné ID fronty nzbget.",
+    "ID fronty NZBGet není platné.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
     "Tato verze NZBGet je příliš stará. Scryer potřebuje NZBGet 12.0 nebo novější.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
@@ -12564,7 +12565,7 @@ const cs: LocaleDictionary = {
     "Zobrazovaný název klienta OAuth je povinný.",
   "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
     "Zobrazovaný název klienta OAuth nesmí přesáhnout 120 znaků.",
-  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Klient OAuth nebyl nalezen.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Klienta OAuth se nepodařilo najít.",
   "error.reason.OAUTH_CLIENT_UNKNOWN": "Neznámý klient OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "Parametr code_challenge musí být platná hodnota S256 v base64url.",
@@ -12774,7 +12775,7 @@ const cs: LocaleDictionary = {
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Tento plugin už není nainstalován.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
-    "Oficiální plugin nzbgeek není pro migraci vestavěného pluginu k dispozici.",
+    "Oficiální plugin NZBgeek není pro přechod z vestavěného indexeru k dispozici.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Data překračují maximální velikost.",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":

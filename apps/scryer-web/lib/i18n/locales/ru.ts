@@ -4433,13 +4433,13 @@ const ru: LocaleDictionary = {
     "Идентификатор библиотеки, содержащей субъект",
   "settings.refLifecycleLibraryName": "Отображаемое имя этой библиотеки",
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
-  "settings.refLifecycleSeasonId": "Id рассматриваемого сезона.",
+  "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
     "Собственные факты сезона, которые читают действия для сезона, например delete_season_files.",
   "settings.refLifecycleSeasonObservations":
     "Конверты наблюдений для фактов сезона.",
   "settings.refLifecycleSectionEpisode": "Эпизод (только действия для эпизода)",
-  "settings.refLifecycleEpisodeId": "Id рассматриваемого эпизода.",
+  "settings.refLifecycleEpisodeId": "ID рассматриваемого эпизода.",
   "settings.refLifecycleEpisodeNumber":
     "Номер эпизода в сезоне, если известен.",
   "settings.refLifecycleEpisodeFacts":
@@ -4449,7 +4449,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsStorageRoots":
     "По одной записи на каждую настроенную корневую папку, где лежат файлы субъекта, со свободным местом этой папки. Неизвестно, если хотя бы одну из этих папок не удалось прочитать.",
   "settings.refLifecycleSectionStorageRoots": "Корневая папка хранилища",
-  "settings.refLifecycleStorageRootId": "Id настроенной корневой папки.",
+  "settings.refLifecycleStorageRootId": "ID настроенной корневой папки.",
   "settings.refLifecycleStorageRootPath": "Путь настроенной корневой папки.",
   "settings.refLifecycleStorageRootAvailableBytes":
     "Свободные байты на томе корневой папки.",
@@ -4534,8 +4534,7 @@ const ru: LocaleDictionary = {
     "Самая дальняя серия сезона, которую посмотрел или смотрит сейчас один запросивший, независимо от даты выхода; null, если таких нет",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Вышедшие серии сезона, которые посмотрел любой привязанный пользователь; null, если число вышедших серий равно null",
-  "settings.refLifecycleWatchProgressUserId":
-    "Идентификатор пользователя Scryer",
+  "settings.refLifecycleWatchProgressUserId": "ID пользователя Scryer.",
   "settings.refLifecycleWatchProgressUsername": "Имя пользователя Scryer",
   "settings.refLifecycleWatchProgressIsRequester":
     "Запрашивал ли пользователь тайтл",
@@ -4734,7 +4733,7 @@ const ru: LocaleDictionary = {
     "— Одна запись на каждого зрителя в input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Одна запись на каждого зрителя в input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "Идентификатор пользователя Scryer",
+  "settings.refLifecycleWatcherUserId": "ID пользователя Scryer.",
   "settings.refLifecycleWatcherUsername": "Имя пользователя Scryer",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Когда пользователь в последний раз смотрел субъект; null, если у одного из его просмотров нет времени",
@@ -6941,7 +6940,7 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
     "Не удалось найти конфигурацию клиента загрузки.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
-    "Клиенту загрузки (sabnzbd) требуется ключ API или имя пользователя и пароль.",
+    "Для SABnzbd нужен API-ключ или имя пользователя и пароль.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
     "Клиент загрузки отключён.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
@@ -7055,11 +7054,11 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "Маршрутизация не допускает ни одного включённого совместимого клиента загрузки.",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
-    "Недопустимый ID задания nzbget.",
+    "Идентификатор задания NZBGet недействителен.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet не поддерживает эту сигнатуру запроса.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
-    "Недопустимый идентификатор очереди nzbget.",
+    "Идентификатор очереди NZBGet недействителен.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Полученный артефакт NZB превышает ограничение размера.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -7355,7 +7354,7 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Поиск фильмов сериала не может включать сезон или эпизод.",
   "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
-    "Идентификатор Smg должен быть положительным.",
+    "SMG ID должен быть положительным числом.",
   "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND":
     "В SMG нет сериала для этого тайтла.",
   "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID":
@@ -7383,8 +7382,7 @@ const ru: LocaleDictionary = {
     "Тег тайтла изменился, пока ожидалось его переименование.",
   "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
     "Слишком много одновременных интерактивных поисков.",
-  "error.reason.CATALOG_TVDB_ID_INVALID":
-    "Идентификатор Tvdb должен быть числовым.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "TVDB ID должен быть числом.",
   "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
     "При переходе кандидата необходимо указать ожидаемые состояния.",
   "error.reason.CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED":
@@ -7848,9 +7846,9 @@ const ru: LocaleDictionary = {
   "error.reason.IDENTITY_USER_UI_SETTINGS_NOT_FOUND":
     "Не удалось найти настройки интерфейса пользователя.",
   "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
-    "Не удалось найти запрос webauthn.",
+    "Не удалось найти запрос WebAuthn.",
   "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
-    "Не удалось найти данные для аутентификации webauthn.",
+    "Не удалось найти учётные данные WebAuthn.",
   "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
     "Активный поток импорта не найден.",
   "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
@@ -8435,7 +8433,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
     "Базовый URL прокси SOCKS4 должен использовать socks4 или socks4a.",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
-    "Socks5h:// и socks4a:// разрешают имена на прокси; для локального разрешения используйте socks5:// или socks4://.",
+    "Схемы socks5h:// и socks4a:// разрешают имена на прокси. Чтобы разрешать их локально, используйте socks5:// или socks4://.",
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "Базовый URL прокси SOCKS5 должен использовать socks5 или socks5h.",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
@@ -9520,7 +9518,7 @@ const ru: LocaleDictionary = {
     "Необходимо указать отображаемое имя клиента OAuth.",
   "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
     "Отображаемое имя клиента OAuth не должно превышать 120 символов.",
-  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Клиент OAuth не найден.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Не удалось найти клиент OAuth.",
   "error.reason.OAUTH_CLIENT_UNKNOWN": "Неизвестный клиент OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "Параметр code_challenge должен быть допустимым значением S256 в base64url.",
@@ -9734,7 +9732,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Этот плагин больше не установлен.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
-    "Официальный плагин nzbgeek недоступен для миграции встроенного плагина.",
+    "Официальный плагин NZBgeek недоступен для перехода со встроенного индексатора.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Данные превышают максимальный размер.",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
@@ -10402,7 +10400,7 @@ const ru: LocaleDictionary = {
   "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "Неизвестный субъект токена.",
   "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP уже включён.",
   "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
-    "Запрос проверки TOTP не найден.",
+    "Запрос TOTP истёк или не существует. Войдите снова.",
   "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
     "Срок действия запроса настройки TOTP истёк.",
   "error.reason.SECURITY_USERNAME_REQUIRED":

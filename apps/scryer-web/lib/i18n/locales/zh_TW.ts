@@ -242,7 +242,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.CATALOG_SERIES_MOVIE_REQUIRED": "必須提供至少一部影集電影。",
   "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "影集電影搜尋不能包含季或集。",
-  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID 必須為正數。",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID 必須是正數。",
   "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND": "SMG 沒有此作品的影集。",
   "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID": "快照 JSON 無效。",
   "error.reason.CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS":
@@ -608,7 +608,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SECURITY_TOKEN_SUBJECT_NO_LONGER_EXISTS": "權杖主體已不存在。",
   "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "不明的權杖主體。",
   "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP 已啟用。",
-  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND": "找不到 TOTP 挑戰。",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "TOTP 驗證已過期或不存在。請重新登入。",
   "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
     "TOTP 註冊挑戰已過期。",
   "error.reason.SECURITY_USERNAME_REQUIRED": "使用者名稱為必填。",
@@ -937,7 +938,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
     "找不到下載用戶端設定。",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
-    "下載用戶端（sabnzbd）需要 API 金鑰或使用者名稱／密碼。",
+    "SABnzbd 需要 API 金鑰，或使用者名稱與密碼。",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED": "下載用戶端已停用。",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
     "無法從設定計算基礎 URL－需要主機。",
@@ -7199,7 +7200,7 @@ const zh_TW: LocaleDictionary = {
     "季本身的事實，由季動作（例如 delete_season_files）讀取。",
   "settings.refLifecycleSeasonObservations": "季事實的觀察封套。",
   "settings.refLifecycleSectionEpisode": "集數（僅限集數動作）",
-  "settings.refLifecycleEpisodeId": "正在判斷的集數 ID。",
+  "settings.refLifecycleEpisodeId": "正在判斷的集 ID。",
   "settings.refLifecycleEpisodeNumber": "集數在該季內的編號（若已知）。",
   "settings.refLifecycleEpisodeFacts":
     "集數本身的事實，由集數動作（例如 delete_episode_files）讀取。",
@@ -7421,7 +7422,7 @@ const zh_TW: LocaleDictionary = {
     "— input.facts.watched_by_users 中每位觀看者一筆項目",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— input.observations.watched_by_users.value 中每位觀看者一筆項目",
-  "settings.refLifecycleWatcherUserId": "Scryer 使用者的 Id",
+  "settings.refLifecycleWatcherUserId": "Scryer 使用者的 ID。",
   "settings.refLifecycleWatcherUsername": "Scryer 使用者的使用者名稱",
   "settings.refLifecycleWatcherLastPlayedAt":
     "最近一次播放該對象的時間；若其某次播放沒有時間則為 null",
@@ -7443,7 +7444,7 @@ const zh_TW: LocaleDictionary = {
     "單一請求者已播放或正在播放的該季最高集數，不論播出日期；若沒有則為 null",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "任何已連結使用者播放過的該季已播出集數；若已播出數為 null 則為 null",
-  "settings.refLifecycleWatchProgressUserId": "Scryer 使用者的 Id",
+  "settings.refLifecycleWatchProgressUserId": "Scryer 使用者的 ID。",
   "settings.refLifecycleWatchProgressUsername": "Scryer 使用者的使用者名稱",
   "settings.refLifecycleWatchProgressIsRequester": "該使用者是否請求了此作品",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -9456,12 +9457,12 @@ const zh_TW: LocaleDictionary = {
     "相符的集數已暫停或正在下載。請恢復已暫停的取得，或等待下載完成。",
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "路由未允許任何已啟用且相容的下載用戶端。",
-  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "nzbget 工作 ID 無效。",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "NZBGet 工作 ID 無效。",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
     "NZBGet 的 KeepHistory 設定為 0，因此完成的下載會在 Scryer 匯入前被移除。請在 NZBGet 中將 KeepHistory 設為至少 1。",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet 不支援此請求格式。",
-  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID": "nzbget 佇列 ID 無效。",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID": "NZBGet 佇列 ID 無效。",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
     "此 NZBGet 版本過舊。Scryer 需要 NZBGet 12.0 或更新版本。",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
@@ -9912,7 +9913,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
     "找不到 WebAuthn 挑戰。",
   "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
-    "找不到 WebAuthn 認證。",
+    "找不到 WebAuthn 憑證。",
   "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
     "找不到進行中的匯入串流。",
   "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
@@ -10468,7 +10469,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
     "SOCKS4 Proxy 基礎 URL 必須使用 socks4 或 socks4a。",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
-    "socks5h:// 與 socks4a:// 會在 Proxy 端解析名稱；若要在本機解析，請使用 socks5:// 或 socks4://。",
+    "socks5h:// 與 socks4a:// 協定會在代理伺服器端解析名稱。若要在本機解析，請使用 socks5:// 或 socks4://。",
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "SOCKS5 Proxy 基礎 URL 必須使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "無法讀取 SSH 私密金鑰。",
@@ -11612,7 +11613,7 @@ const zh_TW: LocaleDictionary = {
     "此外掛已沒有與此 Scryer 版本相容的發行。",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND": "此外掛已不再安裝。",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
-    "官方 NZBgeek 外掛無法用於內建移轉。",
+    "官方 NZBgeek 外掛無法用於從內建索引器遷移。",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "內容超過大小上限。",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":

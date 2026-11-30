@@ -11,6 +11,9 @@ const pt_BR: LocaleDictionary = {
     "O SMG não retornou metadados para este filme.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Este lançamento não está mais nos resultados da pesquisa. Pesquise novamente.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "O ID do SMG deve ser um número positivo.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "O ID do TVDB deve ser um número.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "O escopo e a chave da configuração são obrigatórios para excluir uma substituição de configuração.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -23,6 +26,10 @@ const pt_BR: LocaleDictionary = {
     "Os mapeamentos de caminho remoto salvos não são válidos.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Não há instalação deste plugin em andamento.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "Não foi possível encontrar o desafio WebAuthn.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "Não foi possível encontrar a credencial WebAuthn.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Os resultados da verificação de importação do Sonarr ou Radarr não estão mais disponíveis. Inicie a verificação novamente.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
@@ -41,6 +48,8 @@ const pt_BR: LocaleDictionary = {
     "Cada entrada de indexador filho gerenciado precisa de uma chave filha.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "A URL base do proxy não é válida. Informe uma URL completa com um esquema compatível, um host e uma porta.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "Os esquemas socks5h:// e socks4a:// resolvem os nomes no proxy. Use socks5:// ou socks4:// para resolvê-los localmente.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Este tipo de mídia não tem biblioteca padrão.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -67,6 +76,8 @@ const pt_BR: LocaleDictionary = {
     "A imagem do título é maior que o tamanho máximo permitido.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Nenhum plugin de notificação instalado oferece suporte a este tipo de canal.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND":
+    "Não foi possível encontrar o cliente OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "O parâmetro code_challenge deve ser um valor S256 base64url válido.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
@@ -85,6 +96,8 @@ const pt_BR: LocaleDictionary = {
     "Este plugin não está disponível no catálogo de plugins.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Este plugin não está mais instalado.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "O plugin oficial do NZBgeek não está disponível para a migração do indexador integrado.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Este plugin não está instalado.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
     "As configurações do provedor de legendas devem ser um objeto JSON.",
@@ -103,6 +116,8 @@ const pt_BR: LocaleDictionary = {
     "Este release já está na fila de downloads.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Outra busca ou ação de fila está em andamento neste título. Tente novamente quando terminar.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "O desafio TOTP expirou ou não existe. Entre novamente.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "Altere sua própria senha no seu perfil, não no gerenciamento de usuários.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
@@ -154,12 +169,18 @@ const pt_BR: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "O Scryer não consegue se conectar ao gateway de metadados porque o relógio do sistema está com uma diferença de mais de 5 minutos. Sincronize o relógio do sistema e reinicie o Scryer.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "O SABnzbd precisa de uma chave de API ou de um nome de usuário e senha.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "A URL base do indexador não é válida.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "Atualizar os recursos do indexador exige a URL base dele.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "As configurações do indexador não são válidas.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "O ID de tarefa do NZBGet não é válido.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "O ID de fila do NZBGet não é válido.",
   "httpRelease.refusal.detailsUnavailable":
     "Os detalhes deste lançamento não estão mais disponíveis. Pesquise novamente para baixá-lo.",
   "httpRelease.refusal.live":
@@ -2964,6 +2985,9 @@ const pt_BR: LocaleDictionary = {
   "settings.lifecycleExcludeConfirm": "Excluir",
   "settings.lifecycleExcluded":
     "{{title}} excluído das regras de ciclo de vida.",
+  "settings.refLifecycleSeasonId": "ID da temporada em decisão.",
+  "settings.refLifecycleEpisodeId": "ID do episódio em decisão.",
+  "settings.refLifecycleStorageRootId": "ID da raiz configurada.",
   "move.dialogTitle": "Mover títulos",
   "move.destinationLibrary": "Biblioteca de destino",
   "move.destinationRoot": "Raiz de destino",
@@ -3835,6 +3859,8 @@ const pt_BR: LocaleDictionary = {
     "Carimbo de data e hora RFC3339; ausente com motivo not_left_every_list enquanto alguma lista ainda incluir o item",
   "settings.refLifecycleFactsListsLastListNameValue":
     "Nome dessa lista pública; ausente com motivo no_public_list_left se o item nunca saiu de uma lista pública",
+  "settings.refLifecycleWatcherUserId": "ID do usuário do Scryer.",
+  "settings.refLifecycleWatchProgressUserId": "ID do usuário do Scryer.",
   "lists.providerSettings.heading": "Configurações do provedor",
   "lists.providerSettings.copy":
     "Compartilhadas por todas as listas deste provedor neste servidor.",
