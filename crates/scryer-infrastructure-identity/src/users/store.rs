@@ -1940,6 +1940,7 @@ fn row_to_external_account(row: &SqlRow) -> AppResult<UserExternalAccount> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -2428,9 +2429,9 @@ mod tests {
             if allowed {
                 result.expect("cancel pending invite or unlink with a fallback");
             } else {
-                assert!(
-                    matches!(result, Err(AppError::ValidationRefused { reason, .. })
-                        if reason == crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED),
+                assert_matches!(
+                    result, Err(AppError::ValidationRefused { reason, .. })
+                        if reason == crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED,
                     "{id}: {result:?}"
                 );
             }
@@ -3489,11 +3490,11 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(
+        assert_matches!(
             conflict,
             Err(AppError::ValidationRefused { reason, .. })
                 if reason == crate::error_reasons::EXTERNAL_ACCOUNT_IDENTITY_MISMATCH
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3516,11 +3517,11 @@ mod tests {
                 UserExternalAccountRepository::create_or_get_by_provider_identity(&store, account)
                     .await;
 
-            assert!(matches!(
+            assert_matches!(
                 result,
                 Err(AppError::ValidationRefused { reason, .. })
                     if reason == crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED
-            ));
+            );
         }
     }
 

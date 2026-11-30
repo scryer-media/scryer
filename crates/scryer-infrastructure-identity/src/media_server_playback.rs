@@ -485,6 +485,7 @@ mod tests {
     use scryer_application::{AppError, MediaServerPlaybackProbe};
     use scryer_domain::{AppPermissionMask, MediaServerConnection};
     use serde_json::json;
+    use std::assert_matches;
     use wiremock::matchers::{header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -1036,8 +1037,9 @@ mod tests {
         )
         .await;
 
-        assert!(
-            matches!(status, PlaybackProbeStatus::Unreachable(_)),
+        assert_matches!(
+            status,
+            PlaybackProbeStatus::Unreachable(_),
             "expected unreachable, got {status:?}"
         );
     }
@@ -1156,13 +1158,13 @@ mod tests {
                 file_paths: vec!["/v/clip.mp4".to_string()],
             }
         );
-        assert!(matches!(
+        assert_matches!(
             &sessions[2],
             PlayingMedia::Other {
                 provider_item_id: None,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1216,14 +1218,14 @@ mod tests {
             panic!("expected playing");
         };
         assert_eq!(sessions.len(), 2);
-        assert!(matches!(sessions[0], PlayingMedia::Video { .. }));
-        assert!(matches!(
+        assert_matches!(sessions[0], PlayingMedia::Video { .. });
+        assert_matches!(
             sessions[1],
             PlayingMedia::Other {
                 provider_item_id: None,
                 ..
             }
-        ));
+        );
     }
 
     // ── Fan-out ─────────────────────────────────────────────────────────────
@@ -1400,11 +1402,11 @@ mod tests {
         for _ in 0..2 {
             let snapshot = probe.active_playback().await.expect("probe");
             // The session still holds; it just cannot be read as anyone's reach.
-            assert!(matches!(
+            assert_matches!(
                 &snapshot.connections[0].status,
                 PlaybackProbeStatus::Playing(sessions)
                     if matches!(sessions.as_slice(), [PlayingMedia::Video { account_id: None, .. }])
-            ));
+            );
         }
     }
 
@@ -1438,14 +1440,14 @@ mod tests {
         );
 
         let snapshot = probe.active_playback().await.expect("probe");
-        assert!(matches!(
+        assert_matches!(
             &snapshot.connections[0].status,
             PlaybackProbeStatus::Playing(sessions)
                 if matches!(
                     sessions.as_slice(),
                     [PlayingMedia::Video { account_id: Some(id), .. }] if id == "owner-uuid"
                 )
-        ));
+        );
     }
 
     #[tokio::test]

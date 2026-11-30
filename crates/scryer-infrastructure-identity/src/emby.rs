@@ -1843,6 +1843,7 @@ fn provider_ids(value: Option<&Value>) -> Vec<ExternalId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -2004,7 +2005,7 @@ mod tests {
         )
         .await
         .expect_err("a repeated page is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2042,7 +2043,7 @@ mod tests {
         )
         .await
         .expect_err("a listing with no end is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2082,7 +2083,7 @@ mod tests {
         )
         .await
         .expect_err("an answer past the limit fails the scan");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     /// FR-088 on the Emby side: one library-update notification carrying
@@ -2260,10 +2261,10 @@ mod tests {
         )
         .await
         .expect_err("an existing emby suffix must not be appended twice");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Validation(_) | AppError::ValidationRefused { .. }
-        ));
+        );
         assert!(
             server
                 .received_requests()
@@ -2294,11 +2295,9 @@ mod tests {
             let error = resolve_api_base(&test_client(), "connection-1", &server.uri())
                 .await
                 .expect_err("upstream failure must be returned");
-            assert!(
-                matches!(
-                    error,
-                    AppError::Repository(_) | AppError::RepositoryFailure { .. }
-                ),
+            assert_matches!(
+                error,
+                AppError::Repository(_) | AppError::RepositoryFailure { .. },
                 "status {status}: {error}"
             );
             let requests = server.received_requests().await.expect("recorded requests");
@@ -3079,10 +3078,10 @@ mod tests {
             Ok(_) => panic!("empty 404 must be invalid credentials"),
             Err(error) => error,
         };
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ));
+        );
         connect.verify().await;
     }
 

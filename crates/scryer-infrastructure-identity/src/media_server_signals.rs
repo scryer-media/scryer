@@ -2651,6 +2651,7 @@ fn transport_reason(error: &reqwest::Error) -> &'static str {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::assert_matches;
     use wiremock::{Request, ResponseTemplate};
 
     /// Open the connection and read one participant, as a sweep does.
@@ -3332,7 +3333,7 @@ mod tests {
             .plex_shared_server_tokens("machine-1", "owner-token")
             .await
             .expect_err("an answer past the limit is unreadable");
-        assert!(matches!(failure, FetchFailure::Unreadable), "{failure:?}");
+        assert_matches!(failure, FetchFailure::Unreadable, "{failure:?}");
     }
 
     #[tokio::test]

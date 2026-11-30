@@ -1965,6 +1965,7 @@ fn plex_server_url(resources_xml: &str, machine_id: &str) -> AppResult<Option<St
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -2202,7 +2203,7 @@ mod tests {
         )
         .await
         .expect_err("a repeated page is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2239,7 +2240,7 @@ mod tests {
         )
         .await
         .expect_err("a listing with no end is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2276,7 +2277,7 @@ mod tests {
         )
         .await
         .expect_err("an answer past the limit is refused");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2411,10 +2412,10 @@ mod tests {
 
         let result = verifier.test_jellyfin_connection(&server.uri()).await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Repository(_) | AppError::RepositoryFailure { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2431,10 +2432,10 @@ mod tests {
             .verify_jellyfin("jellyfin-main", &server.uri(), "jelly", "bad")
             .await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2683,10 +2684,10 @@ mod tests {
 
         let result = verifier.verify_plex("plex-main", None, "bad-token").await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2732,10 +2733,10 @@ mod tests {
 
         let result = verifier.list_plex_users("bad-token", None).await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2826,9 +2827,9 @@ mod tests {
             .verify_plex("plex-main", Some("machine-1"), "token")
             .await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 }
