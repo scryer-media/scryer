@@ -450,9 +450,8 @@ async fn create_grant_with_token(
     revoked: Option<(chrono::DateTime<chrono::Utc>, &str)>,
 ) {
     let now = Utc::now();
-    let (revoked_at, revoked_reason) = revoked
-        .map(|(revoked_at, reason)| (Some(revoked_at), Some(reason.to_string())))
-        .unwrap_or((None, None));
+    let (revoked_at, revoked_reason) =
+        revoked.map_or_default(|(revoked_at, reason)| (Some(revoked_at), Some(reason.to_string())));
     let grant = scryer_application::OAuthRefreshGrantRecord {
         id: grant_id.to_string(),
         family_id: family_id.to_string(),
