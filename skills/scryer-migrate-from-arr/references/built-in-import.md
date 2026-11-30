@@ -217,7 +217,11 @@ jq -c '.data.libraryScanSession | {status, summary}' sdone.json
 
 `external-import-monitor-apply` is a fixed name, not the finalize session. It
 tells the scan to apply arr's monitored states and the scan hints finalize
-staged. New files that match their mapped path and owner receive Arr's release details.
+staged. Files qualify when their mapped path, size and title identity match. For an existing
+file without a grabbed release name, indexer source or prior Arr evidence, the
+scan fills empty release fields and preserves its role and episode links.
+The scan skips and counts conflicts, continues with other titles, and applies
+monitored state. It ignores an unfinished snapshot and leaves it in place.
 Scryer's successful media analysis replaces the technical details Arr supplied. The
 release name, group, source classification and revision remain available for upgrade
 decisions. The scan summary reports direct matches, matches supplemented by linked

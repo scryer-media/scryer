@@ -112,13 +112,23 @@ fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
 async fn radarr_file_evidence_survives_warmup_finalize_and_mapped_library_scan() {
     tokio::time::timeout(
         std::time::Duration::from_secs(120),
-        migrate_renamed_radarr_movie(),
+        migrate_renamed_radarr_movie(false),
     )
     .await
     .expect("Arr migration completed within the test bound");
 }
 
-async fn migrate_renamed_radarr_movie() {
+#[tokio::test]
+async fn radarr_file_evidence_enriches_a_previously_scanned_movie() {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        migrate_renamed_radarr_movie(true),
+    )
+    .await
+    .unwrap();
+}
+
+async fn migrate_renamed_radarr_movie(scan_first: bool) {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
     let admin = create_admin(&ctx, "file-evidence-admin").await;
@@ -146,9 +156,28 @@ async fn migrate_renamed_radarr_movie() {
     )
     .unwrap();
 
+    let previous = if scan_first {
+        assert_eq!(
+            scan_mapped_library(&ctx, &admin, &library_id, Value::Null)
+                .await
+                .arr_files_direct,
+            0
+        );
+        let mut files = ctx
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .unwrap();
+        assert_eq!(files.len(), 1);
+        let file = files.pop().unwrap();
+        assert!(file.arr_file_evidence.is_none());
+        Some(file)
+    } else {
+        None
+    };
     let server = wiremock::MockServer::start().await;
     let release =
-        "Harbor.Lantern.2024.Extended.Cut.2160p.UHD.BluRay.REMUX.DV.TrueHD.Atmos-FraMeSToR";
+        "Harbor.Lantern.2024.Extended.Cut.2160p.UHD.BluRay.REMUX.DV.TrueHD.Atmos-OpalJetFixture";
     for (endpoint, body) in [
         ("/api", json!({"current":"v3"})),
         (
@@ -164,7 +193,7 @@ async fn migrate_renamed_radarr_movie() {
                 "hasFile": true, "movieFileId": 17,
                 "movieFile": {"id":17, "movieId":11, "size":size,
                     "relativePath":"Harbor Lantern.mkv", "sceneName":release,
-                    "releaseGroup":"FraMeSToR",
+                    "releaseGroup":"OpalJetFixture",
                     "quality":{"quality":{"id":31,"name":"Remux-2160p","source":"bluray","resolution":2160,"modifier":"remux"}},
                     "mediaInfo":{"videoDynamicRangeType":"DV HDR10","resolution":"3840x2160",
                         "audioCodec":"TrueHD Atmos","audioChannels":7.1}
@@ -207,10 +236,19 @@ async fn migrate_renamed_radarr_movie() {
             .as_deref()
             .is_none_or(|hdr| !hdr.contains("Dolby Vision"))
     );
-    assert_eq!(file.scene_name.as_deref(), Some(release));
-    assert_eq!(file.release_group.as_deref(), Some("FraMeSToR"));
+    if let Some(previous) = previous {
+        assert_eq!(file.id, previous.id);
+        assert_eq!(file.role, previous.role);
+        assert_eq!(file.scene_name, previous.scene_name);
+        let evidence = file.arr_file_evidence.as_deref().unwrap();
+        assert_eq!(evidence.atmos, None);
+        assert_eq!(evidence.media.video_height, None);
+    } else {
+        assert_eq!(file.scene_name.as_deref(), Some(release));
+        assert_eq!(file.role, scryer_application::MediaFileRole::Additional);
+    }
+    assert_eq!(file.release_group.as_deref(), Some("OpalJetFixture"));
     assert_eq!(file.edition.as_deref(), Some("Extended Cut"));
-    assert_eq!(file.role, scryer_application::MediaFileRole::Additional);
     assert_eq!(
         file.arr_file_evidence.as_ref().unwrap().is_remux,
         Some(true)
@@ -256,9 +294,9 @@ async fn migrate_renamed_sonarr_pack() {
     let video = include_bytes!("../../../../tests/fixtures/import/h264_1080p_aac.mkv");
     std::fs::write(dir.join("Beacon.S01E01.mkv"), video).unwrap();
     let server = wiremock::MockServer::start().await;
-    let scene = "Beacon.Crossing.S01E01E02.2160p.BluRay.REMUX-FraMeSToR";
+    let scene = "Beacon.Crossing.S01E01E02.2160p.BluRay.REMUX-OpalJetFixture";
     let source_file = json!({"id": 71, "seriesId": 32, "relativePath":"Season 01/Beacon.S01E01.mkv",
-        "size":video.len(), "sceneName":scene, "releaseGroup":"FraMeSToR",
+        "size":video.len(), "sceneName":scene, "releaseGroup":"OpalJetFixture",
         "quality":{"quality":{"source":"blurayRaw","resolution":2160}}});
     let episodes = [1, 2].map(|n| {
         json!({"id":100+n, "seriesId":32,"seasonNumber":1,
@@ -377,8 +415,29 @@ async fn scan_warmed_library(
     let settled =
         await_settled_apply(ctx, admin, apply["finalizeSessionId"].as_str().unwrap()).await;
     assert_eq!(settled["status"], "COMPLETED", "{settled}");
-    let scan = schema_exec(ctx, include_str!("../../../../skills/scryer-migrate-from-arr/operations/ScanLibrary.graphql"),
-            json!({"input":{"libraryId":library_id,"importWarmupSessionId":apply["monitorWarmupSessionId"]}}), admin).await;
+    let summary = scan_mapped_library(
+        ctx,
+        admin,
+        library_id,
+        apply["monitorWarmupSessionId"].clone(),
+    )
+    .await;
+    assert_eq!(summary.arr_files_direct, 1, "{summary:?}");
+}
+
+async fn scan_mapped_library(
+    ctx: &TestContext,
+    admin: &User,
+    library_id: &str,
+    warmup: Value,
+) -> scryer_application::LibraryScanSummary {
+    let scan = schema_exec(
+        ctx,
+        include_str!("../../../../skills/scryer-migrate-from-arr/operations/ScanLibrary.graphql"),
+        json!({"input":{"libraryId":library_id,"importWarmupSessionId":warmup}}),
+        admin,
+    )
+    .await;
     assert_no_errors(&scan);
     let id = scan["data"]["scanLibrary"]["sessionId"].as_str().unwrap();
     crate::common::wait_until("mapped Arr scan", || async {
@@ -400,8 +459,7 @@ async fn scan_warmed_library(
         scryer_application::LibraryScanStatus::Completed,
         "{session:?}"
     );
-    let summary = session.summary.unwrap();
-    assert_eq!(summary.arr_files_direct, 1, "{summary:?}");
+    session.summary.unwrap()
 }
 
 /// Seed a completed Radarr warmup session holding `movies` in its snapshot.

@@ -748,7 +748,7 @@ fn arr_file_evidence_matches_the_candidate_bar() {
         id: "group_preference".into(),
         name: "Preferred release group".into(),
         rego_source: scryer_rules::rewrite_package_declaration(
-            r#"score_entry["group_preference"] := 100 if { lower(input.release.release_group) == "framestor" }"#,
+            r#"score_entry["group_preference"] := 100 if { lower(input.release.release_group) == "opaljetfixture" }"#,
             "group_preference",
         ),
         origin: scryer_rules::PolicyOrigin::User,
@@ -761,7 +761,7 @@ fn arr_file_evidence_matches_the_candidate_bar() {
     let candidate = score_release(
         &ReleaseEvidence::announced(
             parse_release_metadata(
-                "Portmere.2024.2160p.BluRay.REMUX.DV.HDR10.TrueHD.Atmos.REPACK2-FraMeSToR",
+                "Portmere.2024.2160p.BluRay.REMUX.DV.HDR10.TrueHD.Atmos.REPACK2-OpalJetFixture",
             ),
             Some(size),
         ),
@@ -773,7 +773,7 @@ fn arr_file_evidence_matches_the_candidate_bar() {
         size_bytes: size,
         quality_label: Some("2160p".into()),
         scene_name: Some("Portmere.2024".into()),
-        release_group: Some("FraMeSToR".into()),
+        release_group: Some("OpalJetFixture".into()),
         scan_status: "scanned".into(),
         video_width: Some(3840),
         video_height: Some(2160),
@@ -860,7 +860,7 @@ fn arr_file_evidence_matches_the_candidate_bar() {
 
 #[test]
 fn arr_file_evidence_prefers_the_rich_original_basename_to_an_opaque_scene_name() {
-    let original = "Portmere.2024.EXTENDED.2160p.BluRay.REMUX.REPACK2-FraMeSToR";
+    let original = "Portmere.2024.EXTENDED.2160p.BluRay.REMUX.REPACK2-OpalJetFixture";
     let input = crate::InsertMediaFileInput {
         file_path: "/movies/Portmere (2024).mkv".into(),
         size_bytes: 90 * GIB,
@@ -872,7 +872,7 @@ fn arr_file_evidence_prefers_the_rich_original_basename_to_an_opaque_scene_name(
         original_file_name: Some(format!("{original}.mkv")),
         ..Default::default()
     });
-    assert_eq!(input.release_group.as_deref(), Some("FraMeSToR"));
+    assert_eq!(input.release_group.as_deref(), Some("OpalJetFixture"));
     assert_eq!(input.edition.as_deref(), Some("Extended"));
     assert_eq!(input.source_type.as_deref(), Some("Remux"));
     assert_eq!(input.quality_label.as_deref(), Some("2160p"));
@@ -891,7 +891,7 @@ fn arr_file_evidence_prefers_the_rich_original_basename_to_an_opaque_scene_name(
     };
     let parsed = announced_parse_from_media_file(&row);
     assert_eq!(parsed.raw_title, original);
-    assert_eq!(parsed.release_group.as_deref(), Some("FraMeSToR"));
+    assert_eq!(parsed.release_group.as_deref(), Some("OpalJetFixture"));
     assert_eq!(parsed.edition.as_deref(), Some("Extended"));
     assert_eq!(
         parsed.source,
