@@ -61,3 +61,19 @@ test("a full or empty selection normalizes to the every-library filter", () => {
     ["lib-a", "lib-c"],
   );
 });
+
+test("a form that saves no libraries as every library keeps them all checked", () => {
+  for (const [selected, cleared] of [
+    [[], false],
+    [["lib-a", "lib-b", "lib-c"], false],
+    [["lib-b"], false],
+    [[], true],
+  ] as const) {
+    const next = toggleAllLibraries([...selected], libraries, cleared, false);
+    assert.deepEqual(next, { selectedLibraryIds: [], cleared: false });
+    assert.deepEqual(
+      checkedLibraryIds(next.selectedLibraryIds, libraries, next.cleared),
+      ["lib-a", "lib-b", "lib-c"],
+    );
+  }
+});

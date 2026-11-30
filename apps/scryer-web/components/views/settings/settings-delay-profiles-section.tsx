@@ -542,6 +542,9 @@ export function SettingsDelayProfilesSection({
                   <LibraryMultiSelect
                     triggerId="dp-libraries"
                     allLibrariesButtonId="dp-libraries-all"
+                    // No libraries is saved as every library, so the boxes
+                    // never show nothing checked.
+                    allowUncheckAll={false}
                     libraries={pickableLibraries}
                     selectedLibraryIds={draft.library_ids}
                     onSelectedLibraryIdsChange={(next) => {

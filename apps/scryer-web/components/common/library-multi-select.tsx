@@ -27,6 +27,13 @@ type LibraryMultiSelectProps = {
   allLibrariesButtonId?: string;
   triggerClassName?: string;
   contentClassName?: string;
+  /**
+   * Whether "All libraries" unchecks every library while all are checked, so
+   * a filter can be narrowed from nothing. A form that saves an empty
+   * selection as "every library" turns this off, so it never shows nothing
+   * checked for that value.
+   */
+  allowUncheckAll?: boolean;
 };
 
 function groupLibrariesByFacet(libraries: LibraryRecord[]) {
@@ -45,6 +52,7 @@ export function LibraryMultiSelect({
   allLibrariesButtonId,
   triggerClassName,
   contentClassName,
+  allowUncheckAll = true,
 }: LibraryMultiSelectProps) {
   const t = useTranslate();
 
@@ -130,10 +138,12 @@ export function LibraryMultiSelect({
       normalizedSelectedLibraryIds,
       libraries,
       cleared,
+      allowUncheckAll,
     );
     setCleared(next.cleared);
     onSelectedLibraryIdsChange(next.selectedLibraryIds);
   }, [
+    allowUncheckAll,
     cleared,
     libraries,
     normalizedSelectedLibraryIds,

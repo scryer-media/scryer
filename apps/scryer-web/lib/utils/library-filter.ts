@@ -43,13 +43,19 @@ export function checkedLibraryIds(
  * library is checked it unchecks them all, so the user can pick a few without
  * unchecking the rest one by one; otherwise it checks them all again. The
  * filter itself stays "every library" either way.
+ *
+ * A form whose empty selection is saved as "every library" passes
+ * `allowUncheckAll: false`, so the option only ever checks every library and
+ * the boxes never show nothing checked for a value that means all of them.
  */
 export function toggleAllLibraries(
   selectedLibraryIds: string[],
   libraries: LibraryRecord[],
   cleared: boolean,
+  allowUncheckAll = true,
 ): { selectedLibraryIds: string[]; cleared: boolean } {
   const allChecked =
+    allowUncheckAll &&
     libraries.length > 0 &&
     checkedLibraryIds(selectedLibraryIds, libraries, cleared).length ===
       libraries.length;
