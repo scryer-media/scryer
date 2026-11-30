@@ -188,6 +188,9 @@ pub mod library {
     /// The rename for the new Library numbering has a file it cannot move, so
     /// the numbering is left as it was.
     pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str = "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED";
+    /// The episode layout for the title's new Library numbering could not be
+    /// written, so its files are not recorded as following it.
+    pub const LAYOUT_NOT_WRITTEN: &str = "LIBRARY_LAYOUT_NOT_WRITTEN";
     /// The pending import is not a first scan waiting for its Library
     /// numbering to be chosen.
     pub const NUMBERING_CHOICE_NOT_PENDING: &str = "LIBRARY_NUMBERING_CHOICE_NOT_PENDING";
@@ -404,6 +407,7 @@ pub mod library {
         RENAME_STALE_PLAN,
         NUMBERING_CHANGE_REQUIRES_RENAME,
         NUMBERING_SWITCH_PLAN_BLOCKED,
+        LAYOUT_NOT_WRITTEN,
         NUMBERING_CHOICE_NOT_PENDING,
         FOLDER_NOT_TITLE_BOUNDARY,
         PATH_OUTSIDE_LIBRARY_ROOT,

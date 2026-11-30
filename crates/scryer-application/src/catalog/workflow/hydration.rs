@@ -693,9 +693,17 @@ impl AppUseCase {
             .create_or_get_existing_with_options_patch(title, options_patch.clone())
             .await?;
         drop(layout_writes);
-        if created.reused_existing && options_patch.library_numbering.is_some() {
-            self.reconcile_library_layout_after_setting_change(&created.title, false)
-                .await;
+        if created.reused_existing
+            && options_patch.library_numbering.is_some()
+            && let Err(error) = self
+                .reconcile_library_layout_after_setting_change(&created.title, false)
+                .await
+        {
+            warn!(
+                title_id = %created.title.id,
+                error = %error,
+                "failed to write the community library layout after a library numbering change"
+            );
         }
         // Must land before the caller notifies the hydration worker: season and
         // episode monitoring is decided from this selection.
@@ -1673,48 +1681,33 @@ impl AppUseCase {
     /// writes the layout at once from the stored bridge when that is the
     /// community bridge SMG numbered; otherwise a single-title hydration in
     /// the background writes it, unless `hydration_queued` says the caller
-    /// already started one.
+    /// already started one. A failure to read the stored bridge or write the
+    /// layout is returned, so a caller about to record that the files follow
+    /// the layout can stop instead.
     pub(crate) async fn reconcile_library_layout_after_setting_change(
         &self,
         title: &Title,
         hydration_queued: bool,
-    ) {
+    ) -> AppResult<()> {
         use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
         if LibraryNumbering::from_title_tags(&title.tags) != LibraryNumbering::Community {
-            return;
+            return Ok(());
         }
-        let stored = match self
+        let stored = self
             .services
             .catalog
             .shows
             .get_anime_numbering_bridge(&title.id)
-            .await
-        {
-            Ok(stored) => stored.filter(|bridge| {
+            .await?
+            .filter(|bridge| {
                 bridge.source == NumberingBridgeSource::AnimeCommunity
                     && bridge.has_community_layout()
-            }),
-            Err(error) => {
-                warn!(
-                    title_id = %title.id,
-                    error = %error,
-                    "failed to read the numbering bridge after a library numbering change"
-                );
-                None
-            }
-        };
+            });
         if let Some(bridge) = stored {
-            if let Err(error) = self.write_community_layout(title, Some(&bridge)).await {
-                warn!(
-                    title_id = %title.id,
-                    error = %error,
-                    "failed to write the community library layout after a library numbering change"
-                );
-            }
-            return;
+            return self.write_community_layout(title, Some(&bridge)).await;
         }
         if hydration_queued || series_title_ref(title).is_none() {
-            return;
+            return Ok(());
         }
         let app = self.clone();
         let target = HydrationTarget {
@@ -1734,6 +1727,17 @@ impl AppUseCase {
                 );
             }
         });
+        Ok(())
+    }
+
+    /// Write the layout for the Library numbering just saved on `title`
+    /// before recording that its files follow it. A hydration already queued
+    /// or not, this never starts one. A failure is refused with
+    /// `LIBRARY_LAYOUT_NOT_WRITTEN`.
+    pub(crate) async fn require_library_layout_written(&self, title: &Title) -> AppResult<()> {
+        self.reconcile_library_layout_after_setting_change(title, true)
+            .await
+            .map_err(|error| library_layout_not_written(title, &error))
     }
 
     /// Write the community layout `bridge` gives the title's episodes,
@@ -3036,4 +3040,17 @@ mod numbering_bridge_replacement_tests {
             "a dvd pin must not keep reading the alternate bridge"
         );
     }
+}
+
+/// The refusal for a layout that could not be written, logging the cause.
+pub(crate) fn library_layout_not_written(title: &Title, error: &AppError) -> AppError {
+    warn!(
+        title_id = %title.id,
+        error = %error,
+        "failed to write the community library layout"
+    );
+    AppError::validation_refused(
+        crate::error_reasons::library::LAYOUT_NOT_WRITTEN,
+        "the episode layout for this library numbering could not be written; the files were left as they are",
+    )
 }

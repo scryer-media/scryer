@@ -1716,16 +1716,18 @@ impl AppUseCase {
             .await?;
         if scryer_domain::LibraryNumbering::from_title_tags(&title.tags) != numbering {
             let tags = crate::library::rename::tags_with_library_numbering(&title.tags, numbering);
-            self.update_title_metadata_checked(
-                actor,
-                &title.id,
-                None,
-                None,
-                Some(tags),
-                None,
-                false,
-            )
-            .await?;
+            let updated = self
+                .update_title_metadata_checked(
+                    actor,
+                    &title.id,
+                    None,
+                    None,
+                    Some(tags),
+                    None,
+                    false,
+                )
+                .await?;
+            self.require_library_layout_written(&updated).await?;
         }
         self.services
             .catalog

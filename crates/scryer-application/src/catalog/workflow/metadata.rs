@@ -929,13 +929,21 @@ impl AppUseCase {
         if title.facet != MediaFacet::Movie
             && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
                 != previous_library_numbering
+            && let Err(error) = self
+                .reconcile_library_layout_after_setting_change(
+                    &title,
+                    release_numbering_changed
+                        && release_numbering != scryer_domain::ReleaseNumbering::Official,
+                )
+                .await
         {
-            self.reconcile_library_layout_after_setting_change(
-                &title,
-                release_numbering_changed
-                    && release_numbering != scryer_domain::ReleaseNumbering::Official,
-            )
-            .await;
+            // Left to the next hydration; a caller that records the files as
+            // following the layout writes it again and stops on failure.
+            warn!(
+                title_id = %title.id,
+                error = %error,
+                "failed to write the community library layout after a library numbering change"
+            );
         }
 
         self.emit_title_updated_activity(actor, &title).await;

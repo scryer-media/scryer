@@ -905,6 +905,9 @@ impl AppUseCase {
                 true,
             )
             .await?;
+        // Renaming to a layout that is not there would move the files to the
+        // old numbering and record them as following the new one.
+        self.require_library_layout_written(&title).await?;
         self.clear_library_layout_choice(&title.id).await;
         let preview = self
             .preview_rename_for_title(actor, &title.id, facet.clone())

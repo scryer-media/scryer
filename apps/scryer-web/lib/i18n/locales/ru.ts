@@ -9413,6 +9413,8 @@ const ru: LocaleDictionary = {
     "Этот ожидающий импорт не ждёт выбора нумерации библиотеки.",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "Некоторые файлы нельзя переместить под новую нумерацию, поэтому она не изменена.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "Не удалось сохранить раскладку эпизодов для этой нумерации, поэтому файлы оставлены как есть.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Один или несколько выбранных эпизодов не принадлежат целевому тайтлу.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":

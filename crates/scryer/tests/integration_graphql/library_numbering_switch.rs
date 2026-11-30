@@ -414,6 +414,56 @@ async fn a_switch_applies_a_three_link_chain_and_marks_the_layout() {
     );
 }
 
+/// When the community layout cannot be written, the switch stops before the
+/// rename: no file moves and the title is not recorded as following a layout
+/// it does not have.
+#[tokio::test]
+async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
+    let (ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    let actor = default_actor(&ctx).await;
+    let before = file_paths(&ctx, &chain).await;
+    let plan = ctx
+        .app
+        .preview_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+        )
+        .await
+        .expect("preview the switch");
+    sqlx::raw_sql(
+        "CREATE TRIGGER reject_layout_write BEFORE INSERT ON title_library_layout_assignments \
+         BEGIN SELECT RAISE(ABORT, 'synthetic layout failure'); END",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .expect("install the failing trigger");
+
+    let error = ctx
+        .app
+        .apply_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+            &plan.fingerprint,
+        )
+        .await
+        .expect_err("the layout could not be written");
+
+    assert_eq!(
+        error.validation_reason(),
+        Some(scryer_application::error_reasons::library::LAYOUT_NOT_WRITTEN)
+    );
+    assert!(!layout_applied(&ctx, &chain.title_id).await);
+    assert_eq!(file_paths(&ctx, &chain).await, before);
+    for path in &before {
+        assert!(std::path::Path::new(path).exists(), "{path}");
+    }
+}
+
 /// Switching back from Community runs the same chain the other way: each
 /// file takes the path the file before it holds.
 #[tokio::test]
