@@ -3,6 +3,7 @@ import test from "node:test";
 import cs from "./locales/cs.ts";
 import de from "./locales/de.ts";
 import en from "./locales/en.ts";
+import fr from "./locales/fr.ts";
 import ru from "./locales/ru.ts";
 import zh_CN from "./locales/zh_CN.ts";
 import zh_HK from "./locales/zh_HK.ts";
@@ -13,6 +14,7 @@ import type { LocaleDictionary } from "./types.ts";
 const COMPLETE_LOCALES: Record<string, LocaleDictionary> = {
   cs,
   de,
+  fr,
   ru,
   zh_CN,
   zh_HK,
