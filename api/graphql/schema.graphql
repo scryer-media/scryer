@@ -38835,6 +38835,13 @@ type WantedItemPayload {
 	"""
 	updatedAt: DateTime!
 	"""
+	Why automatic search is waiting on this movie, when it is: the
+	availability state, effective date and reason. Null for an episode, a
+	series movie, a movie that is available, and a relation-field row.
+	A held movie is listed as missing, but automatic search skips it while it waits.
+	"""
+	movieAvailability: MovieAvailabilityPayload
+	"""
 	Title targeted by this wanted scope, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload

@@ -1461,6 +1461,11 @@ pub struct WantedItemPayload {
     pub created_at: DateTime<Utc>,
     /// Update time in UTC, using a fallback timestamp for synthesized scopes.
     pub updated_at: DateTime<Utc>,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability state, effective date and reason. Null for an episode, a
+    /// series movie, a movie that is available, and a relation-field row.
+    /// A held movie is listed as missing, but automatic search skips it while it waits.
+    pub movie_availability: Option<MovieAvailabilityPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

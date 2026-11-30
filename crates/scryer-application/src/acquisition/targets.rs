@@ -130,12 +130,32 @@ pub struct AcquisitionTarget {
     pub hot_by_air_date: bool,
     /// Whether a primary file already occupies this scope.
     ///
-    /// The two derivations differ by exactly this: `derive_missing_targets`
+    /// The two derivations differ by exactly this: `derive_missing_targets_with_transitions`
     /// yields scopes with nothing on disk, `derive_cutoff_targets` yields scopes
     /// that have a file but sit below cutoff. Recording it here replaces reading
     /// `wanted_items.current_score.is_some()` as a proxy for "something landed",
     /// which was true in only one of that column's five lifecycle states.
     pub occupied: bool,
+}
+
+/// A monitored movie with no file that automatic search is waiting on: its
+/// availability gate has not opened. It is listed as wanted with the reason it
+/// is held, but it is not a target, so no search acts on it.
+#[derive(Clone, Debug)]
+pub struct HeldMovie {
+    pub scope_key: String,
+    pub title_id: String,
+    pub library_id: String,
+    pub facet: MediaFacet,
+    pub availability: crate::types::MovieAvailabilityProjection,
+}
+
+/// The missing scopes of one derivation: the targets search acts on, and the
+/// movies it is waiting on.
+#[derive(Clone, Debug, Default)]
+pub struct MissingScopes {
+    pub targets: Vec<AcquisitionTarget>,
+    pub held_movies: Vec<HeldMovie>,
 }
 
 /// Whether `date` (RFC3339 or `YYYY-MM-DD`) falls within the trailing
@@ -720,21 +740,27 @@ impl AppUseCase {
     /// The derived missing-target set (§D1): monitored scopes with no primary
     /// file that have crossed their availability gate — episodes inside the
     /// pre-air window, movies past `min_availability`, series-movie links with
-    /// the filler opt-in honored.
-    pub(crate) async fn derive_missing_targets(
+    /// the filler opt-in honored — together with the monitored, fileless
+    /// movies still held behind that gate.
+    pub(crate) async fn derive_missing_scopes(
         &self,
         now: &DateTime<Utc>,
-    ) -> AppResult<Vec<AcquisitionTarget>> {
-        self.derive_missing_targets_for_title(now, None).await
-    }
-
-    async fn derive_missing_targets_for_title(
-        &self,
-        now: &DateTime<Utc>,
-        title_id: Option<&str>,
-    ) -> AppResult<Vec<AcquisitionTarget>> {
-        self.derive_missing_targets_for_search(now, title_id, true)
-            .await
+    ) -> AppResult<MissingScopes> {
+        let started = std::time::Instant::now();
+        let scopes = self
+            .derive_missing_scopes_with_transitions(
+                now,
+                None,
+                true,
+                &mut TargetTransitions::default(),
+                true,
+            )
+            .await;
+        crate::acquisition::walk_metrics::record_derivation(
+            crate::acquisition::walk_metrics::DerivationPass::Missing,
+            started.elapsed(),
+        );
+        scopes
     }
 
     async fn derive_missing_targets_for_search(
@@ -788,6 +814,29 @@ impl AppUseCase {
         respect_title_monitoring: bool,
         transitions: &mut TargetTransitions,
     ) -> AppResult<Vec<AcquisitionTarget>> {
+        Ok(self
+            .derive_missing_scopes_with_transitions(
+                now,
+                title_id,
+                respect_title_monitoring,
+                transitions,
+                false,
+            )
+            .await?
+            .targets)
+    }
+
+    /// [`Self::derive_missing_targets_with_transitions`], also returning the
+    /// movies held behind their availability gate when `collect_held` is set.
+    /// The walk leaves it unset and builds none.
+    async fn derive_missing_scopes_with_transitions(
+        &self,
+        now: &DateTime<Utc>,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        transitions: &mut TargetTransitions,
+        collect_held: bool,
+    ) -> AppResult<MissingScopes> {
         let movie_availability = self.movie_availability_policies().await?;
         // Read once per derivation: while the Movie facet is off, its titles
         // are frozen and a series movie paired with one searches for itself.
@@ -803,6 +852,7 @@ impl AppUseCase {
             )
             .await?;
         let mut targets = Vec::new();
+        let mut held_movies = Vec::new();
 
         for episode in candidates.episodes {
             let Some(facet) = MediaFacet::parse(&episode.title_facet) else {
@@ -886,14 +936,13 @@ impl AppUseCase {
             {
                 continue;
             }
+            let settings = movie_availability.for_library(&title.library_id);
             let availability = movie_availability_decision(
                 title.movie_release_dates.as_ref(),
                 title.metadata_fetched,
                 title.first_aired.as_deref(),
                 title.digital_release_date.as_deref(),
-                movie_availability
-                    .for_library(&title.library_id)
-                    .policy(title.min_availability.as_deref()),
+                settings.policy(title.min_availability.as_deref()),
                 now,
             );
             if availability.status != MovieAvailabilityStatus::Available {
@@ -904,6 +953,28 @@ impl AppUseCase {
                     parse_schedule_baseline_date(availability.effective_date.as_deref()),
                     now,
                 );
+                // Still wanted, so the Wanted view lists it with why it waits.
+                if collect_held
+                    && let Some(scope_key) =
+                        convergence_scope_key(&SubmissionScope::Title, &title.title_id)
+                {
+                    held_movies.push(HeldMovie {
+                        scope_key,
+                        title_id: title.title_id,
+                        library_id: title.library_id,
+                        facet,
+                        availability: crate::types::MovieAvailabilityProjection {
+                            status: availability.status.as_str().to_string(),
+                            effective_date: availability.effective_date,
+                            estimated: availability.estimated,
+                            reason: availability.reason,
+                            release_market: settings.release_market.clone(),
+                            minimum_availability: title
+                                .min_availability
+                                .unwrap_or_else(|| settings.default_availability.clone()),
+                        },
+                    });
+                }
                 continue;
             }
             let Some(scope_key) = convergence_scope_key(&SubmissionScope::Title, &title.title_id)
@@ -1006,7 +1077,10 @@ impl AppUseCase {
             });
         }
 
-        Ok(targets)
+        Ok(MissingScopes {
+            targets,
+            held_movies,
+        })
     }
 
     /// Cutoff-upgrade targets across every library (§D1): scopes whose primary
