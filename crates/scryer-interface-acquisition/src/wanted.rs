@@ -181,8 +181,7 @@ impl WantedMutations {
             facet: input.facet.map(MediaFacetValue::into_domain),
             library_ids: input
                 .library_ids
-                .map(|ids| ids.into_iter().map(String::from).collect())
-                .unwrap_or_default(),
+                .map_or_default(|ids| ids.into_iter().map(String::from).collect()),
             title_id: input.title_id.map(String::from),
             season_number: input.season_number,
             wanted_item_id: input.wanted_item_id.map(String::from),

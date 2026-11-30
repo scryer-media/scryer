@@ -869,9 +869,7 @@ pub(crate) async fn queue_existing_title_download(
             &candidate_token,
             scope.into_application(),
             SubmissionConflictPolicy::from_replace_flag(replace_in_progress.unwrap_or(false)),
-            purpose
-                .map(|value| value.into_application())
-                .unwrap_or_default(),
+            purpose.map_or_default(|value| value.into_application()),
             size_bytes.map(i64::from),
         )
         .await
