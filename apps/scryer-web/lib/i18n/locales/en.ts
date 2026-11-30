@@ -2049,6 +2049,10 @@ const en: LocaleDictionary = {
     "This pending import is not waiting for a library numbering choice.",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "Some files cannot be moved to the new numbering, so it was not changed.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "The episode layout for this numbering could not be saved, so the numbering and the files were left as they are.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "The numbering was changed, but its episode layout could not be saved and the previous numbering could not be put back. No files were moved.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "One or more selected episodes do not belong to the target title.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -5614,6 +5618,10 @@ const en: LocaleDictionary = {
   "jobs.column.lastRun": "Last run",
   "jobs.column.status": "Status",
   "jobs.action.run": "Run",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "This schedule is no longer valid, so the script will not run on it. Edit the script to choose a new schedule.",
+  "jobs.scheduleReason.unknown":
+    "This schedule cannot be evaluated, so the script will not run on it.",
   "jobs.action.runNow": "Run now",
   "jobs.cancelSearchRequested":
     "Cancellation requested. The current search step will finish before the remaining steps stop.",
@@ -14046,7 +14054,7 @@ const en: LocaleDictionary = {
     "{{names}} keeps its name, and the file stays on disk.",
   "deletePreview.linkedFilm.bothNames": "Remove both names",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Also deletes {{names}} with its files. The file leaves the disk.",
+    "Also removes the film file of {{names}}, which stays in the library. The file leaves the disk.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Also deletes the film file of {{names}}. Both titles stay.",
   "deletePreview.linkedFilm.otherTitleSummary":

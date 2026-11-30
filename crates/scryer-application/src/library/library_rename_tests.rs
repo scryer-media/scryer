@@ -2417,3 +2417,64 @@ fn a_planned_folder_nested_with_another_titles_current_folder_overlaps() {
         ("title-moving".to_string(), "title-idle".to_string())
     );
 }
+
+// ── layout check ──────────────────────────────────────────────────────────
+
+fn apply_result(
+    path: &str,
+    write_action: RenameWriteAction,
+    status: RenameApplyStatus,
+) -> RenameApplyItemResult {
+    RenameApplyItemResult {
+        collection_id: None,
+        media_file_id: None,
+        series_movie_link_ids: Vec::new(),
+        current_path: path.to_string(),
+        proposed_path: None,
+        final_path: None,
+        write_action,
+        status,
+        reason_code: String::new(),
+        error_message: None,
+    }
+}
+
+/// A title follows its layout only when every laid-out file has a result and
+/// every result for it ended in place.
+#[test]
+fn a_layout_is_followed_only_when_every_laid_out_file_ended_in_place() {
+    let check = |paths: &[&str]| RenameLayoutCheck {
+        title_id: "title-1".to_string(),
+        layouts: Vec::new(),
+        layout_file_paths: paths.iter().map(|path| path.to_string()).collect(),
+    };
+    let results = vec![
+        apply_result(
+            "/a.mkv",
+            RenameWriteAction::Move,
+            RenameApplyStatus::Applied,
+        ),
+        apply_result(
+            "/b.mkv",
+            RenameWriteAction::Noop,
+            RenameApplyStatus::Skipped,
+        ),
+        apply_result("/c.mkv", RenameWriteAction::Move, RenameApplyStatus::Failed),
+        apply_result(
+            "/d.mkv",
+            RenameWriteAction::Move,
+            RenameApplyStatus::Applied,
+        ),
+        apply_result(
+            "/d.mkv",
+            RenameWriteAction::Move,
+            RenameApplyStatus::Skipped,
+        ),
+    ];
+    let placement = rename_results_in_place(&results);
+    assert!(check(&["/a.mkv", "/b.mkv"]).files_follow_layout(&placement));
+    assert!(check(&[]).files_follow_layout(&placement));
+    assert!(!check(&["/a.mkv", "/c.mkv"]).files_follow_layout(&placement));
+    assert!(!check(&["/a.mkv", "/missing.mkv"]).files_follow_layout(&placement));
+    assert!(!check(&["/d.mkv"]).files_follow_layout(&placement));
+}

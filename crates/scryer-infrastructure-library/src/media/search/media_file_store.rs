@@ -3322,6 +3322,31 @@ impl MediaFileRepository for MediaFileStore {
         Ok(paths)
     }
 
+    async fn list_title_media_file_paths_of_size(
+        &self,
+        title_id: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT mf.id, mf.file_path
+             FROM media_files mf
+             WHERE mf.title_id = {{}}
+               AND mf.size_bytes = {{}}
+               AND {}",
+            live_media_file_predicate(dialect, "mf")
+        );
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(title_id.to_string()), SqlArg::I64(size_bytes)],
+        )
+        .await?
+        .into_iter()
+        .map(|row| Ok((row.text("id")?, row.text("file_path")?)))
+        .collect()
+    }
+
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {
         let dialect = dialect_for_datastore(&self.datastore);
         let (where_clause, args) = media_file_path_predicate(file_path);
@@ -4751,6 +4776,59 @@ mod tests {
         expected.sort();
         assert_eq!(paths, expected);
         assert!(files.list_media_file_paths(&[]).await.unwrap().is_empty());
+    }
+
+    /// Only the title's own live files of the asked size are read, each once.
+    #[tokio::test]
+    async fn title_media_file_paths_of_a_size_are_the_titles_files_of_that_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("sizes.db").to_string_lossy())
+            .await
+            .unwrap();
+        for title in ["selected", "other"] {
+            title_store(&services)
+                .create(make_test_series_title(title))
+                .await
+                .unwrap();
+        }
+        let files = media_file_store(&services);
+        let mut ids = Vec::new();
+        for (title, name, size) in [
+            ("selected", "same-a", 4096),
+            ("selected", "same-b", 4096),
+            ("selected", "bigger", 8192),
+            ("other", "same-other", 4096),
+        ] {
+            ids.push(
+                files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id: title.into(),
+                        file_path: format!("/synthetic/{name}.mkv"),
+                        size_bytes: size,
+                        ..Default::default()
+                    })
+                    .await
+                    .unwrap(),
+            );
+        }
+        let mut paths = files
+            .list_title_media_file_paths_of_size("selected", 4096)
+            .await
+            .unwrap();
+        paths.sort();
+        let mut expected = vec![
+            (ids[0].clone(), "/synthetic/same-a.mkv".to_string()),
+            (ids[1].clone(), "/synthetic/same-b.mkv".to_string()),
+        ];
+        expected.sort();
+        assert_eq!(paths, expected);
+        assert!(
+            files
+                .list_title_media_file_paths_of_size("selected", 1)
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
 
     /// The several-title read answers every link id the one-title read

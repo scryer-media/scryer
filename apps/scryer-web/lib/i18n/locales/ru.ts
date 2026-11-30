@@ -986,6 +986,10 @@ const ru: LocaleDictionary = {
   "jobs.column.status": "Статус",
   "jobs.column.trigger": "Запуск",
   "jobs.action.run": "Запустить",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "Это расписание больше недействительно, поэтому скрипт не будет по нему запускаться. Измените скрипт и выберите новое расписание.",
+  "jobs.scheduleReason.unknown":
+    "Это расписание невозможно вычислить, поэтому скрипт не будет по нему запускаться.",
   "jobs.action.runNow": "Запустить сейчас",
   "jobs.cancelSearchRequested":
     "Запрошена отмена. Текущий шаг поиска завершится, после чего остальные шаги остановятся.",
@@ -9413,6 +9417,10 @@ const ru: LocaleDictionary = {
     "Этот ожидающий импорт не ждёт выбора нумерации библиотеки.",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "Некоторые файлы нельзя переместить под новую нумерацию, поэтому она не изменена.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "Не удалось сохранить раскладку эпизодов для этой нумерации, поэтому нумерация и файлы оставлены как есть.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "Нумерация изменена, но раскладку эпизодов сохранить не удалось, а прежнюю нумерацию вернуть не получилось. Файлы не перемещены.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Один или несколько выбранных эпизодов не принадлежат целевому тайтлу.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -13061,6 +13069,12 @@ const ru: LocaleDictionary = {
   "setup.importAppliedDetail":
     "Состояние отслеживания каждого импортированного тайтла записано в ваши библиотеки.",
   "setup.importFinalizeFailedTitle": "Не удалось завершить импорт",
+  "setup.importFileEvidence":
+    "{{source}}: сведения о релизах получены напрямую для {{direct}} файлов и ещё для {{history}} — из истории загрузок.",
+  "setup.importFileEvidencePartial":
+    "Часть сведений о файлах или истории загрузок прочитать не удалось. Сканирование использует доступные сведения о релизах.",
+  "settings.libraryScanArrEvidence":
+    "Сведения о релизах получены из файлов Arr для {{direct}} файлов и из связанной истории ещё для {{history}}. Пропущено конфликтов: {{conflicts}}.",
   "setup.titlesApplied": "Тайтлов: {{applied}} / {{total}}",
   "history.initial": "Первоначальный",
   "history.upgrade": "Улучшение качества",
@@ -14958,7 +14972,7 @@ const ru: LocaleDictionary = {
     "{{names}} сохранит своё имя, а файл останется на диске.",
   "deletePreview.linkedFilm.bothNames": "Удалить оба имени",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Также удалит {{names}} вместе с файлами. Файл будет удалён с диска.",
+    "Также удалит файл фильма у {{names}}; сам тайтл останется в библиотеке. Файл будет удалён с диска.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Также удалит файл фильма у {{names}}. Оба тайтла останутся.",
   "deletePreview.linkedFilm.otherTitleSummary":
