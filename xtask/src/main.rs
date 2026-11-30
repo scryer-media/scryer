@@ -404,6 +404,18 @@ fn delegate_ci(ctx: &TaskContext, args: &CiArgs) -> Result<()> {
     delegate_to_package(ctx, "xtask-release", &forwarded)
 }
 
+/// The `channel` pinned in `rust-toolchain.toml`, so the fixture build follows
+/// the repository's one toolchain pin.
+fn pinned_toolchain_channel(toolchain_toml: &str) -> Option<String> {
+    toolchain_toml.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("channel")?.trim_start();
+        let value = value.strip_prefix('=')?.trim();
+        let value = value.strip_prefix('"')?;
+        let (channel, _) = value.split_once('"')?;
+        (!channel.is_empty()).then(|| channel.to_string())
+    })
+}
+
 fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     let manifest = ctx.repo_root.join("test-plugins/test-indexer/Cargo.toml");
     let build_target = ctx.repo_root.join("target/test-plugin-build");
@@ -411,14 +423,20 @@ fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     let fixture_dir = fixtures_dir.join("test-indexer");
 
     step("Building test indexer WebAssembly fixture from source");
+    let toolchain_file = ctx.repo_root.join("rust-toolchain.toml");
+    let toolchain = pinned_toolchain_channel(
+        &fs::read_to_string(&toolchain_file)
+            .with_context(|| format!("read {}", toolchain_file.display()))?,
+    )
+    .with_context(|| format!("no toolchain channel in {}", toolchain_file.display()))?;
     let mut locate_rustc = ctx.command_in("rustup", &ctx.repo_root);
-    locate_rustc.args(["which", "rustc", "--toolchain", "1.100.1"]);
+    locate_rustc.args(["which", "rustc", "--toolchain", &toolchain]);
     let rustc = PathBuf::from(run_capture(&mut locate_rustc)?.trim());
     let mut build = ctx.command_in("rustup", &ctx.repo_root);
     build
         .args([
             "run",
-            "1.100.1",
+            &toolchain,
             "cargo",
             "build",
             "--locked",
@@ -1541,6 +1559,27 @@ pub(crate) fn run_capture(command: &mut Command) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixture_toolchain_comes_from_the_repository_pin() {
+        let pinned = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../rust-toolchain.toml"),
+        )
+        .unwrap();
+        let channel = pinned_toolchain_channel(&pinned).unwrap();
+        assert!(pinned.contains(&format!("channel = \"{channel}\"")));
+
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nchannel = \"1.2.3\"\nprofile = \"minimal\"\n")
+                .as_deref(),
+            Some("1.2.3")
+        );
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nprofile = \"minimal\"\n"),
+            None
+        );
+        assert_eq!(pinned_toolchain_channel("channel = \"\"\n"), None);
+    }
 
     #[test]
     fn serve_checkout_root_uses_the_invoked_worktree() {
