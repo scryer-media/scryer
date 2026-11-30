@@ -259,7 +259,7 @@ fn sync_directory(directory: &Path) -> std::io::Result<()> {
 fn sync_parent_directories(targets: &[PathBuf]) -> std::io::Result<()> {
     let mut synced: Vec<&Path> = Vec::new();
     for parent in targets.iter().filter_map(|target| target.parent()) {
-        let parent = if parent.as_os_str().is_empty() {
+        let parent = if parent.is_empty() {
             Path::new(".")
         } else {
             parent
