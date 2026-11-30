@@ -666,7 +666,7 @@ impl BoundaryEvidence {
     /// The title a name carries. This runs the full release parser.
     fn title_from_name(name: &str) -> Option<String> {
         #[cfg(test)]
-        BOUNDARY_TITLE_PARSES.with(|count| count.set(count.get() + 1));
+        BOUNDARY_TITLE_PARSES.update(|count| count + 1);
         crate::helpers::parse_usable_release_title(name)
             .map(|parsed| crate::title_matching::canonical_lookup_key(&parsed.normalized_title))
             .filter(|title| !title.is_empty())
@@ -2571,11 +2571,11 @@ mod tests {
             let pairwise_keys = std::cell::Cell::new(0usize);
             let indexed_keys = std::cell::Cell::new(0usize);
             let pairwise_key = |path: &str| {
-                pairwise_keys.set(pairwise_keys.get() + 1);
+                pairwise_keys.update(|count| count + 1);
                 crate::stored_paths::folder_path_identity_key_for_platform(path, windows)
             };
             let indexed_key = |path: &str| {
-                indexed_keys.set(indexed_keys.get() + 1);
+                indexed_keys.update(|count| count + 1);
                 crate::stored_paths::folder_path_identity_key_for_platform(path, windows)
             };
             let index = FolderOwnershipIndex::new_with(&policy, indexed_key);

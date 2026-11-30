@@ -565,7 +565,7 @@ thread_local! {
 #[inline]
 fn note_library_scan_hint_examined() {
     #[cfg(test)]
-    LIBRARY_SCAN_HINTS_EXAMINED.with(|count| count.set(count.get() + 1));
+    LIBRARY_SCAN_HINTS_EXAMINED.update(|count| count + 1);
 }
 
 /// Runs `work` and returns how many stored hints it examined on this thread.
