@@ -56,17 +56,18 @@ title list can point at Scryer instead:
 - one library only → `$SCRYER_URL/compat/sonarr/library/<library id>` (or `radarr`)
 
 Auth: Scryer API key in `X-Api-Key`. Only these exist, all read-only except
-`release/push` and `POST api/v3/command`:
+`release/push`, `POST api/v3/command` and the file `DELETE`s:
 
 - both: `api/v3/system/status`, `api/v3/release/push`, `api/v3/tag`,
   `api/v3/rootfolder` (also `rootFolder`), `api/v3/command`,
   `api/v3/command/{id}`
 - Sonarr: `api/v3/series`, `api/v3/series/{id}`,
   `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}` (also
-  `episodeFile`), `api/v3/episode/{id}`, `api/v3/episode?seriesId=` (or
-  `?episodeFileId=`, or `?episodeIds=`)
+  `episodeFile`; `DELETE` too), `api/v3/episode/{id}`,
+  `api/v3/episode?seriesId=` (or `?episodeFileId=`, or `?episodeIds=`)
 - Radarr: `api/v3/movie`, `api/v3/movie/{id}`, `api/v3/moviefile?movieId=`,
-  `api/v3/moviefile/{id}`
+  `api/v3/moviefile/{id}` (`DELETE` too), `DELETE api/v3/moviefile/bulk`
+  (`movieFileIds`)
 
 Commands: Sonarr runs `EpisodeSearch` (`episodeIds`), Radarr runs
 `MoviesSearch` (`movieIds`), at most 1,000 ids each. Each id starts the same
@@ -75,8 +76,21 @@ its library. `GET api/v3/command` lists only commands still searching. Any
 other command, including `RefreshMonitoredDownloads`, `RescanSeries` and
 `RescanMovie`, answers 400 with `errorCode` `ARR_COMPAT_COMMAND_UNSUPPORTED`.
 
-Anything else the tool needs (file deletes, webhooks) is unsupported; tell
-operator which tool and call.
+File deletes: remove only that media file, into the recycle bin when the bin
+of its root is on, outright when off. Its `.nfo`, subtitles and other files
+stay; a library link is removed as a link and the file it names is untouched.
+The key needs Manage Titles on the library (403 otherwise). Answers 200 once
+the file is gone (`{}` for bulk); 404 for an unknown or already deleted id; 409
+with `reason` for a film file another title shares
+(`FILM_LINK_FILE_ONLY_DELETE_SHARED_FILE`), a delete of that file already
+running (`CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING`) or a path outside the
+title's folder (`LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER`);
+500 with `reason` `ARR_COMPAT_FILE_DELETE_FAILED` when the delete fails. Bulk
+takes at most 1,000 ids, checks them all first (any unknown: 404, nothing
+removed), then removes them in order and stops at the first that fails.
+
+Anything else the tool needs (webhooks, Sonarr's bulk episode-file delete) is
+unsupported; tell operator which tool and call.
 
 ## 5. Rolling back
 

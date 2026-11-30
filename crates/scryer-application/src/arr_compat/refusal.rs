@@ -10,11 +10,25 @@ pub const COMMAND_IDS_REQUIRED: &str = "ARR_COMPAT_COMMAND_IDS_REQUIRED";
 /// The command names more records than one command may act on.
 pub const COMMAND_TOO_MANY_IDS: &str = "ARR_COMPAT_COMMAND_TOO_MANY_IDS";
 
+/// A file delete names no file.
+pub const FILE_IDS_REQUIRED: &str = "ARR_COMPAT_FILE_IDS_REQUIRED";
+/// A file delete names more files than one request may delete.
+pub const FILE_TOO_MANY_IDS: &str = "ARR_COMPAT_FILE_TOO_MANY_IDS";
+/// The job that removes a file ended in failure.
+pub const FILE_DELETE_FAILED: &str = "ARR_COMPAT_FILE_DELETE_FAILED";
+/// The job that removes a file had not finished when the request stopped
+/// waiting for it; it goes on running.
+pub const FILE_DELETE_UNFINISHED: &str = "ARR_COMPAT_FILE_DELETE_UNFINISHED";
+
 /// Every reason above.
 pub const ALL: &[&str] = &[
     COMMAND_UNSUPPORTED,
     COMMAND_IDS_REQUIRED,
     COMMAND_TOO_MANY_IDS,
+    FILE_IDS_REQUIRED,
+    FILE_TOO_MANY_IDS,
+    FILE_DELETE_FAILED,
+    FILE_DELETE_UNFINISHED,
 ];
 
 #[cfg(test)]

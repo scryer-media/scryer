@@ -4,7 +4,7 @@ use axum::{
     extract::{DefaultBodyLimit, State, rejection::JsonRejection},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use futures_util::stream;
 use scryer_application::arr_compat::{ARR_COMPAT_TITLE_PROJECTION, ArrTitleView};
@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use crate::middleware::{AuthState, map_app_error, resolve_actor};
 
 mod commands;
+mod deletes;
 mod repair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,15 +53,25 @@ pub(crate) fn router(auth: AuthState) -> Router {
                 .route("/api/v3/series/{id}", get(repair::title))
                 .route("/api/v3/episodefile", get(repair::title_files))
                 .route("/api/v3/episodeFile", get(repair::title_files))
-                .route("/api/v3/episodefile/{id}", get(repair::file))
-                .route("/api/v3/episodeFile/{id}", get(repair::file))
+                .route(
+                    "/api/v3/episodefile/{id}",
+                    get(repair::file).delete(deletes::one),
+                )
+                .route(
+                    "/api/v3/episodeFile/{id}",
+                    get(repair::file).delete(deletes::one),
+                )
                 .route("/api/v3/episode", get(repair::episodes))
                 .route("/api/v3/episode/{id}", get(repair::episode)),
             Flavor::Radarr => router
                 .route("/api/v3/movie", get(titles))
                 .route("/api/v3/movie/{id}", get(repair::title))
                 .route("/api/v3/moviefile", get(repair::title_files))
-                .route("/api/v3/moviefile/{id}", get(repair::file)),
+                .route("/api/v3/moviefile/bulk", delete(deletes::bulk))
+                .route(
+                    "/api/v3/moviefile/{id}",
+                    get(repair::file).delete(deletes::one),
+                ),
         };
         router
             .layer(DefaultBodyLimit::max(64 * 1024))

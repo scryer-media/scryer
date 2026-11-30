@@ -379,6 +379,22 @@ impl ArrCompatRepository for ArrCompatStore {
         .transpose()
     }
 
+    async fn live_files(&self, file_ids: &[String]) -> AppResult<Vec<ArrCompatFileRow>> {
+        self.fetch_for_ids(
+            &format!(
+                "SELECT {} FROM media_files mf WHERE mf.id IN ({{ids}}) AND {}",
+                Self::file_columns(),
+                live_media_file_predicate_for(&self.datastore, "mf")
+            ),
+            &[],
+            file_ids,
+        )
+        .await?
+        .iter()
+        .map(file_row)
+        .collect()
+    }
+
     async fn title_episodes(&self, title_id: &str) -> AppResult<Vec<ArrCompatEpisodeRow>> {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),

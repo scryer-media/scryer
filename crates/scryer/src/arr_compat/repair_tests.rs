@@ -18,7 +18,7 @@ use axum::http::StatusCode;
 
 const BOUND: Duration = Duration::from_secs(120);
 
-fn test_router(context: &TestContext) -> Router {
+pub(crate) fn test_router(context: &TestContext) -> Router {
     super::super::router(AuthState {
         app: context.app.clone(),
         schema: context.schema.clone(),
@@ -30,7 +30,7 @@ fn test_router(context: &TestContext) -> Router {
     })
 }
 
-async fn api_key(context: &TestContext, admin: &User) -> String {
+pub(crate) async fn api_key(context: &TestContext, admin: &User) -> String {
     context
         .app
         .create_api_key(
@@ -45,7 +45,7 @@ async fn api_key(context: &TestContext, admin: &User) -> String {
         .raw_key
 }
 
-async fn get(router: &Router, key: &str, uri: &str) -> (StatusCode, Value) {
+pub(crate) async fn get(router: &Router, key: &str, uri: &str) -> (StatusCode, Value) {
     let response = router
         .clone()
         .oneshot(
@@ -62,7 +62,12 @@ async fn get(router: &Router, key: &str, uri: &str) -> (StatusCode, Value) {
     (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
 }
 
-async fn library(context: &TestContext, admin: &User, facet: MediaFacet, root: &str) -> Library {
+pub(crate) async fn library(
+    context: &TestContext,
+    admin: &User,
+    facet: MediaFacet,
+    root: &str,
+) -> Library {
     context
         .app
         .create_library(
@@ -80,7 +85,7 @@ async fn library(context: &TestContext, admin: &User, facet: MediaFacet, root: &
         .unwrap()
 }
 
-async fn title(
+pub(crate) async fn title(
     context: &TestContext,
     admin: &User,
     library: &Library,
@@ -121,7 +126,7 @@ fn folder(title: &Title) -> String {
         .expect("a title added to a library has a folder")
 }
 
-async fn file(
+pub(crate) async fn file(
     context: &TestContext,
     title: &Title,
     name: &str,
@@ -141,7 +146,7 @@ async fn file(
         .unwrap()
 }
 
-async fn episode(
+pub(crate) async fn episode(
     context: &TestContext,
     admin: &User,
     series: &Title,
@@ -169,7 +174,7 @@ async fn episode(
         .id
 }
 
-fn id(value: &Value) -> i64 {
+pub(crate) fn id(value: &Value) -> i64 {
     value["id"].as_i64().expect("an integer id")
 }
 

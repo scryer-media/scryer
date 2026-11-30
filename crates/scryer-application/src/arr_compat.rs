@@ -14,11 +14,13 @@ use scryer_domain::{Library, MediaFacet, Title};
 use crate::{AppError, AppResult, AppUseCase, TitleListProjection, TitleRowProjection};
 
 mod commands;
+mod files;
 pub mod refusal;
 
 pub use commands::{
     ARR_COMMAND_MAX_IDS, ArrCommandName, ArrCommandStarted, ArrCommandStatus, ArrCommandView,
 };
+pub use files::{ARR_FILE_DELETE_MAX_IDS, ArrFileDeleteOutcome};
 
 /// The kind of record an Arr integer id names. The ids of all kinds come from
 /// one sequence, so an integer names at most one record of any kind.
@@ -137,6 +139,9 @@ pub trait ArrCompatRepository: Send + Sync {
     /// One live media file.
     async fn live_file(&self, file_id: &str) -> AppResult<Option<ArrCompatFileRow>>;
 
+    /// The live media files among `file_ids`.
+    async fn live_files(&self, file_ids: &[String]) -> AppResult<Vec<ArrCompatFileRow>>;
+
     /// Every episode of one title.
     async fn title_episodes(&self, title_id: &str) -> AppResult<Vec<ArrCompatEpisodeRow>>;
 
@@ -181,6 +186,9 @@ impl ArrCompatRepository for NullArrCompatRepository {
         Err(unconfigured())
     }
     async fn live_file(&self, _: &str) -> AppResult<Option<ArrCompatFileRow>> {
+        Err(unconfigured())
+    }
+    async fn live_files(&self, _: &[String]) -> AppResult<Vec<ArrCompatFileRow>> {
         Err(unconfigured())
     }
     async fn title_episodes(&self, _: &str) -> AppResult<Vec<ArrCompatEpisodeRow>> {

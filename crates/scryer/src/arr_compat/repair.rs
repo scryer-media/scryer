@@ -427,4 +427,4 @@ pub(super) async fn episodes(
 
 #[cfg(test)]
 #[path = "repair_tests.rs"]
-mod tests;
+pub(super) mod tests;
