@@ -18,6 +18,7 @@ type StartVariables = { requestKey: string; input: StartInput };
 // `start` runs as a plain function against a recording client.
 function loadRuleImport() {
   const starts: StartVariables[] = [];
+  const stateWrites: unknown[] = [];
   const client = {
     mutation: (_mutation: unknown, variables: StartVariables) => {
       starts.push(variables);
@@ -43,7 +44,9 @@ function loadRuleImport() {
       useRef: <T>(value: T) => ({ current: value }),
       useState: <T>(initial: T | (() => T)) => [
         typeof initial === "function" ? (initial as () => T)() : initial,
-        () => {},
+        (value: unknown) => {
+          stateWrites.push(value);
+        },
       ],
     },
     urql: { useClient: () => client },
@@ -51,7 +54,8 @@ function loadRuleImport() {
       useTranslate: () => (key: string) => key,
     },
     "@/lib/graphql/error-message": {
-      userFacingGraphQlErrorMessage: (error: unknown) => String(error),
+      userFacingGraphQlErrorMessage: (error: unknown) =>
+        `error:${error instanceof Error ? error.name : String(error)}`,
     },
     "@/lib/graphql/mutations": {
       startExternalRuleImportMutation: "mutation StartExternalRuleImport",
@@ -90,7 +94,22 @@ function loadRuleImport() {
   const hook = module.exports.useExternalRuleImport as () => {
     start: (input: StartInput) => Promise<{ id: string } | null>;
   };
-  return { controller: hook(), starts };
+  return { controller: hook(), starts, stateWrites };
+}
+
+// A browser with no Web Crypto at all cannot mint a request key.
+async function withoutCrypto<T>(body: () => Promise<T>): Promise<T> {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  assert.ok(original, "node defines globalThis.crypto");
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: undefined,
+  });
+  try {
+    return await body();
+  } finally {
+    Object.defineProperty(globalThis, "crypto", original);
+  }
 }
 
 // Browsers expose `crypto.randomUUID` only on secure origins; an instance
@@ -154,4 +173,19 @@ test("an import keeps using the browser's own UUIDs where it has them", async ()
     starts[0].requestKey,
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
   );
+});
+
+test("a browser without any crypto gets an error instead of a rejected start", async () => {
+  await withoutCrypto(async () => {
+    const { controller, starts, stateWrites } = loadRuleImport();
+
+    const accepted = await controller.start(input);
+
+    assert.equal(accepted, null);
+    assert.equal(starts.length, 0);
+    assert.ok(
+      stateWrites.includes("error:TypeError"),
+      `no error reported: ${JSON.stringify(stateWrites)}`,
+    );
+  });
 });
