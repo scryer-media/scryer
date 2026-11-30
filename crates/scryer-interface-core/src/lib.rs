@@ -1511,9 +1511,9 @@ mod tests {
     fn user_revocation_state_holds_only_watched_users() {
         let auth = example_auth_runtime();
         let mark = auth.user_revocation_mark();
-        let watches = (0..50)
-            .map(|index| auth.watch_user_revocation(&format!("user-{index}"), mark))
-            .collect::<Vec<_>>();
+        let watches = Vec::from_fn(50, |index| {
+            auth.watch_user_revocation(&format!("user-{index}"), mark)
+        });
         assert_eq!(auth.lock_user_revocations().users.len(), 50);
         drop(watches);
 
