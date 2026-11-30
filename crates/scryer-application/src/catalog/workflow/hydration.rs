@@ -1734,9 +1734,11 @@ impl AppUseCase {
     /// before recording that its files follow it. This is the only layout
     /// write for that save. On failure the numbering `previous` held is put
     /// back, so the title is left as it was, and the call is refused with
-    /// `LIBRARY_LAYOUT_NOT_WRITTEN`.
+    /// `LIBRARY_LAYOUT_NOT_WRITTEN`; when putting it back fails too, it is
+    /// refused with `LIBRARY_NUMBERING_RESTORE_FAILED` instead.
     pub(crate) async fn require_library_layout_written(
         &self,
+        actor: impl Into<crate::DomainEventActor>,
         title: &Title,
         previous: &Title,
     ) -> AppResult<()> {
@@ -1747,41 +1749,60 @@ impl AppUseCase {
             return Ok(());
         };
         let refusal = library_layout_not_written(title, &error);
-        self.restore_library_numbering(previous).await;
+        self.restore_library_numbering(actor, previous).await?;
         Err(refusal)
     }
 
     /// Put back the Library numbering `previous` held, and its record that
     /// the files follow the layout, after a layout write failed. Only the
-    /// numbering tag changes; any other tag saved since is kept.
-    async fn restore_library_numbering(&self, previous: &Title) {
+    /// numbering tag changes; any other tag saved since is kept. A restore
+    /// records the title update like the save it undoes; a failed one is
+    /// refused with `LIBRARY_NUMBERING_RESTORE_FAILED`.
+    async fn restore_library_numbering(
+        &self,
+        actor: impl Into<crate::DomainEventActor>,
+        previous: &Title,
+    ) -> AppResult<()> {
         let numbering = scryer_domain::LibraryNumbering::from_title_tags(&previous.tags);
         let titles = &self.services.catalog.titles;
         let restored = async {
             let layout_writes = library_layout_write_lock().lock().await;
             let Some(current) = titles.get_by_id(&previous.id).await? else {
-                return Ok(());
+                return Ok(None);
             };
             let tags =
                 crate::library::rename::tags_with_library_numbering(&current.tags, numbering);
             // The switch allowance: the files are still named for `previous`.
-            titles
+            let mut restored = titles
                 .update_metadata_for_numbering_switch(&previous.id, None, None, Some(tags), None)
                 .await?;
             drop(layout_writes);
-            if scryer_domain::library_layout_applied(&previous.tags) {
-                titles.set_library_layout_applied(&previous.id).await?;
+            if scryer_domain::library_layout_applied(&previous.tags)
+                && titles.set_library_layout_applied(&previous.id).await?
+            {
+                restored = titles.get_by_id(&previous.id).await?.unwrap_or(restored);
             }
-            AppResult::Ok(())
+            AppResult::Ok(Some(restored))
         }
         .await;
         self.invalidate_monitored_title_matcher().await;
-        if let Err(error) = restored {
-            warn!(
-                title_id = %previous.id,
-                error = %error,
-                "failed to restore the library numbering after its layout could not be written"
-            );
+        match restored {
+            Ok(Some(restored)) => {
+                self.emit_title_updated_activity(actor, &restored).await;
+                Ok(())
+            }
+            Ok(None) => Ok(()),
+            Err(error) => {
+                warn!(
+                    title_id = %previous.id,
+                    error = %error,
+                    "failed to restore the library numbering after its layout could not be written"
+                );
+                Err(AppError::validation_refused(
+                    crate::error_reasons::library::NUMBERING_RESTORE_FAILED,
+                    "the library numbering was changed, but its episode layout could not be written and the previous numbering could not be put back; no file moved",
+                ))
+            }
         }
     }
 

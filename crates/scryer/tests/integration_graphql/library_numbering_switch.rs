@@ -444,6 +444,8 @@ async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
     .await
     .expect("install the failing trigger");
 
+    let updates_before = title_updated_events(&ctx, &chain.title_id).await;
+
     let error = ctx
         .app
         .apply_library_numbering_switch(
@@ -466,10 +468,87 @@ async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
         "a refused switch leaves the numbering as it was"
     );
     assert_eq!(layout_applied(&ctx, &chain.title_id).await, applied_before);
+    assert_eq!(
+        title_updated_events(&ctx, &chain.title_id).await,
+        updates_before + 2,
+        "the save and the restore that undoes it are each recorded"
+    );
     assert_eq!(file_paths(&ctx, &chain).await, before);
     for path in &before {
         assert!(std::path::Path::new(path).exists(), "{path}");
     }
+}
+
+/// When the previous numbering cannot be put back either, the refusal says
+/// so: the new numbering stays saved without its layout, and no file moves.
+#[tokio::test]
+async fn a_switch_whose_numbering_cannot_be_put_back_says_so() {
+    let (ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    let actor = default_actor(&ctx).await;
+    let before = file_paths(&ctx, &chain).await;
+    assert_ne!(
+        numbering_of(&ctx, &chain.title_id).await,
+        LibraryNumbering::Community
+    );
+    let plan = ctx
+        .app
+        .preview_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+        )
+        .await
+        .expect("preview the switch");
+    sqlx::raw_sql(
+        "CREATE TRIGGER reject_layout_write BEFORE INSERT ON title_library_layout_assignments \
+         BEGIN SELECT RAISE(ABORT, 'synthetic layout failure'); END; \
+         CREATE TRIGGER reject_numbering_restore BEFORE UPDATE OF tags ON titles \
+         WHEN instr(OLD.tags, 'scryer:library-numbering:community') > 0 \
+          AND instr(NEW.tags, 'scryer:library-numbering:community') = 0 \
+         BEGIN SELECT RAISE(ABORT, 'synthetic restore failure'); END",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .expect("install the failing triggers");
+
+    let error = ctx
+        .app
+        .apply_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+            &plan.fingerprint,
+        )
+        .await
+        .expect_err("neither the layout nor the restore could be written");
+
+    assert_eq!(
+        error.validation_reason(),
+        Some(scryer_application::error_reasons::library::NUMBERING_RESTORE_FAILED)
+    );
+    assert_eq!(
+        numbering_of(&ctx, &chain.title_id).await,
+        LibraryNumbering::Community,
+        "the new numbering stays saved"
+    );
+    assert!(!layout_applied(&ctx, &chain.title_id).await);
+    assert_eq!(file_paths(&ctx, &chain).await, before);
+    for path in &before {
+        assert!(std::path::Path::new(path).exists(), "{path}");
+    }
+}
+
+async fn title_updated_events(ctx: &TestContext, title_id: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM domain_events WHERE title_id = ? AND event_type = 'title_updated'",
+    )
+    .bind(title_id)
+    .fetch_one(ctx.db.pool())
+    .await
+    .expect("count title updated events")
 }
 
 /// Switching back from Community runs the same chain the other way: each

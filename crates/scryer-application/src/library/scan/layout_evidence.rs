@@ -185,7 +185,8 @@ impl AppUseCase {
                 .await?;
             drop(layout_writes);
             self.invalidate_monitored_title_matcher().await;
-            self.require_library_layout_written(&updated, title).await?;
+            self.require_library_layout_written(actor.clone(), &updated, title)
+                .await?;
         }
         titles.set_library_layout_applied(&title.id).await?;
         self.clear_library_layout_choice(&title.id).await;

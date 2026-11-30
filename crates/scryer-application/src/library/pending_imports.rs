@@ -1728,7 +1728,7 @@ impl AppUseCase {
                     true,
                 )
                 .await?;
-            self.require_library_layout_written(&updated, &title)
+            self.require_library_layout_written(actor, &updated, &title)
                 .await?;
         }
         self.services

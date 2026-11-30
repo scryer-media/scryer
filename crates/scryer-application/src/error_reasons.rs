@@ -191,6 +191,10 @@ pub mod library {
     /// The episode layout for the title's new Library numbering could not be
     /// written, so its files are not recorded as following it.
     pub const LAYOUT_NOT_WRITTEN: &str = "LIBRARY_LAYOUT_NOT_WRITTEN";
+    /// The episode layout for the title's new Library numbering could not be
+    /// written, and putting the previous numbering back failed too: the new
+    /// numbering stays saved without its layout, and no file moved.
+    pub const NUMBERING_RESTORE_FAILED: &str = "LIBRARY_NUMBERING_RESTORE_FAILED";
     /// The pending import is not a first scan waiting for its Library
     /// numbering to be chosen.
     pub const NUMBERING_CHOICE_NOT_PENDING: &str = "LIBRARY_NUMBERING_CHOICE_NOT_PENDING";
@@ -408,6 +412,7 @@ pub mod library {
         NUMBERING_CHANGE_REQUIRES_RENAME,
         NUMBERING_SWITCH_PLAN_BLOCKED,
         LAYOUT_NOT_WRITTEN,
+        NUMBERING_RESTORE_FAILED,
         NUMBERING_CHOICE_NOT_PENDING,
         FOLDER_NOT_TITLE_BOUNDARY,
         PATH_OUTSIDE_LIBRARY_ROOT,

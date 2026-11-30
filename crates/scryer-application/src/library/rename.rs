@@ -912,7 +912,7 @@ impl AppUseCase {
         // Renaming to a layout that is not there would move the files to the
         // old numbering and record them as following the new one. A refusal
         // puts the previous numbering back.
-        self.require_library_layout_written(&title, &previous)
+        self.require_library_layout_written(actor, &title, &previous)
             .await?;
         self.clear_library_layout_choice(&title.id).await;
         let preview = self

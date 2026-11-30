@@ -2051,6 +2051,8 @@ const en: LocaleDictionary = {
     "Some files cannot be moved to the new numbering, so it was not changed.",
   "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
     "The episode layout for this numbering could not be saved, so the numbering and the files were left as they are.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "The numbering was changed, but its episode layout could not be saved and the previous numbering could not be put back. No files were moved.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "One or more selected episodes do not belong to the target title.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":

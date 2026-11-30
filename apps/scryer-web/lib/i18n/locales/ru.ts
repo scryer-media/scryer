@@ -9419,6 +9419,8 @@ const ru: LocaleDictionary = {
     "Некоторые файлы нельзя переместить под новую нумерацию, поэтому она не изменена.",
   "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
     "Не удалось сохранить раскладку эпизодов для этой нумерации, поэтому нумерация и файлы оставлены как есть.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "Нумерация изменена, но раскладку эпизодов сохранить не удалось, а прежнюю нумерацию вернуть не получилось. Файлы не перемещены.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Один или несколько выбранных эпизодов не принадлежат целевому тайтлу.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
