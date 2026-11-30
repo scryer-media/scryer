@@ -1327,9 +1327,7 @@ async fn a_favourite_title_read_past_the_bind_limit_is_chunked() {
         .await
         .expect("sweep");
 
-    let mut ids = (0..40_000)
-        .map(|index| format!("title-absent-{index}"))
-        .collect::<Vec<_>>();
+    let mut ids = Vec::from_fn(40_000, |index| format!("title-absent-{index}"));
     ids.push("title-movie".to_string());
     let favourites = store
         .audience_favorites_for_titles(&ids)

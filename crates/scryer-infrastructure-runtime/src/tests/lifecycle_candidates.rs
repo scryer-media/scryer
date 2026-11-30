@@ -1050,16 +1050,14 @@ async fn recording_a_match_advances_the_last_match_and_clears_a_hold() {
 async fn a_page_of_matches_leaves_the_rows_one_at_a_time_recording_leaves() {
     let (one_at_a_time, one_db) = temp_services("scryer_lifecycle_match_rows_single").await;
     let (together, together_db) = temp_services("scryer_lifecycle_match_rows_batch").await;
-    let seeded: Vec<LifecycleCandidate> = (0..5)
-        .map(|index| {
-            candidate(
-                &format!("cand-{index}"),
-                "rule-a",
-                &format!("title-{index}"),
-                1,
-            )
-        })
-        .collect();
+    let seeded: Vec<LifecycleCandidate> = Vec::from_fn(5, |index| {
+        candidate(
+            &format!("cand-{index}"),
+            "rule-a",
+            &format!("title-{index}"),
+            1,
+        )
+    });
     let held_at = Utc::now() + chrono::Duration::minutes(1);
     for services in [&one_at_a_time, &together] {
         seed_rule_set(services, "rule-a").await;
