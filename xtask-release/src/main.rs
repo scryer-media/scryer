@@ -733,10 +733,7 @@ fn release_hygiene_violations(ctx: &TaskContext) -> Result<Vec<String>> {
             continue;
         }
 
-        let relative = path
-            .strip_prefix(&ctx.repo_root)
-            .unwrap_or(path.as_path())
-            .to_path_buf();
+        let relative = path.trim_prefix(&ctx.repo_root).to_path_buf();
         let content = String::from_utf8_lossy(&bytes);
         violations.extend(scan_release_hygiene_content(&relative, &content));
     }
@@ -2314,10 +2311,7 @@ fn refresh_release_cargo_lockfile(ctx: &TaskContext) -> Result<()> {
         let cargo_dir = cargo_lock
             .parent()
             .context("tracked Cargo.lock did not have a parent directory")?;
-        let display_path = cargo_lock
-            .strip_prefix(&ctx.repo_root)
-            .unwrap_or(&cargo_lock)
-            .display();
+        let display_path = cargo_lock.trim_prefix(&ctx.repo_root).display();
         step(format!(
             "Re-locking bumped workspace packages in {display_path}"
         ));
@@ -4392,10 +4386,7 @@ fn run_scryer_rust_audit(ctx: &TaskContext, prefix: &'static str) -> Result<()> 
         ignores.join(" ")
     ));
     for cargo_lock in &cargo_lockfiles {
-        let display_path = cargo_lock
-            .strip_prefix(&ctx.repo_root)
-            .unwrap_or(cargo_lock)
-            .display();
+        let display_path = cargo_lock.trim_prefix(&ctx.repo_root).display();
         prefixed_step(prefix, format!("Running cargo audit ({display_path})"));
         let mut audit = ctx.release_command_in("cargo", &ctx.repo_root);
         audit.args(["audit", "--file"]);
