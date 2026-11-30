@@ -3630,6 +3630,7 @@ fn retry_after_source_label(source: RetryAfterSource) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use std::io;
     use std::sync::Arc;
@@ -4009,14 +4010,14 @@ mod tests {
 
     #[test]
     fn operator_http_urls_reject_bad_syntax_and_credentials() {
-        assert!(matches!(
+        assert_matches!(
             validate_operator_http_url("ftp://example.test", "operator integration"),
             Err(OutboundDestinationError::UnsupportedScheme { .. })
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             validate_operator_http_url("https://user:secret@example.test", "operator integration"),
             Err(OutboundDestinationError::EmbeddedCredentials { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -4338,11 +4339,9 @@ mod tests {
             "http://host.docker.internal:9091/transmission",
             "http://169.254.1.2:9091/transmission",
         ] {
-            assert!(
-                matches!(
-                    validate_plugin_policy_ip(&policy, raw, link_local),
-                    Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-                ),
+            assert_matches!(
+                validate_plugin_policy_ip(&policy, raw, link_local),
+                Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }),
                 "mismatched origin {raw} must not inherit link-local authority"
             );
         }
@@ -4358,15 +4357,9 @@ mod tests {
             "100.100.100.200",
             "::ffff:169.254.169.254",
         ] {
-            assert!(
-                matches!(
-                    validate_plugin_policy_ip(
-                        &policy,
-                        raw,
-                        ip.parse().expect("test IP should parse")
-                    ),
-                    Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-                ),
+            assert_matches!(
+                validate_plugin_policy_ip(&policy, raw, ip.parse().expect("test IP should parse")),
+                Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }),
                 "metadata endpoint {ip} must remain blocked under operator authority"
             );
         }
@@ -4388,14 +4381,14 @@ mod tests {
         let policy = PluginEgressPolicy::default();
 
         for ip in ["169.254.1.2", "fe80::1"] {
-            assert!(matches!(
+            assert_matches!(
                 validate_plugin_policy_ip(
                     &policy,
                     "http://host.containers.internal:9091/transmission",
                     ip.parse().expect("test IP should parse")
                 ),
                 Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-            ));
+            );
         }
     }
 
@@ -4405,14 +4398,14 @@ mod tests {
             "http://download-client.example:9091/transmission",
         );
 
-        assert!(matches!(
+        assert_matches!(
             validate_plugin_policy_ip(
                 &policy,
                 "http://host.containers.internal:9091/transmission",
                 "169.254.1.2".parse().expect("test IP should parse")
             ),
             Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-        ));
+        );
     }
 
     #[test]
@@ -4441,11 +4434,9 @@ mod tests {
             "http://localhost:8080/",
             "http://admin/",
         ] {
-            assert!(
-                matches!(
-                    validate_plugin_policy_ip(&policy, raw, link_local),
-                    Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-                ),
+            assert_matches!(
+                validate_plugin_policy_ip(&policy, raw, link_local),
+                Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }),
                 "{raw} must not gain authority from a non-URL configuration value"
             );
         }
@@ -4537,7 +4528,7 @@ mod tests {
                 || client.client().get(&url),
             )
             .await;
-        assert!(matches!(first, Err(OutboundHttpError::RateLimited(_))));
+        assert_matches!(first, Err(OutboundHttpError::RateLimited(_)));
 
         let second = client
             .send(
@@ -4575,10 +4566,7 @@ mod tests {
             send_reqwest_request_with_cooldown_budget(client.get(&url), Some(Duration::ZERO))
                 .await
                 .expect_err("active cooldown must exceed a zero wait budget");
-        assert!(matches!(
-            error,
-            AsyncOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        assert_matches!(error, AsyncOutboundHttpError::CooldownBudgetExceeded { .. });
         assert_eq!(hits.load(Ordering::Relaxed), 1);
     }
 
@@ -4622,10 +4610,10 @@ mod tests {
         .unwrap();
 
         assert_eq!(first_status, StatusCode::TOO_MANY_REQUESTS);
-        assert!(matches!(
+        assert_matches!(
             blocked_a,
             BlockingOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        );
         assert_eq!(second_status, StatusCode::OK);
         assert_eq!(hits.load(Ordering::Relaxed), 2);
     }
@@ -5220,7 +5208,7 @@ mod tests {
             .await
             .expect_err("the second asynchronous admission should reject the retry");
 
-        assert!(matches!(error, OutboundHttpError::DispatchRejected));
+        assert_matches!(error, OutboundHttpError::DispatchRejected);
         assert_eq!(dispatches.load(Ordering::SeqCst), 2);
         assert_eq!(hits.load(Ordering::SeqCst), 1);
     }
@@ -5403,10 +5391,10 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(matches!(
+        assert_matches!(
             error,
             BlockingOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -5443,10 +5431,10 @@ mod tests {
         .expect("blocking task should complete")
         .expect_err("cooldown should reject before dispatch");
 
-        assert!(matches!(
+        assert_matches!(
             error,
             BlockingOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        );
         assert_eq!(dispatches.load(Ordering::SeqCst), 0);
         assert_eq!(hits.load(Ordering::SeqCst), 0);
     }
@@ -5485,7 +5473,7 @@ mod tests {
         .expect("cooldown beyond the deadline must refuse without waiting")
         .expect("blocking task should complete")
         .expect_err("deadline must reject before dispatch");
-        assert!(matches!(error, BlockingOutboundHttpError::DeadlineExceeded));
+        assert_matches!(error, BlockingOutboundHttpError::DeadlineExceeded);
         assert_eq!(dispatches.load(Ordering::SeqCst), 0);
         assert_eq!(hits.load(Ordering::SeqCst), 0);
     }
@@ -5514,7 +5502,7 @@ mod tests {
         .expect("blocking task should complete")
         .expect_err("invalid request must fail before dispatch");
 
-        assert!(matches!(error, BlockingOutboundHttpError::Request(_)));
+        assert_matches!(error, BlockingOutboundHttpError::Request(_));
         assert_eq!(dispatches.load(Ordering::SeqCst), 0);
         assert_eq!(hits.load(Ordering::SeqCst), 0);
     }
@@ -5901,7 +5889,7 @@ mod tests {
             .await
             .expect_err("redirect dispatch should be rejected");
 
-        assert!(matches!(error, OutboundHttpError::DispatchRejected));
+        assert_matches!(error, OutboundHttpError::DispatchRejected);
         assert_eq!(dispatches.load(Ordering::SeqCst), 2);
         assert_eq!(origin_hits.load(Ordering::SeqCst), 1);
         assert_eq!(target_hits.load(Ordering::SeqCst), 0);
@@ -6053,7 +6041,7 @@ mod tests {
         let error = read_body_bounded(response, 8)
             .await
             .expect_err("past the limit");
-        assert!(matches!(error, BoundedBodyError::TooLarge { limit: 8 }));
+        assert_matches!(error, BoundedBodyError::TooLarge { limit: 8 });
     }
 
     #[tokio::test]
@@ -6063,7 +6051,7 @@ mod tests {
         let error = read_body_bounded(response, 8)
             .await
             .expect_err("declared past the limit");
-        assert!(matches!(error, BoundedBodyError::TooLarge { limit: 8 }));
+        assert_matches!(error, BoundedBodyError::TooLarge { limit: 8 });
     }
 
     fn bound_url_socket_addr(url: &str) -> SocketAddr {
