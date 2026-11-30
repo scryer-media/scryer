@@ -351,6 +351,13 @@ fn is_or_is_inside(path: &str, folder: &str) -> bool {
 /// Whether `metadata` describes an ordinary directory: not a symlink, and on
 /// Windows not a reparse point of any kind (junction, mount point, cloud
 /// placeholder).
+#[cfg_attr(
+    not(windows),
+    expect(
+        clippy::needless_bool,
+        reason = "the Windows reparse-point check sits between the two returns and is compiled out here"
+    )
+)]
 fn is_plain_directory(metadata: &std::fs::Metadata) -> bool {
     if !metadata.file_type().is_dir() {
         return false;
