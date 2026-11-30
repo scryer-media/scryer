@@ -2920,7 +2920,7 @@ impl AppUseCase {
                         title.name
                     )));
                 };
-                if relative.as_os_str().is_empty()
+                if relative.is_empty()
                     || relative
                         .components()
                         .any(|component| !matches!(component, std::path::Component::Normal(_)))

@@ -1105,7 +1105,7 @@ impl ArchiveSetExtraction<'_> {
         let source_dir = self
             .archive_path
             .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
+            .filter(|parent| !parent.is_empty())
             .unwrap_or_else(|| Path::new("."))
             .to_path_buf();
         ensure_source_outside_output(&source_dir, self.output_dir)?;
@@ -2029,7 +2029,7 @@ fn safe_archive_output_path(output_dir: &Path, entry_name: &str) -> AppResult<Pa
         }
     }
 
-    if relative.as_os_str().is_empty() {
+    if relative.is_empty() {
         return Err(AppError::validation_refused(
             crate::error_reasons::import::UNSAFE_ARCHIVE_ENTRY_PATH,
             format!("unsafe archive entry path: {entry_name}"),
@@ -2681,8 +2681,7 @@ pub fn is_archive_workspace_output(source: &Path, dest: &Path) -> bool {
                             }
                         })
                         .is_some_and(|staging_parent| {
-                            !staging_parent.as_os_str().is_empty()
-                                && dest.starts_with(staging_parent)
+                            !staging_parent.is_empty() && dest.starts_with(staging_parent)
                         })
             })
     })

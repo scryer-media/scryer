@@ -103,7 +103,7 @@ fn disk_space_verdict_for_measurement(available: Option<u64>, source_size: u64) 
 
 fn destination_directory(dest_path: &Path) -> &Path {
     match dest_path.parent() {
-        Some(parent) if parent.as_os_str().is_empty() => Path::new("."),
+        Some(parent) if parent.is_empty() => Path::new("."),
         Some(parent) => parent,
         None => dest_path,
     }

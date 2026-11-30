@@ -554,7 +554,7 @@ pub async fn quick_recheck(
 }
 
 pub(crate) async fn sync_parent_directory_after_promotion(destination: &Path) {
-    let Some(parent) = destination.parent().filter(|p| !p.as_os_str().is_empty()) else {
+    let Some(parent) = destination.parent().filter(|p| !p.is_empty()) else {
         return;
     };
     if let Err(error) = Disk::process().sync_dir(parent).await {

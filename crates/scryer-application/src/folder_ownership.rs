@@ -491,10 +491,7 @@ pub(crate) async fn title_folder_is_stale(title: &Title) -> bool {
         return false;
     }
     let owned_path = stored_path_to_path_buf(owned_path);
-    let Some(parent) = owned_path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    else {
+    let Some(parent) = owned_path.parent().filter(|parent| !parent.is_empty()) else {
         return false;
     };
     matches!(
@@ -1103,7 +1100,7 @@ async fn ensure_folder_claim_available_to_title(
     title: &Title,
     folder_path: &Path,
 ) -> AppResult<Option<ScanClaimReservation>> {
-    if !folder_path.as_os_str().is_empty()
+    if !folder_path.is_empty()
         && let Some(context) = ScanOwnershipContext::current()
     {
         return context
@@ -1121,7 +1118,7 @@ pub(crate) async fn ensure_folder_move_available_to_title(
     title: &Title,
     folder_path: &Path,
 ) -> AppResult<()> {
-    if folder_path.as_os_str().is_empty() {
+    if folder_path.is_empty() {
         return Err(AppError::validation_refused(
             crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
             "title folder path is required",
@@ -1301,7 +1298,7 @@ pub(crate) async fn ensure_folder_available_to_title(
     title: &Title,
     folder_path: &Path,
 ) -> AppResult<()> {
-    if folder_path.as_os_str().is_empty() {
+    if folder_path.is_empty() {
         return Err(AppError::validation_refused(
             crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
             "title folder path is required",
@@ -2726,7 +2723,7 @@ mod tests {
             title: &Title,
             folder_path: &Path,
         ) -> AppResult<()> {
-            if folder_path.as_os_str().is_empty() {
+            if folder_path.is_empty() {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
                     "title folder path is required",

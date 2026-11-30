@@ -820,7 +820,7 @@ fn follow_native_media_rename(
     use crate::stored_paths::native_name_suffix;
     let original_stem = original.with_file_name(original.file_stem()?);
     let renamed_stem = renamed.with_file_name(renamed.file_stem()?);
-    if original_stem.as_os_str().is_empty() {
+    if original_stem.is_empty() {
         return None;
     }
     let tail = native_name_suffix(

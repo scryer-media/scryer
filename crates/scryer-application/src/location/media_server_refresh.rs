@@ -159,7 +159,7 @@ fn placed_content(checkpoint: &TitleCheckpoint) -> bool {
 
 fn parent_folder(folder: &str) -> Option<String> {
     let parent = Path::new(folder).parent()?;
-    if parent.as_os_str().is_empty() {
+    if parent.is_empty() {
         return None;
     }
     let parent = parent.to_string_lossy().to_string();

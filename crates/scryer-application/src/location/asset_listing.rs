@@ -288,7 +288,7 @@ fn surviving_destination(title: &RootMoveTitleExecution, source_path: &str) -> O
                 .ok()
                 .map(|relative| relative.to_path_buf())
         })
-        .filter(|relative| !relative.as_os_str().is_empty());
+        .filter(|relative| !relative.is_empty());
     let destination = match relative {
         Some(relative) => destination_folder.join(relative),
         None => destination_folder.join(source.file_name()?),

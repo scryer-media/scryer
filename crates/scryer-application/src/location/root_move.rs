@@ -923,7 +923,7 @@ pub(super) fn plan_title(
         } else {
             match file.relative_path.as_ref() {
                 Some(relative) => match relative.parent() {
-                    Some(parent) if !parent.as_os_str().is_empty() => {
+                    Some(parent) if !parent.is_empty() => {
                         destination_folder.join(parent).join(&final_name)
                     }
                     _ => destination_folder.join(&final_name),
