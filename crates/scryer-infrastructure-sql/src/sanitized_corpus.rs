@@ -149,10 +149,7 @@ fn audit_sanitized_value(value: &Value, path: &str) -> Result<(), String> {
 }
 
 fn is_placeholder(value: &str) -> bool {
-    let Some(inner) = value
-        .strip_prefix('<')
-        .and_then(|value| value.strip_suffix('>'))
-    else {
+    let Some(inner) = value.strip_circumfix('<', '>') else {
         return false;
     };
     let Some((field, bucket)) = inner.rsplit_once(':') else {
