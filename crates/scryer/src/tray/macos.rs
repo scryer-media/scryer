@@ -150,7 +150,7 @@ fn launch_mode() -> Result<LaunchMode, String> {
         } else {
             return Err(format!(
                 "unrecognized scryer-tray argument: {}",
-                argument.to_string_lossy()
+                argument.display()
             ));
         }
     }

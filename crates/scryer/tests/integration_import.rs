@@ -1421,7 +1421,7 @@ async fn import_movie_decypharr_symlink_release_folder_uses_remote_path_mapping(
             config_json: format!(
                 r#"{{"remote_path_mappings":"{} => {}"}}"#,
                 remote_category_root,
-                local_category_root.to_string_lossy()
+                local_category_root.display()
             ),
             is_enabled: true,
             status: DownloadClientStatus::Healthy,
