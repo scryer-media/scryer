@@ -216,7 +216,7 @@ async fn resolve_titles_sends_alias_sources_and_rebases_batches() {
         ))
         .respond_with(|request: &Request| {
             let variables = query_variables(request);
-            let count = variables["refs"].as_array().map(Vec::len).unwrap_or(0);
+            let count = variables["refs"].as_array().map_or_default(Vec::len);
             let items = (0..count)
                 .map(|index| {
                     json!({

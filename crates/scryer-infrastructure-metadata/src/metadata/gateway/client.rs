@@ -3837,11 +3837,11 @@ mod tests {
                 let movie_count = variables
                     .get("movieTvdbIds")
                     .and_then(|value| value.as_array())
-                    .map_or(0, Vec::len);
+                    .map_or_default(Vec::len);
                 let series_count = variables
                     .get("seriesTvdbIds")
                     .and_then(|value| value.as_array())
-                    .map_or(0, Vec::len);
+                    .map_or_default(Vec::len);
                 request_sizes_for_mock
                     .lock()
                     .expect("request sizes lock")
@@ -5238,8 +5238,7 @@ mod tests {
                         serde_json::from_str::<serde_json::Value>(&value)
                             .expect("variables JSON")["ids"]
                             .as_array()
-                            .map(Vec::len)
-                            .unwrap_or_default()
+                            .map_or_default(Vec::len)
                     })
                 })
                 .expect("titles request carries variables");
@@ -6240,7 +6239,7 @@ struct TitleSearchItem {
 
 fn rich_metadata_from_title_search_item(item: TitleSearchItem) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
-        tvdb_id: item.tvdb_id.map_or_else(String::new, |id| id.to_string()),
+        tvdb_id: item.tvdb_id.map_or_default(|id| id.to_string()),
         smg_id: Some(item.title_id),
         primary_source: Some(item.primary_source),
         external_ids: external_ids_from_gateway(item.external_ids),
@@ -7961,7 +7960,7 @@ impl MetadataGateway for MetadataGatewayClient {
                     .results
                     .into_iter()
                     .map(|entry| MetadataSearchItem {
-                        tvdb_id: entry.tvdb_id.map_or_else(String::new, |id| id.to_string()),
+                        tvdb_id: entry.tvdb_id.map_or_default(|id| id.to_string()),
                         smg_id: Some(entry.title_id),
                         primary_source: Some(entry.primary_source),
                         external_ids: external_ids_from_gateway(entry.external_ids),
