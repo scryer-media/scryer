@@ -304,7 +304,7 @@ impl MetadataQueries {
             .get_metadata_movie_by_ref(&actor, &movie_ref, &language)
             .await
             .map_err(to_gql_error)?;
-        let tvdb_id = movie.tvdb_id.map(|id| id.to_string()).unwrap_or_default();
+        let tvdb_id = movie.tvdb_id.map_or_default(|id| id.to_string());
         let owner_id = movie
             .smg_id
             .map(|id| id.to_string())
@@ -402,8 +402,7 @@ impl MetadataQueries {
             .smg_id
             .or(series_tvdb_id)
             .or(series.tmdb_id)
-            .map(|id| id.to_string())
-            .unwrap_or_default();
+            .map_or_default(|id| id.to_string());
         let poster_url = app
             .media_image_url(
                 Some(series.poster_url.as_str()),
@@ -436,7 +435,7 @@ impl MetadataQueries {
                     )
                     .expect("metadata episode image registration with an owner always returns a URL");
                     MetadataEpisodePayload {
-                        tvdb_id: episode_tvdb_id.map(|id| id.to_string()).unwrap_or_default(),
+                        tvdb_id: episode_tvdb_id.map_or_default(|id| id.to_string()),
                         tmdb_id: e.tmdb_id,
                         episode_number: e.episode_number,
                         season_number: e.season_number,
@@ -462,7 +461,7 @@ impl MetadataQueries {
             background_url,
             external_ratings: external_ratings_payload(series.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(series.canonical_tags),
-            tvdb_id: series_tvdb_id.map(|id| id.to_string()).unwrap_or_default(),
+            tvdb_id: series_tvdb_id.map_or_default(|id| id.to_string()),
             smg_id: series.smg_id,
             tmdb_id: series.tmdb_id,
             name: series.name,
