@@ -595,6 +595,14 @@ pub(crate) async fn try_follow_destination(
         })
 }
 
+/// Whether `file` could be the film's file on `title`'s side of a pair,
+/// judged from the title and the file alone: a movie title's primary file, or
+/// a primary file the title holds for one of its series movies.
+fn could_be_paired_film_file(title: &Title, file: &TitleMediaFile) -> bool {
+    file.role.is_primary()
+        && (title.facet == MediaFacet::Movie || !file.series_movie_link_ids.is_empty())
+}
+
 /// The recorded pair a file belongs to, when the file is the film's file on
 /// its title's side of a pair that still follows.
 pub(crate) async fn linked_pair_for_file(
@@ -602,7 +610,8 @@ pub(crate) async fn linked_pair_for_file(
     title: &Title,
     file: &TitleMediaFile,
 ) -> AppResult<Option<(FilmFileLink, FilmSide)>> {
-    if !file.role.is_primary() {
+    // Neither side below can match otherwise, so the links are not read.
+    if !could_be_paired_film_file(title, file) {
         return Ok(None);
     }
     let records = app
@@ -725,8 +734,34 @@ pub(crate) async fn follow_film_file_into_paired_title(
     title: &Title,
     file_id: &str,
 ) {
-    if let Err(error) = follow_inner(app, actor, import_id, title, file_id).await {
-        tracing::warn!(error = %error, title_id = %title.id, file_id = %file_id, "the paired title of the same film kept its file");
+    let file = match app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(file_id)
+        .await
+    {
+        Ok(Some(file)) => file,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(error = %error, title_id = %title.id, file_id = %file_id, "the paired title of the same film kept its file");
+            return;
+        }
+    };
+    follow_placed_film_file_into_paired_title(app, actor, import_id, title, &file).await;
+}
+
+/// [`follow_film_file_into_paired_title`] for a caller that already holds
+/// the placed file's row as it stands after the placement.
+pub(crate) async fn follow_placed_film_file_into_paired_title(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    title: &Title,
+    file: &TitleMediaFile,
+) {
+    if let Err(error) = follow_inner(app, actor, import_id, title, file).await {
+        tracing::warn!(error = %error, title_id = %title.id, file_id = %file.id, "the paired title of the same film kept its file");
     }
 }
 
@@ -735,18 +770,9 @@ async fn follow_inner(
     actor: &User,
     import_id: &str,
     title: &Title,
-    file_id: &str,
+    file: &TitleMediaFile,
 ) -> AppResult<()> {
-    let Some(file) = app
-        .services
-        .library
-        .media_files
-        .get_media_file_by_id(file_id)
-        .await?
-    else {
-        return Ok(());
-    };
-    let Some((record, side)) = linked_pair_for_file(app, title, &file).await? else {
+    let Some((record, side)) = linked_pair_for_file(app, title, file).await? else {
         return Ok(());
     };
     let pair = load_film_pair(app, &record.series_movie_link_id, &record.movie_title_id).await?;
@@ -781,8 +807,8 @@ async fn follow_inner(
     }
     let outcome = match current {
         SideFile::None => {
-            if side_admits_file(app, &pair, other_side, &file).await? {
-                link_into_other_side(app, actor, &pair, &file, side)
+            if side_admits_file(app, &pair, other_side, file).await? {
+                link_into_other_side(app, actor, &pair, file, side)
                     .await
                     .map(Some)
             } else {
@@ -798,10 +824,10 @@ async fn follow_inner(
         )),
         SideFile::One(current) if current.id == file.id => Ok(None),
         SideFile::One(current) => {
-            if side_takes_file(app, &pair, other_side, &current, &file).await? {
+            if side_takes_file(app, &pair, other_side, &current, file).await? {
                 let other = app.title_for_naming(pair.title(other_side)).await;
                 crate::upgrade::replace_paired_film_file(
-                    app, actor, import_id, &other, &current, &file,
+                    app, actor, import_id, &other, &current, file,
                 )
                 .await
                 .map(Some)

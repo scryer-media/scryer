@@ -476,6 +476,159 @@ async fn a_follow_links_the_film_into_the_paired_title_that_has_none() {
 }
 
 #[tokio::test]
+async fn a_follow_of_a_held_row_links_the_film_as_a_follow_by_id_does() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (series_id, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"one film",
+            "1080p",
+        )
+        .await;
+    let held = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(&series_id)
+        .await
+        .expect("read the placed row")
+        .expect("the placed row exists");
+
+    crate::import_workflow::film_link::follow_placed_film_file_into_paired_title(
+        &fixture.app,
+        &fixture.user,
+        "film-import",
+        &fixture.series,
+        &held,
+    )
+    .await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    assert_eq!(
+        inode(&movie_files[0].file_path),
+        inode(&series_path.to_string_lossy())
+    );
+    assert_eq!(
+        fixture.record().await.map(|record| record.state),
+        Some(FilmFileLinkState::Linked)
+    );
+}
+
+/// The pair a file belongs to, read the way the follow read it before it
+/// skipped files that cannot be a film's file: every link of the title.
+async fn pair_from_every_link(
+    fixture: &PairFixture,
+    title: &Title,
+    file: &TitleMediaFile,
+) -> Option<(String, crate::import_workflow::film_link::FilmSide)> {
+    use crate::import_workflow::film_link::{FilmSide, is_film_file};
+    if !file.role.is_primary() {
+        return None;
+    }
+    let records = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .list_film_file_links_for_titles(std::slice::from_ref(&title.id))
+        .await
+        .expect("list film links");
+    records.into_iter().find_map(|record| {
+        if record.state != FilmFileLinkState::Linked {
+            return None;
+        }
+        if record.series_title_id == title.id
+            && is_film_file(FilmSide::Series, &record.series_movie_link_id, file)
+        {
+            return Some((record.series_movie_link_id, FilmSide::Series));
+        }
+        if record.movie_title_id == title.id
+            && title.facet == MediaFacet::Movie
+            && is_film_file(FilmSide::Movie, &record.series_movie_link_id, file)
+        {
+            return Some((record.series_movie_link_id, FilmSide::Movie));
+        }
+        None
+    })
+}
+
+#[tokio::test]
+async fn the_pair_of_a_file_matches_a_read_of_every_link_for_every_kind_of_file() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"series film",
+            "1080p",
+        )
+        .await;
+    fixture
+        .seed_film(false, "Quillwater.Crossing.mkv", b"movie film", "1080p")
+        .await;
+    // An ordinary episode file of the series, and a movie extra: neither can
+    // be the film's file.
+    let episode_path = fixture
+        .series_folder
+        .join("Season 01/Quillwater.S01E01.mkv");
+    std::fs::create_dir_all(episode_path.parent().expect("episode parent")).expect("mkdir");
+    std::fs::write(&episode_path, b"episode").expect("write the episode");
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.series.id.clone(),
+            file_path: episode_path.to_string_lossy().into_owned(),
+            size_bytes: 7,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the episode");
+    let extra_path = fixture.movie_folder.join("Quillwater.Crossing.trailer.mkv");
+    std::fs::write(&extra_path, b"trailer").expect("write the extra");
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.movie.id.clone(),
+            file_path: extra_path.to_string_lossy().into_owned(),
+            size_bytes: 7,
+            role: MediaFileRole::Additional,
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the extra");
+
+    let mut compared = 0;
+    let mut paired = 0;
+    for title in [&fixture.series, &fixture.movie] {
+        for file in fixture.files(title).await {
+            let expected = pair_from_every_link(&fixture, title, &file).await;
+            let actual =
+                crate::import_workflow::film_link::linked_pair_for_file(&fixture.app, title, &file)
+                    .await
+                    .expect("read the pair")
+                    .map(|(record, side)| (record.series_movie_link_id, side));
+            assert_eq!(actual, expected, "{}", file.file_path);
+            compared += 1;
+            paired += usize::from(actual.is_some());
+        }
+    }
+    assert_eq!(compared, 4, "every kind of file was compared");
+    assert_eq!(paired, 2, "both film files belong to the pair");
+}
+
+#[tokio::test]
 async fn a_follow_the_paired_profile_declines_marks_the_pair_broken_and_keeps_its_file() {
     let fixture = PairFixture::new().await;
     fixture.record_linked().await;
