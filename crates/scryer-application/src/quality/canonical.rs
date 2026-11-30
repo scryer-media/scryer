@@ -1157,7 +1157,7 @@ fn parse_stored_release(
         .audio_codec_parsed
         .as_deref()
         .or(file.audio_codec.as_deref())
-        .and_then(crate::release_parser::AudioCodec::parse)
+        .and_then(crate::media::release_labels::parse_analysis_audio_codec)
     {
         parsed.audio = Some(codec);
     }
@@ -1276,7 +1276,7 @@ fn apply_arr_media_parse(
     if let Some(codec) = labels
         .audio_codec
         .as_deref()
-        .and_then(crate::release_parser::AudioCodec::parse)
+        .and_then(crate::media::release_labels::parse_analysis_audio_codec)
     {
         parsed.audio = Some(codec);
     }
@@ -1293,7 +1293,7 @@ fn apply_arr_media_parse(
                     track.profile.as_deref(),
                 )
                 .as_deref()
-                .and_then(crate::release_parser::AudioCodec::parse)
+                .and_then(crate::media::release_labels::parse_analysis_audio_codec)
             })
             .collect();
         parsed.is_dual_audio = media.audio_streams.len() > 1;

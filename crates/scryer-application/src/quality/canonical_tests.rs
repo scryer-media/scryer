@@ -956,8 +956,17 @@ fn arr_file_evidence_and_native_rescore_keep_both_atmos_and_its_base_codec() {
             }],
             ..Default::default()
         };
-        let (native, _) =
-            crate::post_download_gate::rescore_parsed_from_analysis(&parsed, Some(&analysis));
+        let native_file = crate::TitleMediaFile {
+            scene_name: Some(parsed.raw_title.clone()),
+            audio_streams: analysis.audio_streams.clone(),
+            ..Default::default()
+        };
+        let before = announced_parse_from_media_file(&native_file);
+        assert_eq!(before.audio, Some(AudioCodec::Aac));
+        let (native, _) = crate::post_download_gate::rescore_parsed_from_analysis(
+            &before,
+            Some(&analyzed_facts_from_media_file(&native_file).analysis),
+        );
         assert_eq!(native.audio, Some(expected));
         assert!(native.is_atmos);
 
