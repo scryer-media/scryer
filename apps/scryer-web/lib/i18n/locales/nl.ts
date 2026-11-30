@@ -3,6 +3,108 @@ import type { LocaleDictionary } from "../types";
 const nl: LocaleDictionary = {
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Deze Prowlarr-versie wordt niet ondersteund. Werk Prowlarr bij naar 2.0 of nieuwer.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "Dit gezochte item is niet gevonden. Vernieuw de pagina.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "De minimale beschikbaarheid moet announced, in_cinemas of released zijn.",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG heeft geen metadata voor deze film teruggegeven.",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "Deze release staat niet meer in de zoekresultaten. Zoek opnieuw.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "De SMG-ID moet een positief getal zijn.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "De TVDB-ID moet een getal zijn.",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "Een bereik en sleutel van de instelling zijn nodig om een instellingsoverschrijving te verwijderen.",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "Deze instellingssleutel bestaat in meer dan één categorie.",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "Een bereik en sleutel van de instelling zijn nodig om een instelling te lezen.",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "Een bereik en sleutel van de instelling zijn nodig om een instelling bij te werken.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "De opgeslagen externe koppelingen van mappen zijn ongeldig.",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "Er loopt geen installatie van deze plug-in.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "De WebAuthn-controle is niet gevonden.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "De WebAuthn-referentie is niet gevonden.",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "De resultaten van de Sonarr- of Radarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Een handmatige importkoppeling kan naar een aflevering of naar een gekoppelde film wijzen, niet naar beide.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Een handmatige importkoppeling moet naar een aflevering of een gekoppelde film wijzen.",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "De NZBGet-opruimgegevens voor deze download zijn niet meer beschikbaar.",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "De resultaten van de Prowlarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "De indexerinstellingen moeten een JSON-object zijn.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "De indexerplug-in declareert meer dan één veld voor de verbindings-URL.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "Elke beheerde onderliggende indexervermelding heeft een onderliggende sleutel nodig.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "De basis-URL van de proxy is ongeldig. Voer een volledige URL in met een ondersteund schema, een host en een poort.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "De schema's socks5h:// en socks4a:// zetten namen om bij de proxy. Gebruik socks5:// of socks4:// om ze lokaal om te zetten.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "Dit mediatype heeft geen standaardbibliotheek.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Hernoemen staat uit voor dit mediatype.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "De bestanden zijn gewijzigd na het voorbeeld van de hernoeming. Bekijk het voorbeeld opnieuw.",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "Het account van deze lijst is tijdens het verzoek gewijzigd. Vernieuw de pagina en probeer het opnieuw.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "Geen van de bovenliggende mappen van de herstelbestemming bestaat.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "Geen enkel bestemmingsbestand komt overeen met de hash van de volledige inhoud van de ontbrekende bron.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "Het herstelplan heeft geen bestemming.",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "De bibliotheekmap voor dit herstel is niet meer ingesteld.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "Zowel de bron als de bestemming ontbreken.",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "Deze hoofdmap is geen ingestelde hoofdmap van de bibliotheek.",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG heeft geen metadata voor deze film teruggegeven.",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
+    "De titelafbeelding is groter dan de toegestane maximale grootte.",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "Geen enkele geïnstalleerde meldingsplug-in ondersteunt dit kanaaltype.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "De OAuth-client is niet gevonden.",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "De parameter code_challenge moet een geldige S256-waarde in base64url zijn.",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "De parameter code_challenge_method moet S256 zijn.",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "De parameter code_verifier moet uit 43 tot 128 niet-gereserveerde tekens volgens RFC 7636 bestaan.",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "De parameter redirect_uri mag geen fragment bevatten.",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "Deze redirect_uri is niet toegestaan voor deze OAuth-client.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "De catalog_version van een doorverwijzing in de plug-incatalogus moet groter dan nul zijn.",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
+    "De instellingen van de downloadclient zijn ongeldig.",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "Deze plug-in is niet beschikbaar in de plug-incatalogus.",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "Deze plug-in is niet meer geïnstalleerd.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "De officiële NZBgeek-plug-in is niet beschikbaar voor de migratie van de ingebouwde indexer.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
+    "Deze plug-in is niet geïnstalleerd.",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "De instellingen van de ondertitelaanbieder moeten een JSON-object zijn.",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "Voor het uitschakelen van de oorspronkelijke regel is een regel nodig om van te kopiëren.",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "Dit mediabestand is niet gevonden bij de titel.",
   "error.reason.STANDBY_NOT_FOUND":
     "Deze opgeslagen kandidaat bestaat niet meer.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -15,6 +117,14 @@ const nl: LocaleDictionary = {
     "Deze release staat al in de downloadwachtrij.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Er loopt al een andere zoekopdracht of wachtrijactie voor deze titel. Probeer het opnieuw zodra die klaar is.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "De TOTP-controle is verlopen of bestaat niet. Meld je opnieuw aan.",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "Wijzig je eigen wachtwoord in je profiel, niet in het gebruikersbeheer.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "Deze downloadclient gebruikt een proxy die niet meer bestaat. Kies een andere proxy.",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG heeft geen metadata voor deze film teruggegeven.",
   "wanted.downloadStandby": "Downloaden",
   "wanted.downloadStandbyLabel": "{{name}} downloaden",
   "wanted.standbyConflictTitle": "Downloads al bezig",
@@ -45,6 +155,18 @@ const nl: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer kan geen verbinding maken met de metadatagateway omdat uw systeemklok meer dan 5 minuten afwijkt. Synchroniseer uw systeemklok en start Scryer opnieuw.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd heeft een API-sleutel of een gebruikersnaam en wachtwoord nodig.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "De basis-URL van de indexer is ongeldig.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "Voor het vernieuwen van de mogelijkheden van de indexer is de basis-URL nodig.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
+    "De indexerinstellingen zijn ongeldig.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "De NZBGet-taak-ID is ongeldig.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "De NZBGet-wachtrij-ID is ongeldig.",
   "httpRelease.refusal.detailsUnavailable":
     "De details van deze release zijn niet meer beschikbaar. Zoek opnieuw om hem op te halen.",
   "httpRelease.refusal.live":
@@ -431,7 +553,6 @@ const nl: LocaleDictionary = {
   "dashboard.storageLibrarySize": "{{size}} in deze bibliotheek",
   "dashboard.storageLibraryUsageHint":
     "Deze bibliotheek beslaat {{library}} TB; {{used}} TB van het volume is in gebruik",
-  "dashboard.storageLegend": "OK · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "LAAG",
   "dashboard.tagCrit": "KRITIEK",
   "dashboard.queueCount": "{{count}} actief",
@@ -554,11 +675,7 @@ const nl: LocaleDictionary = {
   "settings.backups": "Back-ups",
   "settings.enableFormLogin": "Inloggen inschakelen",
   "settings.securityLoginSettings": "Inloginstellingen",
-  "settings.securityEnableFormLoginHelp":
-    "Wanneer ingeschakeld, vereist Scryer een geauthenticeerde gebruikerssessie. Wanneer uitgeschakeld, worden verzoeken afgehandeld als de standaardbeheerder.",
   "settings.securityPasswordMinLength": "Minimale wachtwoordlengte",
-  "settings.securityPasswordMinLengthHelp":
-    "Geldt alleen voor nieuwe of gewijzigde Scryer-wachtwoorden. Bestaande kortere wachtwoorden blijven werken. Minimum: {{min}}.",
   "settings.securityPasswordMinLengthInvalid":
     "Minimale wachtwoordlengte moet minstens {{min}} zijn.",
   "settings.openMediaServers": "Mediaservers openen",
@@ -946,9 +1063,6 @@ const nl: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Torrent-vertraging (minuten)",
   "settings.delayProfileTorrentDelayHelp":
     "Hoe lang torrent-releases worden vastgehouden voordat ze worden opgehaald. 0 = onmiddellijk ophalen.",
-  "settings.delayProfilePreferred": "Gewenst protocol",
-  "settings.delayProfilePreferredHelp":
-    "Scoregebaseerde bypass geldt alleen voor releases op het gewenste protocol.",
   "settings.delayProfileProtocolModeLabel": "Protocolmodus",
   "settings.delayProfileProtocolModeHelp":
     "Vertragingen worden gemeten vanaf het moment dat je indexer de release publiceerde. Gewenst protocol kiest tussen gelijkwaardige releases en bepaalt bypass-geschiktheid.",
@@ -1114,7 +1228,6 @@ const nl: LocaleDictionary = {
     "Huidige mediaserverbewerkingen negeren?",
   "settings.mediaServerConfirmDiscardDescription":
     "Je huidige mediaserverbewerkingen gaan verloren.",
-  "settings.mediaServerEnabled": "Mediaserververbinding inschakelen",
   "settings.mediaServerAuthCapabilities": "Rechten",
   "settings.mediaServerAutoAddEnabled":
     "Nieuwe geverifieerde gebruikers automatisch toevoegen",
@@ -1172,9 +1285,6 @@ const nl: LocaleDictionary = {
     "'Mislukte verwijderen' geldt voor downloads die in de client zijn mislukt. Een torrent waarvan Scryer de import weigerde, wordt altijd opgeruimd als een geïmporteerde: hij seedt tot zijn doel en daarna verwijdert de client hem.",
   "settings.downloadClientUseSslInfo":
     "Gebruik SSL/TLS bij verbinden met deze downloadclient.",
-  "settings.downloadClientEnabledInfo":
-    "Wanneer uitgeschakeld, wordt deze client overgeslagen tijdens routering van de download.",
-  "settings.downloadClientEnabledLabel": "Downloadclient inschakelen",
   "settings.downloadClientFilesystemPathMapping":
     "Koppeling van bestandssysteempaden (Geavanceerd)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -1223,7 +1333,6 @@ const nl: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "Ingeschakeld",
   "settings.noDownloadClientsFound": "Geen downloadclients gevonden.",
   "settings.indexerRoutingScope": "Indexermetadata voor {{scope}}",
-  "settings.indexerRoutingPriority": "Prioriteit",
   "settings.indexerRoutingCategories": "Categorieën",
   "settings.indexerRoutingGloballyEnabled": "Globaal ingeschakeld",
   "settings.indexerRoutingEnabled": "Ingeschakeld",
@@ -1439,7 +1548,6 @@ const nl: LocaleDictionary = {
   "theme.light": "Licht",
   "theme.dark": "Donker",
   "theme.system": "Systeem",
-  "theme.switchLabel": "Thema wisselen (huidig: {{theme}})",
 
   "search.globalPlaceholder":
     "Zoek films, series, anime, acties en instellingen…",
@@ -1669,16 +1777,11 @@ const nl: LocaleDictionary = {
   "title.viewModePoster": "Posterview",
   "title.viewModeGraph": "Grafiekweergave",
   "libraryGraph.regionLabel": "Bibliotheekgraaf",
-  "libraryGraph.sizeByLabel": "Grootte op",
-  "libraryGraph.sizeBy.ratingEvidence": "Onderbouwing van beoordelingen",
-  "libraryGraph.sizeBy.rating": "Beoordeling",
-  "libraryGraph.sizeBy.popularity": "Populariteit",
   "libraryGraph.resetView": "Graaf passend maken",
   "libraryGraph.clustersLabel": "Clusters",
   "libraryGraph.clusterAroundTitle": "Rond {{title}}",
   "libraryGraph.unplaced": "Niet-ingedeelde titels",
   "libraryGraph.collapsedCluster": "{{name}} ({{count}} titels)",
-  "libraryGraph.collapseCluster": "{{name}} samenvouwen",
   "libraryGraph.linkedBy": "Verbonden door",
   "libraryGraph.empty":
     "Geen enkele titel in deze weergave staat al in de bibliotheekgraaf.",
@@ -1705,8 +1808,6 @@ const nl: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "Aanbevelingsgroepen",
   "libraryGraph.notInLibrary": "Niet in je bibliotheek",
   "libraryGraph.inLibrary": "In je bibliotheek",
-  "libraryGraph.openTitle": "Titel openen",
-  "libraryGraph.exploredGroup": "Verkend",
   "libraryGraph.focusedOutsideLibrary": "{{title}}, niet in je bibliotheek",
   "libraryGraph.trailLabel": "Verkend",
   "libraryGraph.canvasLabel":
@@ -1716,8 +1817,6 @@ const nl: LocaleDictionary = {
   "title.bulkEditTitle": "Geselecteerde titels bewerken",
   "title.bulkEditDescription":
     "Wijzigingen toepassen op {{count}} geselecteerde titels.",
-  "title.editOptionsTitle": "Titelopties bewerken",
-  "title.editOptionsDescription": "Opties wijzigen voor {{name}}.",
   "title.bulkDeleteTitle": "Geselecteerde titels verwijderen",
   "title.bulkDeleteDescription":
     "Verwijder {{count}} geselecteerde titels uit de catalogus.",
@@ -1734,7 +1833,6 @@ const nl: LocaleDictionary = {
   "title.noTrackedSeasons":
     "Er worden nog geen seizoenen voor deze show gevolgd.",
   "title.fetchingData": "Gegevens ophalen",
-  "title.filesOnDisk": "Bestanden op schijf",
   "title.files": "Bestanden",
   "title.noFilesTracked": "Geen bestanden gevolgd.",
   "title.noFilesTrackedHint":
@@ -1779,9 +1877,6 @@ const nl: LocaleDictionary = {
   "title.searchNeedsDownloadClientDescription":
     "Configureer minstens één downloadclient voordat je zoeken of interactief zoeken gebruikt vanaf deze titelpagina.",
   "title.searchNeedsDownloadClientAction": "Downloadclients openen",
-  "title.blockedReleases": "Geblokkeerde releases",
-  "title.noBlockedReleases":
-    "Geen geblokkeerde releases geregistreerd voor deze film.",
   "title.qualityProfile": "Kwaliteitsprofiel",
   "title.rootFolder": "Rootmap",
   "title.catalogFilters.allRootFolders": "Alle rootmappen",
@@ -1802,6 +1897,34 @@ const nl: LocaleDictionary = {
   "title.preferredAudioLanguages": "Voorkeursaudiotalen",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer herkent die audiotaal niet.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "De sleutel voor automatische back-ups kan niet worden gewist zolang automatische back-ups aanstaan. Zet automatische back-ups eerst uit.",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "Dit mediatype heeft geen standaardbibliotheek.",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "De standaardbeschikbaarheid van films moet announced, in_cinemas of released zijn.",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "Elke routeringsvermelding voor downloadclients moet een downloadclient noemen.",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "Elke routeringsvermelding voor indexers moet een indexer noemen.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "‘Specials & OVA's monitoren’ is alleen beschikbaar voor animebibliotheken.",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Kies een persona als deze instelling niet van globaal overerft.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "‘.plexmatch schrijven bij import’ is alleen beschikbaar voor series en anime.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "‘.plexmatch schrijven bij import’ is alleen beschikbaar voor serie- en animebibliotheken.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED":
+    "Een kwaliteitsprofiel is vereist.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Kies een kwaliteitsprofiel als deze instelling niet van globaal overerft.",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "Geen enkele geïnstalleerde ondertitelplug-in ondersteunt dit aanbiedertype.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "De instellingen van de ondertitelaanbieder moeten een geldig JSON-object zijn.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "Deze ondertitelaanbieder is niet ingesteld.",
   "lists.refusal.routeAudioLanguageUnknown":
     "Scryer herkent de audiotaal van een route niet.",
   "requests.requestedAudioLanguages": "Aangevraagde audiotalen",
@@ -1811,7 +1934,6 @@ const nl: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "Oorspronkelijke taal (per titel)",
   "title.requiredAudioLanguagesFacetInfo":
     "Deze talen worden afgedwongen tijdens releasekeuze en importvalidatie voor dit facet.",
-  "title.requiredAudioResetInherit": "Resetten naar overnemen",
   "title.fixMatchHeading": "Metadatamatch herstellen",
   "title.fixMatchAction": "Match herstellen",
   "title.fixMatchDescriptionMovie":
@@ -1922,7 +2044,6 @@ const nl: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Activiteit",
   "activity.history": "Geschiedenis",
-  "activity.importFilter.importing": "Importeren",
   "activity.importFilter.pending": "In afwachting",
   "activity.importFilter.blocked": "Geblokkeerd",
   "activity.importFilter.failed": "Mislukt",
@@ -1933,15 +2054,12 @@ const nl: LocaleDictionary = {
   "activity.activityFilter.seeding": "Seeden",
   "activity.activityFilter.warning": "Waarschuwing",
   "activity.historyFilter.all": "Alles",
-  "activity.historyFilter.success": "Geslaagd",
-  "activity.historyFilter.failed": "Mislukt",
   "activity.scryerSubmitted": "Scryer ingediend",
   "activity.selectAllImportItems": "Alle importitems selecteren",
   "activity.selectImportItem": "Importitem selecteren",
   "activity.selectedImportCount": "{{count}} geselecteerd",
   "activity.importEmpty": "Geen importitems.",
   "activity.activityEmpty": "Geen actieve downloads.",
-  "activity.historyEmpty": "Geen geschiedenisitems.",
   "activity.queueStale":
     "Wachtrijgegevens zijn verouderd; laatste succesvolle verversing getoond.",
   "queue.title": "Titel",
@@ -2140,8 +2258,6 @@ const nl: LocaleDictionary = {
   "system.auditEmpty": "Geen auditgebeurtenissen gevonden.",
   "system.auditTarget": "Doel",
   "system.auditStream": "Stream",
-  "system.notLoaded": "Systeemstatus niet geladen.",
-  "system.refreshing": "Verversen",
   "system.loaded": "Systeemstatus geladen.",
   "system.notReady": "Service niet gereed.",
   "system.serviceReady": "Service gereed",
@@ -2168,7 +2284,6 @@ const nl: LocaleDictionary = {
     "Wachtwoord moet minstens {{min}} tekens bevatten.",
   "settings.permissions": "Rechten",
   "settings.noUsers": "Geen gebruikers geladen.",
-  "settings.updatePassword": "Bijwerken",
   "settings.temporaryPassword": "Tijdelijk wachtwoord",
   "settings.resetPassword": "Wachtwoord resetten",
   "settings.setTemporaryPassword": "Tijdelijk wachtwoord instellen",
@@ -2225,7 +2340,6 @@ const nl: LocaleDictionary = {
   "settings.managesIndexerCount": "Beheert {{count}} indexers",
   "settings.managedIndexerReadOnly":
     "Beheerde indexers worden door hun parent-sync bestuurd en kunnen niet direct worden bewerkt.",
-  "settings.managedIndexerReadOnlyShort": "Alleen-lezen",
   "settings.indexerDownloadClient": "Downloadclient",
   "settings.indexerDownloadClientLabel": "Downloadclient voor {{name}}",
   "settings.indexerDownloadClientAutomatic": "Automatisch",
@@ -2249,8 +2363,6 @@ const nl: LocaleDictionary = {
     "De toegewezen downloadclient is niet beschikbaar. Kies een geldige client of Automatisch.",
   "settings.downloadClientDeleteConfirmDescription":
     "{{name}} verwijderen? Indexers die eraan gekoppeld zijn, vallen terug op Automatisch.",
-  "settings.newPassword": "Nieuw wachtwoord",
-  "settings.passwordManagedExternally": "Extern beheerd",
   "settings.mfa": "MFA",
   "settings.passkey": "Passkey",
   "settings.setUp": "Instellen",
@@ -2288,7 +2400,6 @@ const nl: LocaleDictionary = {
     "Je huidige regelwijzigingen gaan verloren.",
   "settings.ruleDescription": "Beschrijving",
   "settings.ruleRegoSource": "Rego Source",
-  "settings.rulePriority": "Prioriteit",
   "settings.ruleAppliedFacets": "Toegepaste facets",
   "settings.ruleAppliedFacetsHelp":
     "Laat leeg om toe te passen op alle mediatypes.",
@@ -2336,12 +2447,8 @@ const nl: LocaleDictionary = {
     "De formatnaam identificeert iets ongewensts.",
   "settings.arrImportScoreReasonExtras":
     "Het format lijkt extras of samples te identificeren.",
-  "settings.arrImportScoreSuggestionHelp":
-    "Suggesties zijn bewerkbare startpunten. Overeenkomende formats tellen hun scores op; op naam gebaseerde suggesties blokkeren een release nooit hard.",
   "settings.arrImportAmbiguousScore":
     "Dit format heeft meer dan één voorgestelde score. Kies de score die je wilt toepassen.",
-  "settings.arrImportBlockScoreHelp":
-    "Scores op of onder -9000 blokkeren een release hard.",
   "settings.arrImportTranslate": "Vertalen naar Rego",
   "settings.arrImportTranslationFailed":
     "Vertaling mislukt. Je geplakte JSON is nog beschikbaar om te beoordelen of opnieuw te proberen.",
@@ -2375,8 +2482,6 @@ const nl: LocaleDictionary = {
   "settings.refReleaseAudio":
     "Primaire audio-codec (bijv. DDP, AAC, TRUEHD, DTSMA)",
   "settings.refReleaseAudioCodecs": "Alle gedetecteerde audio-codecs als array",
-  "settings.refReleaseGuideFacts":
-    "Guide facts gedetecteerd uit de release-metadata",
   "settings.refReleaseAudioChannels":
     "Audiokanaalconfiguratie (bijv. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
@@ -2691,18 +2796,11 @@ const nl: LocaleDictionary = {
   "settings.pp.descriptionLabel": "Beschrijving",
   "settings.pp.descriptionPlaceholder": "Wat doet dit script?",
   "settings.pp.scriptType": "Scripttype",
-  "settings.pp.inline": "Inline shell",
   "settings.pp.filePath": "Bestandspad",
-  "settings.pp.inlineHelp":
-    "Voer een shellcommando in om via de server shell uit te voeren.",
   "settings.pp.filePathHelp":
     "Absoluut pad naar een uitvoerbaar script op de server. Argumenten, redirectie en shell-expansie worden niet toegepast.",
   "settings.pp.blocking": "Blokkerend",
   "settings.pp.fireAndForget": "Op de achtergrond",
-  "settings.pp.blockingHelp":
-    "Draait in prioriteitsvolgorde. Het volgende script wacht tot dit script klaar is.",
-  "settings.pp.fireAndForgetHelp":
-    "Draait op de achtergrond zonder import te blokkeren. Output kan nog steeds worden vastgelegd indien ingeschakeld.",
   "settings.pp.executionMode": "Uitvoeringsmodus",
   "settings.pp.timeout": "Timeout (seconden)",
   "settings.pp.timeoutLabel": "Timeout",
@@ -2710,8 +2808,6 @@ const nl: LocaleDictionary = {
   "settings.pp.priorityHelp": "Lager nummer draait eerst.",
   "settings.pp.facets": "Geldt voor",
   "settings.pp.debug": "Scriptoutput vastleggen",
-  "settings.pp.debugHelp":
-    "Indien ingeschakeld worden stdout en stderr voor elke run opgeslagen, inclusief achtergrondruns. Handig voor troubleshooting.",
   "settings.pp.runHistory": "Runhistorie",
   "settings.pp.noRuns": "Nog geen uitvoeringen.",
   "settings.pp.outputNotCaptured":
@@ -2774,7 +2870,7 @@ const nl: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Terug naar bundled",
   "settings.pluginRevert": "Terugzetten",
   "settings.pluginUninstallWarning":
-    "het verwijderen van deze plugin verwijdert alle gerelateerde configuraties",
+    "Het verwijderen van deze plug-in wist al zijn instellingen definitief. Schakel de plug-in liever uit als je je instellingen wilt behouden.",
   "settings.pluginRevertToBundledWarning":
     "Dit verwijdert de gedownloade override voor '{{name}}' en zet terug naar de ingebouwde bundled plugin.",
   "settings.pluginBuiltin": "Ingebouwd",
@@ -2820,10 +2916,6 @@ const nl: LocaleDictionary = {
   "status.pluginInstalled": "Plugin '{{name}}' geïnstalleerd.",
   "status.pluginInstallAlreadyInProgress":
     "Plugin '{{name}}' wordt al geïnstalleerd of geüpgraded.",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Kon plugin '{{name}}' niet installeren: het gepubliceerde artifact komt niet meer overeen met de registry checksum. Vernieuw de registry of probeer het later opnieuw.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Kon plugin '{{name}}' niet installeren: het gepubliceerde artifact komt niet overeen met de registry SDK-compatibiliteitsmetadata. Vernieuw de registry of probeer het later opnieuw.",
   "status.pluginInstallFailedWithReason":
     "Kon plugin '{{name}}' niet installeren: {{reason}}",
   "status.pluginRevertedToBundled":
@@ -2857,8 +2949,6 @@ const nl: LocaleDictionary = {
   "qualityProfile.profileNameLabel": "Profielnaam",
   "qualityProfile.qualityTiersAndArchival":
     "Kwaliteitslagen en archiefkwaliteit",
-  "qualityProfile.allowedQualityTiers":
-    "Toegestane kwaliteitslagen (geselecteerd)",
   "qualityProfile.noQualityTiersSelected": "Geen kwaliteitslagen geselecteerd.",
   "qualityProfile.removeQualityTier": "{{value}} kwaliteitslaag verwijderen",
   "qualityProfile.addQualityTier": "{{value}} aan selectie toevoegen",
@@ -2976,7 +3066,6 @@ const nl: LocaleDictionary = {
   "seriesOverview.selectEpisodeForDelete": "{{name}} selecteren",
   "seriesOverview.selectSeasonForDelete":
     "Alle afleveringen in {{name}} selecteren",
-  "seriesOverview.clearEpisodeSelection": "Selectie wissen",
   "seriesOverview.deleteSelectedEpisodeFiles":
     "{{count}} geselecteerde verwijderen",
   "seriesOverview.deleteEpisodeFilesTitle":
@@ -2989,7 +3078,6 @@ const nl: LocaleDictionary = {
     "{{count}} bestanden konden niet worden bekeken en verwijderen kan mislukken.",
   "mediaFile.pendingScan": "Scan in afwachting",
   "mediaFile.scanFailed": "Scan mislukt",
-  "mediaFile.score": "Score {{score}}",
   "mediaFile.primary": "Primair",
   "mediaFile.additional": "Extra",
   "mediaFile.makePrimary": "Primair maken",
@@ -3116,7 +3204,6 @@ const nl: LocaleDictionary = {
   "status.searchResultsExpired": "Zoekresultaten verlopen, zoek opnieuw",
   "status.deleteCatalogConfirm":
     "{{name}} uit catalogus verwijderen? Gebruik de optie hieronder om ook lokale bestanden te verwijderen.",
-  "status.titleDeleted": "{{name}} uit catalogus verwijderd.",
   "status.bulkMonitorSuccess": "{{count}} titels gemonitord.",
   "status.bulkMonitorPartial":
     "{{count}} titels gemonitord; {{failed}} mislukt.",
@@ -3294,7 +3381,6 @@ const nl: LocaleDictionary = {
   "color.teal": "Turkoois",
   "color.emerald": "Smaragdgroen",
   "color.green": "Groen",
-  "color.amber": "Amber",
   "color.cyan": "Cyaan",
   "color.rose": "Roze",
   "color.red": "Rood",
@@ -3310,7 +3396,6 @@ const nl: LocaleDictionary = {
   "profile.passkeys": "Passkeys",
   "profile.passkeysDescription":
     "Voeg passkeys toe of verwijder ze voor sneller inloggen op je apparaten.",
-  "profile.passkeysEmpty": "Er zijn nog geen passkeys toegevoegd.",
   "profile.passkeyAdd": "Passkey toevoegen",
   "profile.passkeyAdding": "Passkey toevoegen…",
   "profile.passkeyLabel": "Passkey",
@@ -3344,9 +3429,6 @@ const nl: LocaleDictionary = {
   "profile.totpRegenerateRecoveryCodes": "Nieuwe herstelcodes",
   "profile.totpRecoveryCodesRegenerated": "Herstelcodes opnieuw gegenereerd.",
   "profile.totpOperationFailed": "Authenticator-verzoek mislukt.",
-  "profile.linkedAccounts": "Gekoppelde accounts",
-  "profile.linkedAccountsDescription":
-    "Beheer Jellyfin-identiteiten gekoppeld aan dit Scryer-account.",
   "profile.linkedAccountsEmpty": "Er zijn nog geen externe accounts gekoppeld.",
   "profile.linkedAccountsLoadFailed": "Kon gekoppelde accounts niet laden.",
   "profile.linkAccountLoadFailed": "Kon koppelopties niet laden.",
@@ -3382,7 +3464,6 @@ const nl: LocaleDictionary = {
   "auth.signInRateLimited":
     "Te veel inlogpogingen. Wacht even en probeer het opnieuw.",
   "auth.signInWithScryerPassword": "Inloggen met Scryer-wachtwoord",
-  "auth.signInWithPasskey": "Inloggen met passkey",
   "auth.signInWithJellyfin": "Inloggen met Jellyfin / Silo",
   "auth.jellyfinFailed": "Jellyfin-inloggen mislukt.",
   "auth.signInWithPlex": "Inloggen met Plex",
@@ -3399,7 +3480,6 @@ const nl: LocaleDictionary = {
   "auth.mfaSetupStartFailed": "Kon MFA-setup niet starten.",
   "auth.mfaSetupCompleteFailed": "Kon MFA-setup niet voltooien.",
   "auth.mfaSetupCancel": "Terug naar inloggen",
-  "auth.mfaSetupRestart": "MFA-setup opnieuw starten",
   "auth.mfaRecoveryCodesDescription":
     "Bewaar deze herstelcodes op een veilige plek. Elke code kan één keer worden gebruikt als je geen toegang hebt tot je authenticator.",
   "auth.continue": "Doorgaan",
@@ -3530,7 +3610,6 @@ const nl: LocaleDictionary = {
   "wanted.decSize": "Grootte",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Score-overzicht",
-  "wanted.scoreCode": "Code",
   "wanted.tabWanted": "Gewenste items",
   "wanted.tabCutoff": "Cutoff niet bereikt",
 
@@ -3545,7 +3624,6 @@ const nl: LocaleDictionary = {
   "cutoff.totalCount": "{{count}} items onder cutoff",
   "cutoff.filterFacet": "Type",
   "cutoff.allFacets": "Alle types",
-  "cutoff.searchTriggered": "Upgrade-zoekactie gestart voor {{name}}",
 
   "settings.notifications": "Meldingen",
   "settings.notificationChannels": "Kanalen",
@@ -3671,16 +3749,7 @@ const nl: LocaleDictionary = {
   "setup.stepConnect": "Verbinden",
   "setup.stepRestore": "Herstellen",
   "setup.restoreTitle": "Herstellen vanuit een backupbundle",
-  "setup.restoreDescription":
-    "Upload een Scryer-backupbundle, bekijk het manifest en herstel het in deze nieuwe instantie.",
-  "setup.restoreSelectBundle": "Backupbundel",
   "setup.restoreDropTargetTitle": "Sleep een backupbundel hierheen",
-  "setup.restoreDropTargetDescription":
-    "Kies een backupbestand op je apparaat of sleep het hierheen om te inspecteren voordat je herstelt.",
-  "setup.restoreDropTargetSelected":
-    "Bundel geselecteerd en klaar om te inspecteren.",
-  "setup.restoreDropTargetEncryptedSelected":
-    "Versleutelde bundel geselecteerd. Voer het wachtwoord in dat je bij het maken van de backup hebt gebruikt om door te gaan.",
   "setup.restoreDropTargetFormats":
     "Alleen versleutelde .enc-back-ups worden ondersteund.",
   "setup.restoreSelectFile": "Bestand selecteren",
@@ -3723,7 +3792,6 @@ const nl: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "Al inbegrepen",
   "setup.pluginsBuiltInDescription":
     "NZBGet en SABnzbd zijn klaar om te configureren zonder iets extra te installeren.",
-  "setup.pluginsAvailableHeading": "Officiële plugins",
   "setup.pluginsAvailableHint":
     "Installeer de officiële plugins die je op deze host wilt gebruiken. Je kunt ze later nog wijzigen in Instellingen.",
   "setup.pluginsNoneFound":
@@ -3953,8 +4021,6 @@ const nl: LocaleDictionary = {
   "history.upgrade": "Upgrade",
   "history.prospectiveEpisodes": "Toekomstige afleveringen",
   "history.titleColumn": "Titel",
-  "history.sourceTitle": "Brontitel",
-  "history.quality": "Kwaliteit",
   "history.date": "Datum",
   "history.actor": "Gebruiker",
   "history.allEvents": "Alle gebeurtenissen",
@@ -3981,7 +4047,6 @@ const nl: LocaleDictionary = {
   "history.subtitleBlocklisted": "Ondertitel geblokkeerd",
   "history.downloadIgnored": "Genegeerd",
   "history.downloadMissing": "Niet zichtbaar in client",
-  "history.facet": "Facet",
   "history.actions": "Acties",
   "history.expandDetails": "Gebeurtenisdetails uitklappen",
   "history.collapseDetails": "Gebeurtenisdetails inklappen",
@@ -4074,8 +4139,6 @@ const nl: LocaleDictionary = {
   "settings.backupLocationReset": "Standaard gebruiken",
   "settings.backupLocationPickerTitle": "Backupmap selecteren",
   "settings.backupLocationSaved": "Backuplocatie opgeslagen.",
-  "settings.backupsSection":
-    "Maak herstelbare Scryer-backupbundles. Handmatige backups draaien op de achtergrond zodat je kunt blijven werken terwijl de bundle wordt voorbereid, ook als er al een automatische backup loopt.",
   "settings.backupsEmpty": "Nog geen backups gemaakt.",
   "settings.backupsCreate": "Backup maken",
   "settings.backupsCreateTitle": "Backupbundle maken",
@@ -4084,7 +4147,6 @@ const nl: LocaleDictionary = {
   "settings.backupsConfirmPassword": "Wachtwoord bevestigen",
   "settings.backupsPasswordMismatch": "Wachtwoorden komen niet overeen",
   "settings.backupsQueued": "Backup maken gestart op de achtergrond.",
-  "settings.backupsDeleted": "Backup verwijderd.",
   "settings.backupsDeletedCount": "{{count}} backup(s) verwijderd.",
   "settings.backupsDeleteFailedCount":
     "{{count}} backup(s) verwijderen mislukt.",
@@ -4103,7 +4165,6 @@ const nl: LocaleDictionary = {
   "settings.backupsDeleteSelected": "Geselecteerde verwijderen",
   "settings.backupsDeleteSelectedConfirm":
     "{{count}} geselecteerde backupbundles van de server verwijderen? Gedownloade kopieën blijven ongewijzigd.",
-  "settings.backupsSelectedCount": "{{count}} geselecteerd",
   "settings.backupsSelect": "{{name}} selecteren",
   "settings.backupsSelectAll": "Alle backups selecteren",
   "settings.unsavedBackupChangesTitle": "Niet-opgeslagen backupinstellingen",
@@ -4177,8 +4238,6 @@ const nl: LocaleDictionary = {
   "settings.recycleBinReplaceExisting": "Bestaande vervangen",
   "settings.recycleBinReplaceExistingDescription":
     "Verplaats elk huidig bestand naar de prullenbak en herstel daarna het geselecteerde bestand op dezelfde plek.",
-  "status.recycleBinEmptied":
-    "Prullenbak geleegd ({{count}} items verwijderd).",
   "status.recycleBinSettingsSaved": "Prullenbakinstellingen opgeslagen.",
   "settings.recycleBinPathExistingItems":
     "Als je de map wijzigt, worden items die al in de prullenbak staan naar de nieuwe map verplaatst. Een item dat niet kan worden verplaatst, blijft in de vorige map en wordt hier na het opslaan vermeld.",
@@ -4282,6 +4341,10 @@ const nl: LocaleDictionary = {
   "appUpgrade.installationKind.unsupported": "Niet ondersteund",
   "appUpgrade.success": "Geüpgraded naar {{version}}",
   "appUpgrade.failed": "Upgrade mislukt.",
+  "settings.refLifecycleSeasonId": "ID van het seizoen waarover wordt beslist.",
+  "settings.refLifecycleEpisodeId":
+    "ID van de aflevering waarover wordt beslist.",
+  "settings.refLifecycleStorageRootId": "ID van de ingestelde hoofdmap.",
   "mediaFile.allInfo": "Info",
   "mediaFile.noAnalysis": "No native analysis recorded for this file yet.",
   "mediaInfo.sectionFile": "File",
@@ -4329,7 +4392,6 @@ const nl: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Grabbed release",
   "mediaInfo.grabbedAt": "Grabbed at",
   "mediaInfo.acquisitionScore": "Acquisition score",
-  "mediaInfo.scoringLog": "Scoring log",
   "mediaInfo.sectionReleaseListing": "Release listing",
   "mediaInfo.listingPublishedAt": "Published",
   "mediaInfo.listingAgeAtGrab": "Age at grab",
@@ -4368,7 +4430,6 @@ const nl: LocaleDictionary = {
   "lists.tab.exclusions": "Uitsluitingen",
   "lists.exclusions.commandDescription":
     "Titels die geen enkele lijst mag toevoegen.",
-  "lists.action.enabled": "{{name}} volgen",
   "lists.action.retry": "Opnieuw proberen",
   "lists.action.syncAll": "Alles synchroniseren",
   "lists.action.syncNow": "Nu synchroniseren",
@@ -4461,19 +4522,11 @@ const nl: LocaleDictionary = {
   "lists.follow.kinds": "Opnemen",
   "lists.follow.modeHeading": "Als er een nieuwe titel verschijnt",
   "lists.follow.routesHeading": "Waar titels terechtkomen",
-  "lists.follow.routesHelp":
-    "Elk soort titel heeft een bibliotheek nodig. Soorten zonder bibliotheek worden nooit toegevoegd.",
   "lists.follow.filtersHeading": "Filters",
   "lists.follow.syncHeading": "Synchronisatie",
   "lists.follow.maxPerSync": "Maximaal aantal titels per synchronisatie",
   "lists.follow.maxPerSyncPlaceholder": "Geen limiet",
-  "lists.follow.maxPerSyncHelp":
-    "Titels boven de limiet wachten op de volgende synchronisatie.",
   "lists.follow.onLeave": "Als een titel de lijst verlaat",
-  "lists.follow.onLeaveHelp":
-    "Geldt alleen voor titels die deze lijst heeft toegevoegd en die op geen andere lijst meer staan. Lijsten verwijderen nooit titels.",
-  "lists.follow.interval":
-    "De aanbieder bepaalt het schema: elke {{interval}}.",
   "lists.follow.problem.name": "Geef de lijst een naam.",
   "lists.follow.problem.kinds": "Neem minstens één soort titel op.",
   "lists.follow.problem.mode": "Kies wat er met nieuwe titels gebeurt.",
@@ -4501,8 +4554,6 @@ const nl: LocaleDictionary = {
   "lists.preview.heading": "Voorbeeld",
   "lists.preview.nextSyncHeading": "De volgende synchronisatie zou toevoegen",
   "lists.preview.run": "Voorbeeld",
-  "lists.preview.notRun":
-    "Bekijk een voorbeeld om te zien wat de eerste synchronisatie zou toevoegen.",
   "lists.preview.failed": "Kan geen voorbeeld van deze lijst tonen.",
   "lists.preview.total": "Op lijst",
   "lists.preview.inLibrary": "In bibliotheek",
@@ -4602,6 +4653,8 @@ const nl: LocaleDictionary = {
     "RFC3339-tijdstempel; ontbreekt met reden not_left_every_list zolang een lijst het onderwerp nog bevat",
   "settings.refLifecycleFactsListsLastListNameValue":
     "Naam van die openbare lijst; ontbreekt met reden no_public_list_left als het onderwerp nooit een openbare lijst verliet",
+  "settings.refLifecycleWatcherUserId": "ID van de Scryer-gebruiker.",
+  "settings.refLifecycleWatchProgressUserId": "ID van de Scryer-gebruiker.",
   "lists.providerSettings.heading": "Providerinstellingen",
   "lists.providerSettings.copy":
     "Gedeeld door alle lijsten van deze provider op deze server.",
@@ -4627,10 +4680,6 @@ const nl: LocaleDictionary = {
   "lists.accounts.connect": "Verbinden",
   "lists.accounts.connected": "Verbonden",
   "lists.accounts.reconnect": "Opnieuw verbinden",
-  "lists.accounts.manage": "Beheren",
-  "lists.accounts.manageTitle": "{{provider}}-account beheren",
-  "lists.accounts.private":
-    "Deze lijsten en accountgegevens zijn alleen voor jou zichtbaar.",
   "lists.accounts.waiting":
     "Voltooi de toestemming in het venster van de aanbieder. Goedkeuring wordt automatisch gecontroleerd.",
   "lists.accounts.linkFailed":
@@ -4646,19 +4695,12 @@ const nl: LocaleDictionary = {
   "lists.accounts.finishing": "Accountverbinding voltooien…",
   "lists.accounts.linked": "Account verbonden.",
   "lists.accounts.returnToLists": "Terug naar je persoonlijke lijsten",
-  "lists.accounts.noProviders":
-    "Geen aanbieders van persoonlijke lijsten geïnstalleerd.",
-  "lists.accounts.ownedLists": "Je lijsten",
-  "lists.accounts.statuses": "Beschikbare statussen: {{statuses}}",
   "lists.accounts.unlink": "Account ontkoppelen",
   "lists.accounts.confirmUnlink": "Ontkoppelen bevestigen",
   "lists.accounts.unlinkHelp":
     "Ontkoppelen verwijdert abonnementen van dit account. Je bibliotheekbestanden blijven behouden.",
   "lists.accounts.unlinked": "Account ontkoppeld.",
-  "lists.accounts.personalRouting":
-    "Persoonlijke lijsten zijn van jou. Toevoegen en Zoeken vereisen rechten om titels te beheren in elke gekozen bibliotheek. Aanvragen volgen je lijstbeleid en aanvraagregels.",
   "lists.providerApps.heading": "Aangepaste OAuth",
-  "lists.providerApps.settingsLabel": "Lijsten · Aangepaste OAuth",
   "lists.providerApps.copy":
     "De projectapps werken zonder registratie. Je kunt je eigen Trakt-, AniList- of MyAnimeList-app registreren om deze instantie rechtstreeks te verbinden.",
   "lists.providerApps.simklDefault": "Simkl gebruikt de projectapp.",
@@ -4735,6 +4777,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "RFC3339-tijdstempel van de meest recente weergave door een willekeurig account; afwezig met reden never_watched wanneer niemand het heeft afgespeeld, en onbekend met reden play_time_missing (episode_play_time_missing bij seizoenen en series) wanneer een weergave geen vastgelegde tijd heeft, of audience_not_read wanneer niet alle accounts zijn gelezen",
   "settings.lifecyclePreviewFacts": "Feiten die de regel las",
+  "uiText.mON": "Monitor",
   "setup.sourceImportProgress": "Bronnen importeren",
   "setup.sourceImportInvalidRequest":
     "Een geselecteerde bron is niet beschikbaar. Vernieuw de bronnendetectie en selecteer de bron opnieuw.",

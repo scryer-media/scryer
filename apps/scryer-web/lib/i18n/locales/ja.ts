@@ -3,6 +3,109 @@ import type { LocaleDictionary } from "../types";
 const ja: LocaleDictionary = {
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "この Prowlarr のバージョンはサポートされていません。Prowlarr を 2.0 以降に更新してください。",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "この未取得アイテムが見つかりません。ページを再読み込みしてください。",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "最低利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG はこの映画のメタデータを返しませんでした。",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "このリリースは検索結果にもうありません。もう一度検索してください。",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
+    "SMG ID は正の数である必要があります。",
+  "error.reason.CATALOG_TVDB_ID_INVALID":
+    "TVDB ID は数値である必要があります。",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "設定の上書きを削除するには、設定のスコープとキーが必要です。",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "この設定キーは複数のカテゴリーに存在します。",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "設定を読み取るには、設定のスコープとキーが必要です。",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "設定を更新するには、設定のスコープとキーが必要です。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "保存されているリモートパスマッピングが無効です。",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "このプラグインのインストールは実行されていません。",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "WebAuthn チャレンジが見つかりません。",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "WebAuthn 資格情報が見つかりません。",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "Sonarr または Radarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "手動インポートの割り当て先は、エピソードかリンクされた映画のどちらか一方だけです。",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "手動インポートの割り当て先には、エピソードかリンクされた映画を指定する必要があります。",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "このダウンロードの NZBGet クリーンアップ情報は利用できなくなりました。",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "Prowlarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "インデクサーの設定は JSON オブジェクトである必要があります。",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "インデクサープラグインが接続 URL フィールドを複数宣言しています。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "管理対象の子インデクサーの各エントリには子キーが必要です。",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "プロキシのベース URL が無効です。対応するスキーム、ホスト、ポートを含む完全な URL を入力してください。",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "socks5h:// と socks4a:// のスキームはプロキシ側で名前を解決します。ローカルで解決するには socks5:// または socks4:// を使用してください。",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "このメディアタイプには既定のライブラリがありません。",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "このメディアタイプでは名前の変更がオフになっています。",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "名前変更のプレビュー後にファイルが変更されました。もう一度プレビューしてください。",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "リクエストの処理中にこのリストのアカウントが変更されました。ページを再読み込みして、もう一度お試しください。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "復旧先の親フォルダーがどれも存在しません。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "欠落したソースの全内容ハッシュに一致する移動先ファイルがありません。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "復旧計画に移動先がありません。",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "この復旧のライブラリルートはもう設定されていません。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "ソースと移動先の両方が見つかりません。",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "このルートフォルダーはライブラリに設定されたルートではありません。",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG はこの映画のメタデータを返しませんでした。",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
+    "タイトル画像が許可されている最大サイズを超えています。",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "この種類のチャネルに対応する通知プラグインがインストールされていません。",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "OAuth クライアントが見つかりません。",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "code_challenge は有効な S256 の base64url 値である必要があります。",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "code_challenge_method は S256 である必要があります。",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "code_verifier は RFC 7636 の非予約文字 43〜128 文字である必要があります。",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "redirect_uri にフラグメントを含めることはできません。",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "この redirect_uri はこの OAuth クライアントでは許可されていません。",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "プラグインカタログのリダイレクトの catalog_version は 0 より大きくする必要があります。",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
+    "ダウンロードクライアントの設定が無効です。",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "このプラグインはプラグインカタログにありません。",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "このプラグインはもうインストールされていません。",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "公式の NZBgeek プラグインは、組み込みインデクサーからの移行に使用できません。",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
+    "このプラグインはインストールされていません。",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "字幕プロバイダーの設定は JSON オブジェクトである必要があります。",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "元のルールをオフにするには、コピー元のルールが必要です。",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "このメディアファイルはタイトルに見つかりません。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "この保存済み候補は利用できなくなりました。一覧を更新して再試行してください。",
@@ -14,6 +117,14 @@ const ja: LocaleDictionary = {
     "このリリースはすでにダウンロードキューにあります。",
   "error.reason.STANDBY_TITLE_BUSY":
     "このタイトルで別の検索またはキュー操作が実行中です。完了後に再試行してください。",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "TOTP チャレンジの有効期限が切れたか、存在しません。もう一度サインインしてください。",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "自分のパスワードはユーザー管理ではなくプロフィールから変更してください。",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "このダウンロードクライアントは存在しないプロキシを使用しています。別のプロキシを選択してください。",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG はこの映画のメタデータを返しませんでした。",
   "wanted.standby": "スタンバイ · {{count}}",
   "wanted.standbyTooltip":
     "現在の取得が失敗した場合、保存済みの候補 {{count}} 件が順に試されます。",
@@ -60,6 +171,18 @@ const ja: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "システム時計が5分以上ずれているため、Scryerはメタデータゲートウェイに接続できません。システム時計を同期してScryerを再起動してください。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd には API キー、またはユーザー名とパスワードが必要です。",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "インデクサーのベース URL が無効です。",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "インデクサーの機能を更新するにはベース URL が必要です。",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
+    "インデクサーの設定が無効です。",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "NZBGet のジョブ ID が無効です。",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "NZBGet のキュー ID が無効です。",
   "httpRelease.refusal.detailsUnavailable":
     "このリリースの詳細は利用できなくなりました。もう一度検索して取得してください。",
   "httpRelease.refusal.live":
@@ -237,8 +360,6 @@ const ja: LocaleDictionary = {
   "scoring.mandatoryRejection": "必須条件を満たしていません",
   "scoring.finalScoreRejection": "最終スコアが基準未満",
   "settings.refFnBlockScore": "他の加点で相殺できる -10000 点の減点を返します",
-  "settings.arrImportBlockScoreHelp":
-    "合計スコアは -9000 を超え、プロファイルの最低スコア以上である必要があります。必須条件は引き続き適用されます。",
   "label.ready": "準備完了",
   "label.moreInfo": "詳細情報",
   "label.search": "検索",
@@ -440,7 +561,6 @@ const ja: LocaleDictionary = {
   "dashboard.storageFree": "空き {{size}}",
   "dashboard.storageUnavailable": "使用量を取得できません",
   "dashboard.storageUsage": "{{used}}/{{total}} TB",
-  "dashboard.storageLegend": "正常 · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "残少",
   "dashboard.tagCrit": "危険",
   "dashboard.queueCount": "{{count}} 件実行中",
@@ -448,8 +568,6 @@ const ja: LocaleDictionary = {
   "settings.profile": "プロファイル",
   "settings.general": "一般",
   "settings.securityLoginSettings": "Login settings",
-  "settings.securityEnableFormLoginHelp":
-    "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
     "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
@@ -854,9 +972,6 @@ const ja: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Torrent 遅延（分）",
   "settings.delayProfileTorrentDelayHelp":
     "Torrent リリースを取得前に保留する時間です。0 = 即座に取得。",
-  "settings.delayProfilePreferred": "優先プロトコル",
-  "settings.delayProfilePreferredHelp":
-    "スコアベースのバイパスは優先プロトコルのリリースにのみ適用されます。",
   "settings.delayProfileProtocolModeLabel": "プロトコルモード",
   "settings.delayProfileProtocolModeHelp":
     "遅延はインデクサーがリリースを公開した時点から計測されます。優先プロトコルは同等のリリースから選択し、バイパスの適用可否を決定します。",
@@ -915,12 +1030,9 @@ const ja: LocaleDictionary = {
     "「失敗時に削除」はクライアント内で失敗したダウンロードに適用されます。Scryer がインポートを拒否したトレントは常にインポート済みと同様に扱われ、目標までシードした後にクライアントから削除されます。",
   "settings.downloadClientUseSslInfo":
     "このダウンロードクライアントへの接続時にSSL/TLSを使用します。",
-  "settings.downloadClientEnabledInfo":
-    "無効にすると、ダウンロードルーティングでこのクライアントはスキップされます。",
   "settings.downloadClientRemotePathMappings": "Remote Path Mappings",
   "settings.downloadClientRemotePathMappingsHelp":
     "Map download-client paths reported inside its container or host to local paths Scryer can read. Enter one rule per line as REMOTE => LOCAL.",
-  "settings.downloadClientEnabledLabel": "Enable download client",
   "settings.downloadClientFilesystemPathMapping":
     "Filesystem Path Mapping (Advanced)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -962,7 +1074,6 @@ const ja: LocaleDictionary = {
   "settings.noDownloadClientsFound":
     "ダウンロードクライアントが見つかりません。",
   "settings.indexerRoutingScope": "{{scope}}のインデクサーメタデータ",
-  "settings.indexerRoutingPriority": "優先度",
   "settings.indexerRoutingCategories": "カテゴリ",
   "settings.indexerRoutingGloballyEnabled": "グローバル有効",
   "settings.indexerRoutingEnabled": "有効",
@@ -1143,7 +1254,6 @@ const ja: LocaleDictionary = {
   "theme.light": "ライト",
   "theme.dark": "ダーク",
   "theme.system": "システム",
-  "theme.switchLabel": "テーマを切り替え（現在: {{theme}}）",
   "search.globalPlaceholder": "映画、シリーズ、アニメ、設定を検索…",
   "search.globalPlaceholderNoLibrary":
     "映画、シリーズ、アニメ、設定、アクションを検索…",
@@ -1288,16 +1398,11 @@ const ja: LocaleDictionary = {
   "title.viewModePoster": "ポスター表示",
   "title.viewModeGraph": "グラフ表示",
   "libraryGraph.regionLabel": "ライブラリグラフ",
-  "libraryGraph.sizeByLabel": "サイズの基準",
-  "libraryGraph.sizeBy.ratingEvidence": "評価の裏付け",
-  "libraryGraph.sizeBy.rating": "評価",
-  "libraryGraph.sizeBy.popularity": "人気度",
   "libraryGraph.resetView": "グラフ全体を表示",
   "libraryGraph.clustersLabel": "クラスター",
   "libraryGraph.clusterAroundTitle": "{{title}} の周辺",
   "libraryGraph.unplaced": "未分類のタイトル",
   "libraryGraph.collapsedCluster": "{{name}}（{{count}} タイトル）",
-  "libraryGraph.collapseCluster": "{{name}} を折りたたむ",
   "libraryGraph.linkedBy": "つながりの理由",
   "libraryGraph.empty":
     "この表示のタイトルはまだライブラリグラフに含まれていません。",
@@ -1324,8 +1429,6 @@ const ja: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "おすすめのグループ",
   "libraryGraph.notInLibrary": "ライブラリにありません",
   "libraryGraph.inLibrary": "ライブラリにあります",
-  "libraryGraph.openTitle": "タイトルを開く",
-  "libraryGraph.exploredGroup": "探索済み",
   "libraryGraph.focusedOutsideLibrary": "{{title}}、ライブラリにありません",
   "libraryGraph.trailLabel": "探索済み",
   "libraryGraph.canvasLabel":
@@ -1336,7 +1439,6 @@ const ja: LocaleDictionary = {
   "title.seasonsAndEpisodes": "シーズンとエピソード",
   "title.noTrackedSeasons": "この作品ではまだ追跡中のシーズンがありません。",
   "title.fetchingData": "データを取得中",
-  "title.filesOnDisk": "ディスク上のファイル",
   "title.noFilesTracked": "追跡中のファイルはありません。",
   "title.noFilesTrackedHint":
     "ディスク上のファイルを検出するにはライブラリスキャンを実行してください。",
@@ -1357,9 +1459,6 @@ const ja: LocaleDictionary = {
   "title.searchNeedsDownloadClientDescription":
     "このタイトルページで検索またはインタラクティブ検索を使う前に、少なくとも 1 つのダウンロードクライアントを設定してください。",
   "title.searchNeedsDownloadClientAction": "ダウンロードクライアントを開く",
-  "title.blockedReleases": "ブロック済みリリース",
-  "title.noBlockedReleases":
-    "この映画に記録されたブロック済みリリースはありません。",
   "title.qualityProfile": "品質プロファイル",
   "title.rootFolder": "ルートフォルダ",
   "title.defaultRootFolder": "デフォルト（{{path}}）",
@@ -1374,6 +1473,33 @@ const ja: LocaleDictionary = {
   "title.preferredAudioLanguages": "優先オーディオ言語",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "そのオーディオ言語は Scryer で認識できません。",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "自動バックアップがオンの間は自動バックアップキーを消去できません。先に自動バックアップをオフにしてください。",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "このメディアタイプには既定のライブラリがありません。",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "映画の既定の利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "ダウンロードクライアントの各ルーティングエントリには、ダウンロードクライアントを指定する必要があります。",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "インデクサーの各ルーティングエントリには、インデクサーを指定する必要があります。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "「特別編・OVAのモニタリング」はアニメライブラリでのみ使用できます。",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "この設定がグローバルから継承しない場合は、ペルソナを選択してください。",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "「インポート時に.plexmatchを書き込み」はシリーズとアニメでのみ使用できます。",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "「インポート時に.plexmatchを書き込み」はシリーズとアニメのライブラリでのみ使用できます。",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "品質プロファイルが必要です。",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "この設定がグローバルから継承しない場合は、品質プロファイルを選択してください。",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "この種類のプロバイダーに対応する字幕プラグインがインストールされていません。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "字幕プロバイダーの設定は有効な JSON オブジェクトである必要があります。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "この字幕プロバイダーは設定されていません。",
   "lists.refusal.routeAudioLanguageUnknown":
     "ルートのオーディオ言語は Scryer で認識できません。",
   "requests.requestedAudioLanguages": "リクエストされたオーディオ言語",
@@ -1383,7 +1509,6 @@ const ja: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "オリジナル言語（タイトルごと）",
   "title.requiredAudioLanguagesFacetInfo":
     "これらの言語は、このファセットのリリース選択およびインポート検証中に適用されます。",
-  "title.requiredAudioResetInherit": "継承にリセット",
   "title.fixMatchHeading": "メタデータの一致を修正",
   "title.fixMatchAction": "フィックスマッチ",
   "title.fixMatchDescriptionSeries":
@@ -1672,8 +1797,6 @@ const ja: LocaleDictionary = {
   "system.diagnosticsBundle.refusal.failed":
     "診断バンドルを作成できませんでした。詳細はサーバーログを確認してください。",
   "system.jobsTitle": "求人",
-  "system.notLoaded": "システムヘルスが読み込まれていません。",
-  "system.refreshing": "更新中",
   "system.loaded": "システム状態を読み込みました。",
   "system.notReady": "サービスが準備できていません。",
   "system.serviceReady": "サービス準備完了",
@@ -1696,7 +1819,6 @@ const ja: LocaleDictionary = {
   "settings.password": "パスワード",
   "settings.permissions": "権限",
   "settings.noUsers": "読み込まれたユーザーがありません。",
-  "settings.updatePassword": "パスワード変更",
   "settings.apiKey": "APIキー",
   "settings.existingIndexers": "既存のインデクサー",
   "settings.indexerProvider": "プロバイダー",
@@ -1731,7 +1853,6 @@ const ja: LocaleDictionary = {
     "サインイン画像は Scryer が表示しない形式です。",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "サインイン画像が大きすぎて表示できません。",
-  "settings.newPassword": "新しいパスワード",
   "settings.rules": "カスタムルール",
   "settings.noRulesFound": "カスタムルールが設定されていません。",
   "settings.trashPacksTitle": "TRaSH Guides ロケールパック",
@@ -1743,7 +1864,6 @@ const ja: LocaleDictionary = {
   "settings.ruleUpdate": "ルール更新",
   "settings.ruleDescription": "説明",
   "settings.ruleRegoSource": "Regoソース",
-  "settings.rulePriority": "優先度",
   "settings.ruleAppliedFacets": "適用タイプ",
   "settings.ruleAppliedFacetsHelp":
     "空欄にするとすべてのメディアタイプに適用されます。",
@@ -1795,14 +1915,10 @@ const ja: LocaleDictionary = {
   "settings.pp.descriptionLabel": "説明",
   "settings.pp.descriptionPlaceholder": "このスクリプトは何をするのでしょうか?",
   "settings.pp.scriptType": "スクリプトの種類",
-  "settings.pp.inline": "列をなして",
   "settings.pp.filePath": "ファイルパス",
-  "settings.pp.inlineHelp": "実行するシェルコマンドを入力します。",
   "settings.pp.filePathHelp": "サーバー上の実行可能スクリプトへのパス。",
   "settings.pp.blocking": "ブロッキング",
   "settings.pp.fireAndForget": "ファイア＆フォーゲット",
-  "settings.pp.blockingHelp":
-    "優先順位に従って実行されます。次のスクリプトは、このスクリプトが完了するまで待機します。",
   "settings.pp.executionMode": "実行モード",
   "settings.pp.timeout": "タイムアウト (秒)",
   "settings.pp.timeoutLabel": "タイムアウト",
@@ -1853,7 +1969,7 @@ const ja: LocaleDictionary = {
   "settings.pluginRevertToBundled": "組み込み版に戻す",
   "settings.pluginRevert": "戻す",
   "settings.pluginUninstallWarning":
-    "'{{name}}'をアンインストールすると、関連するすべての設定が完全に削除されます。設定を保持したい場合は、プラグインを無効化してください。",
+    "このプラグインをアンインストールすると、すべての設定が完全に削除されます。設定を残したい場合は、代わりにプラグインを無効にしてください。",
   "settings.pluginRevertToBundledWarning":
     "これにより '{{name}}' のダウンロード済みオーバーライドが削除され、組み込みプラグインに戻ります。",
   "settings.pluginBuiltin": "組み込み",
@@ -1868,10 +1984,6 @@ const ja: LocaleDictionary = {
   "status.pluginInstalled": "プラグイン'{{name}}'がインストールされました。",
   "status.pluginInstallAlreadyInProgress":
     "プラグイン'{{name}}'はすでにインストールまたはアップグレード中です。",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Failed to install plugin '{{name}}': the published artifact no longer matches the registry checksum. Refresh the registry or try again later.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Failed to install plugin '{{name}}': the published artifact does not match the registry SDK compatibility metadata. Refresh the registry or try again later.",
   "status.pluginInstallFailedWithReason":
     "Failed to install plugin '{{name}}': {{reason}}",
   "status.pluginRevertedToBundled":
@@ -1895,7 +2007,6 @@ const ja: LocaleDictionary = {
   "qualityProfile.editProfile": "品質プロファイルを編集",
   "qualityProfile.profileNameLabel": "プロファイル名",
   "qualityProfile.qualityTiersAndArchival": "品質ティアとアーカイブ品質",
-  "qualityProfile.allowedQualityTiers": "許可品質ティア（選択済み）",
   "qualityProfile.noQualityTiersSelected": "品質ティアが選択されていません。",
   "qualityProfile.removeQualityTier": "{{value}}品質ティアを削除",
   "qualityProfile.addQualityTier": "{{value}}を選択に追加",
@@ -2010,7 +2121,6 @@ const ja: LocaleDictionary = {
   "episode.alternate": "代替",
   "mediaFile.pendingScan": "スキャン待ち",
   "mediaFile.scanFailed": "スキャン失敗",
-  "mediaFile.score": "スコア {{score}}",
   "mediaFile.primary": "プライマリ",
   "mediaFile.additional": "追加",
   "mediaFile.makePrimary": "プライマリにする",
@@ -2098,7 +2208,6 @@ const ja: LocaleDictionary = {
     "選択したリリースに検証済みの候補トークンがありません。",
   "status.deleteCatalogConfirm":
     "カタログから{{name}}を削除しますか？下のオプションでローカルファイルも削除できます。",
-  "status.titleDeleted": "カタログから{{name}}を削除しました。",
   "status.titleMatchUpdated": "{{name}} の一致を更新しました。",
   "status.languageChanged":
     "インターフェース言語を{{language}}に変更しました。",
@@ -2289,7 +2398,6 @@ const ja: LocaleDictionary = {
   "cutoff.totalCount": "カットオフ未達 {{count}}件",
   "cutoff.filterFacet": "タイプ",
   "cutoff.allFacets": "すべてのタイプ",
-  "cutoff.searchTriggered": "{{name}}のアップグレード検索がトリガーされました",
   "settings.notifications": "通知",
   "settings.notificationChannels": "チャンネル",
   "settings.notificationSubscriptions": "サブスクリプション",
@@ -2421,7 +2529,6 @@ const ja: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "組み込み済み",
   "setup.pluginsBuiltInDescription":
     "NZBGetとSABnzbdは追加インストールなしで設定できます。",
-  "setup.pluginsAvailableHeading": "公式プラグイン",
   "setup.pluginsAvailableHint":
     "このホストで使用する公式プラグインをインストールしてください。後で設定から変更できます。",
   "setup.pluginsNoneFound":
@@ -2479,8 +2586,6 @@ const ja: LocaleDictionary = {
   "history.empty": "履歴イベントはありません",
   "history.event": "イベント",
   "history.titleColumn": "タイトル",
-  "history.sourceTitle": "ソースタイトル",
-  "history.quality": "品質",
   "history.date": "日付",
   "history.allEvents": "すべてのイベント",
   "history.grabbed": "取得済み",
@@ -2503,7 +2608,6 @@ const ja: LocaleDictionary = {
   "history.subtitleBlocklisted": "字幕をブロック",
   "history.downloadIgnored": "無視",
   "history.downloadMissing": "クライアントに表示されていません",
-  "history.facet": "カテゴリ",
   "history.actions": "操作",
   "history.expandDetails": "イベント詳細を展開",
   "history.collapseDetails": "イベント詳細を折りたたむ",
@@ -2533,8 +2637,6 @@ const ja: LocaleDictionary = {
   "settings.recycleBinReason": "理由",
   "settings.recycleBinSize": "サイズ",
   "settings.recycleBinRecycled": "リサイクル日時",
-  "status.recycleBinEmptied":
-    "ごみ箱が空になりました ({{count}} 項目が削除されました)。",
   "status.recycleBinSettingsSaved": "ごみ箱設定を保存しました。",
   "settings.recycleBinPathExistingItems":
     "フォルダーを変更すると、すでにごみ箱にある項目は新しいフォルダーへ移動されます。移動できなかった項目は以前のフォルダーに残り、保存後にここに表示されます。",
@@ -2762,7 +2864,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueDays": "{{count}} 日超過",
 
   // ── ライフサイクルルール — 実行と履歴 ──
-  "settings.lifecycleRunsTitle": "実行と履歴",
   "settings.lifecycleRunScope": "対象範囲",
   "settings.lifecycleRunScopeAll": "すべてのルール",
   "settings.lifecycleRunEvaluationNow": "今すぐ評価",
@@ -2779,7 +2880,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "状態",
   "settings.lifecycleRunColCounts": "件数",
   "settings.lifecycleRunColDuration": "所要時間",
-  "settings.lifecycleRunColError": "エラー",
   "settings.lifecycleRunCounts":
     "評価 {{evaluated}} · 一致 {{matched}} · 不一致 {{noMatch}} · 不明 {{unknown}} · エラー {{errors}}",
   "settings.lifecycleRunDuration": "{{seconds}} 秒",
@@ -2791,7 +2891,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "すでに条件を満たしています",
   "settings.lifecycleRunStatusSkipped": "スキップ",
   "settings.lifecycleActionRunColAttempt": "試行回数",
-  "settings.lifecycleActionRunColHoldReason": "保留の理由",
 
   // ── ライフサイクルルール — 除外 ──
   "settings.lifecycleExclusionsTitle": "除外",
@@ -2816,6 +2915,9 @@ const ja: LocaleDictionary = {
   "settings.lifecycleExcludeConfirm": "除外する",
   "settings.lifecycleExcluded":
     "{{title}} をライフサイクルルールから除外しました。",
+  "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
+  "settings.refLifecycleEpisodeId": "判定中のエピソードの ID。",
+  "settings.refLifecycleStorageRootId": "設定済みルートの ID。",
   "move.dialogTitle": "タイトルを移動",
   "move.destinationLibrary": "移動先ライブラリ",
   "move.destinationRoot": "移動先ルート",
@@ -2869,13 +2971,6 @@ const ja: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "これらのファイルはここでは 2 つのエピソードに登録されていますが、移動先では 1 つのエピソードです。移動先では各ファイルが 1 回だけ登録されます。",
   "move.mergeRoleUnnamedFile": "ファイル {{id}}",
-  "move.modeHeading": "ファイルをどのように移しますか？",
-  "move.mode.MOVE_WITH_SCRYER": "Scryer で移動",
-  "move.mode.FILES_ALREADY_THERE": "ファイルは既にそこにある",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer がファイルを移動またはコピーし、カタログを変更する前にすべて検証します。",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer が移動先をスキャンし、自分で移したファイルを引き継ぎます。",
   "move.catalogOnlyFastPath":
     "これらのタイトルにはディスク上のファイルがないため、カタログのみの再割り当てです。何も移動せず、モードの選択も不要です。",
   "move.selectDestinationPrompt":
@@ -2905,43 +3000,16 @@ const ja: LocaleDictionary = {
   "move.freeSpaceNotProbed": "移動先ボリュームを測定できませんでした。",
   "move.freeSpaceRecycleOtherVolume":
     "ごみ箱が別のボリュームにあり、{{required}} が必要です。",
-  "move.verificationStatementFull":
-    "{{files}} ファイル（{{bytes}}）すべてを完全に読み戻して照合します。",
-  "move.verificationStatementQuick":
-    "{{files}} ファイル（{{bytes}}）を先頭・末尾・サイズで照合します。",
-  "move.verificationNotApplicable":
-    "移動するファイルがないため、検証するものはありません。",
   "move.typedConfirmationPrompt": "確認のためフレーズを入力してください",
   "move.confirm": "移動を開始",
   "move.startFailed": "移動を開始できませんでした。",
   "move.operationLoading": "操作を読み込み中…",
   "move.operationLoadFailed": "操作を読み込めませんでした。",
   "move.operationMissing": "その操作はもう存在しません。",
-  "move.operationDismiss": "閉じる",
   "move.operationProgress":
     "タイトル {{titles}} · ファイル {{files}} · {{bytes}}",
-  "move.counterMerges": "統合済み",
-  "move.counterDedups": "重複排除",
-  "move.counterRenames": "名前変更",
-  "move.counterNoOps": "変更なし",
-  "move.counterUnresolved": "未解決",
-  "move.counterBlocked": "ブロック",
-  "move.checkpointsHeading": "タイトル",
-  "move.checkpointsPending": "タイトルは操作に入り次第ここに表示されます。",
-  "move.checkpointClass": "分類",
-  "move.checkpointFrom": "移動元",
-  "move.checkpointTo": "移動先",
-  "move.checkpointMergedInto": "統合先",
-  "move.checkpointVerified": "検証済み",
-  "move.checkpointVerifiedValue": "{{files}} ファイル · {{bytes}}",
-  "move.checkpointDetail": "詳細",
-  "move.assetsHeading": "名前を変更したファイルと重複排除したファイル",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} は {{to}} と重複するため重複排除",
-  "move.assetUnknownCounterpart": "名前のないファイル",
-  "move.assetProvenance": "（{{library}} から）",
-  "move.assetStateDone": "完了",
-  "move.assetStatePlanned": "予定",
   "move.cancelAction": "操作をキャンセル",
   "move.cancelRequested":
     "キャンセルを要求しました。次のタイトルで停止します。",
@@ -3148,21 +3216,12 @@ const ja: LocaleDictionary = {
     "移動先ルートは現在読み取れないため、そこにある内容を踏まえた計画ができません。",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "統合では常にファイルを移動します。「ファイルはすでにそこにある」はここでは選べません。",
-  "indexerSearch.searchWithThisIndexer": "このインデクサーで検索",
   "indexerSearch.queryPlaceholder": "すべてのインデクサーからリリースを検索…",
-  "indexerSearch.kindLabel": "種別",
-  "indexerSearch.kind.movie": "映画",
-  "indexerSearch.kind.series": "シリーズ",
-  "indexerSearch.kind.anime": "アニメ",
-  "indexerSearch.kind.raw": "生クエリ",
   "indexerSearch.scope.indexers": "インデクサー",
   "indexerSearch.scope.indexersAll": "すべて ({{count}})",
   "indexerSearch.scope.indexersSome": "{{count}} 件選択",
   "indexerSearch.scope.indexersAllOption": "すべてのインデクサー",
   "indexerSearch.scope.categories": "カテゴリー",
-  "indexerSearch.scope.categoriesDefault": "種別の既定値",
-  "indexerSearch.scope.categoriesHelp":
-    "Newznab のカテゴリー ID をカンマ区切りで入力します。空欄にすると選択した種別の既定値を使用します。",
   "indexerSearch.advanced": "詳細設定",
   "indexerSearch.advanced.minSize": "最小サイズ",
   "indexerSearch.advanced.maxSize": "最大サイズ",
@@ -3238,7 +3297,6 @@ const ja: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}} か月",
   "indexerSearch.age.years": "{{count}} 年",
   "indexerSearch.footer.selected": "{{count}} 件選択中",
-  "indexerSearch.footer.nothingQueued": "取得するまで何もキューに入りません。",
   "indexerSearch.footer.grabSelected": "選択項目を取得",
   "indexerSearch.footer.downloadSelected": "{{count}} 件をダウンロード",
   "indexerSearch.empty.prompt":
@@ -3247,8 +3305,6 @@ const ja: LocaleDictionary = {
   "indexerSearch.empty.noResults": "一致するリリースはありません。",
   "grabDialog.title.one": "リリースを取得",
   "grabDialog.title.many": "{{count}} 件のリリースを取得",
-  "grabDialog.subtitle":
-    "この取得が属するライブラリのタイトルを選んでください。Scryer はそのタイトルとしてインポートし、名前を付け直します。",
   "grabDialog.summary.mix": "混在",
   "grabDialog.summary.mixed": "選択中のリリース {{count}} 件",
   "grabDialog.assign.label": "タイトルに割り当て",
@@ -3256,8 +3312,6 @@ const ja: LocaleDictionary = {
   "grabDialog.assign.count": "{{total}} 件中 {{shown}} 件のタイトル",
   "grabDialog.assign.loading": "タイトルを検索中…",
   "grabDialog.assign.empty": "一致するライブラリのタイトルはありません。",
-  "grabDialog.assign.unlinked":
-    "リンクせずに取得 — クライアントへ直接送り、後でインポートで照合します",
   "grabDialog.gap.missing": "{{count}} 件不足",
   "grabDialog.gap.complete": "完了",
   "grabDialog.gap.wanted": "未取得",
@@ -3268,7 +3322,6 @@ const ja: LocaleDictionary = {
   "grabDialog.episodic.incomplete":
     "シーズンとエピソードは両方入力するか、両方空欄にしてください。",
   "grabDialog.client": "ダウンロードクライアント",
-  "grabDialog.client.routed": "インデクサーの割り当てに従う",
   "grabDialog.client.placeholder": "ダウンロードクライアントを選択",
   "grabDialog.client.none": "有効なダウンロードクライアントがありません。",
   "grabDialog.importPath": "インポート先パス",
@@ -3276,14 +3329,6 @@ const ja: LocaleDictionary = {
   "grabDialog.option.replace": "既存のファイルをこのリリースで置き換える",
   "grabDialog.option.acknowledge":
     "このリリースが {{codes}} により拒否されていることを理解しています",
-  "grabDialog.footer.linked": "{{name}} としてインポートされます",
-  "grabDialog.footer.unlinked":
-    "何もリンクされません — 後でインポートで照合してください",
-  "grabDialog.footer.pickTitle":
-    "ライブラリのタイトルを選ぶか、リンクせずに取得してください。",
-  "grabDialog.cta.assign": "取得して割り当て",
-  "grabDialog.cta.assignAll": "すべて取得して割り当て",
-  "grabDialog.cta.unlinked": "リンクせずに取得",
   "grabDialog.conflict": "{{name}} には進行中のダウンロードがすでにあります。",
   "grabDialog.status.unlinked": "{{name}} を {{client}} に送信しました",
   "grabDialog.status.failed": "{{name}}: {{reason}}",
@@ -3406,7 +3451,6 @@ const ja: LocaleDictionary = {
   "title.tagsLabel": "タグ",
   "title.tagsNone": "タグなし",
   "title.tagsAdd": "タグを追加…",
-  "title.tagsAllApplied": "Every defined tag is already applied",
   "title.tagsRemove": "{{label}} を外す",
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
@@ -3477,7 +3521,6 @@ const ja: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Grabbed release",
   "mediaInfo.grabbedAt": "Grabbed at",
   "mediaInfo.acquisitionScore": "Acquisition score",
-  "mediaInfo.scoringLog": "Scoring log",
   "mediaInfo.sectionReleaseListing": "Release listing",
   "mediaInfo.listingPublishedAt": "Published",
   "mediaInfo.listingAgeAtGrab": "Age at grab",
@@ -3516,7 +3559,6 @@ const ja: LocaleDictionary = {
   "lists.tab.exclusions": "除外",
   "lists.exclusions.commandDescription":
     "どのリストからも追加されないタイトル。",
-  "lists.action.enabled": "{{name}} をフォロー",
   "lists.action.retry": "再試行",
   "lists.action.syncAll": "すべて同期",
   "lists.action.syncNow": "今すぐ同期",
@@ -3607,19 +3649,11 @@ const ja: LocaleDictionary = {
   "lists.follow.kinds": "対象",
   "lists.follow.modeHeading": "新しいタイトルが載ったとき",
   "lists.follow.routesHeading": "タイトルの追加先",
-  "lists.follow.routesHelp":
-    "タイトルの種類ごとにライブラリが必要です。ライブラリがない種類は追加されません。",
   "lists.follow.filtersHeading": "フィルター",
   "lists.follow.syncHeading": "同期",
   "lists.follow.maxPerSync": "1 回の同期での最大タイトル数",
   "lists.follow.maxPerSyncPlaceholder": "上限なし",
-  "lists.follow.maxPerSyncHelp":
-    "上限を超えたタイトルは次回の同期まで待機します。",
   "lists.follow.onLeave": "タイトルがリストから外れたとき",
-  "lists.follow.onLeaveHelp":
-    "このリストが追加し、ほかのどのリストにも載っていないタイトルにのみ適用されます。リストがタイトルを削除することはありません。",
-  "lists.follow.interval":
-    "スケジュールはプロバイダーが決めます: {{interval}}ごと。",
   "lists.follow.problem.name": "リストに名前を付けてください。",
   "lists.follow.problem.kinds":
     "少なくとも 1 種類のタイトルを対象にしてください。",
@@ -3648,8 +3682,6 @@ const ja: LocaleDictionary = {
   "lists.preview.heading": "プレビュー",
   "lists.preview.nextSyncHeading": "次回の同期で追加されるもの",
   "lists.preview.run": "プレビュー",
-  "lists.preview.notRun":
-    "プレビューすると、最初の同期で追加される内容を確認できます。",
   "lists.preview.failed": "このリストをプレビューできませんでした。",
   "lists.preview.total": "リスト内",
   "lists.preview.inLibrary": "ライブラリにあり",
@@ -3746,6 +3778,8 @@ const ja: LocaleDictionary = {
     "RFC3339 形式のタイムスタンプ。まだ対象を含むリストがある間は理由 not_left_every_list で値なし",
   "settings.refLifecycleFactsListsLastListNameValue":
     "その公開リストの名前。対象が公開リストから外れたことがない場合は理由 no_public_list_left で値なし",
+  "settings.refLifecycleWatcherUserId": "Scryer ユーザーの ID。",
+  "settings.refLifecycleWatchProgressUserId": "Scryer ユーザーの ID。",
   "lists.providerSettings.heading": "プロバイダー設定",
   "lists.providerSettings.copy":
     "このサーバー上のこのプロバイダーのすべてのリストで共有されます。",
@@ -3767,10 +3801,6 @@ const ja: LocaleDictionary = {
   "lists.accounts.connect": "接続",
   "lists.accounts.connected": "接続済み",
   "lists.accounts.reconnect": "再接続",
-  "lists.accounts.manage": "管理",
-  "lists.accounts.manageTitle": "{{provider}} アカウントの管理",
-  "lists.accounts.private":
-    "このリストとアカウント情報は自分だけが閲覧できます。",
   "lists.accounts.waiting":
     "プロバイダーのウィンドウで認証を完了してください。承認は自動的に確認されます。",
   "lists.accounts.linkFailed":
@@ -3786,19 +3816,12 @@ const ja: LocaleDictionary = {
   "lists.accounts.finishing": "アカウントの接続を完了しています…",
   "lists.accounts.linked": "アカウントを接続しました。",
   "lists.accounts.returnToLists": "個人リストに戻る",
-  "lists.accounts.noProviders":
-    "個人リストのプロバイダーがインストールされていません。",
-  "lists.accounts.ownedLists": "自分のリスト",
-  "lists.accounts.statuses": "利用可能な状態：{{statuses}}",
   "lists.accounts.unlink": "アカウントの接続を解除",
   "lists.accounts.confirmUnlink": "解除を確認",
   "lists.accounts.unlinkHelp":
     "解除すると、このアカウントを使用する購読は削除されます。ライブラリのファイルは保持されます。",
   "lists.accounts.unlinked": "アカウントの接続を解除しました。",
-  "lists.accounts.personalRouting":
-    "個人リストは自分のものです。追加と検索には、選択したすべてのライブラリのタイトル管理権限が必要です。リクエストはリストポリシーとリクエストルールに従います。",
   "lists.providerApps.heading": "カスタム OAuth",
-  "lists.providerApps.settingsLabel": "リスト · カスタム OAuth",
   "lists.providerApps.copy":
     "既定のプロジェクトアプリは登録不要で使えます。このインスタンスから直接接続するために、独自の Trakt、AniList、MyAnimeList アプリを登録することもできます。",
   "lists.providerApps.simklDefault":
@@ -3875,6 +3898,7 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "いずれかのアカウントによる最新の再生の RFC3339 タイムスタンプ。誰も再生していない場合は理由 never_watched で値なし、再生に記録時刻がない場合は理由 play_time_missing(シーズンと番組では episode_play_time_missing)、すべてのアカウントが読み取られていない場合は audience_not_read で不明になります",
   "settings.lifecyclePreviewFacts": "ルールが読み取ったファクト",
+  "uiText.mON": "監視",
   "setup.sourceImportProgress": "ソースをインポート中",
   "setup.sourceImportInvalidRequest":
     "選択したソースを利用できません。ソースの検出を更新して、もう一度選択してください。",
