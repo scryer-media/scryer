@@ -3624,6 +3624,11 @@ async fn run_external_import_finalize_job(
     .await;
 
     let canceled = cancel_token.is_cancelled();
+    if outcome.is_err()
+        && let Err(error) = clear_external_import_monitor_apply_targets(&app, &actor).await
+    {
+        tracing::warn!(%session_id, %error, "could not clear unfinished external import snapshots");
+    }
     snapshot.phase = ExternalImportMonitorWarmupPhase::Ready;
     match outcome {
         Ok(()) => {
