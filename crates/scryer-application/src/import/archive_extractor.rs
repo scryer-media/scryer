@@ -812,8 +812,24 @@ pub(crate) async fn remove_download_workspace(root: &Path, owner_id: &str) -> bo
     owned && remove_owned_workspace(root).await
 }
 
+/// Refusals of the extractor's own layout: where the workspace and its
+/// output sit relative to the download. They say nothing of the archives, so
+/// they are kept as Scryer's side rather than turned into an archive failure.
+fn is_layout_refusal(error: &AppError) -> bool {
+    use crate::error_reasons::import as reasons;
+    error.validation_reason().is_some_and(|reason| {
+        [
+            reasons::ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT,
+            reasons::ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE,
+            reasons::ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY,
+            reasons::ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT,
+        ]
+        .contains(&reason)
+    })
+}
+
 fn classify_archive_failure(error: AppError) -> AppError {
-    if is_password_required_error(&error) {
+    if is_password_required_error(&error) || is_layout_refusal(&error) {
         return error;
     }
     match error {
@@ -1800,10 +1816,9 @@ fn handle_archive_plugin_response(
 /// PAR2 verification and repair now run inside the plugin, so what used to be a
 /// native validation error arrives as `Failed` plus a machine-readable
 /// `error_code`. Both halves are surfaced (`error_code` used to be dropped
-/// whenever a human message was also present), and the one code that maps onto
-/// a pre-existing native classification keeps it: a recovery set that cannot
-/// reconstruct the payload is a permanent condition in the downloaded data, not
-/// a transient host fault.
+/// whenever a human message was also present). A `Failed` response is a
+/// failure of the archives themselves unless its code names a read or write
+/// of the host's own folders.
 fn archive_plugin_failure_error(error_code: Option<&str>, message: Option<&str>) -> AppError {
     if error_code == Some("password_or_corruption") {
         // Failed responses remain terminal for this attempt. This classification
@@ -1820,37 +1835,28 @@ fn archive_plugin_failure_error(error_code: Option<&str>, message: Option<&str>)
     };
     let text = redact_archive_diagnostic(&text);
 
-    if error_code.is_some_and(|code| {
-        matches!(
-            code,
-            "par2_insufficient_recovery"
-                | "par2_ambiguous_set"
-                | "par2_ambiguous_archive"
-                | "resource_limit"
-                | "invalid_limits"
-                | "too_many_entries"
-                | "expanded_too_large"
-                | "compressed_too_large"
-                | "unsafe_input"
-                | "unsafe_path"
-                | "symlink_entry"
-                | "duplicate_path"
-                | "duplicate_volume"
-                | "missing_volume"
-                | "corrupt_archive"
-                | "archive_corrupt"
-                | "unsupported_method"
-                | "unsupported_7z_method"
-                | "xz_memory_limit"
-                | "duplicate_output_path"
-                | "par2_too_large"
-                | "par2_duplicate_path"
-        )
-    }) {
-        AppError::ArchiveExtractionFailed { message: text }
-    } else {
+    if error_code.is_some_and(plugin_failure_is_host_side) {
         AppError::Repository(text)
+    } else {
+        AppError::ArchiveExtractionFailed { message: text }
     }
+}
+
+/// The archive plugin's failure codes for a read or write of the host's own
+/// folders: the download's directory listing, the workspace it writes into,
+/// and the PAR2 scratch it stages in. They fail on Scryer's side, not on the
+/// archives; every other `Failed` response is the archives' content.
+fn plugin_failure_is_host_side(code: &str) -> bool {
+    matches!(
+        code,
+        "create_directory"
+            | "create_file"
+            | "create_output"
+            | "create_parent"
+            | "read_volumes"
+            | "par2_scratch"
+            | "par2_stage"
+    )
 }
 
 /// Validates one output directory and returns `totals` with its contents added.
@@ -4899,12 +4905,7 @@ mod tests {
     fn archive_plugin_failure_keeps_the_error_code_alongside_the_message() {
         let error = archive_plugin_failure_error(Some("par2_scan_failed"), Some("bad header"));
         assert!(
-            matches!(
-                error,
-                AppError::Repository(_)
-                    | AppError::RepositoryFailure { .. }
-                    | AppError::RepositoryFailed { .. }
-            ),
+            matches!(error, AppError::ArchiveExtractionFailed { .. }),
             "{error:?}"
         );
         let text = error.to_string();
@@ -4921,6 +4922,53 @@ mod tests {
                 .to_string()
                 .contains("only_code")
         );
+    }
+
+    // A plugin `Failed` is the archives' content, decoder and corruption codes
+    // included; only a read or write of the host's own folders is Scryer's
+    // side.
+    #[test]
+    fn a_plugin_failure_is_content_unless_it_names_a_host_folder() {
+        for code in [
+            Some("open_rar"),
+            Some("read_rar_volume"),
+            Some("extract_rar"),
+            Some("read_zip"),
+            Some("read_entry"),
+            Some("extract_file"),
+            Some("open_xz"),
+            Some("extract_xz"),
+            Some("extract_7z"),
+            Some("missing_volume"),
+            Some("par2_insufficient_recovery"),
+            Some("a_code_from_a_newer_plugin"),
+            None,
+        ] {
+            assert!(
+                matches!(
+                    archive_plugin_failure_error(code, Some("synthetic")),
+                    AppError::ArchiveExtractionFailed { .. }
+                ),
+                "{code:?}"
+            );
+        }
+        for code in [
+            "create_directory",
+            "create_file",
+            "create_output",
+            "create_parent",
+            "read_volumes",
+            "par2_scratch",
+            "par2_stage",
+        ] {
+            assert!(
+                matches!(
+                    archive_plugin_failure_error(Some(code), Some("synthetic")),
+                    AppError::Repository(_)
+                ),
+                "{code}"
+            );
+        }
     }
     /// How the scripted plugin treats one archive, keyed by file name.
     enum TreeStep {

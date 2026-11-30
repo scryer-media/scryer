@@ -12,9 +12,11 @@
 //!
 //! A download gets [`MAX_ATTEMPTS`] attempts that fail on its archives'
 //! content, spaced by a backoff; after that it is blocked until an operator
-//! retries. A failure on Scryer's side (a restart, a timeout, a full disk, a
-//! taken workspace) backs off and is retried without counting. The workspace lives as long as the
-//! download is unsettled: it goes when the download is imported, and a day
+//! retries. A failure on Scryer's side (a restart, a timeout, a full disk)
+//! is retried without counting, after a backoff that grows with each such
+//! failure in a row. A workspace path taken by something Scryer did not make
+//! holds the download until an operator retries. The workspace lives as long
+//! as the download is unsettled: it goes when the download is imported, and a day
 //! after the download ends any other way. A download the tracker stopped
 //! following, or whose client is no longer configured, counts as ended.
 //!
@@ -142,6 +144,10 @@ pub struct ArchiveExtractionRecord {
     /// with no failure since the count started, and on a row written before
     /// the kind was stored, whose attempts are then not counted.
     pub last_failure_kind: Option<ArchiveExtractionFailureKind>,
+    /// Attempts in a row that failed on Scryer's side. Their backoff grows
+    /// with it; a failure of the archives, a success and an operator retry
+    /// set it back to zero.
+    pub environment_failures: u32,
     pub output_count: u64,
     pub output_bytes: u64,
     pub next_attempt_at: Option<DateTime<Utc>>,
@@ -372,6 +378,14 @@ fn attempt_backoff(attempts: u32) -> chrono::Duration {
     }
 }
 
+/// How long after the `failures`th failure on Scryer's side in a row the next
+/// attempt may start: five minutes, doubling each time, up to six hours.
+fn environment_backoff(failures: u32) -> chrono::Duration {
+    let doublings = failures.saturating_sub(1).min(16);
+    let minutes = 5_i64.saturating_mul(1_i64 << doublings);
+    chrono::Duration::minutes(minutes.min(6 * 60))
+}
+
 /// How long a download that ended without being imported keeps its
 /// workspace.
 pub(crate) const SETTLED_WORKSPACE_RETENTION: chrono::Duration = chrono::Duration::hours(24);
@@ -425,6 +439,7 @@ impl DownloadExtractionKey {
             attempts: 1,
             last_reason_code: None,
             last_failure_kind: None,
+            environment_failures: 0,
             output_count: 0,
             output_bytes: 0,
             next_attempt_at: None,
@@ -840,6 +855,41 @@ fn count_keyless_reextraction(
     Ok(())
 }
 
+/// Settles the re-extraction counted by [`begin_keyless_reextraction`]: one
+/// that failed on Scryer's side (a timeout, a full disk, a cancelled pass)
+/// gets its attempt back, as a keyed extraction's does. A failure of the
+/// archives, a missing password and archives that are gone keep it counted,
+/// since every pass would only repeat them.
+pub(crate) fn finish_keyless_reextraction<T>(
+    app: &AppUseCase,
+    completed: &crate::CompletedDownload,
+    outcome: &AppResult<T>,
+) {
+    let Err(error) = outcome else {
+        return;
+    };
+    if !keyless_failure_is_given_back(error) {
+        return;
+    }
+    let mut counts = app
+        .runtime
+        .imports
+        .archive_workspace_upkeep
+        .keyless_reextractions
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(attempts) = counts.get_mut(&KeylessDownload::of(completed)) {
+        *attempts = attempts.saturating_sub(1);
+    }
+}
+
+fn keyless_failure_is_given_back(error: &AppError) -> bool {
+    ArchiveExtractionFailureKind::of(error) == ArchiveExtractionFailureKind::Environment
+        && !matches!(error, AppError::ArchivePasswordRequired { .. })
+        && error.validation_reason()
+            != Some(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED)
+}
+
 /// An operator retry gives a download without an extraction key its
 /// re-extraction attempts back.
 pub(crate) fn reset_keyless_reextraction(app: &AppUseCase, completed: &crate::CompletedDownload) {
@@ -908,7 +958,7 @@ pub(crate) fn workspace_occupied_error() -> AppError {
     AppError::validation_refused(
         reasons::WORKSPACE_OCCUPIED,
         "the download's extraction folder is held by something Scryer did not create for it; \
-         it is left in place",
+         it is left in place; clear it, then retry the import",
     )
 }
 
@@ -916,6 +966,15 @@ fn waiting_error() -> AppError {
     AppError::validation_refused(
         reasons::WAITING,
         "an earlier extraction of the download's archives failed; the next attempt is not due yet",
+    )
+}
+
+/// A download blocked before the cause of its failures was recorded: it stays
+/// blocked until an operator retries, as it was.
+fn held_error() -> AppError {
+    AppError::validation_refused(
+        reasons::HELD,
+        "the download's archive extraction was blocked earlier; retry the import to try again",
     )
 }
 
@@ -1106,15 +1165,19 @@ pub(crate) async fn extract_download_archives(
                 record.attempts = counted_attempts(record).saturating_sub(1);
                 record.last_reason_code = Some(reasons::INTERRUPTED.to_string());
                 record.last_failure_kind = Some(ArchiveExtractionFailureKind::Environment);
+                record.environment_failures = record.environment_failures.saturating_add(1);
                 record.updated_at = now;
                 repository.save(record).await?;
             }
-            // Only the archives' own failures block. A row blocked before the
-            // kind was stored counts as Scryer's side and is tried again.
-            ArchiveExtractionState::Blocked
-                if record.last_failure_kind == Some(ArchiveExtractionFailureKind::Content) =>
-            {
-                return Err(blocked_error());
+            // Blocked until an operator retries: by the archives' own
+            // failures, by a workspace path something else holds, or before
+            // the cause was recorded. Nothing is probed or written meanwhile.
+            ArchiveExtractionState::Blocked => {
+                return Err(match record.last_failure_kind {
+                    Some(ArchiveExtractionFailureKind::Content) => blocked_error(),
+                    Some(ArchiveExtractionFailureKind::Environment) => workspace_occupied_error(),
+                    None => held_error(),
+                });
             }
             ArchiveExtractionState::Failed
                 if record.next_attempt_at.is_some_and(|due| due > now) =>
@@ -1181,6 +1244,10 @@ pub(crate) async fn extract_download_archives(
             .as_ref()
             .filter(|record| record.state != ArchiveExtractionState::Extracted)
             .and_then(|record| record.last_failure_kind),
+        environment_failures: previous
+            .as_ref()
+            .filter(|record| record.state != ArchiveExtractionState::Extracted)
+            .map_or(0, |record| record.environment_failures),
         output_count: 0,
         output_bytes: 0,
         next_attempt_at: None,
@@ -1190,11 +1257,16 @@ pub(crate) async fn extract_download_archives(
         updated_at: now,
     };
     if occupied {
-        // A taken workspace is not the archives' fault: it backs off and is
-        // retried, never counted, until the path is cleared.
+        // A taken workspace is not the archives' fault, so it never counts,
+        // but nothing clears the path on its own: the download is held until
+        // an operator retries.
         let error = workspace_occupied_error();
         let saved = repository
-            .save(&environment_failure(base, reasons::WORKSPACE_OCCUPIED, now))
+            .save(&ArchiveExtractionRecord {
+                state: ArchiveExtractionState::Blocked,
+                next_attempt_at: None,
+                ..environment_failure(base, reasons::WORKSPACE_OCCUPIED, now)
+            })
             .await;
         if saved.is_err() {
             tracing::warn!("archive extraction refusal could not be recorded");
@@ -1230,6 +1302,7 @@ pub(crate) async fn extract_download_archives(
                     state: ArchiveExtractionState::Extracted,
                     last_reason_code: None,
                     last_failure_kind: None,
+                    environment_failures: 0,
                     output_count: output.files,
                     output_bytes: output.bytes,
                     updated_at: app.runtime.environment.now(),
@@ -1336,6 +1409,7 @@ fn failed_attempt(
         },
         last_reason_code: Some(reason.to_string()),
         last_failure_kind: Some(ArchiveExtractionFailureKind::Content),
+        environment_failures: 0,
         next_attempt_at: (!blocked).then(|| now + attempt_backoff(record.attempts)),
         updated_at: now,
         ..record
@@ -1343,19 +1417,21 @@ fn failed_attempt(
 }
 
 /// An attempt that failed on Scryer's side: it is given back, so it never
-/// blocks the download, and the next one waits out the backoff.
+/// blocks the download, and the next one waits out a backoff that grows with
+/// each such failure in a row.
 fn environment_failure(
     record: ArchiveExtractionRecord,
     reason: &str,
     now: DateTime<Utc>,
 ) -> ArchiveExtractionRecord {
-    let attempts = record.attempts.saturating_sub(1);
+    let environment_failures = record.environment_failures.saturating_add(1);
     ArchiveExtractionRecord {
         state: ArchiveExtractionState::Failed,
-        attempts,
+        attempts: record.attempts.saturating_sub(1),
         last_reason_code: Some(reason.to_string()),
         last_failure_kind: Some(ArchiveExtractionFailureKind::Environment),
-        next_attempt_at: Some(now + attempt_backoff(attempts)),
+        environment_failures,
+        next_attempt_at: Some(now + environment_backoff(environment_failures)),
         updated_at: now,
         ..record
     }
@@ -1385,6 +1461,7 @@ pub(crate) async fn reset_download_extraction(app: &AppUseCase, key: &DownloadEx
             attempts: 0,
             last_reason_code: None,
             last_failure_kind: None,
+            environment_failures: 0,
             next_attempt_at: None,
             settled_at: None,
             updated_at: app.runtime.environment.now(),
@@ -2098,6 +2175,41 @@ mod tests {
         count_keyless_reextraction(&mut counts, other).expect("another download is counted apart");
         counts.remove(&download);
         count_keyless_reextraction(&mut counts, download).expect("a retry starts the count again");
+    }
+
+    // Failures on Scryer's side back off longer each time in a row: five
+    // minutes doubling, never past six hours, and never overflowing.
+    #[test]
+    fn the_environment_backoff_grows_and_is_capped() {
+        let minutes: Vec<i64> = (1..=8)
+            .map(|failures| environment_backoff(failures).num_minutes())
+            .collect();
+        assert_eq!(minutes, vec![5, 10, 20, 40, 80, 160, 320, 360]);
+        assert_eq!(environment_backoff(0).num_minutes(), 5);
+        assert_eq!(environment_backoff(u32::MAX).num_minutes(), 360);
+    }
+
+    // A failure of the archives counts, and so does one every pass would
+    // repeat; a timeout or another failure on Scryer's side is given back.
+    #[test]
+    fn a_keyless_reextraction_gives_back_only_scryer_side_failures() {
+        let content = AppError::ArchiveExtractionFailed {
+            message: "synthetic archive is corrupt".to_string(),
+        };
+        let timeout = AppError::ArchiveExtractionTimedOut {
+            message: "synthetic extraction ran past its budget".to_string(),
+        };
+        let gone = AppError::validation_refused(
+            crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED,
+            "synthetic archives are gone",
+        );
+        let full = AppError::Repository("synthetic disk is full".to_string());
+
+        assert!(!keyless_failure_is_given_back(&content));
+        assert!(!keyless_failure_is_given_back(&password_required_error()));
+        assert!(!keyless_failure_is_given_back(&gone));
+        assert!(keyless_failure_is_given_back(&timeout));
+        assert!(keyless_failure_is_given_back(&full));
     }
 
     #[test]

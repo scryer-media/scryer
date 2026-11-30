@@ -7627,7 +7627,7 @@ const ru: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "Истекло время ожидания распаковки архива",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
-    "Распаковка архива не удалась ни с одной попытки",
+    "Распаковка архива заблокирована до повтора",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Папка тайтла требует внимания",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -8651,7 +8651,7 @@ const ru: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Архивы загрузки распаковываются; импорт ждёт их.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Папка распаковки загрузки содержит то, что Scryer для неё не создавал; она оставлена как есть.",
+    "Папка распаковки загрузки содержит то, что Scryer для неё не создавал; она оставлена как есть. Освободите её и повторите импорт.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Предыдущая распаковка архивов загрузки не удалась; следующая попытка ещё не наступила.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -8660,6 +8660,8 @@ const ru: LocaleDictionary = {
     "Распаковка архивов загрузки заняла слишком много времени; импорт повторит попытку позже.",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "Архивы загрузки не удалось распаковать ни с одной попытки; повторите импорт, чтобы попробовать снова.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "Распаковка архивов загрузки была заблокирована ранее; повторите импорт, чтобы попробовать снова.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Загружено, но файл оказался не лучше того, что уже есть в библиотеке. Заблокировано на всех индексаторах, чтобы не загружать его снова.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":

@@ -277,7 +277,7 @@ const en: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "Archive extraction timed out",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
-    "Archive extraction failed on every attempt",
+    "Archive extraction is blocked until you retry",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Title folder needs attention",
 
@@ -1287,7 +1287,7 @@ const en: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "The download's archives are being extracted; the import waits for them.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "The download's extraction folder holds something Scryer did not create for it; it is left in place.",
+    "The download's extraction folder holds something Scryer did not create for it; it is left in place. Clear it, then retry the import.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "An earlier extraction of the download's archives failed; the next attempt is not due yet.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1296,6 +1296,8 @@ const en: LocaleDictionary = {
     "Extracting the download's archives took too long; the import tries again later.",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "The download's archives failed to extract on every attempt; retry the import to try again.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "The download's archive extraction was blocked earlier; retry the import to try again.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Downloaded, but the file was no better than the one already in the library. Blocked on every indexer so it is not downloaded again.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":

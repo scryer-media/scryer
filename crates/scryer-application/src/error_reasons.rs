@@ -5524,10 +5524,11 @@ pub mod archive_extraction {
     /// is retried.
     pub const IN_PROGRESS: &str = "ARCHIVE_EXTRACTION_IN_PROGRESS";
     /// An extraction was found unfinished from an earlier run of Scryer; it
-    /// counts as a failed attempt and its partial output is removed.
+    /// does not count as a failed attempt, and its partial output is removed.
     pub const INTERRUPTED: &str = "ARCHIVE_EXTRACTION_INTERRUPTED";
     /// The download's workspace path is taken by a folder Scryer cannot prove
-    /// it created for this extraction, so nothing is extracted there.
+    /// it created for this extraction, so nothing is extracted there; the
+    /// download is held until an operator retries the import.
     pub const WORKSPACE_OCCUPIED: &str = "ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED";
     /// The archive extraction failed; the archives are untouched.
     pub const FAILED: &str = "ARCHIVE_EXTRACTION_FAILED";
@@ -5541,6 +5542,9 @@ pub mod archive_extraction {
     /// Every allowed attempt failed; no further attempt is made until an
     /// operator retries the import.
     pub const BLOCKED: &str = "ARCHIVE_EXTRACTION_BLOCKED";
+    /// The extraction was blocked before the cause of its failures was
+    /// recorded; it stays blocked until an operator retries the import.
+    pub const HELD: &str = "ARCHIVE_EXTRACTION_HELD";
     pub const ALL: &[&str] = &[
         IN_PROGRESS,
         INTERRUPTED,
@@ -5550,6 +5554,7 @@ pub mod archive_extraction {
         TIMED_OUT,
         WAITING,
         BLOCKED,
+        HELD,
     ];
 
     #[cfg(test)]

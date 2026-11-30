@@ -25170,7 +25170,7 @@ mod held_sources {
             write_video(&occupant);
 
             let error = download
-                .extract(app, Some(provider))
+                .extract(app, Some(provider.clone()))
                 .await
                 .expect_err("the path is occupied");
 
@@ -25180,10 +25180,15 @@ mod held_sources {
             );
             assert!(occupant.exists());
             assert!(output_dirs.lock().unwrap().is_empty());
-            // A taken path is not the archives' fault: the refusal backs off
-            // like a failure but is never counted toward blocking.
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            // A taken path is not the archives' fault, so it is not counted,
+            // but nothing clears it on its own: the download is held for the
+            // operator, with no attempt scheduled.
             let record = download.key.record_in(app).await.expect("recorded");
-            assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
+            assert_eq!(record.state, crate::ArchiveExtractionState::Blocked);
             assert_eq!(record.attempts, 0);
             assert_eq!(
                 record.last_failure_kind,
@@ -25193,7 +25198,27 @@ mod held_sources {
                 record.last_reason_code.as_deref(),
                 Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
             );
-            assert!(record.next_attempt_at.is_some());
+            assert_eq!(record.next_attempt_at, None);
+
+            // A later pass neither looks at the path nor writes, even once
+            // the occupant is gone.
+            std::fs::remove_dir_all(download.workspace()).unwrap();
+            let again = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("still held");
+            assert_eq!(
+                again.reason(),
+                Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
+            );
+            assert!(output_dirs.lock().unwrap().is_empty());
+            assert_eq!(download.key.record_in(app).await.unwrap(), record);
+
+            // The operator's retry extracts it.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
+            let workspace = download.extract(app, Some(provider)).await.unwrap();
+            assert!(workspace.is_some());
+            assert_eq!(output_dirs.lock().unwrap().len(), 1);
         }
 
         /// A fixed clock the test moves forward.
@@ -25239,9 +25264,10 @@ mod held_sources {
         async fn failures_on_scryers_side_never_count_toward_the_block() {
             let download = archive_download("Environment Failure Movie").await;
             let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let environment = failing_provider_with(&calls, "synthetic_host_io_error");
+            let environment = failing_provider_with(&calls, "create_output");
             let app = &download.fixture.app;
             let clock = Clock::start(app);
+            let mut backoffs = Vec::new();
             for attempt in 1..=crate::import::archive_extraction::MAX_ATTEMPTS + 2 {
                 let error = download
                     .extract(app, Some(environment.clone()))
@@ -25264,9 +25290,13 @@ mod held_sources {
                     record.last_failure_kind,
                     Some(crate::ArchiveExtractionFailureKind::Environment)
                 );
-                assert!(record.next_attempt_at.is_some_and(|due| due > clock.now()));
-                clock.advance(app, chrono::Duration::minutes(21));
+                assert_eq!(record.environment_failures, attempt);
+                let due = record.next_attempt_at.expect("a retry is scheduled");
+                backoffs.push((due - clock.now()).num_minutes());
+                clock.advance(app, chrono::Duration::hours(7));
             }
+            // Each failure in a row waits longer than the one before.
+            assert_eq!(backoffs, vec![5, 10, 20, 40, 80]);
 
             // The archives' own failures still get their full count.
             let content = failing_provider(&calls);
@@ -25295,11 +25325,19 @@ mod held_sources {
                 blocked.last_failure_kind,
                 Some(crate::ArchiveExtractionFailureKind::Content)
             );
+            assert_eq!(
+                blocked.environment_failures, 0,
+                "a content failure ends the run"
+            );
             assert!(download.archive.exists());
         }
 
+        // A row blocked before the failure kind was stored stays blocked as it
+        // was: no plugin runs, nothing is written, and the refusal is a hold
+        // the operator clears, never the archives' own block that ends a
+        // torrent.
         #[tokio::test]
-        async fn a_block_stored_without_a_failure_kind_is_tried_again() {
+        async fn a_block_stored_without_a_failure_kind_stays_held() {
             let download = archive_download("Legacy Block Movie").await;
             let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let provider = failing_provider(&calls);
@@ -25315,24 +25353,36 @@ mod held_sources {
                 Some(crate::error_reasons::archive_extraction::FAILED.to_string());
             download.key.save_in(app, &legacy).await;
 
+            clock.advance(app, chrono::Duration::days(2));
+            let error = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("the legacy block holds");
+
+            assert_eq!(calls_of(&calls), 0, "nothing was extracted again");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::HELD)
+            );
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            assert_eq!(download.key.record_in(app).await.unwrap(), legacy);
+
+            // The operator's retry runs it with a fresh count.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
             let error = download
                 .extract(app, Some(provider))
                 .await
                 .expect_err("the archive is corrupt");
-
-            assert_eq!(calls_of(&calls), 1, "the legacy block did not hold");
+            assert_eq!(calls_of(&calls), 1);
             assert_eq!(
                 error.reason(),
-                Some(crate::error_reasons::archive_extraction::FAILED),
-                "its old attempts were not counted"
+                Some(crate::error_reasons::archive_extraction::FAILED)
             );
             let record = download.key.record_in(app).await.unwrap();
-            assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
             assert_eq!(record.attempts, 1);
-            assert_eq!(
-                record.last_failure_kind,
-                Some(crate::ArchiveExtractionFailureKind::Content)
-            );
         }
 
         fn calls_of(calls: &Arc<std::sync::atomic::AtomicUsize>) -> usize {

@@ -11,8 +11,8 @@ use scryer_application::{
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const COLUMNS: &str = "client_id, client_item_id, state, workspace_path, archive_digest, \
-                       attempts, last_reason_code, last_failure_kind, output_count, output_bytes, \
-                       next_attempt_at, settled_at, created_at, updated_at";
+                       attempts, last_reason_code, last_failure_kind, environment_failures, \
+                       output_count, output_bytes, next_attempt_at, settled_at, created_at, updated_at";
 
 /// `archive_extractions` (migration 0357): one row per tracked download whose
 /// archive workspace is on disk. Reads and writes are by primary key, except
@@ -88,6 +88,9 @@ fn record_from_row(row: &SqlRow) -> AppResult<ArchiveExtractionRecord> {
                 })
             })
             .transpose()?,
+        environment_failures: row
+            .i64("environment_failures")?
+            .clamp(0, i64::from(u32::MAX)) as u32,
         output_count: row.i64("output_count")?.max(0) as u64,
         output_bytes: row.i64("output_bytes")?.max(0) as u64,
         next_attempt_at: row.opt_timestamp("next_attempt_at")?,
@@ -188,7 +191,7 @@ impl ArchiveExtractionRepository for ArchiveExtractionStore {
                     SqlExec::Tx(tx),
                     &format!(
                         "INSERT INTO archive_extractions ({COLUMNS}) \
-                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}) \
+                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}) \
                          ON CONFLICT(client_id, client_item_id) DO UPDATE SET \
                             state = excluded.state, \
                             workspace_path = excluded.workspace_path, \
@@ -196,6 +199,7 @@ impl ArchiveExtractionRepository for ArchiveExtractionStore {
                             attempts = excluded.attempts, \
                             last_reason_code = excluded.last_reason_code, \
                             last_failure_kind = excluded.last_failure_kind, \
+                            environment_failures = excluded.environment_failures, \
                             output_count = excluded.output_count, \
                             output_bytes = excluded.output_bytes, \
                             next_attempt_at = excluded.next_attempt_at, \
@@ -212,6 +216,7 @@ impl ArchiveExtractionRepository for ArchiveExtractionStore {
                         SqlArg::I64(i64::from(record.attempts)),
                         SqlArg::OptText(record.last_reason_code),
                         SqlArg::OptText(record.last_failure_kind.map(|kind| kind.as_str().to_string())),
+                        SqlArg::I64(i64::from(record.environment_failures)),
                         SqlArg::I64(i64::try_from(record.output_count).unwrap_or(i64::MAX)),
                         SqlArg::I64(i64::try_from(record.output_bytes).unwrap_or(i64::MAX)),
                         SqlArg::OptTimestamp(record.next_attempt_at),
@@ -432,6 +437,7 @@ mod tests {
             attempts: 1,
             last_reason_code: None,
             last_failure_kind: None,
+            environment_failures: 0,
             output_count: 0,
             output_bytes: 0,
             next_attempt_at: None,
@@ -455,6 +461,7 @@ mod tests {
             state: ArchiveExtractionState::Extracted,
             last_reason_code: Some("ARCHIVE_EXTRACTION_INTERRUPTED".to_string()),
             last_failure_kind: Some(ArchiveExtractionFailureKind::Environment),
+            environment_failures: 4,
             output_count: 3,
             output_bytes: 5_000_000_000,
             next_attempt_at: Some(at(5)),
