@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import cs from "./locales/cs.ts";
 import en from "./locales/en.ts";
 import ru from "./locales/ru.ts";
 import type { LocaleDictionary } from "./types.ts";
 
 /** Locales translated in full. Each must keep covering every English key. */
-const COMPLETE_LOCALES: Record<string, LocaleDictionary> = { ru };
+const COMPLETE_LOCALES: Record<string, LocaleDictionary> = { cs, ru };
 
 const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
 
