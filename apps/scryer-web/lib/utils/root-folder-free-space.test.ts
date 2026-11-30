@@ -37,11 +37,11 @@ const t = (key: string, params?: Record<string, string>) =>
 test("a root with a current figure shows it as free space", () => {
   assert.equal(
     rootFolderFreeSpaceLabel({ availableBytes: 1_649_267_441_664 }, t),
-    "dashboard.storageFree:1.5 TB",
+    "dashboard.storageFree:1.5 TiB",
   );
   assert.equal(
     rootFolderFreeSpaceLabel({ availableBytes: "2147483648" }, t),
-    "dashboard.storageFree:2.0 GB",
+    "dashboard.storageFree:2.0 GiB",
   );
 });
 
