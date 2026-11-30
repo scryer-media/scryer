@@ -451,34 +451,1020 @@ const es: LocaleDictionary = {
     "La explicación de lanzamiento restaurada presente está codificada como null.",
   "error.reason.DATASTORE_RESTORED_JSON_INVALID":
     "El valor restaurado contiene JSON no válido.",
+  "error.reason.DATASTORE_RESTORED_REQUIRED_VALUE_NULL":
+    "Un valor restaurado obligatorio es null.",
+  "error.reason.DATASTORE_RESTORED_TABLE_ROW_COUNT_MISMATCH":
+    "El número de filas de la tabla restaurada no coincide con la copia de seguridad.",
+  "error.reason.DATASTORE_URL_INVALID": "SCRYER_DB_URL no válido.",
+  "error.reason.DATASTORE_URL_SCHEME_UNSUPPORTED":
+    "La URL del almacén de datos debe usar SQLite o PostgreSQL.",
+  "error.reason.DISCOVERY_CONTEXT_CHANGE_TYPE_UNSUPPORTED":
+    "Un tipo de cambio de contexto de descubrimiento no es compatible.",
+  "error.reason.DISCOVERY_HOME_HERO_NOT_FOUND":
+    "No se encontró el destacado de inicio de descubrimiento.",
+  "error.reason.DISCOVERY_INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT":
+    "La recarga incremental de descubrimiento resuelve más de 250 sujetos modificados, por encima del límite de SMG.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON":
+    "Un cambio de descubrimiento pendiente tiene un JSON de sujeto anterior no válido.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON":
+    "Un cambio de descubrimiento pendiente tiene un JSON de sujeto sin procesar no válido.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON":
+    "A un cambio de descubrimiento pendiente le falta su JSON de sujeto sin procesar.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY":
+    "A un cambio de descubrimiento pendiente le falta su clave de sujeto.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY":
+    "A una nueva coincidencia de descubrimiento pendiente le falta su clave de sujeto anterior.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
+    "A una eliminación de descubrimiento pendiente le falta su clave de sujeto.",
+  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "JSON de configuración del cliente de descarga no válido.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "JSON de configuración del cliente de descarga no válido.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
     "Los mapeos de rutas remotas guardados no son válidos.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
+    "Una línea de asignación de rutas remotas repite una ruta remota que ya está asignada.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
+    "Cada línea de asignación de rutas remotas debe usar el formato REMOTE => LOCAL.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID":
+    "La ruta local de una asignación de rutas remotas debe ser absoluta.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE":
+    "La ruta remota de una asignación de rutas remotas no puede terminar con espacios en blanco.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE":
+    "La ruta remota de una asignación de rutas remotas no puede empezar con espacios en blanco.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH":
+    "A una línea de asignación de rutas remotas le falta su ruta local.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
+    "A una línea de asignación de rutas remotas le falta su ruta remota.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "No hay ninguna instalación en curso de este plugin.",
+  "error.reason.EVENTS_EPISODE_NOT_FOUND": "No se encontró el episodio.",
+  "error.reason.EVENTS_LIBRARY_ACCESS_DENIED":
+    "No tienes acceso a esta biblioteca.",
+  "error.reason.EXTERNAL_ACCOUNT_IDENTITY_MISMATCH":
+    "La cuenta externa ya está vinculada a otra identidad del proveedor.",
+  "error.reason.EXTERNAL_ACCOUNT_LINKED_ELSEWHERE":
+    "Esta cuenta ya está vinculada a otro usuario.",
+  "error.reason.EXTERNAL_IMPORT_API_VERSION_EXPECTED_ONE_UNSUPPORTED":
+    "La versión de la API de la aplicación externa no es compatible.",
+  "error.reason.EXTERNAL_IMPORT_COULD_NOT_DETERMINE_VERSION":
+    "No se pudo determinar la versión de la aplicación externa.",
+  "error.reason.EXTERNAL_IMPORT_DID_NOT_REPORT_API_VERSION":
+    "La aplicación externa no indicó ninguna versión de API.",
+  "error.reason.EXTERNAL_IMPORT_INVALID_HOST":
+    "La URL de origen tiene un host no válido.",
+  "error.reason.EXTERNAL_IMPORT_SESSION_GONE":
+    "La sesión de importación ya no existe. Vuelve a conectarte.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_APPLICATION_MISMATCH":
+    "La URL de origen pertenece a otra aplicación.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_INVALID":
+    "La URL de origen no es válida.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_QUERY_OR_FRAGMENT":
+    "La URL de origen no debe incluir una cadena de consulta ni un fragmento.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNREACHABLE":
+    "No se pudo contactar con la aplicación de origen. Comprueba la URL y que esté en ejecución.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNAUTHORIZED":
+    "La aplicación de origen rechazó la clave de API.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RATE_LIMITED":
+    "Demasiadas solicitudes a la aplicación de origen. Inténtalo de nuevo en breve.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
+    "La aplicación de origen no ofrece la API esperada. Comprueba la URL y su ruta base.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
+    "La aplicación de origen devolvió una respuesta que Scryer no pudo leer.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
+    "La aplicación de origen devolvió más datos de los que Scryer acepta.",
+  "error.reason.RULE_IMPORT_INVALID_REQUEST":
+    "Esta solicitud de importación de reglas no es válida.",
+  "error.reason.RULE_IMPORT_REQUEST_CHANGED":
+    "Esta importación ya se inició con otro origen. Inicia una importación nueva.",
+  "error.reason.RULE_IMPORT_NOT_OWNED":
+    "Esta importación de reglas no existe o pertenece a otro usuario.",
+  "error.reason.RULE_IMPORT_QUEUE_FULL":
+    "Hay demasiadas importaciones de reglas en curso. Espera a que termine una.",
+  "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
+    "Se requiere una clave de API para este origen.",
+  "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
+    "Scryer aún no puede convertir reglas de este origen.",
+  "error.reason.RULE_IMPORT_FETCH_FAILED":
+    "No se pudieron leer las reglas de la aplicación de origen.",
+  "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
+    "El origen tiene más reglas de las que acepta una importación.",
+  "error.reason.RULE_IMPORT_INTERRUPTED":
+    "La importación de reglas se interrumpió antes de terminar.",
+  "error.reason.RULE_IMPORT_ALREADY_EXISTS":
+    "Ya existe una regla con este nombre, así que se omitió.",
+  "error.reason.RULE_IMPORT_ITEM_FAILED": "No se pudo importar esta regla.",
+  "error.reason.RULE_IMPORT_PROFILES_UNAVAILABLE":
+    "No se pudieron leer algunos perfiles de calidad del origen.",
+  "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
+    "El origen hace referencia a más aplicaciones conectadas de las que lee una importación.",
+  "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
+    "Este formato personalizado usa condiciones que Scryer no puede convertir, así que no se guardó ninguna regla.",
+  "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
+    "No se pudo leer este formato personalizado, así que no se guardó ninguna regla.",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
+    "Los perfiles de calidad puntúan este formato de forma distinta y Scryer no puede asociar algunos de ellos a un único perfil de calidad de Scryer. La regla puntúa 0 hasta que la revises.",
+  "error.reason.RULE_IMPORT_PLAN_FAILED":
+    "Scryer no pudo preparar la importación a partir de sus propios ajustes. No se guardó ninguna regla.",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
+    "La puntuación sigue al perfil de calidad de Scryer con el mismo nombre.",
+  "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
+    "Todos los perfiles de calidad puntúan este formato con 0, así que la regla puntúa 0.",
+  "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
+    "No se pudo traducir este grupo de reglas, así que se guardó como regla inicial para terminarla a mano.",
+  "error.reason.MAINTAINERR_IMPORT_JSON_TOO_LARGE":
+    "Maintainerr devolvió más datos de los que lee una importación.",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_JSON_INVALID":
+    "No se pudieron leer los grupos de reglas de Maintainerr.",
+  "error.reason.MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID":
+    "No se pudo leer el catálogo de reglas de Maintainerr.",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_TOO_MANY":
+    "Maintainerr contiene más grupos de reglas de los que acepta una importación.",
+  "error.reason.MAINTAINERR_IMPORT_PROFILES_JSON_INVALID":
+    "No se pudieron leer los perfiles de calidad de Sonarr o Radarr que devolvió Maintainerr.",
+  "error.reason.EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED":
+    "Esta versión de la aplicación externa no es compatible; se requiere una versión principal más reciente.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER":
+    "No se puede reclamar una raíz de biblioteca como carpeta de título.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE":
+    "No se puede comparar la carpeta con una carpeta que pertenece a otro título.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE":
+    "No se puede inspeccionar una carpeta que pertenece a otro título.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER":
+    "No se puede inspeccionar la carpeta del título.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER":
+    "No se puede resolver la carpeta del título.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE":
+    "La carpeta ya pertenece a otro título.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY":
+    "La carpeta registrada del título es una raíz de biblioteca, no una carpeta de título; corrige primero la carpeta del título.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE":
+    "La carpeta se solapa con una carpeta que pertenece a otro título.",
+  "error.reason.FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT":
+    "No se puede reclamar una carpeta de título fuera de las raíces de su biblioteca.",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER":
+    "El destino de restauración desde la papelera se solapa con la carpeta de otro título; se conservaron los archivos reciclados.",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER":
+    "La ruta de restauración desde la papelera está fuera de la carpeta actual del título; resuelve el cambio de carpeta antes de restaurar.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER":
+    "Este título ya es propietario de otra carpeta.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED":
+    "La carpeta del título cambió mientras se guardaba esto. Recarga e inténtalo de nuevo.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID":
+    "La carpeta del título debe ser una ruta absoluta sin recorrido a la carpeta superior.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR":
+    "Falta la unidad o el volumen de la carpeta del título.",
+  "error.missingDriveNamed":
+    "No se puede llegar a la carpeta del título {{titleFolder}}: falta la unidad o el volumen {{missingDrive}}.",
+  "error.weaverVersionUnsupportedNamed":
+    "Los torrents necesitan Weaver {{requiredVersion}} o posterior; este Weaver indica la versión {{reportedVersion}}.",
+  "error.unprovenLinkLeftBehindNamed":
+    "No se pudo comprobar que un enlace creado en el destino fuera el origen ni se pudo quitar, así que sigue en {{leftBehindPath}}. Se conservó el origen; revisa esa ruta antes de volver a intentarlo.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
+    "Se requiere la ruta de la carpeta del título.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY":
+    "Una raíz de medios configurada está vacía.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY":
+    "Una raíz de medios configurada no es un directorio.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK":
+    "Una raíz de medios configurada es un enlace simbólico.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE":
+    "Una raíz de medios configurada no está disponible.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
+    "No se puede leer una raíz de medios configurada.",
+  "error.reason.HTTP_API_EXPLORER_DISABLED":
+    "El explorador de API está desactivado.",
+  "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
+    "Modo de acceso del explorador de API duplicado.",
+  "error.reason.HTTP_API_EXPLORER_MODE_INVALID":
+    "Modo de acceso del explorador de API no válido.",
+  "error.reason.HTTP_API_EXPLORER_SESSION_CHANGED":
+    "La sesión del explorador de API cambió.",
+  "error.reason.HTTP_API_EXPLORER_WEB_SESSION_REQUIRED":
+    "El explorador de API requiere una sesión web.",
+  "error.reason.HTTP_AUTHORIZATION_HEADER_INVALID":
+    "Encabezado de autorización no válido.",
+  "error.reason.HTTP_BACKUP_BUNDLE_NOT_FOUND":
+    "No se encontró el paquete de copia de seguridad.",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_INVALID":
+    "La autorización de descarga de la copia de seguridad no es válida.",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_REQUIRED":
+    "Se requiere autorización para descargar la copia de seguridad.",
+  "error.reason.HTTP_BACKUP_FILENAME_INVALID":
+    "Nombre de archivo de copia de seguridad no válido.",
+  "error.reason.HTTP_BACKUP_METADATA_NOT_FOUND":
+    "No se encontraron los metadatos de la copia de seguridad.",
+  "error.reason.HTTP_BACKUP_TICKET_QUERY_FORBIDDEN":
+    "No se acepta el ticket de descarga de la copia de seguridad en la consulta.",
+  "error.reason.HTTP_RELEASE_DOWNLOAD_REQUEST_INVALID":
+    "Solicitud de descarga de lanzamiento no válida.",
+  "error.reason.IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE":
+    "La semilla del administrador predeterminado cambió durante el arranque.",
+  "error.reason.IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED":
+    "Una clave de API con este ID de búsqueda no está gestionada por el entorno.",
+  "error.reason.IDENTITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "Se invalidó la sesión de autenticación.",
+  "error.reason.IDENTITY_EMBY_ACCOUNT_DISABLED":
+    "La cuenta de Emby está desactivada.",
+  "error.reason.IDENTITY_EMBY_API_KEY_LIST_ACCESS_DENIED":
+    "El administrador de Emby no puede listar las claves de API.",
+  "error.reason.IDENTITY_EMBY_AVATAR_ID_INVALID":
+    "Identificador de avatar de Emby no válido.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_INVALID":
+    "La URL base de Emby no es válida.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN":
+    "La URL base de Emby no puede contener segmentos de ruta.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_UNSAFE":
+    "La URL base de Emby debe ser una URL HTTP(S) absoluta sin credenciales, consulta ni fragmento.",
+  "error.reason.IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID":
+    "Credenciales de Emby Connect no válidas.",
+  "error.reason.IDENTITY_EMBY_CONNECT_SERVER_ACCESS_DENIED":
+    "La cuenta de Emby Connect no puede acceder al servidor configurado.",
+  "error.reason.IDENTITY_EMBY_CONNECT_SIGN_IN_FAILED":
+    "Falló el inicio de sesión en Emby Connect.",
+  "error.reason.IDENTITY_EMBY_CREDENTIALS_INVALID":
+    "Credenciales de Emby no válidas.",
+  "error.reason.IDENTITY_EMBY_CREDENTIAL_INVALID":
+    "La credencial de Emby no es válida.",
+  "error.reason.IDENTITY_EMBY_ENDPOINT_URL_INVALID":
+    "La URL del endpoint de Emby no es válida.",
+  "error.reason.IDENTITY_EMBY_LOCAL_ADMINISTRATOR_REQUIRED":
+    "La cuenta de Emby debe ser un administrador local.",
+  "error.reason.IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH":
+    "La identidad del servidor Emby no coincide con la conexión guardada.",
+  "error.reason.IDENTITY_EMBY_SERVER_NOT_RECOGNIZED":
+    "La URL proporcionada no es un servidor Emby.",
+  "error.reason.IDENTITY_EMBY_USER_LIST_ACCESS_DENIED":
+    "La clave de API de Emby no es válida o no puede listar usuarios.",
+  "error.reason.IDENTITY_EMBY_USER_VERIFICATION_FAILED":
+    "Falló la verificación del usuario de Emby.",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED":
+    "La identidad de la cuenta externa debe estar presente al reclamarla.",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
+    "No se encontró la cuenta externa.",
+  "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
+    "La cuenta de Jellyfin debe ser de administrador para crear una clave de API de Scryer.",
+  "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
+    "Credenciales de administrador de Jellyfin no válidas.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
+    "El token de administrador de Jellyfin no puede listar las claves de API.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_UNAVAILABLE":
+    "La clave de API de Jellyfin no está disponible.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_URL_INVALID":
+    "La URL de la clave de API de Jellyfin no es válida.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_USER_LIST_ACCESS_DENIED":
+    "La clave de API de Jellyfin no es válida o no tiene acceso a la lista de usuarios.",
+  "error.reason.IDENTITY_JELLYFIN_AUTHENTICATION_URL_INVALID":
+    "La URL de autenticación de Jellyfin no es válida.",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_INVALID":
+    "La URL base de Jellyfin no es válida.",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_QUERY_FRAGMENT_FORBIDDEN":
+    "La URL base de la conexión de Jellyfin no debe incluir una consulta ni un fragmento.",
+  "error.reason.IDENTITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Credenciales de Jellyfin no válidas.",
+  "error.reason.IDENTITY_JELLYFIN_SERVER_NOT_RECOGNIZED":
+    "La URL proporcionada no se identificó como un servidor Jellyfin.",
+  "error.reason.IDENTITY_JELLYFIN_SYSTEM_INFO_URL_INVALID":
+    "La URL de información del sistema de Jellyfin no es válida.",
+  "error.reason.IDENTITY_JELLYFIN_USERS_URL_INVALID":
+    "La URL de usuarios de Jellyfin no es válida.",
+  "error.reason.IDENTITY_JELLYFIN_USER_ID_INVALID":
+    "El ID de usuario de Jellyfin no es válido.",
+  "error.reason.IDENTITY_JELLYFIN_USER_LIST_ACCESS_DENIED":
+    "La clave de API de Jellyfin no es válida o no puede listar usuarios.",
+  "error.reason.IDENTITY_JELLYFIN_USER_URL_INVALID":
+    "La URL de usuario de Jellyfin no es válida.",
+  "error.reason.IDENTITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Falló la verificación del usuario de Jellyfin.",
+  "error.reason.IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED":
+    "No se puede quitar el último método de inicio de sesión disponible.",
+  "error.reason.IDENTITY_LOGIN_VERIFICATION_CHALLENGE_NOT_FOUND":
+    "No se encontró el desafío de verificación de inicio de sesión.",
+  "error.reason.IDENTITY_MEDIA_SERVER_BASE_URL_INVALID":
+    "La URL base del servidor multimedia no es válida.",
+  "error.reason.IDENTITY_MEDIA_SERVER_REFRESH_API_KEY_REQUIRED":
+    "La actualización del servidor multimedia requiere una clave de API.",
+  "error.reason.IDENTITY_MEDIA_SERVER_SCAN_API_KEY_REQUIRED":
+    "El escaneo del catálogo del servidor multimedia requiere una clave de API.",
+  "error.reason.IDENTITY_MEDIA_SERVER_SIGNAL_USER_ID_REQUIRED":
+    "Leer una señal del servidor multimedia requiere un id de usuario del proveedor.",
+  "error.reason.IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "El cliente OAuth está desactivado o no está disponible.",
+  "error.reason.IDENTITY_OAUTH_GRANT_NOT_FOUND":
+    "No se encontró la concesión OAuth.",
+  "error.reason.IDENTITY_PASSKEY_DELETION_SESSION_STALE":
+    "La sesión de eliminación de la clave de acceso ya no es la actual.",
+  "error.reason.IDENTITY_PASSKEY_ENROLLMENT_SESSION_STALE":
+    "La sesión de registro de la clave de acceso ya no es la actual.",
+  "error.reason.IDENTITY_PASSWORD_CHANGE_NOT_REQUIRED":
+    "Ya no es necesario cambiar la contraseña.",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_INVALID":
+    "Token de autenticación de Plex no válido.",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_REQUIRED":
+    "Se requiere el token de autenticación de Plex.",
+  "error.reason.IDENTITY_PLEX_REFRESH_SERVER_REQUIRED":
+    "La actualización de Plex requiere un servidor seleccionado.",
+  "error.reason.IDENTITY_PLEX_SCAN_SERVER_REQUIRED":
+    "El escaneo del catálogo de Plex requiere un servidor seleccionado.",
+  "error.reason.IDENTITY_PLEX_SERVER_ACCESS_DENIED":
+    "La cuenta de Plex no tiene acceso al servidor configurado.",
+  "error.reason.IDENTITY_PLEX_USER_LIST_ACCESS_DENIED":
+    "El token de Plex no es válido o no puede listar usuarios.",
+  "error.reason.IDENTITY_RECOVERY_CODE_SESSION_STALE":
+    "La sesión de reemplazo de códigos de recuperación ya no es la actual.",
+  "error.reason.IDENTITY_TOTP_CHALLENGE_NOT_FOUND":
+    "No se encontró el desafío TOTP.",
+  "error.reason.IDENTITY_TOTP_CREDENTIAL_NOT_FOUND":
+    "No se encontró la credencial TOTP.",
+  "error.reason.IDENTITY_TOTP_DISABLEMENT_SESSION_STALE":
+    "La sesión de desactivación de TOTP ya no es la actual.",
+  "error.reason.IDENTITY_TOTP_ENROLLMENT_SESSION_STALE":
+    "La sesión de registro de TOTP ya no es la actual.",
+  "error.reason.IDENTITY_USER_NOT_FOUND": "No se encontró el usuario.",
+  "error.reason.IDENTITY_USER_UI_SETTINGS_NOT_FOUND":
+    "No se encontraron los ajustes de interfaz del usuario.",
   "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
     "No se encontró el desafío WebAuthn.",
   "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
     "No se encontró la credencial WebAuthn.",
+  "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
+    "No se encontró el flujo de importación activo.",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
+    "Se superó el límite de directorios o de profundidad al explorar archivos comprimidos.",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED":
+    "Se superó el límite de entradas al explorar archivos comprimidos.",
+  "error.reason.IMPORT_ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY":
+    "Una entrada del archivo comprimido sale del directorio de extracción.",
+  "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
+    "Se están extrayendo los archivos comprimidos de la descarga; la importación los espera.",
+  "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
+    "La carpeta de extracción de la descarga contiene algo que Scryer no creó para ella; se deja como está. Vacíala y luego reintenta la importación.",
+  "error.reason.ARCHIVE_EXTRACTION_WAITING":
+    "Una extracción anterior de los archivos comprimidos de la descarga falló; aún no toca el siguiente intento.",
+  "error.reason.ARCHIVE_EXTRACTION_FAILED":
+    "No se pudieron extraer los archivos comprimidos de la descarga; la importación lo volverá a intentar más tarde.",
+  "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT":
+    "Extraer los archivos comprimidos de la descarga tardó demasiado; la importación lo volverá a intentar más tarde.",
+  "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
+    "No se pudieron extraer los archivos comprimidos de la descarga en ningún intento; reintenta la importación para volver a probar.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "La extracción de los archivos comprimidos de la descarga se bloqueó antes; reintenta la importación para volver a probar.",
+  "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
+    "Se descargó, pero el archivo no era mejor que el que ya está en la biblioteca. Se bloqueó en todos los indexadores para que no se vuelva a descargar.",
+  "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
+    "La extracción del archivo comprimido requiere un destino de importación resuelto antes de preparar la salida.",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP":
+    "El archivo comprimido contiene archivos comprimidos anidados a más de 2 niveles de profundidad.",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES":
+    "El archivo comprimido contiene más de 16 archivos comprimidos anidados.",
+  "error.reason.IMPORT_ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING":
+    "El archivo comprimido coincidió con un título, pero sus archivos extraídos no se pudieron mover al destino del título sin copiarlos.",
+  "error.reason.IMPORT_ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE":
+    "El directorio de salida del archivo comprimido no está dentro del espacio de preparación.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION":
+    "El plugin de archivos comprimidos no admite la extracción de este formato.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE":
+    "La salida del manifiesto del plugin de archivos comprimidos no es un archivo normal.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH":
+    "El manifiesto del plugin de archivos comprimidos indica un tamaño distinto para un archivo extraído.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK":
+    "La salida del plugin de archivos comprimidos contiene un enlace simbólico.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES":
+    "La salida del plugin de archivos comprimidos contiene demasiados directorios.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES":
+    "La salida del plugin de archivos comprimidos contiene demasiadas entradas.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES":
+    "La salida del plugin de archivos comprimidos contiene demasiados archivos.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES":
+    "La salida del plugin de archivos comprimidos supera el límite de 2 TiB.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE":
+    "La salida del plugin de archivos comprimidos no es un archivo normal.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE":
+    "La salida del plugin de archivos comprimidos es demasiado grande.",
+  "error.reason.IMPORT_ARCHIVE_REEXTRACTION_FAILED":
+    "El archivo comprimido coincidió con un título, pero no se pudo volver a extraer en el destino del título.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT":
+    "El origen del archivo comprimido está dentro de su propia salida de extracción.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY":
+    "Los metadatos del origen del archivo comprimido salen de su directorio de origen.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT":
+    "Los metadatos del origen del archivo comprimido superan el límite de entradas.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE":
+    "Los metadatos del origen del archivo comprimido deben identificar un archivo normal.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
+    "El origen del archivo comprimido no es un directorio normal.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
+    "El origen del archivo comprimido no debe ser un enlace simbólico.",
+  "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
+    "El directorio de salida de preparación del archivo comprimido no está vacío.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Los resultados de la comprobación de importación de Sonarr o Radarr ya no están disponibles. Vuelve a iniciar la comprobación.",
+  "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
+    "La importación cambió mientras se solicitaba el reintento; actualiza su historial.",
+  "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
+    "La limpieza registrada no tiene una atribución de enrutamiento válida.",
+  "error.reason.IMPORT_CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS":
+    "El localizador de limpieza está reutilizado o la identidad es ambigua.",
+  "error.reason.IMPORT_CLEANUP_STATE_INVALID":
+    "El estado de limpieza registrado no es válido.",
+  "error.reason.IMPORT_CLEANUP_TARGET_IS_OUTPUT_ROOT":
+    "Se rechaza eliminar la raíz de salida del cliente de descarga.",
+  "error.reason.IMPORT_CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT":
+    "Se rechaza eliminar el contenido del cliente de descarga porque se solapa con una raíz de biblioteca configurada.",
+  "error.reason.IMPORT_CLIENT_DOES_NOT_REPORT_COMPLETED_DOWNLOAD":
+    "El cliente no indica una descarga completada; el reintento de importación no puede reiniciar una descarga fallida o activa.",
+  "error.reason.IMPORT_CLIENT_JOB_ID_NOW_BELONGS_DIFFERENT_DOWNLOAD":
+    "El ID de tarea del cliente pertenece ahora a otra descarga; usa la importación manual para los archivos conservados.",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE":
+    "El subtítulo indicado por el cliente no es un archivo normal.",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_REPARSE_POINT":
+    "El subtítulo indicado por el cliente es un punto de reanálisis.",
+  "error.reason.IMPORT_CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY":
+    "El cliente devolvió otra identidad de descarga; actualiza y reintenta.",
+  "error.reason.IMPORT_COMPLETED_DOWNLOAD_NOT_OBSERVED_YET":
+    "Aún no se ha observado la descarga completada; vuelve a liberarla cuando se haya observado.",
+  "error.reason.IMPORT_COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY":
+    "El origen completado no tiene una identidad de descarga fiable; usa la importación manual.",
+  "error.reason.IMPORT_COPY_KEPT_SOURCE_GONE":
+    "La copia se conservó en su destino porque el origen ya no contiene el archivo.",
+  "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
+    "No se pudo saber si el destino existente es el propio archivo de origen. No se eliminó nada. Si se muestra una ruta conservada, el origen está allí en lugar de con su propio nombre.",
+  "error.reason.IMPORT_DESTINATION_IS_SOURCE":
+    "El destino existente es el propio archivo de origen, así que eliminar el origen eliminaría la única copia. No se eliminó nada.",
+  "error.reason.IMPORT_DESTINATION_OCCUPIED":
+    "Ya hay en el destino un archivo que esta importación no colocó. No se reemplazó nada allí.",
+  "error.reason.IMPORT_DISC_IMPORT_TARGETS_INVALID":
+    "Los destinos de la importación del disco deben coincidir exactamente con sus asignaciones explícitas de episodios.",
+  "error.reason.IMPORT_DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET":
+    "La selección del disco no puede incluir un destino de episodio o de película de serie aparte.",
+  "error.reason.IMPORT_DISC_SELECTION_MAPPING_LIMIT_EXCEEDED_INVALID":
+    "Selección de disco no válida o límite de asignaciones superado.",
+  "error.reason.IMPORT_DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS":
+    "Los títulos del disco requieren asignaciones explícitas y distintas a un solo episodio.",
+  "error.reason.IMPORT_DISK_FULL":
+    "No hay suficiente espacio en disco para importar el archivo.",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED":
+    "Esta descarga ya se está importando.",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_SETTLED":
+    "La descarga ya está resuelta; actualiza su historial.",
+  "error.reason.IMPORT_DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION":
+    "Esta descarga está esperando la conciliación del reintento de importación.",
+  "error.reason.IMPORT_DOWNLOAD_BUSY_IMPORT_CHANGED":
+    "La descarga está ocupada o la importación cambió; actualiza y reintenta.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND":
+    "La descarga completada del cliente de descarga no está disponible para limpiar su contenido.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_CONFIGURATION_NO_LONGER_MATCHES_SOURCE":
+    "La configuración del cliente de descarga ya no coincide con este origen; usa la importación manual.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_NOT_FOUND":
+    "No se encontró el cliente de descarga.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PATH_MAPPING_UNUSABLE_LOCAL_ROOT":
+    "La asignación de rutas del cliente de descarga tiene una raíz local inutilizable.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY":
+    "El punto de control de limpieza del contenido del cliente de descarga no es un directorio.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID":
+    "La limpieza del contenido del cliente de descarga requiere un id de cliente configurado.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID":
+    "La ruta del contenido del cliente de descarga debe ser absoluta.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK":
+    "La ruta del contenido del cliente de descarga no es un archivo, un directorio ni un enlace simbólico.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT":
+    "La ruta del contenido del cliente de descarga está fuera de la raíz de salida del cliente.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_TRAVERSES_SYMLINK":
+    "La ruta del contenido del cliente de descarga pasa por un enlace simbólico.",
+  "error.reason.IMPORT_DOWNLOAD_FAILED":
+    "La descarga falló; reintenta la descarga antes de importar.",
+  "error.reason.IMPORT_DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS":
+    "La descarga contiene más de 256 conjuntos de archivos comprimidos.",
+  "error.reason.IMPORT_DOWNLOAD_NO_STABLE_IDENTITY_YET":
+    "Esta descarga aún no tiene una identidad estable; sus orígenes siguen retenidos.",
+  "error.reason.IMPORT_DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST":
+    "Una importación de esta descarga no tiene ningún título con el que autorizar su liberación.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_NO_LONGER_REAL_DIRECTORY":
+    "El directorio de contenido de la descarga ya no es un directorio real.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY":
+    "El directorio de contenido de la descarga tiene demasiadas entradas para inventariarlo de forma segura.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH":
+    "Una entrada del inventario del contenido de la descarga no es una ruta relativa segura.",
+  "error.reason.IMPORT_DOWNLOAD_STATE_UNAVAILABLE":
+    "No se pudo determinar el estado actual de la descarga en el cliente; inténtalo de nuevo cuando su historial esté disponible.",
+  "error.reason.IMPORT_DOWNLOAD_STILL_BEING_IMPORTED":
+    "Esta descarga aún se está importando; libera sus orígenes cuando termine.",
+  "error.reason.IMPORT_DO_NOT_ACCESS_ANY_LIBRARIES":
+    "No tienes acceso a ninguna biblioteca.",
+  "error.reason.IMPORT_EPISODE_LOOKUP_FAILED": "No se pudo cargar el episodio.",
+  "error.reason.IMPORT_EPISODE_NOT_FOUND": "No se encontró el episodio.",
+  "error.reason.IMPORT_EPISODIC_DISCS_REQUIRE_PLAYBACK_TITLE_MAPPINGS":
+    "Los discos de episodios requieren asignaciones de títulos de reproducción; los discos de películas no pueden asignar episodios.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED":
+    "La configuración de importación externa incluye la misma entrada más de una vez.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED":
+    "instanceId duplicado en la configuración de importación externa.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY":
+    "El borrador de secreto de la configuración de importación externa no puede estar vacío; borra el borrador en su lugar.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE":
+    "Un secreto de la configuración de importación externa es demasiado largo.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED":
+    "Un secreto de la configuración de importación externa no puede estar vacío.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST":
+    "La configuración de importación externa admite como máximo 500 sustituciones de cada tipo.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS":
+    "La configuración de importación externa admite como máximo 25 claves de API de instancia.",
+  "error.reason.IMPORT_EXTRACTED_ARCHIVE_WORKSPACE_UNAVAILABLE":
+    "No se puede acceder al espacio de trabajo del archivo comprimido extraído.",
+  "error.reason.IMPORT_FILE_NOT_FOUND": "No se encontró el archivo de origen.",
+  "error.reason.IMPORT_FILE_PAYLOAD_CHANGED_SINCE_IMPORT":
+    "El contenido del archivo cambió desde la importación; se conservan el origen y la entrada del cliente.",
+  "error.reason.IMPORT_FILE_PAYLOAD_CLEANUP_REQUIRES_DURABLE_JOB_OWNERSHIP":
+    "La limpieza del contenido del archivo requiere la propiedad persistente de la tarea.",
+  "error.reason.IMPORT_FILE_PAYLOAD_OWNERSHIP_UNVERIFIED":
+    "La propiedad del contenido del archivo no está verificada; se conservan el origen y la entrada del cliente.",
+  "error.reason.IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED":
+    "No se pudo resolver la captura de la que procede esta descarga; vuelve a liberarla cuando se pueda.",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_FILENAME_STEM":
+    "El vídeo importado no tiene raíz de nombre de archivo.",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_PARENT_DIRECTORY":
+    "El vídeo importado no tiene directorio principal.",
+  "error.reason.IMPORT_INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES":
+    "Cuota de disco insuficiente para los subtítulos de la scene; se conservó el espacio de trabajo.",
+  "error.reason.IMPORT_IO_FAILED":
+    "Falló la operación del sistema de archivos.",
+  "error.reason.IMPORT_LIBRARY_ACCESS_DENIED":
+    "No tienes acceso a esta biblioteca.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_IDS_INVALID":
+    "Los ids de los candidatos de importación manual deben ser únicos.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_ID_REQUIRED":
+    "Se requiere el id del candidato de importación manual.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_REQUIRED":
+    "Se requiere al menos un candidato de importación manual.",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE":
+    "Un episodio de destino de la importación manual no pertenece a este título.",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE":
+    "El episodio de destino de la importación manual no está disponible.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_INVALID":
+    "El archivo de la importación manual debe tener un nombre de archivo.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "El archivo de la importación manual está fuera de la raíz de origen de confianza.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "La ruta del archivo de la importación manual está fuera de la raíz de origen de confianza.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
+    "No se puede acceder al archivo de la importación manual.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Una asignación de importación manual puede apuntar a un episodio o a una película vinculada, no a ambos.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Una asignación de importación manual debe apuntar a un episodio o a una película vinculada.",
+  "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
+    "No se puede acceder a la ruta de la importación manual.",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
+    "El actor de la solicitud de importación manual ya no existe.",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
+    "A la solicitud de importación manual le falta un actor.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE":
+    "Una película de serie de destino de la importación manual no pertenece a este título.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE":
+    "La película de serie de destino de la importación manual no está disponible.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_CONFLICTING_CANONICAL_DOWNLOAD_IDENTITY":
+    "El origen de la importación manual tiene una identidad de descarga canónica en conflicto.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_NOT_FILE":
+    "El origen de la importación manual no es un archivo.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY":
+    "La raíz de origen de la importación manual no es un archivo ni un directorio.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED":
+    "Se requiere la raíz de origen de la importación manual.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
+    "No se puede acceder a la raíz de origen de la importación manual.",
+  "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "El título de la importación manual no coincide con el envío de Scryer que capturó esta descarga.",
+  "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
+    "El título elegido manualmente no es el título para el que se envió esta descarga.",
+  "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
+    "Un episodio de disco asignado ya no pertenece al título de la importación.",
+  "error.reason.IMPORT_MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "El archivo multimedia cambió antes de que se publicaran los metadatos de la importación.",
+  "error.reason.IMPORT_MEDIA_FILE_NOT_FOUND":
+    "No se encontró el archivo multimedia.",
+  "error.reason.IMPORT_MEDIA_ROOT_REQUIRED":
+    "No se puede mejorar este archivo de forma segura porque no se pudo resolver ninguna raíz de medios configurada.",
+  "error.reason.IMPORT_MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION":
+    "Varios subtítulos de la scene apuntan al mismo destino; se conservaron los orígenes.",
+  "error.reason.IMPORT_NEWER_IMPORT_ATTEMPT_OWNS_DOWNLOAD":
+    "Un intento de importación más reciente es propietario de esta descarga; actualiza su historial.",
+  "error.reason.IMPORT_NOT_HOLDING_SOURCES":
+    "Esta importación no está reteniendo sus orígenes.",
+  "error.reason.IMPORT_NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE":
+    "No hay ningún intento de importación completado que reintentar; usa la importación manual.",
+  "error.reason.IMPORT_NZBGET_CLEANUP_IDENTITY_CHANGED":
+    "La identidad de limpieza de NZBGet cambió.",
+  "error.reason.IMPORT_NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA":
+    "Quitar el historial de NZBGet eliminaría datos conservados o no verificados.",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE":
+    "La carpeta principal para la eliminación nativa de NZBGet no está disponible.",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
+    "La ruta de eliminación nativa de NZBGet no está verificada.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
     "Los datos de limpieza de NZBGet de esta descarga ya no están disponibles.",
+  "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Se rechaza la mejora porque el archivo antiguo está fuera de las raíces de medios actuales; mantén configurada la raíz antigua hasta que los archivos existentes se muevan, se reemplacen o se eliminen.",
+  "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
+    "La propiedad del directorio de contenido no está verificada; se rechaza eliminar un directorio compartido.",
+  "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
+    "El contenido se solapa con una raíz de reciclaje.",
+  "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
+    "La ruta del contenido del cliente de descarga no debe ser una raíz del sistema de archivos ni contener recorridos.",
+  "error.reason.IMPORT_PERMISSION_DENIED":
+    "El sistema de archivos denegó el acceso a la importación.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Los resultados de la comprobación de importación de Prowlarr ya no están disponibles. Vuelve a iniciar la comprobación.",
+  "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
+    "El registro de importación entra en conflicto con la identidad de su origen completado; usa la importación manual.",
+  "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
+    "Se rechaza la mejora porque no se pudo resolver ningún ajuste de papelera de reciclaje para la raíz del archivo antiguo.",
+  "error.reason.IMPORT_REGULAR_FILE_REQUIRED":
+    "Se rechaza reemplazar el archivo antiguo durante la mejora porque no es un archivo normal.",
+  "error.reason.IMPORT_RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS":
+    "Liberar estos orígenes también libera una importación de un título cuyas importaciones no puedes resolver.",
+  "error.reason.IMPORT_RESOURCE_NOT_FOUND": "No se encontró la importación.",
+  "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
+    "Este reintento de importación ya está en curso o esperando la conciliación.",
+  "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
+    "No se encontró el registro de importación que reintentar.",
+  "error.reason.IMPORT_RETRY_LIMIT_REACHED":
+    "Se detuvieron los reintentos automáticos de importación: los intentos repetidos no avanzaron. Reintenta la importación cuando se haya corregido la causa.",
+  "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "La selección de disco guardada cambió antes de que se publicaran los metadatos de la importación.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
+    "Se superó el límite de tamaño total de los subtítulos de la scene; se conservó el espacio de trabajo.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE":
+    "El contexto de entrega de los subtítulos de la scene no está disponible.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS":
+    "El destino del subtítulo de la scene ya existe con otro contenido; se conservó el origen.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED":
+    "Se superó el límite de entradas de directorio de los subtítulos de la scene.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED":
+    "Se superó el límite de anidamiento de directorios de los subtítulos de la scene.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED":
+    "Se superó el límite de número de archivos de subtítulos de la scene; se conservó el espacio de trabajo.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT":
+    "El identificador del subtítulo de la scene está fuera de su espacio de trabajo o es un punto de reanálisis.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16":
+    "La ruta del identificador del subtítulo de la scene no es UTF-16 válido.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE":
+    "El subtítulo de la scene está fuera de su espacio de trabajo.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE":
+    "El subtítulo de la scene no es un archivo normal de tamaño acotado.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_REGULAR_FILE":
+    "El subtítulo de la scene no es un archivo normal.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_COMPONENT_INVALID":
+    "Componente de ruta del subtítulo de la scene no válido.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK":
+    "La ruta del subtítulo de la scene contiene un enlace simbólico.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_INVALID":
+    "Ruta del subtítulo de la scene no válida.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_NO_FILENAME":
+    "La ruta del subtítulo de la scene no tiene nombre de archivo.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED":
+    "Se superó el límite de tamaño del subtítulo de la scene.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE":
+    "La preparación de subtítulos de la scene requiere un espacio de trabajo de archivo comprimido propio.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE":
+    "El espacio de preparación de subtítulos de la scene no está disponible.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED":
+    "La identidad del espacio de trabajo de subtítulos de la scene cambió.",
+  "error.reason.IMPORT_SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE":
+    "Los scripts programados requieren una programación.",
+  "error.reason.IMPORT_SCRIPT_NOT_FOUND": "No se encontró el script.",
+  "error.reason.IMPORT_SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED":
+    "El disparador de un script no se puede cambiar después de crearlo.",
+  "error.reason.IMPORT_SOURCE_JOB_FAILED": "La descarga de origen falló.",
+  "error.reason.IMPORT_SOURCE_UNAVAILABLE":
+    "El origen de la importación manual no está disponible.",
+  "error.reason.IMPORT_STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED":
+    "Solo se pueden reintentar las importaciones fallidas u omitidas.",
+  "error.reason.IMPORT_SYMLINK_REFUSED":
+    "Se rechaza reemplazar el archivo antiguo durante la mejora porque es un enlace simbólico.",
+  "error.reason.IMPORT_UNAVAILABLE": "La importación ya no se puede cancelar.",
+  "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH":
+    "Ruta de entrada del archivo comprimido no segura.",
+  "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
+    "Se conservó el archivo existente porque falló la preparación de su reemplazo.",
+  "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
+    "Se rechaza la mejora porque la ruta de la papelera de reciclaje no es segura.",
+  "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
+    "No tienes permiso para realizar esta acción.",
+  "error.reason.INTEGRATION_API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY":
+    "La clave de API parece un marcador enmascarado: introduce la clave real.",
+  "error.reason.INTEGRATION_ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION":
+    "Asigna un indexador para probar HTTP/3 CONNECT a través de su destino.",
+  "error.reason.INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN":
+    "La URL base no debe incluir credenciales incrustadas.",
+  "error.reason.INTEGRATION_BASE_URL_HOST_REQUIRED":
+    "La URL base debe incluir un host.",
+  "error.reason.INTEGRATION_BASE_URL_INVALID":
+    "La URL base debe usar http o https.",
+  "error.reason.INTEGRATION_CHALLENGE_SOLVER_PROXIES_DO_NOT_ACCEPT_USERNAME_PASSWORD":
+    "Los proxies de resolución de desafíos no aceptan usuario ni contraseña.",
+  "error.reason.INTEGRATION_CLIENT_ID_REQUIRED":
+    "Se requiere el id del cliente.",
+  "error.reason.INTEGRATION_CLIENT_NAME_REQUIRED":
+    "El nombre del cliente no puede estar vacío.",
+  "error.reason.INTEGRATION_CLIENT_TYPE_REQUIRED":
+    "Se requiere el tipo de cliente.",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_BEING_PROCESSED":
+    "Esta descarga ya se está procesando.",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_RESOLVED":
+    "La descarga ya está resuelta; no hay nada que ignorar.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "La configuración del cliente de descarga no es válida.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del cliente de descarga.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_ALL_PROTOCOL_FAMILIES_REQUIRED_INDEXER":
+    "El cliente de descarga no admite todas las familias de protocolos que requiere el indexador.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_PASSWORD_RETRIES":
+    "Este cliente de descarga no admite reintentos con contraseña.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FIELD_REQUIRED":
+    "Se debe proporcionar al menos un campo del cliente de descarga.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "Se requiere el id del elemento del cliente de descarga.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED":
+    "Se requiere el nombre del cliente de descarga.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "Este tipo de cliente de descarga no es compatible.",
+  "error.reason.INTEGRATION_DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW":
+    "Esta descarga no está ahora mismo en un estado que permita importarla a mano.",
+  "error.reason.INTEGRATION_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "No se encontró el envío de la descarga.",
+  "error.reason.INTEGRATION_DOWNLOAD_UNAVAILABLE":
+    "La descarga ya no está disponible para la importación manual.",
+  "error.reason.INTEGRATION_ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE":
+    "Activa este proxy antes de probar su ruta de salida.",
+  "error.reason.INTEGRATION_FIELD_REQUIRED": "Un campo obligatorio está vacío.",
+  "error.reason.INTEGRATION_HELD_SOURCES_COULD_NOT_SETTLED":
+    "No se pudieron resolver los orígenes retenidos.",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_ENDPOINT_INVALID":
+    "El endpoint de HTTP/3 CONNECT debe ser https://host[:puerto] sin ruta, consulta ni fragmento.",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_REQUIRES_HTTPS_ENDPOINT":
+    "HTTP/3 CONNECT requiere un endpoint https.",
+  "error.reason.INTEGRATION_HTTP_PROXY_BASE_URL_INVALID":
+    "La URL base del proxy HTTP debe usar http o https.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_ID_REQUIRED":
+    "Se requiere el id de configuración del indexador.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID":
+    "La configuración del indexador no es válida.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
     "Los ajustes del indexador deben ser un objeto JSON.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del indexador.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
+    "La prueba de conexión del indexador no devolvió un documento de capacidades Newznab válido.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_FAILED":
+    "Falló la prueba de conexión del indexador.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
+    "Falló la prueba de conexión del cliente de descarga.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
+    "No se pudo contactar con el indexador.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
+    "Se requiere la URL de conexión del indexador.",
+  "error.reason.INTEGRATION_INDEXER_DOES_NOT_SUPPORT_TORRENTS_SO_SEEDING_PROFILE_CANNOT_ASSIGNED":
+    "Este indexador no admite torrents, así que no se le puede asignar un perfil de compartición.",
+  "error.reason.INTEGRATION_INDEXER_FIELD_REQUIRED":
+    "Se debe proporcionar al menos un campo del indexador.",
+  "error.reason.INTEGRATION_INDEXER_ID_REQUIRED":
+    "Se requiere el id del indexador.",
+  "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
+    "El nombre del indexador no puede estar vacío.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
     "El plugin del indexador declara más de un campo de URL de conexión.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
+    "El proveedor del indexador no declara ninguna familia de protocolos compatible.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
+    "Este tipo de proveedor de indexador no es compatible.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE":
+    "El proveedor del indexador no está disponible.",
+  "error.reason.INTEGRATION_INDEXER_REQUEST_REJECTED":
+    "El indexador rechazó la solicitud.",
+  "error.reason.INTEGRATION_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "Los ajustes del indexador cambiaron durante la validación; recarga y vuelve a probar.",
+  "error.reason.INTEGRATION_LIBRARY_ACCESS_DENIED":
+    "No tienes acceso a esta biblioteca.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY":
+    "Los indexadores secundarios gestionados no se pueden sincronizar directamente.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC":
+    "Los indexadores secundarios gestionados se controlan desde la sincronización de su principal.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY":
+    "Los indexadores secundarios gestionados se controlan desde la sincronización de su principal y no se pueden editar directamente.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY":
+    "El indexador secundario gestionado requiere una clave de secundario.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT":
+    "El indexador secundario gestionado requiere un principal.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
+    "El plan de secundarios gestionados incluye la misma clave de secundario más de una vez.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
     "Cada entrada de indexador hijo gestionado necesita una clave hija.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
+    "Un secundario gestionado requiere un nombre.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
+    "Un secundario gestionado requiere un tipo de proveedor.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE":
+    "El enrutamiento de secundarios gestionados incluye el mismo ámbito más de una vez.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED":
+    "Un ámbito de enrutamiento de secundarios gestionados no es compatible.",
+  "error.reason.INTEGRATION_MANAGED_INDEXERS_CANNOT_USE_PROXY":
+    "Los indexadores gestionados no pueden usar un proxy; la aplicación que los gestiona se encarga de resolver los desafíos.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE":
+    "El candidato de importación manual no está disponible.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
+    "Los archivos de la importación manual ya no están disponibles.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
+    "La selección de la importación manual cambió; vuelve a abrir el diálogo de importación.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
+    "El título de la selección de la importación manual no está disponible.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
+    "La selección de la importación manual no está disponible; vuelve a abrir el diálogo de importación.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "El título de la importación manual no coincide con el envío de Scryer que capturó esta descarga.",
+  "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
+    "Un cliente de descarga asignado ya no existe.",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
+    "El máximo de consultas por minuto debe ser al menos 1, o estar vacío para no tener límite.",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
+    "El máximo de consultas por minuto se establece en cada indexador gestionado, no en el indexador que los sincroniza.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Se alcanzó el límite mensual de solicitudes configurado localmente para este indexador.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED":
+    "Se alcanzó el límite mensual de capturas configurado localmente para este indexador.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "No se pudo comprobar de forma persistente el uso mensual del indexador; se rechazó la solicitud.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
+    "Los límites mensuales de solicitudes y capturas deben ser números enteros positivos, o estar vacíos para no tener límite.",
+  "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
+    "El mínimo de seeders no puede ser negativo.",
+  "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
+    "Una entrada DNS no es una dirección de servidor DNS; la línea `DNS` admite direcciones IP.",
+  "error.reason.INTEGRATION_NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE":
+    "No hay ningún cliente de gestión de indexadores disponible para este tipo de proveedor.",
+  "error.reason.INTEGRATION_NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE":
+    "No hay ningún proveedor de indexador disponible para este tipo de proveedor.",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNELS_TAKE_PRIVATE_KEY_PASSPHRASE":
+    "Solo los túneles SSH admiten una frase de contraseña de clave privada.",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY":
+    "Solo los proxies de túnel SSH fijan una clave de host.",
+  "error.reason.INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY":
+    "Solo los túneles admiten una clave privada.",
+  "error.reason.INTEGRATION_PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT":
+    "El reintento con contraseña requiere un cliente de descarga exacto.",
+  "error.reason.INTEGRATION_PLUGIN_RETURNED_INVALID_CONFIG_FIELDS":
+    "El plugin devolvió campos de configuración no válidos.",
+  "error.reason.INTEGRATION_PRIVATE_KEY_INVALID":
+    "La clave privada debe ser un bloque PEM que empiece por -----BEGIN y termine en -----.",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC":
+    "Este tipo de proveedor no admite la sincronización de secundarios gestionados.",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_REQUIRED":
+    "El tipo de proveedor no puede estar vacío.",
+  "error.reason.INTEGRATION_PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS":
+    "Los indexadores de Prowlarr no pueden usar resolvedores de desafíos; Prowlarr se encarga de los desafíos.",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_ASSIGNED_SEEDING_PROFILE":
+    "A los principales de gestión de Prowlarr no se les puede asignar un perfil de compartición.",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT":
+    "Los principales de gestión de Prowlarr no se pueden asignar a un cliente de descarga.",
+  "error.reason.INTEGRATION_PROXIES_DO_NOT_USE_CHALLENGE_SOLVER_PROTOCOL":
+    "Los proxies de este tipo no usan un protocolo de resolución de desafíos.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
+    "La URL base del proxy debe incluir un host.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "La URL base del proxy no es válida. Introduce una URL completa con un esquema compatible, un host y un puerto.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED":
+    "Se requiere la URL base del proxy.",
+  "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
+    "No se encontró la configuración del proxy.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_DOWNLOAD_CLIENT_S":
+    "El proxy está asignado a clientes de descarga activados.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_INDEXER_S":
+    "El proxy está asignado a indexadores activados.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS":
+    "La configuración del proxy está asignada a uno o más clientes de descarga.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_INDEXERS":
+    "La configuración del proxy está asignada a uno o más indexadores.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ID_REQUIRED":
+    "Se requiere el id de configuración del proxy.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del proxy.",
+  "error.reason.INTEGRATION_PROXY_CREDENTIALS_INVALID":
+    "Las credenciales del proxy no son válidas.",
+  "error.reason.INTEGRATION_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "El proxy está desactivado para este cliente de descarga.",
+  "error.reason.INTEGRATION_PROXY_DISABLED_INDEXER":
+    "El proxy está desactivado para este indexador.",
+  "error.reason.INTEGRATION_PROXY_FIELD_REQUIRED":
+    "Se debe proporcionar al menos un campo del proxy.",
+  "error.reason.INTEGRATION_PROXY_NAME_REQUIRED":
+    "Se requiere el nombre del proxy.",
+  "error.reason.INTEGRATION_PROXY_PASSWORD_REQUIRES_USERNAME":
+    "La contraseña del proxy requiere un usuario.",
+  "error.reason.INTEGRATION_PROXY_TIMEOUT_OUT_OF_RANGE":
+    "El tiempo de espera del proxy debe estar entre 1 y 120 segundos.",
+  "error.reason.INTEGRATION_PROXY_URL_CREDENTIALS_FORBIDDEN":
+    "La URL base del proxy no debe incluir credenciales; usa los campos de usuario y contraseña.",
+  "error.reason.INTEGRATION_REMOTE_DNS_APPLIES_ONLY_SOCKS_PROXIES":
+    "El DNS remoto solo se aplica a los proxies SOCKS.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_FIELD_REQUIRED":
+    "Se debe proporcionar al menos un campo del perfil de compartición.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_ID_REQUIRED":
+    "Se requiere el id del perfil de compartición.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_NOT_FOUND":
+    "No se encontró el perfil de compartición.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_STILL_ASSIGNED":
+    "El perfil de compartición sigue asignado a un indexador o a un cliente de descarga.",
+  "error.reason.INTEGRATION_SOCKS4_PROXIES_DO_NOT_CARRY_CREDENTIALS":
+    "Los proxies SOCKS4 no llevan credenciales; usa SOCKS5 para un proxy autenticado.",
+  "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
+    "La URL base del proxy SOCKS4 debe usar socks4 o socks4a.",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
     "Los esquemas socks5h:// y socks4a:// resuelven los nombres en el proxy. Usa socks5:// o socks4:// para resolverlos localmente.",
+  "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
+    "La URL base del proxy SOCKS5 debe usar socks5 o socks5h.",
+  "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
+    "No se pudo leer la clave privada SSH.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
+    "Los túneles SSH no aceptan contraseñas; usa una clave privada Ed25519.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
+    "Los túneles SSH requieren una clave privada Ed25519.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
+    "Los túneles SSH requieren un usuario.",
+  "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
+    "La URL base del túnel SSH debe usar ssh.",
+  "error.reason.INTEGRATION_STORED_PROXY_PROTOCOL_DOES_NOT_MATCH_PROVIDER":
+    "El protocolo del proxy guardado no coincide con su proveedor.",
+  "error.reason.INTEGRATION_TEST_URL_INVALID":
+    "La URL de prueba debe usar HTTP o HTTPS y no contener credenciales.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_BUSY_PROCESSING":
+    "Esta descarga rastreada está ocupada procesándose.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND":
+    "No se encontró la descarga rastreada.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
+    "Solo se puede ignorar una descarga cuya importación esté bloqueada o haya fallado.",
+  "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
+    "La MTU del túnel está fuera del rango permitido.",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
+    "La dirección de la interfaz WireGuard no es válida.",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_REQUIRED":
+    "Los túneles WireGuard requieren al menos una dirección de interfaz; copia la línea `Address` de la configuración de WireGuard (por ejemplo `10.6.0.2/32`).",
+  "error.reason.INTEGRATION_WIREGUARD_BASE_URL_INVALID":
+    "La URL base de WireGuard debe usar wireguard.",
+  "error.reason.INTEGRATION_WIREGUARD_FIELDS_WRONG_TUNNEL_KIND":
+    "Solo los túneles WireGuard admiten clave pública del par, clave precompartida, direcciones del túnel, servidores DNS, MTU o keepalive.",
+  "error.reason.INTEGRATION_WIREGUARD_KEYS_INVALID":
+    "Las claves de WireGuard no son válidas.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD":
+    "Los túneles WireGuard se autentican con claves, no con usuario ni contraseña.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_NO_HOST_KEY_RESET":
+    "Los túneles WireGuard no tienen clave de host que restablecer.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PEER_S_PUBLIC_KEY_PEER_SECTION":
+    "Los túneles WireGuard requieren la clave pública del par de la sección `[Peer]`.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PRIVATE_KEY":
+    "Los túneles WireGuard requieren una clave privada; las claves de WireGuard son 32 bytes en base64, tal como las imprime `wg genkey` (44 caracteres terminados en `=`).",
+  "error.reason.JOB_RELEASE_GRAB_JOBS_INVALID":
+    "Las tareas de captura de lanzamientos deben iniciarse desde la mutación de captura.",
+  "error.reason.JOB_TASK_FAILED": "Falló la tarea en segundo plano solicitada.",
+  "error.reason.JOB_ACQUISITION_SEARCH_JOBS_INVALID":
+    "Las tareas de búsqueda de adquisición deben iniciarse desde la mutación de búsqueda de adquisición.",
+  "error.reason.JOB_ACTION_PERMISSION_DENIED":
+    "No tienes permiso para realizar esta acción.",
+  "error.reason.JOB_ALREADY_RUNNING": "Esta tarea ya está en curso.",
+  "error.reason.JOB_APPLICATION_UPGRADE_JOBS_INVALID":
+    "Las tareas de actualización de la aplicación deben iniciarse desde la mutación de actualización de la aplicación.",
+  "error.reason.JOB_ARTWORK_ENCODING_SHUTTING_DOWN":
+    "La codificación de ilustraciones se está deteniendo.",
+  "error.reason.JOB_BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED":
+    "La actualización de la biblioteca en segundo plano está desactivada temporalmente.",
+  "error.reason.JOB_CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT":
+    "La ejecución de la tarea personalizada no indica ningún script.",
+  "error.reason.JOB_CUSTOM_JOB_RUN_NEEDS_ID_SCHEDULED_SCRIPT_RUN":
+    "Una ejecución de tarea personalizada necesita el id del script programado que se va a ejecutar.",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION":
+    "El descubrimiento incremental requiere una generación activa.",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT":
+    "El descubrimiento incremental requiere una huella anterior.",
+  "error.reason.JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING":
+    "El vaciado de la papelera de reciclaje ya está en curso.",
+  "error.reason.JOB_FULL_HASH_BACKFILL_SHUTTING_DOWN":
+    "El relleno de hashes completos se está deteniendo.",
+  "error.reason.JOB_LIBRARY_ACCESS_DENIED":
+    "No tienes acceso a esta biblioteca.",
+  "error.reason.JOB_LIBRARY_DELETION_JOBS_INVALID":
+    "Las tareas de eliminación de bibliotecas deben iniciarse eliminando la biblioteca.",
+  "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
+    "Las operaciones de ubicación deben iniciarse desde la mutación de operación de ubicación.",
+  "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
+    "Las tareas de eliminación de archivos multimedia deben iniciarse desde la mutación de eliminación de archivos multimedia.",
+  "error.reason.JOB_NO_LIBRARIES":
+    "Esta tarea no tiene bibliotecas sobre las que ejecutarse.",
+  "error.reason.JOB_ONLY_RUN_CONFIGURED_SCHEDULE":
+    "Esta tarea solo puede ejecutarse según su programación configurada.",
+  "error.reason.JOB_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Se rechaza restaurar esta entrada de la papelera de reciclaje porque su ruta original está fuera de las raíces de la biblioteca.",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_CANNOT_INCLUDE_SAME_ITEM_MORE_ONCE":
+    "Los lotes de la papelera de reciclaje no pueden incluir el mismo elemento más de una vez.",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_LIMITED_ITEMS":
+    "Los lotes de la papelera de reciclaje están limitados a 250 elementos.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Este tipo de medio no tiene biblioteca predeterminada.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
