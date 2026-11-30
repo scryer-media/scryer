@@ -877,10 +877,7 @@ impl MediaFileRepository for MockMediaFileRepo {
                 .position(|(file, _, _)| file.id == entry.id)
             {
                 Some(index) => &mut spans[index],
-                None => {
-                    spans.push((entry.clone(), Vec::new(), Vec::new()));
-                    spans.last_mut().expect("span just pushed")
-                }
+                None => spans.push_mut((entry.clone(), Vec::new(), Vec::new())),
             };
             if !span.1.contains(&episode_id) {
                 span.1.push(episode_id.clone());

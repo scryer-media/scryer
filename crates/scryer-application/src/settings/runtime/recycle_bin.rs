@@ -730,13 +730,10 @@ impl AppUseCase {
             }
             let plan = match plans.iter_mut().find(|plan| plan.from == old_base) {
                 Some(plan) => plan,
-                None => {
-                    plans.push(crate::recycle_bin::RecycleRelocationPlan {
-                        from: old_base.clone(),
-                        targets: Vec::new(),
-                    });
-                    plans.last_mut().expect("plan was just pushed")
-                }
+                None => plans.push_mut(crate::recycle_bin::RecycleRelocationPlan {
+                    from: old_base.clone(),
+                    targets: Vec::new(),
+                }),
             };
             for (after_root, new_base) in new_bins {
                 let target = match plan
@@ -745,14 +742,12 @@ impl AppUseCase {
                     .find(|target| target.base_path == new_base)
                 {
                     Some(target) => target,
-                    None => {
-                        plan.targets
-                            .push(crate::recycle_bin::RecycleRelocationTarget {
-                                base_path: new_base,
-                                media_roots: Vec::new(),
-                            });
-                        plan.targets.last_mut().expect("target was just pushed")
-                    }
+                    None => plan
+                        .targets
+                        .push_mut(crate::recycle_bin::RecycleRelocationTarget {
+                            base_path: new_base,
+                            media_roots: Vec::new(),
+                        }),
                 };
                 if let Some(after_root) = after_root
                     && !target.media_roots.contains(&after_root)

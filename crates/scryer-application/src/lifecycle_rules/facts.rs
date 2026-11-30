@@ -5689,8 +5689,7 @@ pub(crate) mod tests {
 
         // A play Scryer cannot attribute to anyone.
         let mut anonymous = signals.clone();
-        anonymous.push(play("alice", "s1e9", 9));
-        anonymous.last_mut().expect("row").scryer_user_id = None;
+        anonymous.push_mut(play("alice", "s1e9", 9)).scryer_user_id = None;
         let doc = progress_doc(
             &title,
             &fresh_context(&["alice"]),
