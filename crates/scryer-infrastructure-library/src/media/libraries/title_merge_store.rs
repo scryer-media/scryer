@@ -975,16 +975,32 @@ async fn carry_history(
 /// identity. Plain `=` matches those indexes, which treat NULLs as distinct.
 fn blocklist_identity_match(s: &str, d: &str) -> String {
     format!(
+        "({} OR {})",
+        blocklist_release_match(s, d),
+        blocklist_content_match(s, d)
+    )
+}
+
+/// `d` holds the release identity of `s`: its info hash, or its indexer and
+/// release name when neither row has a hash.
+fn blocklist_release_match(s: &str, d: &str) -> String {
+    format!(
         "(({s}.info_hash IS NOT NULL AND {d}.info_hash = {s}.info_hash)
           OR ({s}.info_hash IS NULL AND {s}.release_name IS NOT NULL
               AND {d}.info_hash IS NULL AND {d}.release_name IS NOT NULL
               AND {d}.indexer_id = {s}.indexer_id
-              AND {d}.normalized_release_name = {s}.normalized_release_name)
-          OR ({s}.content_sample_blake3 IS NOT NULL
-              AND {d}.content_sample_blake3 = {s}.content_sample_blake3
-              AND {d}.content_scheme = {s}.content_scheme
-              AND {d}.content_size_bytes = {s}.content_size_bytes
-              AND {d}.content_sample_bytes = {s}.content_sample_bytes))"
+              AND {d}.normalized_release_name = {s}.normalized_release_name))"
+    )
+}
+
+/// `d` holds the content identity of `s`.
+fn blocklist_content_match(s: &str, d: &str) -> String {
+    format!(
+        "({s}.content_sample_blake3 IS NOT NULL
+          AND {d}.content_sample_blake3 = {s}.content_sample_blake3
+          AND {d}.content_scheme = {s}.content_scheme
+          AND {d}.content_size_bytes = {s}.content_size_bytes
+          AND {d}.content_sample_bytes = {s}.content_sample_bytes)"
     )
 }
 
@@ -996,10 +1012,21 @@ fn blocklist_identity_match(s: &str, d: &str) -> String {
 ///
 /// A source row holding an identity the destination already holds cannot
 /// move without breaking a unique index. Its partner is the destination row
-/// with the lowest id among those it collides with: marks and reports point
-/// there, the partner's import gate turns on when the source row's was on
-/// (never off), the partner takes the source row's content identity when it
-/// has none and no destination row holds it, and the source row is dropped.
+/// with the lowest id among those it collides with. The partner takes the
+/// source row's content identity when it has none and no destination row
+/// holds it. Then each colliding row keeps whatever identity the destination
+/// still lacks:
+///
+/// - content no destination row holds: the row moves as a content row, with
+///   the release identity the destination already holds cleared, and keeps
+///   its own gate, marks and reports;
+/// - a release the destination lacks, with content it holds: marks and
+///   reports point at the partner, the partner's gate turns on when the
+///   source row's was on (never off), and the row moves as a release-only
+///   row;
+/// - nothing the destination lacks: marks, reports and gate go to the
+///   partner as above, and the row is dropped.
+///
 /// Every other source row moves as it is.
 async fn carry_blocklist_and_media_issues(
     tx: &mut SqlTx<'_>,
@@ -1023,31 +1050,6 @@ async fn carry_blocklist_and_media_issues(
         )
     };
 
-    let rows = tx
-        .execute(
-            &format!(
-                "UPDATE media_files
-                    SET bad_file_blocklist_id = ({})
-                  WHERE bad_file_blocklist_id IN ({colliding})",
-                partner_of_referenced("media_files.bad_file_blocklist_id")
-            ),
-            &[destination(), source(), destination()],
-        )
-        .await?;
-    record(outcome, "blocklist:media_files_marks", rows);
-    let rows = tx
-        .execute(
-            &format!(
-                "UPDATE media_issues
-                    SET blocklist_id = ({})
-                  WHERE blocklist_id IN ({colliding})",
-                partner_of_referenced("media_issues.blocklist_id")
-            ),
-            &[destination(), source(), destination()],
-        )
-        .await?;
-    record(outcome, "blocklist:media_issues_links", rows);
-
     // `blocklist.id` below is the row being updated: every inner read of the
     // table is aliased.
     let is_partner_of_s = format!(
@@ -1055,27 +1057,6 @@ async fn carry_blocklist_and_media_issues(
                           WHERE pd.title_id = {{}} AND {})",
         blocklist_identity_match("s", "pd")
     );
-    let rows = tx
-        .execute(
-            &format!(
-                "UPDATE blocklist SET content_blocks_imports = {{}}
-                  WHERE title_id = {{}} AND content_blocks_imports = {{}}
-                    AND EXISTS (SELECT 1 FROM blocklist s
-                                 WHERE s.title_id = {{}} AND s.content_blocks_imports = {{}}
-                                   AND {is_partner_of_s})"
-            ),
-            &[
-                SqlArg::Bool(true),
-                destination(),
-                SqlArg::Bool(false),
-                source(),
-                SqlArg::Bool(true),
-                destination(),
-            ],
-        )
-        .await?;
-    record(outcome, "blocklist:import_gates", rows);
-
     // The source row whose content identity the partner takes.
     let identity_donor = format!(
         "(SELECT MIN(s.id) FROM blocklist s
@@ -1117,6 +1098,99 @@ async fn carry_blocklist_and_media_issues(
         )
         .await?;
     record(outcome, "blocklist:content_identities", rows);
+
+    // A row whose content no destination row holds survives as a content
+    // row. Its release identity is on the destination already, so clearing
+    // it keeps the row clear of the release and hash indexes; it then no
+    // longer collides and moves below with its own gate, marks and reports.
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE blocklist
+                    SET info_hash = NULL, release_name = NULL,
+                        normalized_release_name = '', indexer_id = ''
+                  WHERE title_id = {{}} AND content_sample_blake3 IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM blocklist hc
+                                     WHERE hc.title_id = {{}} AND {})
+                    AND EXISTS (SELECT 1 FROM blocklist hr
+                                 WHERE hr.title_id = {{}} AND {})",
+                blocklist_content_match("blocklist", "hc"),
+                blocklist_release_match("blocklist", "hr"),
+            ),
+            &[source(), destination(), destination()],
+        )
+        .await?;
+    record(outcome, "blocklist:content_rows_kept", rows);
+
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE media_files
+                    SET bad_file_blocklist_id = ({})
+                  WHERE bad_file_blocklist_id IN ({colliding})",
+                partner_of_referenced("media_files.bad_file_blocklist_id")
+            ),
+            &[destination(), source(), destination()],
+        )
+        .await?;
+    record(outcome, "blocklist:media_files_marks", rows);
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE media_issues
+                    SET blocklist_id = ({})
+                  WHERE blocklist_id IN ({colliding})",
+                partner_of_referenced("media_issues.blocklist_id")
+            ),
+            &[destination(), source(), destination()],
+        )
+        .await?;
+    record(outcome, "blocklist:media_issues_links", rows);
+
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE blocklist SET content_blocks_imports = {{}}
+                  WHERE title_id = {{}} AND content_blocks_imports = {{}}
+                    AND EXISTS (SELECT 1 FROM blocklist s
+                                 WHERE s.title_id = {{}} AND s.content_blocks_imports = {{}}
+                                   AND {is_partner_of_s})"
+            ),
+            &[
+                SqlArg::Bool(true),
+                destination(),
+                SqlArg::Bool(false),
+                source(),
+                SqlArg::Bool(true),
+                destination(),
+            ],
+        )
+        .await?;
+    record(outcome, "blocklist:import_gates", rows);
+
+    // A row whose content the destination holds but whose release it lacks
+    // keeps the release as a release-only row; its content and gate went to
+    // the partner above. It then no longer collides and moves below.
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE blocklist
+                    SET content_scheme = NULL, content_size_bytes = NULL,
+                        content_sample_bytes = NULL, content_sample_blake3 = NULL,
+                        content_blocks_imports = {{}}
+                  WHERE title_id = {{}} AND content_sample_blake3 IS NOT NULL
+                    AND (info_hash IS NOT NULL OR release_name IS NOT NULL)
+                    AND EXISTS (SELECT 1 FROM blocklist hc
+                                 WHERE hc.title_id = {{}} AND {})
+                    AND NOT EXISTS (SELECT 1 FROM blocklist hr
+                                     WHERE hr.title_id = {{}} AND {})",
+                blocklist_content_match("blocklist", "hc"),
+                blocklist_release_match("blocklist", "hr"),
+            ),
+            &[SqlArg::Bool(false), source(), destination(), destination()],
+        )
+        .await?;
+    record(outcome, "blocklist:release_rows_kept", rows);
 
     let rows = tx
         .execute(
