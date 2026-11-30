@@ -13931,10 +13931,10 @@ async fn series_library_scan_roles_after_primary_vanishes_for(
 }
 
 #[tokio::test]
-async fn series_library_scan_promotes_the_sole_additional_file_when_the_primary_vanishes() {
+async fn series_library_scan_leaves_the_sole_additional_file_when_the_primary_vanishes() {
     assert_eq!(
         series_library_scan_roles_after_primary_vanishes(1).await,
-        (vec![MediaFileRole::Primary], MediaFileRole::Additional)
+        (vec![MediaFileRole::Additional], MediaFileRole::Additional)
     );
 }
 
@@ -13949,18 +13949,18 @@ async fn series_library_scan_leaves_a_series_movie_additional_file_when_the_prim
 }
 
 #[tokio::test]
-async fn series_library_scan_keeps_coverage_for_an_episode_whose_additional_file_was_promoted() {
+async fn series_library_scan_reopens_coverage_when_only_an_additional_file_remains() {
     let (roles, _, coverage_kept) =
         series_library_scan_roles_after_primary_vanishes_for(1, false).await;
-    assert_eq!(roles, vec![MediaFileRole::Primary]);
+    assert_eq!(roles, vec![MediaFileRole::Additional]);
     assert!(
-        coverage_kept,
-        "an episode that still has a Primary file is not reopened for search"
+        !coverage_kept,
+        "an episode left with only an Additional file has no Primary and is searched again"
     );
 }
 
 #[tokio::test]
-async fn series_library_scan_reopens_coverage_when_no_additional_file_was_promoted() {
+async fn series_library_scan_reopens_coverage_when_two_additional_files_remain() {
     let (roles, _, coverage_kept) =
         series_library_scan_roles_after_primary_vanishes_for(2, false).await;
     assert_eq!(

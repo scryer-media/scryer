@@ -3777,7 +3777,6 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
-                let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
                 for stale_path in remaining_existing_paths {
                     let Some(record) = existing_records_by_path.get(&stale_path).cloned() else {
                         continue;
@@ -3790,8 +3789,6 @@ impl AppUseCase {
                         continue;
                     }
                     let db_started = Instant::now();
-                    self.record_primary_promotion_candidate(&mut promotions, &title.id, &record.id)
-                        .await;
                     let delete_result = self
                         .delete_media_file_record_with_dependents(&record.id)
                         .await;
@@ -3812,21 +3809,6 @@ impl AppUseCase {
                         ));
                     }
                 }
-                let promoted_episode_ids = self
-                    .finish_primary_promotion_batch(&actor_event, promotions)
-                    .await;
-                // An episode whose Additional file just became its Primary
-                // still has a file: its coverage stays as it is.
-                let promoted_scope_keys = promoted_episode_ids
-                    .into_iter()
-                    .filter_map(|episode_id| {
-                        crate::acquisition::convergence::convergence_scope_key(
-                            &SubmissionScope::Episode { episode_id },
-                            &title.id,
-                        )
-                    })
-                    .collect::<std::collections::HashSet<_>>();
-                lost_scope_keys.retain(|scope_key| !promoted_scope_keys.contains(scope_key));
                 lost_scope_keys.sort_unstable();
                 lost_scope_keys.dedup();
                 reopen_lost_file_coverage(self, &title.id, lost_scope_keys).await;
