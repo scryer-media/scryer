@@ -479,6 +479,75 @@ async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
     }
 }
 
+/// When the previous numbering is put back but its record that the files
+/// follow the layout is not, the restore still counts: the call is refused as
+/// a layout not written, and the restore is recorded.
+#[tokio::test]
+async fn a_restore_that_cannot_put_back_the_applied_record_still_restores_the_numbering() {
+    let (ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    let actor = default_actor(&ctx).await;
+    let before = file_paths(&ctx, &chain).await;
+    let numbering_before = numbering_of(&ctx, &chain.title_id).await;
+    assert_ne!(numbering_before, LibraryNumbering::Community);
+    ctx.titles
+        .set_library_layout_applied(&chain.title_id)
+        .await
+        .expect("record that the files follow the layout");
+    assert!(layout_applied(&ctx, &chain.title_id).await);
+    let plan = ctx
+        .app
+        .preview_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+        )
+        .await
+        .expect("preview the switch");
+    sqlx::raw_sql(
+        "CREATE TRIGGER reject_layout_write BEFORE INSERT ON title_library_layout_assignments \
+         BEGIN SELECT RAISE(ABORT, 'synthetic layout failure'); END; \
+         CREATE TRIGGER reject_applied_record BEFORE UPDATE OF tags ON titles \
+         WHEN instr(NEW.tags, 'scryer:library-layout:applied') > 0 \
+          AND instr(OLD.tags, 'scryer:library-layout:applied') = 0 \
+         BEGIN SELECT RAISE(ABORT, 'synthetic applied record failure'); END",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .expect("install the failing triggers");
+    let updates_before = title_updated_events(&ctx, &chain.title_id).await;
+
+    let error = ctx
+        .app
+        .apply_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+            &plan.fingerprint,
+        )
+        .await
+        .expect_err("the layout could not be written");
+
+    assert_eq!(
+        error.validation_reason(),
+        Some(scryer_application::error_reasons::library::LAYOUT_NOT_WRITTEN)
+    );
+    assert_eq!(
+        numbering_of(&ctx, &chain.title_id).await,
+        numbering_before,
+        "the previous numbering is back"
+    );
+    assert!(!layout_applied(&ctx, &chain.title_id).await);
+    assert_eq!(
+        title_updated_events(&ctx, &chain.title_id).await,
+        updates_before + 2,
+        "the save and the restore are each recorded"
+    );
+    assert_eq!(file_paths(&ctx, &chain).await, before);
+}
+
 /// When the previous numbering cannot be put back either, the refusal says
 /// so: the new numbering stays saved without its layout, and no file moves.
 #[tokio::test]

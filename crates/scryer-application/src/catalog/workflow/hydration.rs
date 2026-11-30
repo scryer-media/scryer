@@ -1773,21 +1773,34 @@ impl AppUseCase {
             let tags =
                 crate::library::rename::tags_with_library_numbering(&current.tags, numbering);
             // The switch allowance: the files are still named for `previous`.
-            let mut restored = titles
+            let restored = titles
                 .update_metadata_for_numbering_switch(&previous.id, None, None, Some(tags), None)
                 .await?;
             drop(layout_writes);
-            if scryer_domain::library_layout_applied(&previous.tags)
-                && titles.set_library_layout_applied(&previous.id).await?
-            {
-                restored = titles.get_by_id(&previous.id).await?.unwrap_or(restored);
-            }
             AppResult::Ok(Some(restored))
         }
         .await;
         self.invalidate_monitored_title_matcher().await;
         match restored {
-            Ok(Some(restored)) => {
+            Ok(Some(mut restored)) => {
+                // The numbering is back; a failure to put back the record
+                // that the files follow it leaves the record off, which only
+                // makes matching and renames more careful.
+                if scryer_domain::library_layout_applied(&previous.tags) {
+                    match titles.set_library_layout_applied(&previous.id).await {
+                        Ok(true) => {
+                            if let Ok(Some(reread)) = titles.get_by_id(&previous.id).await {
+                                restored = reread;
+                            }
+                        }
+                        Ok(false) => {}
+                        Err(error) => warn!(
+                            title_id = %previous.id,
+                            error = %error,
+                            "restored the library numbering but not the record that the files follow its layout"
+                        ),
+                    }
+                }
                 self.emit_title_updated_activity(actor, &restored).await;
                 Ok(())
             }
