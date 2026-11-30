@@ -59,7 +59,7 @@ async fn quality_profile_keys_upgrade_keeps_rows_under_the_main_profile() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    super::replay_source_catalog_for_fresh_install(&pool, Some(374), true)
+    super::replay_source_catalog_for_fresh_install(&pool, Some(375), true)
         .await
         .expect("pre-upgrade catalog should apply");
     sqlx::raw_sql(SEED).execute(&pool).await.unwrap();

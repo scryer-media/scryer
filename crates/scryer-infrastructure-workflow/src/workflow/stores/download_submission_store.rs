@@ -5788,6 +5788,36 @@ mod seed_goal_tests {
         );
     }
 
+    /// A manual import writes its title onto an unlinked grab's row, so the
+    /// row then reads as title-scoped; its purpose still says it was grabbed
+    /// without a title.
+    #[tokio::test]
+    async fn an_unlinked_grab_keeps_its_purpose_after_a_manual_import_attributes_it() {
+        let store = store().await;
+        let download_id = DownloadId::new();
+        let mut unlinked = submission(download_id.clone(), "unlinked-job", "");
+        unlinked.scope = SubmissionScope::Orphan;
+        unlinked.purpose = DownloadSubmissionPurpose::OperatorUnlinked;
+        store
+            .record_submission(unlinked)
+            .await
+            .expect("unlinked grab should persist");
+
+        store
+            .set_download_cleanup_attribution(&download_id, "title-1", "series")
+            .await
+            .expect("attribute the manual import");
+
+        let row = store
+            .find_by_canonical_download_id(&download_id)
+            .await
+            .expect("read the row")
+            .expect("row exists");
+        assert_eq!(row.title_id, "title-1");
+        assert_eq!(row.scope, SubmissionScope::Title);
+        assert_eq!(row.purpose, DownloadSubmissionPurpose::OperatorUnlinked);
+    }
+
     #[tokio::test]
     async fn failed_identity_state_uses_the_canonical_key_and_preserves_compatibility_columns() {
         let store = store().await;

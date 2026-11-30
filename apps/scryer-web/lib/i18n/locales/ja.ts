@@ -761,7 +761,7 @@ const ja: LocaleDictionary = {
     "{{names}} は名前を保持し、ファイルはディスクに残ります。",
   "deletePreview.linkedFilm.bothNames": "両方の名前を削除",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "{{names}} もそのファイルと一緒に削除します。ファイルはディスクから削除されます。",
+    "{{names}} の映画ファイルも削除します。{{names}} はライブラリに残ります。ファイルはディスクから削除されます。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "{{names}} の映画ファイルも削除します。両方のタイトルは残ります。",
   "deletePreview.linkedFilm.otherTitleSummary":

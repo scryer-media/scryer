@@ -1895,6 +1895,7 @@ async fn due_selection_returns_only_actionable_states_past_their_due_time() {
             now,
             now - chrono::Duration::hours(1),
             None,
+            &[],
             None,
             10,
         )
@@ -1942,7 +1943,15 @@ async fn due_selection_leaves_out_a_hold_written_after_the_cutoff_until_it_passe
         rows.into_iter().map(|row| row.id).collect()
     };
     let skipped = store
-        .list_due_candidates("rule-a", now, stale_before, Some(evaluated_at), None, 10)
+        .list_due_candidates(
+            "rule-a",
+            now,
+            stale_before,
+            Some(evaluated_at),
+            &[],
+            None,
+            10,
+        )
         .await
         .expect("list with a cutoff");
     assert_eq!(ids(skipped), vec!["cand-held-by-eval", "cand-due"]);
@@ -1950,7 +1959,15 @@ async fn due_selection_leaves_out_a_hold_written_after_the_cutoff_until_it_passe
     // The next evaluation moves the cutoff past the hold, which returns it.
     let next_evaluation = evaluated_at + chrono::Duration::minutes(5);
     let released = store
-        .list_due_candidates("rule-a", now, stale_before, Some(next_evaluation), None, 10)
+        .list_due_candidates(
+            "rule-a",
+            now,
+            stale_before,
+            Some(next_evaluation),
+            &[],
+            None,
+            10,
+        )
         .await
         .expect("list after the next evaluation");
     assert_eq!(
@@ -1985,7 +2002,7 @@ async fn due_selection_pages_past_a_cursor_in_due_then_id_order() {
     let mut cursor: Option<scryer_application::LifecycleDueCursor> = None;
     loop {
         let page = store
-            .list_due_candidates("rule-a", now, stale_before, None, cursor.as_ref(), 2)
+            .list_due_candidates("rule-a", now, stale_before, None, &[], cursor.as_ref(), 2)
             .await
             .expect("list a page");
         let Some(last) = page.last() else { break };
@@ -1996,6 +2013,92 @@ async fn due_selection_pages_past_a_cursor_in_due_then_id_order() {
         }
     }
     assert_eq!(walked, vec!["cand-a", "cand-b", "cand-c", "cand-d"]);
+
+    let _ = std::fs::remove_file(db);
+}
+
+/// Leaving facets out in the due read walks the same candidates in the same
+/// order as reading every due candidate and skipping those facets afterwards,
+/// as the action and tag-conflict walks did.
+#[tokio::test]
+async fn due_selection_leaving_out_facets_matches_skipping_them_after_the_read() {
+    use scryer_domain::MediaFacet;
+
+    let (services, db) = temp_services("scryer_lifecycle_due_facets").await;
+    seed_rule_set(&services, "rule-a").await;
+    let store = evaluation_store(&services);
+    let now = Utc::now();
+    for number in 0..24_i64 {
+        let mut row = candidate(
+            &format!("cand-{number:02}"),
+            "rule-a",
+            &format!("title-{number:02}"),
+            1,
+        );
+        row.facet = ["movie", "series", "anime"][(number % 3) as usize].to_string();
+        // Pairs share a due time, so the id breaks ties across pages.
+        row.due_at = now - chrono::Duration::minutes(60 - number / 2);
+        if number % 5 == 0 {
+            row.state = LifecycleCandidateState::Blocked;
+        }
+        store.create_candidate(&row).await.expect("create due");
+    }
+    let stale_before = now - chrono::Duration::hours(2);
+
+    async fn walk(
+        store: &crate::LifecycleEvaluationStore,
+        now: chrono::DateTime<Utc>,
+        stale_before: chrono::DateTime<Utc>,
+        excluded: &[MediaFacet],
+        page_size: usize,
+        pushed_down: bool,
+    ) -> Vec<String> {
+        let mut walked = Vec::new();
+        let mut cursor: Option<scryer_application::LifecycleDueCursor> = None;
+        loop {
+            let pushed: &[MediaFacet] = if pushed_down { excluded } else { &[] };
+            let page = store
+                .list_due_candidates(
+                    "rule-a",
+                    now,
+                    stale_before,
+                    None,
+                    pushed,
+                    cursor.as_ref(),
+                    page_size,
+                )
+                .await
+                .expect("list a page");
+            let Some(last) = page.last() else { break };
+            cursor = Some(scryer_application::LifecycleDueCursor::after(last));
+            let last_page = page.len() < page_size;
+            walked.extend(
+                page.iter()
+                    .filter(|row| !excluded.iter().any(|facet| facet.as_str() == row.facet))
+                    .map(|row| row.id.clone()),
+            );
+            if last_page {
+                break;
+            }
+        }
+        walked
+    }
+
+    for excluded in [
+        vec![],
+        vec![MediaFacet::Series],
+        vec![MediaFacet::Movie, MediaFacet::Anime],
+        vec![MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime],
+    ] {
+        for page_size in [1, 2, 5, 200] {
+            let old = walk(&store, now, stale_before, &excluded, page_size, false).await;
+            let new = walk(&store, now, stale_before, &excluded, page_size, true).await;
+            assert_eq!(new, old, "excluded {excluded:?}, page size {page_size}");
+        }
+    }
+    let without_series = walk(&store, now, stale_before, &[MediaFacet::Series], 3, true).await;
+    assert_eq!(without_series.len(), 16);
+    assert!(!without_series.contains(&"cand-01".to_string()));
 
     let _ = std::fs::remove_file(db);
 }
@@ -2027,6 +2130,7 @@ async fn due_selection_returns_an_abandoned_lease_but_not_a_live_one() {
             now,
             now - chrono::Duration::hours(1),
             None,
+            &[],
             None,
             10,
         )
@@ -2048,6 +2152,7 @@ async fn due_selection_returns_an_abandoned_lease_but_not_a_live_one() {
             later,
             later - chrono::Duration::hours(1),
             None,
+            &[],
             None,
             10,
         )

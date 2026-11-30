@@ -983,12 +983,68 @@ impl LinkedFilmDelete {
     }
 }
 
-/// The other titles a both-names title delete also removes, with their
-/// current delete previews.
+/// The other titles' film files a both-names title delete also removes, with
+/// their current delete previews. The other titles stay.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LinkedFilmFollowers {
-    pub(crate) items: Vec<crate::DeleteTitlesJobItem>,
+    pub(crate) items: Vec<LinkedFilmOtherFile>,
     pub(crate) previews: Vec<crate::library::user_delete::DeleteTitlePreviewResult>,
+}
+
+/// One other title's film file a both-names title delete removes after the
+/// requested titles are gone, with the preview fingerprint confirmed for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LinkedFilmOtherFile {
+    pub(crate) title_id: String,
+    pub(crate) library_id: String,
+    pub(crate) file_id: String,
+    pub(crate) preview_fingerprint: String,
+}
+
+/// The other side of each pair the titles being deleted hold whose other
+/// title stays: that title and, for a series, the series movie its film file
+/// belongs to. Sorted and without repeats.
+pub(crate) fn film_sides_outside(
+    records: &[FilmFileLink],
+    deleting: &HashSet<&str>,
+) -> Vec<(String, Option<String>)> {
+    let mut sides = std::collections::BTreeSet::new();
+    for record in records {
+        let series = deleting.contains(record.series_title_id.as_str());
+        let movie = deleting.contains(record.movie_title_id.as_str());
+        if series && !movie {
+            sides.insert((record.movie_title_id.clone(), None));
+        } else if movie && !series {
+            sides.insert((
+                record.series_title_id.clone(),
+                Some(record.series_movie_link_id.clone()),
+            ));
+        }
+    }
+    sides.into_iter().collect()
+}
+
+/// The film files one side of a pair holds: the movie title's main file, or
+/// the series title's main file for the series movie. One narrow read.
+pub(crate) async fn other_side_film_files(
+    app: &AppUseCase,
+    title_id: &str,
+    series_movie_link_id: Option<&str>,
+) -> AppResult<Vec<TitleMediaFile>> {
+    let side = match series_movie_link_id {
+        Some(_) => FilmSide::Series,
+        None => FilmSide::Movie,
+    };
+    let link_id = series_movie_link_id.unwrap_or_default();
+    Ok(app
+        .services
+        .library
+        .media_files
+        .list_film_files_for_title(title_id, series_movie_link_id)
+        .await?
+        .into_iter()
+        .filter(|file| is_film_file(side, link_id, file))
+        .collect())
 }
 
 fn other_title_fact(title_id: &str) -> Vec<crate::RefusalFact> {
@@ -1016,17 +1072,20 @@ pub(crate) fn second_delete_failed(other_title_id: &str, error: AppError) -> App
 }
 
 impl AppUseCase {
-    /// Before a title delete with files removes anything: the other titles of
-    /// the pairs these titles hold that the delete also removes. None unless
-    /// the choice is [`LinkedFilmChoice::BothNames`]; a pair whose two titles
-    /// are both being deleted adds nothing.
+    /// Before a title delete with files removes anything: the other titles'
+    /// film files of the pairs these titles hold that the delete also
+    /// removes. The other titles stay. None unless the choice is
+    /// [`LinkedFilmChoice::BothNames`]; a pair whose two titles are both being
+    /// deleted adds nothing, and neither does another title holding no film
+    /// file for the pair.
     ///
     /// Refuses without a choice when any title is paired, and refuses
     /// [`LinkedFilmChoice::BothNames`] unless the actor manages every other
-    /// title and confirmed its current preview: a stale fingerprint refuses
-    /// the whole request with `TITLE_DELETE_PREVIEW_STALE` before anything is
-    /// removed. One read of the pairs, one of the other titles, and one
-    /// bulk preview of the other titles.
+    /// title, the other title holds one film file for the pair, and its
+    /// current delete preview was confirmed: a stale fingerprint refuses the
+    /// whole request with `TITLE_DELETE_PREVIEW_STALE` before anything is
+    /// removed. One read of the pairs and one of the other titles, then per
+    /// pair one narrow read of the other film file and its preview.
     pub(crate) async fn linked_film_titles_to_delete(
         &self,
         actor: &User,
@@ -1040,24 +1099,19 @@ impl AppUseCase {
             .list_film_file_links_for_titles(title_ids)
             .await?;
         let deleting = title_ids.iter().map(String::as_str).collect::<HashSet<_>>();
-        let mut others = std::collections::BTreeSet::new();
-        for record in &records {
-            let series = deleting.contains(record.series_title_id.as_str());
-            let movie = deleting.contains(record.movie_title_id.as_str());
-            if series && !movie {
-                others.insert(record.movie_title_id.clone());
-            } else if movie && !series {
-                others.insert(record.series_title_id.clone());
-            }
-        }
-        if others.is_empty() {
+        let sides = film_sides_outside(&records, &deleting);
+        if sides.is_empty() {
             return Ok(LinkedFilmFollowers::default());
         }
         let linked = linked.ok_or_else(delete_choice_required)?;
         if linked.choice == LinkedFilmChoice::ThisNameOnly {
             return Ok(LinkedFilmFollowers::default());
         }
-        let other_ids = others.into_iter().collect::<Vec<_>>();
+        let mut other_ids = sides
+            .iter()
+            .map(|(title_id, _)| title_id.clone())
+            .collect::<Vec<_>>();
+        other_ids.dedup();
         let titles = self
             .services
             .catalog
@@ -1068,79 +1122,80 @@ impl AppUseCase {
             .map(|title| (title.id.clone(), title))
             .collect::<HashMap<_, _>>();
         let mut allowed_libraries = HashSet::new();
-        let mut items = Vec::with_capacity(other_ids.len());
-        for id in other_ids {
+        for title in titles.values() {
+            if !allowed_libraries.insert(title.library_id.clone()) {
+                continue;
+            }
+            self.require_library_permission(
+                actor,
+                &title.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await
+            .map_err(|_| {
+                AppError::validation_refused_with_facts(
+                    reason::DELETE_OTHER_PERMISSION_DENIED,
+                    "removing both names needs permission to manage the other title",
+                    other_title_fact(&title.id),
+                )
+            })?;
+        }
+        let mut items = Vec::with_capacity(sides.len());
+        let mut previews = Vec::with_capacity(sides.len());
+        for (id, series_movie_link_id) in sides {
             // A title already gone has no name left to remove.
             let Some(title) = titles.get(&id) else {
                 continue;
             };
-            if !allowed_libraries.contains(&title.library_id) {
-                self.require_library_permission(
-                    actor,
-                    &title.library_id,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                )
-                .await
-                .map_err(|_| {
+            let files =
+                other_side_film_files(self, &title.id, series_movie_link_id.as_deref()).await?;
+            let file = match files.as_slice() {
+                // The other title holds no file for the film: nothing of it
+                // goes.
+                [] => continue,
+                [file] => file,
+                _ => {
+                    return Err(AppError::validation_refused_with_facts(
+                        reason::AMBIGUOUS_FILES,
+                        "the other title holds more than one file for the film",
+                        other_title_fact(&id),
+                    ));
+                }
+            };
+            let fingerprint = linked
+                .confirmed_fingerprint(&file.id)
+                .or_else(|| linked.confirmed_fingerprint(&id))
+                .ok_or_else(|| {
                     AppError::validation_refused_with_facts(
-                        reason::DELETE_OTHER_PERMISSION_DENIED,
-                        "removing both names needs permission to manage the other title",
+                        crate::title_delete::CONFIRMATION_REQUIRED,
+                        "the other title's film file preview must be confirmed before removing both names",
                         other_title_fact(&id),
                     )
                 })?;
-                allowed_libraries.insert(title.library_id.clone());
-            }
-            let fingerprint = linked.confirmed_fingerprint(&id).ok_or_else(|| {
-                AppError::validation_refused_with_facts(
-                    crate::title_delete::CONFIRMATION_REQUIRED,
-                    "the other title's delete preview must be confirmed before removing both names",
-                    other_title_fact(&id),
-                )
-            })?;
-            items.push(crate::DeleteTitlesJobItem {
-                title_id: id,
-                preview_fingerprint: Some(fingerprint),
-            });
-        }
-        if items.is_empty() {
-            return Ok(LinkedFilmFollowers::default());
-        }
-        let follower_ids = items
-            .iter()
-            .map(|item| item.title_id.clone())
-            .collect::<Vec<_>>();
-        let previews = match follower_ids.as_slice() {
-            [only] => {
-                let result = self.preview_delete_title_files_unpaired(actor, only).await;
-                vec![crate::library::user_delete::DeleteTitlePreviewResult {
-                    title_id: only.clone(),
-                    preview: result.as_ref().ok().cloned(),
-                    error: result.err().map(|error| error.to_string()),
-                }]
-            }
-            _ => {
-                self.preview_delete_titles_files(actor, &follower_ids)
-                    .await?
-                    .items
-            }
-        };
-        let current = previews
-            .iter()
-            .filter_map(|result| {
-                result
-                    .preview
-                    .as_ref()
-                    .map(|preview| (result.title_id.as_str(), preview.fingerprint.as_str()))
-            })
-            .collect::<HashMap<_, _>>();
-        for item in &items {
-            if current.get(item.title_id.as_str()).copied() != item.preview_fingerprint.as_deref() {
+            let current = self
+                .preview_delete_media_file_unpaired(actor, &file.id)
+                .await
+                .ok();
+            if current.as_ref().map(|preview| preview.fingerprint.as_str())
+                != Some(fingerprint.as_str())
+            {
                 return Err(AppError::validation_refused_with_facts(
                     crate::title_delete::PREVIEW_STALE,
-                    "the other title's delete preview changed; preview the delete again",
-                    other_title_fact(&item.title_id),
+                    "the other title's film file preview changed; preview the delete again",
+                    other_title_fact(&id),
                 ));
             }
+            previews.push(crate::library::user_delete::DeleteTitlePreviewResult {
+                title_id: id.clone(),
+                preview: current,
+                error: None,
+            });
+            items.push(LinkedFilmOtherFile {
+                title_id: id,
+                library_id: title.library_id.clone(),
+                file_id: file.id.clone(),
+                preview_fingerprint: fingerprint,
+            });
         }
         Ok(LinkedFilmFollowers { items, previews })
     }
@@ -1415,24 +1470,27 @@ impl AppUseCase {
                 preview.others.push(LinkedFilmOtherPreview::hidden());
                 continue;
             }
-            let bytes_shared = match (
-                side_film_file(self, &pair, FilmSide::Series).await?,
-                side_film_file(self, &pair, FilmSide::Movie).await?,
-            ) {
-                (SideFile::One(series), SideFile::One(movie)) => {
-                    names_share_file(&series.file_path, &movie.file_path).await
+            let this_file = side_film_file(self, &pair, side).await?;
+            let other_file = match side_film_file(self, &pair, side.other()).await? {
+                SideFile::One(file) => Some(file),
+                SideFile::None | SideFile::Many => None,
+            };
+            let bytes_shared = match (&this_file, &other_file) {
+                (SideFile::One(this), Some(other)) => {
+                    names_share_file(&this.file_path, &other.file_path).await
                 }
                 _ => Some(false),
             };
-            let other_preview = if other_previews {
-                self.preview_delete_title_files_unpaired(actor, &other.id)
+            // Removing both names removes the other title's film file; the
+            // other title stays.
+            let other_preview = match (&other_file, other_previews) {
+                (Some(file), true) => self
+                    .preview_delete_media_file_unpaired(actor, &file.id)
                     .await
-                    .ok()
-            } else {
-                None
+                    .ok(),
+                _ => None,
             };
             if let Some(other_preview) = &other_preview {
-                preview.both_names.title_ids.push(other.id.clone());
                 preview
                     .both_names
                     .paths
@@ -1442,7 +1500,7 @@ impl AppUseCase {
                 title_id: Some(other.id.clone()),
                 title_name: Some(other.name.clone()),
                 visible,
-                file_id: None,
+                file_id: other_file.as_ref().map(|file| file.id.clone()),
                 bytes_shared,
                 preview_fingerprint: other_preview.map(|other| other.fingerprint),
             });
@@ -1571,11 +1629,12 @@ impl LinkedFilmOtherPreview {
 
 impl AppUseCase {
     /// The titles among `title_ids` that share a film file with a title not
-    /// in `title_ids`, and those other titles. One read.
+    /// in `title_ids`, and the other side of each such pair (see
+    /// [`film_sides_outside`]). One read.
     pub(crate) async fn linked_film_sides_outside(
         &self,
         title_ids: &[String],
-    ) -> AppResult<(Vec<String>, Vec<String>)> {
+    ) -> AppResult<(Vec<String>, Vec<(String, Option<String>)>)> {
         if title_ids.is_empty() {
             return Ok((Vec::new(), Vec::new()));
         }
@@ -1587,19 +1646,17 @@ impl AppUseCase {
             .await?;
         let requested = title_ids.iter().map(String::as_str).collect::<HashSet<_>>();
         let mut linked = std::collections::BTreeSet::new();
-        let mut others = std::collections::BTreeSet::new();
-        for record in records {
+        for record in &records {
             let series = requested.contains(record.series_title_id.as_str());
             let movie = requested.contains(record.movie_title_id.as_str());
             if series && !movie {
-                linked.insert(record.series_title_id);
-                others.insert(record.movie_title_id);
+                linked.insert(record.series_title_id.clone());
             } else if movie && !series {
-                linked.insert(record.movie_title_id);
-                others.insert(record.series_title_id);
+                linked.insert(record.movie_title_id.clone());
             }
         }
-        Ok((linked.into_iter().collect(), others.into_iter().collect()))
+        let others = film_sides_outside(&records, &requested);
+        Ok((linked.into_iter().collect(), others))
     }
 }
 

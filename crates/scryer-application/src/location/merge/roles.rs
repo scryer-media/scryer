@@ -5,7 +5,7 @@
 //! the enforcement point is real: `idx_file_episode_map_one_primary_per_episode`
 //! is a partial unique index on `(episode_id, profile_slot) WHERE role =
 //! 'primary'`, present and identically defined on both engines (migration
-//! 0375; first added on `(episode_id)` by 0158). A source row arriving as `primary` for an episode the
+//! 0376; first added on `(episode_id)` by 0158). A source row arriving as `primary` for an episode the
 //! destination already covers *violates that index*, so resolution is not a
 //! nicety — an unresolved plan fails the transaction.
 //!

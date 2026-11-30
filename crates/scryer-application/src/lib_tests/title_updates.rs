@@ -4214,3 +4214,77 @@ async fn set_episodes_monitored_refuses_a_title_under_a_location_operation() {
     assert!(stored_episode_monitored(&app, &free[0].id).await);
     assert!(stored_episode_monitored(&app, &held[0].id).await);
 }
+
+/// Monitoring episodes monitors their titles. When one title's films cannot
+/// follow, the others still do, every title is announced, and the call
+/// succeeds, since the titles were already written monitored.
+#[tokio::test]
+async fn one_titles_film_reconcile_failure_does_not_stop_the_others() {
+    let (mut app, user, titles, _snapshots) = snapshot_test_app();
+    let shows = Arc::new(MockShowRepo {
+        titles: Some(titles.clone()),
+        ..Default::default()
+    });
+    app.services.catalog.shows = shows.clone();
+    let mut episode_ids = Vec::new();
+    let mut title_ids = Vec::new();
+    for id in ["801", "802"] {
+        let title = snapshot_test_title(&app, &user, MediaFacet::Anime, id).await;
+        let collection = app
+            .create_collection(
+                &user,
+                title.id.clone(),
+                "season".into(),
+                "1".into(),
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        let episode = app
+            .create_episode(
+                &user,
+                title.id.clone(),
+                Some(collection.id),
+                "standard".into(),
+                Some("1".into()),
+                Some("1".into()),
+                None,
+                None,
+                None,
+                None,
+                false,
+                false,
+            )
+            .await
+            .unwrap();
+        shows
+            .set_episodes_monitored(std::slice::from_ref(&episode.id), false)
+            .await
+            .unwrap();
+        episode_ids.push(episode.id);
+        title_ids.push(title.id);
+    }
+    shows
+        .fail_series_movie_links_for
+        .lock()
+        .await
+        .insert(title_ids[0].clone());
+    let before = [
+        title_updated_events(&app, &title_ids[0]).await.len(),
+        title_updated_events(&app, &title_ids[1]).await.len(),
+    ];
+
+    let episodes = app
+        .set_episodes_monitored(&user, &episode_ids, true)
+        .await
+        .expect("the titles were monitored");
+
+    assert!(episodes.iter().all(|episode| episode.monitored));
+    for (title_id, before) in title_ids.iter().zip(before) {
+        assert!(titles.get_by_id(title_id).await.unwrap().unwrap().monitored);
+        assert_eq!(title_updated_events(&app, title_id).await.len(), before + 1);
+    }
+}
