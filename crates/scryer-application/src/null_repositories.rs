@@ -1162,6 +1162,13 @@ impl MediaFileRepository for NullMediaFileRepository {
         Ok(Vec::new())
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     async fn list_title_media_size_summaries(
         &self,
         _title_ids: &[String],

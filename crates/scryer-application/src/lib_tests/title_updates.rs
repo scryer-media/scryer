@@ -4378,6 +4378,38 @@ async fn monitor_type_change_to_all_monitors_an_unmonitored_title() {
 }
 
 #[tokio::test]
+async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
+    let (app, user) = bootstrap();
+    let (title, _, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Untagged", 3, true).await;
+    app.update_title_metadata(&user, &title.id, None, None, Some(Vec::new()))
+        .await
+        .expect("monitor type should be cleared");
+    app.set_episodes_monitored(
+        &user,
+        &[episodes[0].id.clone(), episodes[2].id.clone()],
+        false,
+    )
+    .await
+    .expect("episodes should be unmonitored");
+    let untagged = app.get_title(&user, &title.id).await.unwrap().unwrap();
+    assert!(
+        !untagged
+            .tags
+            .iter()
+            .any(|tag| tag.starts_with("scryer:monitor-type:")),
+        "the title stores no monitor type, as titles added before one was stored do"
+    );
+
+    change_monitor_type(&app, &user, &title.id, "allepisodes").await;
+
+    assert_eq!(
+        monitored_episode_ids(&app, &episodes).await.len(),
+        episodes.len()
+    );
+}
+
+#[tokio::test]
 async fn monitor_type_change_applies_to_every_title_of_a_bulk_edit() {
     let (app, user) = bootstrap();
     let (first, _, first_episodes) =

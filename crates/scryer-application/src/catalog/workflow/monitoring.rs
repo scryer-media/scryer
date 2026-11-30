@@ -1711,6 +1711,13 @@ fn extract_monitor_type(tags: &[String]) -> String {
     }
     "allepisodes".to_string()
 }
+/// The monitor type stored on a title, or `None` when it has none.
+fn stored_monitor_type(tags: &[String]) -> Option<&str> {
+    tags.iter()
+        .filter_map(|tag| tag.strip_prefix("scryer:monitor-type:"))
+        .map(str::trim)
+        .find(|value| !value.is_empty())
+}
 /// Determine whether an individual episode should be monitored based on
 /// the user's monitor type selection and the episode's air date.
 ///
@@ -1812,8 +1819,9 @@ impl AppUseCase {
     /// and future episodes, an aired episode that already has a file is left
     /// unmonitored.
     ///
-    /// It runs only on an explicit change: when the title's monitor type now
-    /// differs from the one in `previous_tags`, or when the title is on
+    /// It runs only on an explicit change: when the title's stored monitor
+    /// type now differs from the one in `previous_tags` (a title that had
+    /// none and now has one counts), or when the title is on
     /// advanced monitoring and the edit supplied a selection. An edit that
     /// leaves the policy alone keeps every per-episode choice.
     ///
@@ -1845,7 +1853,10 @@ impl AppUseCase {
         )
         .await?;
         let monitor_type = extract_monitor_type(&title.tags);
-        let explicit_change = monitor_type != extract_monitor_type(previous_tags)
+        // Compare what is stored, not the default it reads as: a title saved
+        // before it carried a monitor type gets one now, and that is a change.
+        let explicit_change = stored_monitor_type(&title.tags)
+            != stored_monitor_type(previous_tags)
             || (monitor_type == MONITOR_TYPE_ADVANCED && selection_supplied);
         if title.facet == MediaFacet::Movie || !explicit_change {
             return Ok(title);
@@ -1873,17 +1884,12 @@ impl AppUseCase {
 
         let episode_ids_with_files: HashSet<String> =
             if monitor_type == "missingandfutureepisodes" && !episodes.is_empty() {
-                let episode_ids = episodes
-                    .iter()
-                    .map(|episode| episode.id.clone())
-                    .collect::<Vec<_>>();
                 self.services
                     .library
                     .media_files
-                    .list_live_media_files_for_episode_ids(&title.id, &episode_ids)
+                    .list_episode_ids_with_files_for_title(&title.id)
                     .await?
                     .into_iter()
-                    .flat_map(|file| file.episode_ids)
                     .collect()
             } else {
                 HashSet::new()

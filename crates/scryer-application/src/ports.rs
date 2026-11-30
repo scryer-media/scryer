@@ -10663,6 +10663,11 @@ pub trait MediaFileRepository: Send + Sync {
         title_id: &str,
     ) -> AppResult<Vec<String>>;
 
+    /// The episodes of `title_id` that a live media file is linked to, each
+    /// once, in no particular order.
+    async fn list_episode_ids_with_files_for_title(&self, title_id: &str)
+    -> AppResult<Vec<String>>;
+
     /// The files of `title_id` that may hold a film: with
     /// `Some(series_movie_link_id)`, the files mapped to that series movie;
     /// with `None`, the files mapped to no series movie. Callers still check

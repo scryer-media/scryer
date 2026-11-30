@@ -2019,6 +2019,27 @@ impl MediaFileRepository for MediaFileStore {
             .collect()
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT DISTINCT fem.episode_id
+                 FROM media_files mf
+                 INNER JOIN file_episode_map fem ON fem.file_id = mf.id
+                 WHERE mf.title_id = {{}}
+                   AND {}",
+                live_media_file_predicate(dialect, "mf")
+            ),
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?;
+        rows.iter().map(|row| row.text("episode_id")).collect()
+    }
+
     async fn list_series_movie_link_ids_with_files_for_titles(
         &self,
         title_ids: &[String],
@@ -5789,6 +5810,22 @@ mod tests {
         assert_eq!(scoped.len(), 1);
         assert_eq!(scoped[0].episode_ids.len(), 2);
         assert_eq!(scoped[0].media_file.id, id);
+        let mut with_files = files
+            .list_episode_ids_with_files_for_title(&title.id)
+            .await
+            .unwrap();
+        with_files.sort();
+        assert_eq!(
+            with_files,
+            vec!["episode-1".to_string(), "episode-2".to_string()]
+        );
+        assert!(
+            files
+                .list_episode_ids_with_files_for_title("another-title")
+                .await
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(
             files
                 .list_title_media_size_summaries(std::slice::from_ref(&title.id))
@@ -5982,6 +6019,13 @@ mod tests {
                 .await
                 .unwrap()
                 .is_empty()
+        );
+        assert_eq!(
+            files
+                .list_episode_ids_with_files_for_title(&title.id)
+                .await
+                .unwrap(),
+            vec!["episode-1".to_string()]
         );
         assert!(
             !files
