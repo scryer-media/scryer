@@ -1027,6 +1027,7 @@ impl RefusalFact {
 }
 
 pub use scryer_rules::ReleaseProtocol;
+pub use scryer_rules::reads_configured_tags;
 /// Rule source facts retained by both validation and save refusals.
 pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnostic;
 

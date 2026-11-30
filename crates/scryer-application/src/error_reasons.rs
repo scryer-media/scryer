@@ -1753,6 +1753,9 @@ pub mod rules {
     /// Duplicate rule pack priority template ID.
     pub const PACK_PRIORITY_TEMPLATE_ID_DUPLICATED: &str =
         "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED";
+    /// Duplicate rule pack tag filter template ID.
+    pub const PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED: &str =
+        "RULE_PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED";
     /// Rule pack settings reference an unknown or removed template.
     pub const PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE: &str =
         "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE";
@@ -1843,6 +1846,7 @@ pub mod rules {
         TRACKED_RULE_PACK_NOT_FOUND,
         PACK_TEMPLATE_ID_DUPLICATED,
         PACK_PRIORITY_TEMPLATE_ID_DUPLICATED,
+        PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
         PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
         TRACKED_RULE_REQUIRED,
         SET_NOT_TRACKED_RULE_PACK,

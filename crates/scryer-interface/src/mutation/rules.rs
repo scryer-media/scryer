@@ -49,6 +49,11 @@ fn from_tracked_rule_pack(
                                 .collect()
                         })
                         .unwrap_or_default(),
+                    managed_tag_filter: rule_set
+                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
+                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
+                        scryer_application::reads_configured_tags(&rule_set.rego_source)
+                    }),
                 }
             })
             .collect(),
@@ -512,6 +517,10 @@ impl RulesMutations {
         auto_update: bool,
         #[graphql(desc = "Current pack revision required for this mutation.")]
         expected_revision: Long,
+        #[graphql(
+            desc = "Tag filter for each template whose filter changes; templates left out keep theirs."
+        )]
+        tag_filters: Option<Vec<TrackedRulePackTagFilterInput>>,
     ) -> GqlResult<TrackedRulePackPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = require_tracked_rule_pack_permission(ctx).await?;
@@ -519,11 +528,17 @@ impl RulesMutations {
             .into_iter()
             .map(|priority| (priority.template_id, priority.priority))
             .collect::<Vec<_>>();
+        let tag_filters = tag_filters
+            .unwrap_or_default()
+            .into_iter()
+            .map(|filter| (filter.template_id, filter.tags))
+            .collect::<Vec<_>>();
         app.set_tracked_rule_pack_settings(
             &actor,
             &pack_id,
             &enabled_template_ids,
             &priorities,
+            &tag_filters,
             auto_update,
             expected_revision.into(),
         )

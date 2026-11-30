@@ -4848,6 +4848,8 @@ export const trackedRulePacksQuery = `query TrackedRulePacks {
       name
       description
       appliedFacets
+      managedTagFilter
+      tagFilterSupported
     }
   }
 }`;
