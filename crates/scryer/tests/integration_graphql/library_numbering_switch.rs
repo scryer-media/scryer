@@ -414,6 +414,76 @@ async fn a_switch_applies_a_three_link_chain_and_marks_the_layout() {
     );
 }
 
+/// Switching back from Community runs the same chain the other way: each
+/// file takes the path the file before it holds.
+#[tokio::test]
+async fn a_switch_back_to_official_applies_the_reverse_chain() {
+    let (ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    let actor = default_actor(&ctx).await;
+    let official = file_paths(&ctx, &chain).await;
+    let to_community = ctx
+        .app
+        .preview_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+        )
+        .await
+        .expect("preview the switch to community");
+    ctx.app
+        .apply_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+            &to_community.fingerprint,
+        )
+        .await
+        .expect("switch to community");
+    let community = file_paths(&ctx, &chain).await;
+    assert_eq!(&community[..2], &official[1..]);
+
+    let back = ctx
+        .app
+        .preview_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Official,
+        )
+        .await
+        .expect("preview the switch back");
+    assert!(
+        back.items.iter().all(|item| !item.collision),
+        "{:?}",
+        back.items
+    );
+    let result = ctx
+        .app
+        .apply_library_numbering_switch(
+            &actor,
+            &chain.title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Official,
+            &back.fingerprint,
+        )
+        .await
+        .expect("apply the switch back");
+    let rename = result.rename.expect("the files were renamed");
+    assert_eq!((rename.applied, rename.failed), (3, 0));
+    assert_eq!(
+        LibraryNumbering::from_title_tags(&result.title.tags),
+        LibraryNumbering::Official
+    );
+    assert_files_unmoved(&ctx, &chain, &official).await;
+    assert!(
+        !std::path::Path::new(&community[2]).exists(),
+        "the chain's head path is left empty"
+    );
+}
+
 #[tokio::test]
 async fn a_switch_against_a_stale_plan_changes_nothing() {
     let (ctx, media_root) = renaming_context().await;

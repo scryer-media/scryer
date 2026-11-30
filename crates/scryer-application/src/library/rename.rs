@@ -3522,15 +3522,11 @@ impl AppUseCase {
         }
 
         // The episodes of each file, for a move that waits on another file and
-        // has to be skipped once the plan settles. Only the community layout
-        // plans such moves.
+        // has to be skipped once the plan settles. Any series plan can chain
+        // moves: a numbering switch in either direction, or names that swap.
         let community = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
             == scryer_domain::LibraryNumbering::Community;
-        let chain_episode_ids = if community {
-            episode_ids_by_media_file(&media_files)
-        } else {
-            HashMap::new()
-        };
+        let chain_episode_ids = episode_ids_by_media_file(&media_files);
         if community && !scryer_domain::library_layout_applied(&title.tags) {
             layout_checks.push(RenameLayoutCheck::from_episodes(
                 &title.id,
@@ -6404,14 +6400,11 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
             .then_with(|| left.file.id.cmp(&right.file.id))
     });
 
-    // Under the community layout a file's destination can be where another
-    // episode's file sits today; that file's episodes are recorded beside the
-    // skip so the collision can be shown.
-    let guard_episode_collisions = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-        == scryer_domain::LibraryNumbering::Community
-        && episodes_by_id
-            .values()
-            .any(|episode| episode.layout.is_some());
+    // A file's destination can be where another episode's file sits today:
+    // under a layout, after a numbering switch in either direction, or when
+    // names swap. The move waits on that file when it moves away; otherwise
+    // that file's episodes are recorded beside the skip so the collision can
+    // be shown.
     let source_episode_ids = grouped_files
         .iter()
         .map(|source| source.episode_ids.clone())
@@ -6437,9 +6430,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
             )
         })
         .collect::<Vec<_>>();
-    if guard_episode_collisions {
-        mark_episode_destination_collisions(&mut items, &source_episode_ids);
-    }
+    mark_episode_destination_collisions(&mut items, &source_episode_ids);
     items
 }
 
