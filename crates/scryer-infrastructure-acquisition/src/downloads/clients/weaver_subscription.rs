@@ -698,10 +698,15 @@ where
 }
 
 /// The documents follow this Weaver's version, read again on every connect:
-/// one older than torrents need, or whose version cannot be read, is
-/// subscribed with the NZB-only documents and never sent a torrent one.
-async fn subscribes_nzb_only(bridge_client: &WeaverSubscriptionBridgeClient) -> bool {
-    !bridge_client.download_client.refresh_takes_torrents().await
+/// one older than torrents need, or whose schema has no version, is
+/// subscribed with the NZB-only documents and never sent a torrent one. A
+/// read that fails is a failed connect, retried with the usual backoff.
+async fn subscribes_nzb_only(bridge_client: &WeaverSubscriptionBridgeClient) -> AppResult<bool> {
+    bridge_client
+        .download_client
+        .refresh_takes_torrents()
+        .await
+        .map(|takes_torrents| !takes_torrents)
 }
 
 async fn run_subscription(
@@ -710,7 +715,14 @@ async fn run_subscription(
     token: &CancellationToken,
     stream_state: &mut BridgeStreamState,
 ) -> SubscriptionOutcome {
-    stream_state.nzb_only = subscribes_nzb_only(bridge_client).await;
+    stream_state.nzb_only = match subscribes_nzb_only(bridge_client).await {
+        Ok(nzb_only) => nzb_only,
+        Err(error) => {
+            return SubscriptionOutcome::ConnectError(format!(
+                "weaver version read failed: {error}"
+            ));
+        }
+    };
     let uri: tokio_tungstenite::tungstenite::http::Uri = match bridge_client.ws_url.parse() {
         Ok(uri) => uri,
         Err(e) => return SubscriptionOutcome::ConnectError(format!("invalid WebSocket URL: {e}")),
@@ -1873,7 +1885,11 @@ mod tests {
             let server = MockServer::start().await;
             let bridge = bridge_reporting(&server, version).await;
 
-            assert_eq!(subscribes_nzb_only(&bridge).await, nzb_only, "{version:?}");
+            assert_eq!(
+                subscribes_nzb_only(&bridge).await.expect("version read"),
+                nzb_only,
+                "{version:?}"
+            );
             let snapshot = snapshot_subscribe_message(nzb_only);
             let events = events_subscribe_message(nzb_only, Some("7"));
             if nzb_only {
@@ -1885,6 +1901,42 @@ mod tests {
             }
             assert_eq!(events["payload"]["variables"]["after"], "7");
         }
+    }
+
+    // A version read that fails at connect is a failed connect, retried with
+    // the usual backoff, and never commits the bridge to NZB-only. Nothing
+    // is remembered, so the next connect reads the version again.
+    #[tokio::test]
+    async fn a_failed_version_read_at_connect_is_a_connect_failure() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            // An answer that is not GraphQL fails the read without a retry.
+            .respond_with(ResponseTemplate::new(200).set_body_string("<html>proxy error</html>"))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        let bridge = bridge_reporting(&server, Some("0.17.6")).await;
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let ingest = TrackedDownloadSnapshotIngestHandle::new(tx);
+        let token = CancellationToken::new();
+        let mut stream = BridgeStreamState {
+            last_cursor: None,
+            nzb_only: false,
+        };
+
+        let outcome = run_subscription(&bridge, &ingest, &token, &mut stream).await;
+        assert!(
+            matches!(outcome, SubscriptionOutcome::ConnectError(_)),
+            "a failed version read is a connect failure"
+        );
+        assert!(!stream.nzb_only, "the failure does not choose NZB-only");
+
+        assert!(
+            !subscribes_nzb_only(&bridge).await.expect("read again"),
+            "the next connect reads the version again and takes torrents"
+        );
     }
 
     // On an older Weaver the NZB-only stream keeps working: jobs are Usenet,
@@ -1900,7 +1952,7 @@ mod tests {
         let (mut write, _read) = socket.clone().split();
         let mut stream = BridgeStreamState {
             last_cursor: None,
-            nzb_only: subscribes_nzb_only(&bridge).await,
+            nzb_only: subscribes_nzb_only(&bridge).await.expect("version read"),
         };
         let mut state = WsMessageState::new(&mut stream);
 

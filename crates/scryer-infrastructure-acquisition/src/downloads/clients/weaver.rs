@@ -144,6 +144,20 @@ enum WeaverSchemaFeature {
     TorrentRowUpdates,
     /// `QueueFilterInput.itemIds`: added to Weaver before torrents.
     QueueItemIds,
+    /// `QueryRoot.version`: a Weaver without it cannot say whether it takes
+    /// torrents, so it counts as older than they need.
+    Version,
+}
+
+impl WeaverSchemaFeature {
+    /// Whether this refusal means the Weaver no longer serves torrents, so
+    /// the version it last reported is stale.
+    fn is_torrent_document(self) -> bool {
+        matches!(
+            self,
+            Self::Torrent | Self::SubmitTorrent | Self::RemoveTorrent | Self::TorrentRowUpdates
+        )
+    }
 }
 
 impl WeaverSchemaFeature {
@@ -229,6 +243,7 @@ impl WeaverSchemaFeature {
             Self::QueueItemIds => {
                 crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEM_IDS_UNSUPPORTED
             }
+            Self::Version => crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
         }
     }
 }
@@ -273,6 +288,7 @@ fn classify_weaver_schema_error(message: &str) -> Option<WeaverSchemaFeature> {
             "removetorrent" => Some(WeaverSchemaFeature::RemoveTorrent),
             "torrentrowupdates" => Some(WeaverSchemaFeature::TorrentRowUpdates),
             "itemids" => Some(WeaverSchemaFeature::QueueItemIds),
+            "version" => Some(WeaverSchemaFeature::Version),
             _ => None,
         };
     }
@@ -587,11 +603,28 @@ impl WeaverVersionCache {
             .map(|(reported, _)| reported.clone())
     }
 
+    /// The last reading, however old. A failed read falls back to it
+    /// without renewing it.
+    fn last_known(&self, endpoint: &str) -> Option<Option<String>> {
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(endpoint)
+            .map(|(reported, _)| reported.clone())
+    }
+
     fn put(&self, endpoint: &str, reported: Option<String>) {
         self.entries
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(endpoint.to_string(), (reported, std::time::Instant::now()));
+    }
+
+    fn forget(&self, endpoint: &str) {
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(endpoint);
     }
 }
 
@@ -1156,7 +1189,25 @@ impl WeaverDownloadClient {
             .await
             .map_err(|err| weaver_transport_failure("weaver response read", &err))?;
 
-        Self::parse_graphql_response_typed(status, &body)
+        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
+    }
+
+    /// A Weaver that refuses a torrent document no longer takes torrents
+    /// (it was downgraded in place), so its remembered version is dropped
+    /// and read again before the next choice of documents.
+    fn observe_schema_refusal<T>(
+        &self,
+        result: Result<T, WeaverRequestError>,
+    ) -> Result<T, WeaverRequestError> {
+        if let Err(WeaverRequestError::Refused(WeaverRefusal {
+            schema_feature: Some(feature),
+            ..
+        })) = &result
+            && feature.is_torrent_document()
+        {
+            self.versions.forget(&self.graphql_url);
+        }
+        result
     }
 
     async fn graphql_multipart_request<T>(
@@ -1250,7 +1301,8 @@ impl WeaverDownloadClient {
             "weaver submit stage"
         );
 
-        Self::parse_graphql_response_typed(status, &body).map_err(AppError::from)
+        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
+            .map_err(AppError::from)
     }
 
     #[cfg(test)]
@@ -1348,35 +1400,48 @@ impl WeaverDownloadClient {
         .map(|payload| payload.version)
     }
 
+    /// Read the version now and remember the answer. `Ok(None)` is a Weaver
+    /// whose schema has no version field; it is remembered as older than
+    /// torrents need. Any other failure is returned and nothing is
+    /// remembered.
+    async fn read_reported_version(&self) -> Result<Option<String>, WeaverRequestError> {
+        match self.read_version().await {
+            Ok(reported) => {
+                self.versions.put(&self.graphql_url, Some(reported.clone()));
+                Ok(Some(reported))
+            }
+            Err(error) if error.is_schema_error(WeaverSchemaFeature::Version) => {
+                debug!(
+                    endpoint = self.graphql_url.as_str(),
+                    "weaver does not report its version; treating it as older than torrents need"
+                );
+                self.versions.put(&self.graphql_url, None);
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     /// The version this Weaver reports, remembered for
-    /// [`WEAVER_VERSION_TTL`] unless `refresh` asks for it again. `None` when
-    /// it cannot be read. A Weaver that answers without a version is
-    /// remembered as such; an unreachable one is not remembered.
+    /// [`WEAVER_VERSION_TTL`] unless `refresh` asks for it again. A read that
+    /// fails falls back to the last version this Weaver reported, without
+    /// renewing it, so the next request reads again; with none known it is
+    /// `None`.
     async fn reported_version(&self, refresh: bool) -> Option<String> {
         if !refresh && let Some(known) = self.versions.get(&self.graphql_url) {
             return known;
         }
-        match self.read_version().await {
-            Ok(reported) => {
-                self.versions.put(&self.graphql_url, Some(reported.clone()));
-                Some(reported)
-            }
-            Err(WeaverRequestError::Refused(refusal)) => {
-                debug!(
-                    endpoint = self.graphql_url.as_str(),
-                    code = ?refusal.code,
-                    "weaver does not report its version; treating it as older than torrents need"
-                );
-                self.versions.put(&self.graphql_url, None);
-                None
-            }
-            Err(WeaverRequestError::Failed(error)) => {
+        match self.read_reported_version().await {
+            Ok(reported) => reported,
+            Err(error) => {
+                let last_known = self.versions.last_known(&self.graphql_url);
                 debug!(
                     endpoint = self.graphql_url.as_str(),
                     error = %error,
-                    "weaver version could not be read; treating it as older than torrents need"
+                    has_last_known = last_known.is_some(),
+                    "weaver version could not be read; using the last version it reported"
                 );
-                None
+                last_known.flatten()
             }
         }
     }
@@ -1389,9 +1454,14 @@ impl WeaverDownloadClient {
     }
 
     /// Whether this Weaver takes torrents, read again now. The subscription
-    /// bridge asks on every (re)connect.
-    pub(crate) async fn refresh_takes_torrents(&self) -> bool {
-        weaver_version_takes_torrents(self.reported_version(true).await.as_deref())
+    /// bridge asks on every (re)connect; a read that fails is returned so the
+    /// bridge treats it as a failed connect rather than a Weaver without
+    /// torrents.
+    pub(crate) async fn refresh_takes_torrents(&self) -> AppResult<bool> {
+        self.read_reported_version()
+            .await
+            .map(|reported| weaver_version_takes_torrents(reported.as_deref()))
+            .map_err(AppError::from)
     }
 
     /// The refusal of a torrent for this Weaver, `None` when it takes them.
@@ -6401,6 +6471,158 @@ mod tests {
 
         client.list_queue().await.expect("read");
         assert_eq!(version_reads(&server).await, 1);
+    }
+
+    /// A version read that is answered, but not with GraphQL: it fails
+    /// without a retry, as a transport failure would after its retries.
+    async fn mount_failed_version_read(server: &MockServer, times: u64) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("<html>proxy error</html>"))
+            .up_to_n_times(times)
+            .mount(server)
+            .await;
+    }
+
+    // Which readings are remembered: an answered version (readable or not)
+    // and a schema without a version field are; a failed read and a refusal
+    // other than the missing field are not, and fall back to the last
+    // version the Weaver reported.
+    #[tokio::test]
+    async fn only_an_answer_about_the_version_is_remembered() {
+        enum Answer {
+            Version(&'static str),
+            NoVersionField,
+            Failed,
+            OtherRefusal,
+        }
+        for (answer, last_known, expected, remembered) in [
+            (Answer::Version("0.17.6"), None, Some("0.17.6"), true),
+            (Answer::Version("dev"), None, Some("dev"), true),
+            (Answer::NoVersionField, Some("0.17.6"), None, true),
+            (Answer::Failed, None, None, false),
+            (Answer::Failed, Some("0.17.6"), Some("0.17.6"), false),
+            (Answer::OtherRefusal, None, None, false),
+            (Answer::OtherRefusal, Some("0.17.6"), Some("0.17.6"), false),
+        ] {
+            let server = MockServer::start().await;
+            match answer {
+                Answer::Version(version) => mount_version(&server, version).await,
+                Answer::NoVersionField => {
+                    Mock::given(method("POST"))
+                        .and(path("/graphql"))
+                        .and(body_string_contains("query VersionCompat"))
+                        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                            "errors": [{ "message": "Unknown field \"version\" on type \"QueryRoot\"." }]
+                        })))
+                        .mount(&server)
+                        .await;
+                }
+                Answer::Failed => mount_failed_version_read(&server, u64::MAX).await,
+                Answer::OtherRefusal => {
+                    Mock::given(method("POST"))
+                        .and(path("/graphql"))
+                        .and(body_string_contains("query VersionCompat"))
+                        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                            "errors": [{
+                                "message": "Synthetic refusal",
+                                "extensions": { "code": "INTERNAL" }
+                            }]
+                        })))
+                        .mount(&server)
+                        .await;
+                }
+            }
+            let client = WeaverDownloadClient::new(server.uri(), None);
+            let endpoint = client.graphql_url.clone();
+            if let Some(version) = last_known {
+                client.versions.put(&endpoint, Some(version.to_string()));
+            }
+            let before = client
+                .versions
+                .entries
+                .lock()
+                .unwrap()
+                .get(&endpoint)
+                .map(|(_, at)| *at);
+
+            assert_eq!(
+                client.reported_version(true).await.as_deref(),
+                expected,
+                "{expected:?} from last known {last_known:?}"
+            );
+            let after = client
+                .versions
+                .entries
+                .lock()
+                .unwrap()
+                .get(&endpoint)
+                .map(|(_, at)| *at);
+            if remembered {
+                assert_ne!(after, before, "the answer is remembered");
+                assert_eq!(
+                    client.versions.get(&endpoint),
+                    Some(expected.map(str::to_string))
+                );
+            } else {
+                assert_eq!(after, before, "a failure is never remembered as a result");
+            }
+        }
+    }
+
+    // With nothing known and a failed read, NZBs are read with the NZB-only
+    // document as before, and the next request reads the version again.
+    #[tokio::test]
+    async fn a_failed_version_read_keeps_nzbs_working_and_is_read_again() {
+        let server = MockServer::start().await;
+        mount_failed_version_read(&server, 1).await;
+        mount_version(&server, "0.17.6").await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItems("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [nzb_queue_row()] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [nzb_queue_row()] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        let items = client.list_queue().await.expect("NZBs are read");
+        assert_eq!(items.len(), 1);
+        let items = client.list_queue().await.expect("read again");
+        assert_eq!(items.len(), 1);
+        assert_eq!(version_reads(&server).await, 2);
+    }
+
+    // A Weaver that refuses a torrent document was downgraded in place: its
+    // remembered version is dropped, so the next request reads it again.
+    #[tokio::test]
+    async fn a_refused_torrent_document_drops_the_remembered_version() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errors": [{ "message": "Unknown field \"torrent\" on type \"QueueItem\"." }]
+            })))
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+        let _ = client.list_queue().await;
+        assert_eq!(client.versions.last_known(&client.graphql_url), None);
     }
 
     // A live torrent is removed with `removeTorrent`, under the caller's own
