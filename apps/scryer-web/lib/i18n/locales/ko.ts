@@ -7724,6 +7724,8 @@ const ko: LocaleDictionary = {
   "settings.rulePackAuthor": "작성자",
   "settings.rulePackInstall": "설치",
   "settings.rulePackInstalling": "설치하는 중…",
+  "settings.rulePackTagFilter": "태그 필터",
+  "settings.rulePackTagFilterAll": "모든 타이틀",
   "settings.ruleLibraryCommunityEmpty":
     "사용 가능한 커뮤니티 규칙 팩이 없습니다. 새 팩이 있는지 확인하려면 플러그인 레지스트리를 새로 고치세요.",
   "settings.arrImportAction": "Arr에서 가져오기",

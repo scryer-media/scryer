@@ -7832,6 +7832,8 @@ const nl: LocaleDictionary = {
   "settings.rulePackAuthor": "Auteur",
   "settings.rulePackInstall": "Installeren",
   "settings.rulePackInstalling": "Installeren…",
+  "settings.rulePackTagFilter": "Tagfilter",
+  "settings.rulePackTagFilterAll": "Alle titels",
   "settings.ruleLibraryCommunityEmpty":
     "Geen community-regelpakketten beschikbaar. Ververs de plugin registry om te controleren op nieuwe packs.",
   "settings.arrImportAction": "Importeren uit Arr",

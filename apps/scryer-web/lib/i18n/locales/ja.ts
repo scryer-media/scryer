@@ -7884,6 +7884,8 @@ const ja: LocaleDictionary = {
   "settings.rulePackAuthor": "作成者",
   "settings.rulePackInstall": "インストール",
   "settings.rulePackInstalling": "インストールしています…",
+  "settings.rulePackTagFilter": "タグフィルター",
+  "settings.rulePackTagFilterAll": "すべてのタイトル",
   "settings.ruleLibraryCommunityEmpty":
     "利用可能なコミュニティ ルール パックはありません。プラグイン レジストリを更新して、新しいパックを確認します。",
   "settings.arrImportAction": "Arr からインポート",
