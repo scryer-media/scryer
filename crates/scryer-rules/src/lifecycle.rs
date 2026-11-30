@@ -1391,6 +1391,7 @@ mod tests {
     use super::*;
     use core::num::NonZeroU32;
     use core::time::Duration;
+    use std::assert_matches;
 
     fn policy(id: &str, body: &str) -> LifecyclePolicy {
         LifecyclePolicy {
@@ -1915,7 +1916,7 @@ mod tests {
             .evaluator()
             .evaluate(&synthetic_lifecycle_input())
             .expect_err("input should exceed the bound");
-        assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+        assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
     }
 
     #[test]
