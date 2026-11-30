@@ -279,23 +279,32 @@ impl RenameLayoutCheck {
 
     /// Whether every file holding a laid-out episode now sits where the
     /// layout puts it: moved there by this apply, or already there.
-    fn files_follow_layout(&self, results: &[RenameApplyItemResult]) -> bool {
-        let mut settled = HashSet::new();
-        for result in results {
-            if !self.layout_file_paths.contains(&result.current_path) {
-                continue;
-            }
-            let in_place = result.status == RenameApplyStatus::Applied
-                || (result.write_action == RenameWriteAction::Noop
-                    && result.status != RenameApplyStatus::Failed);
-            if !in_place {
-                return false;
-            }
-            settled.insert(result.current_path.as_str());
-        }
-        settled.len() == self.layout_file_paths.len()
+    /// `placement` is [`rename_results_in_place`] of the apply's results.
+    fn files_follow_layout(&self, placement: &HashMap<&str, bool>) -> bool {
+        self.layout_file_paths
+            .iter()
+            .all(|path| placement.get(path.as_str()) == Some(&true))
     }
+}
 
+/// Whether each current path of an apply's results ended in place: every
+/// result for it applied, or a no-op that did not fail. Built once per apply,
+/// so checking many titles never rescans the results.
+fn rename_results_in_place(results: &[RenameApplyItemResult]) -> HashMap<&str, bool> {
+    let mut placement = HashMap::with_capacity(results.len());
+    for result in results {
+        let in_place = result.status == RenameApplyStatus::Applied
+            || (result.write_action == RenameWriteAction::Noop
+                && result.status != RenameApplyStatus::Failed);
+        placement
+            .entry(result.current_path.as_str())
+            .and_modify(|placed: &mut bool| *placed &= in_place)
+            .or_insert(in_place);
+    }
+    placement
+}
+
+impl RenameLayoutCheck {
     fn layouts_unchanged(&self, episodes: &[Episode]) -> bool {
         let mut current = episodes
             .iter()
@@ -1221,8 +1230,12 @@ impl AppUseCase {
         checks: &[RenameLayoutCheck],
         results: &[RenameApplyItemResult],
     ) {
+        if checks.is_empty() {
+            return;
+        }
+        let placement = rename_results_in_place(results);
         for check in checks {
-            if !check.files_follow_layout(results) {
+            if !check.files_follow_layout(&placement) {
                 continue;
             }
             let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
