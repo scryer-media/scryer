@@ -30,7 +30,6 @@ sqlx = { workspace = true }
 tokio = { workspace = true }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }
-toml = { workspace = true }
 tracing = { workspace = true }
 url = "2"
 uuid = { workspace = true }
@@ -54,8 +53,3 @@ wiremock = { workspace = true }
 # Build-time validation of the GraphQL documents, with the parser the server
 # already ships.
 async-graphql-parser = "7.2.1"
-
-# Interim: Cargo 1.100 reports unused dependencies here; whether to remove them
-# is decided separately.
-[lints.cargo]
-unused_dependencies = "allow"
