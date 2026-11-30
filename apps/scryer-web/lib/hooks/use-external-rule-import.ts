@@ -62,8 +62,18 @@ function sameInput(
   );
 }
 
+// Browsers expose `crypto.randomUUID` only on secure origins, and an instance
+// opened over plain HTTP is not one; `getRandomValues` is available everywhere.
 function newRequestKey(): string {
-  return globalThis.crypto.randomUUID();
+  const crypto = globalThis.crypto;
+  if (typeof crypto?.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 /**
