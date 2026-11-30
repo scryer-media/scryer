@@ -4290,6 +4290,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
                 device_class: update.device_class,
                 facet: update.facet,
                 view_mode,
+                sort: update.sort,
             });
         }
         current.table_columns = update.columns.unwrap_or_default();

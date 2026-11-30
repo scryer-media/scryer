@@ -32778,6 +32778,10 @@ input SetMyCatalogViewInput {
 	Optional complete column list for this device class and facet; null preserves the saved columns.
 	"""
 	columns: [UiCatalogColumnInput!]
+	"""
+	Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+	"""
+	sort: UiCatalogSortInput
 }
 
 """
@@ -36525,6 +36529,34 @@ input UiCatalogColumnInput {
 }
 
 """
+The order a catalog is listed in, saved with setMyCatalogView.
+"""
+input UiCatalogSortInput {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
+The order a catalog is listed in.
+"""
+type UiCatalogSortPayload {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
 Catalog presentation mode.
 """
 enum UiCatalogViewModeValue {
@@ -36562,6 +36594,10 @@ type UiCatalogViewSettingPayload {
 	Saved view mode.
 	"""
 	viewMode: UiCatalogViewModeValue!
+	"""
+	Saved sort; null when none was saved.
+	"""
+	sort: UiCatalogSortPayload
 }
 
 """

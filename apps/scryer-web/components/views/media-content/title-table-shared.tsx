@@ -152,6 +152,14 @@ export const TITLE_TABLE_COLUMN_KEYS: readonly TitleTableColumnKey[] = [
   "actions",
 ];
 
+export function isTitleTableSortKey(key: string): key is TitleTableSortKey {
+  return (
+    key === "name" ||
+    (key !== "actions" &&
+      (TITLE_TABLE_COLUMN_KEYS as readonly string[]).includes(key))
+  );
+}
+
 export const MOVIE_TITLE_TABLE_ONLY_COLUMNS = new Set<TitleTableColumnKey>([
   "quality",
   "year",

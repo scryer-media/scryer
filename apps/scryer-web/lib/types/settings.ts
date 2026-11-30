@@ -220,10 +220,18 @@ export type UiDashboardLayout = {
 /** Replaces the saved layout for one breakpoint, leaving the others alone. */
 export type SetMyDashboardLayoutInput = UiDashboardLayout;
 
+/** The order a catalog is listed in; the key is a title sort the web offers. */
+export type UiCatalogSort = {
+  key: string;
+  direction: "ASC" | "DESC";
+};
+
 export type UiCatalogViewSetting = {
   deviceClass: UiDeviceClass;
   facet: string;
   viewMode: UiCatalogViewMode;
+  /** Null when no sort was saved. */
+  sort: UiCatalogSort | null;
 };
 
 /**
@@ -261,6 +269,8 @@ export type SetMyCatalogViewInput = {
     columnOrder: number;
     visible: boolean;
   }[];
+  /** Omitted keeps the saved sort. A sort alone updates a saved layout. */
+  sort?: UiCatalogSort;
 };
 
 export type TrustedCertificateEntry = {

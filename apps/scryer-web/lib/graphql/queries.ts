@@ -3265,6 +3265,7 @@ export const globalSearchInitQuery = `query GlobalSearchInit($includeMediaSettin
       id
       path
       isDefault
+      availableBytes
     }
   }
   requestableLibraries: libraries(permission: REQUEST) {
@@ -3452,6 +3453,10 @@ export const myUiSettingsQuery = `query MyUiSettings {
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId

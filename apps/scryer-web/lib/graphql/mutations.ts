@@ -1018,6 +1018,10 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -1067,6 +1071,10 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -1115,6 +1123,10 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
