@@ -417,8 +417,7 @@ impl TitleMutations {
             .and_then(|options| options.metadata_language.clone());
         let options_patch = resolved_options
             .as_ref()
-            .map(ResolvedTitleOptionsInput::to_application_patch)
-            .unwrap_or_default();
+            .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
         let link_same_film = input.link_same_film.clone().map(String::from);
         let request = map_add_input(input, resolved_options)?;
         let result = if let Some(library_id) = library_id {
@@ -500,8 +499,7 @@ impl TitleMutations {
             .and_then(|options| options.metadata_language.clone());
         let options_patch = resolved_options
             .as_ref()
-            .map(ResolvedTitleOptionsInput::to_application_patch)
-            .unwrap_or_default();
+            .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
         let request = map_add_input(input, resolved_options)?;
         let queued_release = QueuedReleaseSelection {
             indexer_id: None,
