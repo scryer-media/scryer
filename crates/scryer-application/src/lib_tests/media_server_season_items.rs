@@ -216,6 +216,8 @@ fn connection(provider: MediaServerProvider) -> MediaServerConnection {
         api_key: Some("api-key".to_string()),
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: Vec::new(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
