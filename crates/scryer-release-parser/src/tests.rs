@@ -7,6 +7,7 @@ use crate::{
     ParsedEpisodeReleaseType, ReleaseParseContext, ReleaseSource, StreamingService, TokenRole,
     VideoCodec, analyze_release_against_targets, analyze_release_for_target,
 };
+use std::assert_matches;
 
 #[test]
 fn separated_explicit_episode_marker_keeps_the_preceding_season() {
@@ -5620,11 +5621,9 @@ fn hyphenated_episode_ranges_stay_range_packs() {
     ] {
         let parsed = crate::best_parse_for_target(raw, &target);
         let episode = parsed.episode.expect(raw);
-        assert!(
-            matches!(
-                episode.release_type,
-                ParsedEpisodeReleaseType::SeasonPack | ParsedEpisodeReleaseType::RangePack
-            ),
+        assert_matches!(
+            episode.release_type,
+            ParsedEpisodeReleaseType::SeasonPack | ParsedEpisodeReleaseType::RangePack,
             "{raw}"
         );
     }
