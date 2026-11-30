@@ -352,7 +352,6 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        let promotion_scope = self.primary_promotion_scope(&media_file).await;
         self.delete_media_file_authorized(
             &current_actor,
             media_file,
@@ -362,10 +361,6 @@ impl AppUseCase {
             }),
         )
         .await?;
-        if let Some(scope) = promotion_scope {
-            self.promote_sole_additional_media_file(&DomainEventActor::from(actor), &scope)
-                .await;
-        }
         Ok(())
     }
 
