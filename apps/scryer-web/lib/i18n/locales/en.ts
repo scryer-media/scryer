@@ -5616,6 +5616,10 @@ const en: LocaleDictionary = {
   "jobs.column.lastRun": "Last run",
   "jobs.column.status": "Status",
   "jobs.action.run": "Run",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "This schedule is no longer valid, so the script will not run on it. Edit the script to choose a new schedule.",
+  "jobs.scheduleReason.unknown":
+    "This schedule cannot be evaluated, so the script will not run on it.",
   "jobs.action.runNow": "Run now",
   "jobs.cancelSearchRequested":
     "Cancellation requested. The current search step will finish before the remaining steps stop.",

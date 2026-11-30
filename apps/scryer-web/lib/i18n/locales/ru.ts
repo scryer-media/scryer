@@ -986,6 +986,10 @@ const ru: LocaleDictionary = {
   "jobs.column.status": "Статус",
   "jobs.column.trigger": "Запуск",
   "jobs.action.run": "Запустить",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "Это расписание больше недействительно, поэтому скрипт не будет по нему запускаться. Измените скрипт и выберите новое расписание.",
+  "jobs.scheduleReason.unknown":
+    "Это расписание невозможно вычислить, поэтому скрипт не будет по нему запускаться.",
   "jobs.action.runNow": "Запустить сейчас",
   "jobs.cancelSearchRequested":
     "Запрошена отмена. Текущий шаг поиска завершится, после чего остальные шаги остановятся.",

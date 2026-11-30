@@ -11289,6 +11289,12 @@ type JobScheduleInfoPayload {
 	started.
 	"""
 	lastIdleCheckAt: DateTime
+	"""
+	Reason code when the stored schedule cannot be evaluated, so the job
+	never runs on its schedule: `SCRIPTS_SCHEDULE_INVALID`. Null for a
+	healthy schedule.
+	"""
+	errorReason: String
 }
 
 """
