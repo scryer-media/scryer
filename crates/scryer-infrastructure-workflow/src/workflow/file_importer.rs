@@ -10040,4 +10040,56 @@ mod tests {
                 .contains("import symlink target not found")
         );
     }
+
+    /// A streaming client's handoff folder holds named links into its mount,
+    /// whose files are extensionless and named by id. The library link names
+    /// the mount file itself, so it keeps working once the client clears the
+    /// handoff folder, and it keeps the handoff link's name and extension.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_handoff_link_into_a_mount_imports_as_a_link_to_the_mount_file() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let item = "0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9";
+        let shard = root.path().join("mount/.ids/0/b/1/c/2");
+        std::fs::create_dir_all(&shard).expect("create mount shard");
+        let mount_file = shard.join(item);
+        std::fs::write(&mount_file, b"synthetic streamed video").expect("write mount file");
+        let job = root
+            .path()
+            .join("mount/completed-symlinks/tv/Example.Show.S01E01.1080p.WEB-DL");
+        std::fs::create_dir_all(&job).expect("create handoff folder");
+        let handoff_link = job.join("Example.Show.S01E01.1080p.WEB-DL.mkv");
+        symlink(&mount_file, &handoff_link).expect("create handoff link");
+
+        let library = root.path().join("library/Example Show/Season 01");
+        std::fs::create_dir_all(&library).expect("create library folder");
+        let dest_path = library.join("Example Show - S01E01.mkv");
+        let result = FsFileImporter::new()
+            .import_file(&handoff_link, &dest_path, ImportMode::HardlinkOrCopy, None)
+            .await
+            .expect("import handoff link");
+
+        assert_eq!(result.strategy, ImportStrategy::Symlink);
+        let written = std::fs::read_link(&dest_path).expect("read library link");
+        assert!(
+            written.ends_with(format!(".ids/0/b/1/c/2/{item}")),
+            "the library link names the mount file: {}",
+            written.display()
+        );
+        assert!(
+            !written
+                .components()
+                .any(|part| part.as_os_str() == "completed-symlinks"),
+            "the library link must not pass through the handoff folder: {}",
+            written.display()
+        );
+
+        // The client clears its handoff folder once its history row goes.
+        std::fs::remove_file(&handoff_link).expect("remove handoff link");
+        std::fs::remove_dir(&job).expect("remove handoff folder");
+        assert_eq!(
+            std::fs::read(&dest_path).expect("library link still resolves"),
+            b"synthetic streamed video"
+        );
+    }
 }
