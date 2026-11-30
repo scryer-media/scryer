@@ -87,7 +87,8 @@ not run them.
      Usenet downloads, downloads Scryer did not grab and other operator
      grabs stay import-blocked for the operator. A release an operator chose
      for a title (an interactive grab, a release added with its title, a
-     saved candidate queued by hand, or a replacement) never loses this
+     saved candidate queued by hand, a pending release the operator grabbed
+     now, or a replacement) never loses this
      comparison: it replaces the library copy.
    - `attentionReasonCode` `IMPORT_RETRY_LIMIT_REACHED`: six passes in a row
      made no progress. Read the import's last `skipReason` and error (step 3)
