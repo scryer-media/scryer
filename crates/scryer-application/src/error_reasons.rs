@@ -3910,6 +3910,10 @@ pub mod settings {
     /// Cannot remove this quality profile because pending media requests use it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE: &str =
         "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE";
+    /// Cannot remove this quality profile because a library adds it beside
+    /// its main one, or a title fills an added quality profile with it.
+    pub const CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES: &str =
+        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES";
     /// Profile_id is required when inherit_global is false.
     pub const PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
         "SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";
@@ -4071,6 +4075,7 @@ pub mod settings {
         CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS,
         CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE,
         CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE,
+        CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES,
         PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE,
         PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE,
         PROFILE_ID_REQUIRED,
@@ -6951,6 +6956,9 @@ pub mod profile_slots {
     /// The main quality profile's key was given where only an added
     /// quality profile's key is stored.
     pub const MAIN_KEY_NOT_ADDED: &str = "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED";
+    /// An upgrade's replacement file is kept for another quality profile
+    /// than the file it would replace.
+    pub const REPLACEMENT_OTHER_PROFILE: &str = "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE";
     /// Every reason owned by added quality profiles.
     pub const ALL: &[&str] = &[
         SAME_AS_MAIN_PROFILE,
@@ -6962,6 +6970,7 @@ pub mod profile_slots {
         LIBRARY_NOT_FOUND,
         TITLE_NOT_FOUND,
         MAIN_KEY_NOT_ADDED,
+        REPLACEMENT_OTHER_PROFILE,
     ];
 
     #[cfg(test)]

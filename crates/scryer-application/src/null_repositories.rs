@@ -328,6 +328,12 @@ impl crate::ports::QualityProfileSlotRepository for NullQualityProfileSlotReposi
     ) -> AppResult<crate::ports::ProfileSlotRetirement> {
         Ok(crate::ports::ProfileSlotRetirement::default())
     }
+
+    async fn quality_profile_slot_references(
+        &self,
+    ) -> AppResult<Vec<crate::ports::QualityProfileSlotReference>> {
+        Ok(Vec::new())
+    }
 }
 
 /// Test double: added quality profiles held in memory. Titles are placed in
@@ -509,6 +515,34 @@ impl crate::ports::QualityProfileSlotRepository for InMemoryQualityProfileSlotRe
         _profile_slot: &scryer_domain::ProfileSlot,
     ) -> AppResult<crate::ports::ProfileSlotRetirement> {
         Ok(crate::ports::ProfileSlotRetirement::default())
+    }
+
+    async fn quality_profile_slot_references(
+        &self,
+    ) -> AppResult<Vec<crate::ports::QualityProfileSlotReference>> {
+        let state = self.state.lock().expect("profile slot test state");
+        let mut references = state
+            .library_slots
+            .iter()
+            .map(|slot| crate::ports::QualityProfileSlotReference {
+                quality_profile_id: slot.quality_profile_id.clone(),
+                library_id: Some(slot.library_id.clone()),
+            })
+            .collect::<Vec<_>>();
+        let mut title_profiles = state
+            .overrides
+            .iter()
+            .filter_map(|choice| choice.quality_profile_id.clone())
+            .collect::<Vec<_>>();
+        title_profiles.sort();
+        title_profiles.dedup();
+        references.extend(title_profiles.into_iter().map(|quality_profile_id| {
+            crate::ports::QualityProfileSlotReference {
+                quality_profile_id,
+                library_id: None,
+            }
+        }));
+        Ok(references)
     }
 }
 

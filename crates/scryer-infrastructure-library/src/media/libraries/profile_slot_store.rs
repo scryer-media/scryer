@@ -5,7 +5,8 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot,
     ProfileSlotPlacement, ProfileSlotRetireScope, ProfileSlotRetirement,
-    QualityProfileSlotRepository, TitleProfileSlotOverride, effective_profile_slots,
+    QualityProfileSlotReference, QualityProfileSlotRepository, TitleProfileSlotOverride,
+    effective_profile_slots,
 };
 
 use scryer_application::error_reasons::profile_slots as reasons;
@@ -410,6 +411,31 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
             })
         })
         .await
+    }
+
+    /// The library side is one row per added key. The title side reads the
+    /// distinct profiles titles fill a key with from the index on that
+    /// column, so its size follows the quality profiles, not the titles.
+    async fn quality_profile_slot_references(&self) -> AppResult<Vec<QualityProfileSlotReference>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT quality_profile_id, library_id
+               FROM library_quality_profile_slots
+             UNION ALL
+             SELECT DISTINCT quality_profile_id, CAST(NULL AS TEXT) AS library_id
+               FROM title_quality_profile_slots
+              WHERE quality_profile_id IS NOT NULL",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(QualityProfileSlotReference {
+                quality_profile_id: row.text("quality_profile_id")?,
+                library_id: row.opt_text("library_id")?,
+            })
+        })
+        .collect()
     }
 }
 

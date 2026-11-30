@@ -6575,6 +6575,21 @@ pub trait QualityProfileSlotRepository: Send + Sync {
         scope: &ProfileSlotRetireScope,
         profile_slot: &scryer_domain::ProfileSlot,
     ) -> AppResult<ProfileSlotRetirement>;
+
+    /// Every quality profile an added profile uses: each library's added
+    /// profiles, and once each, the profiles titles fill a key with. The
+    /// list is bounded by the libraries' keys and the quality profiles that
+    /// exist, not by the number of titles.
+    async fn quality_profile_slot_references(&self) -> AppResult<Vec<QualityProfileSlotReference>>;
+}
+
+/// A quality profile an added profile uses, for refusing its deletion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QualityProfileSlotReference {
+    pub quality_profile_id: String,
+    /// The library that adds it; `None` when only a title's own choice
+    /// names it.
+    pub library_id: Option<String>,
 }
 
 /// Whose state [`QualityProfileSlotRepository::retire_profile_slot_state`]

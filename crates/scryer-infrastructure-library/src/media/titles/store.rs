@@ -4209,6 +4209,25 @@ impl TitleRepository for TitleStore {
                     ],
                 )
                 .await?;
+                // A title's choices for added quality profiles name its
+                // library's keys; the ones the destination library does not
+                // add would otherwise wait to revive under a later key of the
+                // same name. Configuration rows only: files and acquisition
+                // state are left as they are.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM title_quality_profile_slots
+                      WHERE title_id = {}
+                        AND profile_slot NOT IN (
+                            SELECT ls.profile_slot FROM library_quality_profile_slots ls
+                             WHERE ls.library_id = {}
+                        )",
+                    &[
+                        SqlArg::Text(id.clone()),
+                        SqlArg::Text(title.library_id.clone()),
+                    ],
+                )
+                .await?;
                 Ok(())
             })
         })

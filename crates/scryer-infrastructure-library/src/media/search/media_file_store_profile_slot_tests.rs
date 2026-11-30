@@ -422,3 +422,41 @@ async fn scanned_and_claimed_files_keep_their_quality_profile() {
         vec![(scanned_id, uhd().as_str().to_string())]
     );
 }
+
+#[tokio::test]
+async fn an_upgrade_never_replaces_a_file_of_another_quality_profile() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    let uhd_a = add_episode_file(&store, "uhd-a", &uhd(), &[1]).await;
+    for primary in [&main_a, &uhd_a] {
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(1), primary, &[])
+            .await
+            .expect("each quality profile takes its own primary");
+    }
+    let paths = || async {
+        sqlx::query_as::<_, (String, String)>(
+            "SELECT id, file_path FROM media_files WHERE title_id = ? ORDER BY id",
+        )
+        .bind(SERIES)
+        .fetch_all(services.pool())
+        .await
+        .expect("paths should load")
+    };
+    let links_before = episode_roles(&services, 1).await;
+    let files_before = title_roles(&services, SERIES).await;
+    let paths_before = paths().await;
+
+    let error = store
+        .replace_media_file_for_upgrade(&main_a, &uhd_a, &path_of("renamed"))
+        .await
+        .expect_err("a file of another quality profile never replaces the main one");
+    assert_eq!(
+        error.validation_reason(),
+        Some(scryer_application::error_reasons::profile_slots::REPLACEMENT_OTHER_PROFILE)
+    );
+    assert_eq!(episode_roles(&services, 1).await, links_before);
+    assert_eq!(title_roles(&services, SERIES).await, files_before);
+    assert_eq!(paths().await, paths_before);
+}

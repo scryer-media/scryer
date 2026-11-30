@@ -339,3 +339,170 @@ async fn added_profiles_are_kept_listed_and_removed_with_their_title_choices() {
         ]
     );
 }
+
+#[tokio::test]
+async fn a_long_title_list_resolves_across_statements() {
+    let (store, datastore) = test_store().await;
+    insert_library(&datastore, "library-dual").await;
+    insert_library(&datastore, "library-plain").await;
+    store
+        .upsert_library_profile_slot(&library_slot("library-dual", "uhd", "profile-uhd", 1))
+        .await
+        .expect("add uhd");
+    let titles = ["title-1", "title-2", "title-3", "title-4", "title-5"];
+    for (index, title) in titles.iter().enumerate() {
+        let library = if index % 2 == 0 {
+            "library-dual"
+        } else {
+            "library-plain"
+        };
+        insert_title(&datastore, title, library).await;
+    }
+    store
+        .upsert_title_profile_slot_override(&title_choice("title-3", "uhd", false, None))
+        .await
+        .expect("switch uhd off");
+    store
+        .upsert_title_profile_slot_override(&title_choice(
+            "title-5",
+            "uhd",
+            true,
+            Some("profile-remux"),
+        ))
+        .await
+        .expect("swap uhd");
+
+    // Two binds per statement: five ids and a repeat take three statements.
+    let _limit = lower_max_binds_for_tests(2);
+    let resolved = resolve(
+        &store,
+        &[
+            "title-5",
+            "title-1",
+            "title-2",
+            "title-3",
+            "title-4",
+            "title-1",
+            "title-missing",
+        ],
+    )
+    .await;
+    let uhd = added("uhd", "profile-uhd", ProfileSlotPlacement::SameFolder);
+    let main = || vec![EffectiveProfileSlot::Main];
+    assert_eq!(resolved.len(), 6);
+    assert_eq!(resolved["title-1"], vec![EffectiveProfileSlot::Main, uhd]);
+    assert_eq!(resolved["title-2"], main());
+    assert_eq!(resolved["title-3"], main());
+    assert_eq!(resolved["title-4"], main());
+    assert_eq!(
+        resolved["title-5"],
+        vec![
+            EffectiveProfileSlot::Main,
+            added("uhd", "profile-remux", ProfileSlotPlacement::SameFolder),
+        ]
+    );
+    assert_eq!(resolved["title-missing"], main());
+}
+
+#[tokio::test]
+async fn references_name_each_added_profile_and_each_title_choice_once() {
+    let (store, datastore) = test_store().await;
+    insert_library(&datastore, "library-dual").await;
+    for title in ["title-a", "title-b", "title-c"] {
+        insert_title(&datastore, title, "library-dual").await;
+    }
+    store
+        .upsert_library_profile_slot(&library_slot("library-dual", "uhd", "profile-uhd", 1))
+        .await
+        .expect("add uhd");
+    for title in ["title-a", "title-b"] {
+        store
+            .upsert_title_profile_slot_override(&title_choice(
+                title,
+                "uhd",
+                true,
+                Some("profile-remux"),
+            ))
+            .await
+            .expect("swap uhd");
+    }
+    store
+        .upsert_title_profile_slot_override(&title_choice("title-c", "uhd", false, None))
+        .await
+        .expect("switch uhd off");
+
+    let mut references = store
+        .quality_profile_slot_references()
+        .await
+        .expect("list references");
+    references.sort_by(|left, right| left.quality_profile_id.cmp(&right.quality_profile_id));
+    assert_eq!(
+        references,
+        vec![
+            QualityProfileSlotReference {
+                quality_profile_id: "profile-remux".into(),
+                library_id: None,
+            },
+            QualityProfileSlotReference {
+                quality_profile_id: "profile-uhd".into(),
+                library_id: Some("library-dual".into()),
+            },
+        ]
+    );
+}
+
+#[tokio::test]
+async fn moving_a_title_drops_its_choices_for_keys_the_new_library_lacks() {
+    use scryer_application::TitleRepository;
+
+    let (store, datastore) = test_store().await;
+    for library in ["library-from", "library-to"] {
+        insert_library(&datastore, library).await;
+    }
+    insert_title(&datastore, "title-moving", "library-from").await;
+    insert_title(&datastore, "title-staying", "library-from").await;
+    for (library, slot) in [
+        ("library-from", "shared"),
+        ("library-from", "small"),
+        ("library-to", "shared"),
+    ] {
+        store
+            .upsert_library_profile_slot(&library_slot(
+                library,
+                slot,
+                &format!("profile-{slot}"),
+                1,
+            ))
+            .await
+            .expect("add profile");
+    }
+    for title in ["title-moving", "title-staying"] {
+        for slot in ["shared", "small"] {
+            store
+                .upsert_title_profile_slot_override(&title_choice(title, slot, false, None))
+                .await
+                .expect("switch off");
+        }
+    }
+
+    crate::media::titles::store::TitleStore::new(datastore.clone())
+        .transfer_to_library("title-moving", "library-to", "root-library-to", None, &[])
+        .await
+        .expect("move the title");
+
+    assert_eq!(
+        store
+            .list_title_profile_slot_overrides("title-moving")
+            .await
+            .expect("list moved choices"),
+        vec![title_choice("title-moving", "shared", false, None)]
+    );
+    assert_eq!(
+        store
+            .list_title_profile_slot_overrides("title-staying")
+            .await
+            .expect("list other choices")
+            .len(),
+        2
+    );
+}

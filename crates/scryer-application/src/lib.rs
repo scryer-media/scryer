@@ -1629,5 +1629,8 @@ pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
 pub use ports::{LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, UnsettledLibraryFile};
-pub use ports::{ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotRepository};
+pub use ports::{
+    ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotReference,
+    QualityProfileSlotRepository,
+};
 pub use types::{DashboardImportEvidence, DashboardImportKind, DashboardRecentImport};

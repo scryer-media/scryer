@@ -281,3 +281,28 @@ async fn a_title_switches_an_added_quality_profile_off_or_fills_it_otherwise() {
             .unwrap()
     );
 }
+
+#[tokio::test]
+async fn a_quality_profile_an_added_profile_uses_cannot_be_deleted() {
+    let (app, user, _) = profile_slot_app().await;
+    let added = app
+        .set_library_profile_slot(&user, &movie_library_id(), slot_input(None, "p1080"))
+        .await
+        .expect("add profile");
+    assert_eq!(
+        refusal(
+            app.delete_quality_profile(&user, "p1080")
+                .await
+                .unwrap_err()
+        ),
+        crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES
+    );
+
+    // Once the library no longer adds it, the delete goes ahead.
+    app.remove_library_profile_slot(&user, &movie_library_id(), added.profile_slot.as_str())
+        .await
+        .expect("remove the added profile");
+    app.delete_quality_profile(&user, "p1080")
+        .await
+        .expect("an unused quality profile is deleted");
+}

@@ -3188,6 +3188,24 @@ impl MediaFileRepository for MediaFileStore {
                     // A replacement takes over only within its own quality
                     // profile; one for another quality profile is refused
                     // before the old row is touched.
+                    let profile_slots = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT profile_slot FROM media_files WHERE id IN ({}, {})",
+                        &[
+                            SqlArg::Text(old_file_id.clone()),
+                            SqlArg::Text(replacement_file_id.clone()),
+                        ],
+                    )
+                    .await?
+                    .iter()
+                    .map(|row| row.text("profile_slot"))
+                    .collect::<AppResult<Vec<_>>>()?;
+                    if profile_slots.len() == 2 && profile_slots[0] != profile_slots[1] {
+                        return Err(AppError::validation_refused(
+                            scryer_application::error_reasons::profile_slots::REPLACEMENT_OTHER_PROFILE,
+                            "A file replaces only a file kept for the same quality profile.",
+                        ));
+                    }
                     let primary_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
                         "SELECT old_link.episode_id
