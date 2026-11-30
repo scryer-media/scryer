@@ -1098,7 +1098,7 @@ fn valid_raster_bytes(content_type: &str, bytes: &[u8]) -> bool {
             bytes.len() >= 12
                 && &bytes[4..8] == b"ftyp"
                 && bytes[8..bytes.len().min(64)]
-                    .windows(4)
+                    .array_windows::<4>()
                     .any(|brand| matches!(brand, b"avif" | b"avis"))
         }
         _ => false,
