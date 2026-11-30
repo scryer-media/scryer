@@ -157,7 +157,7 @@ fn verification_upsert_args(record: &FileVerificationRecord) -> Vec<SqlArg> {
         SqlArg::OptText(record.media_file_id.clone()),
         SqlArg::Text(record.source_path.clone()),
         SqlArg::Text(record.destination_path.clone()),
-        SqlArg::I64(hashes.map(|hashes| hashes.size_bytes as i64).unwrap_or(0)),
+        SqlArg::I64(hashes.map_or_default(|hashes| hashes.size_bytes as i64)),
         SqlArg::Text(record.depth.requested.as_str().to_string()),
         SqlArg::Text(record.depth.applied.as_str().to_string()),
         SqlArg::Bool(fell_back),

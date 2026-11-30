@@ -2213,8 +2213,7 @@ async fn get_anime_numbering_bridge_query(
         source: row
             .opt_text("source")?
             .as_deref()
-            .map(scryer_domain::NumberingBridgeSource::from_str_or_default)
-            .unwrap_or_default(),
+            .map_or_default(scryer_domain::NumberingBridgeSource::from_str_or_default),
         seasons,
     }))
 }
@@ -2662,8 +2661,7 @@ fn normalized_scoped_external_id(
     let source_scope = scoped_id
         .source_scope
         .as_deref()
-        .map(str::trim)
-        .unwrap_or_default()
+        .map_or_default(str::trim)
         .to_string();
 
     Some((

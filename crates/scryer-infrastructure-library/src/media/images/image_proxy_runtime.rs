@@ -1197,8 +1197,7 @@ fn outbound_error(error: OutboundHttpError) -> AppError {
             "image proxy fetch was rate limited{}",
             rate_limited
                 .retry_after
-                .map(|delay| format!(" for {}s", delay.as_secs()))
-                .unwrap_or_default()
+                .map_or_default(|delay| format!(" for {}s", delay.as_secs()))
         )),
         OutboundHttpError::Transport { source, .. } => {
             AppError::Repository(format!("image proxy fetch failed: {source}"))
