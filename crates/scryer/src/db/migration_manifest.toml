@@ -4611,3 +4611,20 @@ kind = "sql"
 file = "postgres/migrations/0374_arr_file_evidence.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 376
+description = "lifecycle poster deletion date"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0376_lifecycle_poster_deletion_date.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0376_lifecycle_poster_deletion_date.sql"
+engine = "postgres"
+scope = "all"

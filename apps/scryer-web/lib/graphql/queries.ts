@@ -4390,6 +4390,7 @@ export const LIFECYCLE_RULE_SET_FIELDS = `
     }
     nextRunAt
     maxTitlesPerRun
+    showDeletionDateOnPosters
     loadRefusal
     createdAt
     updatedAt`;

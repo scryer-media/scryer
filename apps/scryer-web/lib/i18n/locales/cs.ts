@@ -7999,6 +7999,9 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Nejvyšší počet titulů, na které toto pravidlo v jednom běhu zasáhne. Pravidlo, které maže soubory nebo tituly, tento limit potřebuje.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Bez limitu",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "Zobrazit datum smazání na plakátech",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "Plakáty titulů, sérií a epizod, které toto pravidlo smaže, zobrazí datum smazání. Datum zobrazí jen zapnuté pravidlo, které maže. Na tom, co pravidlo dělá, se nic nemění.",
   "settings.lifecycleRuleLoadRefused":
     "Toto pravidlo nelze v uložené podobě spustit.",
   "settings.lifecycleSequenceStepMonitor": "Sledovat",

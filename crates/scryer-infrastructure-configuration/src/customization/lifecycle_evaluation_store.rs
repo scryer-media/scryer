@@ -16,7 +16,8 @@ use scryer_application::{
     LifecycleActionRunRepository, LifecycleActionStepCandidateKey, LifecycleActionStepClaim,
     LifecycleActionStepRepository, LifecycleCandidateMatch, LifecycleCandidateQuery,
     LifecycleCandidateRepository, LifecycleEvaluationRunRepository, LifecycleExclusionRepository,
-    LifecycleRuleScheduleAnchor, LifecycleSequenceCompletionRepository,
+    LifecyclePosterDeletionDateRow, LifecycleRuleScheduleAnchor,
+    LifecycleSequenceCompletionRepository,
 };
 use scryer_domain::{
     LIFECYCLE_TERMINAL_CANDIDATE_STATES, LifecycleActionJobReceipt, LifecycleActionJobReceiptState,
@@ -921,6 +922,89 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         )
         .await?;
         Ok(affected == 1)
+    }
+
+    async fn list_poster_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
+        // Blocked, held and conflicting candidates act on nothing until
+        // something changes, so they have no date to show. Terminal rows are
+        // finished.
+        const COUNTED_STATES: [LifecycleCandidateState; 4] = [
+            LifecycleCandidateState::Observing,
+            LifecycleCandidateState::PendingAction,
+            LifecycleCandidateState::Due,
+            LifecycleCandidateState::Executing,
+        ];
+        let deletes = decided_action_heads_predicate(
+            &self.datastore,
+            &[
+                LifecycleActionHead::DeleteTitle,
+                LifecycleActionHead::DeleteFiles,
+            ],
+        );
+        let mut rows = Vec::new();
+        for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
+            // Served by the candidates' title index; the rule-set and
+            // collection joins are primary-key lookups, and the exclusion
+            // check reads the exclusions' title index.
+            let sql = format!(
+                "SELECT c.title_id, c.subject_kind, c.subject_id,
+                        col.collection_index AS season_index, MIN(c.due_at) AS due_at
+                   FROM lifecycle_candidates c
+                   JOIN lifecycle_rule_sets rs ON rs.id = c.rule_set_id
+                   LEFT JOIN collections col
+                     ON c.subject_kind = 'season' AND col.id = c.subject_id
+                  WHERE c.title_id IN ({ids})
+                    AND c.state IN ({states})
+                    AND c.held_since IS NULL
+                    AND c.actions_conflict_json IS NULL
+                    AND rs.show_deletion_date_on_posters = {{}}
+                    AND rs.state = {{}}
+                    AND rs.destructive_confirmed_revision = rs.current_revision_number
+                    AND c.revision_number = rs.current_revision_number
+                    AND {deletes}
+                    AND NOT EXISTS (
+                        SELECT 1 FROM lifecycle_rule_exclusions e
+                         WHERE e.title_id = c.title_id
+                           AND (e.rule_set_id IS NULL OR e.rule_set_id = c.rule_set_id)
+                           AND (e.subject_kind = 'title'
+                                OR (e.subject_kind = c.subject_kind
+                                    AND e.subject_id = c.subject_id)
+                                OR (e.subject_kind = 'season'
+                                    AND c.subject_kind = 'episode'
+                                    AND EXISTS (
+                                        SELECT 1 FROM episodes ep
+                                         WHERE ep.id = c.subject_id
+                                           AND ep.collection_id = e.subject_id))))
+                  GROUP BY c.title_id, c.subject_kind, c.subject_id, col.collection_index",
+                ids = id_placeholders(chunk.len()),
+                states = id_placeholders(COUNTED_STATES.len()),
+            );
+            let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+            args.extend(
+                COUNTED_STATES
+                    .iter()
+                    .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
+            );
+            args.push(SqlArg::Bool(true));
+            args.push(SqlArg::Text(
+                scryer_domain::LifecycleRuleState::Enabled
+                    .as_storage_str()
+                    .to_string(),
+            ));
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                rows.push(LifecyclePosterDeletionDateRow {
+                    title_id: row.text("title_id")?,
+                    subject_kind: row.text("subject_kind")?,
+                    subject_id: row.text("subject_id")?,
+                    season_index: row.opt_text("season_index")?,
+                    due_at: row.timestamp("due_at")?,
+                });
+            }
+        }
+        Ok(rows)
     }
 }
 

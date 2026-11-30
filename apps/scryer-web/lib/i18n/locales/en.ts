@@ -13200,6 +13200,9 @@ const en: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "The most titles this rule acts on in one run. A rule that deletes files or titles needs this limit.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "No limit",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "Show the deletion date on posters",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "Posters of titles, seasons and episodes this rule will delete show the date it will. Only an enabled rule that deletes shows one. This changes nothing about what the rule does.",
   "settings.lifecycleRuleLoadRefused": "This rule cannot run as it is stored.",
   "settings.lifecycleSequenceStepMonitor": "Monitor",
   "settings.lifecycleSequenceStepFetchSubtitles": "Fetch subtitles",

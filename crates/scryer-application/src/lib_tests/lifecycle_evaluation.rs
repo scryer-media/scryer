@@ -3089,3 +3089,175 @@ async fn a_rule_that_cannot_conflict_across_levels_writes_no_marker() {
     );
     assert_eq!(conflict_writes(&fixture), 0);
 }
+
+// ── Poster deletion dates ───────────────────────────────────────────────────
+
+/// Every deletion-date announcement so far, oldest first.
+async fn deletion_date_announcements(
+    fixture: &EvaluationFixture,
+) -> Vec<scryer_domain::LifecycleDeletionDatesChangedEventData> {
+    fixture
+        .app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            event_types: Some(vec![DomainEventType::LifecycleDeletionDatesChanged]),
+            title_id: None,
+            facet: None,
+            stream_id: None,
+            media_request_ids: None,
+            after_sequence: Some(0),
+            before_sequence: None,
+            limit: 0,
+        })
+        .await
+        .expect("list events")
+        .into_iter()
+        .filter_map(|event| match event.payload {
+            DomainEventPayload::LifecycleDeletionDatesChanged(data) => Some(data),
+            _ => None,
+        })
+        .collect()
+}
+
+impl EvaluationFixture {
+    /// An enabled rule that deletes the titles it matches, with the poster
+    /// date set as given.
+    async fn deleting_rule(&self, show_on_posters: bool) -> String {
+        let created = self
+            .app
+            .create_lifecycle_rule_set(
+                &self.user,
+                LifecycleRuleDraft {
+                    rego_source: crate::lib_tests::heads_source(
+                        MONITORED_SOURCE,
+                        &[scryer_rules::lifecycle_actions::LifecycleActionHead::DeleteTitle],
+                    ),
+                    ..draft(MONITORED_SOURCE, 7)
+                },
+            )
+            .await
+            .expect("create rule set");
+        let id = created.rule_set.id;
+        super::lifecycle_rules::set_rule_state(
+            &self.app,
+            &self.user,
+            &id,
+            LifecycleRuleState::Enabled,
+            Some(0),
+        )
+        .await;
+        if show_on_posters {
+            self.app
+                .set_lifecycle_rule_show_deletion_date_on_posters(&self.user, &id, true)
+                .await
+                .expect("show deletion date");
+        }
+        id
+    }
+}
+
+#[tokio::test]
+async fn a_pass_that_moves_a_poster_date_announces_its_titles_once() {
+    let fixture = evaluation_app();
+    let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    fixture.deleting_rule(true).await;
+    fixture.open_evaluation_gate().await;
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    fixture.evaluate().await;
+
+    let announced = deletion_date_announcements(&fixture).await;
+    assert_eq!(
+        announced[before..],
+        [scryer_domain::LifecycleDeletionDatesChangedEventData {
+            library_id: Some(title.library_id.clone()),
+            title_ids: vec![title.id.clone()],
+        }],
+        "one announcement for the library, naming the new candidate's title"
+    );
+
+    // A pass that changes nothing says nothing.
+    fixture.evaluate().await;
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        announced.len()
+    );
+}
+
+#[tokio::test]
+async fn a_rule_that_does_not_show_dates_announces_nothing() {
+    let fixture = evaluation_app();
+    seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    fixture.deleting_rule(false).await;
+    fixture.open_evaluation_gate().await;
+
+    fixture.evaluate().await;
+
+    assert_eq!(fixture.evaluation.all_candidates().await.len(), 1);
+    assert!(deletion_date_announcements(&fixture).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_dry_run_rule_that_shows_dates_announces_nothing() {
+    let fixture = evaluation_app();
+    seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    let id = fixture.armed_rule(MONITORED_SOURCE, 7).await;
+    fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
+        .await
+        .expect("show deletion date");
+    fixture.open_evaluation_gate().await;
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    fixture.evaluate().await;
+
+    assert_eq!(fixture.evaluation.all_candidates().await.len(), 1);
+    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+}
+
+#[tokio::test]
+async fn the_poster_switch_announces_only_a_change() {
+    let fixture = evaluation_app();
+    let id = fixture.deleting_rule(false).await;
+    assert!(deletion_date_announcements(&fixture).await.is_empty());
+
+    let shown = fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
+        .await
+        .expect("show deletion date");
+    assert!(shown.show_deletion_date_on_posters);
+    let rule_wide = scryer_domain::LifecycleDeletionDatesChangedEventData {
+        library_id: None,
+        title_ids: Vec::new(),
+    };
+    assert_eq!(
+        deletion_date_announcements(&fixture).await,
+        [rule_wide.clone()]
+    );
+
+    fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
+        .await
+        .expect("show deletion date again");
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        1,
+        "setting the value it already has announces nothing"
+    );
+
+    let hidden = fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, false)
+        .await
+        .expect("hide deletion date");
+    assert!(!hidden.show_deletion_date_on_posters);
+    assert_eq!(
+        deletion_date_announcements(&fixture).await,
+        [rule_wide.clone(), rule_wide]
+    );
+}

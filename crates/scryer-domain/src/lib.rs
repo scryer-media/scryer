@@ -5353,6 +5353,7 @@ pub enum DomainEventType {
     ListSyncFinished,
     ListSubscriptionChanged,
     LifecycleRuleNotified,
+    LifecycleDeletionDatesChanged,
 }
 
 impl DomainEventType {
@@ -5429,6 +5430,7 @@ impl DomainEventType {
             Self::ListSyncFinished => "list_sync_finished",
             Self::ListSubscriptionChanged => "list_subscription_changed",
             Self::LifecycleRuleNotified => "lifecycle_rule_notified",
+            Self::LifecycleDeletionDatesChanged => "lifecycle_deletion_dates_changed",
         }
     }
 
@@ -5505,6 +5507,7 @@ impl DomainEventType {
             "list_sync_finished" => Some(Self::ListSyncFinished),
             "list_subscription_changed" => Some(Self::ListSubscriptionChanged),
             "lifecycle_rule_notified" => Some(Self::LifecycleRuleNotified),
+            "lifecycle_deletion_dates_changed" => Some(Self::LifecycleDeletionDatesChanged),
             _ => None,
         }
     }
@@ -5668,6 +5671,19 @@ pub struct LifecycleRuleNotifiedEventData {
     pub subject_label: String,
     /// The message the rule wrote.
     pub message: String,
+}
+
+/// The dates lifecycle rules will delete subjects on may have moved, for
+/// posters that show them. Written once per unit of work that changed them,
+/// never by a pass that changed nothing.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LifecycleDeletionDatesChangedEventData {
+    /// The library `title_ids` belong to. `None` when a rule's own settings
+    /// changed, which can move the date of any title it tracks.
+    pub library_id: Option<String>,
+    /// The titles whose dates may have moved, each once, in a stable order.
+    /// Empty when `library_id` is `None`.
+    pub title_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6576,6 +6592,7 @@ pub enum DomainEventPayload {
     ListSyncFinished(ListSyncFinishedEventData),
     ListSubscriptionChanged(ListSubscriptionChangedEventData),
     LifecycleRuleNotified(LifecycleRuleNotifiedEventData),
+    LifecycleDeletionDatesChanged(LifecycleDeletionDatesChangedEventData),
 }
 
 impl DomainEventPayload {
@@ -6654,6 +6671,9 @@ impl DomainEventPayload {
             Self::ListSyncFinished(_) => DomainEventType::ListSyncFinished,
             Self::ListSubscriptionChanged(_) => DomainEventType::ListSubscriptionChanged,
             Self::LifecycleRuleNotified(_) => DomainEventType::LifecycleRuleNotified,
+            Self::LifecycleDeletionDatesChanged(_) => {
+                DomainEventType::LifecycleDeletionDatesChanged
+            }
         }
     }
 }
@@ -7140,6 +7160,10 @@ pub struct LifecycleRuleSet {
     /// Titles past it wait for the next fire.
     #[serde(default)]
     pub max_titles_per_run: Option<u32>,
+    /// Posters show when this rule will delete a title, season or episode.
+    /// Display only: it changes nothing the rule matches or does.
+    #[serde(default)]
+    pub show_deletion_date_on_posters: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
