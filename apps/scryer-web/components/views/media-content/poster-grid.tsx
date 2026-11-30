@@ -250,7 +250,10 @@ const PosterCard = React.memo(function PosterCard({
         metadataFetchedAt={title.metadataFetchedAt}
         createdAt={title.createdAt}
         monitored={title.monitored}
-        selected={selected || checked}
+        selected={selected}
+        className={
+          checked ? "ring-2 ring-[var(--scry-accent-ring)]" : undefined
+        }
         selectionControl={
           onToggleSelected ? (
             <Checkbox
