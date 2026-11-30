@@ -47,6 +47,7 @@ import {
   Heart,
   Inbox,
   ListChecks,
+  Layers,
   MessagesSquare,
   Palette,
   Network,
@@ -168,6 +169,9 @@ function isSettingsNavEntryActive(
       settingsSection === "requestRules"
     );
   }
+  if (entryId === "posterOverlays") {
+    return POSTER_OVERLAY_SUB_PAGES.some((entry) => entry.id === settingsSection);
+  }
   return entryId === settingsSection;
 }
 
@@ -256,6 +260,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
       { kind: "settings", id: "downloadClients", icon: Download },
       { kind: "settings", id: "proxies", icon: Network },
       { kind: "settings", id: "mediaServers", icon: Server },
+      { kind: "settings", id: "posterOverlays", icon: Layers },
       { kind: "settings", id: "notifications", icon: Bell },
     ],
   },
@@ -496,6 +501,24 @@ const settingsEntries: Array<{
     icon: Captions,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
+  {
+    id: "posterOverlays",
+    label: (t) => t("settings.posterOverlays.title"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlayCollections",
+    label: (t) => t("settings.posterOverlays.navCollections"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlaySync",
+    label: (t) => t("settings.posterOverlays.navSync"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
 ];
 
 const SETTINGS_NAV_GROUPS: Array<{
@@ -538,6 +561,13 @@ const SYSTEM_SUB_PAGES: Array<{ id: SystemSection; labelKey: string }> = [
 const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
   { id: "logs", labelKey: "nav.serviceLogs" },
   { id: "audit", labelKey: "nav.auditLogs" },
+];
+
+/// The Poster overlays entry's subpages, each its own settings section.
+const POSTER_OVERLAY_SUB_PAGES: Array<{ id: SettingsSection; labelKey: string }> = [
+  { id: "posterOverlays", labelKey: "settings.posterOverlays.navTemplates" },
+  { id: "posterOverlayCollections", labelKey: "settings.posterOverlays.navCollections" },
+  { id: "posterOverlaySync", labelKey: "settings.posterOverlays.navSync" },
 ];
 
 const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
@@ -1377,6 +1407,31 @@ function RootSidebarContent({
                                       </SidebarMenuSubItem>
                                     );
                                   })}
+                                </SidebarMenuSub>
+                              </SidebarGroupContent>
+                            ) : null}
+                            {item.id === "posterOverlays" &&
+                            view === "settings" &&
+                            isSettingsNavEntryActive(item.id, settingsSection) ? (
+                              <SidebarGroupContent>
+                                <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
+                                  {POSTER_OVERLAY_SUB_PAGES.map((entry) => (
+                                    <SidebarMenuSubItem key={entry.id}>
+                                      <SidebarMenuSubButton
+                                        id={selectorId(
+                                          "root-sidebar-poster-overlays",
+                                          entry.id,
+                                        )}
+                                        isActive={settingsSection === entry.id}
+                                        className={SUB_NAV_BUTTON_CLASS}
+                                        onClick={(event) => {
+                                          handleNavigate(event, "settings", entry.id);
+                                        }}
+                                      >
+                                        {t(entry.labelKey)}
+                                      </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                  ))}
                                 </SidebarMenuSub>
                               </SidebarGroupContent>
                             ) : null}

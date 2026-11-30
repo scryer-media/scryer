@@ -8280,6 +8280,14 @@ pub struct MediaServerConnection {
     pub api_key: Option<String>,
     pub emby_server_id: Option<String>,
     pub emby_connect_enabled: bool,
+    /// A Jellyfin connection whose server is Silo: the address of Silo's
+    /// native API, which the Jellyfin-compatible address does not lead to.
+    #[serde(default)]
+    pub silo_api_url: Option<String>,
+    /// The server identity Silo reported at `silo_api_url` when the
+    /// connection was last saved or tested; `None` when it was not detected.
+    #[serde(default)]
+    pub silo_server_id: Option<String>,
     pub path_mappings: Vec<MediaServerPathMapping>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -8304,6 +8312,8 @@ impl std::fmt::Debug for MediaServerConnection {
             .field("api_key", &self.api_key.as_ref().map(|_| "[REDACTED]"))
             .field("emby_server_id", &self.emby_server_id)
             .field("emby_connect_enabled", &self.emby_connect_enabled)
+            .field("silo_api_url", &self.silo_api_url)
+            .field("silo_server_id", &self.silo_server_id)
             .field("path_mappings", &self.path_mappings)
             .field("created_at", &self.created_at)
             .field("updated_at", &self.updated_at)
@@ -8312,6 +8322,14 @@ impl std::fmt::Debug for MediaServerConnection {
 }
 
 impl MediaServerConnection {
+    /// Whether this Jellyfin connection's server was detected as Silo, so
+    /// Silo's native API serves the calls Jellyfin's cannot.
+    pub fn is_silo(&self) -> bool {
+        self.provider == MediaServerProvider::Jellyfin
+            && self.silo_server_id.is_some()
+            && self.silo_api_url.is_some()
+    }
+
     pub fn api_key_present(&self) -> bool {
         self.api_key
             .as_deref()

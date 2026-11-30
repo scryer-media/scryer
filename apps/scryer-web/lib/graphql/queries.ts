@@ -1015,6 +1015,8 @@ export const MEDIA_SERVER_CONNECTION_FIELDS = `
     apiKeyPresent
     embyServerIdPresent
     embyConnectEnabled
+    siloApiUrl
+    siloDetected
     pathMappings {
       sourcePath
       destinationPath
@@ -6571,4 +6573,73 @@ export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionI
     episodeIds
     verdict
   }
+}`;
+
+export const POSTER_OVERLAY_TEMPLATE_FIELDS = `
+    id
+    name
+    svg
+    contentHash
+    createdAt
+    updatedAt
+`;
+
+const POSTER_OVERLAY_PASS_FIELDS = "queued running total processed rendered failed";
+
+export const posterOverlayPassQuery = `query PosterOverlayPass {
+  posterOverlayPass {${POSTER_OVERLAY_PASS_FIELDS}}
+}`;
+
+export const plexCollectionListsQuery = `query PlexCollectionLists {
+  plexCollectionLists {
+    subscriptionId name enabled titles pushedItems failedItems lastError
+    provider slot position sortTitle
+    posterEnabled posterBackground posterText posterLogo posterLogoAvailable
+    posterLogoSource posterCustomLogo
+  }
+}`;
+
+export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPoster($input: PlexCollectionPosterInput!) {
+  previewPlexCollectionPoster(input: $input) { image error errorReason }
+}`;
+
+export const posterOverlaysQuery = `query PosterOverlays {
+  posterOverlays {
+    settings { reconcileIntervalSeconds }
+    libraries { libraryId libraryName facet enabled templateId }
+    templates {${POSTER_OVERLAY_TEMPLATE_FIELDS}}
+    counts { enabledTitles rendered failed noArtwork }
+    pass {${POSTER_OVERLAY_PASS_FIELDS}}
+    builtinTemplate
+    templateSpecVersion
+    templateFields
+    sampleOptions {
+      resolutions { token label }
+      hdr { token label }
+      audio { token label }
+      audioChannels
+      seriesStatus { token label }
+      videoCodec { token label }
+      source { token label }
+    }
+  }
+}`;
+
+export const previewPosterOverlayTemplateQuery = `query PreviewPosterOverlayTemplate($input: PreviewPosterOverlayTemplateInput!) {
+  previewPosterOverlayTemplate(input: $input) {
+    image
+    libraryPoster
+    posterTitleId
+    posterTitleName
+    error
+    errorReason
+  }
+}`;
+
+export const validatePosterOverlayTemplateQuery = `query ValidatePosterOverlayTemplate($svg: String!) {
+  validatePosterOverlayTemplate(svg: $svg) { valid error errorReason }
+}`;
+
+export const posterPushTargetsQuery = `query PosterPushTargets {
+  posterPushTargets { connectionId displayName provider silo enabled available pushed changed failed }
 }`;

@@ -290,6 +290,7 @@ fn media_server_draft(input: CreateMediaServerConnectionInput) -> MediaServerCon
         emby_connect_username_or_email: input.emby_connect_username_or_email,
         emby_connect_password: input.emby_connect_password,
         emby_connect_server_id: input.emby_connect_server_id,
+        silo_api_url: input.silo_api_url,
         path_mappings: media_server_path_mappings(input.path_mappings),
     }
 }
@@ -325,6 +326,7 @@ fn media_server_patch(input: UpdateMediaServerConnectionInput) -> MediaServerCon
         emby_connect_username_or_email: input.emby_connect_username_or_email,
         emby_connect_password: input.emby_connect_password,
         emby_connect_server_id: input.emby_connect_server_id,
+        silo_api_url: input.silo_api_url,
         path_mappings: input
             .path_mappings
             .map(|mappings| media_server_path_mappings(Some(mappings))),

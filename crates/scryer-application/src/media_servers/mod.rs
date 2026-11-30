@@ -42,6 +42,8 @@ pub struct MediaServerConnectionDraft {
     pub emby_connect_username_or_email: Option<String>,
     pub emby_connect_password: Option<String>,
     pub emby_connect_server_id: Option<String>,
+    /// Silo's native API address, for a Jellyfin connection to Silo.
+    pub silo_api_url: Option<String>,
     pub path_mappings: Vec<MediaServerPathMapping>,
 }
 
@@ -72,6 +74,8 @@ pub struct MediaServerConnectionPatch {
     pub emby_connect_username_or_email: Option<String>,
     pub emby_connect_password: Option<String>,
     pub emby_connect_server_id: Option<String>,
+    /// Silo's native API address; an empty value clears it, absent keeps it.
+    pub silo_api_url: Option<String>,
     pub path_mappings: Option<Vec<MediaServerPathMapping>>,
 }
 
