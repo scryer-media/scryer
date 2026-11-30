@@ -4015,14 +4015,12 @@ mod tests {
                 .expect(1)
                 .mount(&server)
                 .await;
-            let retained: Vec<_> = (0..501)
-                .map(|index| {
-                    json!({
-                        "nzo_id":format!("retained-{index}"),"name":"other release",
-                        "status":"Completed","completed":1
-                    })
+            let retained: Vec<_> = Vec::from_fn(501, |index| {
+                json!({
+                    "nzo_id":format!("retained-{index}"),"name":"other release",
+                    "status":"Completed","completed":1
                 })
-                .collect();
+            });
             Mock::given(method("GET"))
                 .and(query_param("mode", "history"))
                 .and(query_param_is_missing("nzo_ids"))

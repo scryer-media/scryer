@@ -929,9 +929,7 @@ mod tests {
 
         // No response byte has been sent yet, so no write can have finished:
         // every caller returning here proves none of them waited for storage.
-        let finished = (0..CONCURRENT_ERRORS)
-            .map(|_| finished_rx.recv_timeout(BOUND))
-            .collect::<Vec<_>>();
+        let finished = Vec::from_fn(CONCURRENT_ERRORS, |_| finished_rx.recv_timeout(BOUND));
         // The persister is now parked on runtime I/O for its first write.
         let first_entered = entered_rx.recv_timeout(BOUND);
         let (probe_tx, probe_rx) = std::sync::mpsc::channel();
@@ -968,9 +966,7 @@ mod tests {
             responses_sent,
             "persistence responses must reach every socket"
         );
-        let mut expected = (0..CONCURRENT_ERRORS)
-            .map(|index| format!("error-{index}"))
-            .collect::<Vec<_>>();
+        let mut expected = Vec::from_fn(CONCURRENT_ERRORS, |index| format!("error-{index}"));
         expected.sort();
         assert_eq!(persisted, expected, "every queued error must persist");
     }

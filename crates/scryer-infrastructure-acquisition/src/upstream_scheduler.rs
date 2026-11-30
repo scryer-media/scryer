@@ -1770,9 +1770,7 @@ mod tests {
     #[tokio::test]
     async fn equally_ranked_batch_decisions_preserve_input_order() {
         let scheduler = InMemoryUpstreamScheduler::new();
-        let candidates = (0..3)
-            .map(|_| candidate(SchedulerIntent::InteractiveSearch, 10.0))
-            .collect::<Vec<_>>();
+        let candidates = Vec::from_fn(3, |_| candidate(SchedulerIntent::InteractiveSearch, 10.0));
         let expected_ids = candidates
             .iter()
             .map(|candidate| candidate.candidate_id.clone())

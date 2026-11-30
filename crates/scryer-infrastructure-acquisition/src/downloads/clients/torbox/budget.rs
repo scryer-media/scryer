@@ -277,12 +277,10 @@ mod tests {
             3,
             TORBOX_CREATE_WINDOW,
         ));
-        let threads: Vec<_> = (0..16)
-            .map(|_| {
-                let budget = Arc::clone(&budget);
-                std::thread::spawn(move || budget.reserve(TorboxBudgetLane::UsenetCreate).is_ok())
-            })
-            .collect();
+        let threads: Vec<_> = Vec::from_fn(16, |_| {
+            let budget = Arc::clone(&budget);
+            std::thread::spawn(move || budget.reserve(TorboxBudgetLane::UsenetCreate).is_ok())
+        });
         let granted = threads
             .into_iter()
             .map(|thread| thread.join().unwrap())
