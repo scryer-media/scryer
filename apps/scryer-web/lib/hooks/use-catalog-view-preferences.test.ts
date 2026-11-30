@@ -131,6 +131,8 @@ function harness(
   return {
     mutations,
     settingsWrites,
+    // The profile the hook reads; a test may replace or unload it.
+    profile: uiSettings,
     render() {
       cursor = 0;
       const result = module.exports.useCatalogViewPreferences(
@@ -338,4 +340,39 @@ test("a saved sort this version cannot sort by is ignored", (t) => {
     tableColumns: [],
   }).render();
   assert.equal(rendered.sort, null);
+});
+
+test("a saved sort keeps its identity when the profile is replaced with equal content", (t) => {
+  installStorage(t, {});
+  const settings = (): Pick<UiSettings, "catalogViews" | "tableColumns"> => ({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  const h = harness(settings());
+  const first = h.render().sort;
+  h.profile.uiSettings = settings() as UiSettings;
+  const second = h.render().sort;
+  assert.deepEqual(second, { key: "size", direction: "desc" });
+  assert.equal(second, first);
+
+  // A different saved sort is a new value.
+  h.profile.uiSettings = {
+    ...settings(),
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "ASC" },
+      },
+    ],
+  } as UiSettings;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "asc" });
 });
