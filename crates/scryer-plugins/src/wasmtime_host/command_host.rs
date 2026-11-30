@@ -554,8 +554,7 @@ fn set_state_value(state: &mut CommandState, key: String, value: Vec<u8>) -> Res
     let prior = state
         .values
         .get(&key)
-        .map(|value| key.len() + value.len())
-        .unwrap_or(0);
+        .map_or_default(|value| key.len() + value.len());
     let next = state
         .bytes
         .checked_sub(prior)

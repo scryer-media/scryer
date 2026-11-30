@@ -1176,8 +1176,7 @@ impl ComponentHost {
         self.inner
             .state
             .lock()
-            .map(|state| state.values.clone())
-            .unwrap_or_default()
+            .map_or_default(|state| state.values.clone())
     }
 
     /// Start this host's state from `values`, replacing what it holds. A
@@ -1213,12 +1212,10 @@ impl ComponentHost {
         let old = state
             .values
             .get(&key)
-            .map(|value| key.len() + value.len())
-            .unwrap_or(0);
+            .map_or_default(|value| key.len() + value.len());
         let new = replacement
             .as_ref()
-            .map(|value| key.len() + value.len())
-            .unwrap_or(0);
+            .map_or_default(|value| key.len() + value.len());
         let Some(total) = state
             .bytes
             .checked_sub(old)

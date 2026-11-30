@@ -171,7 +171,7 @@ async fn packaged_plugins_follow_pages_and_resume_after_reloading() {
                 r.url
                     .query_pairs()
                     .find(|(k, _)| k == "offset")
-                    .map_or(0, |(_, v)| v.parse().unwrap())
+                    .map_or_default(|(_, v)| v.parse().unwrap())
             })
             .collect();
         assert_eq!(

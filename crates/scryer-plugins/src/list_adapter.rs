@@ -156,8 +156,7 @@ impl WasmListClient {
         let mut hosts = self
             .binding
             .as_ref()
-            .map(|binding| binding.allowed_hosts.clone())
-            .unwrap_or_default();
+            .map_or_default(|binding| binding.allowed_hosts.clone());
         for host in url_param_hosts(&self.descriptor, request) {
             if !hosts.contains(&host) {
                 hosts.push(host);

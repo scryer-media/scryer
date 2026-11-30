@@ -884,11 +884,10 @@ impl PluginHttpHost {
         let session_headers = proxy_policy
             .as_ref()
             .filter(|policy| request_is_get && policy.config.is_challenge_solver())
-            .map(|policy| {
+            .map_or_default(|policy| {
                 solver::SolvedSessionCache::shared()
                     .session_headers(&solver::solved_session_scope(&policy.config), &request.url)
-            })
-            .unwrap_or_default();
+            });
         let tally = Self::request_tally(state);
         let redirect_context = DirectPluginRedirects {
             runtime: &runtime,
@@ -1051,8 +1050,7 @@ impl PluginHttpHost {
         Ok(host_state
             .last_responses
             .get(plugin_id)
-            .map(|response| response.status_code)
-            .unwrap_or(0))
+            .map_or_default(|response| response.status_code))
     }
 
     pub(crate) fn headers(&self, plugin_id: &str) -> HostResult<Option<BTreeMap<String, String>>> {
@@ -1293,9 +1291,7 @@ pub(crate) fn enforce_allowed_hosts(
     let matches = allowed_hosts.is_some_and(|patterns| {
         patterns.iter().any(|pattern| {
             pattern == host
-                || Pattern::new(pattern)
-                    .map(|compiled| compiled.matches(host))
-                    .unwrap_or(false)
+                || Pattern::new(pattern).map_or_default(|compiled| compiled.matches(host))
         })
     });
 

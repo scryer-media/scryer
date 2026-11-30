@@ -469,9 +469,9 @@ impl WasmIndexerClient {
             context = context.as_str(),
             duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
             response_bytes,
-            guest_memory_bytes = usage.map_or(0, |usage| usage.resident_bytes),
-            guest_largest_memory_bytes = usage.map_or(0, |usage| usage.largest_memory_bytes),
-            guest_memory_cap_bytes = usage.map_or(0, |usage| usage.cap_bytes),
+            guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
+            guest_largest_memory_bytes = usage.map_or_default(|usage| usage.largest_memory_bytes),
+            guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
             guest_memory_denied = usage.is_some_and(|usage| usage.denied),
             retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
             actor = release.as_str(),
@@ -582,7 +582,7 @@ impl WasmIndexerClient {
                 }
             },
         };
-        let response_bytes = response.as_ref().map_or(0, Vec::len);
+        let response_bytes = response.as_ref().map_or_default(Vec::len);
         let usage = self.finish_actor_invocation(
             &mut actor,
             operation,
@@ -777,7 +777,7 @@ impl WasmIndexerClient {
             PLAN_OPERATION,
             operation,
             started,
-            response.as_ref().map_or(0, Vec::len),
+            response.as_ref().map_or_default(Vec::len),
             false,
         );
         let bytes = response.map_err(|error| {
@@ -2344,7 +2344,7 @@ impl PagedRead {
         let read = self
             .merged
             .as_ref()
-            .map_or(0, |merged| merged.results.len());
+            .map_or_default(|merged| merged.results.len());
         if self.limit > 0 && read >= self.limit {
             let completion = self.stopped(Some(HostIncompleteReason::PageCeilingReached));
             return PagedStep::Done(self.finish(completion, Some(next)));
@@ -4963,7 +4963,7 @@ mod tests {
                 .respond_with(|request: &wiremock::Request| {
                     let offset = request.url.query_pairs()
                         .find(|(key, _)| key == "offset")
-                        .map_or(0, |(_, value)| value.parse::<usize>().unwrap());
+                        .map_or_default(|(_, value)| value.parse::<usize>().unwrap());
                     let items = (offset..offset + 100).map(|item| format!(
                         "<item><title>Example.Result.{item}</title><guid>release-{item}</guid><enclosure url=\"https://indexer.invalid/{item}\" length=\"1000\" type=\"application/x-nzb\"/></item>"
                     )).collect::<String>();
@@ -5051,7 +5051,7 @@ mod tests {
                     .url
                     .query_pairs()
                     .find(|(key, _)| key == "offset")
-                    .map_or(0, |(_, value)| value.parse::<usize>().unwrap());
+                    .map_or_default(|(_, value)| value.parse::<usize>().unwrap());
                 assert_eq!(actual_offset, offset, "{kind}");
             }
             let expected = (0..201)
