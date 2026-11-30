@@ -13,6 +13,13 @@ use scryer_domain::{Library, MediaFacet, Title};
 
 use crate::{AppError, AppResult, AppUseCase, TitleListProjection, TitleRowProjection};
 
+mod commands;
+pub mod refusal;
+
+pub use commands::{
+    ARR_COMMAND_MAX_IDS, ArrCommandName, ArrCommandStarted, ArrCommandStatus, ArrCommandView,
+};
+
 /// The kind of record an Arr integer id names. The ids of all kinds come from
 /// one sequence, so an integer names at most one record of any kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -21,6 +28,9 @@ pub enum ArrIdKind {
     Title,
     Episode,
     MediaFile,
+    /// A command a client started. Its Scryer id is the id of the job run it
+    /// started, or the ids of several runs joined by commas.
+    Command,
 }
 
 impl ArrIdKind {
@@ -30,6 +40,7 @@ impl ArrIdKind {
             Self::Title => "title",
             Self::Episode => "episode",
             Self::MediaFile => "media_file",
+            Self::Command => "command",
         }
     }
 }
@@ -49,6 +60,7 @@ pub struct ArrCompatFileRow {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArrCompatEpisodeRow {
     pub id: String,
+    pub title_id: String,
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub monitored: bool,
@@ -68,6 +80,19 @@ pub struct ArrCompatEpisodeLink {
 pub enum ArrEpisodeLinkScope<'a> {
     Title(&'a str),
     File(&'a str),
+    Episodes(&'a [String]),
+}
+
+/// The job-run columns a command reports.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArrCommandRunRow {
+    pub id: String,
+    pub status: String,
+    pub actor_user_id: Option<String>,
+    pub created_at: String,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+    pub progress_json: Option<String>,
 }
 
 #[async_trait]
@@ -82,6 +107,16 @@ pub trait ArrCompatRepository: Send + Sync {
 
     /// The Scryer record an Arr id was allocated for, if any.
     async fn scryer_id(&self, kind: ArrIdKind, arr_id: i64) -> AppResult<Option<String>>;
+
+    /// The Scryer record of each Arr id in `arr_ids` that names one of `kind`.
+    async fn scryer_ids(&self, kind: ArrIdKind, arr_ids: &[i64])
+    -> AppResult<HashMap<i64, String>>;
+
+    /// The episodes among `episode_ids` that exist.
+    async fn episodes_by_ids(&self, episode_ids: &[String]) -> AppResult<Vec<ArrCompatEpisodeRow>>;
+
+    /// The job runs among `run_ids` that still exist.
+    async fn command_runs(&self, run_ids: &[String]) -> AppResult<Vec<ArrCommandRunRow>>;
 
     /// The live (not recycled, not an upgrade replacement) media files of the
     /// given titles.
@@ -114,6 +149,15 @@ impl ArrCompatRepository for NullArrCompatRepository {
         Err(unconfigured())
     }
     async fn scryer_id(&self, _: ArrIdKind, _: i64) -> AppResult<Option<String>> {
+        Err(unconfigured())
+    }
+    async fn scryer_ids(&self, _: ArrIdKind, _: &[i64]) -> AppResult<HashMap<i64, String>> {
+        Err(unconfigured())
+    }
+    async fn episodes_by_ids(&self, _: &[String]) -> AppResult<Vec<ArrCompatEpisodeRow>> {
+        Err(unconfigured())
+    }
+    async fn command_runs(&self, _: &[String]) -> AppResult<Vec<ArrCommandRunRow>> {
         Err(unconfigured())
     }
     async fn live_files_for_titles(&self, _: &[String]) -> AppResult<Vec<ArrCompatFileRow>> {
@@ -449,22 +493,11 @@ impl AppUseCase {
         series_arr_id: i64,
     ) -> AppResult<Vec<ArrEpisodeView>> {
         let episodes = self.arr_compat().title_episodes(&title.id).await?;
-        let mut episode_file: HashMap<String, (bool, String)> = HashMap::new();
-        for link in self
-            .arr_compat()
-            .episode_links(ArrEpisodeLinkScope::Title(&title.id))
-            .await?
-        {
-            let better = episode_file
-                .get(&link.episode_id)
-                .is_none_or(|(primary, file_id)| {
-                    (link.primary, std::cmp::Reverse(&link.file_id))
-                        > (*primary, std::cmp::Reverse(file_id))
-                });
-            if better {
-                episode_file.insert(link.episode_id, (link.primary, link.file_id));
-            }
-        }
+        let episode_file = episode_files(
+            self.arr_compat()
+                .episode_links(ArrEpisodeLinkScope::Title(&title.id))
+                .await?,
+        );
         let episode_ids = self
             .arr_compat()
             .arr_ids(
@@ -505,6 +538,160 @@ impl AppUseCase {
         views.sort_by_key(|view| (view.season_number, view.episode_number, view.arr_id));
         Ok(views)
     }
+
+    /// The episodes `arr_ids` name that `scope` may read, in the order asked,
+    /// each once. Ids that name nothing, another kind or a title outside
+    /// `scope` are left out. A call costs a fixed number of batched reads
+    /// whatever the number of ids.
+    pub async fn arr_compat_episodes_by_arr_ids(
+        &self,
+        arr_ids: &[i64],
+        scope: &ArrCompatScope,
+    ) -> AppResult<Vec<ArrScopedEpisode>> {
+        let names = self
+            .arr_compat()
+            .scryer_ids(ArrIdKind::Episode, arr_ids)
+            .await?;
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let wanted: Vec<String> = names.values().cloned().collect();
+        let episodes = self.arr_compat().episodes_by_ids(&wanted).await?;
+        let mut title_ids: Vec<String> = episodes.iter().map(|e| e.title_id.clone()).collect();
+        title_ids.sort();
+        title_ids.dedup();
+        let titles: HashMap<String, Title> = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids_with_projection(&title_ids, ARR_COMPAT_TITLE_PROJECTION)
+            .await?
+            .into_iter()
+            .filter(|title| scope.allows(title))
+            .map(|title| (title.id.clone(), title))
+            .collect();
+        let episodes: HashMap<String, ArrCompatEpisodeRow> = episodes
+            .into_iter()
+            .filter(|episode| titles.contains_key(&episode.title_id))
+            .map(|episode| (episode.id.clone(), episode))
+            .collect();
+        if episodes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let readable: Vec<String> = episodes.keys().cloned().collect();
+        let episode_file = episode_files(
+            self.arr_compat()
+                .episode_links(ArrEpisodeLinkScope::Episodes(&readable))
+                .await?,
+        );
+        let mut linked_files: Vec<String> = episode_file
+            .values()
+            .map(|(_, file_id)| file_id.clone())
+            .collect();
+        linked_files.sort();
+        linked_files.dedup();
+        let file_ids = self
+            .arr_compat()
+            .arr_ids(ArrIdKind::MediaFile, &linked_files)
+            .await?;
+        let readable_titles: Vec<String> = titles.keys().cloned().collect();
+        let title_arr_ids = self
+            .arr_compat()
+            .arr_ids(ArrIdKind::Title, &readable_titles)
+            .await?;
+        let mut seen = HashSet::new();
+        let mut found = Vec::new();
+        for arr_id in arr_ids {
+            if !seen.insert(*arr_id) {
+                continue;
+            }
+            let Some(episode) = names.get(arr_id).and_then(|id| episodes.get(id)) else {
+                continue;
+            };
+            let Some(title) = titles.get(&episode.title_id) else {
+                continue;
+            };
+            let file_arr_id = episode_file
+                .get(&episode.id)
+                .map(|(_, file_id)| arr_id_of(&file_ids, file_id))
+                .transpose()?;
+            found.push(ArrScopedEpisode {
+                episode_id: episode.id.clone(),
+                title: title.clone(),
+                view: ArrEpisodeView {
+                    arr_id: *arr_id,
+                    series_arr_id: arr_id_of(&title_arr_ids, &title.id)?,
+                    season_number: parse_number(episode.season_number.as_deref()),
+                    episode_number: parse_number(episode.episode_number.as_deref()),
+                    file_arr_id,
+                    monitored: episode.monitored,
+                },
+            });
+        }
+        Ok(found)
+    }
+
+    /// The titles `arr_ids` name that `scope` may read, in the order asked,
+    /// each once; ids that name nothing readable are left out.
+    pub async fn arr_compat_titles_by_arr_ids(
+        &self,
+        arr_ids: &[i64],
+        scope: &ArrCompatScope,
+    ) -> AppResult<Vec<(i64, Title)>> {
+        let names = self
+            .arr_compat()
+            .scryer_ids(ArrIdKind::Title, arr_ids)
+            .await?;
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<String> = names.values().cloned().collect();
+        let titles: HashMap<String, Title> = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids_with_projection(&ids, ARR_COMPAT_TITLE_PROJECTION)
+            .await?
+            .into_iter()
+            .filter(|title| scope.allows(title))
+            .map(|title| (title.id.clone(), title))
+            .collect();
+        let mut seen = HashSet::new();
+        Ok(arr_ids
+            .iter()
+            .filter(|arr_id| seen.insert(**arr_id))
+            .filter_map(|arr_id| {
+                let title = titles.get(names.get(arr_id)?)?;
+                Some((*arr_id, title.clone()))
+            })
+            .collect())
+    }
+}
+
+/// An episode read by its Arr id, with the Scryer records behind it.
+#[derive(Clone, Debug)]
+pub struct ArrScopedEpisode {
+    pub episode_id: String,
+    pub title: Title,
+    pub view: ArrEpisodeView,
+}
+
+/// The file each episode reports: its primary link, or else the first other
+/// live file linked to it.
+fn episode_files(links: Vec<ArrCompatEpisodeLink>) -> HashMap<String, (bool, String)> {
+    let mut episode_file: HashMap<String, (bool, String)> = HashMap::new();
+    for link in links {
+        let better = episode_file
+            .get(&link.episode_id)
+            .is_none_or(|(primary, file_id)| {
+                (link.primary, std::cmp::Reverse(&link.file_id))
+                    > (*primary, std::cmp::Reverse(file_id))
+            });
+        if better {
+            episode_file.insert(link.episode_id, (link.primary, link.file_id));
+        }
+    }
+    episode_file
 }
 
 fn arr_id_of(ids: &HashMap<String, i64>, scryer_id: &str) -> AppResult<i64> {

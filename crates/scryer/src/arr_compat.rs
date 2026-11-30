@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use crate::middleware::{AuthState, map_app_error, resolve_actor};
 
+mod commands;
 mod repair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,22 +32,30 @@ struct CompatState {
     auth: AuthState,
     flavor: Flavor,
     scoped: bool,
+    commands: commands::CommandIndex,
 }
 
 pub(crate) fn router(auth: AuthState) -> Router {
+    let commands = commands::CommandIndex::default();
     let routes = |flavor, scoped| {
         let router = Router::new()
             .route("/api/v3/system/status", get(status))
             .route("/api/v3/release/push", post(push))
             .route("/api/v3/tag", get(tags))
-            .route("/api/v3/rootfolder", get(repair::root_folders));
+            .route("/api/v3/rootfolder", get(repair::root_folders))
+            .route("/api/v3/rootFolder", get(repair::root_folders))
+            .route("/api/v3/command", get(commands::list).post(commands::start))
+            .route("/api/v3/command/{id}", get(commands::get_one));
         let router = match flavor {
             Flavor::Sonarr => router
                 .route("/api/v3/series", get(titles))
                 .route("/api/v3/series/{id}", get(repair::title))
                 .route("/api/v3/episodefile", get(repair::title_files))
+                .route("/api/v3/episodeFile", get(repair::title_files))
                 .route("/api/v3/episodefile/{id}", get(repair::file))
-                .route("/api/v3/episode", get(repair::episodes)),
+                .route("/api/v3/episodeFile/{id}", get(repair::file))
+                .route("/api/v3/episode", get(repair::episodes))
+                .route("/api/v3/episode/{id}", get(repair::episode)),
             Flavor::Radarr => router
                 .route("/api/v3/movie", get(titles))
                 .route("/api/v3/movie/{id}", get(repair::title))
@@ -59,6 +68,7 @@ pub(crate) fn router(auth: AuthState) -> Router {
                 auth: auth.clone(),
                 flavor,
                 scoped,
+                commands: commands.clone(),
             })
     };
     Router::new()

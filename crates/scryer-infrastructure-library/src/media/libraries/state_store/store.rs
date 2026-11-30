@@ -2200,6 +2200,16 @@ impl HousekeepingRepository for HousekeepingStore {
             Vec::new(),
         )
         .await?;
+        // A compatibility-API command is kept as long as its runs are.
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_commands",
+            "arr_compat_ids",
+            "id",
+            &crate::media::arr_compat_store::orphaned_command_predicate(&self.datastore),
+            Vec::new(),
+        )
+        .await?;
         Ok(deleted)
     }
 

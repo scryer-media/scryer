@@ -491,3 +491,472 @@ async fn arr_compat_repair_ids_survive_a_restart() {
     .await
     .expect("bounded restart fixture");
 }
+
+async fn post(router: &Router, key: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+    let response = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(uri)
+                .header("X-Api-Key", key)
+                .header("Content-Type", "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), 4_000_000).await.unwrap();
+    (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+}
+
+/// How many acquisition search runs are recorded so far.
+async fn search_runs(context: &TestContext) -> usize {
+    let admin = context.app.find_or_create_default_user().await.unwrap();
+    context
+        .app
+        .list_job_runs(
+            &admin,
+            scryer_application::JobKey::AcquisitionSearch,
+            10_000,
+        )
+        .await
+        .unwrap()
+        .len()
+}
+
+#[tokio::test]
+async fn arr_compat_commands_start_one_search_per_named_item() {
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let key = api_key(&context, &admin).await;
+        let movies = library(&context, &admin, MediaFacet::Movie, "/fixture/movies").await;
+        let shows = library(&context, &admin, MediaFacet::Series, "/fixture/series").await;
+        title(&context, &admin, &movies, MediaFacet::Movie, "Quiet Harbour").await;
+        let series = title(&context, &admin, &shows, MediaFacet::Series, "Paper Lantern").await;
+        episode(&context, &admin, &series, "1", "1").await;
+        episode(&context, &admin, &series, "1", "2").await;
+        let router = test_router(&context);
+        let (_, movie_list) = get(&router, &key, "/compat/radarr/api/v3/movie").await;
+        let movie_id = id(&movie_list[0]);
+        let (_, series_list) = get(&router, &key, "/compat/sonarr/api/v3/series").await;
+        let series_id = id(series_list
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["title"] == "Paper Lantern")
+            .unwrap());
+        let (_, episodes) =
+            get(&router, &key, &format!("/compat/sonarr/api/v3/episode?seriesId={series_id}")).await;
+        let episode_ids: Vec<i64> = episodes.as_array().unwrap().iter().map(id).collect();
+        assert_eq!(episode_ids.len(), 2);
+
+        // One movie search.
+        let start = search_runs(&context).await;
+        let (status, command) = post(
+            &router,
+            &key,
+            "/compat/radarr/api/v3/command",
+            json!({ "name": "MoviesSearch", "movieIds": [movie_id] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{command}");
+        assert_eq!(command["name"], "MoviesSearch");
+        assert_eq!(command["commandName"], "Movies Search");
+        assert_eq!(command["body"]["movieIds"], json!([movie_id]));
+        assert_eq!(command["trigger"], "manual");
+        assert!(["queued", "started", "completed", "failed"]
+            .contains(&command["status"].as_str().unwrap()));
+        assert!(chrono::DateTime::parse_from_rfc3339(command["queued"].as_str().unwrap()).is_ok());
+        let (status, read) = get(
+            &router,
+            &key,
+            &format!("/compat/radarr/api/v3/command/{}", id(&command)),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(read["id"], command["id"]);
+        // Read back from the run it started: the run searched this movie.
+        assert_eq!(read["body"]["movieIds"], json!([movie_id]));
+
+        // Two episodes, one command, one search each; a repeat names the same
+        // id once.
+        let (status, command) = post(
+            &router,
+            &key,
+            "/compat/sonarr/api/v3/command",
+            json!({ "name": "episodeSearch", "episodeIds": [episode_ids[0], episode_ids[1], episode_ids[0]] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{command}");
+        assert_eq!(command["name"], "EpisodeSearch");
+        assert_eq!(command["body"]["episodeIds"], json!(episode_ids));
+        let (status, read) = get(
+            &router,
+            &key,
+            &format!("/compat/sonarr/api/v3/command/{}", id(&command)),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let mut searched: Vec<i64> = read["body"]["episodeIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| id.as_i64().unwrap())
+            .collect();
+        searched.sort_unstable();
+        let mut expected = episode_ids.clone();
+        expected.sort_unstable();
+        assert_eq!(searched, expected);
+        assert_eq!(search_runs(&context).await, start + 3, "one search per item");
+
+        // An unknown command id is a 404; the active list is an array.
+        let (status, _) = get(&router, &key, "/compat/sonarr/api/v3/command/999999").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, list) = get(&router, &key, "/compat/sonarr/api/v3/command").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(list.is_array());
+
+        // Unknown, other-flavor and refused names are a coded 400; nothing starts.
+        let before = search_runs(&context).await;
+        for (flavor, name) in [
+            ("sonarr", "RefreshMonitoredDownloads"),
+            ("sonarr", "RescanSeries"),
+            ("radarr", "RescanMovie"),
+            ("sonarr", "MoviesSearch"),
+            ("radarr", "EpisodeSearch"),
+            ("radarr", "Melt"),
+        ] {
+            let (status, body) = post(
+                &router,
+                &key,
+                &format!("/compat/{flavor}/api/v3/command"),
+                json!({ "name": name, "movieIds": [movie_id], "episodeIds": [episode_ids[0]] }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{flavor} {name}");
+            assert_eq!(body[0]["errorCode"], "ARR_COMPAT_COMMAND_UNSUPPORTED", "{body}");
+        }
+        for (ids, code) in [
+            (json!([]), "ARR_COMPAT_COMMAND_IDS_REQUIRED"),
+            (json!((1..=1_001).collect::<Vec<i64>>()), "ARR_COMPAT_COMMAND_TOO_MANY_IDS"),
+        ] {
+            let (status, body) = post(
+                &router,
+                &key,
+                "/compat/radarr/api/v3/command",
+                json!({ "name": "MoviesSearch", "movieIds": ids }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+            assert_eq!(body[0]["errorCode"], code, "{body}");
+        }
+        // An id of another kind, or one unknown, starts nothing and is a 404.
+        for (flavor, body) in [
+            ("radarr", json!({ "name": "MoviesSearch", "movieIds": [movie_id, series_id] })),
+            ("sonarr", json!({ "name": "EpisodeSearch", "episodeIds": [episode_ids[0], 999_999] })),
+        ] {
+            let (status, _) =
+                post(&router, &key, &format!("/compat/{flavor}/api/v3/command"), body).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{flavor}");
+        }
+        assert_eq!(search_runs(&context).await, before);
+    })
+    .await
+    .expect("bounded command fixture");
+}
+
+#[tokio::test]
+async fn arr_compat_commands_respect_scope_permission_and_disabled_facets() {
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let key = api_key(&context, &admin).await;
+        let near = library(&context, &admin, MediaFacet::Movie, "/fixture/near").await;
+        let far = library(&context, &admin, MediaFacet::Movie, "/fixture/far").await;
+        let inside = title(&context, &admin, &near, MediaFacet::Movie, "Quiet Harbour").await;
+        title(&context, &admin, &far, MediaFacet::Movie, "Paper Lantern").await;
+        let router = test_router(&context);
+        let (_, list) = get(&router, &key, "/compat/radarr/api/v3/movie").await;
+        let movie = |name: &str| {
+            id(list
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["title"] == name)
+                .unwrap())
+        };
+        let (inside_id, outside_id) = (movie("Quiet Harbour"), movie("Paper Lantern"));
+
+        // A library-scoped endpoint does not reach another library's titles.
+        let before = search_runs(&context).await;
+        let (status, _) = post(
+            &router,
+            &key,
+            &format!("/compat/radarr/library/{}/api/v3/command", near.id),
+            json!({ "name": "MoviesSearch", "movieIds": [inside_id, outside_id] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(search_runs(&context).await, before);
+
+        // Viewing a library is not enough to search it.
+        let scope = scryer_application::arr_compat::ArrCompatScope {
+            library_ids: HashSet::from([near.id.clone()]),
+            facets: vec![MediaFacet::Movie],
+        };
+        let mut viewer = admin.clone();
+        viewer.authorization = scryer_domain::UserAuthorization {
+            loaded: true,
+            ..Default::default()
+        };
+        viewer.authorization.libraries.insert(
+            near.id.clone(),
+            scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+            ]),
+        );
+        let refused = context
+            .app
+            .arr_compat_start_command(
+                &viewer,
+                scryer_application::arr_compat::ArrCommandName::MoviesSearch,
+                &[inside_id],
+                &scope,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.reason(),
+            Some(scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED)
+        );
+        let response = super::arr_error(refused);
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(search_runs(&context).await, before);
+
+        // A facet turned off for the instance refuses the search with its code.
+        crate::settings_bootstrap::seed_service_setting_definitions(context.settings_store.clone())
+            .await
+            .unwrap();
+        context
+            .settings_store
+            .upsert_setting_value(
+                "system",
+                "ui.disabled_facets",
+                None,
+                r#"["movie"]"#.to_string(),
+                "integration_test",
+                None,
+            )
+            .await
+            .unwrap();
+        let (status, body) = post(
+            &router,
+            &key,
+            "/compat/radarr/api/v3/command",
+            json!({ "name": "MoviesSearch", "movieIds": [inside_id] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body[0]["errorCode"], "SETTINGS_FACET_DISABLED", "{body}");
+        assert_eq!(search_runs(&context).await, before);
+        let _ = inside;
+    })
+    .await
+    .expect("bounded command scope fixture");
+}
+
+#[tokio::test]
+async fn arr_compat_command_reads_back_after_a_restart() {
+    tokio::time::timeout(BOUND, async {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("scryer.db");
+        let database = database.to_str().unwrap();
+        let (command, movie_id) = {
+            let context = TestContext::new_with_database_path(database).await;
+            let admin = context.app.find_or_create_default_user().await.unwrap();
+            let key = api_key(&context, &admin).await;
+            let movies = library(&context, &admin, MediaFacet::Movie, "/fixture/movies").await;
+            title(
+                &context,
+                &admin,
+                &movies,
+                MediaFacet::Movie,
+                "Quiet Harbour",
+            )
+            .await;
+            let router = test_router(&context);
+            let (_, list) = get(&router, &key, "/compat/radarr/api/v3/movie").await;
+            let movie_id = id(&list[0]);
+            let (status, command) = post(
+                &router,
+                &key,
+                "/compat/radarr/api/v3/command",
+                json!({ "name": "MoviesSearch", "movieIds": [movie_id] }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::CREATED, "{command}");
+            (command, movie_id)
+        };
+        let context = TestContext::new_with_database_path(database).await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let key = api_key(&context, &admin).await;
+        let (status, read) = get(
+            &test_router(&context),
+            &key,
+            &format!("/compat/radarr/api/v3/command/{}", id(&command)),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{read}");
+        assert_eq!(read["id"], command["id"]);
+        assert_eq!(read["name"], "MoviesSearch");
+        assert_eq!(read["body"]["movieIds"], json!([movie_id]));
+    })
+    .await
+    .expect("bounded command restart fixture");
+}
+
+#[tokio::test]
+async fn arr_compat_episode_reads_by_id_and_camel_case_paths() {
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let key = api_key(&context, &admin).await;
+        let near = library(&context, &admin, MediaFacet::Series, "/fixture/near").await;
+        let far = library(&context, &admin, MediaFacet::Series, "/fixture/far").await;
+        let inside = title(&context, &admin, &near, MediaFacet::Series, "Paper Lantern").await;
+        let outside = title(&context, &admin, &far, MediaFacet::Series, "Quiet Harbour").await;
+        let pilot = episode(&context, &admin, &inside, "1", "1").await;
+        episode(&context, &admin, &inside, "1", "2").await;
+        episode(&context, &admin, &outside, "1", "1").await;
+        let pilot_file = file(
+            &context,
+            &inside,
+            "Season 01/Paper Lantern S01E01.mkv",
+            900,
+            MediaFileRole::Primary,
+        )
+        .await;
+        context
+            .link_primary_file_to_episode(&inside.id, &pilot_file, &pilot)
+            .await
+            .unwrap();
+        let router = test_router(&context);
+        let (_, series) = get(&router, &key, "/compat/sonarr/api/v3/series").await;
+        let series_id = |name: &str| {
+            id(series
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["title"] == name)
+                .unwrap())
+        };
+        let (_, inside_episodes) = get(
+            &router,
+            &key,
+            &format!(
+                "/compat/sonarr/api/v3/episode?seriesId={}",
+                series_id("Paper Lantern")
+            ),
+        )
+        .await;
+        let (_, outside_episodes) = get(
+            &router,
+            &key,
+            &format!(
+                "/compat/sonarr/api/v3/episode?seriesId={}",
+                series_id("Quiet Harbour")
+            ),
+        )
+        .await;
+        let first = inside_episodes[0].clone();
+        let second = inside_episodes[1].clone();
+        let other = outside_episodes[0].clone();
+
+        let (status, single) = get(
+            &router,
+            &key,
+            &format!("/compat/sonarr/api/v3/episode/{}", id(&first)),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(single, first);
+        assert_eq!(single["hasFile"], true);
+
+        // Repeated and comma-separated ids, in the order asked; unknown ids
+        // and ids of other kinds are left out.
+        let uri = format!(
+            "/compat/sonarr/api/v3/episode?episodeIds={}&episodeIds={},999999,{}",
+            id(&second),
+            id(&first),
+            series_id("Paper Lantern"),
+        );
+        let (status, listed) = get(&router, &key, &uri).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(listed, json!([second, first]));
+
+        // Library scope: the other library's episode is left out of the list
+        // and a 404 on its own.
+        let scoped = format!("/compat/sonarr/library/{}/api/v3", near.id);
+        let (_, listed) = get(
+            &router,
+            &key,
+            &format!("{scoped}/episode?episodeIds={},{}", id(&first), id(&other)),
+        )
+        .await;
+        assert_eq!(listed, json!([first]));
+        let (status, _) = get(&router, &key, &format!("{scoped}/episode/{}", id(&other))).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        for uri in [
+            "/compat/sonarr/api/v3/episode/999999".to_string(),
+            format!(
+                "/compat/sonarr/api/v3/episode/{}",
+                series_id("Paper Lantern")
+            ),
+            "/compat/sonarr/api/v3/episode/pilot".to_string(),
+        ] {
+            assert_eq!(
+                get(&router, &key, &uri).await.0,
+                StatusCode::NOT_FOUND,
+                "{uri}"
+            );
+        }
+        let (status, _) = get(
+            &router,
+            &key,
+            "/compat/sonarr/api/v3/episode?episodeIds=pilot",
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        // The camelCase spellings starr sends serve the same reads.
+        for (lower, camel) in [
+            ("rootfolder".to_string(), "rootFolder".to_string()),
+            (
+                format!("episodefile?seriesId={}", series_id("Paper Lantern")),
+                format!("episodeFile?seriesId={}", series_id("Paper Lantern")),
+            ),
+            (
+                format!("episodefile/{}", first["episodeFileId"]),
+                format!("episodeFile/{}", first["episodeFileId"]),
+            ),
+        ] {
+            let expected = get(&router, &key, &format!("/compat/sonarr/api/v3/{lower}")).await;
+            assert_eq!(expected.0, StatusCode::OK, "{lower}");
+            assert_eq!(
+                get(&router, &key, &format!("/compat/sonarr/api/v3/{camel}")).await,
+                expected,
+                "{camel}"
+            );
+        }
+        let radarr_roots = get(&router, &key, "/compat/radarr/api/v3/rootfolder").await;
+        assert_eq!(
+            get(&router, &key, "/compat/radarr/api/v3/rootFolder").await,
+            radarr_roots
+        );
+    })
+    .await
+    .expect("bounded episode read fixture");
+}

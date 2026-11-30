@@ -12,8 +12,8 @@ use std::collections::{HashMap, HashSet};
 use async_trait::async_trait;
 use scryer_application::AppResult;
 use scryer_application::arr_compat::{
-    ArrCompatEpisodeLink, ArrCompatEpisodeRow, ArrCompatFileRow, ArrCompatRepository,
-    ArrEpisodeLinkScope, ArrIdKind,
+    ArrCommandRunRow, ArrCompatEpisodeLink, ArrCompatEpisodeRow, ArrCompatFileRow,
+    ArrCompatRepository, ArrEpisodeLinkScope, ArrIdKind,
 };
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -59,9 +59,53 @@ impl ArrCompatStore {
         Ok(found)
     }
 
+    /// Rows of `sql` for every id in `ids`, where `sql` holds `{ids}` for the
+    /// id placeholders and `prefix` binds before them. A list that fits one
+    /// statement is one statement.
+    async fn fetch_for_ids(
+        &self,
+        sql: &str,
+        prefix: &[SqlArg],
+        ids: &[String],
+    ) -> AppResult<Vec<SqlRow>> {
+        let limit = max_binds(&self.datastore.read_exec());
+        let (ids, per_statement) =
+            id_list_statements(ids, 1, prefix.len(), limit, chunk_for(limit, prefix.len()));
+        let mut rows = Vec::new();
+        for chunk in ids.chunks(per_statement) {
+            if chunk.is_empty() {
+                continue;
+            }
+            let statement = sql.replace("{ids}", &placeholders(chunk.len()));
+            let mut args = prefix.to_vec();
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
+            rows.extend(
+                SqlRuntime::fetch_all(self.datastore.read_exec(), &statement, &args).await?,
+            );
+        }
+        Ok(rows)
+    }
+
     fn file_columns() -> &'static str {
         "mf.id, mf.title_id, mf.file_path, mf.size_bytes, mf.role, mf.created_at"
     }
+}
+
+/// Selects the command ids whose first job run is gone. A command's runs are
+/// started together and age out together, so its first run stands for all of
+/// them. The run is found by its primary key.
+pub(crate) fn orphaned_command_predicate(datastore: &StoreDatastore) -> String {
+    let first_run = match datastore {
+        StoreDatastore::Sqlite { .. } => {
+            "substr(arr_compat_ids.scryer_id, 1, instr(arr_compat_ids.scryer_id || ',', ',') - 1)"
+        }
+        StoreDatastore::Postgres { .. } => "split_part(arr_compat_ids.scryer_id, ',', 1)",
+    };
+    format!(
+        "arr_compat_ids.kind = '{}'
+           AND NOT EXISTS (SELECT 1 FROM workflow_operations wo WHERE wo.id = {first_run})",
+        ArrIdKind::Command.as_str()
+    )
 }
 
 /// Ids per statement for a split list: [`ID_CHUNK`], or fewer when the
@@ -75,6 +119,18 @@ fn placeholders(count: usize) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
+
+fn episode_row(row: &SqlRow) -> AppResult<ArrCompatEpisodeRow> {
+    Ok(ArrCompatEpisodeRow {
+        id: row.text("id")?,
+        title_id: row.text("title_id")?,
+        season_number: row.opt_text("season_number")?,
+        episode_number: row.opt_text("episode_number")?,
+        monitored: row.bool("monitored")?,
+    })
+}
+
+const EPISODE_COLUMNS: &str = "id, title_id, season_number, episode_number, monitored";
 
 fn file_row(row: &SqlRow) -> AppResult<ArrCompatFileRow> {
     Ok(ArrCompatFileRow {
@@ -149,6 +205,67 @@ impl ArrCompatRepository for ArrCompatStore {
         .transpose()
     }
 
+    async fn scryer_ids(
+        &self,
+        kind: ArrIdKind,
+        arr_ids: &[i64],
+    ) -> AppResult<HashMap<i64, String>> {
+        let mut distinct = arr_ids.to_vec();
+        distinct.sort_unstable();
+        distinct.dedup();
+        let limit = max_binds(&self.datastore.read_exec());
+        let mut found = HashMap::with_capacity(distinct.len());
+        for chunk in distinct.chunks(chunk_for(limit, 1)) {
+            let sql = format!(
+                "SELECT id, scryer_id FROM arr_compat_ids WHERE kind = {{}} AND id IN ({})",
+                placeholders(chunk.len())
+            );
+            let mut args = Vec::with_capacity(chunk.len() + 1);
+            args.push(SqlArg::Text(kind.as_str().to_owned()));
+            args.extend(chunk.iter().copied().map(SqlArg::I64));
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                found.insert(row.i64("id")?, row.text("scryer_id")?);
+            }
+        }
+        Ok(found)
+    }
+
+    async fn episodes_by_ids(&self, episode_ids: &[String]) -> AppResult<Vec<ArrCompatEpisodeRow>> {
+        self.fetch_for_ids(
+            &format!("SELECT {EPISODE_COLUMNS} FROM episodes WHERE id IN ({{ids}})"),
+            &[],
+            episode_ids,
+        )
+        .await?
+        .iter()
+        .map(episode_row)
+        .collect()
+    }
+
+    async fn command_runs(&self, run_ids: &[String]) -> AppResult<Vec<ArrCommandRunRow>> {
+        self.fetch_for_ids(
+            "SELECT id, status, actor_user_id, created_at, started_at, completed_at,
+                    CAST(progress_json AS TEXT) AS progress_json
+               FROM workflow_operations WHERE id IN ({ids})",
+            &[],
+            run_ids,
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(ArrCommandRunRow {
+                id: row.text("id")?,
+                status: row.text("status")?,
+                actor_user_id: row.opt_text("actor_user_id")?,
+                created_at: row.timestamp_text("created_at")?,
+                started_at: row.opt_timestamp_text("started_at")?,
+                completed_at: row.opt_timestamp_text("completed_at")?,
+                progress_json: row.opt_text("progress_json")?,
+            })
+        })
+        .collect()
+    }
+
     async fn live_files_for_titles(
         &self,
         title_ids: &[String],
@@ -194,19 +311,12 @@ impl ArrCompatRepository for ArrCompatStore {
     async fn title_episodes(&self, title_id: &str) -> AppResult<Vec<ArrCompatEpisodeRow>> {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, season_number, episode_number, monitored FROM episodes WHERE title_id = {}",
+            &format!("SELECT {EPISODE_COLUMNS} FROM episodes WHERE title_id = {{}}"),
             &[SqlArg::Text(title_id.to_owned())],
         )
         .await?
         .iter()
-        .map(|row| {
-            Ok(ArrCompatEpisodeRow {
-                id: row.text("id")?,
-                season_number: row.opt_text("season_number")?,
-                episode_number: row.opt_text("episode_number")?,
-                monitored: row.bool("monitored")?,
-            })
-        })
+        .map(episode_row)
         .collect()
     }
 
@@ -214,34 +324,48 @@ impl ArrCompatRepository for ArrCompatStore {
         &self,
         scope: ArrEpisodeLinkScope<'_>,
     ) -> AppResult<Vec<ArrCompatEpisodeLink>> {
-        let (filter, id) = match scope {
-            ArrEpisodeLinkScope::Title(id) => ("e.title_id = {}", id),
-            ArrEpisodeLinkScope::File(id) => ("fem.file_id = {}", id),
+        let select = |filter: &str| {
+            format!(
+                "SELECT fem.file_id, fem.episode_id, fem.role, e.season_number
+                   FROM file_episode_map fem
+                   JOIN episodes e ON e.id = fem.episode_id
+                   JOIN media_files mf ON mf.id = fem.file_id
+                  WHERE {filter} AND {}",
+                live_media_file_predicate_for(&self.datastore, "mf")
+            )
         };
-        let sql = format!(
-            "SELECT fem.file_id, fem.episode_id, fem.role, e.season_number
-               FROM file_episode_map fem
-               JOIN episodes e ON e.id = fem.episode_id
-               JOIN media_files mf ON mf.id = fem.file_id
-              WHERE {filter} AND {}",
-            live_media_file_predicate_for(&self.datastore, "mf")
-        );
-        SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &sql,
-            &[SqlArg::Text(id.to_owned())],
-        )
-        .await?
-        .iter()
-        .map(|row| {
-            Ok(ArrCompatEpisodeLink {
-                file_id: row.text("file_id")?,
-                episode_id: row.text("episode_id")?,
-                primary: row.text("role")? == "primary",
-                season_number: row.opt_text("season_number")?,
+        let rows = match scope {
+            ArrEpisodeLinkScope::Title(id) => {
+                SqlRuntime::fetch_all(
+                    self.datastore.read_exec(),
+                    &select("e.title_id = {}"),
+                    &[SqlArg::Text(id.to_owned())],
+                )
+                .await?
+            }
+            ArrEpisodeLinkScope::File(id) => {
+                SqlRuntime::fetch_all(
+                    self.datastore.read_exec(),
+                    &select("fem.file_id = {}"),
+                    &[SqlArg::Text(id.to_owned())],
+                )
+                .await?
+            }
+            ArrEpisodeLinkScope::Episodes(ids) => {
+                self.fetch_for_ids(&select("fem.episode_id IN ({ids})"), &[], ids)
+                    .await?
+            }
+        };
+        rows.iter()
+            .map(|row| {
+                Ok(ArrCompatEpisodeLink {
+                    file_id: row.text("file_id")?,
+                    episode_id: row.text("episode_id")?,
+                    primary: row.text("role")? == "primary",
+                    season_number: row.opt_text("season_number")?,
+                })
             })
-        })
-        .collect()
+            .collect()
     }
 }
 

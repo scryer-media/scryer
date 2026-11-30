@@ -11,6 +11,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
+use scryer_application::AppError;
 use scryer_application::arr_compat::{ArrCompatScope, ArrEpisodeView, ArrFileView};
 use scryer_domain::{LibraryPermission, Title, User};
 use serde_json::{Value, json};
@@ -18,7 +19,7 @@ use serde_json::{Value, json};
 use super::{CompatState, Flavor, LibraryPath, actor, scoped_libraries, title_json};
 use crate::middleware::map_app_error;
 
-fn not_found() -> Response {
+pub(super) fn not_found() -> Response {
     (
         StatusCode::NOT_FOUND,
         Json(json!({ "message": "NotFound" })),
@@ -30,13 +31,43 @@ fn bad_request(message: &str) -> Response {
     (StatusCode::BAD_REQUEST, Json(json!({ "message": message }))).into_response()
 }
 
+/// An application error in the Arr shape. A refusal that names a reason is
+/// an Arr validation failure with the reason as its `errorCode`; a caller
+/// whose key lacks the permission an action needs is refused with 403 and
+/// the reason beside the message. Anything else maps as elsewhere.
+pub(super) fn arr_error(error: AppError) -> Response {
+    match error {
+        AppError::ValidationRefused {
+            message, reason, ..
+        }
+        | AppError::ValidationRefusedWithCount {
+            message, reason, ..
+        } => (
+            StatusCode::BAD_REQUEST,
+            Json(json!([{
+                "propertyName": "",
+                "errorMessage": message,
+                "errorCode": reason,
+                "severity": "error",
+            }])),
+        )
+            .into_response(),
+        AppError::UnauthorizedReason { reason, message } => (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "message": message, "reason": reason })),
+        )
+            .into_response(),
+        error => map_app_error(error),
+    }
+}
+
 /// An Arr integer id; anything that is not a positive integer names nothing.
 fn parse_id(raw: Option<&str>) -> Option<i64> {
     raw.and_then(|raw| raw.trim().parse::<i64>().ok())
         .filter(|id| *id > 0)
 }
 
-fn path_id(path: &LibraryPath) -> Option<i64> {
+pub(super) fn path_id(path: &LibraryPath) -> Option<i64> {
     parse_id(
         path.as_ref()
             .ok()
@@ -70,8 +101,34 @@ fn query_int(params: &HashMap<String, String>, name: &str) -> Result<Option<i64>
     }
 }
 
+/// Every integer an id list parameter carries, repeated (`?ids=1&ids=2`),
+/// comma-separated (`?ids=1,2`) or both. `Err` carries the 400 for a value
+/// that is not an integer or for a list longer than `max`.
+fn query_ids(query: Option<&str>, name: &str, max: usize) -> Result<Vec<i64>, Response> {
+    let mut ids = Vec::new();
+    for (key, value) in url::form_urlencoded::parse(query.unwrap_or("").as_bytes()) {
+        if key != name {
+            continue;
+        }
+        for raw in value
+            .split(',')
+            .map(str::trim)
+            .filter(|raw| !raw.is_empty())
+        {
+            let id = raw
+                .parse::<i64>()
+                .map_err(|_| bad_request(&format!("{name} must be integers")))?;
+            if ids.len() == max {
+                return Err(bad_request(&format!("{name} may name at most {max} ids")));
+            }
+            ids.push(id);
+        }
+    }
+    Ok(ids)
+}
+
 /// Authenticates the caller and resolves what this endpoint may read.
-async fn read_scope(
+pub(super) async fn read_scope(
     state: &CompatState,
     headers: &HeaderMap,
     path: LibraryPath,
@@ -254,8 +311,41 @@ pub(super) async fn file(
     }
 }
 
+/// The most episodes one `episodeIds` read may name.
+const EPISODE_IDS_MAX: usize = 1_000;
+
+/// `GET /api/v3/episode/{id}`.
+pub(super) async fn episode(
+    State(state): State<CompatState>,
+    path: LibraryPath,
+    headers: HeaderMap,
+) -> Response {
+    let id = path_id(&path);
+    let (_, _, scope) = match read_scope(&state, &headers, path).await {
+        Ok(scope) => scope,
+        Err(response) => return response,
+    };
+    let Some(id) = id else {
+        return not_found();
+    };
+    match state
+        .auth
+        .app
+        .arr_compat_episodes_by_arr_ids(&[id], &scope)
+        .await
+    {
+        Ok(mut episodes) => match episodes.pop() {
+            Some(episode) => Json(episode_json(&episode.view)).into_response(),
+            None => not_found(),
+        },
+        Err(error) => map_app_error(error),
+    }
+}
+
+/// `GET /api/v3/episode?episodeIds=`,
 /// `GET /api/v3/episode?seriesId=[&seasonNumber=][&episodeFileId=]` and
-/// `GET /api/v3/episode?episodeFileId=`.
+/// `GET /api/v3/episode?episodeFileId=`. Episodes `episodeIds` names that do
+/// not exist or lie outside the endpoint's scope are left out.
 pub(super) async fn episodes(
     State(state): State<CompatState>,
     path: LibraryPath,
@@ -266,6 +356,27 @@ pub(super) async fn episodes(
         Ok(scope) => scope,
         Err(response) => return response,
     };
+    let episode_ids = match query_ids(query.as_deref(), "episodeIds", EPISODE_IDS_MAX) {
+        Ok(ids) => ids,
+        Err(response) => return response,
+    };
+    if !episode_ids.is_empty() {
+        return match state
+            .auth
+            .app
+            .arr_compat_episodes_by_arr_ids(&episode_ids, &scope)
+            .await
+        {
+            Ok(episodes) => Json(
+                episodes
+                    .iter()
+                    .map(|episode| episode_json(&episode.view))
+                    .collect::<Vec<_>>(),
+            )
+            .into_response(),
+            Err(error) => map_app_error(error),
+        };
+    }
     let params = query_params(query.as_deref());
     let (series_id, season, file_id) = match (
         query_int(&params, "seriesId"),

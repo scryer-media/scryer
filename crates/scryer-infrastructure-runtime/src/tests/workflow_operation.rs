@@ -917,3 +917,72 @@ async fn migration_registers_job_run_listing_indexes() {
     .expect("load domain event title index definition");
     assert!(title_index_definition.contains("title_id IS NOT NULL"));
 }
+
+/// A compatibility-API command id goes when the run it names first is
+/// pruned; every other id, and every command whose run is kept, stays.
+#[tokio::test]
+async fn housekeeping_prunes_only_commands_whose_runs_are_gone() {
+    let (services, _db) = temp_services("workflow_operation_arr_compat_commands").await;
+    let now = Utc::now();
+    seed_workflow_operation(&services, "kept-run", Some("job-a"), "running", now).await;
+    seed_workflow_operation(
+        &services,
+        "pruned-run",
+        Some("job-b"),
+        "completed",
+        now - chrono::Duration::days(100),
+    )
+    .await;
+    // The latest run of a job is always kept, so the old one has a newer one.
+    seed_workflow_operation(&services, "job-b-latest", Some("job-b"), "completed", now).await;
+    for (kind, scryer_id) in [
+        ("command", "kept-run"),
+        ("command", "kept-run,never-run"),
+        ("command", "pruned-run"),
+        ("command", "never-run"),
+        ("command", "never-run,kept-run"),
+        // Ids of other kinds are never pruned, whatever they name.
+        ("title", "pruned-run"),
+        ("episode", "never-run"),
+    ] {
+        sqlx::query("INSERT INTO arr_compat_ids (kind, scryer_id) VALUES (?, ?)")
+            .bind(kind)
+            .bind(scryer_id)
+            .execute(&services.pool)
+            .await
+            .expect("seed arr compat id");
+    }
+
+    housekeeping_store(&services)
+        .delete_stale_workflow_operations(7, 30)
+        .await
+        .expect("prune stale workflow operations");
+
+    let remaining = sqlx::query_as::<_, (String, String)>(
+        "SELECT kind, scryer_id FROM arr_compat_ids ORDER BY id ASC",
+    )
+    .fetch_all(&services.pool)
+    .await
+    .expect("list retained arr compat ids");
+    assert_eq!(
+        remaining,
+        [
+            ("command", "kept-run"),
+            ("command", "kept-run,never-run"),
+            ("title", "pruned-run"),
+            ("episode", "never-run"),
+        ]
+        .map(|(kind, id)| (kind.to_string(), id.to_string()))
+    );
+
+    // A second pass with nothing left to prune changes nothing.
+    housekeeping_store(&services)
+        .delete_stale_workflow_operations(7, 30)
+        .await
+        .expect("prune again");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM arr_compat_ids")
+        .fetch_one(&services.pool)
+        .await
+        .expect("count arr compat ids");
+    assert_eq!(count, 4);
+}
