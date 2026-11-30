@@ -522,6 +522,7 @@ mod tests {
     use super::*;
     use scryer_plugin_sdk::SubtitleSyncOptions;
     use scryer_plugin_sdk::host::{PluginConfigGetRequest, PluginHostRequest, PluginHostResponse};
+    use std::assert_matches;
 
     fn sample_job() -> SubtitleSyncJob {
         SubtitleSyncJob {
@@ -598,11 +599,9 @@ mod tests {
             .align_response_to_port(response)
             .expect_err("symlink escape must be rejected");
 
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "expected a validation error, got {error:?}"
         );
         // The secret bytes must never surface, not even in the error text.
@@ -627,11 +626,9 @@ mod tests {
         let error = prepared
             .align_response_to_port(response)
             .expect_err("symlink output must be rejected");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "expected a validation error, got {error:?}"
         );
     }

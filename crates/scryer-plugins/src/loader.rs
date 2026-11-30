@@ -4414,6 +4414,7 @@ mod tests {
         DownloadClientDescriptor, IndexerDescriptor, IndexerSourceKind, NotificationCapabilities,
         NotificationDescriptor, PluginHostBindingId, SubtitleCapabilities, SubtitleDescriptor,
     };
+    use std::assert_matches;
 
     struct DummyIndexerClient;
 
@@ -4800,7 +4801,7 @@ mod tests {
         .unwrap();
         let loaded = &plugins["newznab"];
         assert!(loaded.stores_builtin_asset());
-        assert!(matches!(loaded.load_source, PluginLoadSource::Builtin));
+        assert_matches!(loaded.load_source, PluginLoadSource::Builtin);
         assert_eq!(loaded.settings.len(), 1);
         assert_eq!(loaded.settings["passwords"], "synthetic-saved");
         let snapshot = loaded.settings.clone();
@@ -4850,10 +4851,7 @@ mod tests {
             plugins["synthetic-external"].settings, before,
             "the external plugin keeps its own settings"
         );
-        assert!(matches!(
-            plugins["newznab"].load_source,
-            PluginLoadSource::Builtin
-        ));
+        assert_matches!(plugins["newznab"].load_source, PluginLoadSource::Builtin);
     }
 
     #[test]
@@ -4867,7 +4865,7 @@ mod tests {
             .unwrap();
         let guard = provider.inner.read().unwrap();
         let loaded = guard.get_loaded("newznab").unwrap();
-        assert!(matches!(loaded.load_source, PluginLoadSource::Builtin));
+        assert_matches!(loaded.load_source, PluginLoadSource::Builtin);
         assert!(loaded.stores_builtin_asset());
         assert!(guard.get_loaded("old-alias").is_none());
         assert_eq!(

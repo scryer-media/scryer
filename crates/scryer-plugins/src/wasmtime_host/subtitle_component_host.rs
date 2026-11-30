@@ -879,6 +879,7 @@ fn finish_error(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::assert_matches;
     use std::collections::BTreeMap;
 
     use scryer_plugin_sdk::command::{
@@ -1703,10 +1704,10 @@ pub(crate) mod tests {
             .expect("the fixture must self-describe through the world's describe export");
 
         assert_eq!(descriptor.id, "fixture-subtitle");
-        assert!(matches!(
+        assert_matches!(
             descriptor.provider,
             scryer_plugin_sdk::ProviderDescriptor::Subtitle(_)
-        ));
+        );
     }
 
     /// The end-to-end host path: the command envelope crosses as JSON, the
@@ -1765,8 +1766,9 @@ pub(crate) mod tests {
             .await
             .expect("a disabled host must not fail the invocation itself");
 
-        assert!(
-            matches!(search_result(response), PluginResult::Err(_)),
+        assert_matches!(
+            search_result(response),
+            PluginResult::Err(_),
             "an unconfigured service must not look like a successful lookup",
         );
     }

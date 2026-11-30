@@ -1,6 +1,7 @@
 //! Provider and client tests for list plugins, driven by the hand-built
 //! runtime fixture component.
 
+use std::assert_matches;
 use std::collections::BTreeMap;
 
 use scryer_application::{ListPluginProvider, RuntimePluginLoad};
@@ -170,11 +171,9 @@ async fn a_member_only_provider_is_never_invoked_without_a_credential() {
         .fetch(fetch_request(None))
         .await
         .expect_err("a credential-less fetch must be refused");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_) | AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_) | AppError::ValidationRefused { .. },
         "{error}"
     );
 

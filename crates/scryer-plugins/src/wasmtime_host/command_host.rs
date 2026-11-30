@@ -979,6 +979,7 @@ fn unsupported_response(request: PluginHostRequest) -> PluginHostResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn blocking_http_quota_reason_survives_the_plugin_host_abi() {
@@ -1039,15 +1040,15 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        assert!(
-            matches!(response, PluginHostResponse::ConfigGet(PluginResult::Ok(value)) if value.value.as_deref() == Some("fixture-value"))
+        assert_matches!(
+            response, PluginHostResponse::ConfigGet(PluginResult::Ok(value)) if value.value.as_deref() == Some("fixture-value")
         );
         let response = host.service_request(PluginHostRequest::StateSet(PluginStateSetRequest {
             key: "synthetic".into(),
             value: b"fixture".to_vec(),
         }));
-        assert!(
-            matches!(response, PluginHostResponse::StateSet(PluginResult::Err(error)) if error.code == PluginErrorCode::Unsupported)
+        assert_matches!(
+            response, PluginHostResponse::StateSet(PluginResult::Err(error)) if error.code == PluginErrorCode::Unsupported
         );
         assert!(!host.state_cas("synthetic".into(), None, Some(b"fixture".to_vec())));
         assert_eq!(host.state_get("synthetic"), None);
@@ -1178,13 +1179,13 @@ mod tests {
                 .expect("reserved request receives a response"),
         )
         .expect("reserved response decodes");
-        assert!(matches!(
+        assert_matches!(
             response,
             PluginHostResponse::ReservedHttpBatch(PluginResult::Err(PluginError {
                 code: PluginErrorCode::Unsupported,
                 ..
             }))
-        ));
+        );
 
         let legacy_later_operation = postcard::to_allocvec(
             &PreReleasePluginHostRequest::SocketClose(SocketCloseRequest { handle: 1 }),
@@ -1196,13 +1197,13 @@ mod tests {
                 .expect("pre-release later request receives a response"),
         )
         .expect("later response decodes");
-        assert!(matches!(
+        assert_matches!(
             response,
             PluginHostResponse::SocketClose(PluginResult::Err(PluginError {
                 code: PluginErrorCode::Unsupported,
                 ..
             }))
-        ));
+        );
     }
 
     #[test]
@@ -1216,13 +1217,13 @@ mod tests {
         .unwrap();
         let response: PluginHostResponse =
             postcard::from_bytes(&host.call_bytes(&request).unwrap()).unwrap();
-        assert!(matches!(
+        assert_matches!(
             response,
             PluginHostResponse::ConfigGet(PluginResult::Err(PluginError {
                 code: PluginErrorCode::Unsupported,
                 ..
             }))
-        ));
+        );
     }
 
     #[test]
@@ -1252,10 +1253,10 @@ mod tests {
             host.http_request(request).unwrap_err().kind,
             HostHttpErrorKind::InvalidRequest
         );
-        assert!(matches!(
+        assert_matches!(
             CommandHost::disabled().call_bytes(&[255]),
             Err(CommandHostError::InvalidRequest(_))
-        ));
+        );
     }
 
     #[test]
@@ -1264,7 +1265,7 @@ mod tests {
         let error = CommandHost::disabled()
             .call_bytes(&request)
             .expect_err("oversized encoded request must be rejected");
-        assert!(matches!(error, CommandHostError::InvalidRequest(_)));
+        assert_matches!(error, CommandHostError::InvalidRequest(_));
     }
 
     struct StubArchiveProvider {
@@ -1476,13 +1477,13 @@ mod tests {
     fn disabled_host_rejects_archive_extraction() {
         let response = CommandHost::disabled().service_request(archive_request("xz"));
 
-        assert!(matches!(
+        assert_matches!(
             response,
             PluginHostResponse::ArchiveExtract(PluginResult::Err(PluginError {
                 code: PluginErrorCode::Unsupported,
                 ..
             }))
-        ));
+        );
     }
 
     // ------------------------------------------------------------------
@@ -1745,14 +1746,14 @@ mod tests {
     fn a_disabled_host_reports_unsupported_for_sockets_and_processes() {
         let host = CommandHost::disabled();
 
-        assert!(matches!(
+        assert_matches!(
             host.service_request(open_request(25)),
             PluginHostResponse::SocketOpen(PluginResult::Err(PluginError {
                 code: PluginErrorCode::Unsupported,
                 ..
             }))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             host.service_request(PluginHostRequest::ProcessExec(PluginProcessExecRequest {
                 command: "/bin/echo".to_string(),
                 args: Vec::new(),
@@ -1765,7 +1766,7 @@ mod tests {
                 code: PluginErrorCode::Unsupported,
                 ..
             }))
-        ));
+        );
     }
 
     /// STARTTLS is refused for a socket that was not opened in STARTTLS mode,

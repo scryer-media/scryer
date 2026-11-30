@@ -3103,6 +3103,7 @@ fn decode_http_resolve_result(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn endpoint_response(origins: Vec<String>) -> Vec<u8> {
         serde_json::to_vec(&PluginResult::Ok(PluginActionResponse {
@@ -3547,13 +3548,13 @@ mod tests {
             .expect("earlier pages stand");
         assert_eq!(titles(&response), vec!["A"]);
         assert_eq!(response.response.next_cursor.as_deref(), Some("p2"));
-        assert!(matches!(
+        assert_matches!(
             response.completion,
             IndexerSearchCompletion::Partial {
                 reason: Some(HostIncompleteReason::UpstreamFailure),
                 ..
             }
-        ));
+        );
 
         // A first page that fails, or a cancelled read, is the error itself.
         assert!(
@@ -3876,12 +3877,12 @@ mod tests {
         .expect("magnet payload should decode")
         .expect("grab should resolve a magnet artifact");
 
-        assert!(matches!(
+        assert_matches!(
             artifact,
             ResolvedDownloadArtifact::Magnet { uri: resolved_uri, info_hash_hint: Some(info_hash) }
                 if resolved_uri == uri
                     && info_hash == "abcdef0123456789abcdef0123456789abcdef01"
-        ));
+        );
     }
 
     #[test]
@@ -3898,11 +3899,11 @@ mod tests {
         .expect("torrent payload should decode")
         .expect("grab should resolve a torrent artifact");
 
-        assert!(matches!(
+        assert_matches!(
             artifact,
             ResolvedDownloadArtifact::TorrentFile { bytes, file_name: Some(name), .. }
                 if bytes == vec![1, 2, 3] && name == "release.torrent"
-        ));
+        );
     }
 
     #[test]

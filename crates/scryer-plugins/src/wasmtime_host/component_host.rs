@@ -1874,6 +1874,7 @@ fn component_invocation_error_v1_1(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     struct QuotaRefusingStats;
 
@@ -1991,7 +1992,7 @@ mod tests {
         let resolver = host.endpoint_resolver().unwrap();
         assert!(!resolver.state_cas("key".into(), None, Some(vec![1])));
         assert!(resolver.state_get("key").is_none());
-        assert!(matches!(
+        assert_matches!(
             resolver
                 .http(HttpRequest {
                     method: "GET".into(),
@@ -2001,7 +2002,7 @@ mod tests {
                 })
                 .await,
             Err(TransportError::ForbiddenOrigin)
-        ));
+        );
         assert!(resolver.allowed_hosts().is_empty());
         let other = strategy_test_host(None);
         assert!(other.allowed_hosts().is_empty());
@@ -2094,7 +2095,7 @@ mod tests {
         ] {
             assert!(!host.request_host_allowed(refused), "{refused}");
         }
-        assert!(matches!(
+        assert_matches!(
             host.http(HttpRequest {
                 method: "GET".into(),
                 url: "https://badtracker.example/private".into(),
@@ -2103,7 +2104,7 @@ mod tests {
             })
             .await,
             Err(TransportError::ForbiddenOrigin)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2140,7 +2141,7 @@ mod tests {
             recorder: recorder.clone(),
             stats: Arc::new(scryer_application::NullIndexerStatsTracker),
         });
-        assert!(matches!(
+        assert_matches!(
             host.http(HttpRequest {
                 method: "GET".into(),
                 url: "https://user:secret@blocked.example/private?token=secret".into(),
@@ -2149,7 +2150,7 @@ mod tests {
             })
             .await,
             Err(TransportError::ForbiddenOrigin)
-        ));
+        );
         let error = host.captured_host_policy_error().unwrap().to_string();
         assert!(error.contains("indexer_host_not_allowed") && error.contains("blocked.example"));
         assert!(!error.contains("secret") && !error.contains("/private"));
@@ -2751,7 +2752,7 @@ mod tests {
             .await
             .expect_err("an unreachable SOCKS proxy must fail the request");
 
-        assert!(matches!(error, TransportError::Transport), "{error:?}");
+        assert_matches!(error, TransportError::Transport, "{error:?}");
         assert!(
             seen.lock().expect("proxy recorder lock").is_empty(),
             "nothing may be sent to {proxy_url}: transport proxies do not solve"
@@ -2895,7 +2896,7 @@ mod tests {
             })
             .await
             .expect_err("an unreachable tunnel must fail the request");
-        assert!(matches!(error, TransportError::Transport), "{error:?}");
+        assert_matches!(error, TransportError::Transport, "{error:?}");
         assert!(
             origin
                 .received_requests()
@@ -3153,7 +3154,7 @@ mod tests {
             ))
             .await
             .expect_err("an unresolved route must refuse the request");
-        assert!(matches!(error, TransportError::Transport), "{error:?}");
+        assert_matches!(error, TransportError::Transport, "{error:?}");
         assert!(
             solver
                 .received_requests()

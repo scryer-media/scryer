@@ -1,6 +1,7 @@
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![allow(clippy::disallowed_methods)]
 
+use std::assert_matches;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::mpsc;
@@ -615,8 +616,8 @@ search:
     .unwrap()
     .unwrap()
     .unwrap();
-    assert!(
-        matches!(artifact, scryer_application::ResolvedDownloadArtifact::TorrentFile { bytes, .. } if bytes == torrent.as_bytes())
+    assert_matches!(
+        artifact, scryer_application::ResolvedDownloadArtifact::TorrentFile { bytes, .. } if bytes == torrent.as_bytes()
     );
 
     let denied = tokio::time::timeout(
