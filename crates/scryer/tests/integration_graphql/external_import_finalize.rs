@@ -7,6 +7,8 @@
 //! through the same warmup session/status machinery the warmup uses, a failure
 //! is durable and readable, and a failed apply can be re-run.
 
+use std::sync::Arc;
+
 use super::*;
 use async_graphql::Variables;
 
