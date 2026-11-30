@@ -19,6 +19,8 @@ const it: LocaleDictionary = {
     "I dati di pulizia di NZBGet per questo download non sono più disponibili.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "I risultati del controllo di importazione da Prowlarr non sono più disponibili. Avvia di nuovo il controllo.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "L'URL di base del proxy non è valido. Inserisci un URL completo con uno schema supportato, un host e una porta.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Questo tipo di media non ha una libreria predefinita.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -1447,6 +1449,8 @@ const it: LocaleDictionary = {
   "title.preferredAudioLanguages": "Lingue audio preferite",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer non riconosce questa lingua audio.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "La chiave dei backup automatici non può essere cancellata mentre i backup automatici sono attivi. Disattiva prima i backup automatici.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Questo tipo di media non ha una libreria predefinita.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":

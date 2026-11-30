@@ -19,6 +19,8 @@ const de: LocaleDictionary = {
     "Die NZBGet-Aufräumdaten für diesen Download sind nicht mehr verfügbar.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Die Ergebnisse der Prowlarr-Importprüfung sind nicht mehr verfügbar. Starte die Prüfung erneut.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "Die Basis-URL des Proxys ist ungültig. Gib eine vollständige URL mit unterstütztem Schema, Host und Port ein.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Für diesen Medientyp gibt es keine Standardbibliothek.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -1429,6 +1431,8 @@ const de: LocaleDictionary = {
   "title.preferredAudioLanguages": "Bevorzugte Audiosprachen",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Diese Audiosprache kennt Scryer nicht.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "Der Schlüssel für automatische Backups kann nicht gelöscht werden, solange automatische Backups eingeschaltet sind. Schalte automatische Backups zuerst aus.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Für diesen Medientyp gibt es keine Standardbibliothek.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":

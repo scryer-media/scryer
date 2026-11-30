@@ -3373,7 +3373,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "自動備份需要備份密鑰。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
-    "自動備份啟用時無法清除自動備份密鑰。",
+    "自動備份開啟時無法清除自動備份密鑰。請先關閉自動備份。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
     "無法在同一個請求中取代並清除自動備份密鑰。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
@@ -10414,7 +10414,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
     "Proxy 基礎 URL 必須包含主機。",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
-    "Proxy 基礎 URL 必須包含連接埠。",
+    "代理伺服器基礎 URL 無效。請輸入包含支援的協定、主機與連接埠的完整 URL。",
   "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED": "Proxy 基礎 URL 為必填。",
   "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
     "找不到 Proxy 設定。",

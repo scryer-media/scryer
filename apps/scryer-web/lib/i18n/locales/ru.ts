@@ -8388,7 +8388,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
     "Базовый URL прокси должен содержать хост.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
-    "Базовый URL прокси должен содержать порт.",
+    "Базовый URL прокси недействителен. Введите полный URL с поддерживаемой схемой, хостом и портом.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED":
     "Требуется базовый URL прокси.",
   "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
@@ -10451,7 +10451,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Для автоматического резервного копирования необходим ключ резервной копии.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
-    "Нельзя удалить ключ автоматического резервного копирования, пока автоматическое резервное копирование включено.",
+    "Ключ автоматических резервных копий нельзя удалить, пока они включены. Сначала отключите автоматические резервные копии.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
     "Нельзя одновременно заменить и удалить ключ автоматического резервного копирования в одном запросе.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":

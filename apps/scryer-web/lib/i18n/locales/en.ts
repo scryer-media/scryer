@@ -1808,7 +1808,7 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
     "Proxy base URL must include a host.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
-    "Proxy base URL must include a port.",
+    "The proxy base URL is not valid. Enter a full URL with a supported scheme, a host and a port.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED":
     "Proxy base URL is required.",
   "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
@@ -3852,7 +3852,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Automatic backups require a backup key.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
-    "Automatic backup key cannot be cleared while automatic backups are enabled.",
+    "The automatic backup key cannot be cleared while automatic backups are on. Turn off automatic backups first.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
     "Automatic backup key cannot be replaced and cleared in the same request.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":

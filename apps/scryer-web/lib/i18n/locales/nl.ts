@@ -19,6 +19,8 @@ const nl: LocaleDictionary = {
     "De NZBGet-opruimgegevens voor deze download zijn niet meer beschikbaar.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "De resultaten van de Prowlarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "De basis-URL van de proxy is ongeldig. Voer een volledige URL in met een ondersteund schema, een host en een poort.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Dit mediatype heeft geen standaardbibliotheek.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -1829,6 +1831,8 @@ const nl: LocaleDictionary = {
   "title.preferredAudioLanguages": "Voorkeursaudiotalen",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer herkent die audiotaal niet.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "De sleutel voor automatische back-ups kan niet worden gewist zolang automatische back-ups aanstaan. Zet automatische back-ups eerst uit.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Dit mediatype heeft geen standaardbibliotheek.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":

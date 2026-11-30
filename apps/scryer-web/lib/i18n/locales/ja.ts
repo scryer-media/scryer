@@ -19,6 +19,8 @@ const ja: LocaleDictionary = {
     "このダウンロードの NZBGet クリーンアップ情報は利用できなくなりました。",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Prowlarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "プロキシのベース URL が無効です。対応するスキーム、ホスト、ポートを含む完全な URL を入力してください。",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "このメディアタイプには既定のライブラリがありません。",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -1404,6 +1406,8 @@ const ja: LocaleDictionary = {
   "title.preferredAudioLanguages": "優先オーディオ言語",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "そのオーディオ言語は Scryer で認識できません。",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "自動バックアップがオンの間は自動バックアップキーを消去できません。先に自動バックアップをオフにしてください。",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "このメディアタイプには既定のライブラリがありません。",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":

@@ -1193,7 +1193,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
     "Proxy 基础 URL 必须包含主机。",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
-    "Proxy 基础 URL 必须包含端口。",
+    "代理基础 URL 无效。请输入包含支持的协议、主机和端口的完整 URL。",
   "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED": "Proxy 基础 URL 为必填。",
   "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
     "找不到 Proxy 设置。",
@@ -6388,7 +6388,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "自动备份需要备份密钥。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
-    "自动备份启用时无法清除自动备份密钥。",
+    "自动备份开启时无法清除自动备份密钥。请先关闭自动备份。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
     "无法在同一个请求中取代并清除自动备份密钥。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":

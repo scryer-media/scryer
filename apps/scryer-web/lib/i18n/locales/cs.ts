@@ -343,7 +343,7 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
     "Základní URL proxy musí obsahovat hostitele.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
-    "Základní URL proxy musí obsahovat port.",
+    "Základní URL proxy není platná. Zadejte úplnou URL s podporovaným schématem, hostitelem a portem.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED":
     "Základní URL proxy je povinná.",
   "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
@@ -3867,7 +3867,7 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Automatické zálohy vyžadují klíč zálohy.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
-    "Klíč automatické zálohy nelze vymazat, dokud jsou automatické zálohy zapnuté.",
+    "Klíč automatických záloh nelze vymazat, dokud jsou automatické zálohy zapnuté. Nejprve automatické zálohy vypněte.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
     "Klíč automatické zálohy nelze ve stejném požadavku nahradit i vymazat.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":

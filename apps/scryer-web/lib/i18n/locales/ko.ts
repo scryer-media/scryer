@@ -19,6 +19,8 @@ const ko: LocaleDictionary = {
     "이 다운로드의 NZBGet 정리 정보를 더 이상 사용할 수 없습니다.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Prowlarr 가져오기 확인 결과를 더 이상 사용할 수 없습니다. 확인을 다시 시작하세요.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "프록시 기본 URL이 올바르지 않습니다. 지원되는 스킴, 호스트, 포트를 포함한 전체 URL을 입력하세요.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "이 미디어 유형에는 기본 라이브러리가 없습니다.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
@@ -1385,6 +1387,8 @@ const ko: LocaleDictionary = {
   "title.preferredAudioLanguages": "선호 오디오 언어",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer가 인식하지 못하는 오디오 언어입니다.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "자동 백업이 켜져 있는 동안에는 자동 백업 키를 지울 수 없습니다. 먼저 자동 백업을 끄세요.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "이 미디어 유형에는 기본 라이브러리가 없습니다.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
