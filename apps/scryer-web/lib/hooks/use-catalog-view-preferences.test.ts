@@ -100,6 +100,7 @@ function harness(
       TITLE_TABLE_COLUMN_KEYS: [],
       defaultTitleTableVisibleColumnsForView: () => ({}),
       isTitleTableColumnSupportedForView: () => true,
+      isTitleTableSortKey: (key: string) => ["name", "size"].includes(key),
     },
   };
   const code = ts.transpileModule(
@@ -172,7 +173,12 @@ test("a saved graph view opens with experimental features off without rewriting 
   const storage = installStorage(t, {});
   const h = harness({
     catalogViews: [
-      { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "GRAPH" },
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "GRAPH",
+        sort: null,
+      },
     ],
     tableColumns: [],
   });
@@ -192,7 +198,12 @@ test("a saved graph view shows the graph while experimental features are on", as
   const h = harness(
     {
       catalogViews: [
-        { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "GRAPH" },
+        {
+          deviceClass: "DESKTOP",
+          facet: "SERIES",
+          viewMode: "GRAPH",
+          sort: null,
+        },
       ],
       tableColumns: [],
     },
@@ -235,6 +246,7 @@ test("a saved graph view opens immediately before the instance switches load", a
         deviceClass: "DESKTOP" as const,
         facet: "SERIES" as const,
         viewMode: "GRAPH" as const,
+        sort: null,
       },
     ],
     tableColumns: [],
@@ -264,7 +276,12 @@ test("a non-graph choice never waits on the switches", (t) => {
   const rendered = harness(
     {
       catalogViews: [
-        { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "COMPACT" },
+        {
+          deviceClass: "DESKTOP",
+          facet: "SERIES",
+          viewMode: "COMPACT",
+          sort: null,
+        },
       ],
       tableColumns: [],
     },
@@ -273,4 +290,52 @@ test("a non-graph choice never waits on the switches", (t) => {
   ).render();
   assert.equal(rendered.viewMode, "compact");
   assert.equal(rendered.viewModePending, false);
+});
+
+test("a saved sort is restored and a new one is saved with the view mode shown", async (t) => {
+  installStorage(t, {});
+  const h = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  const restored = h.render();
+  assert.deepEqual(restored.sort, { key: "size", direction: "desc" });
+
+  restored.setSort({ key: "name", direction: "asc" });
+  const sorted = h.render();
+  assert.deepEqual(sorted.sort, { key: "name", direction: "asc" });
+  await Promise.resolve();
+  assert.deepEqual(h.mutations, [
+    {
+      input: {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "name", direction: "ASC" },
+      },
+    },
+  ]);
+});
+
+test("a saved sort this version cannot sort by is ignored", (t) => {
+  installStorage(t, {});
+  const rendered = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "retired", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  }).render();
+  assert.equal(rendered.sort, null);
 });

@@ -1753,6 +1753,9 @@ pub mod rules {
     /// Duplicate rule pack priority template ID.
     pub const PACK_PRIORITY_TEMPLATE_ID_DUPLICATED: &str =
         "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED";
+    /// Duplicate rule pack tag filter template ID.
+    pub const PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED: &str =
+        "RULE_PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED";
     /// Rule pack settings reference an unknown or removed template.
     pub const PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE: &str =
         "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE";
@@ -1843,6 +1846,7 @@ pub mod rules {
         TRACKED_RULE_PACK_NOT_FOUND,
         PACK_TEMPLATE_ID_DUPLICATED,
         PACK_PRIORITY_TEMPLATE_ID_DUPLICATED,
+        PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
         PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
         TRACKED_RULE_REQUIRED,
         SET_NOT_TRACKED_RULE_PACK,
@@ -3701,6 +3705,10 @@ pub mod download_client_config {
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
     pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
+    /// A catalog sort key is not one the catalog can sort by.
+    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str = "SETTINGS_CATALOG_SORT_KEY_UNSUPPORTED";
+    /// A catalog sort was saved for a device class and facet with no saved layout; a view mode creates one.
+    pub const CATALOG_VIEW_MODE_REQUIRED: &str = "SETTINGS_CATALOG_VIEW_MODE_REQUIRED";
     /// A dashboard layout's column count is outside the supported range.
     pub const DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE: &str =
         "SETTINGS_DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE";
@@ -3986,6 +3994,8 @@ pub mod settings {
         LOCAL_TRUST_PROXY_LIST_EMPTY,
         AUDIO_LANGUAGE_UNKNOWN,
         CATALOG_VIEW_COLUMNS_INVALID,
+        CATALOG_SORT_KEY_UNSUPPORTED,
+        CATALOG_VIEW_MODE_REQUIRED,
         DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE,
         DASHBOARD_LAYOUT_TOO_MANY_ITEMS,
         DASHBOARD_PANEL_ID_INVALID,

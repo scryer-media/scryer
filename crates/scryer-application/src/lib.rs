@@ -475,7 +475,7 @@ pub use contracts::{
     UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
     indexer_search_eligibility,
 };
-pub use disk::capacity::start_storage_capacity_sampler;
+pub use disk::capacity::{sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,
@@ -945,14 +945,15 @@ pub use types::{
     TitleTagDefinitionUpdate, TitleTagMembershipCounts, TitleTagRewriteCounts,
     TotpCredentialRecord, TotpEnrollmentChallengeRecord, TotpEnrollmentComplete,
     TotpEnrollmentStart, TotpFailedAttemptRecord, TotpRecoveryCodeRecord, TotpStatus,
-    UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate, UiDashboardBreakpoint,
-    UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat, UiDefaultLandingView, UiDensity,
-    UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet, UiSettingsUpdate, UiSidebarMode,
-    UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome, UiTourProgress,
-    UpdateRecycleBinSettings, UpdateVerificationSettings, UpdatedLibrary, UserAccountTimestamps,
-    UserAuthFactorStatus, UserLoginSnapshot, VerificationSettings, VerifiedLocalCredentials,
-    WantedKind, WantedStatusCount, WebauthnChallengePurpose, WebauthnChallengeRecord,
-    WebauthnChallengeStart, WebauthnChallengeType, WebauthnCredentialRecord,
+    UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
+    UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
+    UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
+    UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome,
+    UiTourProgress, UpdateRecycleBinSettings, UpdateVerificationSettings, UpdatedLibrary,
+    UserAccountTimestamps, UserAuthFactorStatus, UserLoginSnapshot, VerificationSettings,
+    VerifiedLocalCredentials, WantedKind, WantedStatusCount, WebauthnChallengePurpose,
+    WebauthnChallengeRecord, WebauthnChallengeStart, WebauthnChallengeType,
+    WebauthnCredentialRecord,
 };
 pub use types::{
     CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, INDEXER_PAGE_CURSOR_MAX_BYTES,
@@ -1026,6 +1027,7 @@ impl RefusalFact {
 }
 
 pub use scryer_rules::ReleaseProtocol;
+pub use scryer_rules::reads_configured_tags;
 /// Rule source facts retained by both validation and save refusals.
 pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnostic;
 

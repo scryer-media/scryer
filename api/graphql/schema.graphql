@@ -11691,6 +11691,10 @@ type LibraryRootPayload {
 	Titles in this library whose root is this root; removing the root takes them out of the catalog.
 	"""
 	titleCount: Int!
+	"""
+	Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+	"""
+	availableBytes: Long
 }
 
 """
@@ -22948,7 +22952,11 @@ type MutationRoot {
 		"""
 		Current pack revision required for this mutation.
 		"""
-		expectedRevision: Long!
+		expectedRevision: Long!,
+		"""
+		Tag filter for each template whose filter changes; templates left out keep theirs.
+		"""
+		tagFilters: [TrackedRulePackTagFilterInput!]
 	): TrackedRulePackPayload!
 	"""
 	Copy one tracked rule to an editable custom rule and disable the source binding.
@@ -32778,6 +32786,10 @@ input SetMyCatalogViewInput {
 	Optional complete column list for this device class and facet; null preserves the saved columns.
 	"""
 	columns: [UiCatalogColumnInput!]
+	"""
+	Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+	"""
+	sort: UiCatalogSortInput
 }
 
 """
@@ -36335,6 +36347,16 @@ type TrackedRulePackMemberPayload {
 	Local facet scope; empty when the retained rule no longer exists.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Tags the rule is narrowed to, or null when it applies wherever its
+	facts match or the retained rule no longer exists.
+	"""
+	managedTagFilter: [String!]
+	"""
+	Whether the rule's source reads a tag filter. A filter set on a rule
+	that does not is kept but has no effect.
+	"""
+	tagFilterSupported: Boolean!
 }
 
 """
@@ -36436,6 +36458,21 @@ input TrackedRulePackPriorityInput {
 }
 
 """
+Tag filter to retain for one tracked source template.
+"""
+input TrackedRulePackTagFilterInput {
+	"""
+	Stable template ID from the source pack.
+	"""
+	templateId: String!
+	"""
+	Tags the rule is narrowed to. An empty list clears the filter so the
+	rule applies wherever its facts match.
+	"""
+	tags: [String!]!
+}
+
+"""
 Pasted Sonarr or Radarr custom-format JSON and the scores to apply.
 """
 input TranslateArrCustomFormatsInput {
@@ -36525,6 +36562,34 @@ input UiCatalogColumnInput {
 }
 
 """
+The order a catalog is listed in, saved with setMyCatalogView.
+"""
+input UiCatalogSortInput {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
+The order a catalog is listed in.
+"""
+type UiCatalogSortPayload {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
 Catalog presentation mode.
 """
 enum UiCatalogViewModeValue {
@@ -36562,6 +36627,10 @@ type UiCatalogViewSettingPayload {
 	Saved view mode.
 	"""
 	viewMode: UiCatalogViewModeValue!
+	"""
+	Saved sort; null when none was saved.
+	"""
+	sort: UiCatalogSortPayload
 }
 
 """

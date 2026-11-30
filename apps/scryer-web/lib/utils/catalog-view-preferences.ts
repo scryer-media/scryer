@@ -1,5 +1,6 @@
 import type {
   SetMyCatalogViewInput,
+  UiCatalogSort,
   UiCatalogViewMode,
   UiDeviceClass,
   UiSettings,
@@ -85,6 +86,39 @@ export function savedCatalogViewMode(
     (entry) => entry.deviceClass === deviceClass && entry.facet === facet,
   );
   return saved ? catalogViewModeFromProfile(saved.viewMode) : null;
+}
+
+/**
+ * The sort saved on the profile for this device class and facet, or null when
+ * none is saved or the saved key is not one this version sorts by.
+ */
+export function savedCatalogSort<K extends string>(
+  settings: Pick<UiSettings, "catalogViews">,
+  deviceClass: UiDeviceClass,
+  facet: CatalogFacet,
+  isSortKey: (key: string) => key is K,
+): { key: K; direction: "asc" | "desc" } | null {
+  const saved = settings.catalogViews.find(
+    (entry) => entry.deviceClass === deviceClass && entry.facet === facet,
+  )?.sort;
+  if (!saved || !isSortKey(saved.key)) {
+    return null;
+  }
+  return {
+    key: saved.key,
+    direction: saved.direction === "DESC" ? "desc" : "asc",
+  };
+}
+
+/** The saved form of a sort. */
+export function catalogSortInput(sort: {
+  key: string;
+  direction: "asc" | "desc";
+}): UiCatalogSort {
+  return {
+    key: sort.key,
+    direction: sort.direction === "desc" ? "DESC" : "ASC",
+  };
 }
 
 /**

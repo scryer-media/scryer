@@ -1311,6 +1311,23 @@ pub enum SortDirection {
     Desc,
 }
 
+impl SortDirection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Asc => "asc",
+            Self::Desc => "desc",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim() {
+            "asc" => Some(Self::Asc),
+            "desc" => Some(Self::Desc),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TitleCatalogSortKey {
     Title,
@@ -5123,11 +5140,21 @@ pub struct UiTableColumnSetting {
     pub visible: bool,
 }
 
+/// The order a catalog is listed in. The key names a title sort the web
+/// offers, kept as the web's identifier like a column id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiCatalogSort {
+    pub key: String,
+    pub direction: SortDirection,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiCatalogViewSetting {
     pub device_class: UiDeviceClass,
     pub facet: UiSettingsFacet,
     pub view_mode: UiCatalogViewMode,
+    /// `None` when no sort was saved; the web then uses its default.
+    pub sort: Option<UiCatalogSort>,
 }
 
 /// Saves one device class and facet's catalog layout without touching the others.
@@ -5137,6 +5164,9 @@ pub struct UiCatalogViewUpdate {
     pub facet: UiSettingsFacet,
     /// `None` keeps the stored view mode.
     pub view_mode: Option<UiCatalogViewMode>,
+    /// `None` keeps the stored sort. A sort alone updates a saved layout; a
+    /// layout is created with a view mode.
+    pub sort: Option<UiCatalogSort>,
     /// `None` keeps the stored columns; a list replaces every column row of this
     /// device class and facet.
     pub columns: Option<Vec<UiTableColumnSetting>>,

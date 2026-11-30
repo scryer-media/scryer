@@ -2726,6 +2726,8 @@ const ru: LocaleDictionary = {
   "settings.rulePackAuthor": "Автор",
   "settings.rulePackInstall": "Установить",
   "settings.rulePackInstalling": "Установка…",
+  "settings.rulePackTagFilter": "Фильтр по тегам",
+  "settings.rulePackTagFilterAll": "Все тайтлы",
   "settings.ruleLibraryCommunityEmpty":
     "Пакеты правил сообщества отсутствуют. Обновите реестр плагинов, чтобы проверить наличие новых пакетов.",
   "settings.rulesFacetSection":
