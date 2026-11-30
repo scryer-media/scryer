@@ -15,6 +15,82 @@ struct ExistingScannedMediaFile<'a> {
     should_invalidate_full_hashes: bool,
 }
 
+/// Add verified Arr evidence to existing files in one write per title.
+#[derive(Default)]
+pub(super) struct ScannedArrAdoptions {
+    rows: Vec<(String, crate::InsertMediaFileInput)>,
+    from_history: HashSet<String>,
+}
+
+impl ScannedArrAdoptions {
+    pub(super) fn consider(
+        &mut self,
+        title: &Title,
+        existing: &TitleMediaFile,
+        size_bytes: i64,
+        matched: ArrSnapshotFileMatch,
+        summary: &mut LibraryScanSummary,
+    ) {
+        if existing.grabbed_release_title.is_some()
+            || existing.indexer_source.is_some()
+            || existing.arr_file_evidence.is_some()
+        {
+            return;
+        }
+        let Ok(file) = matched.verified(title, size_bytes) else {
+            summary.arr_files_conflicted += 1;
+            return;
+        };
+        if file.history_enriched {
+            self.from_history.insert(existing.id.clone());
+        }
+        let input = crate::InsertMediaFileInput {
+            file_path: existing.file_path.clone(),
+            size_bytes,
+            ..Default::default()
+        }
+        .with_arr_file_evidence(file.facts);
+        self.rows.push((existing.id.clone(), input));
+    }
+
+    pub(super) async fn apply(
+        self,
+        app: &AppUseCase,
+        title: &Title,
+        summary: &mut LibraryScanSummary,
+    ) -> (Duration, bool) {
+        if self.rows.is_empty() {
+            return (Duration::ZERO, false);
+        }
+        let started = Instant::now();
+        let result = app
+            .services
+            .library
+            .media_files
+            .attach_arr_evidence_to_scanned_media_files(&title.id, &self.rows)
+            .await;
+        let elapsed = started.elapsed();
+        match result {
+            Ok(ids) => {
+                summary.arr_files_conflicted += self.rows.len().saturating_sub(ids.len());
+                for id in &ids {
+                    if self.from_history.contains(id) {
+                        summary.arr_files_from_history += 1;
+                    } else {
+                        summary.arr_files_direct += 1;
+                    }
+                }
+                (elapsed, !ids.is_empty())
+            }
+            Err(error) => {
+                warn!(%error, title_id = %title.id, "could not attach Arr evidence to scanned media files");
+                summary.arr_files_conflicted += self.rows.len();
+                (elapsed, false)
+            }
+        }
+    }
+}
+
 /// The episodes a title's scan found covered, in the order the pass found
 /// them. They are marked completed together once the pass has finalized its
 /// files, in one write instead of one per episode file.
@@ -267,6 +343,7 @@ async fn persist_or_reuse_scanned_media_file(
             // A destination already catalogued under any title is outside
             // the scope of Arr evidence from this scan.
             summary.skipped += 1;
+            summary.arr_files_conflicted += usize::from(arr_history_enriched.is_some());
             Ok(None)
         }
         Err(error) => {
@@ -277,11 +354,8 @@ async fn persist_or_reuse_scanned_media_file(
                 "{insert_error_message}"
             );
             summary.skipped += 1;
-            if arr_history_enriched.is_some() {
-                Err(error)
-            } else {
-                Ok(None)
-            }
+            summary.arr_files_conflicted += usize::from(arr_history_enriched.is_some());
+            Ok(None)
         }
     }
 }
@@ -880,6 +954,7 @@ pub(super) async fn finalize_movie_scan_file(
     cancel_token: Option<&CancellationToken>,
     mode: LibraryScanTitleWalkMode,
     arr_match: Option<ArrSnapshotFileMatch>,
+    arr_adoptions: &mut ScannedArrAdoptions,
 ) -> AppResult<()> {
     let file_path = stored_path_to_path_buf(&file.path);
     let file_stem = file_path
@@ -942,23 +1017,23 @@ pub(super) async fn finalize_movie_scan_file(
         .signature
         .as_ref()
         .map(|signature| signature.value.clone());
-    let existing = existing_files
+    let existing_record = existing_files
         .iter()
-        .find(|item| item.file_path == file.path)
-        .map(|existing| ExistingScannedMediaFile {
-            file_id: existing.id.as_str(),
-            should_skip_analysis: title_media_file_matches_snapshot(existing, &snapshot),
-            should_refresh_source_signature: existing.size_bytes != snapshot.size_bytes
-                || existing.source_signature_scheme != desired_source_signature_scheme.clone()
-                || existing.source_signature_value != desired_source_signature_value.clone()
-                || existing.scan_status != "scanned",
-            should_invalidate_full_hashes: title_media_file_quick_proof_changed(
-                existing, &snapshot,
-            ),
-        });
-    let arr_file = if existing.is_none()
-        && let Some(arr_match) = arr_match
-    {
+        .find(|item| item.file_path == file.path);
+    let existing = existing_record.map(|existing| ExistingScannedMediaFile {
+        file_id: existing.id.as_str(),
+        should_skip_analysis: title_media_file_matches_snapshot(existing, &snapshot),
+        should_refresh_source_signature: existing.size_bytes != snapshot.size_bytes
+            || existing.source_signature_scheme != desired_source_signature_scheme.clone()
+            || existing.source_signature_value != desired_source_signature_value.clone()
+            || existing.scan_status != "scanned",
+        should_invalidate_full_hashes: title_media_file_quick_proof_changed(existing, &snapshot),
+    });
+    let arr_file = arr_match.and_then(|arr_match| {
+        if let Some(existing) = existing_record {
+            arr_adoptions.consider(title, existing, snapshot.size_bytes, arr_match, summary);
+            return None;
+        }
         match arr_match.verified(title, snapshot.size_bytes) {
             Ok(file) => Some(Ok(file)),
             Err(()) => {
@@ -966,9 +1041,7 @@ pub(super) async fn finalize_movie_scan_file(
                 Some(Err(()))
             }
         }
-    } else {
-        None
-    };
+    });
     let new_file_role = scanned_movie_file_role(parsed.edition.as_deref());
 
     let destination_permit = app

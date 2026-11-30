@@ -735,6 +735,10 @@ impl AppUseCase {
             .await?
             .as_deref()
             != expected_run_id
+            || (expected_run_id.is_none()
+                && self
+                    .arr_file_snapshot_has_unfinished_chunks(library_id, facet)
+                    .await?)
         {
             return Ok(MonitorSnapshotApplyReport::default());
         }

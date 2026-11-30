@@ -1439,7 +1439,7 @@ async fn commit_hydration_batch(
     batch: ScanHydrationBatchResult,
 ) -> AppResult<()> {
     for (reservation, reason) in batch.failed {
-        pool.fail_reserved(reservation, reason).await;
+        pool.fail_reserved(reservation, &reason.message).await;
     }
     for reservation in batch.ready {
         pool.commit_reserved(reservation);

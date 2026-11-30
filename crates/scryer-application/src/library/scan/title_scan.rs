@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::scan_title_finalize::ScannedArrAdoptions;
 use super::*;
 use crate::arr_file_snapshot::{
     ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
@@ -1124,7 +1125,8 @@ struct LibraryScanTitleWalkTaskOutput {
     coverage: LibraryScanWorkCoverage,
     absorb_walk_summary: bool,
     created_in_scan: bool,
-    result: AppResult<AppResult<LibraryTitleWalkResult>>,
+    arr_files_conflicted: usize,
+    result: AppResult<LibraryTitleWalkResult>,
 }
 
 struct QueuedLibraryScanTitleAnalysisWork {
@@ -1166,7 +1168,6 @@ pub(super) struct LibraryScanMediaAnalysisPool {
     summary_mode: LibraryScanTitleWorkSummaryMode,
     analysis_profile: LibraryScanMediaAnalysisProfile,
     arr_files: Option<Arc<ArrFileSnapshot>>,
-    arr_hydration_failure: Option<AppError>,
     input_closed: bool,
     reserved: HashMap<String, LibraryScanWorkCoverage>,
     pending_full: HashMap<String, LibraryScanTitleWork>,
@@ -1331,7 +1332,6 @@ impl LibraryScanMediaAnalysisPool {
             summary_mode: policy.summary_mode,
             analysis_profile: policy.analysis_profile,
             arr_files: None,
-            arr_hydration_failure: None,
             input_closed: false,
             reserved: HashMap::new(),
             pending_full: HashMap::new(),
@@ -1435,7 +1435,7 @@ impl LibraryScanMediaAnalysisPool {
     pub(super) async fn fail_reserved(
         &mut self,
         reservation: LibraryScanMediaWorkReservation,
-        reason: crate::catalog_workflow::HydrationFailure,
+        reason: &str,
     ) {
         warn!(
             title_id = %reservation.work.title.id,
@@ -1451,18 +1451,10 @@ impl LibraryScanMediaAnalysisPool {
                 .mark_file_failed_and_publish(reservation.file_count)
                 .await;
         }
-        if self.arr_hydration_failure.is_none()
-            && let Some(snapshot) = self.arr_files.as_ref()
+        if let Some(snapshot) = self.arr_files.as_ref()
             && let Some(files) = reservation.work.discovered_files()
         {
-            self.arr_hydration_failure = match snapshot
-                .has_matching_inventory_file(&reservation.work.title, files)
-                .await
-            {
-                Ok(true) => Some(reason.into_app_error()),
-                Ok(false) => None,
-                Err(error) => Some(error),
-            };
+            self.summary.arr_files_conflicted += snapshot.matching_path_count(files);
         }
     }
 
@@ -1508,11 +1500,6 @@ impl LibraryScanMediaAnalysisPool {
             }
         }
 
-        if !library_scan_cancel_requested(self.cancel_token.as_ref())
-            && let Some(error) = self.arr_hydration_failure.take()
-        {
-            return Err(error);
-        }
         Ok(self.summary.clone())
     }
 
@@ -1689,18 +1676,20 @@ impl LibraryScanMediaAnalysisPool {
                     arr_files,
                 },
             );
-            let (discovered_file_count, result) = crate::folder_ownership::SCAN_FOLDER_ROOTS
-                .scope(
-                    folder_roots,
-                    crate::folder_ownership::with_scan_ownership(ownership_context, walk),
-                )
-                .await;
+            let (discovered_file_count, arr_files_conflicted, result) =
+                crate::folder_ownership::SCAN_FOLDER_ROOTS
+                    .scope(
+                        folder_roots,
+                        crate::folder_ownership::with_scan_ownership(ownership_context, walk),
+                    )
+                    .await;
             LibraryScanTitleWalkTaskOutput {
                 title_id,
                 discovered_file_count,
                 coverage,
                 absorb_walk_summary,
                 created_in_scan,
+                arr_files_conflicted,
                 result,
             }
         });
@@ -1770,7 +1759,7 @@ impl LibraryScanMediaAnalysisPool {
     ) -> AppResult<()> {
         let output = result.map_err(|error| AppError::Repository(error.to_string()))?;
         self.in_flight.remove(&output.title_id);
-        match output.result? {
+        match output.result {
             Ok(walk_result) => {
                 self.completed
                     .entry(output.title_id)
@@ -1793,6 +1782,7 @@ impl LibraryScanMediaAnalysisPool {
                 if self.summary_mode == LibraryScanTitleWorkSummaryMode::OneOff {
                     return Err(error);
                 }
+                self.summary.arr_files_conflicted += output.arr_files_conflicted;
                 warn!(
                     error = %error,
                     title_id = %output.title_id,
@@ -1839,7 +1829,7 @@ async fn hydrate_enumerate_and_walk_title_work(
     actor: &User,
     mut work: LibraryScanTitleWork,
     ctx: LibraryScanTitleWalkTaskContext,
-) -> (usize, AppResult<AppResult<LibraryTitleWalkResult>>) {
+) -> (usize, usize, AppResult<LibraryTitleWalkResult>) {
     let mut known_file_count = work.discovered_file_count();
 
     let hydration = async {
@@ -1873,19 +1863,12 @@ async fn hydrate_enumerate_and_walk_title_work(
     }
     .await;
     if let Err(error) = hydration {
-        if let Some(snapshot) = ctx.arr_files.as_ref()
-            && let Some(files) = work.discovered_files()
-        {
-            match snapshot
-                .has_matching_inventory_file(&work.title, files)
-                .await
-            {
-                Ok(true) => return (known_file_count, Err(error)),
-                Err(error) => return (known_file_count, Err(error)),
-                Ok(false) => {}
-            }
-        }
-        return (known_file_count, Ok(Err(error)));
+        let conflicts = ctx
+            .arr_files
+            .as_ref()
+            .zip(work.discovered_files())
+            .map_or(0, |(snapshot, files)| snapshot.matching_path_count(files));
+        return (known_file_count, conflicts, Err(error));
     }
 
     if work.requires_folder_enumeration() {
@@ -1902,7 +1885,7 @@ async fn hydrate_enumerate_and_walk_title_work(
                         .await;
                 }
             }
-            Err(error) => return (known_file_count, Ok(Err(error))),
+            Err(error) => return (known_file_count, 0, Err(error)),
         }
     }
 
@@ -1912,16 +1895,10 @@ async fn hydrate_enumerate_and_walk_title_work(
             .into_iter()
             .flatten()
             .map(|file| file.path.as_str());
-        match snapshot.lookup(paths).await {
-            Ok(files) => files,
-            Err(error) => return (known_file_count, Err(error)),
-        }
+        snapshot.lookup(paths).await
     } else {
         HashMap::new()
     };
-    let has_arr_evidence = arr_files
-        .values()
-        .any(|candidate| matches!(candidate, ArrSnapshotFileMatch::Evidence(_)));
     let result = app
         .walk_library_title(
             actor,
@@ -1936,14 +1913,7 @@ async fn hydrate_enumerate_and_walk_title_work(
             },
         )
         .await;
-    // A failed adoption must leave the session's snapshot available for
-    // another full scan. The worker otherwise treats a title walk error as local.
-    let result = if has_arr_evidence {
-        result.map(Ok)
-    } else {
-        Ok(result)
-    };
-    (known_file_count, result)
+    (known_file_count, 0, result)
 }
 
 async fn enumerate_library_scan_title_work(
@@ -2748,6 +2718,7 @@ impl AppUseCase {
             .or(title.folder_path.as_deref())
             .unwrap_or_default();
 
+        let mut arr_adoptions = ScannedArrAdoptions::default();
         for file in &discovered_files {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
@@ -2762,6 +2733,7 @@ impl AppUseCase {
                 cancel_token.as_ref(),
                 mode,
                 arr_files.remove(&file.path),
+                &mut arr_adoptions,
             )
             .await?;
             if let Some(coordinator) = session_coordinator.as_ref() {
@@ -2773,12 +2745,13 @@ impl AppUseCase {
         }
 
         if !library_scan_cancel_requested(cancel_token.as_ref()) {
+            let (_, arr_updated) = arr_adoptions.apply(self, &title, &mut summary).await;
             let cleanup_updated =
                 cleanup_missing_movie_title_records(self, &title, &cleanup, &movie_scope).await;
             let roles_updated =
                 normalize_movie_file_roles_after_scan(self, &title, &movie_scope, summary.imported)
                     .await;
-            if cleanup_updated || roles_updated {
+            if cleanup_updated || roles_updated || arr_updated {
                 self.emit_title_updated_activity(None, &title).await;
             }
         }
@@ -3285,6 +3258,7 @@ impl AppUseCase {
         }
 
         let arr_episodes = (!arr_files.is_empty()).then(|| ArrEpisodeLookup::new(&title_episodes));
+        let mut arr_adoptions = ScannedArrAdoptions::default();
         'file_chunks: for file_chunk in discovered_files.chunks(TITLE_SCAN_FILE_BATCH_SIZE) {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
@@ -3442,11 +3416,20 @@ impl AppUseCase {
                     }
                 }
                 matching_elapsed = matching_elapsed.saturating_add(matching_started.elapsed());
-                let arr_match = arr_files.remove(&file.path);
-                let (arr_file, arr_targets) = if existing.is_none()
-                    && !is_disc_image
-                    && let Some(arr_match) = arr_match
-                {
+                let arr_match = match (existing, arr_files.remove(&file.path)) {
+                    (Some(existing), Some(matched)) => {
+                        arr_adoptions.consider(
+                            &title,
+                            existing,
+                            snapshot.size_bytes,
+                            matched,
+                            &mut summary,
+                        );
+                        None
+                    }
+                    (_, matched) => matched,
+                };
+                let (arr_file, arr_targets) = if !is_disc_image && let Some(arr_match) = arr_match {
                     let verified = arr_match
                         .verified(&title, snapshot.size_bytes)
                         .ok()
@@ -3780,7 +3763,9 @@ impl AppUseCase {
         cleared_unmatched.clear().await;
 
         if !library_scan_cancel_requested(cancel_token.as_ref()) {
-            let mut title_updated_after_scan = false;
+            let (elapsed, mut title_updated_after_scan) =
+                arr_adoptions.apply(self, &title, &mut summary).await;
+            db_elapsed = db_elapsed.saturating_add(elapsed);
 
             if let Some(anchor_dir) = stale_cleanup_anchor.as_deref() {
                 reconcile_library_scan_unmatched_items(

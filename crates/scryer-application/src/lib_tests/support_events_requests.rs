@@ -84,6 +84,7 @@ pub(super) struct MockExternalImportMonitorSnapshotRepo {
     pub(super) fail_claim: AtomicBool,
     pub(super) fail_cleanup: AtomicBool,
     pub(super) fail_reads_after: Mutex<Option<i32>>,
+    pub(super) fail_arr_file_lookup: AtomicBool,
 }
 
 #[async_trait]
@@ -154,6 +155,11 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         entry_kind: ExternalImportMonitorSnapshotEntryKind,
         indices: &[i32],
     ) -> AppResult<Vec<ExternalImportMonitorSnapshotChunk>> {
+        if self.fail_arr_file_lookup.load(Ordering::SeqCst)
+            && !indices.contains(&crate::arr_file_snapshot::ARR_FILE_SNAPSHOT_READY_CHUNK)
+        {
+            return Err(AppError::Repository("injected chunk lookup failure".into()));
+        }
         Ok(self
             .chunks
             .lock()

@@ -153,10 +153,7 @@ impl ArrSnapshotFileMatch {
     pub(crate) fn verified(self, title: &Title, size_bytes: i64) -> Result<ArrSnapshotFile, ()> {
         match self {
             Self::Evidence(file)
-                if file
-                    .size_bytes
-                    .is_none_or(|expected| expected == size_bytes)
-                    && file.owner.matches(title) =>
+                if file.size_bytes == Some(size_bytes) && file.owner.matches(title) =>
             {
                 Ok(file)
             }
@@ -223,30 +220,20 @@ impl ArrFileSnapshot {
         &self.run_id
     }
 
-    pub(crate) async fn has_matching_inventory_file(
-        &self,
-        title: &Title,
-        files: &[crate::LibraryFile],
-    ) -> AppResult<bool> {
-        let staged = self
-            .lookup(files.iter().map(|file| file.path.as_str()))
-            .await?;
-        Ok(files.iter().any(|file| {
-            let Some(ArrSnapshotFileMatch::Evidence(evidence)) = staged.get(&file.path) else {
-                return false;
-            };
-            evidence.owner.matches(title)
-                && evidence
-                    .size_bytes
-                    .zip(file.size_bytes)
-                    .is_none_or(|(expected, actual)| expected == actual)
-        }))
+    pub(crate) fn matching_path_count(&self, files: &[crate::LibraryFile]) -> usize {
+        files
+            .iter()
+            .filter(|file| {
+                arr_snapshot_path_key(&file.path)
+                    .is_some_and(|path| self.offsets.contains_key(path.as_str()))
+            })
+            .count()
     }
 
     pub(crate) async fn lookup<'a>(
         &self,
         paths: impl IntoIterator<Item = &'a str>,
-    ) -> AppResult<HashMap<String, ArrSnapshotFileMatch>> {
+    ) -> HashMap<String, ArrSnapshotFileMatch> {
         let mut matched = HashMap::new();
         let mut offsets = BTreeMap::<i32, Vec<(&str, &FileOffset)>>::new();
         for path in paths {
@@ -266,16 +253,15 @@ impl ArrFileSnapshot {
         }
         let indices = offsets.keys().copied().collect::<Vec<_>>();
         for batch in indices.chunks(CHUNK_READ_BATCH as usize) {
-            let chunks = self.chunks(batch).await?;
-            if chunks.len() != batch.len() {
-                return Err(AppError::Repository(
-                    "pending Arr scan snapshot chunks changed during scan".into(),
-                ));
-            }
-            for (index, chunk) in chunks {
+            let chunks = self.chunks(batch).await;
+            for &index in batch {
+                let chunk = chunks
+                    .iter()
+                    .find_map(|(cached, chunk)| (*cached == index).then_some(chunk));
+                let mut conflicts = 0;
                 for &(path, offset) in &offsets[&index] {
                     let file = chunk
-                        .get(offset.bytes.clone())
+                        .and_then(|chunk| chunk.get(offset.bytes.clone()))
                         .and_then(|line| {
                             serde_json::from_str::<ArrFileLine<ArrSnapshotFile>>(line).ok()
                         })
@@ -285,33 +271,41 @@ impl ArrFileSnapshot {
                                 && arr_snapshot_path_key(path).as_deref()
                                     == Some(file.path.as_str())
                         })
-                        .ok_or_else(|| {
-                            AppError::Repository(
-                                "pending Arr scan snapshot record changed during scan".into(),
-                            )
-                        })?;
-                    matched.insert(path.to_owned(), ArrSnapshotFileMatch::Evidence(file));
+                        .map_or_else(
+                            || {
+                                conflicts += 1;
+                                ArrSnapshotFileMatch::Ambiguous
+                            },
+                            ArrSnapshotFileMatch::Evidence,
+                        );
+                    matched.insert(path.to_owned(), file);
+                }
+                if conflicts > 0 {
+                    tracing::warn!(session_id = %self.session_id, chunk_index = index, conflicts,
+                        "skipping unavailable staged Arr file records");
                 }
             }
         }
-        Ok(matched)
+        matched
     }
 
-    async fn chunks(&self, indices: &[i32]) -> AppResult<Vec<(i32, Arc<str>)>> {
-        let mut cache = self.cache.lock().await;
+    async fn chunks(&self, indices: &[i32]) -> Vec<(i32, Arc<str>)> {
         let mut result = Vec::with_capacity(indices.len());
         let mut missed = Vec::new();
-        for &index in indices {
-            if let Some(position) = cache.iter().position(|(cached, _)| *cached == index) {
-                let (index, chunk) = cache.remove(position).expect("cached chunk position");
-                result.push((index, Arc::clone(&chunk)));
-                cache.push_back((index, chunk));
-            } else {
-                missed.push(index);
+        {
+            let mut cache = self.cache.lock().await;
+            for &index in indices {
+                if let Some(position) = cache.iter().position(|(cached, _)| *cached == index) {
+                    let (index, chunk) = cache.remove(position).expect("cached chunk position");
+                    result.push((index, Arc::clone(&chunk)));
+                    cache.push_back((index, chunk));
+                } else {
+                    missed.push(index);
+                }
             }
         }
         if !missed.is_empty() {
-            let chunks = self
+            let chunks = match self
                 .repo
                 .list_external_import_monitor_snapshot_chunks_by_index(
                     &self.session_id,
@@ -319,17 +313,31 @@ impl ArrFileSnapshot {
                     self.kind.clone(),
                     &missed,
                 )
-                .await?;
+                .await
+            {
+                Ok(chunks) => chunks,
+                Err(error) => {
+                    tracing::warn!(session_id = %self.session_id, %error, "could not read staged Arr file records");
+                    return result;
+                }
+            };
+            let mut cache = self.cache.lock().await;
             for chunk in chunks {
                 let content: Arc<str> = Arc::from(chunk.payload_ndjson);
                 result.push((chunk.chunk_index, Arc::clone(&content)));
+                if let Some(position) = cache
+                    .iter()
+                    .position(|(index, _)| *index == chunk.chunk_index)
+                {
+                    cache.remove(position);
+                }
                 cache.push_back((chunk.chunk_index, content));
                 if cache.len() > CACHED_CHUNKS {
                     cache.pop_front();
                 }
             }
         }
-        Ok(result)
+        result
     }
 }
 
@@ -378,6 +386,28 @@ impl AppUseCase {
         .await
     }
 
+    // Callers have checked the ready marker while holding the apply guard.
+    pub(crate) async fn arr_file_snapshot_has_unfinished_chunks(
+        &self,
+        library_id: &str,
+        facet: &MediaFacet,
+    ) -> AppResult<bool> {
+        let first = self
+            .services
+            .workflow
+            .external_import_monitor_snapshots
+            .list_external_import_monitor_snapshot_chunks_by_index(
+                &external_import_monitor_apply_session_id_for_library(library_id),
+                facet.clone(),
+                entry_kind(facet),
+                &[0],
+            )
+            .await?;
+        Ok(first
+            .iter()
+            .any(|chunk| is_arr_file_line(&chunk.payload_ndjson)))
+    }
+
     pub(crate) async fn load_pending_arr_file_snapshot(
         &self,
         library_id: &str,
@@ -400,21 +430,15 @@ impl AppUseCase {
             .pending_arr_file_snapshot_run(library_id, facet)
             .await?
         else {
-            let first = repo
-                .list_external_import_monitor_snapshot_chunks_by_index(
-                    &session_id,
-                    facet.clone(),
-                    kind,
-                    &[0],
-                )
-                .await?;
-            if first
-                .iter()
-                .any(|chunk| is_arr_file_line(&chunk.payload_ndjson))
+            if self
+                .arr_file_snapshot_has_unfinished_chunks(library_id, facet)
+                .await?
             {
-                return Err(AppError::Repository(
-                    "Arr file snapshot finalization is incomplete".into(),
-                ));
+                tracing::warn!(
+                    library_id,
+                    facet = facet.as_str(),
+                    "ignoring unfinished Arr import snapshot"
+                );
             }
             return Ok(None);
         };

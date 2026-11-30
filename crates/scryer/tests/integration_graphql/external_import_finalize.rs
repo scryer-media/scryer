@@ -10,10 +10,11 @@
 use super::*;
 use async_graphql::Variables;
 
-use scryer_application::external_import::{ArrMovie, ArrRootFolder};
+use scryer_application::external_import::{ArrMovie, ArrRootFolder, ArrSourceFile};
 use scryer_application::{
-    ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
-    ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind,
+    ArrFileEvidence, ArrFileOrigin, ExternalImportArrSourceKind,
+    ExternalImportArrSourceWarmupResult, ExternalImportMonitorSnapshotChunk,
+    ExternalImportMonitorSnapshotEntryKind, ExternalImportMonitorSnapshotRepository,
     ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,
 };
 
@@ -760,4 +761,169 @@ async fn graphql_finalize_external_import_reports_apply_failure_and_allows_a_re_
 
     let settled = await_settled_apply(&ctx, &admin, &second_session_id).await;
     assert_eq!(settled["status"], "COMPLETED", "settled: {settled}");
+}
+
+struct PausedApplySnapshotStore {
+    inner: Arc<dyn ExternalImportMonitorSnapshotRepository>,
+    wrote_chunk: Arc<tokio::sync::Notify>,
+    resume: Arc<tokio::sync::Notify>,
+}
+
+#[async_trait::async_trait]
+impl ExternalImportMonitorSnapshotRepository for PausedApplySnapshotStore {
+    async fn claim_external_import_monitor_snapshot(
+        &self,
+        session_id: &str,
+        consumed_session_id: &str,
+        facet: MediaFacet,
+    ) -> scryer_application::AppResult<u64> {
+        self.inner
+            .claim_external_import_monitor_snapshot(session_id, consumed_session_id, facet)
+            .await
+    }
+
+    async fn append_external_import_monitor_snapshot_chunk(
+        &self,
+        chunk: &ExternalImportMonitorSnapshotChunk,
+    ) -> scryer_application::AppResult<()> {
+        self.inner
+            .append_external_import_monitor_snapshot_chunk(chunk)
+            .await?;
+        if scryer_application::is_external_import_monitor_apply_session_id(&chunk.session_id)
+            && chunk.chunk_index == 0
+        {
+            self.wrote_chunk.notify_one();
+            self.resume.notified().await;
+        }
+        Ok(())
+    }
+
+    async fn list_external_import_monitor_snapshot_chunk_batch(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+        kind: ExternalImportMonitorSnapshotEntryKind,
+        after: Option<i32>,
+        limit: i32,
+    ) -> scryer_application::AppResult<Vec<ExternalImportMonitorSnapshotChunk>> {
+        self.inner
+            .list_external_import_monitor_snapshot_chunk_batch(
+                session_id, facet, kind, after, limit,
+            )
+            .await
+    }
+
+    async fn delete_external_import_monitor_snapshot_chunks(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+    ) -> scryer_application::AppResult<()> {
+        self.inner
+            .delete_external_import_monitor_snapshot_chunks(session_id, facet)
+            .await
+    }
+
+    async fn delete_external_import_monitor_snapshot_chunks_for_session_prefix(
+        &self,
+        prefix: &str,
+        facet: MediaFacet,
+    ) -> scryer_application::AppResult<()> {
+        self.inner
+            .delete_external_import_monitor_snapshot_chunks_for_session_prefix(prefix, facet)
+            .await
+    }
+
+    async fn delete_external_import_monitor_snapshot_chunks_except_session_prefix(
+        &self,
+        prefix: &str,
+    ) -> scryer_application::AppResult<()> {
+        self.inner
+            .delete_external_import_monitor_snapshot_chunks_except_session_prefix(prefix)
+            .await
+    }
+}
+
+#[tokio::test]
+async fn graphql_canceled_external_import_finalize_clears_written_apply_chunks() {
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        let wrote_chunk = Arc::new(tokio::sync::Notify::new());
+        let resume = Arc::new(tokio::sync::Notify::new());
+        let paused = (wrote_chunk.clone(), resume.clone());
+        let ctx = TestContext::new_with_import_snapshot_store(Box::new(move |inner| {
+            Arc::new(PausedApplySnapshotStore {
+                inner,
+                wrote_chunk: paused.0,
+                resume: paused.1,
+            })
+        }))
+        .await;
+        let admin = create_admin(&ctx, "cancel-finalize-admin").await;
+        let library_id = configure_movie_library(&ctx).await;
+        let mut movie = fixture_movie(1, "harbor-lantern-2019", ARR_ROOT);
+        movie.file_evidence = Some(ArrSourceFile {
+            id: 7,
+            owner_id: movie.id,
+            path: movie.file_path.clone(),
+            relative_path: None,
+            size_bytes: Some(128),
+            facts: ArrFileEvidence {
+                origin: ArrFileOrigin::Radarr,
+                release_group: Some("HarborGroup".into()),
+                ..Default::default()
+            },
+            details_loaded: true,
+            history_enriched: false,
+        });
+        let source_session_id = seed_completed_radarr_warmup(&ctx, &admin, &[movie]).await;
+        let accepted = schema_exec(
+            &ctx,
+            FINALIZE,
+            finalize_input(&source_session_id, &library_id),
+            &admin,
+        )
+        .await;
+        assert_no_errors(&accepted);
+        let session_id = accepted["data"]["finalizeExternalImport"]["finalizeSessionId"]
+            .as_str()
+            .expect("finalize session");
+        wrote_chunk.notified().await;
+        assert!(
+            ctx.app
+                .cancel_external_import_monitor_warmup(&admin, session_id)
+                .await
+                .unwrap()
+        );
+        resume.notify_one();
+        // Cancellation status is immediate. The guard settles the job, including cleanup.
+        let _finished = ctx.app.acquire_external_import_apply_guard().await;
+        let settled = ctx
+            .app
+            .get_external_import_monitor_warmup_status(&admin, session_id)
+            .await
+            .expect("read settled apply");
+        assert_eq!(settled.status, ExternalImportMonitorWarmupStatus::Canceled);
+        let chunks = ctx
+            .app
+            .list_external_import_monitor_snapshot_chunks_for_session(
+                &admin,
+                &scryer_application::external_import_monitor_apply_session_id_for_library(
+                    &library_id,
+                ),
+                MediaFacet::Movie,
+                ExternalImportMonitorSnapshotEntryKind::Movie,
+                None,
+                32,
+            )
+            .await
+            .expect("read canceled apply target");
+        assert!(chunks.is_empty());
+        assert!(
+            ctx.app
+                .get_external_import_monitor_warmup_status(&admin, &source_session_id)
+                .await
+                .is_ok()
+        );
+    })
+    .await
+    .expect("canceled apply settled");
 }

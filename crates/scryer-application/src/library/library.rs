@@ -1985,15 +1985,24 @@ impl AppUseCase {
         let cancel_token = self
             .library_scan_cancellation_token(&request.session_id)
             .await;
-        let should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full;
+        let mut should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full;
         let mut scan_hints = request.scan_hints.clone();
         let arr_files = if should_apply_import_monitor_snapshot {
-            self.load_pending_arr_file_snapshot(
-                &request.library_id,
-                &request.facet,
-                cancel_token.as_ref(),
-            )
-            .await?
+            match self
+                .load_pending_arr_file_snapshot(
+                    &request.library_id,
+                    &request.facet,
+                    cancel_token.as_ref(),
+                )
+                .await
+            {
+                Ok(arr_files) => arr_files,
+                Err(error) => {
+                    warn!(library_id = %request.library_id, %error, "skipping unreadable Arr import snapshot");
+                    should_apply_import_monitor_snapshot = false;
+                    None
+                }
+            }
         } else {
             None
         };

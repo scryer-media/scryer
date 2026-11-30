@@ -13950,7 +13950,40 @@ async fn scheduled_library_refresh_waits_for_pending_import_after_setup() {
 }
 
 #[tokio::test]
-async fn arr_snapshot_scan_retries_verified_movie_insert_failure() {
+async fn arr_snapshot_scan_consumes_evidence_after_movie_insert_failure() {
+    scan_arr_movie_fixture(ArrMovieScanFixture::InsertFailure).await;
+}
+
+#[tokio::test]
+async fn arr_snapshot_scan_ignores_unfinished_file_records() {
+    scan_arr_movie_fixture(ArrMovieScanFixture::Unfinished).await;
+}
+
+#[tokio::test]
+async fn arr_snapshot_scan_rejects_missing_file_size() {
+    scan_arr_movie_fixture(ArrMovieScanFixture::MissingSize).await;
+}
+
+#[tokio::test]
+async fn arr_snapshot_scan_skips_unavailable_file_records() {
+    scan_arr_movie_fixture(ArrMovieScanFixture::LookupFailure).await;
+}
+
+#[tokio::test]
+async fn arr_snapshot_scan_ignores_an_unreadable_snapshot_index() {
+    scan_arr_movie_fixture(ArrMovieScanFixture::IndexFailure).await;
+}
+
+#[derive(Clone, Copy)]
+enum ArrMovieScanFixture {
+    Unfinished,
+    MissingSize,
+    LookupFailure,
+    IndexFailure,
+    InsertFailure,
+}
+
+async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
     use crate::arr_file_snapshot::{
         ARR_FILE_SNAPSHOT_READY_CHUNK, ArrSnapshotFile, ArrSnapshotFileOwner, ArrSnapshotLine,
         arr_snapshot_path_key,
@@ -13979,6 +14012,7 @@ async fn arr_snapshot_scan_retries_verified_movie_insert_failure() {
                 name: "Harbor Signal".into(),
                 facet: MediaFacet::Movie,
                 year: Some(2024),
+                monitored: true,
                 external_ids: vec![ExternalId::new("tmdb", "901")],
                 ..Default::default()
             },
@@ -14008,7 +14042,7 @@ async fn arr_snapshot_scan_retries_verified_movie_insert_failure() {
     let movie = ArrSnapshotFile {
         run_id: "finalized-radarr-run".into(),
         path: arr_snapshot_path_key(file.to_str().expect("movie path")).expect("path key"),
-        size_bytes: None,
+        size_bytes: (!matches!(fixture, ArrMovieScanFixture::MissingSize)).then_some(15),
         owner: ArrSnapshotFileOwner::Movie {
             tmdb_id: Some("901".into()),
             imdb_id: None,
@@ -14022,70 +14056,98 @@ async fn arr_snapshot_scan_retries_verified_movie_insert_failure() {
     };
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let session_id = crate::external_import_monitor_apply_session_id_for_library(&library_id);
-    for (chunk_index, line) in [
-        (0, ArrSnapshotLine::ArrFile(&movie)),
-        (
+    let evidence =
+        serde_json::to_string(&ArrSnapshotLine::ArrFile(&movie)).expect("snapshot file record");
+    let monitor = serde_json::to_string(&crate::ExternalImportMonitorMovieEntry {
+        tmdb_id: Some("901".into()),
+        imdb_id: None,
+        path: Some(folder.to_str().expect("movie folder path").into()),
+        monitored: false,
+    })
+    .expect("snapshot monitoring record");
+    let mut chunks = vec![(0, format!("{evidence}\n{monitor}"))];
+    if !matches!(fixture, ArrMovieScanFixture::Unfinished) {
+        chunks.push((
             ARR_FILE_SNAPSHOT_READY_CHUNK,
-            ArrSnapshotLine::ArrFilesReady(&movie.run_id),
-        ),
-    ] {
+            serde_json::to_string(&ArrSnapshotLine::ArrFilesReady(&movie.run_id))
+                .expect("snapshot marker"),
+        ));
+    }
+    for (chunk_index, payload_ndjson) in chunks {
         snapshots
             .append_external_import_monitor_snapshot_chunk(&ExternalImportMonitorSnapshotChunk {
                 session_id: session_id.clone(),
                 facet: MediaFacet::Movie,
                 entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
                 chunk_index,
-                payload_ndjson: serde_json::to_string(&line).expect("snapshot line"),
+                payload_ndjson,
                 created_at: Utc::now().to_rfc3339(),
             })
             .await
             .expect("store finalized snapshot");
     }
 
-    files
-        .fail_verified_scan_insert
-        .store(true, Ordering::SeqCst);
-    let failed = app
+    files.fail_verified_scan_insert.store(
+        matches!(fixture, ArrMovieScanFixture::InsertFailure),
+        Ordering::SeqCst,
+    );
+    snapshots.fail_arr_file_lookup.store(
+        matches!(fixture, ArrMovieScanFixture::LookupFailure),
+        Ordering::SeqCst,
+    );
+    if matches!(fixture, ArrMovieScanFixture::IndexFailure) {
+        *snapshots.fail_reads_after.lock().await = Some(-1);
+    }
+    let started = app
         .trigger_library_scan_by_id(&user, &library_id)
         .await
         .expect("accept scan");
-    wait_for_projected_library_scan_session_matching(&app, &failed.session_id, |session| {
-        session.status == LibraryScanStatus::Failed
-    })
-    .await;
-    assert!(files.store.lock().await.is_empty());
-    assert_eq!(snapshots.chunks.lock().await.len(), 2);
-
-    files
-        .fail_verified_scan_insert
-        .store(false, Ordering::SeqCst);
-    let retried = app
-        .trigger_library_scan_by_id(&user, &library_id)
-        .await
-        .expect("accept retry");
     let completed =
-        wait_for_projected_library_scan_session_matching(&app, &retried.session_id, |session| {
+        wait_for_projected_library_scan_session_matching(&app, &started.session_id, |session| {
             matches!(
                 session.status,
                 LibraryScanStatus::Completed | LibraryScanStatus::Warning
             )
         })
         .await;
-    assert_eq!(completed.summary.expect("scan summary").arr_files_direct, 1);
+    let summary = completed.summary.expect("scan summary");
+    let expected_chunks = match fixture {
+        ArrMovieScanFixture::Unfinished => 1,
+        ArrMovieScanFixture::IndexFailure => 2,
+        _ => 0,
+    };
+    assert_eq!(summary.arr_files_direct, 0);
+    assert_eq!(
+        summary.arr_files_conflicted,
+        usize::from(expected_chunks == 0)
+    );
     let rows = files
         .list_media_files_for_title(&title.id)
         .await
         .expect("catalogued movie");
-    let [row] = rows.as_slice() else {
-        panic!("expected one catalogued movie file")
-    };
-    assert_eq!(row.release_group.as_deref(), Some("HarborGroup"));
-    assert!(row.arr_file_evidence.is_some());
-    assert!(snapshots.chunks.lock().await.is_empty());
+    if matches!(fixture, ArrMovieScanFixture::InsertFailure) {
+        assert!(rows.is_empty());
+        assert_eq!(summary.skipped, 1);
+    } else {
+        let [row] = rows.as_slice() else {
+            panic!("expected one catalogued movie file")
+        };
+        assert!(row.arr_file_evidence.is_none());
+    }
+    assert_eq!(snapshots.chunks.lock().await.len(), expected_chunks);
+    let movie = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title.id)
+        .await
+        .expect("read movie")
+        .expect("movie");
+    assert_eq!(movie.monitored, expected_chunks != 0);
 }
 
 #[tokio::test]
-async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() {
+async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
     use crate::arr_file_snapshot::{
         ARR_FILE_SNAPSHOT_READY_CHUNK, ArrSnapshotEpisode, ArrSnapshotFile, ArrSnapshotFileOwner,
         ArrSnapshotLine, arr_snapshot_path_key,
@@ -14097,17 +14159,23 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
         let show_folder = directory.path().join("Beacon Signal");
         std::fs::create_dir(&show_folder).expect("create title folder");
         let pack = show_folder.join("Beacon.Signal.S01E01.mkv");
-        let mismatch = show_folder.join("Beacon.Signal.S01E03.mkv");
-        let ambiguous = show_folder.join("Beacon.Signal.S01E04.mkv");
+        let unavailable_folder = directory.path().join("Harbor Packet");
+        std::fs::create_dir(&unavailable_folder).expect("create title folder");
+        let unavailable_file = unavailable_folder.join("Harbor.Packet.S01E01.mkv");
         std::fs::write(&pack, b"synthetic media").expect("create pack media");
+        std::fs::write(&unavailable_file, b"synthetic media")
+            .expect("create unhydratable title media");
 
         let scanner = Arc::new(MutableLibraryScanner::default());
         scanner
-            .set_library_files(build_test_library_files(&[pack.as_path()]))
+            .set_library_files(build_test_library_files(&[
+                pack.as_path(),
+                unavailable_file.as_path(),
+            ]))
             .await;
         let (mut app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
             Arc::new(StoredSettingsRepo::default()),
-            scanner.clone(),
+            scanner,
             Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
             Arc::new(EmptySearchMetadataGateway),
         );
@@ -14130,6 +14198,7 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
                 NewTitle {
                     name: "Beacon Signal".into(),
                     facet: facet.clone(),
+                    monitored: true,
                     external_ids: vec![ExternalId::new("tvdb", "900001")],
                     ..Default::default()
                 },
@@ -14142,6 +14211,40 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
             .set_folder_path(&title.id, show_folder.to_str().expect("title path"))
             .await
             .expect("set title folder");
+        app.services
+            .catalog
+            .titles
+            .update_title_hydrated_metadata(
+                &title.id,
+                crate::TitleMetadataUpdate {
+                    metadata_language: Some(app.metadata_language().await),
+                    metadata_fetched_at: Some(Utc::now().to_rfc3339()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("mark healthy catalog metadata current");
+        let unavailable = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Harbor Packet".into(),
+                    facet: facet.clone(),
+                    external_ids: vec![ExternalId::new("tvdb", "900002")],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title with unavailable metadata");
+        app.services
+            .catalog
+            .titles
+            .set_folder_path(
+                &unavailable.id,
+                unavailable_folder.to_str().expect("title path"),
+            )
+            .await
+            .expect("set unavailable title folder");
         let season = app
             .services
             .catalog
@@ -14155,14 +14258,14 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
                 ordered_path: None,
                 narrative_order: Some("1".into()),
                 first_episode_number: Some("1".into()),
-                last_episode_number: Some("4".into()),
+                last_episode_number: Some("2".into()),
                 monitored: true,
                 created_at: Utc::now(),
             })
             .await
             .expect("create season");
         let mut episode_ids = Vec::new();
-        for number in 1..=4 {
+        for number in 1..=2 {
             let episode = app
                 .services
                 .catalog
@@ -14197,12 +14300,12 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
             episode_ids.push(episode.id);
         }
 
-        let file = |path: &Path, numbers: &[i32], size_bytes| ArrSnapshotFile {
+        let file = |path: &Path, tvdb_id: &str, numbers: &[i32]| ArrSnapshotFile {
             run_id: "finalized-arr-run".into(),
             path: arr_snapshot_path_key(path.to_str().expect("media path")).expect("path key"),
-            size_bytes,
+            size_bytes: Some(15),
             owner: ArrSnapshotFileOwner::Series {
-                tvdb_id: "900001".into(),
+                tvdb_id: tvdb_id.into(),
                 episodes: numbers
                     .iter()
                     .map(|number| ArrSnapshotEpisode {
@@ -14219,18 +14322,27 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
             },
         };
         let records = [
-            file(&pack, &[1, 2], None),
-            file(&mismatch, &[3], Some(999)),
-            file(&ambiguous, &[4], None),
-            file(&ambiguous, &[4], None),
+            file(&pack, "900001", &[1, 2]),
+            file(&unavailable_file, "900002", &[1]),
         ];
-        let data = records
+        let mut data = records
             .iter()
             .map(|record| {
                 serde_json::to_string(&ArrSnapshotLine::ArrFile(record)).expect("file record")
             })
             .collect::<Vec<_>>()
             .join("\n");
+        data.push('\n');
+        data.push_str(
+            &serde_json::to_string(&crate::ExternalImportMonitorSeriesEntry {
+                tvdb_id: Some("900001".into()),
+                path: Some(show_folder.to_str().expect("title path").into()),
+                monitored: false,
+                seasons: Vec::new(),
+                episodes: Vec::new(),
+            })
+            .expect("monitoring entry"),
+        );
         let marker = serde_json::to_string(&ArrSnapshotLine::ArrFilesReady("finalized-arr-run"))
             .expect("generation marker");
         let library_id = scryer_domain::default_library_id_for_facet(&facet);
@@ -14251,79 +14363,13 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
                 .expect("store finalized snapshot");
         }
 
-        let failed_hydration = app
-            .trigger_library_scan_by_id(&user, &library_id)
-            .await
-            .expect("accept scan with unavailable metadata");
-        wait_for_projected_library_scan_session_matching(
-            &app,
-            &failed_hydration.session_id,
-            |session| session.status == LibraryScanStatus::Failed,
-        )
-        .await;
-        assert_eq!(snapshots.chunks.lock().await.len(), 2);
-        assert!(files.store.lock().await.is_empty());
-        app.services
-            .catalog
-            .titles
-            .update_title_hydrated_metadata(
-                &title.id,
-                crate::TitleMetadataUpdate {
-                    metadata_language: Some(app.metadata_language().await),
-                    metadata_fetched_at: Some(Utc::now().to_rfc3339()),
-                    ..Default::default()
-                },
-            )
-            .await
-            .expect("mark catalog metadata current");
-
-        *snapshots.fail_reads_after.lock().await = Some(-1);
-        let failed = app
+        let started = app
             .trigger_library_scan_by_id(&user, &library_id)
             .await
             .expect("accept scan");
-        wait_for_projected_library_scan_session_matching(&app, &failed.session_id, |session| {
-            session.status == LibraryScanStatus::Failed
-        })
-        .await;
-        assert_eq!(snapshots.chunks.lock().await.len(), 2);
-        *snapshots.fail_reads_after.lock().await = None;
-        files
-            .fail_verified_scan_insert
-            .store(true, Ordering::SeqCst);
-        let failed_link = app
-            .trigger_library_scan_by_id(&user, &library_id)
-            .await
-            .expect("accept scan with injected link failure");
-        wait_for_projected_library_scan_session_matching(
-            &app,
-            &failed_link.session_id,
-            |session| session.status == LibraryScanStatus::Failed,
-        )
-        .await;
-        assert_eq!(snapshots.chunks.lock().await.len(), 2);
-        assert!(files.store.lock().await.is_empty());
-        files
-            .fail_verified_scan_insert
-            .store(false, Ordering::SeqCst);
-        for file in [&mismatch, &ambiguous] {
-            std::fs::write(file, b"synthetic media").expect("create media without usable evidence");
-        }
-        scanner
-            .set_library_files(build_test_library_files(&[
-                pack.as_path(),
-                mismatch.as_path(),
-                ambiguous.as_path(),
-            ]))
-            .await;
-
-        let retried = app
-            .trigger_library_scan_by_id(&user, &library_id)
-            .await
-            .expect("accept retry");
         let completed = wait_for_projected_library_scan_session_matching(
             &app,
-            &retried.session_id,
+            &started.session_id,
             |session| {
                 matches!(
                     session.status,
@@ -14334,8 +14380,25 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
         .await;
         let summary = completed.summary.expect("scan summary");
         assert_eq!(summary.arr_files_direct, 1);
-        assert_eq!(summary.arr_files_conflicted, 2);
+        assert_eq!(summary.arr_files_conflicted, 1);
         assert!(snapshots.chunks.lock().await.is_empty());
+        assert!(
+            files
+                .list_media_files_for_title(&unavailable.id)
+                .await
+                .expect("unavailable title files")
+                .is_empty()
+        );
+        assert!(
+            !app.services
+                .catalog
+                .titles
+                .get_by_id(&title.id)
+                .await
+                .expect("read healthy title")
+                .expect("healthy title")
+                .monitored
+        );
 
         let rows = app
             .services
@@ -14359,11 +14422,6 @@ async fn arr_snapshot_scan_adopts_new_series_and_anime_pack_files_after_retry() 
         assert!(pack_rows.iter().all(|row| {
             row.release_group.as_deref() == Some("BeaconGroup") && row.arr_file_evidence.is_some()
         }));
-        assert!(
-            rows.iter()
-                .filter(|row| stored_path_to_path_buf(&row.file_path) != pack)
-                .all(|row| row.arr_file_evidence.is_none())
-        );
     }
 }
 
