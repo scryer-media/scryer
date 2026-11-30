@@ -19,6 +19,7 @@ use scryer_domain::{
     LifecycleRuleRevision, LifecycleRuleSet, LifecycleRuleState, LifecycleRuleSubjectKind,
     LifecycleSequenceTerminalMembership, LifecycleSequenceTerminalOutcome,
 };
+use std::assert_matches;
 
 fn evaluation_store(services: &SqliteServices) -> crate::LifecycleEvaluationStore {
     crate::LifecycleEvaluationStore::new(services.datastore())
@@ -914,12 +915,12 @@ async fn accepted_search_receipt_is_atomic_and_reused_across_a_later_dispatch_at
         updated_at: now + chrono::Duration::seconds(2),
         ..run.clone()
     };
-    assert!(matches!(
+    assert_matches!(
         jobs.create_lifecycle_search_job_run(&pruned_run, &pruned_retry)
             .await
             .expect("accepted receipt survives pruned job history"),
         LifecycleSearchJobRunCreation::Existing { .. }
-    ));
+    );
     assert!(
         jobs.get_job_run("search-job-3")
             .await
