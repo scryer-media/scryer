@@ -80,10 +80,7 @@ fn within_declared_domain(host: &str, declared: &str) -> bool {
 /// form a URL accepts, or IPv6 with or without brackets.
 fn declared_ip(declared: &str) -> Option<std::net::IpAddr> {
     let declared = declared.trim();
-    let unbracketed = declared
-        .strip_prefix('[')
-        .and_then(|rest| rest.strip_suffix(']'))
-        .unwrap_or(declared);
+    let unbracketed = declared.strip_circumfix('[', ']').unwrap_or(declared);
     if let Ok(address) = unbracketed.parse::<std::net::Ipv6Addr>() {
         return Some(std::net::IpAddr::V6(address));
     }
