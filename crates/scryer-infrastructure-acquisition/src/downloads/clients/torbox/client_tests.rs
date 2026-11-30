@@ -3994,6 +3994,31 @@ async fn a_lost_create_waits_while_the_listing_does_not_cover_the_account() {
     }
 }
 
+// A removed job whose create was lost is settled as on a complete listing
+// even while the listing stops short of the account: its record is dropped
+// after the grace period, and nothing is sent to TorBox for it.
+#[tokio::test]
+async fn a_removed_lost_create_is_settled_while_the_listing_does_not_cover_the_account() {
+    let fixture = Fixture::new().await;
+    let mut removed = orphan(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+    );
+    removed.cancelled = true;
+    save_records(&fixture, std::slice::from_ref(&removed)).await;
+    mount_full_account(&fixture, ok(unrelated_items(90_000, 1))).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/controltorrent"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    assert!(runtime.records().await.is_empty());
+}
+
 #[tokio::test]
 async fn a_create_returns_the_failed_read_past_the_cap_not_too_large() {
     let fixture = Fixture::new().await;

@@ -1085,9 +1085,11 @@ impl TorboxRuntime {
                                 torbox_id = item.id,
                                 "TorBox item found for a create whose answer was lost"
                             );
-                        } else if truncated.contains(&record.kind) {
+                        } else if truncated.contains(&record.kind) && !record.cancelled {
                             // The item may sit past what was read; the job
                             // waits for a listing that covers the account.
+                            // A job the operator removed is settled as on a
+                            // complete listing.
                             continue;
                         } else if now - record.created_at >= SUBMIT_GRACE {
                             if record.cancelled {
