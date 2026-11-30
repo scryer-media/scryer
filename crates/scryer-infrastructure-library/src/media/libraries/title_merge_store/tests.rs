@@ -1850,6 +1850,77 @@ async fn destination_gate_refuses(datastore: &StoreDatastore, digest: &str) -> b
         == 1
 }
 
+/// A gated source row whose release one destination row holds and whose
+/// content another holds ungated turns the gate on where the content is, and
+/// its mark follows that row, whichever of the two has the lower id.
+#[tokio::test]
+async fn a_merge_gates_the_destination_row_holding_the_content_not_the_release_twin() {
+    for (release_row, content_row) in [
+        ("bl-d-a-release", "bl-d-b-content"),
+        ("bl-d-b-release", "bl-d-a-content"),
+    ] {
+        let (store, datastore) = test_store().await;
+        seed_two_season_series(&datastore).await;
+        insert_blocklist_row(
+            &datastore,
+            "bl-s-rc",
+            SOURCE,
+            Some(("Synthetic.Release.Gated", "indexer-1")),
+            None,
+            Some("digest-gated"),
+            true,
+        )
+        .await;
+        insert_blocklist_row(
+            &datastore,
+            release_row,
+            DESTINATION,
+            Some(("Synthetic.Release.Gated", "indexer-1")),
+            None,
+            None,
+            false,
+        )
+        .await;
+        insert_blocklist_row(
+            &datastore,
+            content_row,
+            DESTINATION,
+            None,
+            None,
+            Some("digest-gated"),
+            false,
+        )
+        .await;
+        mark_bad(&datastore, "s-f1", "bl-s-rc").await;
+
+        let plan = plan_for(&store).await;
+        store
+            .execute_title_merge(&plan)
+            .await
+            .expect("the merge should commit");
+
+        assert!(
+            destination_gate_refuses(&datastore, "digest-gated").await,
+            "the row holding the content refuses it ({release_row}, {content_row})"
+        );
+        assert_eq!(
+            blocklist_value(
+                &datastore,
+                "SELECT bad_file_blocklist_id AS value FROM media_files WHERE id = {}",
+                "s-f1"
+            )
+            .await
+            .as_deref(),
+            Some(content_row),
+            "the mark follows the row holding the content"
+        );
+        assert_eq!(
+            rows_referencing_source(&datastore, "blocklist", "title_id").await,
+            0
+        );
+    }
+}
+
 /// A source row sharing its info hash with a destination row that holds other
 /// content keeps its own content: it moves as a content row with the hash
 /// cleared, so the destination's gate still refuses that content.

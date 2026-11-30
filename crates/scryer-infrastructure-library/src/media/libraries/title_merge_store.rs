@@ -1012,7 +1012,10 @@ fn blocklist_content_match(s: &str, d: &str) -> String {
 ///
 /// A source row holding an identity the destination already holds cannot
 /// move without breaking a unique index. Its partner is the destination row
-/// with the lowest id among those it collides with. The partner takes the
+/// holding its content identity when there is one, so the gate and marks land
+/// where the content is, and otherwise the row holding its release identity;
+/// each index keeps one such row per title, so the choice does not depend on
+/// row ids. The partner takes the
 /// source row's content identity when it has none and no destination row
 /// holds it. Then each colliding row keeps whatever identity the destination
 /// still lacks:
@@ -1041,22 +1044,28 @@ async fn carry_blocklist_and_media_issues(
             AND EXISTS (SELECT 1 FROM blocklist d WHERE d.title_id = {{}} AND {})",
         blocklist_identity_match("s", "d")
     );
+    // The partner of source row `s`: the destination row holding its
+    // content, else the one holding its release. Binds the destination twice.
+    let partner_of = |s: &str| {
+        format!(
+            "COALESCE((SELECT MIN(pd.id) FROM blocklist pd
+                        WHERE pd.title_id = {{}} AND {}),
+                      (SELECT MIN(pd.id) FROM blocklist pd
+                        WHERE pd.title_id = {{}} AND {}))",
+            blocklist_content_match(s, "pd"),
+            blocklist_release_match(s, "pd")
+        )
+    };
     let partner_of_referenced = |column: &str| {
         format!(
-            "SELECT MIN(pd.id) FROM blocklist s
-               JOIN blocklist pd ON pd.title_id = {{}} AND {}
-              WHERE s.id = {column}",
-            blocklist_identity_match("s", "pd")
+            "SELECT {} FROM blocklist s WHERE s.id = {column}",
+            partner_of("s")
         )
     };
 
     // `blocklist.id` below is the row being updated: every inner read of the
     // table is aliased.
-    let is_partner_of_s = format!(
-        "blocklist.id = (SELECT MIN(pd.id) FROM blocklist pd
-                          WHERE pd.title_id = {{}} AND {})",
-        blocklist_identity_match("s", "pd")
-    );
+    let is_partner_of_s = format!("blocklist.id = {}", partner_of("s"));
     // The source row whose content identity the partner takes.
     let identity_donor = format!(
         "(SELECT MIN(s.id) FROM blocklist s
@@ -1072,7 +1081,7 @@ async fn carry_blocklist_and_media_issues(
     let donor_column = |column: &str| {
         format!("(SELECT c.{column} FROM blocklist c WHERE c.id = {identity_donor})")
     };
-    let donor_args = || [source(), destination(), destination()];
+    let donor_args = || [source(), destination(), destination(), destination()];
     let mut args = Vec::new();
     for _ in 0..4 {
         args.extend(donor_args());
@@ -1130,7 +1139,7 @@ async fn carry_blocklist_and_media_issues(
                   WHERE bad_file_blocklist_id IN ({colliding})",
                 partner_of_referenced("media_files.bad_file_blocklist_id")
             ),
-            &[destination(), source(), destination()],
+            &[destination(), destination(), source(), destination()],
         )
         .await?;
     record(outcome, "blocklist:media_files_marks", rows);
@@ -1142,7 +1151,7 @@ async fn carry_blocklist_and_media_issues(
                   WHERE blocklist_id IN ({colliding})",
                 partner_of_referenced("media_issues.blocklist_id")
             ),
-            &[destination(), source(), destination()],
+            &[destination(), destination(), source(), destination()],
         )
         .await?;
     record(outcome, "blocklist:media_issues_links", rows);
@@ -1162,6 +1171,7 @@ async fn carry_blocklist_and_media_issues(
                 SqlArg::Bool(false),
                 source(),
                 SqlArg::Bool(true),
+                destination(),
                 destination(),
             ],
         )
