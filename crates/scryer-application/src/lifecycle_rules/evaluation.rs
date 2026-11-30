@@ -1276,6 +1276,10 @@ impl AppUseCase {
             super::cross_level::cross_level_conflict_possible(&detail.declared_actions);
         // Read once per rule pass for every candidate's started delete.
         let mut started_reads = super::action_execution::StartedDeleteReads::default();
+        // A facet turned off for the instance is frozen: its titles are not
+        // evaluated and its candidates are left as they are. Read once per
+        // rule pass.
+        let disabled_facets = self.disabled_facets().await?;
         let mut after_id = None;
         // A targeted run walks only its titles in the rule's libraries.
         let mut targeted = match scope {
@@ -1292,7 +1296,7 @@ impl AppUseCase {
             ),
         };
         loop {
-            let selected = match targeted.as_mut() {
+            let mut selected = match targeted.as_mut() {
                 Some(titles) => {
                     let take = titles.len().min(LIFECYCLE_EVALUATION_TITLE_CHUNK);
                     titles.drain(..take).collect::<Vec<_>>()
@@ -1314,6 +1318,12 @@ impl AppUseCase {
                 break;
             }
             after_id = selected.last().map(|title| title.id.clone());
+            if !disabled_facets.is_empty() {
+                selected.retain(|title| !disabled_facets.contains(&title.facet));
+                if selected.is_empty() {
+                    continue;
+                }
+            }
             let chunk = selected.as_slice();
             let files_by_title = self.lifecycle_files_for_titles(chunk).await?;
             let series_movies_by_title = self.lifecycle_series_movies_for_titles(chunk).await?;
@@ -1660,6 +1670,7 @@ impl AppUseCase {
             self.cancel_out_of_scope_lifecycle_candidates(
                 &rule_set.id,
                 &in_scope,
+                &disabled_facets,
                 evaluation_time,
                 &mut counts,
             )
@@ -1782,6 +1793,7 @@ impl AppUseCase {
         &self,
         rule_set_id: &str,
         in_scope: &HashSet<String>,
+        disabled_facets: &[scryer_domain::MediaFacet],
         evaluation_time: DateTime<Utc>,
         counts: &mut RuleCounts,
     ) -> AppResult<()> {
@@ -1796,6 +1808,14 @@ impl AppUseCase {
 
         for candidate in live {
             if in_scope.contains(&candidate.subject_id) {
+                continue;
+            }
+            // Not walked because its facet is turned off, not because it left
+            // the rule's scope: it keeps its state and clocks.
+            if disabled_facets
+                .iter()
+                .any(|facet| facet.as_str() == candidate.facet)
+            {
                 continue;
             }
             if candidates

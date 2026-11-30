@@ -848,6 +848,90 @@ async fn a_disabled_facets_title_is_not_evaluated() {
     assert!(fixture.evaluation.all_runs().await.is_empty());
 }
 
+async fn turn_series_off(fixture: &WatcherFixture) {
+    fixture
+        .app
+        .services
+        .config
+        .settings
+        .upsert_global_settings_json(
+            crate::SETTINGS_SCOPE_SYSTEM,
+            &[(
+                crate::DISABLED_FACETS_KEY.to_string(),
+                "[\"series\"]".to_string(),
+            )],
+            crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("disable series");
+}
+
+/// A scheduled pass leaves a turned off facet's titles out: no candidate is
+/// made for them.
+#[tokio::test]
+async fn a_scheduled_pass_skips_a_disabled_facets_titles() {
+    let fixture = watcher_app();
+    let _show = fixture.seed_show().await;
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(Vec::new());
+    turn_series_off(&fixture).await;
+
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+
+    assert!(fixture.evaluation.all_candidates().await.is_empty());
+}
+
+/// A candidate made before its facet was turned off is frozen: the next
+/// pass neither cancels it as out of scope nor acts on it.
+#[tokio::test]
+async fn a_disabled_facets_candidate_is_kept_and_not_acted_on() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(Vec::new());
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    let before = fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
+        .find(|candidate| candidate.subject_id == show.season_two)
+        .expect("season 2 candidate");
+    turn_series_off(&fixture).await;
+
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("second evaluation pass");
+    let report = fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+
+    let after = fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
+        .find(|candidate| candidate.id == before.id)
+        .expect("the candidate is still there");
+    assert_eq!(after.state, before.state);
+    assert_eq!(after.first_matched_at, before.first_matched_at);
+    assert_eq!(report.candidates_considered, 0, "{report:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+}
+
 /// Monitors season 2 whatever it holds, so a monitored season is matched too.
 const MONITOR_SEASON_TWO: &str =
     "package rules\nimport rego.v1\n\nmonitor_season if input.subject.season_number == 2\n";

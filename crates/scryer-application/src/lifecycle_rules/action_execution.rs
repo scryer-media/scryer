@@ -1116,6 +1116,9 @@ impl AppUseCase {
         };
 
         let libraries = self.lifecycle_library_refs().await?;
+        // A facet turned off for the instance is frozen: nothing is done to
+        // its titles. Read once per pass.
+        let disabled_facets = self.disabled_facets().await?;
         let now = Utc::now();
         let mut high_risk_failures = 0usize;
 
@@ -1227,7 +1230,7 @@ impl AppUseCase {
         // before any of them acts, so both sides hold rather than the later one
         // silently undoing the earlier one.
         let tag_conflicts = self
-            .lifecycle_tag_patch_conflicts(&eligible_rules, now)
+            .lifecycle_tag_patch_conflicts(&eligible_rules, &disabled_facets, now)
             .await;
         // Which way each eligible rule can turn monitoring, from its
         // declared heads alone.
@@ -1331,6 +1334,13 @@ impl AppUseCase {
                     .expect("monitoring acts are read before the first candidate");
 
                 for candidate in due {
+                    // Left due and untouched until its facet is turned on.
+                    if disabled_facets
+                        .iter()
+                        .any(|facet| facet.as_str() == candidate.facet)
+                    {
+                        continue;
+                    }
                     if maximum.is_some_and(|max| {
                         titles_acted_on.len() >= max
                             && !titles_acted_on.contains(&candidate.title_id)
@@ -1506,6 +1516,7 @@ impl AppUseCase {
     async fn lifecycle_tag_patch_conflicts(
         &self,
         eligible_rules: &[(LifecycleRuleSetDetail, EligibleRuleAction, bool)],
+        disabled_facets: &[scryer_domain::MediaFacet],
         now: chrono::DateTime<Utc>,
     ) -> Option<HashSet<String>> {
         let mut added: HashMap<String, HashSet<String>> = HashMap::new();
@@ -1551,6 +1562,13 @@ impl AppUseCase {
                 cursor = Some(crate::LifecycleDueCursor::after(last));
                 let last_page = due.len() < LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE;
                 for candidate in due {
+                    // A frozen facet's candidate patches nothing this pass.
+                    if disabled_facets
+                        .iter()
+                        .any(|facet| facet.as_str() == candidate.facet)
+                    {
+                        continue;
+                    }
                     // A candidate patches only what was decided for it; the
                     // source's full tag lists are only the reason to look. One
                     // without decided actions never runs, so it patches nothing.
