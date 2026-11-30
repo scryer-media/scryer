@@ -252,7 +252,11 @@ const PosterCard = React.memo(function PosterCard({
         monitored={title.monitored}
         selected={selected}
         className={
-          checked ? "ring-2 ring-[var(--scry-accent-ring)]" : undefined
+          // Drawn inside the card: the wrapper's content-visibility clips any
+          // outset ring.
+          checked
+            ? "outline-2 -outline-offset-2 outline-[var(--scry-accent-ring)]"
+            : undefined
         }
         selectionControl={
           onToggleSelected ? (
