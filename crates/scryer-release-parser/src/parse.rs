@@ -6869,11 +6869,7 @@ fn parse_standard_episode_suffix(suffix: &str) -> Option<Vec<u32>> {
 }
 
 fn parse_episode_component(component: &str) -> Option<u32> {
-    component
-        .strip_prefix('E')
-        .unwrap_or(component)
-        .parse::<u32>()
-        .ok()
+    component.trim_prefix('E').parse::<u32>().ok()
 }
 
 fn parse_fused_standard_episode_suffix(suffix: &str) -> Option<Vec<u32>> {
@@ -9157,7 +9153,7 @@ fn detect_compound_quality(token: &str) -> Option<String> {
             // `1440x1080` is 1080 lines: a `WIDTHxHEIGHT` token is its height.
             let (dimensions, scan_type) = match token.strip_suffix('I') {
                 Some(dimensions) => (dimensions, 'i'),
-                None => (token.strip_suffix('P').unwrap_or(token), 'p'),
+                None => (token.trim_suffix('P'), 'p'),
             };
             let (_, height) = dimensions.split_once('X')?;
             let height = height.parse::<u32>().ok()?;
