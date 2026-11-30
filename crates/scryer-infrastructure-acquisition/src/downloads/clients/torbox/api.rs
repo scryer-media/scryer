@@ -738,11 +738,15 @@ pub struct TorboxListPage {
 }
 
 /// Every item of one kind, read page by page up to [`MAX_LIST_PAGES`].
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct TorboxListing {
     pub items: Vec<TorboxItem>,
-    /// The account holds more items than the pages allowed could read.
+    /// The account holds more items than the pages allowed could read, or
+    /// the read past them failed.
     pub truncated: bool,
+    /// Why the read past the last page failed, when it did: the listing is
+    /// then truncated only because that read could not say otherwise.
+    pub past_cap_error: Option<TorboxError>,
 }
 
 /// Items asked for per page by [`TorboxApi::list_all`].
@@ -1048,6 +1052,7 @@ impl TorboxApi {
                     error = %error,
                     "the TorBox read past the last page failed; the listing counts as truncated"
                 );
+                listing.past_cap_error = Some(error);
                 true
             }
         };

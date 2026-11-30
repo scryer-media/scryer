@@ -46,8 +46,8 @@ use tracing::{debug, info, warn};
 
 use super::api::{
     LIST_PAGE_SIZE, MAX_LIST_PAGES, TorboxApi, TorboxCreated, TorboxDownloadTarget, TorboxError,
-    TorboxItem, TorboxItemKind, TorboxListQuery, TorboxSeedPreference, TorboxTorrentCreate,
-    TorboxTorrentSource, TorboxUsenetCreate, TorboxUsenetSource,
+    TorboxItem, TorboxItemKind, TorboxListQuery, TorboxListing, TorboxSeedPreference,
+    TorboxTorrentCreate, TorboxTorrentSource, TorboxUsenetCreate, TorboxUsenetSource,
 };
 use super::budget::{TorboxBudgetLane, TorboxHourlyBudget, TorboxReservation};
 use super::fetch::{self, FetchRefusal};
@@ -944,11 +944,17 @@ impl TorboxRuntime {
         }
         let api = self.api();
         let mut listed: HashMap<TorboxItemKind, Vec<TorboxItem>> = HashMap::new();
+        // Families whose full read stopped short of the whole account: an
+        // item missing from them proves nothing.
+        let mut truncated: HashSet<TorboxItemKind> = HashSet::new();
         for (kind, full) in kinds {
             let read = if full {
-                api.list_all(kind, true, true)
-                    .await
-                    .map(|listing| listing.items)
+                api.list_all(kind, true, true).await.map(|listing| {
+                    if listing.truncated {
+                        truncated.insert(kind);
+                    }
+                    listing.items
+                })
             } else {
                 let query = TorboxListQuery {
                     bypass_cache: true,
@@ -1079,6 +1085,10 @@ impl TorboxRuntime {
                                 torbox_id = item.id,
                                 "TorBox item found for a create whose answer was lost"
                             );
+                        } else if truncated.contains(&record.kind) {
+                            // The item may sit past what was read; the job
+                            // waits for a listing that covers the account.
+                            continue;
                         } else if now - record.created_at >= SUBMIT_GRACE {
                             if record.cancelled {
                                 // Removed, and TorBox made nothing to delete.
@@ -1957,6 +1967,16 @@ impl TorboxDownloadClient {
         // no item listed here is ever adopted or deleted for this job.
         let api = runtime.api();
         let before = match api.list_all(kind, true, false).await {
+            Ok(TorboxListing {
+                past_cap_error: Some(error),
+                ..
+            }) => {
+                // The account may hold no more than was read; the read that
+                // would say so failed, and that failure is what is returned.
+                runtime.note_rate_limit(&error);
+                release(&mut reservation);
+                return Err(error.into_app_error());
+            }
             Ok(listing) if listing.truncated => {
                 release(&mut reservation);
                 return Err(account_too_large_refusal());

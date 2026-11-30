@@ -3950,6 +3950,82 @@ async fn a_lost_create_is_looked_for_on_every_page() {
     assert_eq!(found.phase, TorboxJobPhase::Remote);
 }
 
+/// Every allowed page full, and the one-entry read past them answered with
+/// `past_cap`.
+async fn mount_full_account(fixture: &Fixture, past_cap: ResponseTemplate) {
+    use super::api::{LIST_PAGE_SIZE, MAX_LIST_PAGES};
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .respond_with(ok(unrelated_items(10_000, 1000)))
+        .with_priority(2)
+        .mount(&fixture.server)
+        .await;
+    mount_torrent_page(
+        fixture,
+        LIST_PAGE_SIZE * u32::try_from(MAX_LIST_PAGES).unwrap(),
+        past_cap,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_lost_create_waits_while_the_listing_does_not_cover_the_account() {
+    for (case, past_cap) in [
+        ("more items past the cap", ok(unrelated_items(90_000, 1))),
+        (
+            "the read past the cap failed",
+            ResponseTemplate::new(503)
+                .set_body_json(json!({ "success": false, "error": null, "detail": "busy" })),
+        ),
+    ] {
+        let fixture = Fixture::new().await;
+        let lost = orphan(
+            TorboxItemKind::Torrent,
+            "Synthetic.Show.S01.WEB",
+            Some(HASH),
+        );
+        save_records(&fixture, std::slice::from_ref(&lost)).await;
+        mount_full_account(&fixture, past_cap).await;
+        let runtime = fixture.runtime();
+        runtime.poll_once().await.unwrap();
+        let waiting = record_of(&runtime, &lost.id).await;
+        assert_eq!(waiting.phase, TorboxJobPhase::Submitting, "{case}");
+        assert_eq!(waiting.error_reason, None, "{case}");
+    }
+}
+
+#[tokio::test]
+async fn a_create_returns_the_failed_read_past_the_cap_not_too_large() {
+    let fixture = Fixture::new().await;
+    mount_full_account(
+        &fixture,
+        ResponseTemplate::new(429)
+            .insert_header("Retry-After", "120")
+            .set_body_json(json!({ "success": false, "error": null, "detail": "slow down" })),
+    )
+    .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/createtorrent"))
+        .respond_with(fixture.create_answer(json!({ "torrent_id": 5002 })))
+        .expect(0)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime_with(false, false, budget_of_one());
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let before = tokio::time::Instant::now();
+    let error = client
+        .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
+        .await
+        .expect_err("the read past the cap was rate limited");
+    assert_eq!(error.reason(), Some(torbox_refusal::RATE_LIMITED));
+    assert!(
+        runtime
+            .poll_not_before()
+            .is_some_and(|at| at >= before + Duration::from_secs(120))
+    );
+    assert!(runtime.records().await.is_empty());
+}
+
 #[tokio::test]
 async fn a_poll_with_no_lost_create_reads_one_page() {
     let fixture = Fixture::new().await;
