@@ -2102,7 +2102,7 @@ score_entry["internal"] := 300 if {
             .result
             .first()
             .and_then(|result| result.expressions.first())
-            .map_or_else(Vec::new, |expression| {
+            .map_or_default(|expression| {
                 UserRulesEvaluator::extract_entries(
                     &expression.value,
                     &policy.id,
