@@ -33,7 +33,7 @@ use chrono::Utc;
 use scryer_domain::{MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider};
 
 use super::fields::{
-    OverlayFields, OverlayMediaFacts, blake3_hex, edition_token, input_hash, template_version,
+    OverlayFields, OverlayMediaFacts, edition_token, input_hash, source_digest, template_version,
 };
 use super::plex::{PlexPush, is_pushable};
 use super::ports::{
@@ -631,7 +631,7 @@ impl AppPosterOverlayServices {
         else {
             return Ok(Vec::new());
         };
-        let original_hash = blake3_hex(&original);
+        let original_hash = source_digest(&original);
         let version_tag = template_version(title.template_svg);
         let mut items = Vec::new();
         for version in versions {

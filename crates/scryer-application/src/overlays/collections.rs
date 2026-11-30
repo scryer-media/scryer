@@ -24,7 +24,7 @@ use scryer_domain::{
 use super::collection_order::{
     MAX_LISTS_PER_PROVIDER, assign_slot, move_list, move_provider, ordered, sort_title,
 };
-use super::fields::blake3_hex;
+use super::fields::source_digest;
 use super::plex::PlexPush;
 use super::ports::{
     CollectionPosterRequest, PlexCollectionMember, PlexCollectionRef, PlexCollectionTitle,
@@ -32,6 +32,7 @@ use super::ports::{
 };
 use super::push::may_have_plex_versions;
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
+use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::lists::ListSubscriptionQuery;
 use crate::{AppError, AppResult, AppUseCase};
 
@@ -58,24 +59,31 @@ struct LookCounts {
 /// Bumped when the poster layout changes, so every poster is drawn again.
 const COLLECTION_POSTER_REVISION: &str = "1";
 
-/// Identity of a poster design: what is drawn, and how.
+/// Identity of a poster design: what is drawn, and how. Every field is
+/// length-prefixed, so free text cannot run into the next field.
 fn collection_poster_hash(poster: &CollectionPosterRequest) -> String {
-    blake3_hex(
-        format!(
-            "{COLLECTION_POSTER_REVISION}|{:02x}{:02x}{:02x}|{}|{}|{}",
-            poster.background[0],
-            poster.background[1],
-            poster.background[2],
-            poster.logo.as_deref().unwrap_or(""),
-            poster
-                .custom_logo
-                .as_deref()
-                .map(blake3_hex)
-                .unwrap_or_default(),
-            poster.text
-        )
-        .as_bytes(),
-    )
+    let background = format!(
+        "{:02x}{:02x}{:02x}",
+        poster.background[0], poster.background[1], poster.background[2]
+    );
+    let custom_logo = poster
+        .custom_logo
+        .as_deref()
+        .map(source_digest)
+        .unwrap_or_default();
+    let mut input = String::new();
+    for field in [
+        COLLECTION_POSTER_REVISION,
+        background.as_str(),
+        poster.logo.as_deref().unwrap_or(""),
+        custom_logo.as_str(),
+        poster.text.as_str(),
+    ] {
+        input.push_str(&field.len().to_string());
+        input.push(':');
+        input.push_str(field);
+    }
+    blake3_identity_hex(HashDomain::PosterOverlayCollectionPoster, input)
 }
 
 /// The provider's bundled logo, when there is one.
@@ -908,13 +916,12 @@ struct CollectionPlace {
 
 impl AppUseCase {
     fn require_collections(&self) -> AppResult<&AppPosterOverlayServices> {
-        self.poster_overlays()
-            .ok_or_else(|| {
-                AppError::validation_refused(
-                    super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
-                    "Plex collections are not available",
-                )
-            })
+        self.poster_overlays().ok_or_else(|| {
+            AppError::validation_refused(
+                super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
+                "Plex collections are not available",
+            )
+        })
     }
 
     async fn collection_subscriptions(&self) -> AppResult<Vec<ListSubscription>> {

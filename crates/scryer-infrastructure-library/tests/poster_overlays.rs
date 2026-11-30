@@ -1943,14 +1943,20 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
     .await;
     let summary = overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.changed_on_server, 1);
-    assert_eq!((silo.silo_shown(), silo.silo_uploads()), (theirs.clone(), 2));
+    assert_eq!(
+        (silo.silo_shown(), silo.silo_uploads()),
+        (theirs.clone(), 2)
+    );
     assert_eq!(push_totals(&store, SILO_CONNECTION).await, (0, 1, 0));
 
     // Push off: a poster changed in Silo is not replaced by the restore, and
     // the record goes.
     set_push(&store, &overlays, SILO_CONNECTION, false).await;
     overlays.reconcile(&[]).await.unwrap();
-    assert_eq!((silo.silo_shown(), silo.silo_uploads()), (theirs.clone(), 2));
+    assert_eq!(
+        (silo.silo_shown(), silo.silo_uploads()),
+        (theirs.clone(), 2)
+    );
     assert!(silo_record().await.is_empty());
 
     // Pushed again, then turned off: the original goes back.

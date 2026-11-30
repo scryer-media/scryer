@@ -7,7 +7,10 @@ use chrono::Utc;
 use futures_util::StreamExt;
 use scryer_domain::{AppPermission, Id, MediaServerConnection, MediaServerProvider, User};
 
-use super::fields::{OverlayFields, OverlaySampleValues, blake3_hex, input_hash, template_version};
+use super::fields::{
+    OverlayFields, OverlaySampleValues, input_hash, source_digest, template_digest,
+    template_version,
+};
 use super::plex::PlexPush;
 use super::ports::{
     MAX_OVERLAY_PARALLELISM, MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PosterOverlayEngine,
@@ -229,7 +232,10 @@ impl AppPosterOverlayServices {
         excluded_facets: &[String],
         parallelism: usize,
         track: bool,
-    ) -> (PosterOverlayPassSummary, Vec<(String, PosterOverlayOutcome)>) {
+    ) -> (
+        PosterOverlayPassSummary,
+        Vec<(String, PosterOverlayOutcome)>,
+    ) {
         let mut summary = PosterOverlayPassSummary::default();
         let page = match self.read_page(title_ids).await {
             Ok(page) => page,
@@ -360,7 +366,13 @@ impl AppPosterOverlayServices {
         excluded_facets: &[String],
     ) -> TitleWork {
         match self
-            .render_title(title_id, inputs, prior.clone(), template_svg, excluded_facets)
+            .render_title(
+                title_id,
+                inputs,
+                prior.clone(),
+                template_svg,
+                excluded_facets,
+            )
             .await
         {
             Ok(work) => work,
@@ -402,9 +414,10 @@ impl AppPosterOverlayServices {
         if !inputs.overlay_enabled || facet_excluded {
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
         }
-        let (Some(source_url), Some(source_identity)) =
-            (inputs.poster_source_url.as_deref(), inputs.source_identity())
-        else {
+        let (Some(source_url), Some(source_identity)) = (
+            inputs.poster_source_url.as_deref(),
+            inputs.source_identity(),
+        ) else {
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::NoArtwork));
         };
         let mut state = prior.unwrap_or_else(|| PosterOverlayState {
@@ -458,7 +471,7 @@ impl AppPosterOverlayServices {
                 fetched
             }
         };
-        let original_hash = blake3_hex(&original);
+        let original_hash = source_digest(&original);
         state.original_hash = Some(original_hash.clone());
         let input = input_hash(&original_hash, &version, &fields);
         if let Some(output_hash) = state.output_hash.clone()
@@ -509,7 +522,10 @@ impl AppPosterOverlayServices {
     /// back, and media servers get their originals back where a poster
     /// should no longer be an overlay. Titles of `excluded_facets` are left
     /// as they are.
-    pub async fn reconcile(&self, excluded_facets: &[String]) -> AppResult<PosterOverlayPassSummary> {
+    pub async fn reconcile(
+        &self,
+        excluded_facets: &[String],
+    ) -> AppResult<PosterOverlayPassSummary> {
         let repository = &self.repository;
         // A request made from here on asks for another pass after this one.
         self.update_pass(|pass| pass.queued = false);
@@ -548,7 +564,9 @@ impl AppPosterOverlayServices {
                     (title_id, version)
                 })
                 .collect::<Vec<_>>();
-            repository.restore_presented_poster_versions(&titles).await?;
+            repository
+                .restore_presented_poster_versions(&titles)
+                .await?;
             after = Some(last);
         }
 
@@ -828,10 +846,7 @@ impl AppUseCase {
 
     fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
         self.poster_overlays().ok_or_else(|| {
-            AppError::validation_refused(
-                reasons::UNAVAILABLE,
-                "poster overlays are not available",
-            )
+            AppError::validation_refused(reasons::UNAVAILABLE, "poster overlays are not available")
         })
     }
 
@@ -898,12 +913,12 @@ impl AppUseCase {
                 enabled: switches.get(&connection.id).copied().unwrap_or(false),
                 available: overlays.can_push_to(&connection),
                 silo: connection.is_silo(),
-                counts: counts
-                    .remove(&connection.id)
-                    .unwrap_or_else(|| PosterPushConnectionCounts {
+                counts: counts.remove(&connection.id).unwrap_or_else(|| {
+                    PosterPushConnectionCounts {
                         connection_id: connection.id.clone(),
                         ..PosterPushConnectionCounts::default()
-                    }),
+                    }
+                }),
                 connection_id: connection.id,
                 display_name: connection.display_name,
                 provider: connection.provider,
@@ -1058,7 +1073,7 @@ impl AppUseCase {
                 .unwrap_or_else(|| Id::new().0),
             name: name.to_string(),
             svg: svg.to_string(),
-            content_hash: blake3_hex(svg.as_bytes()),
+            content_hash: template_digest(svg),
             created_at: existing
                 .as_ref()
                 .map(|template| template.created_at)

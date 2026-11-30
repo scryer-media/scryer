@@ -26,9 +26,10 @@ pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_SAMPLE_EDITION_CHARS,
     OverlayAudio, OverlayFields, OverlayHdr, OverlayMediaFacts, OverlayRatingSource,
     OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
-    RENDERER_REVISION, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, blake3_hex, condition_value_set,
+    RENDERER_REVISION, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, condition_value_set,
     condition_values, edition_from_file_name, edition_token, input_hash,
-    is_possible_condition_value, template_version,
+    is_possible_condition_value, output_digest, pushed_bytes_digest, source_digest,
+    template_digest, template_version,
 };
 pub use plex::maintenance_remaining;
 pub use ports::{

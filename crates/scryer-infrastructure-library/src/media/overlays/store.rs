@@ -11,8 +11,8 @@ use chrono::Utc;
 use scryer_application::overlays::{
     MAX_OVERLAY_PARALLELISM, OverlayMediaFacts, PlexCollectionList, PlexCollectionMember,
     PlexCollectionTitle, PosterOverlayInputs, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings,
-    PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
+    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
     PosterPushConnectionCounts, PosterPushState,
 };
 use scryer_application::{AppResult, TitleImageKind};
@@ -575,7 +575,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
 
     async fn get_states(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayState>> {
         self.fetch_by_ids(
-            &format!("SELECT {STATE_COLUMNS} FROM poster_overlay_state WHERE title_id IN ({{ids}})"),
+            &format!(
+                "SELECT {STATE_COLUMNS} FROM poster_overlay_state WHERE title_id IN ({{ids}})"
+            ),
             &[],
             title_ids,
         )
@@ -823,8 +825,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 ],
             )
         }));
-        self.write_all("write_poster_push_states", statements)
-            .await
+        self.write_all("write_poster_push_states", statements).await
     }
 
     async fn list_inactive_push_states(
@@ -1222,4 +1223,3 @@ impl PosterOverlayRepository for PosterOverlayStore {
         Ok(())
     }
 }
-

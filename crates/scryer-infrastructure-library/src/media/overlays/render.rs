@@ -12,7 +12,7 @@ use image::{DynamicImage, ImageReader, Limits, RgbaImage};
 use img_parts::Bytes;
 use img_parts::jpeg::{Jpeg, JpegSegment, markers};
 use resvg::{tiny_skia, usvg};
-use scryer_application::overlays::{PosterOverlayRendered, PosterOverlayVariant, blake3_hex};
+use scryer_application::overlays::{PosterOverlayRendered, PosterOverlayVariant, output_digest};
 use scryer_application::{AppError, AppResult};
 
 use super::template;
@@ -127,7 +127,7 @@ impl OverlayRenderer {
         let output_hash = variants
             .iter()
             .find(|(variant, _)| *variant == PosterOverlayVariant::Full)
-            .map(|(_, bytes)| blake3_hex(bytes))
+            .map(|(_, bytes)| output_digest(bytes))
             .unwrap_or_default();
         Ok(PosterOverlayRendered {
             variants,
@@ -147,13 +147,12 @@ impl OverlayRenderer {
         let options = self.options();
         let resolved =
             template::preprocess_measured(template_svg, values, &FontMeasure::new(&options))?;
-        let tree = usvg::Tree::from_str(&resolved, &options)
-            .map_err(|error| {
-                AppError::validation_refused(
-                    scryer_application::overlays::reasons::TEMPLATE_INVALID,
-                    format!("overlay template: {error}"),
-                )
-            })?;
+        let tree = usvg::Tree::from_str(&resolved, &options).map_err(|error| {
+            AppError::validation_refused(
+                scryer_application::overlays::reasons::TEMPLATE_INVALID,
+                format!("overlay template: {error}"),
+            )
+        })?;
         let (width, height) = base.dimensions();
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or_else(|| AppError::Validation("poster has invalid dimensions".into()))?;
@@ -255,13 +254,12 @@ fn place_custom_logo(base: &mut RgbaImage, bytes: &[u8]) -> AppResult<()> {
 /// decoded within the usual limits and shrunk to at most
 /// `MAX_COLLECTION_LOGO_DIMENSION` on its long side.
 pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
-    let format = image::guess_format(bytes)
-        .map_err(|_| {
-            AppError::validation_refused(
-                scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
-                "the logo is not an image Scryer can read",
-            )
-        })?;
+    let format = image::guess_format(bytes).map_err(|_| {
+        AppError::validation_refused(
+            scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
+            "the logo is not an image Scryer can read",
+        )
+    })?;
     if !matches!(
         format,
         image::ImageFormat::Png | image::ImageFormat::Jpeg | image::ImageFormat::WebP

@@ -415,8 +415,14 @@ async fn seed(datastore: &StoreDatastore) {
     .await;
     // Two cuts, so Plex may show the movie as two versions.
     for (id, path) in [
-        ("file-v1", "/movies/Versions/Versions {edition-Theatrical Cut}.mkv"),
-        ("file-v2", "/movies/Versions/Versions {edition-Special Edition}.mkv"),
+        (
+            "file-v1",
+            "/movies/Versions/Versions {edition-Theatrical Cut}.mkv",
+        ),
+        (
+            "file-v2",
+            "/movies/Versions/Versions {edition-Special Edition}.mkv",
+        ),
     ] {
         exec(
             datastore,

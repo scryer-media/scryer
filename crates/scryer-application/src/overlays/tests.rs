@@ -73,7 +73,7 @@ fn input_hash_components_cannot_be_shifted_into_each_other() {
 fn template_version_carries_spec_version_and_content_hash() {
     let version = template_version("<svg/>");
     assert!(version.starts_with(&format!("{TEMPLATE_SPEC_VERSION}.{RENDERER_REVISION}:")));
-    assert!(version.ends_with(&blake3_hex(b"<svg/>")));
+    assert!(version.ends_with(&template_digest("<svg/>")));
 }
 
 #[test]

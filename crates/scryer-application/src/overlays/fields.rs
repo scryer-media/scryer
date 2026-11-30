@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use crate::TitleExternalRating;
+use crate::helpers::{HashDomain, blake3_identity_hex, blake3_identity_hex_of_bytes};
 
 /// Probe and parse facts for one media file, as stored on `media_files`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1210,8 +1211,26 @@ pub const TEMPLATE_SPEC_VERSION: u32 = 1;
 /// settings, output sizes, font), so every poster rebuilds once.
 pub const RENDERER_REVISION: u32 = 1;
 
-pub fn blake3_hex(bytes: &[u8]) -> String {
-    blake3::hash(bytes).to_hex().to_string()
+/// Digest of an image an overlay is drawn from: an original poster or an
+/// uploaded collection logo.
+pub fn source_digest(bytes: &[u8]) -> String {
+    blake3_identity_hex_of_bytes(HashDomain::PosterOverlaySource, bytes)
+}
+
+/// Digest of a template body.
+pub fn template_digest(svg: &str) -> String {
+    blake3_identity_hex(HashDomain::PosterOverlayTemplate, svg)
+}
+
+/// Digest of a rendered poster the web client is served; its ETag.
+pub fn output_digest(bytes: &[u8]) -> String {
+    blake3_identity_hex_of_bytes(HashDomain::PosterOverlayOutput, bytes)
+}
+
+/// Digest of a poster copy pushed to a media server, kept to tell whether
+/// the server still shows what was sent.
+pub fn pushed_bytes_digest(bytes: &[u8]) -> String {
+    blake3_identity_hex_of_bytes(HashDomain::PosterOverlayPushedBytes, bytes)
 }
 
 /// `template_version` for a template body: the contract version, renderer
@@ -1220,17 +1239,19 @@ pub fn blake3_hex(bytes: &[u8]) -> String {
 pub fn template_version(svg: &str) -> String {
     format!(
         "{TEMPLATE_SPEC_VERSION}.{RENDERER_REVISION}:{}",
-        blake3_hex(svg.as_bytes())
+        template_digest(svg)
     )
 }
 
-/// `blake3(original_hash + template_version + resolved field values)`.
+/// Identity of everything one poster is drawn from. The original's digest
+/// and the template version are hex and dotted digits, so the NUL between
+/// them and the field values cannot be forged by either.
 pub fn input_hash(original_hash: &str, template_version: &str, fields: &OverlayFields) -> String {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(original_hash.as_bytes());
-    hasher.update(b"\0");
-    hasher.update(template_version.as_bytes());
-    hasher.update(b"\0");
-    hasher.update(fields.canonical().as_bytes());
-    hasher.finalize().to_hex().to_string()
+    blake3_identity_hex(
+        HashDomain::PosterOverlayInput,
+        format!(
+            "{original_hash}\0{template_version}\0{}",
+            fields.canonical()
+        ),
+    )
 }

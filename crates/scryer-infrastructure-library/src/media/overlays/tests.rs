@@ -235,7 +235,7 @@ fn render_composites_badges_and_marks_every_variant() {
     );
     assert_eq!(
         rendered.output_hash,
-        scryer_application::overlays::blake3_hex(&rendered.variants[0].1)
+        scryer_application::overlays::output_digest(&rendered.variants[0].1)
     );
 }
 

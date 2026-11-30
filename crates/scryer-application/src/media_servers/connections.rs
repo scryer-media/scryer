@@ -389,9 +389,7 @@ impl AppUseCase {
                 emby_server_id,
                 emby_connect_enabled,
                 // An empty address clears it; absent keeps the stored one.
-                patch
-                    .silo_api_url
-                    .or_else(|| existing.silo_api_url.clone()),
+                patch.silo_api_url.or_else(|| existing.silo_api_url.clone()),
                 patch
                     .path_mappings
                     .unwrap_or_else(|| existing.path_mappings.clone()),
