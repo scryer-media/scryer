@@ -713,9 +713,9 @@ fn backend_graphql_auth_runtime_state_looks_ready(
     authless_headers: Option<(&str, &str)>,
 ) -> bool {
     let body = r#"{"query":"query { authRuntimeState { effectiveFormLoginEnabled skipLoginForLocalIps } }"}"#;
-    let authless_headers = authless_headers
-        .map(|(cookie, proof)| format!("Cookie: {cookie}\r\nx-scryer-web-client: {proof}\r\n"))
-        .unwrap_or_default();
+    let authless_headers = authless_headers.map_or_default(|(cookie, proof)| {
+        format!("Cookie: {cookie}\r\nx-scryer-web-client: {proof}\r\n")
+    });
     let request = format!(
         "POST /graphql HTTP/1.1\r\n\
 Host: 127.0.0.1:{port}\r\n\
@@ -1462,8 +1462,7 @@ fn install_signal_forwarder(process_ids: &[u32]) -> Result<SignalForwarder> {
             shutdown_requested_for_thread.store(true, Ordering::SeqCst);
             let process_groups = process_groups_for_thread
                 .lock()
-                .map(|groups| groups.clone())
-                .unwrap_or_default();
+                .map_or_default(|groups| groups.clone());
             for process_id in process_groups {
                 let _ = signal_process_group(process_id, signal);
             }
