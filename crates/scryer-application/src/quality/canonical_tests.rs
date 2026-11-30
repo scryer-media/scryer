@@ -988,6 +988,9 @@ fn arr_file_evidence_and_native_rescore_keep_both_atmos_and_its_base_codec() {
 fn arr_file_evidence_uses_local_probe_even_when_facts_are_absent() {
     let unprobed = crate::TitleMediaFile {
         scene_name: Some("Portmere.2024.2160p.BluRay.DV.TrueHD.Atmos-GRP".into()),
+        quality_label: Some("2160p".into()),
+        resolution: Some("2160p".into()),
+        video_codec_parsed: Some(VideoCodec::H265),
         arr_file_evidence: Some(Box::new(crate::ArrFileEvidence {
             source: Some(crate::release_parser::ReleaseSource::BluRay),
             is_remux: Some(true),
@@ -1009,19 +1012,30 @@ fn arr_file_evidence_uses_local_probe_even_when_facts_are_absent() {
 
     let probed = crate::TitleMediaFile {
         scan_status: "scanned".into(),
-        video_width: Some(1920),
-        video_height: Some(1080),
-        audio_codec: Some("AAC".into()),
         ..unprobed
     };
     let parsed = announced_parse_from_media_file(&probed);
+    assert_eq!(parsed.quality.as_deref(), Some("2160p"));
+    assert_eq!(parsed.video_codec, Some(VideoCodec::H265));
+    assert!(!parsed.is_atmos && !parsed.is_dolby_vision && !parsed.has_hdr_fallback);
+    assert!(parsed.languages_audio.is_empty());
+
+    let measured = crate::TitleMediaFile {
+        video_width: Some(1920),
+        video_height: Some(1080),
+        video_codec: Some(VideoCodec::H264),
+        audio_codec: Some("AAC".into()),
+        ..probed
+    };
+    let parsed = announced_parse_from_media_file(&measured);
     assert_eq!(parsed.quality.as_deref(), Some("1080p"));
+    assert_eq!(parsed.video_codec, Some(VideoCodec::H264));
     assert_eq!(parsed.audio, Some(crate::release_parser::AudioCodec::Aac));
     assert!(!parsed.is_atmos && !parsed.is_dolby_vision && !parsed.has_hdr_fallback);
     assert!(parsed.languages_audio.is_empty());
     assert_eq!(parsed.source, arr.source);
     assert!(parsed.is_remux);
-    let rule_file = analyzed_facts_from_media_file(&probed)
+    let rule_file = analyzed_facts_from_media_file(&measured)
         .rule_file_doc
         .unwrap();
     assert_eq!(rule_file.dovi_profile, None);

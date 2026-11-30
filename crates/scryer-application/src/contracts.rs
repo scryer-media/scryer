@@ -1541,7 +1541,12 @@ impl InsertMediaFileInput {
             .clone()
             .or_else(|| parsed.and_then(|parsed| parsed.quality.clone()));
         self.quality_label = quality.clone().or(self.quality_label);
-        self.resolution = quality.or(self.resolution);
+        let labels = evidence.media.derived_labels();
+        self.resolution = labels.resolution.or(quality).or(self.resolution);
+        self.video_codec_parsed = labels
+            .video_codec
+            .or_else(|| parsed.and_then(|parsed| parsed.video_codec))
+            .or(self.video_codec_parsed);
         evidence.source = evidence
             .source
             .or_else(|| parsed.and_then(|parsed| parsed.source));

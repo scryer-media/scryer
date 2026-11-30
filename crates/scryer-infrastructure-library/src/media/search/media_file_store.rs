@@ -1349,6 +1349,111 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn attach_arr_evidence_to_scanned_media_files(
+        &self,
+        title_id: &str,
+        files: &[(String, InsertMediaFileInput)],
+    ) -> AppResult<Vec<String>> {
+        #[derive(serde::Serialize)]
+        struct Adoption<'a> {
+            file_id: &'a str,
+            file_path: &'a str,
+            size_bytes: i64,
+            scene_name: Option<&'a str>,
+            release_group: Option<&'a str>,
+            edition: Option<&'a str>,
+            source_type: Option<&'a str>,
+            quality_label: Option<&'a str>,
+            resolution: Option<&'a str>,
+            evidence: &'a scryer_application::ArrFileEvidence,
+        }
+        let rows: Vec<_> = files
+            .iter()
+            .filter_map(|(id, input)| {
+                Some(Adoption {
+                    file_id: id,
+                    file_path: &input.file_path,
+                    size_bytes: input.size_bytes,
+                    scene_name: input.scene_name.as_deref(),
+                    release_group: input.release_group.as_deref(),
+                    edition: input.edition.as_deref(),
+                    source_type: input.source_type.as_deref(),
+                    quality_label: input.quality_label.as_deref(),
+                    resolution: input.resolution.as_deref(),
+                    evidence: input.arr_file_evidence.as_deref()?,
+                })
+            })
+            .collect();
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let (incoming, release_only, full_evidence) = match dialect_for_datastore(&self.datastore) {
+            SqlDialect::Sqlite => (
+                "SELECT json_extract(value, '$.file_id') AS file_id,
+                        json_extract(value, '$.file_path') AS file_path,
+                        json_extract(value, '$.size_bytes') AS size_bytes,
+                        json_extract(value, '$.scene_name') AS scene_name,
+                        json_extract(value, '$.release_group') AS release_group,
+                        json_extract(value, '$.edition') AS edition,
+                        json_extract(value, '$.source_type') AS source_type,
+                        json_extract(value, '$.quality_label') AS quality_label,
+                        json_extract(value, '$.resolution') AS resolution,
+                        json_extract(value, '$.evidence') AS evidence
+                 FROM json_each({})",
+                "json_remove(incoming.evidence, '$.media', '$.atmos')",
+                "incoming.evidence",
+            ),
+            SqlDialect::Postgres => (
+                "SELECT * FROM jsonb_to_recordset(CAST({} AS jsonb)) AS entry(
+                    file_id TEXT, file_path TEXT, size_bytes BIGINT, scene_name TEXT,
+                    release_group TEXT, edition TEXT, source_type TEXT, quality_label TEXT,
+                    resolution TEXT, evidence JSONB)",
+                "(incoming.evidence - 'media' - 'atmos')::text",
+                "incoming.evidence::text",
+            ),
+        };
+        let query = format!(
+            "WITH incoming AS ({incoming})
+             UPDATE media_files AS media SET
+               scene_name = COALESCE(NULLIF(media.scene_name, ''), incoming.scene_name, media.scene_name),
+               release_group = COALESCE(NULLIF(media.release_group, ''), incoming.release_group, media.release_group),
+               edition = COALESCE(NULLIF(media.edition, ''), incoming.edition, media.edition),
+               source_type = COALESCE(NULLIF(media.source_type, ''), incoming.source_type, media.source_type),
+               quality_id = COALESCE(NULLIF(media.quality_id, ''), incoming.quality_label, media.quality_id),
+               resolution = COALESCE(NULLIF(media.resolution, ''), incoming.resolution, media.resolution),
+               arr_file_evidence = CASE
+                   WHEN media.scan_status = 'scanned' OR media.analysis_revision > 0 THEN {release_only}
+                   ELSE {full_evidence}
+               END
+             FROM incoming
+             WHERE media.id = incoming.file_id AND media.title_id = {{}}
+               AND media.file_path = incoming.file_path AND media.size_bytes = incoming.size_bytes
+               AND media.grabbed_release_title IS NULL AND media.indexer_source IS NULL
+               AND media.arr_file_evidence IS NULL
+             RETURNING id"
+        );
+        let args = [
+            SqlArg::Text(canonical_json_text(&rows)?),
+            SqlArg::Text(title_id.to_string()),
+        ];
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "attach_arr_evidence_to_scanned_media_files",
+            move |tx| {
+                let (query, args) = (query.clone(), args.clone());
+                Box::pin(async move {
+                    SqlRuntime::fetch_all(SqlExec::Tx(tx), &query, &args)
+                        .await?
+                        .iter()
+                        .map(|row| row.text("id"))
+                        .collect()
+                })
+            },
+        )
+        .await
+    }
+
     async fn claim_import_destination(
         &self,
         input: &InsertMediaFileInput,
@@ -3803,15 +3908,22 @@ fn media_analysis_update(
         )?)?)),
     ];
     let labels = analysis.derived_labels();
-    let arr_release_evidence = match dialect {
-        SqlDialect::Sqlite => "json_remove(arr_file_evidence, '$.media', '$.atmos')",
-        SqlDialect::Postgres => "(arr_file_evidence::jsonb - 'media' - 'atmos')::text",
+    let (arr_release_evidence, arr_video_codec) = match dialect {
+        SqlDialect::Sqlite => (
+            "json_remove(arr_file_evidence, '$.media', '$.atmos')",
+            "json_extract(arr_file_evidence, '$.media.video_codec')",
+        ),
+        SqlDialect::Postgres => (
+            "(arr_file_evidence::jsonb - 'media' - 'atmos')::text",
+            "arr_file_evidence::jsonb -> 'media' ->> 'video_codec'",
+        ),
     };
     Ok(MediaAnalysisUpdate {
         analysis_args,
-        sql: format!("UPDATE media_files SET
-                resolution = COALESCE({{}}, CASE WHEN arr_file_evidence IS NULL THEN resolution END),
-                video_codec_parsed = COALESCE({{}}, CASE WHEN arr_file_evidence IS NULL THEN video_codec_parsed END),
+        sql: format!(
+            "UPDATE media_files SET
+                resolution = COALESCE({{}}, resolution),
+                video_codec_parsed = COALESCE({{}}, video_codec_parsed, {arr_video_codec}),
                 arr_file_evidence = {arr_release_evidence},
                 audio_codec_parsed = {{}},
                 audio_channels_parsed = {{}},
@@ -3838,7 +3950,8 @@ fn media_analysis_update(
                 analysis_attempt_source = NULL,
                 has_multiaudio = {{}},
                 scan_status = 'scanned'
-             WHERE id = {{}}"),
+             WHERE id = {{}}"
+        ),
         args: vec![
             SqlArg::OptText(labels.resolution),
             SqlArg::OptText(labels.video_codec.as_ref().map(ToString::to_string)),
@@ -5097,6 +5210,7 @@ mod tests {
             release_type: Some(ArrFileReleaseType::SingleEpisode),
             atmos: Some(true),
             media: MediaFileAnalysis {
+                video_codec: Some(VideoCodec::H265),
                 video_width: Some(3840),
                 video_height: Some(2160),
                 video_hdr_format: Some("Dolby Vision + HDR10".into()),
@@ -5145,6 +5259,28 @@ mod tests {
 
         assert!(
             store
+                .update_media_file_analysis_if_unchanged(&files[0], MediaFileAnalysis::default())
+                .await
+                .unwrap()
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let empty_probe = files.first().unwrap();
+        assert_eq!(empty_probe.resolution.as_deref(), Some("2160p"));
+        assert_eq!(empty_probe.video_codec_parsed, Some(VideoCodec::H265));
+        assert_eq!(empty_probe.video_codec, None);
+        assert_eq!(empty_probe.dovi_profile, None);
+        assert!(empty_probe.audio_languages.is_empty());
+        assert!(
+            empty_probe
+                .arr_file_evidence
+                .as_ref()
+                .unwrap()
+                .atmos
+                .is_none()
+        );
+
+        assert!(
+            store
                 .update_media_file_analysis_if_unchanged(
                     &files[0],
                     MediaFileAnalysis {
@@ -5170,6 +5306,129 @@ mod tests {
         assert_eq!(arr.release_type, Some(ArrFileReleaseType::SingleEpisode));
         assert_eq!(arr.atmos, None);
         assert_eq!(arr.media.video_width, None);
+    }
+
+    #[tokio::test]
+    async fn arr_evidence_batch_only_fills_eligible_existing_scanned_files() {
+        use scryer_application::{ArrFileEvidence, ReleaseSource, VideoCodec};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("arr-existing.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("arr-existing-title");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let evidence = ArrFileEvidence {
+            scene_name: Some("Keel.2024.2160p.BluRay.REMUX-HarborCut".into()),
+            release_group: Some("HarborCut".into()),
+            edition: Some("Extended".into()),
+            quality: Some("2160p".into()),
+            source: Some(ReleaseSource::BluRay),
+            is_remux: Some(true),
+            atmos: Some(true),
+            media: MediaFileAnalysis {
+                video_codec: Some(VideoCodec::H265),
+                video_width: Some(3840),
+                video_height: Some(2160),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut candidates = Vec::new();
+        for name in ["offline", "probed", "grabbed", "indexed", "changed"] {
+            let input = InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: format!("/data/series/{name}.mkv"),
+                size_bytes: 4_000,
+                role: MediaFileRole::Additional,
+                scene_name: Some("Original local label".into()),
+                release_group: Some(String::new()),
+                grabbed_release_title: (name == "grabbed").then(|| "Local.Grab-GRP".into()),
+                indexer_source: (name == "indexed").then(|| "Synthetic Indexer".into()),
+                ..Default::default()
+            };
+            let id = store.insert_media_file(&input).await.unwrap();
+            if name == "probed" {
+                store
+                    .update_media_file_analysis(
+                        &id,
+                        MediaFileAnalysis {
+                            video_width: Some(1920),
+                            video_height: Some(1080),
+                            ..Default::default()
+                        },
+                    )
+                    .await
+                    .unwrap();
+            }
+            candidates.push((
+                id,
+                InsertMediaFileInput {
+                    size_bytes: if name == "changed" { 4_001 } else { 4_000 },
+                    ..input
+                }
+                .with_arr_file_evidence(evidence.clone()),
+            ));
+        }
+
+        let mut updated = store
+            .attach_arr_evidence_to_scanned_media_files(&title.id, &candidates)
+            .await
+            .unwrap();
+        updated.sort();
+        let mut expected = [candidates[0].0.clone(), candidates[1].0.clone()];
+        expected.sort();
+        assert_eq!(updated, expected);
+        assert!(
+            store
+                .attach_arr_evidence_to_scanned_media_files(&title.id, &candidates)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        let mut files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let offline = files
+            .iter()
+            .find(|file| file.id == candidates[0].0)
+            .unwrap();
+        assert_eq!(offline.role, MediaFileRole::Additional);
+        assert_eq!(offline.scene_name.as_deref(), Some("Original local label"));
+        assert_eq!(offline.release_group.as_deref(), Some("HarborCut"));
+        assert_eq!(offline.edition.as_deref(), Some("Extended"));
+        assert_eq!(offline.source_type.as_deref(), Some("Remux"));
+        assert_eq!(offline.resolution.as_deref(), Some("2160p"));
+        let offline_evidence = offline.arr_file_evidence.as_ref().unwrap();
+        assert_eq!(offline_evidence.atmos, Some(true));
+        assert_eq!(offline_evidence.media.video_width, Some(3840));
+
+        let probed = files
+            .iter()
+            .find(|file| file.id == candidates[1].0)
+            .unwrap();
+        assert_eq!(probed.resolution.as_deref(), Some("1080p"));
+        let probed_evidence = probed.arr_file_evidence.as_ref().unwrap();
+        assert_eq!(probed_evidence.atmos, None);
+        assert_eq!(probed_evidence.media.video_width, None);
+        assert!(
+            files
+                .iter()
+                .filter(|file| !updated.contains(&file.id))
+                .all(|file| file.arr_file_evidence.is_none())
+        );
+
+        store
+            .update_media_file_analysis(&candidates[0].0, MediaFileAnalysis::default())
+            .await
+            .unwrap();
+        files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let offline = files
+            .iter()
+            .find(|file| file.id == candidates[0].0)
+            .unwrap();
+        assert_eq!(offline.video_codec_parsed, Some(VideoCodec::H265));
+        assert_eq!(offline.video_codec, None);
     }
 
     #[tokio::test]

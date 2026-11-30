@@ -10498,6 +10498,18 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Fill missing release labels and evidence on the verified existing file
+    /// rows of one title. Returns the IDs updated by the guarded write.
+    async fn attach_arr_evidence_to_scanned_media_files(
+        &self,
+        _title_id: &str,
+        _files: &[(String, InsertMediaFileInput)],
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "attaching Arr evidence to scanned media files is unavailable".into(),
+        ))
+    }
+
     async fn score_evaluation_episode_ids(&self, file: &TitleMediaFile) -> AppResult<Vec<String>> {
         let mut ids: Vec<_> = self
             .list_media_files_for_title(&file.title_id)

@@ -1127,15 +1127,13 @@ fn parse_stored_release(
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or_default();
+    let arr = file.arr_file_evidence.as_deref();
     let mut parsed = file
         .grabbed_release_title
         .as_deref()
+        .or_else(|| arr?.grabbed_release_title.as_deref())
         .map(crate::release_parser::parse_release_metadata)
-        .or_else(|| {
-            file.arr_file_evidence
-                .as_deref()?
-                .preferred_member_release()
-        })
+        .or_else(|| arr?.preferred_member_release())
         .unwrap_or_else(|| {
             crate::release_parser::parse_release_metadata(
                 file.scene_name.as_deref().unwrap_or(fallback),
@@ -1184,7 +1182,7 @@ fn parse_stored_release(
         parsed.edition = Some(edition.clone());
     }
 
-    if let Some(arr) = &file.arr_file_evidence {
+    if let Some(arr) = arr {
         if let Some(source) = arr.source {
             parsed.source = Some(source);
             parsed.is_bd_disk = source == crate::release_parser::ReleaseSource::BrDisk;
@@ -1204,10 +1202,14 @@ fn parse_stored_release(
         }
         if file.has_published_local_analysis() {
             // Remux, source, identity and revision describe the release.
-            // Every stream fact below now comes from the file's own probe,
-            // including a probe that reports no value for a field.
-            parsed.quality = None;
-            parsed.video_codec = None;
+            // The probe owns technical facts. Keep the stored resolution and
+            // video codec labels when it could not measure those fields.
+            parsed.quality = crate::types::stored_quality_label(
+                file.resolution.as_deref(),
+                file.quality_label.as_deref(),
+            )
+            .map(str::to_owned);
+            parsed.video_codec = file.video_codec_parsed;
             parsed.video_encoding = None;
             parsed.audio = None;
             parsed.audio_codecs.clear();
