@@ -18,6 +18,28 @@ fn path_overlaps(left: &str, right: &str) -> bool {
     crate::catalog_workflow::library_root_paths_overlap(left, right)
 }
 
+/// A client whose status read is refused with a coded reason (a Weaver older
+/// than Scryer supports, say) is reported as an error under that reason. Any
+/// other status failure is left to the client's own retry and backoff.
+fn download_client_status_refusal(
+    config_name: &str,
+    error: &AppError,
+) -> Option<HealthCheckResult> {
+    let AppError::ValidationRefused {
+        message, reason, ..
+    } = error
+    else {
+        return None;
+    };
+    Some(HealthCheckResult {
+        source: "DownloadClient".into(),
+        status: HealthCheckStatus::Error,
+        message: format!("Download client '{config_name}': {message}"),
+        reason: Some(reason),
+        facts: Vec::new(),
+    })
+}
+
 fn download_client_status_health_results(
     config_name: &str,
     status: &DownloadClientStatus,
@@ -417,7 +439,10 @@ impl AppUseCase {
                 .await
             {
                 Ok(status) => status,
-                Err(_) => continue,
+                Err(error) => {
+                    results.extend(download_client_status_refusal(&config.name, &error));
+                    continue;
+                }
             };
 
             results.extend(download_client_status_health_results(
@@ -880,6 +905,27 @@ mod tests {
                 .message
                 .contains("/srv/downloads/complete/series overlaps /srv/downloads/complete/series")
         );
+    }
+
+    #[test]
+    fn download_client_status_refusal_is_reported_under_its_reason() {
+        let refused = AppError::validation_refused(
+            "ACQUISITION_SYNTHETIC_STATUS_REFUSED",
+            "this client is too old",
+        );
+        let result = download_client_status_refusal("Synthetic Weaver", &refused)
+            .expect("a coded refusal is reported");
+        assert_eq!(result.source, "DownloadClient");
+        assert_eq!(result.status, HealthCheckStatus::Error);
+        assert_eq!(result.reason, Some("ACQUISITION_SYNTHETIC_STATUS_REFUSED"));
+        assert_eq!(
+            result.message,
+            "Download client 'Synthetic Weaver': this client is too old"
+        );
+
+        // An uncoded failure stays with the client's own retry and backoff.
+        let failed = AppError::Repository("connection refused".to_string());
+        assert!(download_client_status_refusal("Synthetic Weaver", &failed).is_none());
     }
 
     fn health_result(source: &str, status: HealthCheckStatus) -> HealthCheckResult {

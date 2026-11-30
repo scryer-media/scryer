@@ -356,6 +356,17 @@ pub async fn start_weaver_subscription_bridge(
                 consecutive_failures = 0;
                 stop_fallback_poller(&mut poll_cancel);
             }
+            SubscriptionOutcome::Unsupported(message) => {
+                warn!(
+                    reason = crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
+                    client_id = bridge_client.client_id.as_str(),
+                    message = message.as_str(),
+                    "weaver is older than Scryer supports; not subscribing"
+                );
+                consecutive_failures = 0;
+                stop_fallback_poller(&mut poll_cancel);
+                backoff_secs = max_backoff;
+            }
         }
 
         // Exponential backoff before reconnect.
@@ -553,6 +564,27 @@ enum SubscriptionOutcome {
     /// Was active but later disconnected. Backoff should be reset since the
     /// connection *did* work, but we still need to reconnect.
     Disconnected(String),
+    /// The Weaver is older than Scryer supports. Nothing is subscribed or
+    /// polled; the bridge checks again at its longest backoff.
+    Unsupported(String),
+}
+
+/// The version refusal for a Weaver older than Scryer supports. Any other
+/// failure to read the version is left to the WebSocket connect, which
+/// reports it the usual way.
+async fn unsupported_weaver(bridge_client: &WeaverSubscriptionBridgeClient) -> Option<String> {
+    match bridge_client
+        .download_client
+        .ensure_supported_version()
+        .await
+    {
+        Err(scryer_application::AppError::ValidationRefused {
+            reason: crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
+            message,
+            ..
+        }) => Some(message),
+        _ => None,
+    }
 }
 
 /// What the bridge keeps across reconnects.
@@ -704,6 +736,9 @@ async fn run_subscription(
     token: &CancellationToken,
     stream_state: &mut BridgeStreamState,
 ) -> SubscriptionOutcome {
+    if let Some(message) = unsupported_weaver(bridge_client).await {
+        return SubscriptionOutcome::Unsupported(message);
+    }
     let uri: tokio_tungstenite::tungstenite::http::Uri = match bridge_client.ws_url.parse() {
         Ok(uri) => uri,
         Err(e) => return SubscriptionOutcome::ConnectError(format!("invalid WebSocket URL: {e}")),

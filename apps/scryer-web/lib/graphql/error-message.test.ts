@@ -139,6 +139,38 @@ test("a missing-drive refusal names the folder and the drive from its facts", ()
   }
 });
 
+test("a Weaver version refusal names the required and reported versions from its facts", () => {
+  const refusal = (facts: Record<string, unknown>) => ({
+    graphQLErrors: [
+      {
+        message: "server sentence",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "ACQUISITION_WEAVER_VERSION_UNSUPPORTED",
+          ...facts,
+        },
+      },
+    ],
+  });
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      refusal({ requiredVersion: "0.17.6", reportedVersion: "0.17.5" }),
+      "Failed",
+    ),
+    "Weaver 0.17.6 or newer is required; this Weaver reports version 0.17.5.",
+  );
+  for (const facts of [
+    {},
+    { requiredVersion: "0.17.6" },
+    { reportedVersion: 5 },
+  ]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
+      "This Weaver is older than Scryer supports. Update Weaver.",
+    );
+  }
+});
+
 test("password refusals interpolate validated minima and localize missing or malformed facts", async () => {
   await loadLocaleDictionary("fr");
   for (const minLength of [8, 24, "16"]) {

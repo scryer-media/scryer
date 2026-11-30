@@ -5,9 +5,9 @@ use chrono::{DateTime, Utc};
 use reqwest::multipart;
 use scryer_application::disk::{Disk, Open, PathReading};
 use scryer_application::{
-    AppError, AppResult, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
-    NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, ResolvedDownloadArtifact,
-    StagedNzbStore, plugin_codes,
+    AppError, AppResult, DownloadClient, DownloadClientAddRequest, DownloadClientStatus,
+    DownloadGrabResult, NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction,
+    ResolvedDownloadArtifact, StagedNzbStore, plugin_codes,
 };
 use scryer_domain::{
     ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
@@ -552,8 +552,51 @@ struct SystemMetricsPayload {
 
 #[derive(Debug, Deserialize)]
 struct VersionPayload {
-    #[serde(rename = "version")]
-    _version: String,
+    version: String,
+}
+
+/// The oldest Weaver Scryer works with. Torrent jobs are read through
+/// `Torrent.infohashV1`, which Weaver serves from 0.17.6.
+const MIN_WEAVER_VERSION: (u64, u64, u64) = (0, 17, 6);
+
+/// `major.minor.patch` from the version Weaver reports. A pre-release or
+/// build suffix is ignored, so a development build of a supported release
+/// counts as that release.
+fn parse_weaver_version(reported: &str) -> Option<(u64, u64, u64)> {
+    let core = reported.trim().trim_start_matches('v');
+    let core = core.split(['-', '+']).next()?;
+    let mut parts = core.split('.');
+    let version = (
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    );
+    parts.next().is_none().then_some(version)
+}
+
+/// The refusal for a Weaver older than [`MIN_WEAVER_VERSION`], or one whose
+/// version cannot be read as a release number.
+fn unsupported_weaver_version(reported: &str) -> Option<AppError> {
+    if parse_weaver_version(reported).is_some_and(|version| version >= MIN_WEAVER_VERSION) {
+        return None;
+    }
+    let (major, minor, patch) = MIN_WEAVER_VERSION;
+    let required = format!("{major}.{minor}.{patch}");
+    let reported = reported.trim();
+    Some(AppError::validation_refused_with_facts(
+        crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
+        format!("Weaver {required} or newer is required; this Weaver reports version {reported}"),
+        vec![
+            scryer_application::RefusalFact::new(
+                crate::error_reasons::WEAVER_REQUIRED_VERSION_FACT,
+                required,
+            ),
+            scryer_application::RefusalFact::new(
+                crate::error_reasons::WEAVER_REPORTED_VERSION_FACT,
+                reported,
+            ),
+        ],
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -999,8 +1042,65 @@ impl WeaverDownloadClient {
     }
 
     /// Same request, but a refusal keeps Weaver's error code so the caller
-    /// can route on it.
+    /// can route on it. A schema refusal from a Weaver older than
+    /// [`MIN_WEAVER_VERSION`] becomes the version refusal.
     async fn graphql_request_typed<T>(
+        &self,
+        policy: RequestPolicy,
+        query: &str,
+        variables: Value,
+    ) -> Result<T, WeaverRequestError>
+    where
+        T: DeserializeOwned,
+    {
+        let result = self
+            .graphql_request_unchecked(policy, query, variables)
+            .await;
+        self.explain_schema_refusal(result).await
+    }
+
+    /// A document this Weaver's schema does not know means it is older than
+    /// Scryer supports when its version says so. Only then is the version
+    /// read, and the schema refusal stands when that read fails.
+    async fn explain_schema_refusal<T>(
+        &self,
+        result: Result<T, WeaverRequestError>,
+    ) -> Result<T, WeaverRequestError> {
+        match result {
+            Err(WeaverRequestError::Refused(refusal)) if refusal.schema_feature.is_some() => {
+                match self.read_version().await {
+                    Ok(reported) => match unsupported_weaver_version(&reported) {
+                        Some(error) => Err(WeaverRequestError::Failed(error)),
+                        None => Err(WeaverRequestError::Refused(refusal)),
+                    },
+                    Err(_) => Err(WeaverRequestError::Refused(refusal)),
+                }
+            }
+            other => other,
+        }
+    }
+
+    /// The version this Weaver reports.
+    async fn read_version(&self) -> Result<String, WeaverRequestError> {
+        self.graphql_request_unchecked::<VersionPayload>(
+            self.read_policy("weaver_version"),
+            graphql_docs::VERSION_COMPAT_QUERY,
+            json!({}),
+        )
+        .await
+        .map(|payload| payload.version)
+    }
+
+    /// Refuses a Weaver older than [`MIN_WEAVER_VERSION`].
+    pub async fn ensure_supported_version(&self) -> AppResult<()> {
+        let reported = self.read_version().await.map_err(AppError::from)?;
+        match unsupported_weaver_version(&reported) {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+
+    async fn graphql_request_unchecked<T>(
         &self,
         policy: RequestPolicy,
         query: &str,
@@ -1125,9 +1225,12 @@ impl WeaverDownloadClient {
             "weaver submit stage"
         );
 
-        Self::parse_graphql_response(status, &body)
+        self.explain_schema_refusal(Self::parse_graphql_response_typed(status, &body))
+            .await
+            .map_err(AppError::from)
     }
 
+    #[cfg(test)]
     fn parse_graphql_response<T>(status: reqwest::StatusCode, body: &str) -> AppResult<T>
     where
         T: DeserializeOwned,
@@ -1194,20 +1297,15 @@ impl WeaverDownloadClient {
             .with_backoff(Duration::from_secs(1), Duration::from_secs(15))
     }
 
-    /// Test connectivity by querying metrics.
+    /// Test connectivity: the Weaver must be one Scryer supports, then its
+    /// metrics are read.
     pub async fn test_connection(&self) -> AppResult<String> {
-        match self
-            .graphql_request::<SystemMetricsPayload>(graphql_docs::TEST_CONNECTION_QUERY, json!({}))
-            .await
-        {
-            Ok(_) => {}
-            Err(error) if is_weaver_schema_error(&error, WeaverSchemaFeature::SystemMetrics) => {
-                let _: VersionPayload = self
-                    .graphql_request(graphql_docs::VERSION_COMPAT_QUERY, json!({}))
-                    .await?;
-            }
-            Err(error) => return Err(error),
-        }
+        self.ensure_supported_version().await?;
+        self.graphql_request::<SystemMetricsPayload>(
+            graphql_docs::TEST_CONNECTION_QUERY,
+            json!({}),
+        )
+        .await?;
         Ok("weaver".to_string())
     }
 
@@ -2768,6 +2866,18 @@ impl DownloadClient for WeaverDownloadClient {
         WeaverDownloadClient::test_connection(self).await
     }
 
+    /// The Weaver's version, refused when it is older than Scryer supports.
+    async fn get_client_status(&self) -> AppResult<DownloadClientStatus> {
+        let reported = self.read_version().await.map_err(AppError::from)?;
+        if let Some(error) = unsupported_weaver_version(&reported) {
+            return Err(error);
+        }
+        Ok(DownloadClientStatus {
+            version: Some(reported),
+            ..DownloadClientStatus::default()
+        })
+    }
+
     async fn list_queue(&self) -> AppResult<Vec<DownloadQueueItem>> {
         let jobs = self.query_queue_items(None, false).await?;
         Ok(jobs.iter().map(weaver_item_to_queue_item).collect())
@@ -3404,6 +3514,8 @@ mod tests {
     #[tokio::test]
     async fn older_weaver_rejects_password_retry_without_an_uncertain_claim() {
         let server = MockServer::start().await;
+        // A supported Weaver, so the schema refusal is the retry's own answer.
+        mount_version(&server, "0.17.6").await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
@@ -5800,7 +5912,8 @@ mod tests {
             matches!(error, AppError::DownloadSubmitUnavailable(_)),
             "{error:?}"
         );
-        assert_eq!(request_bodies(&server).await.len(), 1);
+        // The probe, then the version read that explains its schema refusal.
+        assert_eq!(request_bodies(&server).await.len(), 2);
     }
 
     fn request_with_goals(
@@ -6049,6 +6162,152 @@ mod tests {
             Some(ClientJobProtocol::Usenet)
         );
         assert!(completed.is_empty());
+    }
+
+    async fn mount_version(server: &MockServer, version: &str) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"data": {"version": version}})),
+            )
+            .mount(server)
+            .await;
+    }
+
+    fn assert_version_refusal(error: &AppError, reported: &str) {
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED),
+            "expected the version refusal, got {error:?}"
+        );
+        let facts = error.refusal_facts();
+        assert!(facts.contains(&scryer_application::RefusalFact::new(
+            crate::error_reasons::WEAVER_REQUIRED_VERSION_FACT,
+            "0.17.6"
+        )));
+        assert!(facts.contains(&scryer_application::RefusalFact::new(
+            crate::error_reasons::WEAVER_REPORTED_VERSION_FACT,
+            reported
+        )));
+    }
+
+    #[test]
+    fn weaver_versions_are_compared_as_release_numbers() {
+        for (reported, supported) in [
+            ("0.17.6", true),
+            ("0.17.10", true),
+            ("0.18.0", true),
+            ("1.0.0", true),
+            ("v0.17.6", true),
+            ("0.17.6-rc.1", true),
+            ("0.17.5", false),
+            ("0.9.99", false),
+            ("0.17", false),
+            ("dev", false),
+            ("", false),
+        ] {
+            assert_eq!(
+                crate::downloads::clients::weaver::unsupported_weaver_version(reported).is_none(),
+                supported,
+                "{reported:?}"
+            );
+        }
+    }
+
+    // A Weaver older than 0.17.6 fails the connection test with the coded
+    // version refusal; nothing else is asked of it.
+    #[tokio::test]
+    async fn connection_test_refuses_a_weaver_older_than_the_minimum() {
+        let server = MockServer::start().await;
+        mount_version(&server, "0.17.5").await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query TestConnection"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "systemMetrics": { "bytesDownloaded": 0 } }
+            })))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        let error = client.test_connection().await.expect_err("too old");
+
+        assert_version_refusal(&error, "0.17.5");
+    }
+
+    #[tokio::test]
+    async fn connection_test_passes_a_supported_weaver() {
+        let server = MockServer::start().await;
+        mount_version(&server, "0.17.6").await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query TestConnection"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "systemMetrics": { "bytesDownloaded": 0 } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        assert_eq!(client.test_connection().await.expect("supported"), "weaver");
+    }
+
+    // The client's status names the Weaver's version, and refuses an older
+    // one with the same code the connection test uses.
+    #[tokio::test]
+    async fn client_status_reports_the_version_and_refuses_an_older_weaver() {
+        let server = MockServer::start().await;
+        mount_version(&server, "0.18.2").await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+        let status = DownloadClient::get_client_status(&client)
+            .await
+            .expect("supported");
+        assert_eq!(status.version.as_deref(), Some("0.18.2"));
+
+        let server = MockServer::start().await;
+        mount_version(&server, "0.16.0").await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+        let error = DownloadClient::get_client_status(&client)
+            .await
+            .expect_err("too old");
+        assert_version_refusal(&error, "0.16.0");
+    }
+
+    // An older Weaver that refuses the queue document is refused by version,
+    // not read through the NZB-only fallback.
+    #[tokio::test]
+    async fn queue_read_on_a_weaver_older_than_the_minimum_is_the_version_refusal() {
+        let server = MockServer::start().await;
+        mount_version(&server, "0.17.5").await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errors": [{ "message": "Unknown field \"protocol\" on type \"QueueItem\"." }]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItems("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [] }
+            })))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        let error = client
+            .list_queue_with_torrent_completions()
+            .await
+            .expect_err("too old");
+
+        assert_version_refusal(&error, "0.17.5");
     }
 
     // A live torrent is removed with `removeTorrent`, under the caller's own

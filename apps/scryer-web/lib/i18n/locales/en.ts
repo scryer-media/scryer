@@ -608,6 +608,8 @@ const en: LocaleDictionary = {
   "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
     "Invalid Weaver job identity.",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Invalid Weaver job id.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "This Weaver is older than Scryer supports. Update Weaver.",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "API keys are restricted to users who manage system settings.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -1109,6 +1111,8 @@ const en: LocaleDictionary = {
     "The drive or volume of the title folder is missing.",
   "error.missingDriveNamed":
     "Title folder {{titleFolder}} cannot be reached: drive or volume {{missingDrive}} is missing.",
+  "error.weaverVersionUnsupportedNamed":
+    "Weaver {{requiredVersion}} or newer is required; this Weaver reports version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
     "A link made at the destination could not be proven to be the source and could not be removed, so it is still at {{leftBehindPath}}. The source was preserved; check that path before trying again.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
