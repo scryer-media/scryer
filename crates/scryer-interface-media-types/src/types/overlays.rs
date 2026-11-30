@@ -75,8 +75,8 @@ impl From<PosterOverlayLibraryConfig> for PosterOverlayLibraryPayload {
     }
 }
 
-/// A custom overlay template. The format is specified in
-/// `docs/poster-overlays.md`.
+/// A custom overlay template: an SVG document with `{{field}}` placeholders
+/// and `data-scryer-*` conditions, checked by `validatePosterOverlayTemplate`.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PosterOverlayTemplate")]
 pub struct PosterOverlayTemplatePayload {

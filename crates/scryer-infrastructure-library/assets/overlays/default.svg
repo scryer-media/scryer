@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500" data-scryer-version="1">
   <!-- Scryer built-in poster overlay. Coordinates are in viewBox units and
-       scale with the poster. See docs/poster-overlays.md. -->
+       scale with the poster. -->
   <g data-scryer-if="resolution">
     <rect x="40" y="40" width="270" height="110" rx="22" fill="#0b0d12" fill-opacity="0.82"/>
     <text x="175" y="117" font-family="Inter" font-weight="700" font-size="62" fill="#ffffff" text-anchor="middle">{{resolution_label}}</text>

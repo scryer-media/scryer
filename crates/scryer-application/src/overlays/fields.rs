@@ -3,7 +3,7 @@
 //! hashes that decide whether a poster needs rebuilding.
 //!
 //! Everything here is pure policy. The vocabulary is part of the public
-//! template contract (`docs/poster-overlays.md`): a token may be added, but an
+//! template contract: a token may be added, but an
 //! existing token must never change meaning.
 
 use std::collections::BTreeMap;

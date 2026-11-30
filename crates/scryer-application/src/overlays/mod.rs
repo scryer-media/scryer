@@ -1,6 +1,6 @@
 //! Poster overlays: quality badges rendered over title posters from local
-//! probe data. The template contract is documented in
-//! `docs/poster-overlays.md`.
+//! probe data. The template contract lives with the renderer, in
+//! `scryer-infrastructure-library` (`media::overlays::template`).
 
 mod collection_order;
 mod collections;

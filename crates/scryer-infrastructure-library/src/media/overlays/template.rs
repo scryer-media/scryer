@@ -1,7 +1,7 @@
 //! Template preprocessing: resolves `data-scryer-if` / `data-scryer-unless`
 //! conditionals and `{{field}}` placeholders, producing plain SVG for resvg.
 //!
-//! The contract is specified in `docs/poster-overlays.md`. Everything here is
+//! This module is the template contract. Everything here is
 //! strict: an unknown field, an unsupported version or a malformed condition
 //! is an error rather than a silently blank badge.
 

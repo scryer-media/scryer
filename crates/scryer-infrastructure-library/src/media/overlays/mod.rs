@@ -1,5 +1,5 @@
 //! Poster overlays: the SQL store, the render engine and its file layout.
-//! The template contract is specified in `docs/poster-overlays.md`.
+//! The template contract is specified in `template`.
 
 #[cfg(feature = "image-processing")]
 mod engine;

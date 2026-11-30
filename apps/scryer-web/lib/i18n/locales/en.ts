@@ -8077,7 +8077,7 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.templateName": "Name",
   "settings.posterOverlays.templateNameRequired": "Give the template a name.",
   "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp": "Template format version {{version}}. Fields: {{fields}}. See docs/poster-overlays.md for placeholders and conditions.",
+  "settings.posterOverlays.templateHelp": "Template format version {{version}}. Fields: {{fields}}.",
   "settings.posterOverlays.validate": "Check template",
   "settings.posterOverlays.addBadge": "Add badge",
   "settings.posterOverlays.badges": "Badges",
