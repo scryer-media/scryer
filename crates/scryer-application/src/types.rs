@@ -56,6 +56,17 @@ pub enum MovieAvailabilityStatus {
     Unknown,
 }
 
+impl MovieAvailabilityStatus {
+    /// The status as the API reports it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Available => "available",
+            Self::Waiting => "waiting",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieAvailabilityDecision {
     pub status: MovieAvailabilityStatus,

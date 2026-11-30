@@ -4122,6 +4122,12 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       recencyLane
       createdAt
       updatedAt
+      movieAvailability {
+        status
+        effectiveDate
+        estimated
+        reason
+      }
     }
     totalCount
     hasMore

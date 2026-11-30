@@ -18,6 +18,7 @@ import {
   wantedItemRowId,
   wantedItemSearchNowId,
 } from "@/lib/utils/dom-ids";
+import { movieAvailabilityHold } from "@/lib/utils/movie-availability-hold";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -421,6 +422,44 @@ function StandbyChip({
   );
 }
 
+/**
+ * How far search has got with the item: its convergence, or, for a movie
+ * automatic search is waiting on, the hold the overview shows in its place.
+ */
+function WantedProgress({ item }: { item: WantedItem }) {
+  const t = useTranslate();
+  // A missing row is a monitored scope with no file, so the hold applies.
+  const hold = movieAvailabilityHold(item.movieAvailability, t, {
+    monitored: true,
+    hasFile: false,
+  });
+  if (!hold) {
+    return (
+      <ConvergenceBadge
+        state={item.convergenceState}
+        indexersCovered={item.indexersCovered}
+        indexersRouted={item.indexersRouted}
+        recencyLane={item.recencyLane}
+      />
+    );
+  }
+  return (
+    <span
+      data-ui="wanted-item-availability"
+      data-status={hold.status}
+      title={t("settings.movieAvailability")}
+      className="inline-flex max-w-full items-start gap-1.5 rounded bg-[var(--scry-warning-bg-strong)] px-2 py-0.5 text-left text-xs font-medium text-[var(--scry-warning-text)]"
+    >
+      <Clock className="mt-px h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 break-words">
+        {[hold.statusLabel, hold.dateLabel, hold.reasonLabel]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+    </span>
+  );
+}
+
 function NoStandbyCandidates({ item }: { item: WantedItem }) {
   const t = useTranslate();
   if (
@@ -721,12 +760,7 @@ function WantedItemsCard({
                       </button>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {statusBadge(item.status, t)}
-                        <ConvergenceBadge
-                          state={item.convergenceState}
-                          indexersCovered={item.indexersCovered}
-                          indexersRouted={item.indexersRouted}
-                          recencyLane={item.recencyLane}
-                        />
+                        <WantedProgress item={item} />
                         <NoStandbyCandidates item={item} />
                         <StandbyChip
                           item={item}
@@ -1047,12 +1081,7 @@ function WantedItemsCard({
                         {statusBadge(item.status, t)}
                       </TableCell>
                       <TableCell className="text-center">
-                        <ConvergenceBadge
-                          state={item.convergenceState}
-                          indexersCovered={item.indexersCovered}
-                          indexersRouted={item.indexersRouted}
-                          recencyLane={item.recencyLane}
-                        />
+                        <WantedProgress item={item} />
                         <NoStandbyCandidates item={item} />
                       </TableCell>
                       <TableCell className="text-center text-xs">

@@ -1,6 +1,6 @@
 //! Derived wanted/upgrades views. The Missing and Upgrades tabs
 //! read the SAME derived target set the convergence cursor rotates over
-//! (`derive_missing_targets` / `compute_cutoff_unmet_items`), joined to the
+//! (`derive_missing_scopes` / `compute_cutoff_unmet_items`), joined to the
 //! activity-driven state row when one exists and enriched with the per-scope
 //! convergence progress the UI shows instead of a search cadence. Convergence is
 //! derived for a whole page in ONE coverage round-trip (#12): resolve each scope's
@@ -22,7 +22,7 @@ use scryer_domain::{
 
 use super::*;
 use crate::acquisition::convergence::convergence_scope_key;
-use crate::acquisition::targets::AcquisitionTarget;
+use crate::acquisition::targets::{AcquisitionTarget, HeldMovie};
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::LifecycleSearchJobRunCreation;
 
@@ -85,6 +85,10 @@ pub struct WantedScopeView {
     /// Number of saved fallback candidates keyed to this scope.
     pub standby_count: i64,
     pub convergence: WantedViewConvergence,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability gate has not opened. `None` for every scope search acts
+    /// on. A held movie is listed in the Missing view but is not a target.
+    pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
 /// Resolved `(fingerprint, facet, routed indexers)` for one title — identical
@@ -266,12 +270,15 @@ impl AppUseCase {
 
             let started_at = Instant::now();
             let mut rows = match kind {
-                WantedKind::Missing => self
-                    .derive_missing_targets(&now)
-                    .await?
-                    .into_iter()
-                    .map(missing_target_to_view)
-                    .collect::<Vec<_>>(),
+                WantedKind::Missing => {
+                    let scopes = self.derive_missing_scopes(&now).await?;
+                    scopes
+                        .targets
+                        .into_iter()
+                        .map(missing_target_to_view)
+                        .chain(scopes.held_movies.into_iter().map(held_movie_to_view))
+                        .collect::<Vec<_>>()
+                }
                 WantedKind::CutoffUpgrade => self
                     .cutoff_unmet_items_under_build_lock()
                     .await?
@@ -600,8 +607,10 @@ impl AppUseCase {
         if page.is_empty() {
             return Ok(());
         }
+        // A held movie is not searched, so it has no coverage to derive.
         let scopes: Vec<(String, String)> = page
             .iter()
+            .filter(|view| view.availability_hold.is_none())
             .map(|view| (view.title_id.clone(), view.scope_key.clone()))
             .collect();
         let by_scope = self.page_convergence_by_scope_key(&scopes).await;
@@ -813,6 +822,34 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
+    }
+}
+
+/// A movie held behind its availability gate as a view row. It is cold, and
+/// its convergence stays at the placeholder: nothing searches it.
+fn held_movie_to_view(movie: HeldMovie) -> WantedScopeView {
+    WantedScopeView {
+        scope_key: movie.scope_key,
+        title_id: movie.title_id,
+        library_id: movie.library_id,
+        facet: movie.facet,
+        media_type: "movie".to_string(),
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        title_name: None,
+        title_slug: None,
+        library_name: None,
+        library_slug: None,
+        is_hot: false,
+        state: None,
+        landed_bar: None,
+        standby_count: 0,
+        convergence: pending_convergence(),
+        availability_hold: Some(movie.availability),
     }
 }
 
@@ -847,6 +884,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
     })
 }
 
@@ -2134,6 +2172,8 @@ impl AppUseCase {
         let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
         let scopes = current
             .iter()
+            // A movie held behind its availability gate is listed, not searched.
+            .filter(|view| view.availability_hold.is_none())
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
             .filter(|view| authorized_ids.contains(&view.library_id))
             .filter(|view| {
