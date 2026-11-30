@@ -14169,15 +14169,14 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
         std::fs::write(&unavailable_file, b"synthetic media")
             .expect("create unhydratable title media");
 
-        let (mut app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
-            Arc::new(StoredSettingsRepo::default()),
-            Arc::new(NestedDiscoveryScanner),
-            Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
-            Arc::new(EmptySearchMetadataGateway),
-        );
+        let (mut app, user, _, _, files) =
+            bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
+                Arc::new(StoredSettingsRepo::default()),
+                Arc::new(NestedDiscoveryScanner),
+                Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+                Arc::new(EmptySearchMetadataGateway),
+            );
         let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
-        let files = Arc::new(MockMediaFileRepo::default());
-        app.services.library.media_files = files.clone();
         app.services.workflow.external_import_monitor_snapshots = snapshots.clone();
         update_default_library_roots(
             &app,
