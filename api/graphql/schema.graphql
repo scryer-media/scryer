@@ -11691,6 +11691,10 @@ type LibraryRootPayload {
 	Titles in this library whose root is this root; removing the root takes them out of the catalog.
 	"""
 	titleCount: Int!
+	"""
+	Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+	"""
+	availableBytes: Long
 }
 
 """

@@ -316,6 +316,8 @@ export type RootFolderOption = {
   id?: string;
   path: string;
   isDefault: boolean;
+  /** Bytes free on the root's volume when the source query selects it. */
+  availableBytes?: number | string | null;
 };
 
 export type TitleCatalogTagFilterOption = {
@@ -336,6 +338,11 @@ export type LibraryRootRecord = {
   isDefault: boolean;
   /** Titles currently under this root; read only where a query selects it. */
   titleCount?: number;
+  /**
+   * Bytes free on the root's volume, read only where a query selects it;
+   * null when the server has no current sample.
+   */
+  availableBytes?: number | string | null;
 };
 
 export type LibraryRecord = {
