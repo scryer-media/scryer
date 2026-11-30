@@ -2892,7 +2892,7 @@ mod tests {
         assert_eq!(&bytes[0x28..0x2c], &[0x18, 0x53, 0x80, 0x67]);
         assert_eq!(bytes[0x2c], 0x01);
         let size =
-            u64::from_be_bytes(bytes[0x2c..0x34].try_into().unwrap()) & 0x00ff_ffff_ffff_ffff;
+            u64::from_be_bytes(*bytes[0x2c..0x34].as_array().unwrap()) & 0x00ff_ffff_ffff_ffff;
         assert_eq!(0x34 + size, bytes.len() as u64);
         const VOIDS: u64 = 200;
         let grown = (size + 2 * VOIDS) | 0x0100_0000_0000_0000;
