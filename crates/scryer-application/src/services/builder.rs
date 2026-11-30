@@ -156,6 +156,13 @@ impl AppServicesBuilder {
         library.title_merges,
         Arc<dyn crate::location::merge::engine::TitleMergeRepository>
     );
+    // Optional: an unconfigured store refuses every compatibility read
+    // rather than answering with ids it cannot keep.
+    app_services_builder_setter!(
+        with_arr_compat_repository,
+        catalog.arr_compat,
+        Arc<dyn crate::arr_compat::ArrCompatRepository>
+    );
     app_services_builder_runtime_feature_setter!(
         with_plugin_http_trust_runtime,
         config.plugin_http_trust_runtime,

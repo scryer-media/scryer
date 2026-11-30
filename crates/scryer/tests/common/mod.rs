@@ -57,6 +57,7 @@ use scryer_infrastructure_identity::{
     users::{store::UserStore, totp_store::TotpStore, webauthn_store::WebauthnStore},
 };
 use scryer_infrastructure_library::media::{
+    arr_compat_store::ArrCompatStore,
     images::{image_proxy_store::ImageProxyStore, title_image_store::TitleImageStore},
     libraries::{
         location_operation_store::LocationOperationStore,
@@ -1241,6 +1242,7 @@ impl TestContext {
         // same real schema, so a US7 preview sees the destination title the
         // test seeded rather than the null repository's refusal.
         .with_title_merge_repository(Arc::new(TitleMergeStore::new(datastore.clone())))
+        .with_arr_compat_repository(Arc::new(ArrCompatStore::new(datastore.clone())))
         .with_title_images(Arc::new(title_image_store))
         .with_image_proxy(Arc::new(image_proxy_store))
         .with_housekeeping(Arc::new(housekeeping_store))

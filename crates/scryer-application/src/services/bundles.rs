@@ -16,6 +16,9 @@ pub struct AppCatalogServices {
     /// because a claim is a hold on a title, not on the request that produced
     /// it: an operator pin has no request at all.
     pub(crate) lifecycle_claims: Arc<dyn crate::ports::LifecycleClaimRepository>,
+    /// Integer ids and narrow catalog reads for the Sonarr/Radarr
+    /// compatibility API.
+    pub(crate) arr_compat: Arc<dyn crate::arr_compat::ArrCompatRepository>,
 }
 
 #[derive(Clone)]
@@ -362,6 +365,7 @@ impl AppServices {
                 libraries: Arc::new(NullLibraryRepository),
                 media_requests: Arc::new(NullMediaRequestRepository),
                 lifecycle_claims: Arc::new(null_repositories::NullLifecycleClaimRepository),
+                arr_compat: Arc::new(crate::arr_compat::NullArrCompatRepository),
             },
             identity: AppIdentityServices {
                 users,

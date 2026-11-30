@@ -1,3 +1,4 @@
+pub mod arr_compat_store;
 pub mod canonical_tags;
 pub(crate) mod episode_air;
 pub(crate) mod id_list_statements;

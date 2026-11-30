@@ -1102,6 +1102,12 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "file_series_movie_link_map",
         classification: BackupTableClassification::Export,
     },
+    // Arr compatibility ids travel with the records they name, so a client
+    // that stored an id keeps reaching the same record after a restore.
+    BackupTableCatalogEntry {
+        table: "arr_compat_ids",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "media_server_connections",
         classification: BackupTableClassification::Export,

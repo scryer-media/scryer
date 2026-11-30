@@ -4,6 +4,7 @@
 mod acquisition;
 mod api_keys;
 pub mod application_upgrade;
+pub mod arr_compat;
 mod authorization;
 mod catalog;
 pub mod challenge_solver;

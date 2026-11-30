@@ -55,9 +55,18 @@ title list can point at Scryer instead:
 - Radarr → `$SCRYER_URL/compat/radarr`
 - one library only → `$SCRYER_URL/compat/sonarr/library/<library id>` (or `radarr`)
 
-Auth: Scryer API key in `X-Api-Key`. Only `api/v3/system/status`,
-`api/v3/release/push`, `api/v3/tag` and `api/v3/series` (Sonarr) or
-`api/v3/movie` (Radarr) exist. Anything else the tool needs is unsupported;
+Auth: Scryer API key in `X-Api-Key`. Only these exist, all read-only except
+`release/push`:
+
+- both: `api/v3/system/status`, `api/v3/release/push`, `api/v3/tag`,
+  `api/v3/rootfolder`
+- Sonarr: `api/v3/series`, `api/v3/series/{id}`,
+  `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}`,
+  `api/v3/episode?seriesId=` (or `?episodeFileId=`)
+- Radarr: `api/v3/movie`, `api/v3/movie/{id}`, `api/v3/moviefile?movieId=`,
+  `api/v3/moviefile/{id}`
+
+Anything else the tool needs (commands, deletes, webhooks) is unsupported;
 tell operator which tool and call.
 
 ## 5. Rolling back

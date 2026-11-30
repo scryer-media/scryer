@@ -32,7 +32,7 @@ use crate::postgres::{
 };
 use crate::queries::sql_runtime::StoreDatastore;
 use crate::{
-    AcquisitionStore, ArchiveExtractionStore, BlocklistStore, DomainEventStore,
+    AcquisitionStore, ArchiveExtractionStore, ArrCompatStore, BlocklistStore, DomainEventStore,
     DownloadClientConfigStore, DownloadClientStatusStore, DownloadQueueCommandStore,
     DownloadRegistryStore, DownloadSubmissionStore, ExternalImportMonitorStore,
     ExternalImportSetupSecretDraftStore, FileSystemStagedNzbStore, HousekeepingStore, ImportStore,
@@ -1784,6 +1784,7 @@ impl DatastoreAssembly {
                 .with_library_probe_signatures(library_probe_store.clone())
                 .with_library_scan_unmatched_items(library_scan_unmatched_store.clone())
                 .with_location_operation_repository(location_operation_store.clone())
+                .with_arr_compat_repository(Arc::new(ArrCompatStore::new(self.datastore())))
                 // The US7 merge store needs only the datastore and the show
                 // store's bridge cache, so it is built here rather than
                 // threaded through both store variants: nothing else in the
@@ -1919,6 +1920,7 @@ impl DatastoreAssembly {
                 .with_library_probe_signatures(library_probe_store.clone())
                 .with_library_scan_unmatched_items(library_scan_unmatched_store.clone())
                 .with_location_operation_repository(location_operation_store.clone())
+                .with_arr_compat_repository(Arc::new(ArrCompatStore::new(self.datastore())))
                 // The US7 merge store needs only the datastore and the show
                 // store's bridge cache, so it is built here rather than
                 // threaded through both store variants: nothing else in the
