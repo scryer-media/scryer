@@ -537,6 +537,10 @@ async fn cached_magnet_is_fetched_as_a_season_folder() {
     assert_eq!(queued.len(), 1);
     assert_eq!(queued[0].id, grab.job_id);
     assert_eq!(queued[0].download_client_item_id, grab.job_id);
+    assert_eq!(
+        queued[0].client_job_protocol,
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
 
     runtime.poll_once().await.unwrap();
     let job = wait_for_engine_job(&runtime, &grab.job_id, |job| job.state.is_terminal()).await;
@@ -567,6 +571,10 @@ async fn cached_magnet_is_fetched_as_a_season_folder() {
     assert_eq!(completed.len(), 1);
     assert_eq!(completed[0].download_client_item_id, grab.job_id);
     assert_eq!(completed[0].client_type, "torbox");
+    assert_eq!(
+        completed[0].client_job_protocol,
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
     assert_eq!(Path::new(&completed[0].dest_dir), folder);
     assert!(client.list_queue().await.unwrap().is_empty());
 
@@ -1172,6 +1180,26 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     assert_eq!(
         refusal.validation_reason(),
         Some(torbox_refusal::ACTION_UNSUPPORTED)
+    );
+    // Each job states its own protocol, in every phase.
+    let protocol = |id: &str| {
+        queue
+            .iter()
+            .chain(history.iter())
+            .find(|item| item.id == id)
+            .and_then(|item| item.client_job_protocol)
+    };
+    assert_eq!(
+        protocol(&torrent.id),
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
+    assert_eq!(
+        protocol(&finished.id),
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
+    assert_eq!(
+        protocol(&usenet.id),
+        Some(scryer_domain::ClientJobProtocol::Usenet)
     );
 }
 
