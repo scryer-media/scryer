@@ -1871,7 +1871,10 @@ mod tests {
                 tokio::spawn(async move {
                     let mut request = Vec::new();
                     let mut chunk = [0_u8; 1024];
-                    while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    while !request
+                        .array_windows::<4>()
+                        .any(|window| window == b"\r\n\r\n")
+                    {
                         match stream.read(&mut chunk).await {
                             Ok(0) | Err(_) => return,
                             Ok(read) => request.extend_from_slice(&chunk[..read]),
