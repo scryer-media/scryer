@@ -866,6 +866,60 @@ async fn an_unplaced_session_holds_a_monitor_of_a_season_with_files() {
     assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
 }
 
+/// Monitors the show itself when it is not monitored.
+const MONITOR_THE_TITLE: &str =
+    "package rules\nimport rego.v1\n\nmonitor if not input.facts.monitored\n";
+
+/// Monitoring an unmonitored show, with `playing` on it, and whether the show
+/// ended up monitored, with the action pass's held count.
+async fn title_monitor_under_playback(playing: Vec<PlayingMedia>) -> (usize, bool) {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture
+        .app
+        .set_title_monitored(&fixture.user, &show.title.id, false)
+        .await
+        .expect("unmonitor the show");
+    fixture.live_rule(MONITOR_THE_TITLE).await;
+    fixture.play(playing);
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    let report = fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+    let monitored = fixture
+        .app
+        .get_title(&fixture.user, &show.title.id)
+        .await
+        .expect("read title")
+        .expect("title exists")
+        .monitored;
+    (report.held, monitored)
+}
+
+/// Monitoring an unmonitored show makes its monitored episodes wanted at
+/// once, which can start an upgrade of the episode playing: it waits.
+#[tokio::test]
+async fn monitoring_an_unmonitored_show_while_an_episode_plays_is_held() {
+    let (held, monitored) =
+        title_monitor_under_playback(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]).await;
+    assert_eq!(held, 1);
+    assert!(!monitored);
+}
+
+/// With nothing playing the same monitor runs.
+#[tokio::test]
+async fn monitoring_an_unmonitored_show_with_nothing_playing_runs() {
+    let (held, monitored) = title_monitor_under_playback(Vec::new()).await;
+    assert_eq!(held, 0);
+    assert!(monitored);
+}
+
 /// Deletes stay held title-wide: deleting season 2's files waits while an
 /// episode of season 1 plays.
 #[tokio::test]
