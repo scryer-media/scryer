@@ -9,6 +9,8 @@ const de: LocaleDictionary = {
     "SMG hat keine Metadaten für diesen Film geliefert.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Dieses Release ist nicht mehr in den Suchergebnissen. Starte die Suche erneut.",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "Dieser Einstellungsschlüssel kommt in mehr als einer Kategorie vor.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Für dieses Plugin läuft keine Installation.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
@@ -17,6 +19,8 @@ const de: LocaleDictionary = {
     "Die NZBGet-Aufräumdaten für diesen Download sind nicht mehr verfügbar.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Die Ergebnisse der Prowlarr-Importprüfung sind nicht mehr verfügbar. Starte die Prüfung erneut.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "Für diesen Medientyp gibt es keine Standardbibliothek.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "Das Konto dieser Liste hat sich während der Anfrage geändert. Lade die Seite neu und versuche es erneut.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
@@ -29,8 +33,12 @@ const de: LocaleDictionary = {
     "Der Bibliotheksstamm für diese Wiederherstellung ist nicht mehr eingerichtet.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
     "Sowohl die Quelle als auch das Ziel fehlen.",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "Dieser Stammordner ist kein eingerichteter Stamm der Bibliothek.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG hat keine Metadaten für diesen Film geliefert.",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
+    "Das Titelbild ist größer als die zulässige Höchstgröße.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Kein installiertes Benachrichtigungs-Plugin unterstützt diesen Kanaltyp.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
@@ -39,6 +47,8 @@ const de: LocaleDictionary = {
     "Dieses Plugin ist nicht mehr installiert.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "Dieses Plugin ist nicht installiert.",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "Diese Mediendatei wurde beim Titel nicht gefunden.",
   "error.reason.STANDBY_NOT_FOUND":
     "Dieser gespeicherte Kandidat existiert nicht mehr.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -51,6 +61,8 @@ const de: LocaleDictionary = {
     "Dieses Release befindet sich bereits in der Download-Warteschlange.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Für diesen Titel läuft bereits eine Suche oder Einreihung. Erneut versuchen, sobald sie abgeschlossen ist.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "Dieser Download-Client nutzt einen Proxy, den es nicht mehr gibt. Wähle einen anderen Proxy für ihn.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG hat keine Metadaten für diesen Film geliefert.",
   "wanted.standby": "Reserve · {{count}}",
@@ -1413,6 +1425,8 @@ const de: LocaleDictionary = {
   "title.preferredAudioLanguages": "Bevorzugte Audiosprachen",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Diese Audiosprache kennt Scryer nicht.",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "Für diesen Medientyp gibt es keine Standardbibliothek.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "Kein installiertes Untertitel-Plugin unterstützt diesen Anbietertyp.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":

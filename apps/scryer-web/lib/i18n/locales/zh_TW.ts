@@ -628,7 +628,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
     "下載用戶端項目 ID 為必填。",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
-    "下載用戶端參照的 Proxy 設定不存在。",
+    "此下載用戶端使用的代理伺服器已不存在。請為它選擇其他代理伺服器。",
   "error.reason.SERVICES_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
   "wanted.downloadStandby": "下載",
   "wanted.downloadStandbyLabel": "下載 {{name}}",
@@ -3405,7 +3405,8 @@ const zh_TW: LocaleDictionary = {
     "啟用表單登入前，請先設定一個已啟用的完整管理員登入。",
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
     "每個週期的收斂範圍上限至少必須為 1。",
-  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND": "找不到預設媒體庫。",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "此媒體類型沒有預設媒體庫。",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "預設電影可用性必須是 announced、in_cinemas 或 released。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延遲設定檔 ID 為必填。",
@@ -8100,7 +8101,7 @@ const zh_TW: LocaleDictionary = {
     "受管理或追蹤中的規則必須先複製才能編輯。",
   "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
     "此媒體檔案不涵蓋此集。",
-  "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "找不到該作品的媒體檔案。",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "在此作品中找不到該媒體檔案。",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "只有一個已啟用的規則可以使用互斥群組。",
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "此規則包已安裝。",
@@ -9544,7 +9545,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "刪除設定覆寫需要 scope 與 key_name。",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
-    "設定鍵不明確，在多個分類中都找到。",
+    "此設定鍵存在於多個類別中。",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
     "讀取設定需要 scope 與 key_name。",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
@@ -10594,7 +10595,8 @@ const zh_TW: LocaleDictionary = {
     "某個已設定的根目錄無效。",
   "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
     "無法刪除預設媒體庫。",
-  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND": "找不到預設媒體庫。",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "此媒體類型沒有預設媒體庫。",
   "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
     "請選擇此媒體庫支援的監控預設值。",
   "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
@@ -10963,7 +10965,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY":
     "根目錄移動僅限單一媒體庫；跨多個媒體庫的選取請選擇目的地媒體庫。",
   "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED": "請為此根目錄選擇新路徑。",
-  "error.reason.LOCATION_ROOT_NOT_FOUND": "在媒體庫中找不到根目錄。",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "此根資料夾不是媒體庫已設定的根目錄。",
   "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
     "所選資料夾與另一個作品的資料夾重疊；未變更任何歸屬。",
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE": "此選取沒有可移動的內容。",
@@ -11334,7 +11337,7 @@ const zh_TW: LocaleDictionary = {
     "作品圖片主機不是核准的圖片提供者。",
   "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
     "不允許作品圖片重新導向。",
-  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE": "作品圖片超過大小上限。",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE": "作品圖片超過允許的大小上限。",
   "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
     "作品圖片 URL 不得包含認證資訊。",
   "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY": "作品圖片 URL 不得為空。",

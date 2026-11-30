@@ -870,7 +870,7 @@ const en: LocaleDictionary = {
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Scope and key_name are required to delete a setting override.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
-    "Ambiguous setting key . found in categories.",
+    "This setting key exists in more than one category.",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
     "Scope and key_name are required to read a setting.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
@@ -1994,7 +1994,7 @@ const en: LocaleDictionary = {
   "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
     "Default libraries cannot be deleted.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
-    "Default  library was not found.",
+    "This media type has no default library.",
   "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
     "Choose a monitoring default supported by this library.",
   "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
@@ -2405,7 +2405,8 @@ const en: LocaleDictionary = {
     "A root move spans one library; choose a destination library for a selection that spans several.",
   "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED":
     "Choose a new path for this root.",
-  "error.reason.LOCATION_ROOT_NOT_FOUND": "Root  in library was not found.",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "This root folder is not a configured root of the library.",
   "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
     "Selected folder overlaps another title's folder; no ownership was changed.",
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
@@ -2831,7 +2832,7 @@ const en: LocaleDictionary = {
   "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
     "Title image redirects are not allowed.",
   "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
-    "Title image exceeds max size of bytes.",
+    "The title image is larger than the maximum allowed size.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
     "Title image URL must not include credentials.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY":
@@ -3363,7 +3364,7 @@ const en: LocaleDictionary = {
   "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
     "The media file does not cover this episode.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
-    "Media file  of title was not found.",
+    "This media file was not found on the title.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "Only one enabled rule may use an exclusive group.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
@@ -3824,7 +3825,7 @@ const en: LocaleDictionary = {
   "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
     "Download client item id is required.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
-    "Download client  references proxy configuration , which was not found.",
+    "This download client uses a proxy that no longer exists. Choose another proxy for it.",
   "error.reason.SERVICES_LIBRARY_ACCESS_DENIED":
     "You do not have access to this library.",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
@@ -3883,7 +3884,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
     "Convergence per-cycle scope ceiling must be at least 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
-    "Default  library was not found.",
+    "This media type has no default library.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "Default movie availability must be announced, in_cinemas, or released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":

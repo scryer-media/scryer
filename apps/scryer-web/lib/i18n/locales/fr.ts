@@ -9,6 +9,8 @@ const fr: LocaleDictionary = {
     "SMG n'a renvoyé aucune métadonnée pour ce film.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Cette release ne figure plus dans les résultats de recherche. Relancez la recherche.",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "Cette clé de paramètre existe dans plusieurs catégories.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Aucune installation de ce plugin n'est en cours.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
@@ -17,6 +19,8 @@ const fr: LocaleDictionary = {
     "Les informations de nettoyage NZBGet de ce téléchargement ne sont plus disponibles.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Les résultats de la vérification d'import Prowlarr ne sont plus disponibles. Relancez la vérification.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "Ce type de média n'a pas de bibliothèque par défaut.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "Le compte de cette liste a changé pendant la requête. Actualisez la page et réessayez.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
@@ -29,8 +33,12 @@ const fr: LocaleDictionary = {
     "La racine de bibliothèque de cette récupération n'est plus configurée.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
     "La source et la destination sont toutes deux introuvables.",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "Ce dossier racine n'est pas une racine configurée de la bibliothèque.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG n'a renvoyé aucune métadonnée pour ce film.",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
+    "L'image du titre dépasse la taille maximale autorisée.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Aucun plugin de notification installé ne prend en charge ce type de canal.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
@@ -38,6 +46,8 @@ const fr: LocaleDictionary = {
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Ce plugin n'est plus installé.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Ce plugin n'est pas installé.",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "Ce fichier multimédia est introuvable pour ce titre.",
   "error.reason.STANDBY_NOT_FOUND": "Ce candidat enregistré n'existe plus.",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "Ce candidat enregistré n'est plus disponible. Actualisez la liste et réessayez.",
@@ -372,6 +382,8 @@ const fr: LocaleDictionary = {
   "folderBrowser.newFolderFailed": "Impossible de créer le dossier.",
   "error.passwordLengthRequirement":
     "Le mot de passe ne respecte pas la longueur requise par la configuration.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "Ce client de téléchargement utilise un proxy qui n'existe plus. Choisissez-lui un autre proxy.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG n'a renvoyé aucune métadonnée pour ce film.",
   "error.reason.FOLDER_CREATE_NAME_REQUIRED": "Saisissez un nom de dossier.",
@@ -1501,6 +1513,8 @@ const fr: LocaleDictionary = {
   "title.preferredAudioLanguages": "Langues audio préférées",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer ne reconnaît pas cette langue audio.",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "Ce type de média n'a pas de bibliothèque par défaut.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "Aucun plugin de sous-titres installé ne prend en charge ce type de fournisseur.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":

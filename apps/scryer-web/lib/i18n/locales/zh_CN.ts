@@ -317,7 +317,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "删除设置覆写需要 scope 与 key_name。",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
-    "设置键不明确，在多个分类中都找到。",
+    "此设置键存在于多个类别中。",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
     "读取设置需要 scope 与 key_name。",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
@@ -1358,7 +1358,8 @@ const zh_CN: LocaleDictionary = {
     "某个已设置的根目录无效。",
   "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
     "无法删除默认媒体库。",
-  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND": "找不到默认媒体库。",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "此媒体类型没有默认媒体库。",
   "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
     "请选择此媒体库支持的监控默认值。",
   "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
@@ -1725,7 +1726,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY":
     "根目录移动仅限单一媒体库；跨多个媒体库的选择请选择目的地媒体库。",
   "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED": "请为此根目录选择新路径。",
-  "error.reason.LOCATION_ROOT_NOT_FOUND": "在媒体库中找不到根目录。",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "此根文件夹不是媒体库已设置的根目录。",
   "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
     "所选文件夹与另一个作品的文件夹重叠；未变更任何归属。",
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE": "此选择没有可移动的内容。",
@@ -2096,7 +2098,7 @@ const zh_CN: LocaleDictionary = {
     "作品图片主机不是批准的图片提供方。",
   "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
     "不允许作品图片重新导向。",
-  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE": "作品图片超过大小上限。",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE": "作品图片超过允许的大小上限。",
   "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
     "作品图片 URL 不得包含认证信息。",
   "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY": "作品图片 URL 不得为空。",
@@ -2578,7 +2580,7 @@ const zh_CN: LocaleDictionary = {
     "受管理或追踪中的规则必须先复制才能编辑。",
   "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
     "此媒体文件不涵盖此集。",
-  "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "找不到该作品的媒体文件。",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "在此作品中找不到该媒体文件。",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "只有一个已启用的规则可以使用互斥群组。",
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "此规则包已安装。",
@@ -2997,7 +2999,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
     "下载客户端项目 ID 为必填。",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
-    "下载客户端参照的 Proxy 设置不存在。",
+    "此下载客户端使用的代理已不存在。请为它选择其他代理。",
   "error.reason.SERVICES_LIBRARY_ACCESS_DENIED": "您没有此媒体库的访问权。",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS": "维护作业进行中。",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
@@ -6416,7 +6418,8 @@ const zh_CN: LocaleDictionary = {
     "启用表单登录前，请先设置一个已启用的完整管理员登录。",
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
     "每个周期的收敛范围上限至少必须为 1。",
-  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND": "找不到默认媒体库。",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "此媒体类型没有默认媒体库。",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "默认电影可用性必须是 announced、in_cinemas 或 released。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延迟配置文件 ID 为必填。",

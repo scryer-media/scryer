@@ -529,7 +529,7 @@ const cs: LocaleDictionary = {
   "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
     "Výchozí knihovny nelze smazat.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
-    "Výchozí knihovna nebyla nalezena.",
+    "Tento typ médií nemá výchozí knihovnu.",
   "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
     "Zvolte výchozí sledování, které tato knihovna podporuje.",
   "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
@@ -962,7 +962,7 @@ const cs: LocaleDictionary = {
   "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
     "ID položky klienta pro stahování je povinné.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
-    "Klient pro stahování odkazuje na konfiguraci proxy, která nebyla nalezena.",
+    "Tento klient pro stahování používá proxy, která už neexistuje. Vyberte pro něj jinou proxy.",
   "error.reason.SERVICES_LIBRARY_ACCESS_DENIED":
     "K této knihovně nemáte přístup.",
   "wanted.downloadStandby": "Stáhnout",
@@ -3900,7 +3900,7 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
     "Strop rozsahu sbíhání na cyklus musí být alespoň 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
-    "Výchozí knihovna nebyla nalezena.",
+    "Tento typ médií nemá výchozí knihovnu.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "Výchozí dostupnost filmu musí být announced, in_cinemas nebo released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
@@ -8901,7 +8901,7 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
     "Soubor média nepokrývá tuto epizodu.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
-    "Soubor média titulu nebyl nalezen.",
+    "Tento mediální soubor u titulu nebyl nalezen.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "Výlučnou skupinu smí používat jen jedno zapnuté pravidlo.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
@@ -10778,7 +10778,7 @@ const cs: LocaleDictionary = {
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Ke smazání přepsání nastavení jsou povinné scope a key_name.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
-    "Klíč nastavení je nejednoznačný: byl nalezen ve více kategoriích.",
+    "Tento klíč nastavení existuje ve více než jedné kategorii.",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
     "Ke čtení nastavení jsou povinné scope a key_name.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
@@ -12050,7 +12050,7 @@ const cs: LocaleDictionary = {
   "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED":
     "Zvolte pro tuto kořenovou složku novou cestu.",
   "error.reason.LOCATION_ROOT_NOT_FOUND":
-    "Kořenová složka v knihovně nebyla nalezena.",
+    "Tato kořenová složka není nastaveným kořenem knihovny.",
   "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
     "Vybraná složka se překrývá se složkou jiného titulu; vlastnictví nebylo změněno.",
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
@@ -12474,7 +12474,7 @@ const cs: LocaleDictionary = {
   "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
     "Přesměrování obrázků titulů nejsou povolena.",
   "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
-    "Obrázek titulu překračuje maximální velikost.",
+    "Obrázek titulu je větší než maximální povolená velikost.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
     "URL obrázku titulu nesmí obsahovat přihlašovací údaje.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY":

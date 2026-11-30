@@ -9,6 +9,8 @@ const ja: LocaleDictionary = {
     "SMG はこの映画のメタデータを返しませんでした。",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "このリリースは検索結果にもうありません。もう一度検索してください。",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "この設定キーは複数のカテゴリーに存在します。",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "このプラグインのインストールは実行されていません。",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
@@ -17,6 +19,8 @@ const ja: LocaleDictionary = {
     "このダウンロードの NZBGet クリーンアップ情報は利用できなくなりました。",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Prowlarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "このメディアタイプには既定のライブラリがありません。",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "リクエストの処理中にこのリストのアカウントが変更されました。ページを再読み込みして、もう一度お試しください。",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
@@ -29,8 +33,12 @@ const ja: LocaleDictionary = {
     "この復旧のライブラリルートはもう設定されていません。",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
     "ソースと移動先の両方が見つかりません。",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "このルートフォルダーはライブラリに設定されたルートではありません。",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG はこの映画のメタデータを返しませんでした。",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
+    "タイトル画像が許可されている最大サイズを超えています。",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "この種類のチャネルに対応する通知プラグインがインストールされていません。",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
@@ -39,6 +47,8 @@ const ja: LocaleDictionary = {
     "このプラグインはもうインストールされていません。",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "このプラグインはインストールされていません。",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "このメディアファイルはタイトルに見つかりません。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "この保存済み候補は利用できなくなりました。一覧を更新して再試行してください。",
@@ -50,6 +60,8 @@ const ja: LocaleDictionary = {
     "このリリースはすでにダウンロードキューにあります。",
   "error.reason.STANDBY_TITLE_BUSY":
     "このタイトルで別の検索またはキュー操作が実行中です。完了後に再試行してください。",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "このダウンロードクライアントは存在しないプロキシを使用しています。別のプロキシを選択してください。",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG はこの映画のメタデータを返しませんでした。",
   "wanted.standby": "スタンバイ · {{count}}",
@@ -1388,6 +1400,8 @@ const ja: LocaleDictionary = {
   "title.preferredAudioLanguages": "優先オーディオ言語",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "そのオーディオ言語は Scryer で認識できません。",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "このメディアタイプには既定のライブラリがありません。",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "この種類のプロバイダーに対応する字幕プラグインがインストールされていません。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":

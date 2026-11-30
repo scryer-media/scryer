@@ -9,6 +9,8 @@ const nl: LocaleDictionary = {
     "SMG heeft geen metadata voor deze film teruggegeven.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Deze release staat niet meer in de zoekresultaten. Zoek opnieuw.",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "Deze instellingssleutel bestaat in meer dan één categorie.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Er loopt geen installatie van deze plug-in.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
@@ -17,6 +19,8 @@ const nl: LocaleDictionary = {
     "De NZBGet-opruimgegevens voor deze download zijn niet meer beschikbaar.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "De resultaten van de Prowlarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "Dit mediatype heeft geen standaardbibliotheek.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "Het account van deze lijst is tijdens het verzoek gewijzigd. Vernieuw de pagina en probeer het opnieuw.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
@@ -29,8 +33,12 @@ const nl: LocaleDictionary = {
     "De bibliotheekmap voor dit herstel is niet meer ingesteld.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
     "Zowel de bron als de bestemming ontbreken.",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "Deze hoofdmap is geen ingestelde hoofdmap van de bibliotheek.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG heeft geen metadata voor deze film teruggegeven.",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
+    "De titelafbeelding is groter dan de toegestane maximale grootte.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Geen enkele geïnstalleerde meldingsplug-in ondersteunt dit kanaaltype.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
@@ -39,6 +47,8 @@ const nl: LocaleDictionary = {
     "Deze plug-in is niet meer geïnstalleerd.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "Deze plug-in is niet geïnstalleerd.",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "Dit mediabestand is niet gevonden bij de titel.",
   "error.reason.STANDBY_NOT_FOUND":
     "Deze opgeslagen kandidaat bestaat niet meer.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -51,6 +61,8 @@ const nl: LocaleDictionary = {
     "Deze release staat al in de downloadwachtrij.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Er loopt al een andere zoekopdracht of wachtrijactie voor deze titel. Probeer het opnieuw zodra die klaar is.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "Deze downloadclient gebruikt een proxy die niet meer bestaat. Kies een andere proxy.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG heeft geen metadata voor deze film teruggegeven.",
   "wanted.downloadStandby": "Downloaden",
@@ -1813,6 +1825,8 @@ const nl: LocaleDictionary = {
   "title.preferredAudioLanguages": "Voorkeursaudiotalen",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Scryer herkent die audiotaal niet.",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "Dit mediatype heeft geen standaardbibliotheek.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "Geen enkele geïnstalleerde ondertitelplug-in ondersteunt dit aanbiedertype.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":

@@ -7440,7 +7440,7 @@ const ru: LocaleDictionary = {
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Для удаления переопределения настройки требуются область действия и key_name.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
-    "В категориях найден неоднозначный ключ настройки «.».",
+    "Этот ключ настройки есть более чем в одной категории.",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
     "Для чтения настройки требуются область действия и key_name.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
@@ -8575,7 +8575,7 @@ const ru: LocaleDictionary = {
   "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
     "Библиотеки по умолчанию нельзя удалить.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
-    "Библиотека по умолчанию не найдена.",
+    "Для этого типа медиа нет библиотеки по умолчанию.",
   "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
     "Выберите тип мониторинга по умолчанию, который поддерживает эта библиотека.",
   "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
@@ -8991,7 +8991,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED":
     "Выберите новый путь для этого корня.",
   "error.reason.LOCATION_ROOT_NOT_FOUND":
-    "Корневая папка в библиотеке не найдена.",
+    "Эта корневая папка не настроена как корень библиотеки.",
   "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
     "Выбранная папка пересекается с папкой другого тайтла; принадлежность файлов не изменена.",
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
@@ -9426,7 +9426,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
     "Перенаправления для изображений тайтлов запрещены.",
   "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
-    "Изображение тайтла превышает максимальный размер в байтах.",
+    "Изображение тайтла больше максимально допустимого размера.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
     "URL изображения тайтла не должен содержать учётные данные.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY":
@@ -9965,7 +9965,8 @@ const ru: LocaleDictionary = {
     "Управляемые или отслеживаемые правила необходимо скопировать перед редактированием.",
   "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
     "Медиафайл не охватывает этот эпизод.",
-  "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "Медиафайл тайтла не найден.",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "Этот медиафайл не найден у тайтла.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "Эксклюзивную группу может использовать только одно включённое правило.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
@@ -10424,7 +10425,7 @@ const ru: LocaleDictionary = {
   "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
     "Необходим идентификатор элемента клиента загрузки.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
-    "Клиент загрузки ссылается на конфигурацию прокси, которая не найдена.",
+    "Этот клиент загрузки использует прокси, который больше не существует. Выберите для него другой прокси.",
   "error.reason.SERVICES_LIBRARY_ACCESS_DENIED":
     "У вас нет доступа к этой библиотеке.",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
@@ -10482,7 +10483,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
     "Максимальное число объектов согласования за цикл должно быть не меньше 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
-    "Библиотека по умолчанию не найдена.",
+    "Для этого типа медиа нет библиотеки по умолчанию.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "Доступность фильмов по умолчанию должна иметь значение announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
