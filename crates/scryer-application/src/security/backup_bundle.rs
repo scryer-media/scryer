@@ -906,6 +906,12 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     // Root-id remaps are the durable audit and compatibility bridge for ids
     // held outside the database; rebuilding them would lose that history.
+    // The quality profiles a library adds beside its main one: operator
+    // configuration, restored with the library.
+    BackupTableCatalogEntry {
+        table: "library_quality_profile_slots",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "library_root_id_remaps",
         classification: BackupTableClassification::Export,
@@ -1344,6 +1350,12 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     BackupTableCatalogEntry {
         table: "title_anime_numbering_bridges",
         classification: BackupTableClassification::ResetOnRestore,
+    },
+    // A title's own choices for its library's added quality profiles:
+    // operator configuration, restored with the title.
+    BackupTableCatalogEntry {
+        table: "title_quality_profile_slots",
+        classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
         table: "title_recommendation_cards",
