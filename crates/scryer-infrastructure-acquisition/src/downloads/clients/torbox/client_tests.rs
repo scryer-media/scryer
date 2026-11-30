@@ -3847,9 +3847,10 @@ async fn an_account_past_the_list_cap_is_refused_and_keeps_its_slot() {
         .await
         .expect_err("too many items to check against");
     assert_eq!(error.reason(), Some(torbox_refusal::ACCOUNT_TOO_LARGE));
+    // Every allowed page, then the one-entry read that finds more.
     assert_eq!(
         fixture.requests_to("/v1/api/torrents/mylist").await.len(),
-        MAX_LIST_PAGES
+        MAX_LIST_PAGES + 1
     );
     assert!(runtime.records().await.is_empty(), "no job was recorded");
     // The refused grab gave its slot back: the next one is not refused for

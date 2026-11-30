@@ -741,8 +741,7 @@ pub struct TorboxListPage {
 #[derive(Clone, Debug, Default)]
 pub struct TorboxListing {
     pub items: Vec<TorboxItem>,
-    /// The last page allowed was full, so the account may hold more items
-    /// than were read.
+    /// The account holds more items than the pages allowed could read.
     pub truncated: bool,
 }
 
@@ -996,8 +995,9 @@ impl TorboxApi {
     }
 
     /// Every item of one kind: pages of [`LIST_PAGE_SIZE`] until one comes
-    /// back short, at most [`MAX_LIST_PAGES`] of them. The first failed page
-    /// ends the read with its error.
+    /// back short, at most [`MAX_LIST_PAGES`] of them. When every page is
+    /// full, a one-entry read past them decides whether the listing is
+    /// truncated. The first failed page ends the read with its error.
     pub async fn list_all(
         &self,
         kind: TorboxItemKind,
@@ -1024,7 +1024,20 @@ impl TorboxApi {
             }
             offset = offset.saturating_add(u32::try_from(page.raw_len).unwrap_or(u32::MAX));
         }
-        listing.truncated = true;
+        // Every allowed page was full. One entry past them says whether the
+        // account really holds more, or held exactly what was read.
+        let next = self
+            .list(
+                kind,
+                TorboxListQuery {
+                    bypass_cache,
+                    offset: Some(offset),
+                    limit: Some(1),
+                    files: Some(false),
+                },
+            )
+            .await?;
+        listing.truncated = next.raw_len > 0;
         Ok(listing)
     }
 

@@ -1119,6 +1119,20 @@ async fn list_all_pages_by_entries_sent_until_a_short_page() {
     assert_eq!(server.received_requests().await.unwrap().len(), 3);
 }
 
+/// The one-entry read past the last allowed page.
+async fn mount_probe(server: &MockServer, page: ResponseTemplate) {
+    let offset = MAX_LIST_PAGES * LIST_PAGE_SIZE as usize;
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .and(query_param("offset", offset.to_string()))
+        .and(query_param("limit", "1"))
+        .and(query_param("files", "false"))
+        .respond_with(page)
+        .expect(1)
+        .mount(server)
+        .await;
+}
+
 #[tokio::test]
 async fn list_all_stops_at_the_page_cap_and_says_so() {
     let server = MockServer::start().await;
@@ -1126,6 +1140,8 @@ async fn list_all_stops_at_the_page_cap_and_says_so() {
         let offset = page * LIST_PAGE_SIZE as usize;
         mount_page(&server, offset, ok(list_page(offset, 1000))).await;
     }
+    let offset = MAX_LIST_PAGES * LIST_PAGE_SIZE as usize;
+    mount_probe(&server, ok(list_page(offset, 1))).await;
     let listing = api(&server)
         .list_all(TorboxItemKind::Torrent, true, false)
         .await
@@ -1133,7 +1149,27 @@ async fn list_all_stops_at_the_page_cap_and_says_so() {
     assert!(listing.truncated);
     assert_eq!(
         server.received_requests().await.unwrap().len(),
-        MAX_LIST_PAGES
+        MAX_LIST_PAGES + 1
+    );
+}
+
+#[tokio::test]
+async fn list_all_exactly_at_the_page_cap_is_not_truncated() {
+    let server = MockServer::start().await;
+    for page in 0..MAX_LIST_PAGES {
+        let offset = page * LIST_PAGE_SIZE as usize;
+        mount_page(&server, offset, ok(list_page(offset, 1000))).await;
+    }
+    mount_probe(&server, ok(json!([]))).await;
+    let listing = api(&server)
+        .list_all(TorboxItemKind::Torrent, true, false)
+        .await
+        .expect("listing");
+    assert!(!listing.truncated);
+    assert_eq!(listing.items.len(), MAX_LIST_PAGES * 900);
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        MAX_LIST_PAGES + 1
     );
 }
 
