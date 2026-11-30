@@ -541,6 +541,219 @@ async fn a_switch_whose_numbering_cannot_be_put_back_says_so() {
     }
 }
 
+/// The community layout writes a hydration would make for `bridge`, planned
+/// the way the hydration's layout write plans them. With `only_changed`,
+/// episodes whose stored layout already matches are left out, as that write
+/// leaves them out.
+async fn community_layout_write(
+    ctx: &TestContext,
+    title_id: &str,
+    bridge: &scryer_domain::AnimeNumberingBridge,
+    only_changed: bool,
+) -> (
+    Vec<scryer_domain::LayoutSeasonRekey>,
+    Vec<scryer_domain::LayoutSeasonAssignment>,
+    Vec<scryer_application::EpisodeLayoutWrite>,
+) {
+    let episodes = ctx
+        .shows
+        .list_episodes_for_title(title_id)
+        .await
+        .expect("list episodes");
+    let frozen = ctx
+        .shows
+        .list_layout_season_assignments(title_id, "community")
+        .await
+        .expect("list frozen seasons");
+    let planned = episodes
+        .iter()
+        .map(|episode| scryer_domain::CommunityLayoutEpisode {
+            id: &episode.id,
+            season_number: episode.season_number.as_deref(),
+            episode_number: episode.episode_number.as_deref(),
+        })
+        .collect::<Vec<_>>();
+    let mut plan = scryer_domain::plan_community_layout(Some(bridge), &planned, &frozen);
+    let writes = episodes
+        .iter()
+        .filter_map(|episode| {
+            let layout = plan.layouts.remove(&episode.id).flatten();
+            (!only_changed || episode.layout != layout).then(|| {
+                scryer_application::EpisodeLayoutWrite {
+                    episode_id: episode.id.clone(),
+                    entry_key: layout
+                        .as_ref()
+                        .and_then(|_| plan.episode_entry_keys.get(&episode.id).cloned()),
+                    layout,
+                }
+            })
+        })
+        .collect();
+    (plan.rekeyed, plan.new_assignments, writes)
+}
+
+async fn write_community_layout(
+    ctx: &TestContext,
+    title_id: &str,
+    bridge: &scryer_domain::AnimeNumberingBridge,
+    only_changed: bool,
+) {
+    let (rekeyed, new_assignments, writes) =
+        community_layout_write(ctx, title_id, bridge, only_changed).await;
+    ShowRepository::apply_episode_layouts(
+        &ctx.shows,
+        title_id,
+        "community",
+        &rekeyed,
+        &new_assignments,
+        &writes,
+    )
+    .await
+    .expect("write the community layout");
+}
+
+async fn switch_to_community(ctx: &TestContext, title_id: &str) {
+    let actor = default_actor(ctx).await;
+    let plan = ctx
+        .app
+        .preview_library_numbering_switch(
+            &actor,
+            title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+        )
+        .await
+        .expect("preview the switch");
+    ctx.app
+        .apply_library_numbering_switch(
+            &actor,
+            title_id,
+            MediaFacet::Anime,
+            LibraryNumbering::Community,
+            &plan.fingerprint,
+        )
+        .await
+        .expect("switch to community");
+}
+
+/// A switch made while no community bridge is stored keeps the files on the
+/// stored layout and records that they follow it. The hydration that lays the
+/// title out afterwards moves filed episodes to other numbers, so the record
+/// is dropped and no file moves. Release numbering does not change this: the
+/// hydration lays out from its own result whatever bridge row is stored.
+#[tokio::test]
+async fn a_layout_written_after_a_switch_without_a_stored_bridge_drops_the_applied_record() {
+    for release_numbering in [None, Some("official"), Some("alternate"), Some("dvd")] {
+        let (ctx, media_root) = renaming_context().await;
+        let chain = seed_chain_title(&ctx, media_root.path()).await;
+        if let Some(value) = release_numbering {
+            let mut tags = stored_title(&ctx, &chain.title_id).await.tags;
+            tags.push(format!(
+                "{}{value}",
+                scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
+            ));
+            ctx.titles
+                .update_metadata(&chain.title_id, None, None, Some(tags), None)
+                .await
+                .expect("set release numbering");
+        }
+        ShowRepository::replace_anime_numbering_bridge(&ctx.shows, &chain.title_id, None)
+            .await
+            .expect("clear the stored bridge");
+        let official = file_paths(&ctx, &chain).await;
+
+        switch_to_community(&ctx, &chain.title_id).await;
+        assert_eq!(
+            numbering_of(&ctx, &chain.title_id).await,
+            LibraryNumbering::Community
+        );
+        assert_eq!(
+            file_paths(&ctx, &chain).await,
+            official,
+            "{release_numbering:?}"
+        );
+        assert!(
+            layout_applied(&ctx, &chain.title_id).await,
+            "the files follow the stored layout ({release_numbering:?})"
+        );
+
+        write_community_layout(&ctx, &chain.title_id, &chain_bridge(), true).await;
+
+        assert!(
+            !layout_applied(&ctx, &chain.title_id).await,
+            "filed episodes moved to other layout numbers ({release_numbering:?})"
+        );
+        assert_eq!(file_paths(&ctx, &chain).await, official);
+        for path in &official {
+            assert!(std::path::Path::new(path).exists(), "{path}");
+        }
+    }
+}
+
+/// Writing the layout a title already has, or changing only episodes with
+/// no file, keeps the record that the files follow the layout.
+#[tokio::test]
+async fn a_layout_write_that_moves_no_filed_episode_keeps_the_applied_record() {
+    let (ctx, media_root) = renaming_context().await;
+    let chain = seed_chain_title(&ctx, media_root.path()).await;
+    switch_to_community(&ctx, &chain.title_id).await;
+    assert!(layout_applied(&ctx, &chain.title_id).await);
+
+    // The same layout again, every episode included.
+    write_community_layout(&ctx, &chain.title_id, &chain_bridge(), false).await;
+    assert!(layout_applied(&ctx, &chain.title_id).await);
+    let (_, _, unchanged) =
+        community_layout_write(&ctx, &chain.title_id, &chain_bridge(), true).await;
+    assert!(unchanged.is_empty(), "nothing is left to write");
+
+    // A new episode without a file joins the layout.
+    let fileless = ctx
+        .shows
+        .create_episode(Episode {
+            layout: None,
+            id: Id::new().0,
+            title_id: chain.title_id.clone(),
+            collection_id: None,
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some("2".to_string()),
+            season_number: Some("3".to_string()),
+            episode_label: None,
+            title: Some("Beacon 3-2".to_string()),
+            air_date: None,
+            duration_seconds: Some(1440),
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: Some("930432".to_string()),
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("create an episode without a file");
+    let mut bridge = chain_bridge();
+    let last = bridge.seasons.last_mut().expect("last entry");
+    last.ranges[0].community_episode_end = Some(2);
+    last.ranges[0].tvdb_episode_end = Some(2);
+    last.episode_count = Some(2);
+    let (_, _, writes) = community_layout_write(&ctx, &chain.title_id, &bridge, true).await;
+    assert_eq!(
+        writes
+            .iter()
+            .map(|write| write.episode_id.as_str())
+            .collect::<Vec<_>>(),
+        vec![fileless.id.as_str()],
+        "only the episode without a file changes"
+    );
+    write_community_layout(&ctx, &chain.title_id, &bridge, true).await;
+    assert!(layout_applied(&ctx, &chain.title_id).await);
+}
+
 async fn title_updated_events(ctx: &TestContext, title_id: &str) -> i64 {
     sqlx::query_scalar(
         "SELECT COUNT(*) FROM domain_events WHERE title_id = ? AND event_type = 'title_updated'",
