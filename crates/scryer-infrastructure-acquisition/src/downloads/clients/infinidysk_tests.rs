@@ -423,6 +423,58 @@ async fn a_lost_add_answer_adopts_the_queued_job_by_name() {
 }
 
 #[tokio::test]
+async fn an_add_answer_naming_no_job_id_is_reconciled_not_accepted() {
+    for reply in [
+        json!({"status": true, "nzo_ids": ["SABnzbd_nzo_synthetic"]}),
+        json!({"status": true, "nzo_ids": []}),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(query_param("mode", "addfile"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(reply.clone()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(query_param("mode", "queue"))
+            .and(query_param("search", RELEASE))
+            .respond_with(ResponseTemplate::new(200).set_body_json(queue_body(
+                vec![json!({"nzo_id": JOB, "filename": RELEASE, "status": "Queued"})],
+                false,
+            )))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let grab = client(&server)
+            .submit_download(&nzb_request())
+            .await
+            .expect("reconciled");
+        assert_eq!(grab.job_id, JOB, "{reply}");
+    }
+
+    // With nothing to adopt, the add stays ambiguous.
+    let server = MockServer::start().await;
+    Mock::given(query_param("mode", "addfile"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"status": true, "nzo_ids": ["not-a-job"]})),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(query_param("mode", "queue"))
+        .respond_with(empty_queue())
+        .mount(&server)
+        .await;
+    Mock::given(query_param("mode", "history"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(history_body(vec![])))
+        .mount(&server)
+        .await;
+    let error = client(&server)
+        .submit_download(&nzb_request())
+        .await
+        .expect_err("ambiguous");
+    assert!(error.is_download_submit_ambiguous(), "{error:?}");
+}
+
+#[tokio::test]
 async fn a_lost_add_answer_ignores_an_older_job_with_the_same_name() {
     let server = MockServer::start().await;
     Mock::given(query_param("mode", "addfile"))

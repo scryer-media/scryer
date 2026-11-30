@@ -956,13 +956,15 @@ fn evaluate_add_reply(status: StatusCode, body: &[u8]) -> AddOutcome {
             .and_then(|ids| ids.first())
             .and_then(Value::as_str)
             .map(str::trim)
-            .filter(|id| !id.is_empty())
+            // An id that is not a job id would fail every later lookup and
+            // leave the download unobservable, so it counts as no answer.
+            .filter(|id| is_job_id(id))
             .map(str::to_string)
     });
     match job_id {
         Some(job_id) => AddOutcome::Accepted(job_id),
         None => AddOutcome::Ambiguous(AppError::DownloadSubmitAmbiguous(
-            "InfiniDysk accepted the NZB but its answer named no job".to_string(),
+            "InfiniDysk accepted the NZB but its answer named no job id".to_string(),
         )),
     }
 }
