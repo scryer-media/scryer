@@ -17,10 +17,9 @@ fn movie_candidate(title_id: &str, theatrical: chrono::NaiveDate) -> MissingTitl
     }
 }
 
-/// A movie automatic search is waiting on is listed as missing with why it
-/// waits, while only the movie past its availability gate is a search target.
-#[tokio::test]
-async fn a_held_movie_is_listed_as_missing_with_its_hold_but_is_not_searched() {
+/// One movie inside its availability gate (`film-a`) and one past it
+/// (`film-b`). The dates sit 80 and 110 days from the gate's edge.
+fn held_and_open_movies() -> (AppUseCase, User, chrono::NaiveDate) {
     let today = Utc::now().date_naive();
     let held_theatrical = today - chrono::Duration::days(10);
     let open_theatrical = today - chrono::Duration::days(200);
@@ -37,25 +36,61 @@ async fn a_held_movie_is_listed_as_missing_with_its_hold_but_is_not_searched() {
             ..Default::default()
         }))
     });
+    (app, user, held_theatrical)
+}
 
-    let (views, total) = app
-        .list_wanted_scope_views(
-            &user,
-            WantedKind::Missing,
-            Some(MediaFacet::Movie),
-            Vec::new(),
-            None,
-            50,
-            0,
-        )
+async fn list(
+    app: &AppUseCase,
+    user: &User,
+    kind: WantedKind,
+    facet: Option<MediaFacet>,
+) -> (Vec<WantedScopeView>, i64) {
+    app.list_wanted_scope_views(user, kind, facet, Vec::new(), None, 50, 0)
         .await
-        .expect("list the missing view");
-    assert_eq!(total, 2, "{views:?}");
+        .expect("list the wanted view")
+}
 
-    let held = views
-        .iter()
-        .find(|view| view.title_id == "film-a")
-        .expect("the held movie is listed as missing");
+/// Missing means "should exist and does not": the held movie is neither a
+/// row nor part of the total that the Wanted counts read.
+#[tokio::test]
+async fn missing_lists_only_movies_past_their_availability_gate() {
+    let (app, user, _) = held_and_open_movies();
+
+    for facet in [None, Some(MediaFacet::Movie)] {
+        let (views, total) = list(&app, &user, WantedKind::Missing, facet).await;
+        assert_eq!(total, 1, "{views:?}");
+        assert_eq!(
+            views
+                .iter()
+                .map(|view| view.title_id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["film-b"]
+        );
+        assert!(views.iter().all(|view| view.availability_hold.is_none()));
+    }
+
+    // A Missing request derives no Waiting projection.
+    let cache = app.runtime.acquisition.wanted_projection_cache.read().await;
+    assert!(cache.contains_key(&WantedKind::Missing));
+    assert!(!cache.contains_key(&WantedKind::AwaitingAvailability));
+}
+
+/// The held movie is listed in the Waiting view with why it waits, and the
+/// view honours the facet filter like the others.
+#[tokio::test]
+async fn awaiting_availability_lists_the_held_movie_with_its_hold() {
+    let (app, user, held_theatrical) = held_and_open_movies();
+
+    let (views, total) = list(
+        &app,
+        &user,
+        WantedKind::AwaitingAvailability,
+        Some(MediaFacet::Movie),
+    )
+    .await;
+    assert_eq!(total, 1, "{views:?}");
+    let held = &views[0];
+    assert_eq!(held.title_id, "film-a");
     let hold = held
         .availability_hold
         .as_ref()
@@ -78,53 +113,65 @@ async fn a_held_movie_is_listed_as_missing_with_its_hold_but_is_not_searched() {
     assert!(!held.is_hot);
     assert_eq!(held.convergence.indexers_routed, 0);
 
-    let open = views
-        .iter()
-        .find(|view| view.title_id == "film-b")
-        .expect("the available movie is listed as missing");
-    assert!(open.availability_hold.is_none());
+    let (views, total) = list(
+        &app,
+        &user,
+        WantedKind::AwaitingAvailability,
+        Some(MediaFacet::Series),
+    )
+    .await;
+    assert_eq!((views.len(), total), (0, 0));
+}
 
-    // Search acts on the available movie only: the held one is neither a
-    // target of the walk nor a scope of a bulk search over the view.
-    let scopes = app
-        .derive_missing_scopes(&Utc::now())
+/// Search acts on the available movie only: the held one is neither a target
+/// of the walk nor a scope of a bulk search over either view.
+#[tokio::test]
+async fn a_held_movie_is_not_searched() {
+    let (app, user, _) = held_and_open_movies();
+    let now = Utc::now();
+
+    let targets = app
+        .derive_missing_targets_for_search(&now, None, true)
         .await
-        .expect("derive the missing scopes");
+        .expect("derive the missing targets");
     assert_eq!(
-        scopes
-            .targets
+        targets
             .iter()
             .map(|target| target.title_id.as_str())
             .collect::<Vec<_>>(),
         vec!["film-b"]
     );
+    let held = app
+        .derive_held_movies(&now)
+        .await
+        .expect("derive the held movies");
     assert_eq!(
-        scopes
-            .held_movies
-            .iter()
+        held.iter()
             .map(|movie| movie.title_id.as_str())
             .collect::<Vec<_>>(),
         vec!["film-a"]
     );
-    // A facet-wide bulk search over the view resolves the available movie only.
-    let bulk = |title_id: &str| AcquisitionSearchRequest {
-        wanted_kind: WantedKind::Missing,
+
+    let bulk = |wanted_kind: WantedKind, title_id: &str| AcquisitionSearchRequest {
+        wanted_kind,
         facet: Some(MediaFacet::Movie),
         title_id: Some(title_id.to_string()),
         ..Default::default()
     };
     assert_eq!(
-        app.resolve_acquisition_search_scopes(&user, &bulk("film-b"))
+        app.resolve_acquisition_search_scopes(&user, &bulk(WantedKind::Missing, "film-b"))
             .await
             .expect("resolve the available movie's scope")
             .len(),
         1
     );
-    assert!(
-        app.resolve_acquisition_search_scopes(&user, &bulk("film-a"))
-            .await
-            .expect("resolve the held movie's scope")
-            .is_empty(),
-        "the held movie is not a bulk search scope"
-    );
+    for kind in [WantedKind::Missing, WantedKind::AwaitingAvailability] {
+        assert!(
+            app.resolve_acquisition_search_scopes(&user, &bulk(kind, "film-a"))
+                .await
+                .expect("resolve the held movie's scope")
+                .is_empty(),
+            "the held movie is not a bulk search scope of {kind:?}"
+        );
+    }
 }

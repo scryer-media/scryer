@@ -636,6 +636,9 @@ fn wanted_kind_to_application(value: WantedKindValue) -> scryer_application::Wan
     match value {
         WantedKindValue::Missing => scryer_application::WantedKind::Missing,
         WantedKindValue::CutoffUpgrade => scryer_application::WantedKind::CutoffUpgrade,
+        WantedKindValue::AwaitingAvailability => {
+            scryer_application::WantedKind::AwaitingAvailability
+        }
     }
 }
 
@@ -4310,7 +4313,7 @@ impl SystemQueries {
 #[allow(clippy::too_many_arguments)]
 #[Object]
 impl AcquisitionQueries {
-    /// Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+    /// Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
     async fn wanted_items(
         &self,
         ctx: &Context<'_>,

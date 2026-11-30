@@ -28180,7 +28180,7 @@ type QueryRoot {
 	"""
 	me: UserPayload
 	"""
-	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
 	"""
 	wantedItems(
 		"""
@@ -38838,7 +38838,7 @@ type WantedItemPayload {
 	Why automatic search is waiting on this movie, when it is: the
 	availability state, effective date and reason. Null for an episode, a
 	series movie, a movie that is available, and a relation-field row.
-	A held movie is listed as missing, but automatic search skips it while it waits.
+	Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
 	"""
 	movieAvailability: MovieAvailabilityPayload
 	"""
@@ -38910,7 +38910,7 @@ type WantedItemsPagePayload {
 }
 
 """
-Derived acquisition-target set represented by a wanted view.
+Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 """
 enum WantedKindValue {
 	"""
@@ -38921,6 +38921,11 @@ enum WantedKindValue {
 	Scope has a file below the effective profile cutoff.
 	"""
 	CUTOFF_UPGRADE
+	"""
+	Monitored movie with no file whose availability gate has not opened.
+	It is not searched until it becomes Missing.
+	"""
+	AWAITING_AVAILABILITY
 }
 
 """

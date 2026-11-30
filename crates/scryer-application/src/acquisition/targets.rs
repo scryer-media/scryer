@@ -139,8 +139,8 @@ pub struct AcquisitionTarget {
 }
 
 /// A monitored movie with no file that automatic search is waiting on: its
-/// availability gate has not opened. It is listed as wanted with the reason it
-/// is held, but it is not a target, so no search acts on it.
+/// availability gate has not opened. The Waiting view lists it with the reason
+/// it is held, but it is not a target, so no search acts on it.
 #[derive(Clone, Debug)]
 pub struct HeldMovie {
     pub scope_key: String,
@@ -150,12 +150,21 @@ pub struct HeldMovie {
     pub availability: crate::types::MovieAvailabilityProjection,
 }
 
-/// The missing scopes of one derivation: the targets search acts on, and the
-/// movies it is waiting on.
+/// Which side of the availability gate one missing derivation builds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MissingScopeSet {
+    /// The scopes search acts on: the walk, RSS and the Missing view.
+    Targets,
+    /// The movies held behind their availability gate, for the Waiting view.
+    HeldMovies,
+}
+
+/// The missing scopes of one derivation: the targets search acts on, or the
+/// movies it is waiting on, as its [`MissingScopeSet`] asks.
 #[derive(Clone, Debug, Default)]
-pub struct MissingScopes {
-    pub targets: Vec<AcquisitionTarget>,
-    pub held_movies: Vec<HeldMovie>,
+struct MissingScopes {
+    targets: Vec<AcquisitionTarget>,
+    held_movies: Vec<HeldMovie>,
 }
 
 /// Whether `date` (RFC3339 or `YYYY-MM-DD`) falls within the trailing
@@ -737,33 +746,30 @@ impl AppUseCase {
             .await
     }
 
-    /// The derived missing-target set (§D1): monitored scopes with no primary
-    /// file that have crossed their availability gate — episodes inside the
-    /// pre-air window, movies past `min_availability`, series-movie links with
-    /// the filler opt-in honored — together with the monitored, fileless
-    /// movies still held behind that gate.
-    pub(crate) async fn derive_missing_scopes(
+    /// The monitored, fileless movies held behind their availability gate,
+    /// across every library. They are not targets: the walk and RSS never
+    /// build them, and only the Waiting view asks for them.
+    pub(crate) async fn derive_held_movies(
         &self,
         now: &DateTime<Utc>,
-    ) -> AppResult<MissingScopes> {
-        let started = std::time::Instant::now();
-        let scopes = self
+    ) -> AppResult<Vec<HeldMovie>> {
+        Ok(self
             .derive_missing_scopes_with_transitions(
                 now,
                 None,
                 true,
                 &mut TargetTransitions::default(),
-                true,
+                MissingScopeSet::HeldMovies,
             )
-            .await;
-        crate::acquisition::walk_metrics::record_derivation(
-            crate::acquisition::walk_metrics::DerivationPass::Missing,
-            started.elapsed(),
-        );
-        scopes
+            .await?
+            .held_movies)
     }
 
-    async fn derive_missing_targets_for_search(
+    /// The derived missing-target set (§D1): monitored scopes with no primary
+    /// file that have crossed their availability gate — episodes inside the
+    /// pre-air window, movies past `min_availability`, series-movie links with
+    /// the filler opt-in honored.
+    pub(crate) async fn derive_missing_targets_for_search(
         &self,
         now: &DateTime<Utc>,
         title_id: Option<&str>,
@@ -820,28 +826,29 @@ impl AppUseCase {
                 title_id,
                 respect_title_monitoring,
                 transitions,
-                false,
+                MissingScopeSet::Targets,
             )
             .await?
             .targets)
     }
 
-    /// [`Self::derive_missing_targets_with_transitions`], also returning the
-    /// movies held behind their availability gate when `collect_held` is set.
-    /// The walk leaves it unset and builds none.
+    /// One pass over the fileless monitored scopes, building the side of the
+    /// availability gate `scope_set` names. The walk, RSS and the Missing view
+    /// build the targets and no held movie; the Waiting view builds the held
+    /// movies and no target.
     async fn derive_missing_scopes_with_transitions(
         &self,
         now: &DateTime<Utc>,
         title_id: Option<&str>,
         respect_title_monitoring: bool,
         transitions: &mut TargetTransitions,
-        collect_held: bool,
+        scope_set: MissingScopeSet,
     ) -> AppResult<MissingScopes> {
         let movie_availability = self.movie_availability_policies().await?;
         // Read once per derivation: while the Movie facet is off, its titles
         // are frozen and a series movie paired with one searches for itself.
         let follow_linked_movies = !self.disabled_facets().await?.contains(&MediaFacet::Movie);
-        let candidates = self
+        let mut candidates = self
             .services
             .library
             .media_files
@@ -851,6 +858,11 @@ impl AppUseCase {
                 follow_linked_movies,
             )
             .await?;
+        if scope_set == MissingScopeSet::HeldMovies {
+            // Only a movie is held behind its availability gate.
+            candidates.episodes.clear();
+            candidates.series_movie_links.clear();
+        }
         let mut targets = Vec::new();
         let mut held_movies = Vec::new();
 
@@ -953,8 +965,8 @@ impl AppUseCase {
                     parse_schedule_baseline_date(availability.effective_date.as_deref()),
                     now,
                 );
-                // Still wanted, so the Wanted view lists it with why it waits.
-                if collect_held
+                // The Waiting view lists it with why it waits.
+                if scope_set == MissingScopeSet::HeldMovies
                     && let Some(scope_key) =
                         convergence_scope_key(&SubmissionScope::Title, &title.title_id)
                 {
@@ -975,6 +987,9 @@ impl AppUseCase {
                         },
                     });
                 }
+                continue;
+            }
+            if scope_set == MissingScopeSet::HeldMovies {
                 continue;
             }
             let Some(scope_key) = convergence_scope_key(&SubmissionScope::Title, &title.title_id)

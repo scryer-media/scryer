@@ -1464,7 +1464,7 @@ pub struct WantedItemPayload {
     /// Why automatic search is waiting on this movie, when it is: the
     /// availability state, effective date and reason. Null for an episode, a
     /// series movie, a movie that is available, and a relation-field row.
-    /// A held movie is listed as missing, but automatic search skips it while it waits.
+    /// Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
     pub movie_availability: Option<MovieAvailabilityPayload>,
 }
 

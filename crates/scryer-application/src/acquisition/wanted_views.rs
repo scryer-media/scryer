@@ -1,6 +1,8 @@
 //! Derived wanted/upgrades views. The Missing and Upgrades tabs
 //! read the SAME derived target set the convergence cursor rotates over
-//! (`derive_missing_scopes` / `compute_cutoff_unmet_items`), joined to the
+//! (`derive_missing_targets_for_search` / `compute_cutoff_unmet_items`), and
+//! the Waiting tab the movies held behind their availability gate
+//! (`derive_held_movies`), each joined to the
 //! activity-driven state row when one exists and enriched with the per-scope
 //! convergence progress the UI shows instead of a search cadence. Convergence is
 //! derived for a whole page in ONE coverage round-trip (#12): resolve each scope's
@@ -86,8 +88,8 @@ pub struct WantedScopeView {
     pub standby_count: i64,
     pub convergence: WantedViewConvergence,
     /// Why automatic search is waiting on this movie, when it is: the
-    /// availability gate has not opened. `None` for every scope search acts
-    /// on. A held movie is listed in the Missing view but is not a target.
+    /// availability gate has not opened. Set on every row of the Waiting view
+    /// and `None` on every scope search acts on: a held movie is not a target.
     pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
@@ -102,7 +104,10 @@ struct TitleConvergenceContext {
 
 fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -> Option<i64> {
     match kind {
-        WantedKind::Missing => Some(now.timestamp().div_euclid(60)),
+        // Both sides of the availability gate move with the clock.
+        WantedKind::Missing | WantedKind::AwaitingAvailability => {
+            Some(now.timestamp().div_euclid(60))
+        }
         WantedKind::CutoffUpgrade => None,
     }
 }
@@ -125,6 +130,10 @@ mod wanted_projection_time_bucket_tests {
             Some(2)
         );
         assert_eq!(
+            wanted_projection_time_bucket(WantedKind::AwaitingAvailability, after),
+            Some(2)
+        );
+        assert_eq!(
             wanted_projection_time_bucket(WantedKind::CutoffUpgrade, after),
             None
         );
@@ -135,7 +144,9 @@ impl AppUseCase {
     /// One page of the derived Missing/Upgrades view. Mirrors the
     /// cutoff-unmet authorization: results are limited to the actor's authorized
     /// libraries. `MISSING` derives from the same fileless-scope query the cursor
-    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute. Both join the state
+    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute;
+    /// `AWAITING_AVAILABILITY` lists the movies held behind their availability
+    /// gate, from the same query but only when asked for. All join the state
     /// row (excluding paused/grabbed-active scopes), enrich title/library names,
     /// sort deterministically, then slice — the convergence progress for the sliced
     /// page is derived in one batched coverage round-trip.
@@ -270,15 +281,18 @@ impl AppUseCase {
 
             let started_at = Instant::now();
             let mut rows = match kind {
-                WantedKind::Missing => {
-                    let scopes = self.derive_missing_scopes(&now).await?;
-                    scopes
-                        .targets
-                        .into_iter()
-                        .map(missing_target_to_view)
-                        .chain(scopes.held_movies.into_iter().map(held_movie_to_view))
-                        .collect::<Vec<_>>()
-                }
+                WantedKind::Missing => self
+                    .derive_missing_targets_for_search(&now, None, true)
+                    .await?
+                    .into_iter()
+                    .map(missing_target_to_view)
+                    .collect::<Vec<_>>(),
+                WantedKind::AwaitingAvailability => self
+                    .derive_held_movies(&now)
+                    .await?
+                    .into_iter()
+                    .map(held_movie_to_view)
+                    .collect::<Vec<_>>(),
                 WantedKind::CutoffUpgrade => self
                     .cutoff_unmet_items_under_build_lock()
                     .await?
@@ -2172,7 +2186,8 @@ impl AppUseCase {
         let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
         let scopes = current
             .iter()
-            // A movie held behind its availability gate is listed, not searched.
+            // A movie held behind its availability gate is listed in the
+            // Waiting view, never searched by a bulk search over it.
             .filter(|view| view.availability_hold.is_none())
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
             .filter(|view| authorized_ids.contains(&view.library_id))

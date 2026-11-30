@@ -4368,15 +4368,19 @@ pub struct CutoffUnmetQualitySummary {
     pub quality_tier: String,
 }
 
-/// The two derived acquisition-target kinds. `Missing` scopes have
-/// no primary file; `CutoffUpgrade` scopes have a file whose quality is strictly
-/// below the effective profile cutoff. Both converge the same way — they differ
-/// only in which derived query produces them and in recency lane (upgrades are
-/// always cold: the file already plays).
+/// The two derived acquisition-target kinds, and the movies search waits on.
+/// `Missing` scopes have no primary file; `CutoffUpgrade` scopes have a file
+/// whose quality is strictly below the effective profile cutoff. Both converge
+/// the same way — they differ only in which derived query produces them and in
+/// recency lane (upgrades are always cold: the file already plays).
+/// `AwaitingAvailability` lists the monitored movies with no file whose
+/// availability gate has not opened; they are not targets, so nothing searches
+/// them until they become `Missing`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WantedKind {
     Missing,
     CutoffUpgrade,
+    AwaitingAvailability,
 }
 
 impl WantedKind {
@@ -4384,6 +4388,7 @@ impl WantedKind {
         match self {
             Self::Missing => "missing",
             Self::CutoffUpgrade => "cutoff_upgrade",
+            Self::AwaitingAvailability => "awaiting_availability",
         }
     }
 
@@ -4391,6 +4396,7 @@ impl WantedKind {
         match value.trim().to_ascii_lowercase().as_str() {
             "missing" => Some(Self::Missing),
             "cutoff_upgrade" => Some(Self::CutoffUpgrade),
+            "awaiting_availability" => Some(Self::AwaitingAvailability),
             _ => None,
         }
     }
