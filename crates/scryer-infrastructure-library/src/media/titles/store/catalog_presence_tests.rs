@@ -13,6 +13,7 @@ use scryer_application::{
     TitleRepository,
 };
 use sqlx::sqlite::SqlitePoolOptions;
+use std::assert_matches;
 
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -1269,7 +1270,7 @@ async fn batch_readers_split_across_statements_match_one_statement() {
             real_limit,
             300,
         );
-        assert!(matches!(statement_ids, std::borrow::Cow::Borrowed(_)));
+        assert_matches!(statement_ids, std::borrow::Cow::Borrowed(_));
         assert_eq!(statement_ids.chunks(per_statement).count(), 1);
         assert_eq!(statement_ids.as_ref(), list.as_slice());
     }

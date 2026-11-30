@@ -8339,6 +8339,7 @@ mod owned_probe_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use scryer_domain::CanonicalMediaTag;
     use sqlx::sqlite::SqlitePoolOptions;
@@ -9867,10 +9868,10 @@ mod tests {
         let error = TitleRepository::delete(&store, "missing-title")
             .await
             .expect_err("missing title should report not found");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::NotFound(_) | AppError::NotFoundReason { .. }
-        ));
+        );
         assert_eq!(learning_count(&pool, "missing-title").await, 1);
     }
 
@@ -10443,10 +10444,10 @@ mod tests {
         .await
         .expect("kindless lookup should succeed")
         .expect("kindless lookup should match one of the two titles");
-        assert!(matches!(
+        assert_matches!(
             matched.id.as_str(),
             "golden-age-movie" | "same-number-series"
-        ));
+        );
     }
 
     #[tokio::test]
@@ -10927,8 +10928,8 @@ mod tests {
             let where_sql = &sql[sql.find(" WHERE ").expect("scoped")..];
             assert!(!where_sql.contains("monitored = {}"), "{sql}");
             assert!(!where_sql.contains("content_status"), "{sql}");
-            assert!(matches!(args.first(), Some(SqlArg::Bool(true))));
-            assert!(matches!(args.last(), Some(SqlArg::I32(2000))));
+            assert_matches!(args.first(), Some(SqlArg::Bool(true)));
+            assert_matches!(args.last(), Some(SqlArg::I32(2000)));
         }
     }
 

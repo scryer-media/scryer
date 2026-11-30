@@ -792,6 +792,7 @@ async fn fetch_optional_blob(
 #[cfg(test)]
 mod refresh_selection_tests {
     use super::*;
+    use std::assert_matches;
 
     fn candidate(title_id: &str, kind: TitleImageKind, source_url: &str) -> RefreshCandidate {
         RefreshCandidate {
@@ -823,7 +824,7 @@ mod refresh_selection_tests {
     fn refresh_sql_binds_every_value_it_filters_on() {
         let (sql, args) = build_variant_refresh_sql(TitleImageKind::Fanart, "w1280", 64);
         assert_eq!(sql.matches("{}").count(), args.len());
-        assert!(matches!(args.last(), Some(SqlArg::I64(64))));
+        assert_matches!(args.last(), Some(SqlArg::I64(64)));
     }
 
     #[test]

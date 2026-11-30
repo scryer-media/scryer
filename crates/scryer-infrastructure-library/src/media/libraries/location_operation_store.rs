@@ -1774,6 +1774,7 @@ async fn recovery_catalog_tx(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use chrono::DateTime;
     use scryer_application::location::model::MoveCrcAlgorithm;
@@ -2511,23 +2512,21 @@ mod tests {
             Some("one file fell back to the quick floor")
         );
 
-        assert!(
-            matches!(
-                store
-                    .update_location_operation_progress(&LocationOperationProgress {
-                        operation_id: "missing".to_string(),
-                        state: LocationOperationState::Moving,
-                        counters: LocationOperationCounters::default(),
-                        verification_fallback_count: 0,
-                        detail: None,
-                        reason_code: None,
-                        clear_detail: true,
-                        started_at: None,
-                        completed_at: None,
-                    })
-                    .await,
-                Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
-            ),
+        assert_matches!(
+            store
+                .update_location_operation_progress(&LocationOperationProgress {
+                    operation_id: "missing".to_string(),
+                    state: LocationOperationState::Moving,
+                    counters: LocationOperationCounters::default(),
+                    verification_fallback_count: 0,
+                    detail: None,
+                    reason_code: None,
+                    clear_detail: true,
+                    started_at: None,
+                    completed_at: None,
+                })
+                .await,
+            Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }),
             "a progress write for an unknown operation must not silently do nothing"
         );
     }
