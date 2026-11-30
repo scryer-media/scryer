@@ -26,6 +26,10 @@ use serde_json::Value;
 use url::Url;
 
 use crate::external_identity::{PLEX_BASE_URL, media_server_url, plex_server_url};
+use crate::media_server_item_artwork::{
+    ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkUpload, MAX_SERVER_IMAGE_BYTES,
+    read_image_body,
+};
 
 /// How long a server address found through plex.tv is reused.
 const SERVER_URL_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
@@ -303,11 +307,20 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("poster read", response.status()));
         }
-        let bytes = response
-            .bytes()
+        let bytes = scryer_outbound_http::read_body_bounded(response, MAX_SERVER_IMAGE_BYTES)
             .await
-            .map_err(|error| request_failed("poster read", error))?;
-        Ok(Some(bytes.to_vec()))
+            .map_err(|error| match error {
+                scryer_outbound_http::BoundedBodyError::TooLarge { limit } => {
+                    AppError::Repository(format!(
+                        "Plex poster read: the image is larger than {} MiB",
+                        limit / (1024 * 1024)
+                    ))
+                }
+                scryer_outbound_http::BoundedBodyError::Read(error) => {
+                    request_failed("poster read", error)
+                }
+            })?;
+        Ok(Some(bytes))
     }
 
     async fn upload_poster(
@@ -385,9 +398,13 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         item: &PlexPosterItem,
         locked: bool,
     ) -> AppResult<()> {
+        // Plex's metadata type numbers; seasons and episodes are edited
+        // through their show's section like shows are.
         let item_type = match item.item_type.as_str() {
             "movie" => "1",
             "show" => "2",
+            "season" => "3",
+            "episode" => "4",
             "collection" => "18",
             other => {
                 return Err(AppError::Validation(format!(
@@ -543,7 +560,100 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
     }
 }
 
+/// Season posters and episode title cards. Plex keeps both as the item's
+/// `thumb` and takes them through the same `posters` upload as titles; the
+/// poster lock is [`PosterOverlayPlexClient::set_poster_locked`].
 impl HttpPlexPosterClient {
+    /// The image `item` shows, with its `thumb` as the tag. `item` is what
+    /// [`PosterOverlayPlexClient::item`] read for the season or episode's
+    /// rating key, so this is one request. An item of another type is
+    /// `Missing`: the rating key no longer names that season or episode.
+    pub async fn read_item_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        kind: ItemArtworkKind,
+        item: &PlexPosterItem,
+    ) -> AppResult<ItemArtworkRead> {
+        if item.item_type != kind.as_str() {
+            return Ok(ItemArtworkRead::Missing);
+        }
+        let Some(thumb) = item
+            .thumb
+            .as_deref()
+            .filter(|thumb| thumb.starts_with("/library/"))
+        else {
+            return Ok(ItemArtworkRead::Missing);
+        };
+        let response = self
+            .client
+            .get(self.server_url(connection, thumb).await?)
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("image read", error))?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(ItemArtworkRead::Missing);
+        }
+        if !response.status().is_success() {
+            return Err(bad_status("image read", response.status()));
+        }
+        Ok(ItemArtworkRead::Found(ItemArtwork {
+            bytes: read_image_body("Plex", response).await?,
+            tag: Some(thumb.to_string()),
+        }))
+    }
+
+    /// Upload `image` as the season's poster or the episode's title card;
+    /// Plex selects it. Plex's answer carries no new `thumb`, so the tag is
+    /// read back with [`PosterOverlayPlexClient::item`].
+    pub async fn upload_item_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        kind: ItemArtworkKind,
+        item: &PlexPosterItem,
+        image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        if item.item_type != kind.as_str() {
+            return Ok(ItemArtworkUpload::NotFound);
+        }
+        let content_type = image_content_type(&image).unwrap_or("image/jpeg");
+        let url = self
+            .server_url(
+                connection,
+                &format!("library/metadata/{}/posters", item.rating_key),
+            )
+            .await?;
+        let response = self
+            .client
+            .post(url)
+            .header("X-Plex-Token", token(connection)?)
+            .header("Content-Type", content_type)
+            .body(image)
+            .send()
+            .await
+            .map_err(|error| request_failed("image upload", error))?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(ItemArtworkUpload::NotFound);
+        }
+        if !response.status().is_success() {
+            return Err(bad_status("image upload", response.status()));
+        }
+        Ok(ItemArtworkUpload::Stored { tag: None })
+    }
+
+    /// Put back the image read before the first overlay: its bytes are
+    /// uploaded unchanged.
+    pub async fn restore_item_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        kind: ItemArtworkKind,
+        item: &PlexPosterItem,
+        original: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        self.upload_item_artwork(connection, kind, item, original)
+            .await
+    }
+
     /// The section edit URL for one movie or show, with its type and id.
     async fn item_edit_url(
         &self,
@@ -793,6 +903,251 @@ mod tests {
                 .unwrap(),
             None
         );
+    }
+
+    const JPEG: &[u8] = b"\xff\xd8\xff\xe0 synthetic still";
+
+    fn season() -> PlexPosterItem {
+        PlexPosterItem {
+            rating_key: "501".into(),
+            item_type: "season".into(),
+            section_id: "7".into(),
+            thumb: Some("/library/metadata/501/thumb/1800".into()),
+        }
+    }
+
+    fn episode() -> PlexPosterItem {
+        PlexPosterItem {
+            rating_key: "601".into(),
+            item_type: "episode".into(),
+            section_id: "7".into(),
+            thumb: Some("/library/metadata/601/thumb/1900".into()),
+        }
+    }
+
+    /// Title-type edits in the show section must never be sent for a season
+    /// or an episode.
+    async fn refuse_title_edits(server: &MockServer) {
+        for title_type in ["1", "2"] {
+            Mock::given(method("PUT"))
+                .and(path("/library/sections/7/all"))
+                .and(query_param("type", title_type))
+                .respond_with(ResponseTemplate::new(200))
+                .expect(0)
+                .mount(server)
+                .await;
+        }
+    }
+
+    #[tokio::test]
+    async fn season_and_episode_images_are_read_uploaded_restored_and_locked() {
+        let server = MockServer::start().await;
+        refuse_title_edits(&server).await;
+        for (item, lock_type) in [(season(), "3"), (episode(), "4")] {
+            let thumb = item.thumb.clone().unwrap();
+            Mock::given(method("GET"))
+                .and(path(thumb.as_str()))
+                .and(header("x-plex-token", "plex-token"))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(JPEG.to_vec()))
+                .expect(1)
+                .mount(&server)
+                .await;
+            // One overlay upload, then the restore of the original bytes.
+            Mock::given(method("POST"))
+                .and(path(format!(
+                    "/library/metadata/{}/posters",
+                    item.rating_key
+                )))
+                .and(header("content-type", "image/webp"))
+                .and(body_bytes(b"RIFF\0\0\0\0WEBPVP8L".to_vec()))
+                .respond_with(ResponseTemplate::new(200))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("POST"))
+                .and(path(format!(
+                    "/library/metadata/{}/posters",
+                    item.rating_key
+                )))
+                .and(header("content-type", "image/jpeg"))
+                .and(body_bytes(JPEG.to_vec()))
+                .respond_with(ResponseTemplate::new(200))
+                .expect(1)
+                .mount(&server)
+                .await;
+            for locked in ["1", "0"] {
+                Mock::given(method("PUT"))
+                    .and(path("/library/sections/7/all"))
+                    .and(query_param("type", lock_type))
+                    .and(query_param("id", item.rating_key.as_str()))
+                    .and(query_param("thumb.locked", locked))
+                    .respond_with(ResponseTemplate::new(200))
+                    .expect(1)
+                    .mount(&server)
+                    .await;
+            }
+        }
+
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        for (kind, item) in [
+            (ItemArtworkKind::Season, season()),
+            (ItemArtworkKind::Episode, episode()),
+        ] {
+            let read = client
+                .read_item_artwork(&connection, kind, &item)
+                .await
+                .unwrap();
+            let ItemArtworkRead::Found(original) = read else {
+                panic!("expected the {kind:?} image, got {read:?}");
+            };
+            assert_eq!(original.bytes, JPEG);
+            assert_eq!(original.tag, item.thumb);
+            assert_eq!(
+                client
+                    .upload_item_artwork(&connection, kind, &item, b"RIFF\0\0\0\0WEBPVP8L".to_vec())
+                    .await
+                    .unwrap(),
+                ItemArtworkUpload::Stored { tag: None }
+            );
+            client
+                .set_poster_locked(&connection, &item, true)
+                .await
+                .unwrap();
+            assert_eq!(
+                client
+                    .restore_item_artwork(&connection, kind, &item, original.bytes)
+                    .await
+                    .unwrap(),
+                ItemArtworkUpload::Stored { tag: None }
+            );
+            client
+                .set_poster_locked(&connection, &item, false)
+                .await
+                .unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refused_season_image_type_is_a_coded_refusal() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/library/metadata/501/posters"))
+            .respond_with(ResponseTemplate::new(415))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let error = HttpPlexPosterClient::new()
+            .upload_item_artwork(
+                &connection(&server.uri()),
+                ItemArtworkKind::Season,
+                &season(),
+                b"RIFF\0\0\0\0WEBPVP8L".to_vec(),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_gone_season_or_episode_is_missing_or_not_found() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/501/thumb/1800"))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/library/metadata/501/posters"))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        assert_eq!(
+            client
+                .read_item_artwork(&connection, ItemArtworkKind::Season, &season())
+                .await
+                .unwrap(),
+            ItemArtworkRead::Missing
+        );
+        assert_eq!(
+            client
+                .upload_item_artwork(
+                    &connection,
+                    ItemArtworkKind::Season,
+                    &season(),
+                    JPEG.to_vec()
+                )
+                .await
+                .unwrap(),
+            ItemArtworkUpload::NotFound
+        );
+        // A rating key that now names another type sends nothing.
+        assert_eq!(
+            client
+                .read_item_artwork(&connection, ItemArtworkKind::Episode, &season())
+                .await
+                .unwrap(),
+            ItemArtworkRead::Missing
+        );
+        assert_eq!(
+            client
+                .upload_item_artwork(
+                    &connection,
+                    ItemArtworkKind::Episode,
+                    &movie(),
+                    JPEG.to_vec()
+                )
+                .await
+                .unwrap(),
+            ItemArtworkUpload::NotFound
+        );
+        let no_image = PlexPosterItem {
+            thumb: None,
+            ..season()
+        };
+        assert_eq!(
+            client
+                .read_item_artwork(&connection, ItemArtworkKind::Season, &no_image)
+                .await
+                .unwrap(),
+            ItemArtworkRead::Missing
+        );
+    }
+
+    #[tokio::test]
+    async fn an_item_image_read_is_bounded_and_must_be_an_image() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/501/thumb/1800"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_bytes(vec![0xFF; MAX_SERVER_IMAGE_BYTES + 1]),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/601/thumb/1900"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"<html>".to_vec()))
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        let error = client
+            .read_item_artwork(&connection, ItemArtworkKind::Season, &season())
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("larger than"), "{error}");
+        let error = client
+            .read_item_artwork(&connection, ItemArtworkKind::Episode, &episode())
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("not a JPEG"), "{error}");
     }
 
     #[tokio::test]

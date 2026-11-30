@@ -4,6 +4,8 @@ pub mod external_identity;
 mod jellyfin;
 /// Poster overlay uploads to Jellyfin, Emby and Silo.
 pub mod jellyfin_posters;
+/// Season posters and episode title cards on media servers.
+pub mod media_server_item_artwork;
 /// Lifecycle safety: live playback observation.
 pub mod media_server_playback;
 /// Poster overlay uploads to Plex.
