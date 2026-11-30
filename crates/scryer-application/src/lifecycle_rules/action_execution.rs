@@ -1121,6 +1121,9 @@ impl AppUseCase {
         };
 
         let libraries = self.lifecycle_library_refs().await?;
+        // A facet turned off for the instance is frozen: nothing is done to
+        // its titles. Read once per pass.
+        let disabled_facets = self.disabled_facets().await?;
         let now = Utc::now();
         let mut high_risk_failures = 0usize;
 
@@ -1232,7 +1235,7 @@ impl AppUseCase {
         // before any of them acts, so both sides hold rather than the later one
         // silently undoing the earlier one.
         let tag_conflicts = self
-            .lifecycle_tag_patch_conflicts(&eligible_rules, now)
+            .lifecycle_tag_patch_conflicts(&eligible_rules, &disabled_facets, now)
             .await;
         // Which way each eligible rule can turn monitoring, from its
         // declared heads alone.
@@ -1319,6 +1322,8 @@ impl AppUseCase {
                         now,
                         stale_before,
                         held_after_evaluation,
+                        // Left due and untouched until its facet is turned on.
+                        &disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )
@@ -1537,6 +1542,7 @@ impl AppUseCase {
     async fn lifecycle_tag_patch_conflicts(
         &self,
         eligible_rules: &[(LifecycleRuleSetDetail, EligibleRuleAction, bool)],
+        disabled_facets: &[scryer_domain::MediaFacet],
         now: chrono::DateTime<Utc>,
     ) -> Option<HashSet<String>> {
         let mut added: HashMap<String, HashSet<String>> = HashMap::new();
@@ -1562,6 +1568,8 @@ impl AppUseCase {
                         // waiting for its rule's next evaluation still means
                         // to patch, so the other side must not act around it.
                         None,
+                        // A frozen facet's candidate patches nothing this pass.
+                        disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )

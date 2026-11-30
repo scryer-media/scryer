@@ -2602,6 +2602,7 @@ export const jobsQuery = `query Jobs {
       initialDelaySeconds
       nextRunAt
       lastIdleCheckAt
+      errorReason
     }
   }
 }`;

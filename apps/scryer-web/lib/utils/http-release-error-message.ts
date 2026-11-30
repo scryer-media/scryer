@@ -31,6 +31,7 @@ export const HTTP_RELEASE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "httpRelease.refusal.linkSourceUnavailable",
   HTTP_RELEASE_LINK_REFUSED: "httpRelease.refusal.linkRefused",
   HTTP_RELEASE_LINK_UNAVAILABLE: "httpRelease.refusal.linkUnavailable",
+  HTTP_RELEASE_DISK_FULL: "httpRelease.refusal.diskFull",
 };
 
 /** The translation key for an HTTP release refusal, if the error is one this client knows. */

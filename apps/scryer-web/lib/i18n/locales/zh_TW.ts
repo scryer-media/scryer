@@ -6753,7 +6753,7 @@ const zh_TW: LocaleDictionary = {
     "{{names}} 會保留其名稱，檔案也會留在磁碟上。",
   "deletePreview.linkedFilm.bothNames": "移除兩個名稱",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "同時刪除 {{names}} 及其檔案。檔案會從磁碟移除。",
+    "同時移除 {{names}} 的電影檔案；{{names}} 會保留在媒體庫中。檔案會從磁碟移除。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "同時刪除 {{names}} 的電影檔案。兩個項目都會保留。",
   "deletePreview.linkedFilm.otherTitleSummary":

@@ -188,6 +188,13 @@ pub mod library {
     /// The rename for the new Library numbering has a file it cannot move, so
     /// the numbering is left as it was.
     pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str = "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED";
+    /// The episode layout for the title's new Library numbering could not be
+    /// written, so its files are not recorded as following it.
+    pub const LAYOUT_NOT_WRITTEN: &str = "LIBRARY_LAYOUT_NOT_WRITTEN";
+    /// The episode layout for the title's new Library numbering could not be
+    /// written, and putting the previous numbering back failed too: the new
+    /// numbering stays saved without its layout, and no file moved.
+    pub const NUMBERING_RESTORE_FAILED: &str = "LIBRARY_NUMBERING_RESTORE_FAILED";
     /// The pending import is not a first scan waiting for its Library
     /// numbering to be chosen.
     pub const NUMBERING_CHOICE_NOT_PENDING: &str = "LIBRARY_NUMBERING_CHOICE_NOT_PENDING";
@@ -404,6 +411,8 @@ pub mod library {
         RENAME_STALE_PLAN,
         NUMBERING_CHANGE_REQUIRES_RENAME,
         NUMBERING_SWITCH_PLAN_BLOCKED,
+        LAYOUT_NOT_WRITTEN,
+        NUMBERING_RESTORE_FAILED,
         NUMBERING_CHOICE_NOT_PENDING,
         FOLDER_NOT_TITLE_BOUNDARY,
         PATH_OUTSIDE_LIBRARY_ROOT,
@@ -5524,10 +5533,11 @@ pub mod archive_extraction {
     /// is retried.
     pub const IN_PROGRESS: &str = "ARCHIVE_EXTRACTION_IN_PROGRESS";
     /// An extraction was found unfinished from an earlier run of Scryer; it
-    /// counts as a failed attempt and its partial output is removed.
+    /// does not count as a failed attempt, and its partial output is removed.
     pub const INTERRUPTED: &str = "ARCHIVE_EXTRACTION_INTERRUPTED";
     /// The download's workspace path is taken by a folder Scryer cannot prove
-    /// it created for this extraction, so nothing is extracted there.
+    /// it created for this extraction, so nothing is extracted there; the
+    /// download is held until an operator retries the import.
     pub const WORKSPACE_OCCUPIED: &str = "ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED";
     /// The archive extraction failed; the archives are untouched.
     pub const FAILED: &str = "ARCHIVE_EXTRACTION_FAILED";
@@ -5541,6 +5551,9 @@ pub mod archive_extraction {
     /// Every allowed attempt failed; no further attempt is made until an
     /// operator retries the import.
     pub const BLOCKED: &str = "ARCHIVE_EXTRACTION_BLOCKED";
+    /// The extraction was blocked before the cause of its failures was
+    /// recorded; it stays blocked until an operator retries the import.
+    pub const HELD: &str = "ARCHIVE_EXTRACTION_HELD";
     pub const ALL: &[&str] = &[
         IN_PROGRESS,
         INTERRUPTED,
@@ -5550,6 +5563,7 @@ pub mod archive_extraction {
         TIMED_OUT,
         WAITING,
         BLOCKED,
+        HELD,
     ];
 
     #[cfg(test)]

@@ -1932,7 +1932,7 @@ async fn an_unlinked_grab_records_an_orphan_scoped_submission_and_history() {
         "an unlinked grab claims no title: {row:?}"
     );
     assert_eq!(row.scope, SubmissionScope::Orphan);
-    assert_eq!(row.purpose, DownloadSubmissionPurpose::OperatorQueued);
+    assert_eq!(row.purpose, DownloadSubmissionPurpose::OperatorUnlinked);
     assert_eq!(row.source_title.as_deref(), Some(release.title.as_str()));
     assert_eq!(
         row.source_provider_name.as_deref(),

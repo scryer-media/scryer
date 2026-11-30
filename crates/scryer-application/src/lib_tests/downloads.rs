@@ -6608,18 +6608,29 @@ async fn automatic_episode_upgrade_marks_import_completed_as_upgrade() {
     );
 }
 
-/// An episode file that is a symbolic link into a mount is a pointer. An
-/// upgrade over it removes the link alone: the payload it names is not the
-/// library's to recycle or delete.
+/// An episode linked into a mount, upgraded over. `payload_kept` false has the
+/// mount drop the payload before the upgrade.
 #[cfg(unix)]
-#[tokio::test]
-async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link() {
+struct EpisodeLinkUpgrade {
+    link: PathBuf,
+    payload: PathBuf,
+    payload_len: u64,
+    _mount: tempfile::TempDir,
+    _library_dir: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+async fn episode_upgrade_over_a_linked_incumbent(
+    label: &str,
+    payload_kept: bool,
+    bin_enabled: bool,
+) -> EpisodeLinkUpgrade {
     let (
         FailClosedPackFixture {
             app,
             user,
             title,
-            library_dir: _library_dir,
+            library_dir,
             ..
         },
         _submissions,
@@ -6628,6 +6639,9 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         ..Default::default()
     })
     .await;
+    if !bin_enabled {
+        switch_the_recycle_bin_off(&app).await;
+    }
 
     let initial_source = tempfile::tempdir().expect("initial source tempdir");
     write_pack_video(
@@ -6635,7 +6649,7 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv",
     );
     let initial = series_pack_completed_download(
-        "linked-upgrade-initial",
+        &format!("{label}-initial"),
         &title.id,
         "Fail.Closed.Pack.S01E01.720p.WEB-DL",
         initial_source.path(),
@@ -6661,6 +6675,9 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
     std::fs::rename(&link, &payload).expect("move the payload into the mount");
     std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
     let payload_len = std::fs::metadata(&payload).expect("payload").len();
+    if !payload_kept {
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+    }
 
     let upgrade_source = tempfile::tempdir().expect("upgrade source tempdir");
     write_pack_video(
@@ -6668,7 +6685,7 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
     );
     let upgrade = series_pack_completed_download(
-        "linked-upgrade-better",
+        &format!("{label}-better"),
         &title.id,
         "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
         upgrade_source.path(),
@@ -6685,16 +6702,6 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         "{result:?}"
     );
 
-    assert!(
-        std::fs::symlink_metadata(&link).is_err(),
-        "the old link is removed"
-    );
-    assert_eq!(
-        std::fs::metadata(&payload).expect("payload kept").len(),
-        payload_len,
-        "the payload the link named is untouched"
-    );
-    assert_no_upgrade_guard_names(link.parent().expect("season folder"));
     let files = app
         .services
         .library
@@ -6708,6 +6715,185 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
             .any(|file| Path::new(&file.file_path) == link.as_path()),
         "the old row is gone: {files:?}"
     );
+    assert!(
+        files
+            .iter()
+            .any(|file| Path::new(&file.file_path).is_file()),
+        "the replacement is catalogued: {files:?}"
+    );
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the old link leaves the library"
+    );
+    assert_no_upgrade_guard_names(link.parent().expect("season folder"));
+    EpisodeLinkUpgrade {
+        link,
+        payload,
+        payload_len,
+        _mount: mount,
+        _library_dir: library_dir,
+    }
+}
+
+/// An episode file that is a symbolic link into a mount is a pointer. An
+/// upgrade over it puts the link in the recycle bin as the same link, so it
+/// can be restored; the payload it names is never touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_linked_incumbent_recycles_the_link_as_a_link() {
+    let upgrade = episode_upgrade_over_a_linked_incumbent("linked-upgrade", true, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+}
+
+/// With the recycle bin off, the upgrade removes the link alone.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_linked_incumbent_with_the_bin_off_removes_only_the_link()
+{
+    let upgrade =
+        episode_upgrade_over_a_linked_incumbent("unbinned-link-upgrade", true, false).await;
+
+    assert_no_recycle_bin_beside(&upgrade.link);
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+}
+
+/// An episode link whose payload the mount dropped is the file most in need
+/// of an upgrade. The upgrade lands, and the dead link goes into the bin as
+/// the same link.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_dead_linked_incumbent_recycles_the_link() {
+    let upgrade = episode_upgrade_over_a_linked_incumbent("dead-link-upgrade", false, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert!(
+        std::fs::symlink_metadata(&upgrade.payload).is_err(),
+        "nothing appears in the mount"
+    );
+}
+
+/// A double-episode upgrade over two linked episode files: one is the
+/// upgrade's own incumbent, the other is superseded and cleaned up after it.
+/// Both go into the recycle bin as the same links, and neither payload is
+/// touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_double_episode_upgrade_recycles_a_superseded_linked_incumbent_as_a_link() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            library_dir: _library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    create_pack_episode_in_fixture_season(&app, &user, &title.id, 2).await;
+
+    let mount = tempfile::tempdir().expect("mount tempdir");
+    let mut linked = Vec::new();
+    for number in 1..=2 {
+        let release = format!("Fail.Closed.Pack.S01E0{number}.720p.WEB-DL");
+        let source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(source.path(), &format!("{release}.mkv"));
+        let initial = series_pack_completed_download(
+            &format!("superseded-link-initial-{number}"),
+            &title.id,
+            &release,
+            source.path(),
+        );
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        let result = crate::import::import::import_completed_download(&app, &user, &initial)
+            .await
+            .expect("initial completed import should run");
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{result:?}"
+        );
+        // The one catalogued file not yet turned into a link is this import's.
+        let link = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files")
+            .into_iter()
+            .map(|file| PathBuf::from(file.file_path))
+            .find(|path| std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()))
+            .expect("the initial import lands");
+        // The library file becomes a link to a payload held somewhere else.
+        let payload = mount.path().join(format!("payload-{number}.mkv"));
+        std::fs::rename(&link, &payload).expect("move the payload into the mount");
+        std::os::unix::fs::symlink(&payload, &link).expect("link the library file");
+        let payload_len = std::fs::metadata(&payload).expect("payload").len();
+        linked.push((link, payload, payload_len));
+    }
+
+    let upgrade_source = tempfile::tempdir().expect("upgrade source tempdir");
+    let release = "Fail.Closed.Pack.S01E01E02.1080p.WEB-DL";
+    write_pack_video(upgrade_source.path(), &format!("{release}.mkv"));
+    let upgrade = series_pack_completed_download(
+        "superseded-link-better",
+        &title.id,
+        release,
+        upgrade_source.path(),
+    );
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &upgrade)
+            .await
+            .expect("upgrade completed import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    for (link, payload, payload_len) in &linked {
+        assert!(
+            std::fs::symlink_metadata(link).is_err(),
+            "the old link leaves the library: {}",
+            link.display()
+        );
+        assert!(
+            !files
+                .iter()
+                .any(|file| Path::new(&file.file_path) == link.as_path()),
+            "the old row is gone: {files:?}"
+        );
+        let recycled = recycled_link_for(link);
+        assert_eq!(
+            std::fs::read_link(&recycled).expect("recycled link"),
+            *payload
+        );
+        assert_payload_untouched(payload, *payload_len);
+        assert_no_upgrade_guard_names(link.parent().expect("season folder"));
+    }
 }
 
 /// No set-aside upgrade name is left in `folder`.
@@ -6719,6 +6905,82 @@ fn assert_no_upgrade_guard_names(folder: &Path) {
         .filter(|name| name.to_string_lossy().starts_with(".scry-u"))
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+#[cfg(unix)]
+async fn switch_the_recycle_bin_off(app: &AppUseCase) {
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            crate::SETTINGS_SCOPE_MEDIA,
+            crate::RECYCLE_BIN_ENABLED_KEY,
+            None,
+            "false".to_string(),
+            crate::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("switch the recycle bin off");
+}
+
+/// The recycle bin above `library_file`, if any.
+#[cfg(unix)]
+fn recycle_bin_beside(library_file: &Path) -> Option<PathBuf> {
+    library_file
+        .ancestors()
+        .skip(1)
+        .map(|folder| folder.join(crate::recycle_bin::RECYCLE_DIR_NAME))
+        .find(|bin| std::fs::symlink_metadata(bin).is_ok_and(|metadata| metadata.is_dir()))
+}
+
+/// The one recycle entry holding `library_file` as a link, checked against
+/// its manifest's recorded original path and link target.
+#[cfg(unix)]
+fn recycled_link_for(library_file: &Path) -> PathBuf {
+    let bin = recycle_bin_beside(library_file).expect("a recycle bin above the library file");
+    let name = library_file.file_name().expect("file name");
+    let mut found: Vec<(PathBuf, PathBuf)> = std::fs::read_dir(&bin)
+        .expect("read bin")
+        .map(|entry| entry.expect("bin entry").path())
+        .map(|entry| (entry.join(name), entry))
+        .filter(|(payload, _)| {
+            std::fs::symlink_metadata(payload).is_ok_and(|metadata| metadata.is_symlink())
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "one recycled link: {found:?}");
+    let (payload, entry) = found.pop().expect("recycled link");
+    let manifest: crate::recycle_bin::RecycleManifest =
+        serde_json::from_slice(&std::fs::read(entry.join("manifest.json")).expect("read manifest"))
+            .expect("parse manifest");
+    assert_eq!(Path::new(&manifest.original_path), library_file);
+    assert_eq!(manifest.size_bytes, 0, "a link counts as no bytes");
+    assert_eq!(
+        manifest.link_target_path(),
+        Some(std::fs::read_link(&payload).expect("recycled link"))
+    );
+    payload
+}
+
+#[cfg(unix)]
+fn assert_no_recycle_bin_beside(library_file: &Path) {
+    let leftovers: Vec<_> = recycle_bin_beside(library_file)
+        .map(|bin| {
+            std::fs::read_dir(bin)
+                .expect("read bin")
+                .map(|entry| entry.expect("bin entry").path())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(leftovers.is_empty(), "nothing is recycled: {leftovers:?}");
+}
+
+/// The payload a link named is still a regular file of its original length.
+#[cfg(unix)]
+fn assert_payload_untouched(payload: &Path, len: u64) {
+    let metadata = std::fs::symlink_metadata(payload).expect("payload kept");
+    assert!(metadata.is_file(), "the payload is still a regular file");
+    assert_eq!(metadata.len(), len, "the payload is untouched");
 }
 
 /// The bytes already in the library arriving again never replace themselves.
@@ -9452,11 +9714,30 @@ async fn record_pack_identity_submission(
     source_title: &str,
     scope: SubmissionScope,
 ) {
+    record_pack_identity_submission_for(
+        download_submissions,
+        title_id,
+        item_id,
+        source_title,
+        scope,
+        crate::DownloadSubmissionPurpose::Standard,
+    )
+    .await;
+}
+
+async fn record_pack_identity_submission_for(
+    download_submissions: &TrackingDownloadSubmissionRepo,
+    title_id: &str,
+    item_id: &str,
+    source_title: &str,
+    scope: SubmissionScope,
+    purpose: crate::DownloadSubmissionPurpose,
+) {
     download_submissions
         .record_submission(DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
             title_id: title_id.to_string(),
-            purpose: crate::DownloadSubmissionPurpose::Standard,
+            purpose,
             facet: "series".to_string(),
             download_client_id: Some("primary".to_string()),
             download_client_type: "nzbget".to_string(),
@@ -17423,14 +17704,29 @@ async fn a_movie_upgrade_finds_its_incumbent_at_another_path() {
     assert!(completed.episode_ids.is_empty());
 }
 
-/// A movie incumbent that is a symbolic link into a mount is a pointer. The
-/// upgrade removes the link alone and leaves the payload it names, and a
-/// neighbour in the folder, exactly as they were.
+/// A movie incumbent linked into a mount, upgraded over. `payload_kept` false
+/// has the mount drop the payload before the upgrade.
 #[cfg(unix)]
-#[tokio::test]
-async fn a_movie_upgrade_over_a_linked_incumbent_removes_only_the_link() {
-    let release_title = "Linked Incumbent Movie.2026.1080p.WEB-DL-GRP";
-    let fixture = disposition_fixture("Linked Incumbent Movie", release_title).await;
+struct MovieLinkUpgrade {
+    fixture: DispositionFixture,
+    link: PathBuf,
+    payload: PathBuf,
+    payload_len: u64,
+    neighbour: PathBuf,
+    _mount: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+async fn movie_upgrade_over_a_linked_incumbent(
+    name: &str,
+    payload_kept: bool,
+    bin_enabled: bool,
+) -> MovieLinkUpgrade {
+    let release_title = format!("{name}.2026.1080p.WEB-DL-GRP");
+    let fixture = disposition_fixture(name, &release_title).await;
+    if !bin_enabled {
+        switch_the_recycle_bin_off(&fixture.app).await;
+    }
     let incumbent_name = "linked.incumbent.720p.mp4";
     let incumbent_id = seed_primary_movie_file(&fixture, incumbent_name, "720p").await;
     let link = fixture.title_folder.join(incumbent_name);
@@ -17443,6 +17739,9 @@ async fn a_movie_upgrade_over_a_linked_incumbent_removes_only_the_link() {
     std::fs::rename(&link, &payload).expect("move the payload into the mount");
     std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
     let payload_len = std::fs::metadata(&payload).expect("payload").len();
+    if !payload_kept {
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+    }
     let _probe = probe_agrees_with_the_name(1920, 1080);
 
     let result = crate::import_workflow::import_completed_download(
@@ -17463,18 +17762,69 @@ async fn a_movie_upgrade_over_a_linked_incumbent_removes_only_the_link() {
     assert_ne!(primaries[0].id, incumbent_id);
     assert!(
         std::fs::symlink_metadata(&link).is_err(),
-        "the old link is removed"
-    );
-    assert_eq!(
-        std::fs::metadata(&payload).expect("payload kept").len(),
-        payload_len,
-        "the payload the link named is untouched"
+        "the old link leaves the library"
     );
     assert_eq!(
         std::fs::read(&neighbour).expect("neighbour kept"),
         b"unrelated neighbour"
     );
     assert_no_upgrade_guard_names(&fixture.title_folder);
+    MovieLinkUpgrade {
+        fixture,
+        link,
+        payload,
+        payload_len,
+        neighbour,
+        _mount: mount,
+    }
+}
+
+/// A movie incumbent that is a symbolic link into a mount goes into the
+/// recycle bin as the same link. The payload it names, and a neighbour in the
+/// folder, stay exactly as they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_linked_incumbent_recycles_the_link_as_a_link() {
+    let upgrade = movie_upgrade_over_a_linked_incumbent("Linked Incumbent Movie", true, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+    assert!(upgrade.neighbour.is_file());
+}
+
+/// With the recycle bin off, the upgrade removes the link alone.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_linked_incumbent_with_the_bin_off_removes_only_the_link() {
+    let upgrade =
+        movie_upgrade_over_a_linked_incumbent("Unbinned Linked Incumbent Movie", true, false).await;
+
+    assert_no_recycle_bin_beside(&upgrade.link);
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+    drop(upgrade.fixture);
+}
+
+/// A movie link whose payload the mount dropped is upgraded over, and the
+/// dead link goes into the bin as the same link.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_dead_linked_incumbent_recycles_the_link() {
+    let upgrade =
+        movie_upgrade_over_a_linked_incumbent("Dead Link Incumbent Movie", false, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert!(
+        std::fs::symlink_metadata(&upgrade.payload).is_err(),
+        "nothing appears in the mount"
+    );
 }
 
 /// A manual movie upgrade sends exactly one `import_completed`, the canonical
@@ -17558,6 +17908,173 @@ async fn manual_movie_upgrade_sends_one_import_completed_marked_as_upgrade() {
             "the replacement must be reported as created: {event:?}"
         );
     }
+}
+
+/// [`CopyingFileImporter`] that places a link source the way the real
+/// importer does: the library gets a link to the source's target, and neither
+/// the source link nor its target is touched.
+#[cfg(unix)]
+struct LinkPlacingFileImporter {
+    sources: std::sync::Mutex<Vec<std::path::PathBuf>>,
+}
+
+#[cfg(unix)]
+#[async_trait]
+impl FileImporter for LinkPlacingFileImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        self.sources.lock().unwrap().push(source.to_path_buf());
+        if !std::fs::symlink_metadata(source)
+            .expect("source entry")
+            .file_type()
+            .is_symlink()
+        {
+            return CopyingFileImporter
+                .import_file(source, dest, mode, expected_source)
+                .await;
+        }
+        let target = std::fs::canonicalize(source).expect("link target");
+        std::fs::create_dir_all(dest.parent().expect("dest parent")).expect("dest parent");
+        std::os::unix::fs::symlink(&target, dest).expect("place library link");
+        Ok(scryer_domain::ImportFileResult {
+            strategy: scryer_domain::ImportStrategy::Symlink,
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes: std::fs::metadata(dest).expect("library link").len(),
+            destination_disposition: scryer_domain::ImportDestinationDisposition::Created,
+            source_disposition: scryer_domain::ImportSourceDisposition::Retained,
+            source_cleanup: None,
+            verification: None,
+            library_file_unsettled: false,
+            link_fallback: None,
+        })
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// A mount-style download client leaves a link in its completed folder that
+/// points into a separate mount. Manual import accepts it, hands the importer
+/// the link rather than its target, and the library file is a link to the
+/// payload. The payload and the download folder's link stay where they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn manual_import_places_a_link_out_of_the_download_folder_as_a_link() {
+    let release_title = "Lantern Quay Movie.2031.1080p.WEB-DL-GRP";
+    let mut fixture = disposition_fixture("Lantern Quay Movie", release_title).await;
+    let importer = Arc::new(LinkPlacingFileImporter {
+        sources: std::sync::Mutex::new(Vec::new()),
+    });
+    fixture.app.services.workflow.file_importer = importer.clone();
+    let mount_dir = tempfile::tempdir().expect("mount tempdir");
+    let payload = write_pack_video(mount_dir.path(), &format!("{release_title}.mkv"));
+    let payload_bytes = std::fs::metadata(&payload).unwrap().len();
+    let download_dir = tempfile::tempdir().expect("download tempdir");
+    let download_link = download_dir.path().join(format!("{release_title}.mkv"));
+    std::os::unix::fs::symlink(&payload, &download_link).expect("download folder link");
+    let trusted_root = std::fs::canonicalize(download_dir.path()).expect("canonical root");
+
+    // The selection stores what candidate qualification returns: the link's
+    // own location, not the payload in the mount.
+    let candidate = crate::import_workflow::qualify_manual_import_video_under_roots(
+        &download_link,
+        None,
+        &trusted_root,
+    )
+    .await
+    .expect("the link qualifies")
+    .expect("the link is a video candidate");
+    assert_eq!(
+        candidate.canonical_path,
+        trusted_root.join(format!("{release_title}.mkv"))
+    );
+
+    let import_id = fixture
+        .app
+        .services
+        .workflow
+        .imports
+        .queue_import_request(
+            ClientJobLocator::for_import_artifact(
+                Some(&fixture.completed.client_id),
+                &fixture.completed.client_type,
+                &fixture.completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+        )
+        .await
+        .expect("queue manual import record");
+    let results = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import_workflow::execute_manual_import(
+            &fixture.app,
+            &fixture.user,
+            &import_id,
+            &fixture.title.id,
+            Some(&fixture.completed),
+            vec![ManualImportFileMapping {
+                disc_selection: None,
+                file_path: candidate.canonical_path.to_string_lossy().into_owned(),
+                episode_id: None,
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+            }],
+            Some(trusted_root.clone()),
+        )
+        .await
+        .expect("execute manual movie import")
+    };
+
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].success, "{results:?}");
+    assert_eq!(
+        importer.sources.lock().unwrap().as_slice(),
+        [candidate.canonical_path.clone()],
+        "the importer receives the download folder's link"
+    );
+    let dest_path = std::path::PathBuf::from(results[0].dest_path.clone().expect("dest path"));
+    assert!(
+        std::fs::symlink_metadata(&dest_path)
+            .expect("library entry")
+            .file_type()
+            .is_symlink(),
+        "the library file is a link"
+    );
+    assert_eq!(
+        std::fs::canonicalize(&dest_path).expect("library link resolves"),
+        std::fs::canonicalize(&payload).expect("payload")
+    );
+    assert_eq!(std::fs::metadata(&payload).unwrap().len(), payload_bytes);
+    assert!(
+        std::fs::symlink_metadata(&payload)
+            .unwrap()
+            .file_type()
+            .is_file(),
+        "the payload is intact"
+    );
+    assert_eq!(
+        std::fs::canonicalize(&download_link).expect("download folder link resolves"),
+        std::fs::canonicalize(&payload).expect("payload")
+    );
 }
 
 /// A manual move import whose files are placed and cataloged, but whose
@@ -25073,6 +25590,9 @@ mod held_sources {
         /// partial file into its output directory, then reports failure.
         struct FailingArchiveClient {
             calls: Arc<std::sync::atomic::AtomicUsize>,
+            /// The reported failure: `corrupt_archive` fails on the archives'
+            /// content; a code the host does not classify is Scryer's side.
+            error_code: &'static str,
         }
 
         #[async_trait::async_trait]
@@ -25100,7 +25620,7 @@ mod held_sources {
                     expanded_bytes: None,
                     copied_bytes: None,
                     staged_bytes: None,
-                    error_code: Some("corrupt_archive".to_string()),
+                    error_code: Some(self.error_code.to_string()),
                     message: None,
                 })
             }
@@ -25239,6 +25759,7 @@ mod held_sources {
                 Arc::new(ExtractingArchiveProvider {
                     client: Arc::new(FailingArchiveClient {
                         calls: calls.clone(),
+                        error_code: "corrupt_archive",
                     }),
                 });
             let app = &download.fixture.app;
@@ -25273,7 +25794,7 @@ mod held_sources {
         }
 
         #[tokio::test]
-        async fn an_interrupted_extraction_counts_and_its_partial_output_is_replaced() {
+        async fn an_interrupted_extraction_does_not_count_and_its_partial_output_is_replaced() {
             let download = archive_download("Interrupted Extraction Movie").await;
             let output_dirs = OutputDirs::default();
             let provider = extracting_provider(&download.video_name, &output_dirs);
@@ -25297,7 +25818,10 @@ mod held_sources {
             assert_eq!(output_dirs.lock().unwrap().len(), 2);
             let record = download.key.record_in(app).await.unwrap();
             assert_eq!(record.state, crate::ArchiveExtractionState::Extracted);
-            assert_eq!(record.attempts, 2, "the interrupted attempt counted");
+            assert_eq!(
+                record.attempts, 1,
+                "a restart is Scryer's side, so the interrupted attempt is not counted"
+            );
             assert!(download.archive.exists());
         }
 
@@ -25311,7 +25835,7 @@ mod held_sources {
             write_video(&occupant);
 
             let error = download
-                .extract(app, Some(provider))
+                .extract(app, Some(provider.clone()))
                 .await
                 .expect_err("the path is occupied");
 
@@ -25321,16 +25845,45 @@ mod held_sources {
             );
             assert!(occupant.exists());
             assert!(output_dirs.lock().unwrap().is_empty());
-            // Only an operator can clear the path, so the refusal counts as an
-            // attempt and backs off like a failure.
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            // A taken path is not the archives' fault, so it is not counted,
+            // but nothing clears it on its own: the download is held for the
+            // operator, with no attempt scheduled.
             let record = download.key.record_in(app).await.expect("recorded");
-            assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
-            assert_eq!(record.attempts, 1);
+            assert_eq!(record.state, crate::ArchiveExtractionState::Blocked);
+            assert_eq!(record.attempts, 0);
+            assert_eq!(
+                record.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Environment)
+            );
             assert_eq!(
                 record.last_reason_code.as_deref(),
                 Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
             );
-            assert!(record.next_attempt_at.is_some());
+            assert_eq!(record.next_attempt_at, None);
+
+            // A later pass neither looks at the path nor writes, even once
+            // the occupant is gone.
+            std::fs::remove_dir_all(download.workspace()).unwrap();
+            let again = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("still held");
+            assert_eq!(
+                again.reason(),
+                Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
+            );
+            assert!(output_dirs.lock().unwrap().is_empty());
+            assert_eq!(download.key.record_in(app).await.unwrap(), record);
+
+            // The operator's retry extracts it.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
+            let workspace = download.extract(app, Some(provider)).await.unwrap();
+            assert!(workspace.is_some());
+            assert_eq!(output_dirs.lock().unwrap().len(), 1);
         }
 
         /// A fixed clock the test moves forward.
@@ -25357,11 +25910,144 @@ mod held_sources {
         fn failing_provider(
             calls: &Arc<std::sync::atomic::AtomicUsize>,
         ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
+            failing_provider_with(calls, "corrupt_archive")
+        }
+
+        fn failing_provider_with(
+            calls: &Arc<std::sync::atomic::AtomicUsize>,
+            error_code: &'static str,
+        ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
             Arc::new(ExtractingArchiveProvider {
                 client: Arc::new(FailingArchiveClient {
                     calls: calls.clone(),
+                    error_code,
                 }),
             })
+        }
+
+        #[tokio::test]
+        async fn failures_on_scryers_side_never_count_toward_the_block() {
+            let download = archive_download("Environment Failure Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let environment = failing_provider_with(&calls, "create_output");
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            let mut backoffs = Vec::new();
+            for attempt in 1..=crate::import::archive_extraction::MAX_ATTEMPTS + 2 {
+                let error = download
+                    .extract(app, Some(environment.clone()))
+                    .await
+                    .expect_err("the plugin failed");
+                assert_ne!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::BLOCKED),
+                    "attempt {attempt}"
+                );
+                assert_eq!(
+                    crate::import::workflow::completed_import_error_skip_reason(&error),
+                    None,
+                    "attempt {attempt}"
+                );
+                let record = download.key.record_in(app).await.expect("recorded");
+                assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
+                assert_eq!(record.attempts, 0, "attempt {attempt}");
+                assert_eq!(
+                    record.last_failure_kind,
+                    Some(crate::ArchiveExtractionFailureKind::Environment)
+                );
+                assert_eq!(record.environment_failures, attempt);
+                let due = record.next_attempt_at.expect("a retry is scheduled");
+                backoffs.push((due - clock.now()).num_minutes());
+                clock.advance(app, chrono::Duration::hours(7));
+            }
+            // Each failure in a row waits longer than the one before.
+            assert_eq!(backoffs, vec![5, 10, 20, 40, 80]);
+
+            // The archives' own failures still get their full count.
+            let content = failing_provider(&calls);
+            for _ in 0..crate::import::archive_extraction::MAX_ATTEMPTS - 1 {
+                let error = download
+                    .extract(app, Some(content.clone()))
+                    .await
+                    .expect_err("the archive is corrupt");
+                assert_eq!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::FAILED)
+                );
+                clock.advance(app, chrono::Duration::minutes(21));
+            }
+            let error = download
+                .extract(app, Some(content))
+                .await
+                .expect_err("the last content attempt failed");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::BLOCKED)
+            );
+            let blocked = download.key.record_in(app).await.unwrap();
+            assert_eq!(blocked.state, crate::ArchiveExtractionState::Blocked);
+            assert_eq!(
+                blocked.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Content)
+            );
+            assert_eq!(
+                blocked.environment_failures, 0,
+                "a content failure ends the run"
+            );
+            assert!(download.archive.exists());
+        }
+
+        // A row blocked before the failure kind was stored stays blocked as it
+        // was: no plugin runs, nothing is written, and the refusal is a hold
+        // the operator clears, never the archives' own block that ends a
+        // torrent.
+        #[tokio::test]
+        async fn a_block_stored_without_a_failure_kind_stays_held() {
+            let download = archive_download("Legacy Block Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let provider = failing_provider(&calls);
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            let mut legacy = download.key.test_record(
+                &download.workspace(),
+                crate::ArchiveExtractionState::Blocked,
+                clock.now(),
+            );
+            legacy.attempts = crate::import::archive_extraction::MAX_ATTEMPTS;
+            legacy.last_reason_code =
+                Some(crate::error_reasons::archive_extraction::FAILED.to_string());
+            download.key.save_in(app, &legacy).await;
+
+            clock.advance(app, chrono::Duration::days(2));
+            let error = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("the legacy block holds");
+
+            assert_eq!(calls_of(&calls), 0, "nothing was extracted again");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::HELD)
+            );
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            assert_eq!(download.key.record_in(app).await.unwrap(), legacy);
+
+            // The operator's retry runs it with a fresh count.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
+            let error = download
+                .extract(app, Some(provider))
+                .await
+                .expect_err("the archive is corrupt");
+            assert_eq!(calls_of(&calls), 1);
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::FAILED)
+            );
+            let record = download.key.record_in(app).await.unwrap();
+            assert_eq!(record.attempts, 1);
         }
 
         fn calls_of(calls: &Arc<std::sync::atomic::AtomicUsize>) -> usize {
@@ -27967,5 +28653,204 @@ async fn an_import_that_only_lost_to_the_library_is_refused() {
             assert!(result.release_refused, "{result:?}");
         }
         assert!(lower.exists(), "import leaves the refused source in place");
+    }
+}
+
+/// A release a person chose for the title wins against the library copy and
+/// against a better download still in the queue: it replaces the library file
+/// instead of being refused, failed or blocklisted. That covers an
+/// interactive grab, a release handed over with the title it adds, and a
+/// chosen replacement. A release grabbed with no title, Scryer's automatic
+/// grab, and a saved candidate Scryer grabbed on its own still lose to the
+/// library copy. The grab with no title stays unchosen on a later pass after
+/// a partial manual import has written its title onto the row.
+#[tokio::test]
+async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
+    use crate::DownloadSubmissionPurpose as Purpose;
+    /// How the submission row reads when the import runs.
+    #[derive(Clone, Copy, Debug)]
+    enum Row {
+        /// Recorded for the title and its episode.
+        ForEpisode,
+        /// Recorded with no title, as the unlinked grab writes it.
+        Unlinked,
+        /// The unlinked row after a manual import recorded its title.
+        UnlinkedThenAttributed,
+    }
+    for (case, purpose, row, better_download_queued, chosen) in [
+        (
+            "interactive grab",
+            Purpose::OperatorQueued,
+            Row::ForEpisode,
+            false,
+            true,
+        ),
+        (
+            "interactive grab past a better queued download",
+            Purpose::OperatorQueued,
+            Row::ForEpisode,
+            true,
+            true,
+        ),
+        (
+            "chosen replacement",
+            Purpose::ManualReplacement,
+            Row::ForEpisode,
+            false,
+            true,
+        ),
+        (
+            "unlinked grab matched at import",
+            Purpose::OperatorUnlinked,
+            Row::Unlinked,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab on a pass after a partial manual import",
+            Purpose::OperatorUnlinked,
+            Row::UnlinkedThenAttributed,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab recorded before its own purpose",
+            Purpose::OperatorQueued,
+            Row::Unlinked,
+            false,
+            false,
+        ),
+        (
+            "automatic grab or standby grab",
+            Purpose::Standard,
+            Row::ForEpisode,
+            false,
+            false,
+        ),
+    ] {
+        let label = format!("{case}: {purpose:?}");
+        let (
+            FailClosedPackFixture {
+                app,
+                user,
+                title,
+                episode,
+                library_dir: _library_dir,
+                ..
+            },
+            submissions,
+        ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            ..Default::default()
+        })
+        .await;
+
+        let initial_source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(
+            initial_source.path(),
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+        );
+        let initial = series_pack_completed_download(
+            "operator-initial",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+            initial_source.path(),
+        );
+        let initial_result = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run")
+        };
+        assert_eq!(
+            initial_result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{label}"
+        );
+
+        if better_download_queued {
+            record_pack_identity_submission(
+                &submissions,
+                &title.id,
+                "operator-queued-better",
+                "Fail.Closed.Pack.S01E01.2160p.WEB-DL",
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            )
+            .await;
+        }
+
+        let source = tempfile::tempdir().expect("source tempdir");
+        write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv");
+        let (row_title_id, row_scope) = match row {
+            Row::ForEpisode => (
+                title.id.as_str(),
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            ),
+            Row::Unlinked => ("", SubmissionScope::Orphan),
+            // The store reads a row that carries a title as title-scoped.
+            Row::UnlinkedThenAttributed => (title.id.as_str(), SubmissionScope::Title),
+        };
+        record_pack_identity_submission_for(
+            &submissions,
+            row_title_id,
+            "operator-release",
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            row_scope,
+            purpose,
+        )
+        .await;
+        let completed = series_pack_completed_download(
+            "operator-release",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            source.path(),
+        );
+        let result = {
+            let _probe = probe_agrees_with_the_name(1280, 720);
+            crate::import::import::import_completed_download(&app, &user, &completed)
+                .await
+                .expect("second completed import should run")
+        };
+
+        assert!(!result.release_burned, "{label}: {result:?}");
+        let files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        let primaries = files
+            .iter()
+            .filter(|file| file.episode_id.as_deref() == Some(episode.id.as_str()))
+            .filter(|file| file.role.is_primary())
+            .collect::<Vec<_>>();
+        assert_eq!(primaries.len(), 1, "{label}: {files:?}");
+        if chosen {
+            assert_eq!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(!result.release_refused, "{label}: {result:?}");
+            assert!(
+                primaries[0].file_path.contains("720p"),
+                "{label}: the chosen release replaced the library copy: {files:?}"
+            );
+        } else {
+            assert_ne!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(
+                primaries[0].file_path.contains("1080p"),
+                "{label}: the library copy stays: {files:?}"
+            );
+        }
     }
 }

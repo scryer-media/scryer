@@ -801,6 +801,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&scryer_application::LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<LifecycleCandidate>> {
@@ -824,12 +825,23 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         } else {
             ""
         };
+        // A disabled facet's candidates stay due and untouched, so they are
+        // not read at all. At most one placeholder per facet; none when no
+        // facet is excluded, which keeps today's statement.
+        let facet_clause = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND facet NOT IN ({})",
+                vec!["{}"; excluded_facets.len()].join(", ")
+            )
+        };
         let sql = format!(
             "SELECT {CANDIDATE_COLUMNS}
                FROM lifecycle_candidates
               WHERE rule_set_id = {{}} AND due_at <= {{}}{cursor_clause}
                 AND (state IN ({{}}, {{}}, {{}}, {{}})
-                     OR (state = {{}} AND updated_at < {{}})){held_clause}
+                     OR (state = {{}} AND updated_at < {{}})){held_clause}{facet_clause}
               ORDER BY due_at ASC, id ASC
               LIMIT {{}}"
         );
@@ -874,6 +886,11 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             ));
             args.push(SqlArg::Timestamp(held_after));
         }
+        args.extend(
+            excluded_facets
+                .iter()
+                .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+        );
         args.push(SqlArg::I64(limit as i64));
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?

@@ -350,6 +350,12 @@ pub struct LifecycleEvaluationReport {
     pub candidates_superseded: i64,
     pub candidates_excluded: i64,
     pub candidates_held: i64,
+    /// Subjects whose evaluation or write failed. Each was skipped on its
+    /// own; the rules they belong to still count as evaluated.
+    pub subject_errors: i64,
+    /// The titles those failed subjects belong to.
+    #[serde(skip)]
+    pub failed_title_ids: HashSet<String>,
     /// Lease bookkeeping (spec 0003 FR-041). Both counts are produced before
     /// the evaluation gate is even read, because a lease's clock is not an
     /// opinion the operator armed: it runs whether or not any rule is allowed
@@ -375,6 +381,8 @@ struct RuleCounts {
     superseded: i64,
     excluded: i64,
     held: i64,
+    /// Titles with a subject counted in `errors`.
+    failed_titles: HashSet<String>,
 }
 
 impl RuleCounts {
@@ -1126,6 +1134,8 @@ impl AppUseCase {
                     report.candidates_superseded += counts.superseded;
                     report.candidates_excluded += counts.excluded;
                     report.candidates_held += counts.held;
+                    report.subject_errors += counts.errors;
+                    report.failed_title_ids.extend(counts.failed_titles);
                 }
                 Err(error) => {
                     report.rules_failed += 1;
@@ -1180,6 +1190,8 @@ impl AppUseCase {
         report.candidates_superseded = counts.superseded;
         report.candidates_excluded = counts.excluded;
         report.candidates_held = counts.held;
+        report.subject_errors = counts.errors;
+        report.failed_title_ids = counts.failed_titles;
         Ok(report)
     }
 
@@ -1367,6 +1379,10 @@ impl AppUseCase {
             super::cross_level::cross_level_conflict_possible(&detail.declared_actions);
         // Read once per rule pass for every candidate's started delete.
         let mut started_reads = super::action_execution::StartedDeleteReads::default();
+        // A facet turned off for the instance is frozen: its titles are not
+        // evaluated and its candidates are left as they are. Read once per
+        // rule pass.
+        let disabled_facets = self.disabled_facets().await?;
         let mut after_id = None;
         // A targeted run walks only its titles in the rule's libraries.
         let mut targeted = match scope {
@@ -1383,7 +1399,7 @@ impl AppUseCase {
             ),
         };
         loop {
-            let selected = match targeted.as_mut() {
+            let mut selected = match targeted.as_mut() {
                 Some(titles) => {
                     let take = titles.len().min(LIFECYCLE_EVALUATION_TITLE_CHUNK);
                     titles.drain(..take).collect::<Vec<_>>()
@@ -1396,6 +1412,7 @@ impl AppUseCase {
                         .list_page_after_id_in_libraries(
                             after_id.clone(),
                             &rule_set.library_ids,
+                            &disabled_facets,
                             LIFECYCLE_EVALUATION_TITLE_CHUNK,
                         )
                         .await?
@@ -1405,6 +1422,12 @@ impl AppUseCase {
                 break;
             }
             after_id = selected.last().map(|title| title.id.clone());
+            if !disabled_facets.is_empty() {
+                selected.retain(|title| !disabled_facets.contains(&title.facet));
+                if selected.is_empty() {
+                    continue;
+                }
+            }
             let chunk = selected.as_slice();
             let files_by_title = self.lifecycle_files_for_titles(chunk).await?;
             let series_movies_by_title = self.lifecycle_series_movies_for_titles(chunk).await?;
@@ -1694,6 +1717,7 @@ impl AppUseCase {
                             // row.
                             incomplete = true;
                             counts.errors += 1;
+                            counts.failed_titles.insert(title.id.clone());
                             warn!(
                                 rule_set_id = rule_set.id.as_str(),
                                 title_id = title.id.as_str(),
@@ -1715,6 +1739,7 @@ impl AppUseCase {
                 }
                 *incomplete = true;
                 counts.errors += 1;
+                counts.failed_titles.insert(title.id.clone());
                 warn!(
                     rule_set_id = rule_set.id.as_str(),
                     title_id = title.id.as_str(),
@@ -1742,6 +1767,7 @@ impl AppUseCase {
                         .await
                 {
                     counts.errors += 1;
+                    counts.failed_titles.insert(title.id.clone());
                     warn!(
                         rule_set_id = rule_set.id.as_str(),
                         title_id = title.id.as_str(),
@@ -1757,6 +1783,7 @@ impl AppUseCase {
             self.cancel_out_of_scope_lifecycle_candidates(
                 &rule_set.id,
                 &in_scope,
+                &disabled_facets,
                 evaluation_time,
                 counts,
             )
@@ -1884,6 +1911,7 @@ impl AppUseCase {
         &self,
         rule_set_id: &str,
         in_scope: &HashSet<String>,
+        disabled_facets: &[scryer_domain::MediaFacet],
         evaluation_time: DateTime<Utc>,
         counts: &mut RuleCounts,
     ) -> AppResult<()> {
@@ -1898,6 +1926,14 @@ impl AppUseCase {
 
         for candidate in live {
             if in_scope.contains(&candidate.subject_id) {
+                continue;
+            }
+            // Not walked because its facet is turned off, not because it left
+            // the rule's scope: it keeps its state and clocks.
+            if disabled_facets
+                .iter()
+                .any(|facet| facet.as_str() == candidate.facet)
+            {
                 continue;
             }
             if candidates
@@ -2128,6 +2164,7 @@ impl AppUseCase {
                         "could not read a started lifecycle delete; holding its candidate"
                     );
                     counts.errors += 1;
+                    counts.failed_titles.insert(title.id.clone());
                     *incomplete = true;
                     candidates
                         .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
@@ -2225,6 +2262,7 @@ impl AppUseCase {
             // No record means the rule errored for this subject. An error is
             // never rendered as a no-match, so it holds exactly like unknown.
             counts.errors += 1;
+            counts.failed_titles.insert(title.id.clone());
             *incomplete = true;
             if let Some(candidate) = active {
                 candidates

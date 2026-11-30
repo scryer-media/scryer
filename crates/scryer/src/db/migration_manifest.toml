@@ -4613,6 +4613,23 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
+version = 375
+description = "archive extraction failure kind"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0375_archive_extraction_failure_kind.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0375_archive_extraction_failure_kind.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
 version = 376
 description = "lifecycle poster deletion date"
 checksum_algo = "blake3"

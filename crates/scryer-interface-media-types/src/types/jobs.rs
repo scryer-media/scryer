@@ -250,6 +250,10 @@ pub struct JobScheduleInfoPayload {
     /// recorded no run. Null when no such visit happened since the server
     /// started.
     pub last_idle_check_at: Option<DateTime<Utc>>,
+    /// Reason code when the stored schedule cannot be evaluated, so the job
+    /// never runs on its schedule: `SCRIPTS_SCHEDULE_INVALID`. Null for a
+    /// healthy schedule.
+    pub error_reason: Option<String>,
 }
 
 /// Metadata describing a configured job.
