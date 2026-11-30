@@ -1314,8 +1314,7 @@ fn prune_finished(document: &mut HttpQueueDocument) -> Vec<String> {
 
 fn bytes_per_second(kbps: Option<u64>) -> u64 {
     kbps.filter(|kbps| *kbps > 0)
-        .map(|kbps| kbps.saturating_mul(1024))
-        .unwrap_or(0)
+        .map_or_default(|kbps| kbps.saturating_mul(1024))
 }
 
 pub(crate) fn state_label(state: HttpJobState) -> &'static str {

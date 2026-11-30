@@ -131,8 +131,7 @@ impl TorboxHourlyBudget {
         }
         let wait = sends
             .front()
-            .map(|oldest| (*oldest + self.window).saturating_duration_since(now))
-            .unwrap_or_default();
+            .map_or_default(|oldest| (*oldest + self.window).saturating_duration_since(now));
         Err(AppError::temporary_unavailable_reason(
             torbox_refusal::HOURLY_LIMIT,
             format!(

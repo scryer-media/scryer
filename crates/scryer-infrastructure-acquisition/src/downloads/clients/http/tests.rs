@@ -2226,7 +2226,7 @@ async fn buffered_bytes_show_live_but_are_recorded_only_after_a_sync() {
     assert_eq!(job.files[0].bytes_done, 0);
     let part = job.files[0].part_path();
     assert_eq!(
-        std::fs::metadata(&part).map(|meta| meta.len()).unwrap_or(0),
+        std::fs::metadata(&part).map_or_default(|meta| meta.len()),
         0
     );
     // The attempt and its validator may be recorded; its bytes are not.

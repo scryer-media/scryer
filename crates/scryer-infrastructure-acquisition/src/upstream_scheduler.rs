@@ -858,8 +858,7 @@ impl SqlUpstreamSchedulerStore {
                     SqlArg::Text(
                         key.account_quota_key
                             .as_ref()
-                            .map(ToString::to_string)
-                            .unwrap_or_default(),
+                            .map_or_default(ToString::to_string),
                     ),
                     SqlArg::Text(key.rss_request_key.clone().unwrap_or_default()),
                     SqlArg::OptI64(entry.api_current.map(|value| value as i64)),
@@ -929,8 +928,7 @@ impl SqlUpstreamSchedulerStore {
                     SqlArg::Text(
                         key.account_quota_key
                             .as_ref()
-                            .map(ToString::to_string)
-                            .unwrap_or_default(),
+                            .map_or_default(ToString::to_string),
                     ),
                     SqlArg::Text(key.rss_request_key.clone().unwrap_or_default()),
                     SqlArg::OptTimestamp(entry.last_successful_poll_at),
@@ -1460,25 +1458,20 @@ fn candidate_score(candidate: &SchedulerCandidate, now: DateTime<Utc>) -> f64 {
     let learned = candidate
         .learning_context
         .as_ref()
-        .map(|context| {
+        .map_or_default(|context| {
             if context.historically_useful {
                 10.0
             } else {
                 0.0
             }
-        })
-        .unwrap_or_default();
-    let freshness = candidate
-        .freshness
-        .as_ref()
-        .map(|freshness| {
-            if now >= freshness.latest_safe_poll_at {
-                30.0
-            } else {
-                freshness.freshness_risk.clamp(0.0, 1.0) * 15.0
-            }
-        })
-        .unwrap_or_default();
+        });
+    let freshness = candidate.freshness.as_ref().map_or_default(|freshness| {
+        if now >= freshness.latest_safe_poll_at {
+            30.0
+        } else {
+            freshness.freshness_risk.clamp(0.0, 1.0) * 15.0
+        }
+    });
 
     intent + candidate.expected_value.score + learned + freshness
 }

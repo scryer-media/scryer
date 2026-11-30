@@ -2822,9 +2822,7 @@ fn resolved_complete_dir(
 ) -> String {
     let complete_dir = configured_complete_dir.trim();
     if complete_dir.is_empty() {
-        return full_status
-            .map(|status| status.complete_dir.trim().to_string())
-            .unwrap_or_default();
+        return full_status.map_or_default(|status| status.complete_dir.trim().to_string());
     }
 
     let configured_path = std::path::Path::new(complete_dir);
