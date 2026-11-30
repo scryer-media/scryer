@@ -6608,18 +6608,29 @@ async fn automatic_episode_upgrade_marks_import_completed_as_upgrade() {
     );
 }
 
-/// An episode file that is a symbolic link into a mount is a pointer. An
-/// upgrade over it removes the link alone: the payload it names is not the
-/// library's to recycle or delete.
+/// An episode linked into a mount, upgraded over. `payload_kept` false has the
+/// mount drop the payload before the upgrade.
 #[cfg(unix)]
-#[tokio::test]
-async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link() {
+struct EpisodeLinkUpgrade {
+    link: PathBuf,
+    payload: PathBuf,
+    payload_len: u64,
+    _mount: tempfile::TempDir,
+    _library_dir: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+async fn episode_upgrade_over_a_linked_incumbent(
+    label: &str,
+    payload_kept: bool,
+    bin_enabled: bool,
+) -> EpisodeLinkUpgrade {
     let (
         FailClosedPackFixture {
             app,
             user,
             title,
-            library_dir: _library_dir,
+            library_dir,
             ..
         },
         _submissions,
@@ -6628,6 +6639,9 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         ..Default::default()
     })
     .await;
+    if !bin_enabled {
+        switch_the_recycle_bin_off(&app).await;
+    }
 
     let initial_source = tempfile::tempdir().expect("initial source tempdir");
     write_pack_video(
@@ -6635,7 +6649,7 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv",
     );
     let initial = series_pack_completed_download(
-        "linked-upgrade-initial",
+        &format!("{label}-initial"),
         &title.id,
         "Fail.Closed.Pack.S01E01.720p.WEB-DL",
         initial_source.path(),
@@ -6661,6 +6675,9 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
     std::fs::rename(&link, &payload).expect("move the payload into the mount");
     std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
     let payload_len = std::fs::metadata(&payload).expect("payload").len();
+    if !payload_kept {
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+    }
 
     let upgrade_source = tempfile::tempdir().expect("upgrade source tempdir");
     write_pack_video(
@@ -6668,7 +6685,7 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
     );
     let upgrade = series_pack_completed_download(
-        "linked-upgrade-better",
+        &format!("{label}-better"),
         &title.id,
         "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
         upgrade_source.path(),
@@ -6685,16 +6702,6 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
         "{result:?}"
     );
 
-    assert!(
-        std::fs::symlink_metadata(&link).is_err(),
-        "the old link is removed"
-    );
-    assert_eq!(
-        std::fs::metadata(&payload).expect("payload kept").len(),
-        payload_len,
-        "the payload the link named is untouched"
-    );
-    assert_no_upgrade_guard_names(link.parent().expect("season folder"));
     let files = app
         .services
         .library
@@ -6708,6 +6715,185 @@ async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link
             .any(|file| Path::new(&file.file_path) == link.as_path()),
         "the old row is gone: {files:?}"
     );
+    assert!(
+        files
+            .iter()
+            .any(|file| Path::new(&file.file_path).is_file()),
+        "the replacement is catalogued: {files:?}"
+    );
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the old link leaves the library"
+    );
+    assert_no_upgrade_guard_names(link.parent().expect("season folder"));
+    EpisodeLinkUpgrade {
+        link,
+        payload,
+        payload_len,
+        _mount: mount,
+        _library_dir: library_dir,
+    }
+}
+
+/// An episode file that is a symbolic link into a mount is a pointer. An
+/// upgrade over it puts the link in the recycle bin as the same link, so it
+/// can be restored; the payload it names is never touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_linked_incumbent_recycles_the_link_as_a_link() {
+    let upgrade = episode_upgrade_over_a_linked_incumbent("linked-upgrade", true, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+}
+
+/// With the recycle bin off, the upgrade removes the link alone.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_linked_incumbent_with_the_bin_off_removes_only_the_link()
+{
+    let upgrade =
+        episode_upgrade_over_a_linked_incumbent("unbinned-link-upgrade", true, false).await;
+
+    assert_no_recycle_bin_beside(&upgrade.link);
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+}
+
+/// An episode link whose payload the mount dropped is the file most in need
+/// of an upgrade. The upgrade lands, and the dead link goes into the bin as
+/// the same link.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_dead_linked_incumbent_recycles_the_link() {
+    let upgrade = episode_upgrade_over_a_linked_incumbent("dead-link-upgrade", false, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert!(
+        std::fs::symlink_metadata(&upgrade.payload).is_err(),
+        "nothing appears in the mount"
+    );
+}
+
+/// A double-episode upgrade over two linked episode files: one is the
+/// upgrade's own incumbent, the other is superseded and cleaned up after it.
+/// Both go into the recycle bin as the same links, and neither payload is
+/// touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_double_episode_upgrade_recycles_a_superseded_linked_incumbent_as_a_link() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            library_dir: _library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    create_pack_episode_in_fixture_season(&app, &user, &title.id, 2).await;
+
+    let mount = tempfile::tempdir().expect("mount tempdir");
+    let mut linked = Vec::new();
+    for number in 1..=2 {
+        let release = format!("Fail.Closed.Pack.S01E0{number}.720p.WEB-DL");
+        let source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(source.path(), &format!("{release}.mkv"));
+        let initial = series_pack_completed_download(
+            &format!("superseded-link-initial-{number}"),
+            &title.id,
+            &release,
+            source.path(),
+        );
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        let result = crate::import::import::import_completed_download(&app, &user, &initial)
+            .await
+            .expect("initial completed import should run");
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{result:?}"
+        );
+        // The one catalogued file not yet turned into a link is this import's.
+        let link = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files")
+            .into_iter()
+            .map(|file| PathBuf::from(file.file_path))
+            .find(|path| std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()))
+            .expect("the initial import lands");
+        // The library file becomes a link to a payload held somewhere else.
+        let payload = mount.path().join(format!("payload-{number}.mkv"));
+        std::fs::rename(&link, &payload).expect("move the payload into the mount");
+        std::os::unix::fs::symlink(&payload, &link).expect("link the library file");
+        let payload_len = std::fs::metadata(&payload).expect("payload").len();
+        linked.push((link, payload, payload_len));
+    }
+
+    let upgrade_source = tempfile::tempdir().expect("upgrade source tempdir");
+    let release = "Fail.Closed.Pack.S01E01E02.1080p.WEB-DL";
+    write_pack_video(upgrade_source.path(), &format!("{release}.mkv"));
+    let upgrade = series_pack_completed_download(
+        "superseded-link-better",
+        &title.id,
+        release,
+        upgrade_source.path(),
+    );
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &upgrade)
+            .await
+            .expect("upgrade completed import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    for (link, payload, payload_len) in &linked {
+        assert!(
+            std::fs::symlink_metadata(link).is_err(),
+            "the old link leaves the library: {}",
+            link.display()
+        );
+        assert!(
+            !files
+                .iter()
+                .any(|file| Path::new(&file.file_path) == link.as_path()),
+            "the old row is gone: {files:?}"
+        );
+        let recycled = recycled_link_for(link);
+        assert_eq!(
+            std::fs::read_link(&recycled).expect("recycled link"),
+            *payload
+        );
+        assert_payload_untouched(payload, *payload_len);
+        assert_no_upgrade_guard_names(link.parent().expect("season folder"));
+    }
 }
 
 /// No set-aside upgrade name is left in `folder`.
@@ -6719,6 +6905,82 @@ fn assert_no_upgrade_guard_names(folder: &Path) {
         .filter(|name| name.to_string_lossy().starts_with(".scry-u"))
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+#[cfg(unix)]
+async fn switch_the_recycle_bin_off(app: &AppUseCase) {
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            crate::SETTINGS_SCOPE_MEDIA,
+            crate::RECYCLE_BIN_ENABLED_KEY,
+            None,
+            "false".to_string(),
+            crate::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("switch the recycle bin off");
+}
+
+/// The recycle bin above `library_file`, if any.
+#[cfg(unix)]
+fn recycle_bin_beside(library_file: &Path) -> Option<PathBuf> {
+    library_file
+        .ancestors()
+        .skip(1)
+        .map(|folder| folder.join(crate::recycle_bin::RECYCLE_DIR_NAME))
+        .find(|bin| std::fs::symlink_metadata(bin).is_ok_and(|metadata| metadata.is_dir()))
+}
+
+/// The one recycle entry holding `library_file` as a link, checked against
+/// its manifest's recorded original path and link target.
+#[cfg(unix)]
+fn recycled_link_for(library_file: &Path) -> PathBuf {
+    let bin = recycle_bin_beside(library_file).expect("a recycle bin above the library file");
+    let name = library_file.file_name().expect("file name");
+    let mut found: Vec<(PathBuf, PathBuf)> = std::fs::read_dir(&bin)
+        .expect("read bin")
+        .map(|entry| entry.expect("bin entry").path())
+        .map(|entry| (entry.join(name), entry))
+        .filter(|(payload, _)| {
+            std::fs::symlink_metadata(payload).is_ok_and(|metadata| metadata.is_symlink())
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "one recycled link: {found:?}");
+    let (payload, entry) = found.pop().expect("recycled link");
+    let manifest: crate::recycle_bin::RecycleManifest =
+        serde_json::from_slice(&std::fs::read(entry.join("manifest.json")).expect("read manifest"))
+            .expect("parse manifest");
+    assert_eq!(Path::new(&manifest.original_path), library_file);
+    assert_eq!(manifest.size_bytes, 0, "a link counts as no bytes");
+    assert_eq!(
+        manifest.link_target_path(),
+        Some(std::fs::read_link(&payload).expect("recycled link"))
+    );
+    payload
+}
+
+#[cfg(unix)]
+fn assert_no_recycle_bin_beside(library_file: &Path) {
+    let leftovers: Vec<_> = recycle_bin_beside(library_file)
+        .map(|bin| {
+            std::fs::read_dir(bin)
+                .expect("read bin")
+                .map(|entry| entry.expect("bin entry").path())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(leftovers.is_empty(), "nothing is recycled: {leftovers:?}");
+}
+
+/// The payload a link named is still a regular file of its original length.
+#[cfg(unix)]
+fn assert_payload_untouched(payload: &Path, len: u64) {
+    let metadata = std::fs::symlink_metadata(payload).expect("payload kept");
+    assert!(metadata.is_file(), "the payload is still a regular file");
+    assert_eq!(metadata.len(), len, "the payload is untouched");
 }
 
 /// The bytes already in the library arriving again never replace themselves.
@@ -17423,14 +17685,29 @@ async fn a_movie_upgrade_finds_its_incumbent_at_another_path() {
     assert!(completed.episode_ids.is_empty());
 }
 
-/// A movie incumbent that is a symbolic link into a mount is a pointer. The
-/// upgrade removes the link alone and leaves the payload it names, and a
-/// neighbour in the folder, exactly as they were.
+/// A movie incumbent linked into a mount, upgraded over. `payload_kept` false
+/// has the mount drop the payload before the upgrade.
 #[cfg(unix)]
-#[tokio::test]
-async fn a_movie_upgrade_over_a_linked_incumbent_removes_only_the_link() {
-    let release_title = "Linked Incumbent Movie.2026.1080p.WEB-DL-GRP";
-    let fixture = disposition_fixture("Linked Incumbent Movie", release_title).await;
+struct MovieLinkUpgrade {
+    fixture: DispositionFixture,
+    link: PathBuf,
+    payload: PathBuf,
+    payload_len: u64,
+    neighbour: PathBuf,
+    _mount: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+async fn movie_upgrade_over_a_linked_incumbent(
+    name: &str,
+    payload_kept: bool,
+    bin_enabled: bool,
+) -> MovieLinkUpgrade {
+    let release_title = format!("{name}.2026.1080p.WEB-DL-GRP");
+    let fixture = disposition_fixture(name, &release_title).await;
+    if !bin_enabled {
+        switch_the_recycle_bin_off(&fixture.app).await;
+    }
     let incumbent_name = "linked.incumbent.720p.mp4";
     let incumbent_id = seed_primary_movie_file(&fixture, incumbent_name, "720p").await;
     let link = fixture.title_folder.join(incumbent_name);
@@ -17443,6 +17720,9 @@ async fn a_movie_upgrade_over_a_linked_incumbent_removes_only_the_link() {
     std::fs::rename(&link, &payload).expect("move the payload into the mount");
     std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
     let payload_len = std::fs::metadata(&payload).expect("payload").len();
+    if !payload_kept {
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+    }
     let _probe = probe_agrees_with_the_name(1920, 1080);
 
     let result = crate::import_workflow::import_completed_download(
@@ -17463,18 +17743,69 @@ async fn a_movie_upgrade_over_a_linked_incumbent_removes_only_the_link() {
     assert_ne!(primaries[0].id, incumbent_id);
     assert!(
         std::fs::symlink_metadata(&link).is_err(),
-        "the old link is removed"
-    );
-    assert_eq!(
-        std::fs::metadata(&payload).expect("payload kept").len(),
-        payload_len,
-        "the payload the link named is untouched"
+        "the old link leaves the library"
     );
     assert_eq!(
         std::fs::read(&neighbour).expect("neighbour kept"),
         b"unrelated neighbour"
     );
     assert_no_upgrade_guard_names(&fixture.title_folder);
+    MovieLinkUpgrade {
+        fixture,
+        link,
+        payload,
+        payload_len,
+        neighbour,
+        _mount: mount,
+    }
+}
+
+/// A movie incumbent that is a symbolic link into a mount goes into the
+/// recycle bin as the same link. The payload it names, and a neighbour in the
+/// folder, stay exactly as they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_linked_incumbent_recycles_the_link_as_a_link() {
+    let upgrade = movie_upgrade_over_a_linked_incumbent("Linked Incumbent Movie", true, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+    assert!(upgrade.neighbour.is_file());
+}
+
+/// With the recycle bin off, the upgrade removes the link alone.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_linked_incumbent_with_the_bin_off_removes_only_the_link() {
+    let upgrade =
+        movie_upgrade_over_a_linked_incumbent("Unbinned Linked Incumbent Movie", true, false).await;
+
+    assert_no_recycle_bin_beside(&upgrade.link);
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+    drop(upgrade.fixture);
+}
+
+/// A movie link whose payload the mount dropped is upgraded over, and the
+/// dead link goes into the bin as the same link.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_dead_linked_incumbent_recycles_the_link() {
+    let upgrade =
+        movie_upgrade_over_a_linked_incumbent("Dead Link Incumbent Movie", false, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert!(
+        std::fs::symlink_metadata(&upgrade.payload).is_err(),
+        "nothing appears in the mount"
+    );
 }
 
 /// A manual movie upgrade sends exactly one `import_completed`, the canonical
