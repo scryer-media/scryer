@@ -17393,6 +17393,173 @@ async fn manual_movie_upgrade_sends_one_import_completed_marked_as_upgrade() {
     }
 }
 
+/// [`CopyingFileImporter`] that places a link source the way the real
+/// importer does: the library gets a link to the source's target, and neither
+/// the source link nor its target is touched.
+#[cfg(unix)]
+struct LinkPlacingFileImporter {
+    sources: std::sync::Mutex<Vec<std::path::PathBuf>>,
+}
+
+#[cfg(unix)]
+#[async_trait]
+impl FileImporter for LinkPlacingFileImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        self.sources.lock().unwrap().push(source.to_path_buf());
+        if !std::fs::symlink_metadata(source)
+            .expect("source entry")
+            .file_type()
+            .is_symlink()
+        {
+            return CopyingFileImporter
+                .import_file(source, dest, mode, expected_source)
+                .await;
+        }
+        let target = std::fs::canonicalize(source).expect("link target");
+        std::fs::create_dir_all(dest.parent().expect("dest parent")).expect("dest parent");
+        std::os::unix::fs::symlink(&target, dest).expect("place library link");
+        Ok(scryer_domain::ImportFileResult {
+            strategy: scryer_domain::ImportStrategy::Symlink,
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes: std::fs::metadata(dest).expect("library link").len(),
+            destination_disposition: scryer_domain::ImportDestinationDisposition::Created,
+            source_disposition: scryer_domain::ImportSourceDisposition::Retained,
+            source_cleanup: None,
+            verification: None,
+            library_file_unsettled: false,
+            link_fallback: None,
+        })
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// A mount-style download client leaves a link in its completed folder that
+/// points into a separate mount. Manual import accepts it, hands the importer
+/// the link rather than its target, and the library file is a link to the
+/// payload. The payload and the download folder's link stay where they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn manual_import_places_a_link_out_of_the_download_folder_as_a_link() {
+    let release_title = "Lantern Quay Movie.2031.1080p.WEB-DL-GRP";
+    let mut fixture = disposition_fixture("Lantern Quay Movie", release_title).await;
+    let importer = Arc::new(LinkPlacingFileImporter {
+        sources: std::sync::Mutex::new(Vec::new()),
+    });
+    fixture.app.services.workflow.file_importer = importer.clone();
+    let mount_dir = tempfile::tempdir().expect("mount tempdir");
+    let payload = write_pack_video(mount_dir.path(), &format!("{release_title}.mkv"));
+    let payload_bytes = std::fs::metadata(&payload).unwrap().len();
+    let download_dir = tempfile::tempdir().expect("download tempdir");
+    let download_link = download_dir.path().join(format!("{release_title}.mkv"));
+    std::os::unix::fs::symlink(&payload, &download_link).expect("download folder link");
+    let trusted_root = std::fs::canonicalize(download_dir.path()).expect("canonical root");
+
+    // The selection stores what candidate qualification returns: the link's
+    // own location, not the payload in the mount.
+    let candidate = crate::import_workflow::qualify_manual_import_video_under_roots(
+        &download_link,
+        None,
+        &trusted_root,
+    )
+    .await
+    .expect("the link qualifies")
+    .expect("the link is a video candidate");
+    assert_eq!(
+        candidate.canonical_path,
+        trusted_root.join(format!("{release_title}.mkv"))
+    );
+
+    let import_id = fixture
+        .app
+        .services
+        .workflow
+        .imports
+        .queue_import_request(
+            ClientJobLocator::for_import_artifact(
+                Some(&fixture.completed.client_id),
+                &fixture.completed.client_type,
+                &fixture.completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+        )
+        .await
+        .expect("queue manual import record");
+    let results = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import_workflow::execute_manual_import(
+            &fixture.app,
+            &fixture.user,
+            &import_id,
+            &fixture.title.id,
+            Some(&fixture.completed),
+            vec![ManualImportFileMapping {
+                disc_selection: None,
+                file_path: candidate.canonical_path.to_string_lossy().into_owned(),
+                episode_id: None,
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+            }],
+            Some(trusted_root.clone()),
+        )
+        .await
+        .expect("execute manual movie import")
+    };
+
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].success, "{results:?}");
+    assert_eq!(
+        importer.sources.lock().unwrap().as_slice(),
+        [candidate.canonical_path.clone()],
+        "the importer receives the download folder's link"
+    );
+    let dest_path = std::path::PathBuf::from(results[0].dest_path.clone().expect("dest path"));
+    assert!(
+        std::fs::symlink_metadata(&dest_path)
+            .expect("library entry")
+            .file_type()
+            .is_symlink(),
+        "the library file is a link"
+    );
+    assert_eq!(
+        std::fs::canonicalize(&dest_path).expect("library link resolves"),
+        std::fs::canonicalize(&payload).expect("payload")
+    );
+    assert_eq!(std::fs::metadata(&payload).unwrap().len(), payload_bytes);
+    assert!(
+        std::fs::symlink_metadata(&payload)
+            .unwrap()
+            .file_type()
+            .is_file(),
+        "the payload is intact"
+    );
+    assert_eq!(
+        std::fs::canonicalize(&download_link).expect("download folder link resolves"),
+        std::fs::canonicalize(&payload).expect("payload")
+    );
+}
+
 /// A manual move import whose files are placed and cataloged, but whose
 /// source cleanup could not finish while it holds no sources, comes back with
 /// its file results and the cleanup's error as a retry, not as a failed
