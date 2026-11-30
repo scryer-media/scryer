@@ -2071,9 +2071,7 @@ pub async fn restore_backup_bundle_to_datastore_path(
 }
 
 pub fn datastore_file_path(database_url: &str) -> PathBuf {
-    let raw = database_url
-        .strip_prefix("sqlite://")
-        .unwrap_or(database_url);
+    let raw = database_url.trim_prefix("sqlite://");
     let raw = raw.split('?').next().unwrap_or(raw);
     PathBuf::from(raw)
 }
