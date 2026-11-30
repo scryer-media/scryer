@@ -193,6 +193,71 @@ pub(crate) async fn load_film_pair(
     })
 }
 
+/// The pairs of `records`, in their order, as [`load_film_pair`] reads each:
+/// the series movies of the records' series and the titles of both sides are
+/// read once for all of them. A pair those reads do not answer, or every pair
+/// when one of them fails, is loaded on its own, so it fails exactly as
+/// [`load_film_pair`] does.
+pub(crate) async fn load_film_pairs(
+    app: &AppUseCase,
+    records: &[&FilmFileLink],
+) -> Vec<AppResult<FilmPair>> {
+    let series_ids = records
+        .iter()
+        .map(|record| record.series_title_id.clone())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let links = app
+        .services
+        .catalog
+        .shows
+        .list_series_movie_links_for_titles(&series_ids)
+        .await
+        .map(|links| {
+            links
+                .into_iter()
+                .map(|link| (link.id.clone(), link))
+                .collect::<HashMap<_, _>>()
+        })
+        .unwrap_or_default();
+    let title_ids = links
+        .values()
+        .map(|link| link.series_title_id.clone())
+        .chain(records.iter().map(|record| record.movie_title_id.clone()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let titles = app
+        .services
+        .catalog
+        .titles
+        .get_by_ids(&title_ids)
+        .await
+        .map(|titles| {
+            titles
+                .into_iter()
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>()
+        })
+        .unwrap_or_default();
+    let mut pairs = Vec::with_capacity(records.len());
+    for record in records {
+        let read = links.get(&record.series_movie_link_id).and_then(|link| {
+            Some(FilmPair {
+                series: titles.get(&link.series_title_id)?.clone(),
+                movie: titles.get(&record.movie_title_id)?.clone(),
+                link: link.clone(),
+            })
+        });
+        pairs.push(match read {
+            Some(pair) => Ok(pair),
+            None => load_film_pair(app, &record.series_movie_link_id, &record.movie_title_id).await,
+        });
+    }
+    pairs
+}
+
 /// Whether the movie title names the film the series movie names.
 fn is_same_film(pair: &FilmPair) -> bool {
     pair.movie.facet == MediaFacet::Movie

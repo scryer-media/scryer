@@ -518,6 +518,44 @@ async fn a_follow_of_a_held_row_links_the_film_as_a_follow_by_id_does() {
     );
 }
 
+/// The pairs of many records, read together, are the pairs each record
+/// reads on its own, in the records' order; a record whose series movie is
+/// gone fails as it does on its own.
+#[tokio::test]
+async fn the_pairs_of_many_records_match_the_pair_of_each() {
+    use crate::import_workflow::film_link::{FilmPair, load_film_pair, load_film_pairs};
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let linked = fixture.record().await.expect("the pair is recorded");
+    let gone = FilmFileLink {
+        series_movie_link_id: "qw-missing-series-movie".to_string(),
+        ..linked.clone()
+    };
+    let records = [&linked, &gone, &linked];
+
+    fn shape(pair: &AppResult<FilmPair>) -> String {
+        match pair {
+            Ok(pair) => format!(
+                "{} {} {} {}",
+                pair.link.id, pair.link.series_title_id, pair.series.id, pair.movie.id
+            ),
+            Err(error) => format!("{error:?}"),
+        }
+    }
+    let batched = load_film_pairs(&fixture.app, &records).await;
+    assert_eq!(batched.len(), records.len());
+    for (record, pair) in records.iter().zip(&batched) {
+        let own = load_film_pair(
+            &fixture.app,
+            &record.series_movie_link_id,
+            &record.movie_title_id,
+        )
+        .await;
+        assert_eq!(shape(pair), shape(&own));
+    }
+    assert!(batched[0].is_ok() && batched[1].is_err() && batched[2].is_ok());
+}
+
 /// The pair a file belongs to, read the way the follow read it before it
 /// skipped files that cannot be a film's file: every link of the title.
 async fn pair_from_every_link(
