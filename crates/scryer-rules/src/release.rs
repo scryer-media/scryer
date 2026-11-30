@@ -2128,20 +2128,18 @@ score_entry["internal"] := 300 if {
     }
 
     fn benchmark_policies(rule_count: usize) -> Vec<UserPolicy> {
-        (0..rule_count)
-            .map(|index| UserPolicy {
-                id: format!("benchmark_{index}"),
-                name: format!("Benchmark {index}"),
-                rego_source: rewrite_package_declaration(
-                    &format!(
-                        "score_entry[\"benchmark_{index}\"] := 1 if {{\n    input.release.year == 2024\n}}\n"
-                    ),
-                    &format!("benchmark_{index}"),
+        Vec::from_fn(rule_count, |index| UserPolicy {
+            id: format!("benchmark_{index}"),
+            name: format!("Benchmark {index}"),
+            rego_source: rewrite_package_declaration(
+                &format!(
+                    "score_entry[\"benchmark_{index}\"] := 1 if {{\n    input.release.year == 2024\n}}\n"
                 ),
-                origin: PolicyOrigin::User,
-                applied_facets: vec![],
-            })
-            .collect()
+                &format!("benchmark_{index}"),
+            ),
+            origin: PolicyOrigin::User,
+            applied_facets: vec![],
+        })
     }
 
     fn evaluate_legacy_query_loop(

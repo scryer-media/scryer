@@ -1299,19 +1299,13 @@ fn a_name_the_day_count_helper_calls_cannot_be_redefined() {
 
 #[test]
 fn more_tags_than_a_decision_may_carry_are_refused_by_the_scan() {
-    let tags = (0..17)
-        .map(|index| format!("\"tag{index}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let tags = Vec::from_fn(17, |index| format!("\"tag{index}\"")).join(", ");
     assert_eq!(
         first_scan_error(&format!("add_tags := [{tags}]\n")),
         (diagnostic_codes::RULE_ACTION_VALUE_INVALID, 3, 13)
     );
 
-    let sixteen = (0..16)
-        .map(|index| format!("\"tag{index}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let sixteen = Vec::from_fn(16, |index| format!("\"tag{index}\"")).join(", ");
     let scan = scan_lifecycle_action_heads(
         &source(&format!("remove_tags := [{sixteen}]\n")),
         "fixture_rule",

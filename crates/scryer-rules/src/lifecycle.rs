@@ -1802,10 +1802,7 @@ mod tests {
 
     #[test]
     fn oversized_reason_list_is_rejected() {
-        let entries = (0..MAX_REASON_CODES + 1)
-            .map(|i| format!("\"reason_{i}\""))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let entries = Vec::from_fn(MAX_REASON_CODES + 1, |i| format!("\"reason_{i}\"")).join(", ");
         let result = evaluate(&[policy(
             "too_many_reasons",
             &format!("unmonitor := true\n\nreasons := [{entries}]\n"),
