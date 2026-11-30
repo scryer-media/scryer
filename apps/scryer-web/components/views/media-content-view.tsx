@@ -2829,7 +2829,9 @@ export function MediaContentView({
   const showTitleBulkSelectionBar =
     multiSelectActive &&
     !contextPanelAvailable &&
-    (collectionViewMode === "compact" || collectionViewMode === "poster-table");
+    (collectionViewMode === "compact" ||
+      collectionViewMode === "poster-table" ||
+      collectionViewMode === "poster");
 
   // The graph draws the whole filtered catalog, so it keeps paging until every
   // title of the listing in view is loaded and builds once paging is over.
@@ -4134,6 +4136,10 @@ export function MediaContentView({
                       scanLibraryNotice={libraryScanNotice}
                       scrollContainer={!selectedTitleLayoutActive}
                       activeDownloadTitleIds={activeDownloadTitleIds}
+                      selectedTitleIds={selectedTitleIds}
+                      onToggleSelected={toggleTitleSelection}
+                      selectionMode={multiSelectActive}
+                      bulkActionBusy={bulkActionBusy}
                     />
                   );
                 } else if (collectionViewMode === "graph") {
