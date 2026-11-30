@@ -560,12 +560,10 @@ async fn concurrent_fresh_reads_of_one_path_share_one_call() {
     tokio::task::spawn_blocking(move || entered.recv().expect("first probe entered"))
         .await
         .unwrap();
-    let rest: Vec<_> = (0..8)
-        .map(|_| {
-            let disk = disk.clone();
-            tokio::spawn(async move { disk.fresh("/srv/fixture-media/a.mkv").await })
-        })
-        .collect();
+    let rest: Vec<_> = Vec::from_fn(8, |_| {
+        let disk = disk.clone();
+        tokio::spawn(async move { disk.fresh("/srv/fixture-media/a.mkv").await })
+    });
     open.send(()).unwrap();
     drop(open);
     assert_eq!(first.await.unwrap().exists(), Some(true));
