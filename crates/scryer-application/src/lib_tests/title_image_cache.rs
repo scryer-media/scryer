@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use tokio_util::sync::CancellationToken;
 
 struct GatedJpegCache {
@@ -256,13 +257,11 @@ async fn clear_title_image_cache_collapses_duplicate_requests_and_waits_for_scan
 
     // The request path spawns exactly this refresh. Driving it directly
     // proves the collapse without racing a detached task against the release.
-    assert!(
-        matches!(
-            app.run_title_image_cache_refresh().await,
-            Err(AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. })
-        ),
+    assert_matches!(
+        app.run_title_image_cache_refresh().await,
+        Err(AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. }),
         "a reset requested while one runs must collapse into it"
     );
     assert_eq!(
@@ -976,7 +975,7 @@ async fn artwork_scheduler_starts_inside_window_and_after_a_sleep_or_clock_jump(
         wait_for_image_processor_starts(&processor, 2).await;
         sleep(Duration::from_millis(25)).await;
         let admitted = processor.started.load(Ordering::SeqCst);
-        assert!(matches!(admitted, 2 | 4));
+        assert_matches!(admitted, 2 | 4);
         token.cancel();
         within_deadline(
             "artwork scheduler shutdown",

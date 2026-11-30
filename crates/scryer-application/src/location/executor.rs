@@ -2234,6 +2234,7 @@ impl RunProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use std::sync::{Mutex, atomic::AtomicBool};
 
@@ -3517,20 +3518,16 @@ mod tests {
             .unwrap();
         // The earlier detail stays on the row, so the run may end with a
         // warning; the refusal is gone either way.
-        assert!(
-            matches!(
-                result.state,
-                LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-            ),
+        assert_matches!(
+            result.state,
+            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
             "{:?}",
             result.state
         );
         let row = store.transfer_title_row("op-1", "first").expect("row");
-        assert!(
-            matches!(
-                row.state,
-                TitleCheckpointState::Completed | TitleCheckpointState::CompletedWithWarnings
-            ),
+        assert_matches!(
+            row.state,
+            TitleCheckpointState::Completed | TitleCheckpointState::CompletedWithWarnings,
             "{:?}",
             row.state
         );

@@ -11,6 +11,7 @@ use scryer_plugin_sdk::{
     ListCredential, ListPluginAccountResponse, ListPluginFetchRequest, ListPluginFetchResponse,
     ListPluginHealthResponse, PluginDescriptor, PluginResult,
 };
+use std::assert_matches;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -1534,12 +1535,12 @@ fn every_auth_failure_code_names_its_own_reason() {
         );
     }
     assert_eq!(auth_failure_reason("not_a_code"), None);
-    assert!(matches!(
+    assert_matches!(
         auth_failure("not_a_code"),
         AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
 
     // The rate-limited failure is not a validation refusal; its reason is
     // offered separately, and only for that failure.
@@ -1756,25 +1757,23 @@ async fn private_account_view_and_unlink_do_not_wait_out_a_slow_renewal() {
         .await
         .err()
         .expect("the view does not wait out the renewal");
-    assert!(
-        matches!(
-            error,
-            AppError::TemporaryUnavailable {
-                retry_after: Some(_),
-                ..
-            }
-        ),
+    assert_matches!(
+        error,
+        AppError::TemporaryUnavailable {
+            retry_after: Some(_),
+            ..
+        },
         "{error:?}"
     );
     // An unlink gives up waiting for the lock the renewal holds, rather than
     // revoking beside it; the account stays linked.
-    assert!(matches!(
+    assert_matches!(
         harness
             .app
             .unlink_list_account(&harness.user, &account.id)
             .await,
         Err(AppError::TemporaryUnavailable { .. })
-    ));
+    );
     assert_eq!(
         harness
             .app
@@ -2287,8 +2286,9 @@ async fn private_follow_lifecycle_waits_for_fetch_then_stale_sync_snapshot_is_sk
             }
         });
         std::future::poll_fn(|cx| {
-            assert!(
-                matches!(lifecycle.as_mut().poll(cx), Poll::Pending),
+            assert_matches!(
+                lifecycle.as_mut().poll(cx),
+                Poll::Pending,
                 "lifecycle must wait behind the credentialed fetch"
             );
             Poll::Ready(())
@@ -2316,7 +2316,7 @@ async fn private_follow_lifecycle_waits_for_fetch_then_stale_sync_snapshot_is_sk
         .await
         .expect("stale sync bounded")
         .unwrap();
-        assert!(matches!(outcome, SubscriptionSyncOutcome::Off));
+        assert_matches!(outcome, SubscriptionSyncOutcome::Off);
         assert_eq!(
             gate.fetches.load(Ordering::SeqCst),
             1,
@@ -2485,8 +2485,7 @@ async fn private_account_simkl_issuer_is_required_before_single_use_exchange() {
             .start_list_account_link(&harness.user, "simkl", "https://instance.invalid")
             .await
             .unwrap();
-        assert!(matches!(
-            harness
+        assert!(matches!(harness
                 .app
                 .complete_list_account_link(
                     &harness.user,
@@ -2496,10 +2495,8 @@ async fn private_account_simkl_issuer_is_required_before_single_use_exchange() {
                     "fixture-code",
                     issuer
                 )
-                .await,
-            Err(error) if error.validation_reason()
-                == Some(crate::lists::refusal::ACCOUNT_LINK_ISSUER_INVALID)
-        ));
+                .await, Err(error) if error.validation_reason()
+                == Some(crate::lists::refusal::ACCOUNT_LINK_ISSUER_INVALID)));
         assert_eq!(auth.exchanges.load(Ordering::SeqCst), 0);
         // A rejected issuer consumes the receipt; correcting it cannot replay it.
         assert!(matches!(

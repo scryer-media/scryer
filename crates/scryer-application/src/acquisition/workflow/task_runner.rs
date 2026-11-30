@@ -7403,6 +7403,7 @@ fn discovery_sync_delay_until(next_run_at: DateTime<Utc>) -> std::time::Duration
 mod task_runner_tests {
     use super::*;
     use crate::acquisition::targets::AcquisitionTarget;
+    use std::assert_matches;
 
     #[tokio::test]
     async fn scheduled_evaluation_dispatch_is_nonblocking_and_single_flight() {
@@ -8541,14 +8542,14 @@ mod task_runner_tests {
                 .collect::<Vec<_>>(),
             vec![0, 2, 0, 1, 2, 3]
         );
-        assert!(matches!(
+        assert_matches!(
             title_work.ready[0].kind,
             BackgroundAcquisitionWorkKind::TitlePack
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             title_work.ready[1].kind,
             BackgroundAcquisitionWorkKind::SeasonPack { season: 2 }
-        ));
+        );
         assert!(
             title_work
                 .ready
@@ -8651,10 +8652,10 @@ mod task_runner_tests {
                 .any(|(kind, _)| matches!(kind, BackgroundAcquisitionWorkKind::TitlePack)),
             "a season-scoped walk must not grab a whole-series pack: {kinds:?}"
         );
-        assert!(matches!(
+        assert_matches!(
             kinds[0],
             (BackgroundAcquisitionWorkKind::SeasonPack { season: 2 }, 2)
-        ));
+        );
         assert_eq!(
             kinds
                 .iter()

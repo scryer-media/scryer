@@ -1231,6 +1231,7 @@ impl crate::AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     // Paused clock: the 150 ms bound fires only once the waiter has parked on
     // its 2 s backoff, and the completion must land before any virtual time
     // passes, so a notify can never be confused with the backoff.
@@ -1792,7 +1793,7 @@ mod tests {
                 .acquire_location_title_mutation(entry, "moving")
                 .await
                 .unwrap_err();
-            assert!(matches!(error, AppError::LocationOperationBusy(_)));
+            assert_matches!(error, AppError::LocationOperationBusy(_));
             assert!(error.to_string().contains("move"));
         }
         assert!(

@@ -1,5 +1,6 @@
 use super::*;
 use crate::{IndexerResponseAttributes, IndexerSearchCompletion, IndexerSearchResponse};
+use std::assert_matches;
 use tokio::sync::{mpsc, oneshot};
 
 type Read = (RawTextSearchRequest, oneshot::Sender<IndexerSearchResponse>);
@@ -156,8 +157,9 @@ async fn output_reservations_share_the_raw_pool_and_survive_the_page() {
     let before = budget.used();
     let lease = page.reserve_output(16 * 1024).await.unwrap();
     assert!(budget.used() >= before + 16 * 1024);
-    assert!(matches!(page.reserve_output(32 * 1024).await,
-        Err(error) if error.reason() == Some(reasons::RETAINED_STATE_FULL)));
+    assert!(
+        matches!(page.reserve_output(32 * 1024).await, Err(error) if error.reason() == Some(reasons::RETAINED_STATE_FULL))
+    );
     let retained_bytes = lease.clone();
     drop(lease);
     drop(page);
@@ -397,13 +399,13 @@ async fn unattested_sources_keep_their_existing_continuation_without_claiming_ex
     let page = finish(page).await;
     assert_eq!(titles(&page), vec![0, 1]);
     assert!(page.terminal && !page.exhausted);
-    assert!(matches!(
+    assert_matches!(
         page.sources[0].outcome,
         Some(IndexerSearchOutcome::Partial {
             reason: Some(crate::IndexerSearchIncompleteReason::Unattested),
             ..
         })
-    ));
+    );
 }
 
 fn limited(retry: u64) -> IndexerSearchResponse {
@@ -444,9 +446,9 @@ async fn all_limited_is_coded_failure_with_earliest_retry() {
         .unwrap()
         .err()
         .unwrap();
-    assert!(matches!(error, AppError::TemporaryUnavailable {
+    assert_matches!(error, AppError::TemporaryUnavailable {
         reason: Some(reasons::ALL_SOURCES_LIMITED), retry_after: Some(retry), ..
-    } if retry == Duration::from_secs(20)));
+    } if retry == Duration::from_secs(20));
 }
 
 #[tokio::test(start_paused = true)]
@@ -851,13 +853,13 @@ async fn repeated_content_preserves_a_refill_rate_limit_and_retry_delay() {
     assert_eq!(titles(&page), [0, 1]);
     assert!(page.terminal && !page.exhausted);
     assert_eq!(page.sources[0].retry_after, Some(Duration::from_secs(31)));
-    assert!(matches!(
+    assert_matches!(
         page.sources[0].outcome,
         Some(IndexerSearchOutcome::Partial {
             reason: Some(crate::IndexerSearchIncompleteReason::RateLimited),
             ..
         })
-    ));
+    );
     assert!(reads.try_recv().is_err());
 }
 
@@ -1037,13 +1039,13 @@ async fn backed_off_source_is_limited_and_exposes_its_retry_delay() {
         .unwrap()
         .unwrap_err();
     assert_eq!(error.reason(), Some(reasons::ALL_SOURCES_LIMITED));
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::TemporaryUnavailable {
             retry_after: Some(_),
             ..
         }
-    ));
+    );
 }
 
 #[tokio::test(start_paused = true)]

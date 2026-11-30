@@ -8,6 +8,7 @@
 //! around execution.
 
 use super::*;
+use std::assert_matches;
 
 use crate::lib_tests::lifecycle_evaluation::InMemoryLifecycleEvaluationRepo;
 use crate::lib_tests::lifecycle_rules::{InMemoryLifecycleRuleRepo, LifecycleRuleReadFault};
@@ -829,8 +830,8 @@ async fn a_destructive_rule_without_a_maximum_is_refused_on_save() {
         facts[0].key,
         crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_DESTRUCTIVE_ACTIONS_FACT
     );
-    assert!(
-        matches!(&facts[0].value, crate::RefusalFactValue::List(heads) if !heads.is_empty()),
+    assert_matches!(
+        &facts[0].value, crate::RefusalFactValue::List(heads) if !heads.is_empty(),
         "{facts:?}"
     );
 
@@ -1471,12 +1472,10 @@ async fn arming_any_rule_requires_system_settings_authority() {
         .await
         .expect_err("destructive arming must demand system-settings authority");
     for refused in [reversible, destructive] {
-        assert!(
-            matches!(
-                &refused,
-                AppError::UnauthorizedReason { reason, .. }
-                    if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED
-            ),
+        assert_matches!(
+            &refused,
+            AppError::UnauthorizedReason { reason, .. }
+                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
             "{refused:?}"
         );
     }
@@ -2170,8 +2169,8 @@ async fn the_policy_delete_itself_refuses_a_title_a_location_operation_owns() {
         .expect_err("an owned title must be refused before any fingerprint check");
     // The refusal is the busy signal the scheduler retries on, not a
     // validation failure of the request itself.
-    assert!(
-        matches!(&error, AppError::LocationOperationBusy(message) if message.contains("location operation owns")),
+    assert_matches!(
+        &error, AppError::LocationOperationBusy(message) if message.contains("location operation owns"),
         "{error:?}"
     );
     assert!(

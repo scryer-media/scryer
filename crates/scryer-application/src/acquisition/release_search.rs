@@ -4232,6 +4232,7 @@ impl PendingReleaseSearchSubject {
 mod tests {
     use super::*;
     use scryer_domain::{MediaFacet, TaggedAlias, Title};
+    use std::assert_matches;
 
     #[test]
     fn cyrillic_bare_season_pack_preserves_neutral_title_identity() {
@@ -4325,13 +4326,11 @@ mod tests {
         assert_eq!(whole_season_number("2").ok(), Some(2));
         assert_eq!(whole_season_number(" 02 ").ok(), Some(2));
         for rejected in ["-1", "2x5", "", "  ", "S02", "1.5"] {
-            assert!(
-                matches!(
-                    whole_season_number(rejected),
-                    Err(AppError::Validation(_)
-                        | AppError::ValidationRefused { .. }
-                        | AppError::ValidationRefusedWithCount { .. })
-                ),
+            assert_matches!(
+                whole_season_number(rejected),
+                Err(AppError::Validation(_)
+                    | AppError::ValidationRefused { .. }
+                    | AppError::ValidationRefusedWithCount { .. }),
                 "{rejected:?} must be refused"
             );
         }
@@ -7852,6 +7851,7 @@ mod tests {
     mod cutoff {
         use super::*;
         use crate::admission::{AdmissionScope, AdmissionSubject, CandidateFacts, Incumbent};
+        use std::assert_matches;
 
         fn now() -> DateTime<Utc> {
             DateTime::parse_from_rfc3339("2026-08-21T12:00:00Z")
@@ -8131,10 +8131,10 @@ mod tests {
                     applies_to_queue: false,
                 },
             );
-            assert!(matches!(
+            assert_matches!(
                 verdict.rejection().map(|rejection| &rejection.reason),
                 Some(crate::admission::AdmissionRejectionReason::LowerLanguagePreference { .. })
-            ));
+            );
         }
 
         /// More optional languages escape the cutoff only while the

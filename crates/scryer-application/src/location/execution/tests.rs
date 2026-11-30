@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::location::verify::{VerifiedCopier, VerifiedCopyRequest};
+use std::assert_matches;
 
 use std::sync::Mutex;
 
@@ -1272,8 +1273,9 @@ async fn a_transfer_that_already_flipped_its_library_is_admitted_on_resume() {
         })
         .await
         .expect("admission");
-    assert!(
-        matches!(verdict, TitleAdmission::Stale(_)),
+    assert_matches!(
+        verdict,
+        TitleAdmission::Stale(_),
         "unexpected verdict: {verdict:?}"
     );
 }
@@ -2176,7 +2178,7 @@ async fn an_already_verified_destination_is_not_stale() {
         })
         .await
         .expect("admission");
-    assert!(matches!(admitted, TitleAdmission::Stale(_)));
+    assert_matches!(admitted, TitleAdmission::Stale(_));
 }
 
 /// A title the catalog no longer knows is a stale plan, not a crash.
@@ -2211,7 +2213,7 @@ async fn a_deleted_title_stales_the_plan() {
         .await
         .expect("admission");
 
-    assert!(matches!(admitted, TitleAdmission::Stale(_)));
+    assert_matches!(admitted, TitleAdmission::Stale(_));
 }
 
 /// A tracked file that appeared after the preview changes what the plan would
@@ -2252,7 +2254,7 @@ async fn a_newly_tracked_file_stales_the_plan() {
         .await
         .expect("admission");
 
-    assert!(matches!(admitted, TitleAdmission::Stale(_)));
+    assert_matches!(admitted, TitleAdmission::Stale(_));
 }
 
 /// FR-042: when the full read-back cannot run, verification falls back to the
@@ -4325,8 +4327,9 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
         }),
     )
     .expect_err("refused");
-    assert!(
-        matches!(cannot_inspect, AppError::Repository(_)),
+    assert_matches!(
+        cannot_inspect,
+        AppError::Repository(_),
         "{cannot_inspect:?}"
     );
 

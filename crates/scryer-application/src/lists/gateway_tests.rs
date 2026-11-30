@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 #[path = "movie_target_tests.rs"]
 mod movie_target_tests;
+use std::assert_matches;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -457,7 +458,7 @@ async fn a_gateway_error_fails_the_whole_resolve() {
         }])
         .await
         .expect_err("gateway down");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Repository(_)
             | AppError::RepositoryFailure { .. }
@@ -465,7 +466,7 @@ async fn a_gateway_error_fails_the_whole_resolve() {
             | AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
 }
 
 fn gateway_chart_item(rank: i64, title_id: i64, kind: &str) -> ListChartItem {

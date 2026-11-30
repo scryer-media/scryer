@@ -2672,6 +2672,7 @@ fn validate_interactive_search_subject_shape(
 #[cfg(test)]
 mod subject_shape_tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn a_season_alone_is_a_whole_season_subject() {
@@ -2686,13 +2687,11 @@ mod subject_shape_tests {
     fn an_episode_without_a_season_is_rejected() {
         let error = validate_interactive_search_subject_shape(None, None, Some("5"))
             .expect_err("episode without season");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error:?}"
         );
     }
@@ -2702,13 +2701,11 @@ mod subject_shape_tests {
         for (season, episode) in [(Some("1"), None), (Some("1"), Some("2")), (None, Some("2"))] {
             let error = validate_interactive_search_subject_shape(Some("link-1"), season, episode)
                 .expect_err("series movie with season or episode");
-            assert!(
-                matches!(
-                    error,
-                    AppError::Validation(_)
-                        | AppError::ValidationRefused { .. }
-                        | AppError::ValidationRefusedWithCount { .. }
-                ),
+            assert_matches!(
+                error,
+                AppError::Validation(_)
+                    | AppError::ValidationRefused { .. }
+                    | AppError::ValidationRefusedWithCount { .. },
                 "{error:?}"
             );
         }

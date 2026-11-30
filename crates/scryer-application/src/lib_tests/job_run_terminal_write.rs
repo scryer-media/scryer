@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::domain_events::DomainEventActor;
+use std::assert_matches;
 
 const RUN_ID: &str = "list-sync-ending";
 
@@ -142,8 +143,8 @@ async fn assert_refused_end_releases_the_job(end: RunEnd, expected_status: JobRu
         .await
         .expect_err("the store error reaches the caller");
 
-    assert!(
-        matches!(&error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message.contains("refused the terminal write")),
+    assert_matches!(
+        &error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message.contains("refused the terminal write"),
         "{error:?}"
     );
     assert_eq!(

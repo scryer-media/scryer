@@ -520,6 +520,7 @@ pub(crate) async fn run_import_checks_and_report(
 mod tests {
     use super::*;
     use crate::release_parser::parse_release_metadata;
+    use std::assert_matches;
     use std::path::PathBuf;
 
     #[test]
@@ -593,13 +594,13 @@ mod tests {
         assert!(check_valid_extension(&ctx).is_accept());
         let sample_src = PathBuf::from("/tmp/sample/dXRUKoYEAJ58jradJdxMKKxgczVTvt");
         ctx.source_path = &sample_src;
-        assert!(matches!(
+        assert_matches!(
             run_import_checks(&ctx),
             ImportVerdict::Reject {
                 code: ImportCheckCode::SampleDirectory,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -639,13 +640,13 @@ mod tests {
         let src = PathBuf::from("/tmp/movie.mkv.!qB");
         let dst = PathBuf::from("/data/movie.mkv");
         let ctx = dummy_ctx(&src, &dst, 1_000_000, &parsed, &[]);
-        assert!(matches!(
+        assert_matches!(
             run_import_checks(&ctx),
             ImportVerdict::Reject {
                 code: ImportCheckCode::StillUnpacking,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -658,13 +659,13 @@ mod tests {
         let dst = temp.path().join("destination.mkv");
         let ctx = dummy_ctx(&src, &dst, 1_000_000, &parsed, &[]);
 
-        assert!(matches!(
+        assert_matches!(
             run_import_checks(&ctx),
             ImportVerdict::Reject {
                 code: ImportCheckCode::StillUnpacking,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -685,13 +686,13 @@ mod tests {
         std::fs::write(&dest, b"video").unwrap();
         let parsed = parse_release_metadata("movie");
         let mut ctx = dummy_ctx(&source, &dest, 5, &parsed, &[]);
-        assert!(matches!(
+        assert_matches!(
             check_not_already_imported(&ctx),
             ImportVerdict::Reject {
                 code: ImportCheckCode::DuplicateFile,
                 ..
             }
-        ));
+        );
         ctx.import_mode = scryer_domain::ImportMode::Move;
         assert!(check_not_already_imported(&ctx).is_accept());
     }
@@ -728,13 +729,13 @@ mod tests {
     #[test]
     fn disk_space_zero_length_source_still_requires_reserve() {
         assert!(disk_space_verdict(DISK_SPACE_RESERVE_BYTES, 0).is_accept());
-        assert!(matches!(
+        assert_matches!(
             disk_space_verdict(DISK_SPACE_RESERVE_BYTES - 1, 0),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -791,13 +792,13 @@ mod tests {
         let (verdict, measurement) = run_checks_with_measurement(&ctx, |_| {
             (ImportVerdict::Accept, Some((123, "device:fixture".into())))
         });
-        assert!(matches!(
+        assert_matches!(
             verdict,
             ImportVerdict::Reject {
                 code: ImportCheckCode::DuplicateFile,
                 ..
             }
-        ));
+        );
         assert_eq!(measurement, Some((123, "device:fixture".into())));
         assert_eq!(std::fs::read(&dest).unwrap(), b"video");
     }
@@ -806,31 +807,31 @@ mod tests {
     fn disk_space_rejects_one_byte_below_requirement() {
         let source_size = 1_000_000;
         let available = source_size + DISK_SPACE_RESERVE_BYTES - 1;
-        assert!(matches!(
+        assert_matches!(
             disk_space_verdict(available, source_size),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
     fn disk_space_requirement_does_not_overflow_for_large_sources() {
-        assert!(matches!(
+        assert_matches!(
             disk_space_verdict(u64::MAX - 1, u64::MAX),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             disk_space_verdict(u64::MAX, u64::MAX),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
+        );
     }
 
     #[test]

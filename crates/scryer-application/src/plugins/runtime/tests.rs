@@ -1074,6 +1074,7 @@ mod plugin_http_client_tests {
         plugin_transfer_limit, read_plugin_body_bounded,
     };
     use crate::AppError;
+    use std::assert_matches;
 
     async fn plugin_download_response(body: Vec<u8>) -> (wiremock::MockServer, reqwest::Response) {
         use wiremock::matchers::{method, path};
@@ -1163,8 +1164,8 @@ mod plugin_http_client_tests {
         .await
         .expect_err("private plugin artifact URL should be rejected");
 
-        assert!(
-            matches!(error, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. }),
+        assert_matches!(
+            error, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. },
             "expected validation error, got {error:?}"
         );
         assert!(error.to_string().contains("private or local address"));

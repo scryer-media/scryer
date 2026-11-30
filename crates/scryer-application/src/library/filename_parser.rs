@@ -1792,6 +1792,7 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_domain::{EpisodeType, ExternalId};
+    use std::assert_matches;
 
     /// The allocation-free check replaces this padded-string expression. Keep
     /// it in the test as the reference oracle so any semantic drift is caught.
@@ -2451,13 +2452,11 @@ mod tests {
         let parse = scan_re_zero(&episodes, &bridge, "[Group] Re:ZERO - 51.mkv");
 
         assert!(target_ids(&parse).is_empty());
-        assert!(
-            matches!(
-                parse.target,
-                LibraryFilenameTarget::Unmatched {
-                    reason: "episode_lookup_failed"
-                }
-            ),
+        assert_matches!(
+            parse.target,
+            LibraryFilenameTarget::Unmatched {
+                reason: "episode_lookup_failed"
+            },
             "unexpected target: {:?}",
             parse.target
         );

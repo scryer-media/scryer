@@ -11,6 +11,7 @@
 //! from the actual device ids.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::classify::{DestinationRequest, TitleLocationClass};
 use crate::location::model::{
@@ -1898,8 +1899,9 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
         )
         .await
         .expect("claim the title and root");
-    assert!(
-        matches!(claimed, crate::ports::LocationOwnershipOutcome::Claimed),
+    assert_matches!(
+        claimed,
+        crate::ports::LocationOwnershipOutcome::Claimed,
         "{claimed:?}"
     );
 
@@ -1917,8 +1919,8 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
             .abandon_location_operation(&fixture.user, dead_id)
             .await
             .expect_err("a live operation must not be abandoned");
-        assert!(
-            matches!(&refused, crate::AppError::Validation(message) | crate::AppError::ValidationRefused { message, .. } | crate::AppError::ValidationRefusedWithCount { message, .. } if message.contains("cancel it instead")),
+        assert_matches!(
+            &refused, crate::AppError::Validation(message) | crate::AppError::ValidationRefused { message, .. } | crate::AppError::ValidationRefusedWithCount { message, .. } if message.contains("cancel it instead"),
             "{refused:?}"
         );
     }
@@ -1974,8 +1976,8 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
         .abandon_location_operation(&fixture.user, dead_id)
         .await
         .expect("a second abandon is answered, not refused");
-    assert!(
-        matches!(&again, crate::location::operations::LocationAbandonDecision::NotAbandoned(reason) if reason.contains("already stopped")),
+    assert_matches!(
+        &again, crate::location::operations::LocationAbandonDecision::NotAbandoned(reason) if reason.contains("already stopped"),
         "{again:?}"
     );
     fixture
@@ -2164,7 +2166,7 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
     }
 
     // A root nobody selected is untouched: there is no global lock.
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2179,7 +2181,7 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
             .await
             .expect("ask for an unrelated root"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
 
     // And the same holds for the entry points that are not themselves location
     // operations: retiring any of these roots is refused while they are held.
@@ -2249,7 +2251,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
         crate::location::ownership_guard::OwnedEntity::Title(title.id.clone()),
         crate::location::ownership_guard::OwnedEntity::Root(fixture.root_a_id.clone()),
     ];
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2259,7 +2261,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
             .await
             .expect("claim for the settled operation"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
 
     // And an operation that really is still interrupted, whose claim must
     // survive the same pass.
@@ -2279,7 +2281,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
         .create_location_operation(&interrupted, None)
         .await
         .expect("persist the interrupted operation");
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2294,7 +2296,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
             .await
             .expect("claim for the interrupted operation"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
     assert_eq!(fixture.operations.open_claim_count(), 3);
 
     // The interrupted operation has no stored plan, so nothing is resumed — the
@@ -3042,13 +3044,11 @@ async fn the_generic_job_trigger_still_refuses_to_start_a_location_operation() {
         .trigger_job(&fixture.user, crate::JobKey::LocationOperation)
         .await
         .expect_err("the generic path refuses");
-    assert!(
-        matches!(
-            error,
-            crate::AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        crate::AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "refusing a manual trigger is a validation error, got {error:?}"
     );
 }
@@ -3610,14 +3610,12 @@ async fn a_catalog_change_after_the_preview_refuses_the_confirmation_as_stale() 
         .start_with(&[&title.id], &previewed.plan.fingerprint)
         .await
         .expect_err("a plan whose facts changed is never executed");
-    assert!(
-        matches!(
-            refused,
-            AppError::LocationPlanRefused {
-                code: crate::location::preview::PlanConfirmationError::Stale,
-                ..
-            }
-        ),
+    assert_matches!(
+        refused,
+        AppError::LocationPlanRefused {
+            code: crate::location::preview::PlanConfirmationError::Stale,
+            ..
+        },
         "expected a stale-plan refusal, got {refused:?}"
     );
     assert!(

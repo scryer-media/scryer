@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use scryer_domain::{ListMembershipState, ListMode, MediaFacet, MediaRequestOrigin};
+use std::assert_matches;
 
 use super::*;
 use crate::lists::evaluate::{EvaluatedItem, ItemDecision};
@@ -654,7 +655,7 @@ async fn readers_queued_behind_a_failing_chart_catalog_fetch_do_not_fetch_again(
             if seeded {
                 assert_eq!(answer.unwrap(), vec![chart("trending")]);
             } else {
-                assert!(matches!(answer, Err(AppError::Repository(_))));
+                assert_matches!(answer, Err(AppError::Repository(_)));
             }
         }
         assert_eq!(

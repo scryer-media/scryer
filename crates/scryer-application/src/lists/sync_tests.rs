@@ -5,6 +5,7 @@ use scryer_domain::{
     ListSyncState, UserListPolicy,
 };
 use scryer_plugin_sdk::{PluginError, PluginErrorCode};
+use std::assert_matches;
 
 use super::*;
 use crate::AppError;
@@ -1010,10 +1011,10 @@ async fn personal_manager_add_adds_and_revoked_grants_request() {
     actions.owner_manages_titles = false;
     let outcome = crate::lists::act::act_on_candidate(&actions, &list, &item, false).await;
     assert_eq!(outcome.state, ListMembershipState::Requested);
-    assert!(matches!(
+    assert_matches!(
         actions.calls().last(),
         Some(RecordedAction::Request { hold: false, .. })
-    ));
+    );
 }
 
 #[tokio::test]

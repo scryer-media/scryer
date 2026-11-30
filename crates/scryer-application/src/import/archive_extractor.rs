@@ -2758,6 +2758,7 @@ mod tests {
     use crate::import::workflow::{is_sample_file, is_sample_named_file};
     use crate::{ArchiveExtractorClient, ArchiveExtractorPluginProvider};
     use scryer_plugin_sdk::ArchivePluginExtractedFile;
+    use std::assert_matches;
     use std::fs;
     use std::sync::{Arc, Mutex};
 
@@ -3659,10 +3660,7 @@ mod tests {
         .await;
 
         let error = run.result.unwrap_err();
-        assert!(
-            matches!(error, AppError::ArchiveExtractionFailed { .. }),
-            "{error:?}"
-        );
+        assert_matches!(error, AppError::ArchiveExtractionFailed { .. }, "{error:?}");
         assert!(error.to_string().contains("archive_corrupt"), "{error}");
         assert!(!is_password_required_error(&error), "{error}");
         assert_eq!(run.passwords.len(), 2);
@@ -3760,7 +3758,7 @@ mod tests {
         fs::write(dir.path().join("release.7z"), b"7z").unwrap();
         let (path, kind) = first_archive_set(dir.path()).unwrap();
         assert!(path.extension().unwrap() == "rar");
-        assert!(matches!(kind, ArchiveType::Rar));
+        assert_matches!(kind, ArchiveType::Rar);
     }
 
     #[test]
@@ -3768,7 +3766,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("release.7z"), b"7z").unwrap();
         let (_, kind) = first_archive_set(dir.path()).unwrap();
-        assert!(matches!(kind, ArchiveType::SevenZip));
+        assert_matches!(kind, ArchiveType::SevenZip);
     }
 
     #[test]
@@ -3798,7 +3796,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("release.zip"), b"zip").unwrap();
         let (_, kind) = first_archive_set(dir.path()).unwrap();
-        assert!(matches!(kind, ArchiveType::Zip));
+        assert_matches!(kind, ArchiveType::Zip);
     }
 
     #[test]
@@ -3819,7 +3817,7 @@ mod tests {
 
         let (path, kind) = first_archive_set(dir.path()).unwrap();
 
-        assert!(matches!(kind, ArchiveType::Rar));
+        assert_matches!(kind, ArchiveType::Rar);
         assert_eq!(path, nested.join("lantern.vale.part01.rar"));
     }
 
@@ -3833,7 +3831,7 @@ mod tests {
 
         let (path, kind) = first_archive_set(dir.path()).unwrap();
 
-        assert!(matches!(kind, ArchiveType::Zip));
+        assert_matches!(kind, ArchiveType::Zip);
         assert_eq!(path, dir.path().join("lantern.vale.zip"));
     }
 
@@ -3957,7 +3955,7 @@ mod tests {
             .pop()
             .expect("a series release whose only video is its sample needs its archives");
 
-        assert!(matches!(kind, ArchiveType::Rar));
+        assert_matches!(kind, ArchiveType::Rar);
         assert_eq!(
             archive.file_name().and_then(|name| name.to_str()),
             Some("quiet.harbor.s06e07.1080p.web.h264-nogrp.rar")
@@ -4109,10 +4107,7 @@ mod tests {
         )
         .await
         .unwrap_err();
-        assert!(matches!(
-            err,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(err, AppError::ArchiveExtractionPluginRequired { .. });
     }
 
     #[tokio::test]
@@ -4133,10 +4128,7 @@ mod tests {
         )
         .await
         .unwrap_err();
-        assert!(matches!(
-            err,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(err, AppError::ArchiveExtractionPluginRequired { .. });
     }
 
     #[tokio::test]
@@ -4168,10 +4160,7 @@ mod tests {
         .await
         .unwrap_err();
 
-        assert!(matches!(
-            err,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(err, AppError::ArchiveExtractionPluginRequired { .. });
         assert!(operation.lock().unwrap().is_none());
     }
 
@@ -4264,13 +4253,13 @@ mod tests {
 
         assert!(result.is_none());
         let recorded = operation.lock().unwrap().clone().unwrap();
-        assert!(matches!(
+        assert_matches!(
             recorded,
             ArchivePluginOperation::ExtractArchive {
                 format: ArchivePluginFormat::Zip,
                 ..
             }
-        ));
+        );
         if let ArchivePluginOperation::ExtractArchive {
             archive_path: recorded_archive,
             output_dir,
@@ -4778,7 +4767,7 @@ mod tests {
         }
         let sets = find_archive_sets(source.path()).unwrap();
         assert_eq!(sets.len(), 4);
-        assert!(matches!(sets[3].1, ArchiveType::Xz));
+        assert_matches!(sets[3].1, ArchiveType::Xz);
     }
 
     /// PAR2 repair moved inside the plugin. When the recovery set protects plain
@@ -4886,10 +4875,7 @@ mod tests {
         .await
         .unwrap_err();
 
-        assert!(
-            matches!(error, AppError::ArchiveExtractionFailed { .. }),
-            "{error:?}"
-        );
+        assert_matches!(error, AppError::ArchiveExtractionFailed { .. }, "{error:?}");
         let text = error.to_string();
         assert!(text.contains("par2_insufficient_recovery"), "{text}");
         assert!(text.contains("3 damaged blocks"), "{text}");
@@ -4898,13 +4884,11 @@ mod tests {
     #[test]
     fn archive_plugin_failure_keeps_the_error_code_alongside_the_message() {
         let error = archive_plugin_failure_error(Some("par2_scan_failed"), Some("bad header"));
-        assert!(
-            matches!(
-                error,
-                AppError::Repository(_)
-                    | AppError::RepositoryFailure { .. }
-                    | AppError::RepositoryFailed { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Repository(_)
+                | AppError::RepositoryFailure { .. }
+                | AppError::RepositoryFailed { .. },
             "{error:?}"
         );
         let text = error.to_string();
@@ -5729,7 +5713,7 @@ mod tests {
         let sets = find_archive_sets(dir.path()).unwrap();
         assert_eq!(sets.len(), 1);
         assert_eq!(sets[0].0, dir.path().join("quiet.harbor.s01.7z.001"));
-        assert!(matches!(sets[0].1, ArchiveType::SevenZip));
+        assert_matches!(sets[0].1, ArchiveType::SevenZip);
     }
 
     #[tokio::test]
@@ -5794,10 +5778,7 @@ mod tests {
         .await;
 
         let error = run.result.as_ref().unwrap_err();
-        assert!(
-            matches!(error, AppError::ArchiveExtractionFailed { .. }),
-            "{error:?}"
-        );
+        assert_matches!(error, AppError::ArchiveExtractionFailed { .. }, "{error:?}");
         let message = error.to_string();
         assert!(message.contains("corrupt_archive"), "{message}");
         assert!(!is_password_required_error(error), "{message}");
@@ -5832,10 +5813,7 @@ mod tests {
         .await;
 
         let error = run.result.as_ref().unwrap_err();
-        assert!(
-            matches!(error, AppError::ArchiveExtractionFailed { .. }),
-            "{error:?}"
-        );
+        assert_matches!(error, AppError::ArchiveExtractionFailed { .. }, "{error:?}");
         assert!(!error.to_string().contains("split"), "{error}");
         assert!(run.staging_dirs().is_empty());
     }

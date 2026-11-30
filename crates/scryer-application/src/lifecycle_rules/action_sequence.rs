@@ -667,6 +667,7 @@ pub enum LifecycleActionSequenceError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn step(
         id: &str,
@@ -728,15 +729,15 @@ mod tests {
         }
         // Membership is by exact label, so a spelling the assignment path would
         // normalize is refused rather than silently rewritten.
-        assert!(matches!(
+        assert_matches!(
             tags_step(AddTags, &["Needs  Review"]).validate(LifecycleSubjectKind::Show),
             Err(LifecycleActionSequenceError::InvalidTagLabel { .. })
-        ));
+        );
         // The reserved namespace is settings, never a user tag.
-        assert!(matches!(
+        assert_matches!(
             tags_step(AddTags, &["scryer:monitor-type:all"]).validate(LifecycleSubjectKind::Show),
             Err(LifecycleActionSequenceError::InvalidTagLabel { .. })
-        ));
+        );
         assert_eq!(
             tags_step(RemoveTags, &["keep", "keep"]).validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::DuplicateTagLabel {
@@ -777,10 +778,10 @@ mod tests {
                 LifecycleActionStepParameters::None,
             ),
         ]);
-        assert!(matches!(
+        assert_matches!(
             duplicate_ids.validate(LifecycleSubjectKind::Show),
             Err(LifecycleActionSequenceError::DuplicateStepId { .. })
-        ));
+        );
 
         let terminal_not_last = LifecycleActionSequence::new(vec![
             step(
@@ -796,10 +797,10 @@ mod tests {
                 },
             ),
         ]);
-        assert!(matches!(
+        assert_matches!(
             terminal_not_last.validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::TerminalStepMustBeLast { .. })
-        ));
+        );
 
         let without_unmonitor = LifecycleActionSequence::new(vec![step(
             "delete-files",
@@ -852,10 +853,10 @@ mod tests {
                 },
             ),
         ]);
-        assert!(matches!(
+        assert_matches!(
             sequence.validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::OpposingTagOperations { .. })
-        ));
+        );
         assert!(
             serde_json::from_str::<LifecycleActionSequence>(
                 r#"{"schema_version":2,"steps":[],"extra":true}"#
@@ -1007,10 +1008,10 @@ mod tests {
             to_library(" ").validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::EmptyMoveTarget)
         );
-        assert!(matches!(
+        assert_matches!(
             to_library("Fixture Archive").validate(LifecycleSubjectKind::Episode),
             Err(LifecycleActionSequenceError::UnsupportedSubject { .. })
-        ));
+        );
         let mismatched = LifecycleActionSequence::new(vec![step(
             "move_to_root",
             LifecycleActionStepKind::MoveToRoot,
@@ -1018,10 +1019,10 @@ mod tests {
                 library: "Fixture Archive".into(),
             },
         )]);
-        assert!(matches!(
+        assert_matches!(
             mismatched.validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::ParameterShapeMismatch { .. })
-        ));
+        );
         let monitor_episode = LifecycleActionSequence::new(vec![
             step(
                 "monitor",
@@ -1071,10 +1072,10 @@ mod tests {
                 )
             })
             .collect();
-        assert!(matches!(
+        assert_matches!(
             LifecycleActionSequence::new(steps).validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::TooManySteps { .. })
-        ));
+        );
     }
 
     fn sequence_json(sequence: &LifecycleActionSequence) -> String {

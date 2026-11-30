@@ -1140,6 +1140,7 @@ pub(crate) async fn resolve_seeding_safe_import_mode(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn goals(ratio: Option<f64>, seconds: Option<i64>) -> PersistedSeedGoals {
         PersistedSeedGoals {
@@ -1585,8 +1586,9 @@ mod tests {
                 ..SeedingGateInput::default()
             });
             if goal_met {
-                assert!(
-                    matches!(decision.outcome, SeedingGateOutcome::Released { .. }),
+                assert_matches!(
+                    decision.outcome,
+                    SeedingGateOutcome::Released { .. },
                     "{decision:?}"
                 );
             } else {
@@ -1607,10 +1609,7 @@ mod tests {
             can_move_files: Some(false),
             ..TorrentSeedingObservation::default()
         }));
-        assert!(matches!(
-            decision.outcome,
-            SeedingGateOutcome::Released { .. }
-        ));
+        assert_matches!(decision.outcome, SeedingGateOutcome::Released { .. });
         assert_eq!(
             decision.import_mode(ImportMode::Move),
             ImportMode::HardlinkOrCopy

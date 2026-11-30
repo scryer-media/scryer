@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use crate::plugins::catalog::{RulePackCatalogEntry, parse_digest_string};
 use async_trait::async_trait;
 use scryer_domain::{
@@ -1364,7 +1365,7 @@ fn alpha_baseline_and_simd_catalog_json() -> String {
 }
 
 fn assert_not_available_from_catalog(err: AppError, plugin_id: &str) {
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
     match err {
         AppError::NotFound(msg) | AppError::NotFoundReason { message: msg, .. } => {
             assert!(msg.contains(plugin_id));
@@ -3306,7 +3307,7 @@ async fn list_uses_application_builtin_provider_types_over_catalog_flags() {
 async fn list_auth_rejects_viewer() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     let err = h.app.list_available_plugins(&viewer()).await.unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 // ── toggle_plugin ────────────────────────────────────────────────────────────
@@ -3440,7 +3441,7 @@ async fn toggle_not_found() {
         .toggle_plugin(&admin(), "nonexistent", true)
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3451,7 +3452,7 @@ async fn toggle_auth_rejects_viewer() {
         .toggle_plugin(&viewer(), "alpha", true)
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 #[test]
@@ -3601,7 +3602,7 @@ async fn uninstall_not_found() {
         .uninstall_plugin(&admin(), "nonexistent")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3618,7 +3619,7 @@ async fn uninstall_builtin_rejected() {
         .uninstall_plugin(&admin(), "nzbgeek")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. }));
+    assert_matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. });
     match err {
         AppError::Validation(msg) | AppError::ValidationRefused { message: msg, .. } | AppError::ValidationRefusedWithCount { message: msg, .. } => {
             assert!(msg.contains("disable"), "expected 'disable' hint: {msg}")
@@ -3635,7 +3636,7 @@ async fn uninstall_auth_rejects_viewer() {
         .uninstall_plugin(&viewer(), "alpha")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 // ── install_plugin error paths ───────────────────────────────────────────────
@@ -3694,7 +3695,7 @@ async fn catalog_descriptor_mismatch_fails_before_installation_is_created() {
         Err(err) => err,
     };
 
-    assert!(matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. }));
+    assert_matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. });
     assert_eq!(h.plugin_descriptor_loader.load_count(), 1);
     assert!(h.plugin_repo.installations.lock().await.is_empty());
 }
@@ -3714,7 +3715,7 @@ async fn install_not_in_catalog() {
         .unwrap();
 
     let err = h.app.install_plugin(&admin(), "alpha").await.unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3866,7 +3867,7 @@ async fn install_rejects_incompatible_sdk_line() {
 async fn install_auth_rejects_viewer() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     let err = h.app.install_plugin(&viewer(), "alpha").await.unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 // ── upgrade_plugin error paths ───────────────────────────────────────────────
@@ -3879,7 +3880,7 @@ async fn upgrade_not_found() {
         .upgrade_plugin(&admin(), "nonexistent")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3923,7 +3924,7 @@ async fn upgrade_not_in_catalog() {
         .unwrap();
 
     let err = h.app.upgrade_plugin(&admin(), "alpha").await.unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3946,8 +3947,8 @@ async fn upgrade_already_at_latest() {
         .unwrap();
 
     let err = h.app.upgrade_plugin(&admin(), "alpha").await.unwrap_err();
-    assert!(
-        matches!(err, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("already at version 0.2.0"))
+    assert_matches!(
+        err, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("already at version 0.2.0")
     );
 }
 
@@ -4415,7 +4416,7 @@ async fn install_uploaded_plugin_requires_risk_acknowledgement() {
         .await
         .unwrap_err();
 
-    assert!(matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. }));
+    assert_matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. });
     assert!(err.to_string().contains("risk acknowledgement"));
 }
 
@@ -5366,10 +5367,10 @@ async fn dismissing_restore_warnings_rejects_viewer() {
         .await
         .unwrap_err();
 
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-    ));
+    );
     let stored = stored_plugin_catalog_status(&h).await;
     assert_eq!(stored.status_json, cached_payload.to_string());
     assert_eq!(stored.checked_at, checked_at);

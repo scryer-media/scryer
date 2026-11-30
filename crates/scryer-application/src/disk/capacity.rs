@@ -728,6 +728,7 @@ pub async fn start_storage_capacity_sampler(
 mod tests {
     use super::*;
     use crate::disk::test_support::ManualClock;
+    use std::assert_matches;
     use std::collections::VecDeque;
 
     fn at(seconds: i64) -> DateTime<Utc> {
@@ -755,13 +756,13 @@ mod tests {
                 available_bytes: 40,
             }),
         );
-        assert!(matches!(
+        assert_matches!(
             StorageCapacity::process().reading(path, at(0)),
             StorageCapacityReading::Known {
                 available_bytes: 40,
                 ..
             }
-        ));
+        );
     }
 
     type Answer = io::Result<CapacityProbeReading>;
@@ -917,10 +918,10 @@ mod tests {
             .refresh_blocking(Path::new("/srv/fixture-media"))
             .unwrap();
         let bound = storage_sample_max_age();
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-media", at(0) + bound),
             StorageCapacityReading::Known { .. }
-        ));
+        );
         assert_eq!(
             capacity.reading("/srv/fixture-media", at(1) + bound),
             StorageCapacityReading::Stale { sampled_at: at(0) }
@@ -1078,10 +1079,10 @@ mod tests {
             .refresh_blocking(Path::new("/srv/fixture-media"))
             .unwrap();
         capacity.record_for_test("/srv/fixture-media", at(5), None);
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-media", at(11)),
             StorageCapacityReading::Known { sampled_at, .. } if sampled_at == at(10)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1092,10 +1093,10 @@ mod tests {
         disk.always("/srv/fixture-b", space(20, 100), None);
         capacity.set_roots(&["/srv/fixture-a".into()]);
         assert_eq!(capacity.sample_roots().await, 1);
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-a", at(0)),
             StorageCapacityReading::Known { .. }
-        ));
+        );
         assert_eq!(
             capacity.reading("/srv/fixture-b", at(0)),
             StorageCapacityReading::NotSampled
@@ -1111,13 +1112,13 @@ mod tests {
                 PathBuf::from("/srv/fixture-b")
             ]
         );
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-b", at(300)),
             StorageCapacityReading::Known {
                 available_bytes: 20,
                 ..
             }
-        ));
+        );
     }
 
     #[tokio::test]

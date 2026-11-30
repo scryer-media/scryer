@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 struct GrabAdmissionProbe {
     attempts: std::sync::atomic::AtomicUsize,
@@ -300,10 +301,7 @@ async fn location_locked_title_cannot_download_or_upgrade_and_does_not_blocklist
             )
             .await
             .unwrap_err();
-        assert!(
-            matches!(error, AppError::LocationOperationBusy(_)),
-            "{error}"
-        );
+        assert_matches!(error, AppError::LocationOperationBusy(_), "{error}");
     }
     assert!(client.submitted_title_ids.lock().await.is_empty());
     assert!(client.deleted_items.lock().await.is_empty());
@@ -1190,8 +1188,8 @@ async fn concurrent_different_releases_for_one_scope_leave_the_second_as_a_confl
         .await
         .expect("second task")
         .expect("second queue");
-    assert!(matches!(first, QueueDownloadOutcome::Queued(_)));
-    assert!(matches!(second, QueueDownloadOutcome::Conflict(_)));
+    assert_matches!(first, QueueDownloadOutcome::Queued(_));
+    assert_matches!(second, QueueDownloadOutcome::Conflict(_));
     assert_eq!(
         download_client.submitted_release_titles.lock().await.len(),
         1
@@ -1243,7 +1241,7 @@ async fn a_settled_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("first queue");
-    assert!(matches!(first, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(first, QueueDownloadOutcome::Queued(_));
 
     // Inside the cache window the accepted set still blocks the scope: the
     // guard reports a synthetic queued, non-replaceable conflict.
@@ -1297,8 +1295,9 @@ async fn a_settled_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("upgrade queue");
-    assert!(
-        matches!(upgraded, QueueDownloadOutcome::Queued(_)),
+    assert_matches!(
+        upgraded,
+        QueueDownloadOutcome::Queued(_),
         "a settled download must not block an upgrade for its scope"
     );
     assert_eq!(
@@ -1356,7 +1355,7 @@ async fn a_deleted_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("first queue");
-    assert!(matches!(queued, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(queued, QueueDownloadOutcome::Queued(_));
 
     // Inside the cache window the accepted set still blocks the scope.
     let blocked = app
@@ -1423,8 +1422,9 @@ async fn a_deleted_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("regrab queue");
-    assert!(
-        matches!(regrabbed, QueueDownloadOutcome::Queued(_)),
+    assert_matches!(
+        regrabbed,
+        QueueDownloadOutcome::Queued(_),
         "a deleted download must not block the replacement grab for its scope"
     );
     assert_eq!(
@@ -1477,7 +1477,7 @@ async fn an_operator_delete_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("first queue");
-    assert!(matches!(first, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(first, QueueDownloadOutcome::Queued(_));
 
     // The control: an accepted submission that nothing has ended still holds
     // its scope for the rest of the cache window.
@@ -1539,8 +1539,9 @@ async fn an_operator_delete_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("reacquire queue");
-    assert!(
-        matches!(reacquired, QueueDownloadOutcome::Queued(_)),
+    assert_matches!(
+        reacquired,
+        QueueDownloadOutcome::Queued(_),
         "a deleted download must not block the reacquire that follows it"
     );
 }
@@ -2379,7 +2380,7 @@ async fn queue_existing_title_download_adopts_same_title_client_identity() {
         )
         .await
         .expect_err("a cold-cache total outage must remain a retryable deferral");
-    assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
+    assert_matches!(error, AppError::DownloadSubmitUnavailable(_));
     assert!(
         download_client
             .submitted_release_titles
@@ -2586,7 +2587,7 @@ async fn queue_existing_title_download_rejects_cross_title_client_identity() {
         .await
         .expect_err("cross-title canonical adoption must be rejected");
 
-    assert!(matches!(error, AppError::DownloadSubmitRejected(_)));
+    assert_matches!(error, AppError::DownloadSubmitRejected(_));
     let submissions = download_submissions.store.lock().await;
     assert_eq!(submissions.len(), 1);
     assert_eq!(submissions[0].download_id, existing_download_id);
@@ -7784,7 +7785,7 @@ async fn manual_queue_accepts_a_movie_the_availability_gate_blocks_for_automatio
         )
         .await
         .expect("a manual queue is never gated by movie availability");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     assert_eq!(fixture.submissions.store.lock().await.len(), 1);
 }
 
@@ -7827,7 +7828,7 @@ async fn a_token_grab_persists_the_offered_listing_anchored_at_the_grab() {
                 .await
         }
         .expect("token grab");
-        assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+        assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
 
         let expected =
             crate::quality::release_listing::ReleaseListingSnapshot::capture_from_search_result(
@@ -7867,7 +7868,7 @@ async fn a_token_grab_whose_listing_ticket_is_gone_persists_no_listing() {
         )
         .await
         .expect("a lost ticket never fails the grab");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     assert_eq!(persisted_listing(&fixture).await, None);
 }
 
@@ -8018,7 +8019,7 @@ async fn a_token_whose_listing_ticket_fails_its_binding_persists_no_listing() {
         )
         .await
         .expect("a mismatched ticket never fails the grab");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     assert_eq!(persisted_listing(&fixture).await, None);
 }
 

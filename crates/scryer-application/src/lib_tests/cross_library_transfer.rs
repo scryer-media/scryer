@@ -22,6 +22,7 @@
 //! same row, carrying the same tags and monitored state, in a different library.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::classify::{DestinationRequest, TitleLocationClass, reason_codes};
 use crate::location::merge::MergedMediaRole;
@@ -909,14 +910,12 @@ async fn a_destination_change_after_a_transfer_preview_refuses_the_confirmation_
         .start_with(&[&title.id], &previewed.plan.fingerprint)
         .await
         .expect_err("a transfer whose destination changed is never executed");
-    assert!(
-        matches!(
-            refused,
-            AppError::LocationPlanRefused {
-                code: crate::location::preview::PlanConfirmationError::Stale,
-                ..
-            }
-        ),
+    assert_matches!(
+        refused,
+        AppError::LocationPlanRefused {
+            code: crate::location::preview::PlanConfirmationError::Stale,
+            ..
+        },
         "expected a stale-plan refusal, got {refused:?}"
     );
     assert_eq!(
@@ -1108,11 +1107,9 @@ async fn a_unique_identity_match_merges_into_the_destination_title() {
 
     // ── Execution ───────────────────────────────────────────────────────────
     let operation = fixture.start_and_settle(&[&title.id]).await;
-    assert!(
-        matches!(
-            operation.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        operation.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         operation.state,
         operation.detail
@@ -1332,14 +1329,12 @@ async fn an_unmappable_episode_blocks_the_merge_before_anything_starts() {
         )
         .await
         .expect_err("a blocked merge cannot start");
-    assert!(
-        matches!(
-            error,
-            AppError::LocationPlanRefused { .. }
-                | AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::LocationPlanRefused { .. }
+            | AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "unexpected error: {error:?}"
     );
 
@@ -1455,11 +1450,9 @@ async fn a_merge_that_committed_before_the_crash_settles_idempotently_on_resume(
         .await
         .expect("resumed run");
 
-    assert!(
-        matches!(
-            outcome.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         outcome.state,
         outcome.detail
@@ -1635,11 +1628,9 @@ async fn a_merging_transfer_owns_the_destination_title_and_still_completes() {
         .run_root_move(operation_id, &resumed_plan)
         .await
         .expect("resumed run");
-    assert!(
-        matches!(
-            resumed.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        resumed.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         resumed.state,
         resumed.detail
@@ -1949,11 +1940,9 @@ async fn a_transfer_whose_flip_committed_before_the_crash_cleans_up_on_resume() 
         .await
         .expect("resumed run");
 
-    assert!(
-        matches!(
-            outcome.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         outcome.state,
         outcome.detail

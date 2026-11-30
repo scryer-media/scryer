@@ -2640,6 +2640,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::collections::BTreeMap;
     use std::io::{Cursor, Seek, SeekFrom, Write};
 
@@ -2967,8 +2968,8 @@ mod tests {
         )
         .expect_err("absolute path should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("must be relative"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("must be relative")
         );
     }
 
@@ -2985,8 +2986,8 @@ mod tests {
         )
         .expect_err("traversal path should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("escapes the bundle root"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("escapes the bundle root")
         );
     }
 
@@ -2999,8 +3000,8 @@ mod tests {
             validate_extracted_bundle(temp.path(), &manifest_with_part("nested", "ignored"))
                 .expect_err("directories should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("regular file"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("regular file")
         );
     }
 
@@ -3021,8 +3022,8 @@ mod tests {
         let error = validate_extracted_bundle(temp.path(), &manifest)
             .expect_err("missing secrets checksum should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(INSTANCE_SECRETS_FILENAME))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(INSTANCE_SECRETS_FILENAME)
         );
     }
 
@@ -3041,8 +3042,8 @@ mod tests {
         let error = validate_extracted_bundle(temp.path(), &manifest)
             .expect_err("missing table checksum should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("tables/titles.ndjson"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("tables/titles.ndjson")
         );
     }
 
@@ -3386,7 +3387,7 @@ mod tests {
 
         let untyped = io::Error::other("validation: untyped provider diagnostic");
         let recovered = map_streaming_bundle_error(untyped, "outer diagnostic");
-        assert!(matches!(recovered, AppError::Validation(_)));
+        assert_matches!(recovered, AppError::Validation(_));
         assert_eq!(recovered.reason(), None);
     }
 

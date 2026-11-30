@@ -1,6 +1,7 @@
 //! Sanitizer unit tests and the end-to-end canary test. Every fixture value
 //! is synthetic.
 
+use std::assert_matches;
 use std::io::Read;
 
 use chrono::{TimeZone, Utc};
@@ -854,10 +855,10 @@ async fn bundle_requires_the_system_settings_permission() {
         .build_diagnostics_bundle(&viewer, host)
         .await
         .expect_err("refused");
-    assert!(matches!(
+    assert_matches!(
         error,
         crate::AppError::Unauthorized(_) | crate::AppError::UnauthorizedReason { .. }
-    ));
+    );
 }
 
 #[test]

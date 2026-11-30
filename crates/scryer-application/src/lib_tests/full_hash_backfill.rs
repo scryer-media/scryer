@@ -2,6 +2,7 @@
 //! resumes.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::backfill::FullHashBackfillOptions;
 use crate::location::ownership_guard::OwnedEntity;
@@ -1316,9 +1317,6 @@ async fn a_missing_hash_is_read_on_demand_and_stored_on_its_row() {
     let again = disk
         .full_hash(HashAsk::new(&path).of_row(HashRow::Id("file-000".into())))
         .await;
-    assert!(matches!(
-        again,
-        FullHashAnswer::Stored(_) | FullHashAnswer::Cached(_)
-    ));
+    assert_matches!(again, FullHashAnswer::Stored(_) | FullHashAnswer::Cached(_));
     assert_eq!(disk.whole_reads_of(&path), 1);
 }

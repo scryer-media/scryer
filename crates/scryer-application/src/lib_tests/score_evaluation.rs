@@ -1,5 +1,6 @@
 use super::*;
 use crate::{JobRunStatus, ScoreRefreshSelection};
+use std::assert_matches;
 
 async fn fixture() -> (AppUseCase, User, Arc<MockMediaFileRepo>, String) {
     let (app, user) = bootstrap();
@@ -286,10 +287,10 @@ async fn score_evaluation_selection_limits_and_cancellation_are_owner_scoped() {
         .unwrap();
     let mut other = user.clone();
     other.id = "other-operator".into();
-    assert!(matches!(
+    assert_matches!(
         app.cancel_file_score_refresh(&other, &run.id).await,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
     assert!(app.cancel_file_score_refresh(&user, &run.id).await.unwrap());
     assert_eq!(terminal(&app, &run.id).await.status, JobRunStatus::Warning);
     assert!(files.score_evaluations.lock().await.is_empty());

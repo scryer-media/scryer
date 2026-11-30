@@ -729,6 +729,7 @@ pub(crate) fn last_bytes_utf8(buf: &[u8], max_bytes: usize) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::os::unix::fs::PermissionsExt;
 
     /// Generous upper bound on any single run; a correct run finishes far
@@ -1457,12 +1458,10 @@ mod tests {
             invocation.script_id = script_id.to_string();
 
             let execution = run(invocation).await;
-            assert!(
-                matches!(
-                    execution.outcome,
-                    ScriptOutcome::SpawnFailed { ref reason }
-                        if reason.starts_with("failed to materialize inline script")
-                ),
+            assert_matches!(
+                execution.outcome,
+                ScriptOutcome::SpawnFailed { ref reason }
+                    if reason.starts_with("failed to materialize inline script"),
                 "{script_id:?} must be rejected"
             );
         }

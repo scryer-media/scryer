@@ -2778,6 +2778,7 @@ async fn reopen_series_movie_link_scope(
 mod tests {
     use super::*;
     use scryer_domain::Episode;
+    use std::assert_matches;
 
     #[cfg(feature = "runtime-media-analysis")]
     #[tokio::test]
@@ -4463,12 +4464,12 @@ mod tests {
             false,
             crate::import_decide::ImportOrigin::Automatic,
         );
-        assert!(matches!(action, TruthVerdictAction::Reject(_)));
+        assert_matches!(action, TruthVerdictAction::Reject(_));
     }
 
     #[test]
     fn a_consistent_verdict_just_imports() {
-        assert!(matches!(
+        assert_matches!(
             resolve_truth_verdict_action_for_origin(
                 &TruthVerdict::Consistent,
                 &tiered_criteria(),
@@ -4476,7 +4477,7 @@ mod tests {
                 crate::import_decide::ImportOrigin::Automatic,
             ),
             TruthVerdictAction::Import
-        ));
+        );
     }
 
     /// The analyzed pass vetoed the file. No scope takes it, occupied or not,
@@ -4514,7 +4515,7 @@ mod tests {
             false,
             crate::import_decide::ImportOrigin::OperatorQueued,
         );
-        assert!(matches!(action, TruthVerdictAction::Reject(_)));
+        assert_matches!(action, TruthVerdictAction::Reject(_));
 
         let quality_lie = resolve_truth_verdict_action_for_origin(
             &TruthVerdict::Contradicted {
@@ -4524,7 +4525,7 @@ mod tests {
             false,
             crate::import_decide::ImportOrigin::OperatorQueued,
         );
-        assert!(matches!(quality_lie, TruthVerdictAction::Hold(_)));
+        assert_matches!(quality_lie, TruthVerdictAction::Hold(_));
     }
 
     /// Advertised 1080p, landed 720p, and something already occupies the scope:
@@ -4571,18 +4572,16 @@ mod tests {
     #[test]
     fn a_size_only_contradiction_imports_normally() {
         for occupied in [true, false] {
-            assert!(
-                matches!(
-                    resolve_truth_verdict_action_for_origin(
-                        &TruthVerdict::Contradicted {
-                            codes: codes(&["size_slightly_small", "bitrate_low"]),
-                        },
-                        &tiered_criteria(),
-                        occupied,
-                        crate::import_decide::ImportOrigin::Automatic,
-                    ),
-                    TruthVerdictAction::Import
+            assert_matches!(
+                resolve_truth_verdict_action_for_origin(
+                    &TruthVerdict::Contradicted {
+                        codes: codes(&["size_slightly_small", "bitrate_low"]),
+                    },
+                    &tiered_criteria(),
+                    occupied,
+                    crate::import_decide::ImportOrigin::Automatic,
                 ),
+                TruthVerdictAction::Import,
                 "a score-only contradiction must never blocklist (occupied = {occupied})"
             );
         }
@@ -4592,7 +4591,7 @@ mod tests {
     /// *better* than advertised.
     #[test]
     fn a_quality_contradiction_that_landed_better_imports_normally() {
-        assert!(matches!(
+        assert_matches!(
             resolve_truth_verdict_action_for_origin(
                 &TruthVerdict::Contradicted {
                     codes: codes(&["quality_contradicted:720P->1080P"]),
@@ -4602,7 +4601,7 @@ mod tests {
                 crate::import_decide::ImportOrigin::Automatic,
             ),
             TruthVerdictAction::Import
-        ));
+        );
     }
 
     /// A landed quality the profile does not rank at all is below every quality

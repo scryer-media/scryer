@@ -1814,6 +1814,7 @@ mod tests {
         MultiMetadataSearchResult, RichMetadataSearchItem,
     };
     use async_trait::async_trait;
+    use std::assert_matches;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -3688,8 +3689,8 @@ mod tests {
             gateway.search_call_count(METADATA_TYPE_MOVIE, "Glass Harbor"),
             1
         );
-        assert!(
-            matches!(error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "rate limited")
+        assert_matches!(
+            error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "rate limited"
         );
     }
 

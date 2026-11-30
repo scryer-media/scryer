@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[cfg(windows)]
 fn current_media_source_signature_scheme() -> &'static str {
@@ -8141,8 +8142,8 @@ async fn cancel_library_scan_rejects_additive_sessions() {
         .cancel_library_scan(&user, session_id)
         .await
         .expect_err("additive scan should not be cancelable");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans"),
         "unexpected cancel error: {error:?}"
     );
 
@@ -9223,11 +9224,11 @@ async fn recover_reserved_admin_access_creates_recovery_admin() {
         app.validate_password("new recovery password", password_hash)
             .expect("validate recovery admin password")
     );
-    assert!(matches!(
+    assert_matches!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
             .await,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
     app.set_recovery_admin_login_enabled(true);
     assert_eq!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
@@ -9421,8 +9422,8 @@ async fn update_default_library_rejects_empty_roots_without_persisting_them() {
         .update_library(&user, &movie_library_id, None, Some(Vec::new()), None)
         .await
         .expect_err("empty default roots should be rejected");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder"),
         "unexpected error: {error:?}"
     );
 
@@ -10125,10 +10126,10 @@ async fn resolve_pending_import_creates_unmonitored_movie_title_and_keeps_item_b
         "released"
     );
     assert!(result.library_scan.is_none());
-    assert!(matches!(
+    assert_matches!(
         result.metadata_hydration_state,
         AddTitleHydrationState::Pending
-    ));
+    );
     assert!(unmatched_items.items().await.is_empty());
 }
 
@@ -12981,7 +12982,7 @@ async fn a_file_bound_by_hand_without_an_original_path_keeps_its_episodes_throug
         )
         .await
         .expect("bind by hand");
-    assert!(matches!(bind, crate::EpisodeLinkReplacement::Replaced));
+    assert_matches!(bind, crate::EpisodeLinkReplacement::Replaced);
     let row = fixture.tracked_row().await;
     assert!(row.original_file_path.is_none());
     assert!(row.series_movie_link_ids.is_empty());

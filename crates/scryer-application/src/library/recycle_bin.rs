@@ -3511,6 +3511,7 @@ async fn verify_entry_copy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[cfg(any(unix, windows))]
     #[test]
@@ -6800,8 +6801,8 @@ mod tests {
             let after = read_manifest(entry_dir).await;
             assert_eq!(shape(&after), shape(&before), "{}", entry_dir.display());
             match *expected {
-                "valid" => assert!(matches!(after, Ok(Some(_)))),
-                "none" => assert!(matches!(after, Ok(None))),
+                "valid" => assert_matches!(after, Ok(Some(_))),
+                "none" => assert_matches!(after, Ok(None)),
                 "error" => assert!(after.is_err()),
                 _ => {}
             }
