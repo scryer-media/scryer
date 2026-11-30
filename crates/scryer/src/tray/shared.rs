@@ -561,7 +561,9 @@ pub(crate) struct HttpResponse {
 /// chunked — because a response with neither is one this wrapper did not ask
 /// for.
 pub(crate) fn parse_http_response(raw: &[u8]) -> Option<HttpResponse> {
-    let split = raw.windows(4).position(|window| window == b"\r\n\r\n")?;
+    let split = raw
+        .array_windows::<4>()
+        .position(|window| window == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&raw[..split]).ok()?;
     let body = &raw[split + 4..];
 
@@ -603,7 +605,9 @@ pub(crate) fn decode_chunked(body: &[u8]) -> Option<Vec<u8>> {
     let mut decoded = Vec::new();
     let mut rest = body;
     loop {
-        let end = rest.windows(2).position(|window| window == b"\r\n")?;
+        let end = rest
+            .array_windows::<2>()
+            .position(|window| window == b"\r\n")?;
         let header = std::str::from_utf8(&rest[..end]).ok()?;
         // A chunk size may carry extensions after a semicolon; nothing here
         // uses them, but they are legal and must not be parsed as digits.

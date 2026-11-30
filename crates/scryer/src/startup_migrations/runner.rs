@@ -764,7 +764,11 @@ mod tests {
     #[test]
     fn migration_registry_is_ordered_and_unique() {
         validate_registry(MIGRATIONS).expect("registry should be valid");
-        assert!(MIGRATIONS.windows(2).all(|pair| pair[0].id < pair[1].id));
+        assert!(
+            MIGRATIONS
+                .array_windows::<2>()
+                .all(|pair| pair[0].id < pair[1].id)
+        );
     }
 
     #[test]

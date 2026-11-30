@@ -405,7 +405,7 @@ pub(crate) mod tests {
         assert!(
             catalog
                 .operations()
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].name <= pair[1].name)
         );
         assert!(catalog.get("Me").is_some());
