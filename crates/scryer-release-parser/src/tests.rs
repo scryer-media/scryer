@@ -5478,6 +5478,57 @@ fn a_dotted_channel_layout_after_a_multi_part_codec_is_not_an_episode() {
     }
 }
 
+/// A number that belongs to the series name (`4-1-1`) is part of the title,
+/// never an absolute-episode companion, even when a hyphen precedes it and the
+/// catalog holds an episode with that absolute number.
+#[test]
+fn a_number_inside_the_series_title_is_never_an_absolute_companion() {
+    for facet in [ContextFacetHint::Series, ContextFacetHint::Anime] {
+        let target = catalog_with_absolutes(facet, "4-1-1");
+        for (raw, season, number) in [
+            (
+                "4-1-1.2018.S02E01.1080p.WEB-DL.H265.SDR.AAC.2.0.English-GRP.mkv",
+                2,
+                1,
+            ),
+            (
+                "4-1-1 (2018) S03E01 Some Title REPACK (1080p WEBRip x265 10bit EAC3 5.1 English - GRP)[Grp].mkv",
+                3,
+                1,
+            ),
+            (
+                "4-1-1.2018.S01E01.1080p.WEB-DL.H265.SDR.AAC.2.0.English-GRP.mkv",
+                1,
+                1,
+            ),
+        ] {
+            let analysis = analyze_release_for_target(raw, &target);
+            let candidate = analysis.best_candidate().expect("candidate");
+            let episode = candidate.projected.episode.as_ref().expect("episode");
+
+            assert_eq!(episode.season, Some(season), "{facet:?} {raw}: {episode:?}");
+            assert_eq!(episode.episode_numbers, vec![number], "{facet:?} {raw}");
+            assert!(
+                episode.absolute_episode_numbers.is_empty(),
+                "{facet:?} {raw}: {episode:?}"
+            );
+            assert_eq!(episode.absolute_episode, None, "{facet:?} {raw}");
+        }
+    }
+
+    // A real companion after the title still counts.
+    let target = catalog_with_absolutes(ContextFacetHint::Anime, "4-1-1");
+    let analysis = analyze_release_for_target(
+        "4-1-1 (2018) - S02E06 - 018 - Some Title [WEBDL-1080p]",
+        &target,
+    );
+    let candidate = analysis.best_candidate().expect("candidate");
+    let episode = candidate.projected.episode.as_ref().expect("episode");
+    assert_eq!(episode.season, Some(2), "{episode:?}");
+    assert_eq!(episode.episode_numbers, vec![6]);
+    assert_eq!(episode.absolute_episode_numbers, vec![18], "{episode:?}");
+}
+
 #[test]
 fn enrichment_flags_multi_audio_markers_without_naming_a_language() {
     let projected_for_anime = |raw: &str| {
