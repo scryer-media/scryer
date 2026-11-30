@@ -1465,32 +1465,1010 @@ const es: LocaleDictionary = {
     "Los lotes de la papelera de reciclaje no pueden incluir el mismo elemento más de una vez.",
   "error.reason.JOB_RECYCLE_BIN_BATCHES_LIMITED_ITEMS":
     "Los lotes de la papelera de reciclaje están limitados a 250 elementos.",
+  "error.reason.JOB_RECYCLE_BIN_ITEM_REQUIRED":
+    "Selecciona al menos un elemento de la papelera de reciclaje.",
+  "error.reason.JOB_RECYCLE_ENTRY_NOT_FOUND":
+    "No se encontró la entrada de la papelera.",
+  "error.reason.JOB_RECYCLE_OPERATION_ALREADY_RUNNING":
+    "Ya hay una operación en curso para esta entrada de la papelera de reciclaje.",
+  "error.reason.JOB_RECYCLE_PURGE_JOBS_INVALID":
+    "Las tareas de purga de la papelera deben iniciarse desde la mutación de la papelera de reciclaje.",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING":
+    "Ya hay una restauración en curso para esta entrada de la papelera de reciclaje.",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS":
+    "Ya hay una restauración desde la papelera en curso para uno de los destinos seleccionados.",
+  "error.reason.JOB_RECYCLE_RESTORE_JOBS_INVALID":
+    "Las tareas de restauración desde la papelera deben iniciarse desde la mutación de restauración desde la papelera.",
+  "error.reason.JOB_RECYCLE_RESTORE_PREVIEW_STALE":
+    "La vista previa de la restauración desde la papelera está desactualizada; vuelve a revisar la opción de conflicto.",
+  "error.reason.JOB_REGULAR_FILE_REQUIRED":
+    "Se rechaza reemplazar el destino de la restauración porque no es un archivo normal.",
+  "error.reason.JOB_REPLACE_RECYCLE_BIN_UNAVAILABLE":
+    "Se rechaza reemplazar el archivo porque la papelera de reciclaje no está disponible.",
+  "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
+    "El destino de la restauración cambió después de la confirmación; previsualiza y reintenta este elemento.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
+    "Este script programado ya está en ejecución.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
+    "Este script programado está desactivado.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_NO_LONGER_EXISTS":
+    "Este script programado ya no existe.",
+  "error.reason.JOB_SCRIPT_NOT_FOUND": "No se encontró el script.",
+  "error.reason.JOB_SCRIPT_NOT_SCHEDULED_SCRIPT":
+    "Este script no es un script programado.",
+  "error.reason.JOB_SELECTED_RECYCLE_ENTRIES_CANNOT_SHARE_SAME_RESTORE_DESTINATION":
+    "Las entradas de la papelera seleccionadas no pueden compartir el mismo destino de restauración.",
+  "error.reason.JOB_SELECT_FILES_SEASONS_TITLES_REFRESH_SCORES":
+    "Selecciona archivos, temporadas o títulos para actualizar las puntuaciones.",
+  "error.reason.JOB_SYMLINK_REFUSED":
+    "Se rechaza reemplazar el destino de la restauración porque es un enlace simbólico.",
+  "error.reason.JOB_TITLE_DELETION_JOBS_INVALID":
+    "Las tareas de eliminación de títulos deben iniciarse desde la mutación de eliminación de títulos.",
+  "error.reason.JOB_TITLE_RENAME_JOBS_INVALID":
+    "Las tareas de cambio de nombre de títulos deben iniciarse desde la mutación de cambio de nombre.",
+  "error.reason.JOB_VIEW_RECYCLE_BIN_PERMISSION_DENIED":
+    "No tienes permiso para ver la papelera de reciclaje.",
+  "error.reason.LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED":
+    "Se alcanzó el límite de profundidad del descubrimiento automático de títulos.",
+  "error.reason.LIBRARY_BATCH_SIZE_OUT_OF_RANGE":
+    "El tamaño del lote debe ser positivo.",
+  "error.reason.LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE":
+    "La colección no pertenece a este título.",
+  "error.reason.LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID":
+    "Una carpeta raíz configurada no es válida.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
+    "Las bibliotecas predeterminadas no se pueden eliminar.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Este tipo de medio no tiene biblioteca predeterminada.",
+  "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
+    "Elige una monitorización predeterminada compatible con esta biblioteca.",
+  "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
+    "Se rechaza eliminar un directorio desde una eliminación de un solo archivo.",
+  "error.reason.LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS":
+    "Se rechaza eliminar esta ruta porque está fuera de las carpetas raíz configuradas.",
+  "error.reason.LIBRARY_DELETE_TARGET_PARENT_REQUIRED":
+    "Se rechaza eliminar esta ruta porque no tiene directorio principal.",
+  "error.reason.LIBRARY_DELETION_ALREADY_RUNNING":
+    "Esta biblioteca ya se está eliminando.",
+  "error.reason.LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY":
+    "La carpeta de destino contiene un límite de título independiente o sin resolver.",
+  "error.reason.LIBRARY_DESTINATION_OCCUPIED":
+    "Se rechaza restaurar este archivo reciclado porque su destino está ocupado.",
+  "error.reason.LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID":
+    "Grupo opcional de la carpeta de episodios no válido.",
+  "error.reason.LIBRARY_EPISODE_FOLDER_PATTERN_INVALID":
+    "Patrón de carpeta de episodios no válido.",
+  "error.reason.LIBRARY_EPISODE_ID_REQUIRED":
+    "Se requiere al menos un id de episodio.",
+  "error.reason.LIBRARY_EPISODE_SELECTION_REQUIRED":
+    "Se debe seleccionar al menos un episodio.",
+  "error.reason.LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND":
+    "No se encontró el subtítulo externo.",
+  "error.reason.LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE":
+    "No se pudo vincular el archivo de importación pendiente a la película seleccionada.",
+  "error.reason.LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES":
+    "No se pudo asociar el archivo de importación pendiente a los episodios seleccionados.",
+  "error.reason.LIBRARY_FOLDER_NOT_TITLE_BOUNDARY":
+    "La carpeta de destino ya contiene otras carpetas de títulos; es una carpeta organizativa, no una carpeta de título.",
+  "error.reason.LIBRARY_FOLDER_OWNERSHIP_CONFLICT":
+    "Los conflictos de propiedad de carpetas no se pueden asociar ni adoptar.",
+  "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
+    "La carpeta vinculada requiere resolver explícitamente su propiedad antes de escanear.",
+  "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
+    "El archivo de la eliminación del ciclo de vida cambió; se requiere una nueva evaluación.",
+  "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
+    "La huella de la eliminación del ciclo de vida cambió.",
+  "error.reason.LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED":
+    "Los destinos de la eliminación del ciclo de vida cambiaron; se requiere una nueva evaluación.",
+  "error.reason.LIBRARY_MEDIA_FILE_NOT_FOUND":
+    "No se encontró el archivo multimedia.",
+  "error.reason.LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER":
+    "La identidad de los medios entra en conflicto con la carpeta de título propuesta.",
+  "error.reason.LIBRARY_MEDIA_ROOT_REQUIRED":
+    "Se rechaza eliminar o restaurar este archivo porque no hay raíces de medios configuradas disponibles.",
+  "error.reason.LIBRARY_NAME_REQUIRED":
+    "Se requiere el nombre de la biblioteca.",
+  "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
+    "No hay carpetas raíz configuradas disponibles para una eliminación segura.",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "Este título tiene archivos, así que su numeración de biblioteca solo cambia junto con el cambio de nombre que los mueve.",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "Esta importación pendiente no está esperando que se elija una numeración de biblioteca.",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "Algunos archivos no se pueden mover a la nueva numeración, así que no se cambió.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "No se pudo guardar la disposición de episodios de esta numeración, así que la numeración y los archivos se dejaron como estaban.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "La numeración se cambió, pero no se pudo guardar su disposición de episodios ni restablecer la numeración anterior. No se movió ningún archivo.",
+  "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
+    "Uno o más episodios seleccionados no pertenecen al título de destino.",
+  "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
+    "Solo los subtítulos descargados de un proveedor se pueden añadir a la lista de bloqueo.",
+  "error.reason.LIBRARY_OWNED_FOLDER_UNAVAILABLE":
+    "La carpeta propia no está disponible.",
+  "error.reason.LIBRARY_PATH_CANNOT_ESCAPE_ROOT":
+    "La ruta no puede salir de su raíz.",
+  "error.reason.LIBRARY_PATH_COMPONENT_INVALID":
+    "La ruta o la plantilla de nombres contiene un componente de ruta no válido; usa solo componentes relativos y no vacíos distintos de . y ..",
+  "error.reason.LIBRARY_PATH_INVALID": "La ruta debe ser absoluta.",
+  "error.reason.LIBRARY_PATH_NOT_DIRECTORY":
+    "La ruta de la biblioteca no es un directorio.",
+  "error.reason.LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Se rechaza eliminar o restaurar esta ruta porque está fuera de las raíces de medios configuradas.",
+  "error.reason.LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED":
+    "Esta importación pendiente ya se está resolviendo.",
+  "error.reason.LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH":
+    "El directorio de la importación pendiente no contiene archivos que vincular.",
+  "error.reason.LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE":
+    "La importación pendiente no tiene un título conocido.",
+  "error.reason.LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE":
+    "El archivo de la importación pendiente no está disponible.",
+  "error.reason.LIBRARY_PENDING_IMPORT_ID_REQUIRED":
+    "Se requiere el id de la importación pendiente.",
+  "error.reason.LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE":
+    "Demasiadas importaciones pendientes para ignorarlas a la vez.",
+  "error.reason.LIBRARY_PENDING_IMPORT_NOT_FOUND":
+    "No se encontró la importación pendiente.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES":
+    "La ruta de la importación pendiente es una carpeta, no un archivo, así que no se puede asociar a episodios; se borró su vínculo obsoleto con el título, así que recarga las importaciones pendientes y vuelve a vincular la carpeta a un título.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_INVALID":
+    "Falta la ruta de la importación pendiente o no es válida.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE":
+    "La ruta de la importación pendiente no es un archivo.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY":
+    "La ruta de la importación pendiente no es un archivo ni un directorio.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER":
+    "La ruta de la importación pendiente no tiene carpeta principal.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE":
+    "La ruta de la importación pendiente no está disponible.",
+  "error.reason.LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING":
+    "La importación pendiente requiere una asociación explícita de episodios.",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER":
+    "La ruta de medios registrada no tiene carpeta.",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "La ruta de medios registrada está fuera de la carpeta propia de su título.",
+  "error.reason.LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "La ruta de subtítulos registrada está fuera de la carpeta propia de su título.",
+  "error.reason.LIBRARY_RECYCLE_BIN_PATH_UNSAFE":
+    "Se rechaza reciclar este archivo porque la ruta de la papelera de reciclaje no es segura.",
+  "error.reason.LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID":
+    "El id de la entrada de la papelera no es un id opaco válido.",
+  "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
+    "Se rechaza eliminar o restaurar este archivo porque no es un archivo normal.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
     "El cambio de nombre está desactivado para este tipo de medio.",
+  "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
+    "Ya hay un cambio de nombre en curso para este título.",
+  "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP":
+    "Las carpetas de títulos seleccionadas se solapan.",
+  "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
+    "La ruta propuesta para el cambio de nombre está fuera de su raíz de biblioteca.",
   "error.reason.LIBRARY_RENAME_STALE_PLAN":
     "Los archivos cambiaron después de la vista previa del cambio de nombre. Vuelve a generar la vista previa.",
+  "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
+    "El tipo solicitado no coincide con el tipo del título.",
+  "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "No se encontró la biblioteca.",
+  "error.reason.LIBRARY_ROOTS_NOT_CONFIGURED":
+    "No hay raíces de biblioteca configuradas para este tipo de medio.",
+  "error.reason.LIBRARY_ROOT_ALREADY_ASSIGNED":
+    "Esta raíz de biblioteca ya la usa otra biblioteca.",
+  "error.reason.LIBRARY_ROOT_CANNOT_USED":
+    "Esta raíz de biblioteca no se puede usar.",
+  "error.reason.LIBRARY_ROOT_DUPLICATED":
+    "Las raíces de biblioteca deben ser únicas dentro de una biblioteca.",
+  "error.reason.LIBRARY_ROOT_ID_DUPLICATED":
+    "La misma raíz aparece dos veces. Deja una sola entrada por raíz.",
+  "error.reason.LIBRARY_ROOT_REMOVAL_MISMATCH":
+    "Las raíces confirmadas para quitar ya no coinciden con lo que se guarda. Recarga la biblioteca e inténtalo de nuevo.",
+  "error.reason.LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED":
+    "Al guardar se quitarían raíces que no se confirmaron. Recarga la biblioteca y revisa las raíces antes de guardar.",
+  "error.reason.LIBRARY_ROOT_ID_REQUIRED":
+    "Esa carpeta ya es una raíz de esta biblioteca. Conserva la raíz existente en lugar de volver a añadirla.",
+  "error.reason.LIBRARY_ROOT_REQUIRED":
+    "Las bibliotecas requieren al menos una carpeta raíz.",
+  "error.reason.LIBRARY_ROOT_TITLES_BUSY":
+    "Un título de una raíz que se está quitando está ocupado con un traslado o una eliminación. Inténtalo de nuevo cuando termine.",
+  "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
+    "Ya hay un escaneo de la biblioteca en curso.",
+  "error.reason.LIBRARY_SCAN_CANCEL_UNAVAILABLE":
+    "La sesión de escaneo de la biblioteca no se puede cancelar.",
+  "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
+    "La carpeta no es un límite de título válido para escanear.",
+  "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
+    "No se encontró la sesión de escaneo de la biblioteca.",
+  "error.reason.LIBRARY_SCAN_UNSUPPORTED":
+    "El escaneo de la biblioteca no es compatible con este tipo.",
+  "error.reason.LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES":
+    "La eliminación por política con ámbito no puede quitar directorios.",
+  "error.reason.LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT":
+    "La carpeta seleccionada es una carpeta organizativa o tiene una estructura de títulos mixta; selecciona la carpeta del título que contiene sus medios.",
+  "error.reason.LIBRARY_SYMLINK_REFUSED":
+    "Se rechaza eliminar o restaurar este archivo porque es un enlace simbólico.",
+  "error.reason.LIBRARY_TEMPLATE_BRACES_UNBALANCED":
+    "La plantilla de nombres contiene una llave sin pareja.",
+  "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
+    "La plantilla de nombres debe incluir un token de identidad.",
+  "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
+    "El grupo opcional de la plantilla no es válido.",
+  "error.reason.LIBRARY_TEMPLATE_REQUIRED":
+    "Se requiere la plantilla de cambio de nombre.",
+  "error.reason.LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED":
+    "La plantilla de nombres usa un token no compatible.",
+  "error.reason.LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY":
+    "El título ya existe en esta biblioteca.",
+  "error.reason.LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY":
+    "El directorio del título no es un directorio.",
+  "error.reason.LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE":
+    "La carpeta del título se solapa con otro título; se rechaza eliminar los medios.",
+  "error.reason.LIBRARY_TITLE_IDENTITY_REQUIRED":
+    "Se requiere una identidad de título.",
+  "error.reason.LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED":
+    "Id de título duplicado en la solicitud de cambio de nombre.",
+  "error.reason.LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES":
+    "El escaneo de biblioteca por título solo es compatible con títulos episódicos.",
+  "error.reason.LIBRARY_TITLE_NO_OWNED_FOLDER":
+    "El título no tiene carpeta propia.",
+  "error.reason.LIBRARY_TITLE_NO_RECORDED_MEDIA":
+    "El título no tiene medios registrados.",
+  "error.reason.LIBRARY_TITLE_REQUIRED":
+    "Se requiere al menos un título para cambiar el nombre.",
+  "error.reason.LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN":
+    "Token de carpeta de episodios sin cerrar.",
+  "error.reason.LIST_ACCOUNT_DISABLED": "La cuenta está desactivada.",
+  "error.reason.LIST_ACCOUNT_LINK_NOT_FOUND":
+    "No se encontró el vínculo de la cuenta de listas.",
+  "error.reason.LIST_ACCOUNT_NOT_FOUND": "No se encontró la cuenta de listas.",
+  "error.reason.LIST_ADD_SEARCH_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "Añadir y buscar requieren el permiso de gestión de títulos.",
+  "error.reason.LIST_COULD_NOT_START_ACCOUNT_LINK":
+    "No se pudo iniciar la vinculación de la cuenta.",
+  "error.reason.LIST_DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "Los cambios de salida requieren el permiso de gestión de títulos.",
+  "error.reason.LIST_EXCLUSION_NOT_FOUND":
+    "No se encontró la exclusión de la lista.",
+  "error.reason.LIST_OWNER_DISABLED":
+    "El propietario de la lista está desactivado.",
+  "error.reason.LIST_OWNER_NOT_FOUND":
+    "No se encontró el propietario de la lista.",
+  "error.reason.LIST_PERSONAL_LISTS_NOT_ALLOWED_MEMBER":
+    "Las listas personales no están permitidas para este miembro.",
+  "error.reason.LIST_PROVIDER_NOT_FOUND":
+    "No se encontró el proveedor de la lista.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "La cuenta de esta lista cambió durante la solicitud. Actualiza la página y vuelve a intentarlo.",
+  "error.reason.LIST_SUBSCRIPTION_NOT_FOUND":
+    "No se encontró la suscripción a la lista.",
+  "error.reason.LIST_TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.LIST_USER_NOT_FOUND": "No se encontró el usuario.",
+  "error.reason.LOCATION_CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER":
+    "El catálogo no puede asignar un archivo fuera de la carpeta registrada del título. Corrige primero la asignación de su carpeta.",
+  "error.reason.LOCATION_CATALOG_PATH_AMBIGUOUS":
+    "La ruta del catálogo de este título es ambigua. Corrige la asignación de su carpeta antes de moverlo.",
+  "error.reason.LOCATION_CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE":
+    "El plan confirmado no tiene instrucciones para este título.",
+  "error.reason.LOCATION_COULD_NOT_COMPARE":
+    "No se pudieron comparar los archivos. Comprueba que se puedan leer e inténtalo de nuevo; se conservó el origen.",
+  "error.reason.LOCATION_DESTINATION_CHANGED_DURING_COMPARISON":
+    "El destino cambió durante la comparación. Se conservó el origen; inténtalo de nuevo cuando los archivos dejen de cambiar.",
+  "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
+    "La copia de destino ya no contiene el contenido que este traslado comprobó idéntico al origen. Se conservó el origen; reintenta para volver a comparar los archivos.",
+  "error.reason.LOCATION_DESTINATION_NO_SPACE":
+    "El destino no tiene suficiente espacio libre para este archivo. Se conservó el origen; libera espacio allí e inténtalo de nuevo.",
+  "error.reason.LOCATION_DESTINATION_OCCUPIED":
+    "La ruta de preparación del destino está ocupada por un archivo que este traslado no escribió. Se conservaron ambos archivos; mueve o quita ese archivo e inténtalo de nuevo.",
+  "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
+    "Scryer no tiene permiso para escribir este archivo en el destino. Se conservó el origen; revisa los permisos de la carpeta e inténtalo de nuevo.",
+  "error.reason.LOCATION_DESTINATION_REQUIRED":
+    "Elige una biblioteca o raíz de destino.",
+  "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
+    "No se encontró el título de destino.",
+  "error.reason.LOCATION_EXISTING_PATH_NOT_REGULAR_FILE":
+    "Una ruta existente no es un archivo normal. Resuelve la ruta en conflicto e inténtalo de nuevo; se conservó el origen.",
+  "error.reason.LOCATION_FILE_CHANGED_BEFORE_SOURCE_CLEANUP":
+    "Un archivo cambió antes de la limpieza del origen. Se conservó el origen; reintenta para volver a compararlo.",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_BEING_COMPARED":
+    "Un archivo cambió mientras se comparaba. Se conservó el origen; inténtalo de nuevo cuando los archivos dejen de cambiar.",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_HASHING":
+    "El archivo cambió mientras se calculaba su hash.",
+  "error.reason.LOCATION_FOLDER_ALREADY_OWNED_TITLE":
+    "La carpeta ya pertenece a otro título; elige intercambiar o tomar el control.",
+  "error.reason.LOCATION_FOLDER_NOT_INSIDE_ROOT_LIBRARY":
+    "La carpeta no está dentro de una raíz de esta biblioteca.",
+  "error.reason.LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE":
+    "La carpeta no pertenece a otro título, así que esta resolución no se aplica.",
+  "error.reason.LOCATION_FOLDER_NOT_TITLE_BOUNDARY":
+    "La carpeta es una raíz de biblioteca, no una carpeta de título.",
+  "error.reason.LOCATION_FOLDER_PATH_REQUIRED":
+    "Se requiere la ruta de la carpeta.",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_ALREADY_RUNNING":
+    "El relleno de hashes completos ya está en curso.",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_CANCELLED":
+    "Se canceló el relleno de hashes completos.",
+  "error.reason.LOCATION_LIBRARY_NOT_FOUND": "No se encontró la biblioteca.",
+  "error.reason.LOCATION_LIBRARY_ROOT_NOT_FOUND":
+    "No se encontró la raíz de la biblioteca.",
+  "error.reason.LOCATION_MERGE_TITLE_INTO_BLOCKED":
+    "La fusión de estos títulos está bloqueada.",
+  "error.reason.LOCATION_MERGE_UNAVAILABLE":
+    "La fusión no tiene una asignación de identidad válida.",
+  "error.reason.LOCATION_MORE_ONE_CATALOG_RECORD_WOULD_POINT":
+    "Más de un registro del catálogo apuntaría a la misma ruta. Resuelve ese conflicto del catálogo antes de confirmar el traslado manual.",
+  "error.reason.LOCATION_OPERATION_NOT_FOUND":
+    "No se encontró la operación de ubicación.",
+  "error.reason.LOCATION_OPERATION_SOURCE_LIBRARIES_UNAVAILABLE":
+    "Las bibliotecas de origen de la operación de ubicación no están disponibles.",
+  "error.reason.LOCATION_OPERATION_STILL_RUNNING":
+    "Esta operación de ubicación sigue en curso; cancélala o espera a que se detenga primero.",
+  "error.reason.LOCATION_OWNERSHIP_BUSY":
+    "Una operación de ubicación es ahora propietaria de estos elementos.",
+  "error.reason.LOCATION_PATH_COMPONENT_INVALID":
+    "La carpeta no debe contener componentes . ni ..",
+  "error.reason.LOCATION_PATH_NOT_FOUND": "No se encontró la ruta.",
+  "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
+    "La carpeta seleccionada se resuelve fuera de su raíz de biblioteca.",
+  "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":
+    "La carpeta registrada del título es una raíz de biblioteca, no una carpeta que intercambiar; toma el control de la carpeta en su lugar.",
+  "error.reason.LOCATION_RECOVERY_ALREADY_RUNNING":
+    "La recuperación ya está en curso.",
+  "error.reason.LOCATION_RECOVERY_COMMIT_RECEIPT_REQUIRED":
+    "La recuperación ya se confirmó; un recibo que falta no puede autorizar otra copia.",
+  "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
+    "Se alcanzó el límite de detección de contenido.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
     "No existe ninguna de las carpetas superiores del destino de recuperación.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
+    "El destino de la recuperación no es una carpeta de título válida.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
+    "El destino cambió durante la detección de contenido.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CLAIM_FAILED":
+    "No se pudo reclamar el destino; se conservaron los archivos originales y los preparados.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH":
+    "El contenido del destino no coincide; se conservaron ambos archivos.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
+    "Varios archivos de destino coinciden con el hash del origen que falta.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
     "Ningún archivo de destino coincide con el hash del contenido completo del origen que falta.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
+    "Más de un archivo de destino tiene el nombre y el tamaño del origen que falta.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
+    "Ningún archivo de destino tiene el nombre y el tamaño del origen que falta.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
+    "Se superó el límite del inventario del destino generado.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
     "El plan de recuperación no tiene destino.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
+    "El destino está fuera de la biblioteca del título.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
+    "Otro título es propietario de una carpeta de destino que se solapa.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY":
+    "La carpeta principal del destino de la recuperación no es un directorio.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_REQUIRED":
+    "El destino no tiene carpeta principal.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PATH_INVALID":
+    "Los destinos de los archivos de la recuperación colisionan o salen de la carpeta del título.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_RECORD_CONFLICT":
+    "Un destino ya está asociado a otro registro de medios.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ROOT_UNPROVEN":
+    "No hay ninguna raíz de destino comprobada.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNPROVEN":
+    "No hay ningún destino comprobado.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNRELATED_CONTENT":
+    "El destino generado contiene contenido no relacionado; la propiedad sigue sin resolverse.",
+  "error.reason.LOCATION_RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN":
+    "La recuperación no sigue rutas con segmentos de punto.",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNAVAILABLE":
+    "La identidad del sistema de archivos no está disponible.",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNSUPPORTED":
+    "La identidad del sistema de archivos no es compatible.",
+  "error.reason.LOCATION_RECOVERY_FILE_NOT_IN_PLAN":
+    "El archivo de la recuperación no está en el plan guardado.",
+  "error.reason.LOCATION_RECOVERY_FILE_OWNERSHIP_CONFLICT":
+    "Otro título rastrea un archivo de origen o de destino.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED":
+    "Se alcanzó el límite de detección de carpetas; no hay reparación automática.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_AMBIGUOUS":
+    "Varias carpetas identifican este título.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED":
+    "La identidad exacta de la carpeta cambió; la propiedad sigue sin resolverse.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN":
+    "Ningún medio ni carpeta con ID exacto establece la propiedad.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH":
+    "La identidad de la carpeta rastreada contradice el título.",
+  "error.reason.LOCATION_RECOVERY_FULL_HASH_REQUIRED":
+    "Falta el hash completo.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH":
+    "El destino generado no es la carpeta registrada de esta recuperación.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY":
+    "El destino generado no es un directorio.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_UNCLAIMED":
+    "El destino generado ya existe sin pruebas de propiedad.",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_EVIDENCE_CONFLICT":
+    "Las pruebas de identidad de la carpeta son contradictorias.",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_SIDECAR_INVALID":
+    "El archivo auxiliar de identidad no es compatible o es demasiado grande.",
+  "error.reason.LOCATION_RECOVERY_INDEPENDENT_COPY_REQUIRED":
+    "La recuperación requiere una copia de destino independiente, no un enlace duro.",
+  "error.reason.LOCATION_RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR":
+    "Los medios no están sueltos en la carpeta ascendiente dañada.",
+  "error.reason.LOCATION_RECOVERY_MEDIA_PARENT_REQUIRED":
+    "Los medios no tienen carpeta principal.",
+  "error.reason.LOCATION_RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED":
+    "La recuperación requiere una ruta absoluta nativa del sistema de archivos.",
+  "error.reason.LOCATION_RECOVERY_OWNERSHIP_CHANGED":
+    "La propiedad del título cambió; se conservan los originales.",
+  "error.reason.LOCATION_RECOVERY_PATH_UNAVAILABLE":
+    "La ruta de la recuperación no está disponible.",
+  "error.reason.LOCATION_RECOVERY_PLAN_NOT_FOUND":
+    "No se encontró el plan de recuperación.",
+  "error.reason.LOCATION_RECOVERY_PLAN_UNSUPPORTED":
+    "Plan de recuperación no compatible.",
+  "error.reason.LOCATION_RECOVERY_RECYCLE_STORAGE_OVERLAP":
+    "El destino de la recuperación se solapa con el almacenamiento de reciclaje configurado.",
+  "error.reason.LOCATION_RECOVERY_REGULAR_FILE_REQUIRED":
+    "La recuperación requiere un archivo normal.",
+  "error.reason.LOCATION_RECOVERY_REPARSE_POINT_FORBIDDEN":
+    "La recuperación no sigue puntos de reanálisis.",
+  "error.reason.LOCATION_RECOVERY_ROOTS_CHANGED":
+    "Las raíces de la biblioteca cambiaron; la recuperación necesita un plan nuevo.",
+  "error.reason.LOCATION_RECOVERY_ROOTS_REQUIRED":
+    "La biblioteca del título no tiene raíces configuradas.",
+  "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
+    "La propiedad del título no es un caso de raíz dañada.",
   "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
     "La raíz de biblioteca de esta recuperación ya no está configurada.",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
+    "No se encontró la raíz seleccionada.",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
+    "La raíz seleccionada no está por debajo de la carpeta ascendiente dañada.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
     "Faltan tanto el origen como el destino.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED":
+    "El origen cambió durante la verificación.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
+    "El origen que falta no tiene prueba de contenido completo.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FILENAME_REQUIRED":
+    "El nombre de archivo de origen no está disponible.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FULL_HASH_REQUIRED":
+    "El origen que falta no tiene un hash completo acreditado.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_LOCATION_UNPROVEN":
+    "El origen rastreado no está en la carpeta comprobada ni suelto en la carpeta ascendiente dañada.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_PARENT_UNAVAILABLE":
+    "La carpeta principal del origen no está disponible.",
+  "error.reason.LOCATION_RECOVERY_SYMLINK_FORBIDDEN":
+    "La recuperación no sigue enlaces simbólicos.",
+  "error.reason.LOCATION_RECOVERY_TITLE_CHANGED":
+    "El título cambió durante la recuperación; se conservaron las asignaciones originales.",
+  "error.reason.LOCATION_RECOVERY_TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.LOCATION_RECOVERY_TRACKED_MEDIA_CHANGED":
+    "Los medios rastreados cambiaron; se conservan los originales.",
+  "error.reason.LOCATION_RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED":
+    "No se pudo transferir el archivo multimedia relacionado. Se conservaron sus archivos complementarios.",
+  "error.reason.LOCATION_RELATED_MEDIA_TRANSFER_INTERRUPTED":
+    "Se interrumpió la transferencia de los medios relacionados. Se conservó el origen.",
+  "error.reason.LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY":
+    "El traslado de una raíz abarca una sola biblioteca; elige una biblioteca de destino para una selección que abarque varias.",
+  "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED":
+    "Elige una ruta nueva para esta raíz.",
   "error.reason.LOCATION_ROOT_NOT_FOUND":
     "Esta carpeta raíz no es una raíz configurada de la biblioteca.",
+  "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
+    "La carpeta seleccionada se solapa con la carpeta de otro título; no se cambió ninguna propiedad.",
+  "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
+    "Esta selección no tiene nada que mover.",
+  "error.reason.LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK":
+    "Una limpieza apartó el origen para distinguirlo de su copia y no se pudo devolver a su propio nombre. Se conserva donde se apartó y no se eliminó nada.",
+  "error.setAsideSourceKeptNamed":
+    "Una limpieza apartó el origen para distinguirlo de su copia y no se pudo devolver a su propio nombre. Se conserva en {{leftBehindPath}} y no se eliminó nada.",
+  "error.reason.LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP":
+    "El origen cambió antes de la limpieza; se conservó.",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT":
+    "El origen cambió durante la colocación del archivo.",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_TRANSFER":
+    "El origen cambió durante la transferencia. Se conservó; inténtalo de nuevo cuando el archivo deje de cambiar.",
+  "error.reason.LOCATION_SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP":
+    "El origen o el destino cambiaron antes de la limpieza.",
+  "error.reason.LOCATION_SOURCE_DESTINATION_SAME_PATH":
+    "El origen y el destino son la misma ruta.",
+  "error.reason.LOCATION_STALE_PLAN":
+    "El plan cambió. Vuelve a previsualizarlo.",
+  "error.reason.LOCATION_TITLE_OWNS_NO_FOLDER_SWAP":
+    "Este título no tiene ninguna carpeta que intercambiar; toma el control de la carpeta en su lugar.",
+  "error.reason.LOCATION_TITLE_SELECTION_REQUIRED":
+    "Selecciona al menos un título para mover.",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED":
+    "El archivo transferido debe verificarse de nuevo antes de poder actualizar su entrada del catálogo.",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION":
+    "El archivo transferido no ha terminado la verificación. Su entrada del catálogo no se modificó.",
+  "error.reason.LOCATION_UNPROVEN_LINK_NOT_REMOVED":
+    "No se pudo comprobar que un enlace creado en el destino fuera el origen ni se pudo quitar, así que sigue ahí. Se conservó el origen; revisa esa ruta antes de volver a intentarlo.",
+  "error.reason.LOCATION_VERIFICATION_FAILED":
+    "Falló la verificación del archivo transferido.",
+  "error.reason.LOCATION_VERIFICATION_MISMATCH":
+    "El destino no superó la verificación.",
+  "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY":
+    "Esta regla ya ha ejecutado acciones en tu biblioteca, y eliminarla borraría el registro de lo que hizo. Ponla en Desactivada en su lugar: la regla se detiene de inmediato y se conserva su historial.",
+  "error.reason.LIFECYCLE_FILE_COVERAGE_AMBIGUOUS":
+    "Cobertura de archivos del ciclo de vida ambigua.",
+  "error.reason.LIFECYCLE_ARM_COUNT_MISMATCH":
+    "El número de candidatos cambió. Revisa el número actual antes de armar.",
+  "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
+    "La eliminación de elementos hijos requiere un episodio o una temporada.",
+  "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
+    "Esta regla está siguiendo títulos ahora mismo, y eliminarla los descartaría sin dejar rastro. Ponla en Desactivada en su lugar, o borra primero los candidatos.",
+  "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
+    "DeleteFiles tiene un requisito previo de Unmonitor incompatible.",
+  "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
+    "DeleteFiles requiere un paso Unmonitor anterior.",
+  "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
+    "No se encontró la exclusión del ciclo de vida.",
+  "error.reason.LIFECYCLE_FIELD_REQUIRED": "Un campo obligatorio está vacío.",
+  "error.reason.LIFECYCLE_FILE_OWNERSHIP_CHANGED":
+    "La propiedad de los archivos del ciclo de vida cambió.",
+  "error.reason.LIFECYCLE_FILE_TARGETS_CHANGED":
+    "Los archivos de destino del ciclo de vida cambiaron; se requiere otra evaluación.",
+  "error.reason.LIFECYCLE_GRACE_PERIOD_INVALID":
+    "El periodo de gracia debe ser de cero días o más.",
+  "error.reason.LIFECYCLE_GRACE_PERIOD_OUT_OF_RANGE":
+    "El periodo de gracia debe ser como máximo de 3650 días (diez años).",
+  "error.reason.LIFECYCLE_MOVIE_HAS_NO_EPISODES":
+    "Los títulos de películas no tienen inventario de episodios.",
+  "error.reason.LIFECYCLE_PERSON_TARGETING_PERMISSION_REQUIRED":
+    "Esta regla lee datos sobre personas concretas, así que guardarla requiere permiso para gestionar permisos. Pide a un administrador que la guarde, o reescribe la regla sin esos datos.",
+  "error.reason.LIFECYCLE_PREVIEW_TITLE_LIMIT_EXCEEDED":
+    "La vista previa acepta como máximo 50 títulos.",
+  "error.reason.LIFECYCLE_PREVIEW_SUBJECT_COUNT_OUT_OF_RANGE":
+    "La vista previa requiere entre uno y cincuenta sujetos.",
+  "error.reason.LIFECYCLE_PREVIEW_SUBJECT_OUTSIDE_LIBRARIES":
+    "El sujeto de la vista previa falta, está fuera de las bibliotecas de la regla o no pertenece a los títulos y el ámbito seleccionados.",
+  "error.reason.LIFECYCLE_RULE_CHANGED_WHILE_CONFIRMING":
+    "La regla cambió durante la confirmación; revísala de nuevo antes de armar la eliminación.",
+  "error.reason.LIFECYCLE_ARM_CONFIRMATION_STALE":
+    "La configuración de la regla debe revisarse de nuevo antes de armar la eliminación; vuelve a abrir la confirmación.",
+  "error.reason.LIFECYCLE_RULE_EVALUATION_FAILED":
+    "Falló la evaluación de la regla.",
+  "error.reason.LIFECYCLE_RULE_COMPILE_FAILED":
+    "La regla del ciclo de vida no se pudo compilar.",
+  "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
+    "No se encontró el conjunto de reglas del ciclo de vida.",
+  "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
+    "Esta regla viene incluida con Scryer y no se puede editar. Se puede ver y se puede cambiar su estado.",
+  "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
+    "Esta regla viene incluida con Scryer y no se puede eliminar. Ponla en Desactivada en su lugar.",
+  "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
+    "Esta regla viene incluida con Scryer y no se puede renombrar.",
+  "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
+    "El código fuente de la regla del ciclo de vida no es válido.",
+  "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
+    "La acción de esta regla nunca cambia nada, así que solo puede ejecutarse como simulación.",
+  "error.reason.LIFECYCLE_RULE_VALIDATION_FAILED":
+    "Falló la validación de la regla.",
+  "error.reason.LIFECYCLE_SEQUENCE_STEP_PARAMETERS_INVALID":
+    "Los parámetros del paso de la secuencia del ciclo de vida no son válidos.",
+  "error.reason.LIFECYCLE_SUBJECT_ID_REQUIRED":
+    "Se requiere el ID del sujeto del ciclo de vida.",
+  "error.reason.LIFECYCLE_SUBJECT_KIND_INVALID":
+    "Tipo de sujeto del ciclo de vida no válido.",
+  "error.reason.LIFECYCLE_SUBJECT_NOT_FOUND":
+    "No se encontró el sujeto del ciclo de vida, o ya no pertenece a este título.",
+  "error.reason.LIFECYCLE_CANDIDATE_TITLE_MISMATCH":
+    "La identidad del candidato a dejar de monitorizar del ciclo de vida no coincide con su título.",
+  "error.reason.MEDIA_ANALYSIS_INVALID":
+    "El resultado del análisis de medios no es válido.",
+  "error.reason.MEDIA_ARTWORK_WORKER_COUNT_INVALID":
+    "El número de trabajadores de ilustraciones debe ser dos o cuatro.",
+  "error.reason.MEDIA_CACHED_AVIF_INVALID":
+    "El codificador de JPEG en caché devolvió un AVIF no válido.",
+  "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
+    "La imagen en caché no es un JPEG.",
+  "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
+    "No se pudo decodificar el JPEG en caché.",
+  "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":
+    "Tamaño del JPEG en caché o ancho de destino no válido.",
+  "error.reason.MEDIA_CACHED_JPEG_KIND_UNSUPPORTED":
+    "Tipo de JPEG en caché no compatible.",
+  "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE":
+    "El JPEG en caché supera el límite de tamaño de origen.",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
+    "La extensión de la reclamación debe estar en el futuro.",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
+    "La extensión de la reclamación debe alargar una concesión finita vigente.",
+  "error.reason.MEDIA_COLLECTION_NOT_FOUND": "No se encontró la colección.",
+  "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
+    "Se debe indicar al menos un campo de la colección.",
+  "error.reason.MEDIA_DESTINATION_LIBRARY_NOT_FOUND":
+    "No se encontró la biblioteca de destino.",
+  "error.reason.MEDIA_DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE":
+    "El análisis del disco requiere revisión antes de que los episodios puedan estar disponibles.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE":
+    "Las asignaciones de episodios del disco requieren una imagen ISO.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_DUPLICATE":
+    "Asignación de episodio del disco duplicada.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_INVALID":
+    "Asignación de episodio del disco no válida o incompleta.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_LIMIT_EXCEEDED":
+    "Se superó el límite de asignaciones de episodios del disco.",
+  "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
+    "El episodio del disco pertenece a otro título o ya no existe.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
+    "La selección del disco requiere una imagen ISO.",
+  "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
+    "La duración de un título del disco no es verosímil para el episodio al que está asignado.",
+  "error.reason.MEDIA_EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING":
+    "Cada episodio y cada título de reproducción distinto solo pueden aparecer en una asignación.",
+  "error.reason.MEDIA_EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE":
+    "Las asignaciones de episodios requieren un título de serie.",
+  "error.reason.MEDIA_EPISODE_NOT_FOUND": "No se encontró el episodio.",
+  "error.reason.MEDIA_EPISODE_UPDATE_EMPTY":
+    "Se debe indicar al menos un campo del episodio.",
+  "error.reason.MEDIA_EXTERNAL_ID_AMBIGUOUS":
+    "Los ids externos ya corresponden a varios títulos.",
+  "error.reason.MEDIA_FACET_LIBRARY_NOT_FOUND":
+    "No se encontró la biblioteca del tipo.",
+  "error.reason.MEDIA_FILE_NOT_FOUND": "No se encontró el archivo multimedia.",
+  "error.reason.MEDIA_FILE_OWNERSHIP_CHANGED":
+    "La propiedad del archivo multimedia cambió.",
+  "error.reason.MEDIA_IMAGE_DECODE_FAILED": "No se pudo decodificar la imagen.",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_EMPTY":
+    "Las dimensiones de la imagen no pueden ser cero.",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_TOO_LARGE":
+    "Esta imagen tiene más píxeles de los permitidos para una ilustración.",
+  "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED":
+    "No se pudo detectar el formato de la imagen.",
+  "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
+    "Formato de imagen no compatible.",
+  "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
+    "La imagen no tiene títulos de disco reconocidos.",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
+    "Los bytes de la respuesta del proxy de imágenes no coinciden con su tipo de contenido de imagen.",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_UNSUPPORTED":
+    "Tipo de contenido del proxy de imágenes no compatible.",
+  "error.reason.MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE":
+    "La respuesta del proxy de imágenes es demasiado grande.",
+  "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED":
+    "Origen del proxy de imágenes no aprobado.",
+  "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
+    "El origen de la imagen no superó la validación de URL HTTP pública.",
+  "error.reason.MEDIA_LIBRARY_NOT_FOUND": "No se encontró la biblioteca.",
+  "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
+    "La ruta de la biblioteca debe ser un directorio.",
+  "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE":
+    "Error en la ruta de la biblioteca.",
+  "error.reason.MEDIA_LIBRARY_ROOT_ALREADY_CONFIGURED":
+    "Esta raíz de biblioteca ya está configurada.",
+  "error.reason.MEDIA_LIBRARY_ROOT_NOT_FOUND":
+    "No se encontró la raíz de la biblioteca.",
+  "error.reason.MEDIA_LIBRARY_ROOT_ID_REQUIRED":
+    "Esa carpeta ya es una raíz de esta biblioteca. Conserva la raíz existente en lugar de volver a añadirla.",
+  "error.reason.MEDIA_LIBRARY_ROOT_PATH_EMPTY":
+    "La ruta de una raíz de biblioteca no puede estar vacía.",
+  "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
+    "La raíz de la biblioteca no se puede quitar mientras haya títulos que la referencien.",
+  "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE":
+    "La reclamación del ciclo de vida ya no está vigente.",
+  "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND":
+    "No se encontró la cuenta de listas.",
+  "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND":
+    "No se encontró la exclusión de la lista.",
+  "error.reason.MEDIA_LIST_MOVIE_SELECTION_MISSING":
+    "Falta la selección de película de la lista.",
+  "error.reason.MEDIA_LIST_SUBSCRIPTION_NOT_FOUND":
+    "No se encontró la suscripción a la lista.",
+  "error.reason.MEDIA_LOCATION_OPERATION_NOT_FOUND":
+    "No se encontró la operación de ubicación.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS":
+    "Un título de disco asignado tiene un análisis incompleto o no compatible.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME":
+    "Un título de disco asignado no tiene una duración establecida.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_LONGER_EXISTS":
+    "Un título de disco asignado ya no existe; revisa la asignación.",
+  "error.reason.MEDIA_MAPPED_EPISODE_DOES_NOT_BELONG_TITLE":
+    "El episodio asignado no pertenece a este título.",
+  "error.reason.MEDIA_MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE":
+    "Asigna cada título de disco completo a un episodio; los episodios combinados requieren títulos de reproducción creados por separado.",
+  "error.reason.MEDIA_MOST_SEARCH_LANGUAGES_ALLOWED":
+    "Se permiten como máximo 16 idiomas de búsqueda.",
+  "error.reason.MEDIA_MOVIE_IDENTITY_UNSUPPORTED":
+    "La película seleccionada no tiene una identidad compatible.",
+  "error.reason.MEDIA_NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET":
+    "Los diagnósticos nativos no están compilados en este destino.",
+  "error.reason.MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID":
+    "Identidad numérica de título de disco no válida.",
+  "error.reason.MEDIA_PENDING_IMPORT_UNRESOLVED":
+    "No se pudo resolver la importación pendiente para el título.",
+  "error.reason.MEDIA_PLAYBACK_CONNECTION_MISMATCH":
+    "El ID de conexión de la asignación de reproducción no coincide con el destino de persistencia.",
+  "error.reason.MEDIA_RECOVERY_CANCELED_BEFORE_COMMIT":
+    "Recuperación cancelada antes de confirmarse en el catálogo; se conservaron las asignaciones originales.",
+  "error.reason.MEDIA_RECOVERY_CATALOG_EVIDENCE_LIMIT_EXCEEDED":
+    "Se superó el límite de pruebas del catálogo de la recuperación; no se hizo ningún cambio.",
+  "error.reason.MEDIA_RECOVERY_IDENTITY_CHANGED":
+    "La identidad de la recuperación cambió.",
+  "error.reason.MEDIA_RECOVERY_MEDIA_CHANGED":
+    "Los medios cambiaron durante la recuperación.",
+  "error.reason.MEDIA_RECOVERY_NOT_REPLANNABLE":
+    "La recuperación no se puede replanificar en su estado actual.",
+  "error.reason.MEDIA_RECOVERY_OPERATION_INVALID":
+    "Operación de recuperación no válida.",
+  "error.reason.MEDIA_RECOVERY_OPERATION_NOT_FOUND":
+    "No se encontró la operación de recuperación.",
+  "error.reason.MEDIA_RECOVERY_PLAN_UNRESOLVED":
+    "El plan de recuperación cambió o sigue sin resolverse.",
+  "error.reason.MEDIA_RECOVERY_ROOT_MISSING":
+    "Falta la raíz de la recuperación.",
+  "error.reason.MEDIA_RECOVERY_STAGING_EVIDENCE_LIMIT_EXCEEDED":
+    "Se superó el límite de pruebas de preparación de la recuperación.",
+  "error.reason.MEDIA_RECOVERY_TITLE_NOT_FOUND":
+    "No se encontró el título de la recuperación.",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_MISMATCH":
+    "La recuperación requiere recibos de verificación completa coincidentes.",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_RECEIPT_REQUIRED":
+    "El archivo de la recuperación no tiene un recibo de verificación duradero.",
+  "error.reason.MEDIA_REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION":
+    "La ruta de medios registrada cambió antes de la inspección.",
+  "error.reason.MEDIA_RENAME_TARGET_PATH_REQUIRED":
+    "Se requiere la ruta de destino del cambio de nombre para las acciones de traslado.",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED":
+    "No se pudo establecer el título de disco solicitado; revisa su estado de inspección.",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST":
+    "El título de disco solicitado no existe.",
+  "error.reason.MEDIA_REQUEST_ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES":
+    "La monitorización avanzada solo es válida para títulos de series y anime.",
+  "error.reason.MEDIA_REQUEST_APPROVAL_TITLE_CHANGED":
+    "El título de la solicitud cambió durante la aprobación; reinténtalo.",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_NAME_REQUIRED":
+    "Se requiere el nombre del perfil de calidad aprobado.",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
+    "Se requiere el perfil de calidad aprobado.",
+  "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
+    "La extensión de la reclamación debe alargar una concesión finita hacia el futuro.",
+  "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
+    "No eres el propietario de esta solicitud de medios.",
+  "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
+    "Los ids externos corresponden a varios títulos.",
+  "error.reason.MEDIA_REQUEST_ID_REQUIRED":
+    "Se requiere el id de la solicitud de medios.",
+  "error.reason.MEDIA_REQUEST_LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET":
+    "El tipo de la biblioteca no coincide con el tipo de los medios solicitados.",
+  "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND":
+    "No se encontró la biblioteca.",
+  "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
+    "No se encontró la reclamación del ciclo de vida.",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
+    "La aprobación de una película de lista debe conservar su película seleccionada.",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
+    "La solicitud de una película de lista debe conservar su película seleccionada.",
+  "error.reason.MEDIA_REQUEST_MEDIA_REQUESTS_INVALID":
+    "Las solicitudes de medios deben incluir un identificador de SMG que se pueda buscar.",
+  "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
+    "La monitorización avanzada requiere al menos una temporada o una película de la serie.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG no devolvió metadatos para esta película.",
+  "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
+    "Solo se puede reabrir una solicitud de medios descartada.",
+  "error.reason.MEDIA_REQUEST_NOT_FOUND": "No se encontró la solicitud.",
+  "error.reason.MEDIA_REQUEST_NOT_PENDING":
+    "La solicitud ya no está pendiente.",
+  "error.reason.MEDIA_REQUEST_NO_LONGER_PENDING":
+    "La solicitud de medios ya no está pendiente.",
+  "error.reason.MEDIA_REQUEST_ONLY_DISMISSED_MEDIA_REQUEST_REOPENED":
+    "Solo se puede reabrir una solicitud de medios descartada.",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_ID_REQUIRED":
+    "Se requiere el id del perfil de calidad.",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "El perfil de calidad seleccionado es desconocido.",
+  "error.reason.MEDIA_REQUEST_RELEASE_REASON_REQUIRED":
+    "Se requiere un motivo de liberación.",
+  "error.reason.MEDIA_REQUEST_REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY":
+    "El perfil de calidad solicitado no está permitido en esta biblioteca.",
+  "error.reason.MEDIA_REQUEST_REQUEST_MONITOR_TYPE_UNSUPPORTED":
+    "El tipo de monitorización de la solicitud no es compatible.",
+  "error.reason.MEDIA_REQUEST_REQUEST_TITLE_REQUIRED":
+    "Se requiere el título de la solicitud.",
+  "error.reason.MEDIA_REQUEST_RESOURCE_NOT_FOUND":
+    "No se encontró la solicitud de medios.",
+  "error.reason.MEDIA_REQUEST_STATE_NOT_PENDING":
+    "La solicitud de medios ya no está pendiente.",
+  "error.reason.MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY":
+    "El título ya existe en la biblioteca de destino.",
+  "error.reason.MEDIA_REQUEST_TITLE_BEING_MODIFIED":
+    "El título se está modificando; reintenta la aprobación.",
+  "error.reason.MEDIA_REQUEST_TITLE_CHANGED_DURING_APPROVAL":
+    "El título cambió durante la aprobación; reinténtalo.",
+  "error.reason.MEDIA_REQUEST_TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.MEDIA_SCAN_BATCH_SIZE_INVALID":
+    "El tamaño del lote debe ser mayor que 0.",
+  "error.reason.MEDIA_SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN":
+    "Un idioma de búsqueda es desconocido; elige un idioma que ofrezca el selector de idiomas de búsqueda.",
+  "error.reason.MEDIA_SELECTED_ROOT_CHANGED": "La raíz seleccionada cambió.",
+  "error.reason.MEDIA_SERIES_MOVIE_LINK_NOT_FOUND":
+    "No se encontró el vínculo de la película de la serie.",
+  "error.reason.MEDIA_SERVER_ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION":
+    "Las cuentas solo se pueden elegir desde un servidor Jellyfin o Emby; las cuentas de Plex se vinculan iniciando sesión con Plex.",
+  "error.reason.MEDIA_SERVER_BASE_URL_INVALID":
+    "La URL base del servidor multimedia debe ser una URL HTTP o HTTPS.",
+  "error.reason.MEDIA_SERVER_BASE_URL_QUERY_OR_FRAGMENT":
+    "La URL base del servidor multimedia no debe incluir una consulta ni un fragmento.",
+  "error.reason.MEDIA_SERVER_BASE_URL_REQUIRED":
+    "Se requiere la URL base del servidor multimedia.",
+  "error.reason.MEDIA_SERVER_BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED":
+    "Se requieren tanto el nombre de usuario como la contraseña del administrador de Emby.",
+  "error.reason.MEDIA_SERVER_BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED":
+    "Se requieren tanto el nombre de usuario como la contraseña del administrador de Jellyfin.",
+  "error.reason.MEDIA_SERVER_CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS":
+    "No se puede cambiar el proveedor de una conexión con cuentas vinculadas.",
+  "error.reason.MEDIA_SERVER_CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY":
+    "Cambiar la URL de un servidor Emby requiere una clave de API guardada.",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH":
+    "Elige una clave de API de Emby o credenciales de administrador local, no ambas.",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH":
+    "Elige una clave de API de Jellyfin o credenciales de inicio de sesión de administrador de Jellyfin, no ambas.",
+  "error.reason.MEDIA_SERVER_CONNECTION_ID_REQUIRED":
+    "Se requiere el id de la conexión del servidor multimedia.",
+  "error.reason.MEDIA_SERVER_CONNECTION_NOT_FOUND":
+    "No se encontró la conexión del servidor.",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_LINKED_ACCOUNTS":
+    "La conexión del servidor multimedia está referenciada por cuentas vinculadas; desactívala en su lugar.",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_NOTIFICATION_CHANNELS":
+    "La conexión del servidor multimedia está referenciada por canales de notificación; desactívala en su lugar.",
+  "error.reason.MEDIA_SERVER_DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD":
+    "Descubre y selecciona un servidor Plex antes de activar el inicio de sesión, la vinculación o la adición automática.",
+  "error.reason.MEDIA_SERVER_EMBY_API_KEY_REQUIRED":
+    "Se requiere la clave de API de Emby.",
+  "error.reason.MEDIA_SERVER_EMBY_AVATAR_NOT_FOUND":
+    "No se encontró el avatar de Emby.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "La conexión de Emby no tiene una identidad de servidor verificada.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY":
+    "La conexión de Emby requiere una clave de API de integración verificada.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "La prueba de la conexión de Emby requiere una clave de API de integración guardada.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN":
+    "La configuración de Emby Connect no acepta una clave de API pegada ni credenciales de administrador local.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY":
+    "El inicio de sesión de Emby Connect requiere una identidad de servidor verificada.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_PASSWORD_REQUIRED":
+    "Se requiere la contraseña de Emby Connect.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "El inicio de sesión con Emby Connect está desactivado para esta conexión.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION":
+    "La prueba de Emby Connect requiere una conexión de Emby.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_USERNAME_EMAIL_REQUIRED":
+    "Se requiere el nombre de usuario o el correo electrónico de Emby Connect.",
+  "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
+    "La identidad del servidor Emby no coincide con la conexión guardada.",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
+    "La lista de usuarios de Emby requiere una conexión de Emby.",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "La lista de usuarios de Emby requiere una clave de API de integración guardada.",
+  "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":
+    "Una conexión de Emby activada debe conservar una clave de API verificada.",
+  "error.reason.MEDIA_SERVER_EPISODE_NOT_FOUND": "No se encontró el episodio.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_CREDENTIALS_FORBIDDEN":
+    "La URL externa del servidor multimedia no debe incluir credenciales.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_INVALID":
+    "La URL externa del servidor multimedia debe ser una URL HTTP o HTTPS.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT":
+    "La URL externa del servidor multimedia no debe incluir una consulta ni un fragmento.",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION":
+    "La lista de usuarios de Jellyfin requiere una conexión de Jellyfin.",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY":
+    "La lista de usuarios de Jellyfin requiere una clave de API guardada; guarda una clave de API para cargar los usuarios de Jellyfin.",
+  "error.reason.MEDIA_SERVER_LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS":
+    "La configuración local de Emby no acepta credenciales de Emby Connect.",
+  "error.reason.MEDIA_SERVER_PATH_MAPPINGS_INVALID":
+    "Las asignaciones de rutas del servidor multimedia deben tener rutas de origen únicas.",
+  "error.reason.MEDIA_SERVER_PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER":
+    "La cuenta de Plex no tiene acceso al servidor seleccionado.",
+  "error.reason.MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT":
+    "Plex no devolvió ningún servidor accesible para esa cuenta.",
+  "error.reason.MEDIA_SERVER_SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER":
+    "La identidad del servidor de Emby Connect seleccionado no coincide con el servidor accesible.",
+  "error.reason.MEDIA_SERVER_SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY":
+    "El descubrimiento de Plex no devolvió el servidor Plex seleccionado.",
+  "error.reason.MEDIA_SERVER_SELECT_EMBY_CONNECT_SERVER":
+    "Selecciona un servidor de Emby Connect.",
+  "error.reason.MEDIA_SERVER_SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION":
+    "Selecciona un servidor Plex antes de guardar esta conexión.",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER":
+    "Inicia sesión con Plex antes de seleccionar un servidor Plex.",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION":
+    "Inicia sesión con Plex para probar esta conexión.",
+  "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION":
+    "El origen de los medios cambió durante la inspección.",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION":
+    "El origen o la selección de los medios cambiaron durante la inspección; actualiza y reinténtalo.",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING":
+    "El origen o la selección de los medios cambiaron durante la asignación; actualiza y reinténtalo.",
+  "error.reason.MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED":
+    "No se puede cambiar el tipo de un título porque los títulos no pueden moverse entre bibliotecas.",
+  "error.reason.MEDIA_TITLE_IMAGE_CONTENT_TYPE_UNSUPPORTED":
+    "Tipo de contenido de la imagen del título no compatible.",
+  "error.reason.MEDIA_TITLE_IMAGE_HOST_UNAPPROVED":
+    "El host de la imagen del título no es un proveedor de ilustraciones aprobado.",
+  "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
+    "No se permiten redirecciones en las imágenes de títulos.",
   "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
     "La imagen del título supera el tamaño máximo permitido.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
+    "La URL de la imagen del título no debe incluir credenciales.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY":
+    "La URL de la imagen del título no debe estar vacía.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_HOST_REQUIRED":
+    "La URL de la imagen del título debe incluir un host.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_INVALID":
+    "URL de la imagen del título no válida.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_SCHEME_UNSUPPORTED":
+    "La URL de la imagen del título debe usar http o https.",
+  "error.reason.MEDIA_TITLE_MERGE_BLOCKED":
+    "Los títulos seleccionados no se pueden fusionar.",
+  "error.reason.MEDIA_TITLE_NAME_EMPTY":
+    "El nombre del título no puede estar vacío.",
+  "error.reason.MEDIA_TITLE_SLUG_AMBIGUOUS":
+    "El slug del título corresponde a varios títulos.",
+  "error.reason.MEDIA_TITLE_TAG_LIMIT_EXCEEDED":
+    "El título ha alcanzado su límite de etiquetas.",
+  "error.reason.MEDIA_TITLE_TAG_NOT_FOUND":
+    "No se encontró la etiqueta del título.",
+  "error.reason.MEDIA_TITLE_UPDATE_EMPTY":
+    "Se debe indicar al menos un campo del título.",
+  "error.reason.MEDIA_TRANSFER_DESTINATION_REQUIRED":
+    "Una transferencia necesita tanto una biblioteca de destino como una raíz de destino.",
+  "error.reason.MEDIA_VIDEO_NOT_FOUND":
+    "No se encontró ninguna pista de vídeo en los medios seleccionados.",
+  "error.reason.NOTIFICATION_CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS":
+    "Los canales de notificación no pueden referenciar conexiones de servidores multimedia.",
+  "error.reason.NOTIFICATION_CHANNEL_DISABLED":
+    "El canal de notificación está desactivado.",
+  "error.reason.NOTIFICATION_CHANNEL_MEDIA_SERVER_CONNECTION_PROVIDER_DOES_NOT_MATCH_CHANNEL_TYPE":
+    "El proveedor de la conexión del servidor multimedia del canal de notificación no coincide con el tipo de canal.",
+  "error.reason.NOTIFICATION_CHANNEL_NAME_REQUIRED":
+    "El nombre del canal no debe estar vacío.",
+  "error.reason.NOTIFICATION_CHANNEL_NOT_FOUND": "No se encontró el canal.",
+  "error.reason.NOTIFICATION_CHANNEL_TYPE_INVALID": "Tipo de canal no válido.",
+  "error.reason.NOTIFICATION_CONFIGURATION_INVALID":
+    "La configuración de la notificación debe ser un objeto JSON.",
+  "error.reason.NOTIFICATION_EVENT_TYPE_NOT_SUBSCRIBABLE":
+    "No es posible suscribirse a este tipo de evento de notificación.",
+  "error.reason.NOTIFICATION_EVENT_TYPE_UNKNOWN":
+    "Tipo de evento de notificación desconocido.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_DISABLED":
+    "La conexión del servidor multimedia está desactivada.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_NOT_FOUND":
+    "No se encontró la conexión del servidor multimedia.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID":
+    "Los proveedores de notificaciones de servidores multimedia deben usarse a través de conexiones de servidores multimedia.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID":
+    "Los destinos de notificaciones de servidores multimedia deben gestionarse en Servidores multimedia.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_PROVIDER_INVALID":
+    "El proveedor del servidor multimedia no es válido.",
+  "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
+    "La URL base del servidor multimedia Plex no es válida.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Ningún plugin de notificaciones instalado admite este tipo de canal.",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
+    "Este proveedor de notificaciones no admite uno de los eventos seleccionados.",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
+    "Este proveedor de notificaciones no admite notificaciones de prueba.",
+  "error.reason.NOTIFICATION_PROVIDER_REQUIRES":
+    "A este proveedor de notificaciones le falta un ajuste obligatorio.",
+  "error.reason.NOTIFICATION_PROVIDER_UNAVAILABLE":
+    "Este proveedor de notificaciones no está disponible.",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_NOT_FOUND":
+    "No se encontró la suscripción.",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_TARGET_REQUIRED":
+    "Se requiere el destino de la suscripción de notificaciones.",
+  "error.reason.NOTIFICATION_TARGET_ID_REQUIRED_TARGET_KIND":
+    "Se requiere un id de destino de notificación para este tipo de destino.",
+  "error.reason.NOTIFICATION_TARGET_KIND_INVALID":
+    "Tipo de destino de notificación no válido.",
+  "error.reason.NOTIFICATION_TARGET_KIND_REQUIRED_WHEN_TARGET_ID_PROVIDED":
+    "Se requiere el tipo de destino de notificación cuando se indica un id de destino.",
+  "error.reason.OAUTH_AUTHLESS_AUTHORIZATION_CODE_NO_LONGER_ALLOWED":
+    "El código de autorización sin autenticación ya no está permitido.",
+  "error.reason.OAUTH_AUTHLESS_REFRESH_GRANT_NO_LONGER_ALLOWED":
+    "La concesión de actualización sin autenticación ya no está permitida.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_BINDING_MISMATCH":
+    "Discrepancia en la vinculación del código de autorización.",
   "error.reason.OAUTH_CLIENT_NOT_FOUND": "No se encontró el cliente OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "El parámetro code_challenge debe ser un valor S256 base64url válido.",
