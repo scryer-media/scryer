@@ -2,25 +2,52 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import en from "./locales/en.ts";
 import ru from "./locales/ru.ts";
+import type { LocaleDictionary } from "./types.ts";
+
+/** Locales translated in full. Each must keep covering every English key. */
+const COMPLETE_LOCALES: Record<string, LocaleDictionary> = { ru };
+
+const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
 
 const placeholders = (value: string) =>
   [...value.matchAll(/\{\{([^{}]+)\}\}/g)].map((match) => match[1]).sort();
 
-test("Russian covers every English fallback key with a nonempty translation", () => {
-  const missing = Object.keys(en).filter((key) => !ru[key]?.trim());
-  assert.deepEqual(
-    missing,
-    [],
-    `${missing.length} Russian translations missing`,
-  );
-});
+for (const [name, dictionary] of Object.entries(COMPLETE_LOCALES)) {
+  test(`${name} covers every English fallback key with a nonempty translation`, () => {
+    const missing = Object.keys(en).filter((key) => !dictionary[key]?.trim());
+    assert.deepEqual(
+      missing,
+      [],
+      `${missing.length} ${name} translations missing`,
+    );
+  });
 
-test("Russian translations preserve interpolation parameters", () => {
-  const mismatches = Object.keys(en).filter(
-    (key) =>
-      ru[key] !== undefined &&
-      JSON.stringify(placeholders(en[key]!)) !==
-        JSON.stringify(placeholders(ru[key]!)),
-  );
-  assert.deepEqual(mismatches, []);
-});
+  test(`${name} translations preserve interpolation parameters`, () => {
+    const mismatches = Object.keys(dictionary).filter((key) => {
+      const actual = placeholders(dictionary[key]!);
+      if (key in en) {
+        return (
+          JSON.stringify(placeholders(en[key]!)) !== JSON.stringify(actual)
+        );
+      }
+      const base = en[key.replace(PLURAL_SUFFIX, "")];
+      if (base === undefined) {
+        return false;
+      }
+      // A plural form may leave out {{count}} when its wording implies it.
+      const withoutCount = (names: string[]) =>
+        JSON.stringify(names.filter((name) => name !== "count"));
+      return withoutCount(placeholders(base)) !== withoutCount(actual);
+    });
+    assert.deepEqual(mismatches, []);
+  });
+
+  test(`${name} carries no keys that English no longer has`, () => {
+    const stale = Object.keys(dictionary).filter(
+      (key) =>
+        !(key in en) &&
+        !(PLURAL_SUFFIX.test(key) && key.replace(PLURAL_SUFFIX, "") in en),
+    );
+    assert.deepEqual(stale, []);
+  });
+}
