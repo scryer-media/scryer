@@ -404,14 +404,23 @@ fn delegate_ci(ctx: &TaskContext, args: &CiArgs) -> Result<()> {
     delegate_to_package(ctx, "xtask-release", &forwarded)
 }
 
-/// The `channel` pinned in `rust-toolchain.toml`, so the fixture build follows
-/// the repository's one toolchain pin.
+/// The `channel` pinned in the `[toolchain]` table of `rust-toolchain.toml`,
+/// so the fixture build follows the repository's one toolchain pin.
 fn pinned_toolchain_channel(toolchain_toml: &str) -> Option<String> {
+    let mut in_toolchain = false;
     toolchain_toml.lines().find_map(|line| {
-        let value = line.trim().strip_prefix("channel")?.trim_start();
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_toolchain = line == "[toolchain]";
+            return None;
+        }
+        if !in_toolchain {
+            return None;
+        }
+        let value = line.strip_prefix("channel")?.trim_start();
         let value = value.strip_prefix('=')?.trim();
-        let value = value.strip_prefix('"')?;
-        let (channel, _) = value.split_once('"')?;
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let (channel, _) = value[1..].split_once(quote)?;
         (!channel.is_empty()).then(|| channel.to_string())
     })
 }
@@ -1578,7 +1587,29 @@ mod tests {
             pinned_toolchain_channel("[toolchain]\nprofile = \"minimal\"\n"),
             None
         );
-        assert_eq!(pinned_toolchain_channel("channel = \"\"\n"), None);
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nchannel = \"\"\n"),
+            None
+        );
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nchannel = '1.4.5'\n").as_deref(),
+            Some("1.4.5")
+        );
+        // A `channel` key outside the `[toolchain]` table is not the pin.
+        assert_eq!(pinned_toolchain_channel("channel = \"1.2.3\"\n"), None);
+        assert_eq!(
+            pinned_toolchain_channel(
+                "[other]\nchannel = \"9.9.9\"\n[toolchain]\nchannel = \"1.2.3\"\n[after]\nchannel = \"8.8.8\"\n"
+            )
+            .as_deref(),
+            Some("1.2.3")
+        );
+        assert_eq!(
+            pinned_toolchain_channel(
+                "[toolchain]\nprofile = \"minimal\"\n[other]\nchannel = \"9.9.9\"\n"
+            ),
+            None
+        );
     }
 
     #[test]
