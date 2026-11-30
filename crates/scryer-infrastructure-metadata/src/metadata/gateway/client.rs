@@ -3996,12 +3996,12 @@ mod tests {
     #[tokio::test]
     async fn apq_oversized_encoded_variables_use_post_without_losing_refs() {
         let server = MockServer::start().await;
-        let variables = json!({"refs": (0..43).map(|id| json!({
+        let variables = json!({"refs": Vec::from_fn(43, |id| json!({
             "id": id,
             "externalIds": (0..21).map(|external| json!({
                 "source":"mal", "kind":"anime", "id":format!("{id}-{external}")
             })).collect::<Vec<_>>()
-        })).collect::<Vec<_>>(), "kind":"anime", "createMissing":true});
+        })), "kind":"anime", "createMissing":true});
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
         let payload = json!({"operationName": "ResolveTitles", "query":"query ResolveTitles { fixture }",
             "variables":variables, "extensions":{"persistedQuery":{"version":1,"sha256Hash":"fixture-hash"}}});

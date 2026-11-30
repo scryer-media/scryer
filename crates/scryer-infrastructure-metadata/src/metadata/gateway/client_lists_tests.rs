@@ -217,30 +217,28 @@ async fn resolve_titles_sends_alias_sources_and_rebases_batches() {
         .respond_with(|request: &Request| {
             let variables = query_variables(request);
             let count = variables["refs"].as_array().map_or_default(Vec::len);
-            let items = (0..count)
-                .map(|index| {
-                    json!({
-                        "ref_index": index,
-                        "resolved": true,
-                        "title_id": 9000 + index as i64,
-                        "kind": variables["kind"],
-                        "primary_source": "anilist",
-                        "redirected_from": null,
-                        "created": false,
-                        "external_ids": [],
-                        "reason": ""
-                    })
+            let items = Vec::from_fn(count, |index| {
+                json!({
+                    "ref_index": index,
+                    "resolved": true,
+                    "title_id": 9000 + index as i64,
+                    "kind": variables["kind"],
+                    "primary_source": "anilist",
+                    "redirected_from": null,
+                    "created": false,
+                    "external_ids": [],
+                    "reason": ""
                 })
-                .collect::<Vec<_>>();
+            });
             ResponseTemplate::new(200).set_body_json(json!({"data": {"resolveTitles": items}}))
         })
         .expect(2)
         .mount(&server)
         .await;
     let client = unsigned_client(format!("{}/graphql", server.uri()));
-    let mut refs = (0..super::METADATA_GATEWAY_MAX_TITLE_BULK_BATCH + 2)
-        .map(|n| alias_ref("anilist", &format!("{}", 100 + n)))
-        .collect::<Vec<_>>();
+    let mut refs = Vec::from_fn(super::METADATA_GATEWAY_MAX_TITLE_BULK_BATCH + 2, |n| {
+        alias_ref("anilist", &format!("{}", 100 + n))
+    });
     refs[0].smg_id = Some(55);
 
     let resolutions = client

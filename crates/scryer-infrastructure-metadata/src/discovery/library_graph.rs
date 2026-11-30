@@ -685,9 +685,7 @@ mod tests {
         let structural = (0..48u128)
             .map(|i| format!("structure:{}", uuid::Uuid::from_u128((1 << 120) + i)))
             .collect::<Vec<_>>();
-        let themes = (0..64)
-            .map(|i| format!("affinity:theme:synthetic-theme-{i}"))
-            .collect::<Vec<_>>();
+        let themes = Vec::from_fn(64, |i| format!("affinity:theme:synthetic-theme-{i}"));
         let nodes = (0..subjects)
             .map(|n| LibraryGraphNodeRecord {
                 subject_key: key(n),
