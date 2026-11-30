@@ -35,6 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  CalendarClock,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -519,10 +520,18 @@ export function WantedView({
     {
       section: "wanted",
       label: t("wanted.title"),
-      count: wantedState.total,
+      count: section === "waiting" ? null : wantedState.total,
       icon: ListChecks,
       to: buildViewPath("wanted", undefined, undefined, undefined, "wanted"),
       active: section === "wanted",
+    },
+    {
+      section: "waiting",
+      label: t("waiting.title"),
+      count: section === "waiting" ? wantedState.total : null,
+      icon: CalendarClock,
+      to: buildViewPath("wanted", undefined, undefined, undefined, "waiting"),
+      active: section === "waiting",
     },
     {
       section: "cutoff",
@@ -596,6 +605,11 @@ export function WantedView({
             ) : (
               <WantedItemsCard
                 state={wantedState}
+                emptyMessage={
+                  section === "waiting"
+                    ? t("waiting.noItems")
+                    : t("wanted.noItems")
+                }
                 onOpenOverview={onOpenOverview}
               />
             )}
@@ -608,9 +622,11 @@ export function WantedView({
 
 function WantedItemsCard({
   state,
+  emptyMessage,
   onOpenOverview,
 }: {
   state: WantedViewState;
+  emptyMessage: string;
   onOpenOverview?: (
     targetView: ViewId,
     overviewTarget: OverviewTitleTarget,
@@ -727,7 +743,7 @@ function WantedItemsCard({
         {isMobile ? (
           items.length === 0 && !loading ? (
             <p className="text-center text-[var(--scry-muted3)]">
-              {t("wanted.noItems")}
+              {emptyMessage}
             </p>
           ) : (
             <div className="space-y-3">
@@ -1302,7 +1318,7 @@ function WantedItemsCard({
                       colSpan={11}
                       className="text-center text-muted-foreground"
                     >
-                      {t("wanted.noItems")}
+                      {emptyMessage}
                     </TableCell>
                   </TableRow>
                 )}

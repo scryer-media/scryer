@@ -9180,6 +9180,9 @@ const en: LocaleDictionary = {
   "wanted.scoreBreakdown": "Scoring breakdown",
   "wanted.tabWanted": "Wanted Items",
   "wanted.tabCutoff": "Cutoff Unmet",
+  "wanted.tabWaiting": "Waiting",
+  "waiting.title": "Waiting for Availability",
+  "waiting.noItems": "No monitored movies are waiting to become available.",
 
   "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Search All",

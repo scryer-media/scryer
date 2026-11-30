@@ -5,7 +5,7 @@ export type WantedStatus = "WANTED" | "GRABBED" | "PAUSED" | "COMPLETED";
 export type ConvergenceState =
   "QUEUED" | "SEARCHING" | "CONVERGED" | "DEFERRED";
 export type RecencyLane = "HOT" | "COLD";
-export type WantedKind = "MISSING" | "CUTOFF_UPGRADE";
+export type WantedKind = "MISSING" | "CUTOFF_UPGRADE" | "AWAITING_AVAILABILITY";
 export type PendingReleaseStatus =
   | "WAITING"
   | "STANDBY"

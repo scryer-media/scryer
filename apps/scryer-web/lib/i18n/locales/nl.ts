@@ -9550,6 +9550,9 @@ const nl: LocaleDictionary = {
   "wanted.scoreBreakdown": "Score-overzicht",
   "wanted.tabWanted": "Gewenste items",
   "wanted.tabCutoff": "Cutoff niet bereikt",
+  "wanted.tabWaiting": "Wacht op beschikbaarheid",
+  "waiting.title": "Wacht op beschikbaarheid",
+  "waiting.noItems": "Er wachten geen gemonitorde films op beschikbaarheid.",
 
   "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Alles doorzoeken",

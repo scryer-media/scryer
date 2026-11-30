@@ -67,6 +67,7 @@ test("canonical route families resolve to typed application state", () => {
     "/lists",
     "/lists/exclusions",
     "/automation/wanted/items",
+    "/automation/wanted/waiting",
     "/automation/wanted/cutoff-unmet",
     "/automation/wanted/pending",
     "/settings/acquisition",
