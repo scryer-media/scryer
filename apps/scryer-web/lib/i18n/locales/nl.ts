@@ -427,10 +427,10 @@ const nl: LocaleDictionary = {
   "dashboard.rootCountOne": "1 rootmap",
   "dashboard.storageFree": "{{size}} vrij",
   "dashboard.storageUnavailable": "Gebruik niet beschikbaar",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in deze bibliotheek",
   "dashboard.storageLibraryUsageHint":
-    "Deze bibliotheek beslaat {{library}} TB; {{used}} TB van het volume is in gebruik",
+    "Deze bibliotheek beslaat {{library}} TiB; {{used}} TiB van het volume is in gebruik",
   "dashboard.storageLegend": "OK · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "LAAG",
   "dashboard.tagCrit": "KRITIEK",

@@ -176,6 +176,7 @@ import type {
   ScoringPersonaId,
 } from "@/lib/types/quality-profiles";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import {
   selectedOverviewEscapeClosesOverview,
   selectedSeriesSidePanelTitleId,
@@ -331,11 +332,12 @@ function mediaTitleLabel(view: ViewId, t: Translate): string {
 }
 
 function managedStorageSummary(rawBytes: number): string {
-  const gigabytes = rawBytes / (1024 * 1024 * 1024);
-  if (gigabytes >= 2000) {
-    return `${(gigabytes / 1024).toFixed(2)} TB`;
-  }
-  return `${gigabytes.toFixed(2)} GB`;
+  const unit = rawBytes >= 2000 * 1024 ** 3 ? "TiB" : "GiB";
+  return formatByteCount(rawBytes, {
+    fractionDigits: 2,
+    minUnit: unit,
+    maxUnit: unit,
+  });
 }
 
 function useMinViewportWidth(query: string) {

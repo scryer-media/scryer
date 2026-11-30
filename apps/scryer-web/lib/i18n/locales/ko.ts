@@ -434,7 +434,7 @@ const ko: LocaleDictionary = {
   "dashboard.rootCountOne": "루트 1개",
   "dashboard.storageFree": "{{size}} 사용 가능",
   "dashboard.storageUnavailable": "사용량을 확인할 수 없음",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLegend": "정상 · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "부족",
   "dashboard.tagCrit": "위험",

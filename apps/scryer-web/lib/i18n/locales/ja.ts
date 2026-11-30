@@ -439,7 +439,7 @@ const ja: LocaleDictionary = {
   "dashboard.rootCountOne": "ルート 1 件",
   "dashboard.storageFree": "空き {{size}}",
   "dashboard.storageUnavailable": "使用量を取得できません",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLegend": "正常 · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "残少",
   "dashboard.tagCrit": "危険",

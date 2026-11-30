@@ -436,7 +436,7 @@ const de: LocaleDictionary = {
   "dashboard.rootCountOne": "1 Stammordner",
   "dashboard.storageFree": "{{size}} frei",
   "dashboard.storageUnavailable": "Belegung nicht verfügbar",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLegend": "OK · 65 %+ · 80 %+ · 90 %+",
   "dashboard.tagLow": "KNAPP",
   "dashboard.tagCrit": "KRIT",

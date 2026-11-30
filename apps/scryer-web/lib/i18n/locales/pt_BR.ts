@@ -435,7 +435,7 @@ const pt_BR: LocaleDictionary = {
   "dashboard.rootCountOne": "1 raiz",
   "dashboard.storageFree": "{{size}} livres",
   "dashboard.storageUnavailable": "Uso indisponível",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLegend": "OK · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "BAIXO",
   "dashboard.tagCrit": "CRÍT",

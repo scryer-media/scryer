@@ -5,6 +5,7 @@
  * app tokens and an i18n key, so the thresholds and the sorting rules stay in
  * one testable place instead of being re-derived per panel.
  */
+import { scaleByteCount, type ScaledByteCount } from "./byte-size.ts";
 
 export type UsageTag = "none" | "low" | "crit";
 
@@ -68,41 +69,34 @@ export function usagePercent(
   return Math.min(100, (used / total) * 100);
 }
 
-/** Terabytes with one decimal, for figures that must fit a narrow tile. */
-export function formatTerabytes(
+/** Tebibytes with one decimal, for figures that must fit a narrow tile. */
+export function formatTebibytes(
   bytes: number | null | undefined,
 ): string | null {
-  if (
-    bytes === null ||
-    bytes === undefined ||
-    !Number.isFinite(bytes) ||
-    bytes < 0
-  ) {
+  if (bytes === null || bytes === undefined) {
     return null;
   }
-  return (bytes / 1_000_000_000_000).toFixed(1);
+  return (
+    scaleByteCount(bytes, {
+      fractionDigits: 1,
+      minUnit: "TiB",
+      maxUnit: "TiB",
+    })?.value ?? null
+  );
 }
 
-export type FormattedStorageSize = {
-  value: string;
-  unit: "GB" | "TB";
-};
-
+/** GiB below one TiB and TiB from one TiB, with one decimal. */
 export function formatStorageSize(
   bytes: number | null | undefined,
-): FormattedStorageSize | null {
-  if (
-    bytes === null ||
-    bytes === undefined ||
-    !Number.isFinite(bytes) ||
-    bytes < 0
-  ) {
+): ScaledByteCount | null {
+  if (bytes === null || bytes === undefined) {
     return null;
   }
-  if (bytes < 1_000_000_000_000) {
-    return { value: (bytes / 1_000_000_000).toFixed(1), unit: "GB" };
-  }
-  return { value: (bytes / 1_000_000_000_000).toFixed(1), unit: "TB" };
+  return scaleByteCount(bytes, {
+    fractionDigits: 1,
+    minUnit: "GiB",
+    maxUnit: "TiB",
+  });
 }
 
 /**

@@ -4952,10 +4952,10 @@ const en: LocaleDictionary = {
   "dashboard.rootCountOne": "1 root",
   "dashboard.storageFree": "{{size}} free",
   "dashboard.storageUnavailable": "Usage unavailable",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in this library",
   "dashboard.storageLibraryUsageHint":
-    "This library holds {{library}} TB; {{used}} TB of the volume is in use",
+    "This library holds {{library}} TiB; {{used}} TiB of the volume is in use",
   "dashboard.storageLegend": "OK · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "LOW",
   "dashboard.tagCrit": "CRIT",

@@ -501,10 +501,10 @@ const cs: LocaleDictionary = {
   "dashboard.rootCountOne": "1 kořenová složka",
   "dashboard.storageFree": "volno {{size}}",
   "dashboard.storageUnavailable": "Využití nedostupné",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} v této knihovně",
   "dashboard.storageLibraryUsageHint":
-    "Knihovna zabírá {{library}} TB; na svazku je obsazeno {{used}} TB",
+    "Knihovna zabírá {{library}} TiB; na svazku je obsazeno {{used}} TiB",
   "dashboard.storageLegend": "OK · 65 %+ · 80 %+ · 90 %+",
   "dashboard.tagLow": "NÍZKÉ",
   "dashboard.tagCrit": "KRIT",

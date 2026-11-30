@@ -439,7 +439,7 @@ const it: LocaleDictionary = {
   "dashboard.rootCountOne": "1 radice",
   "dashboard.storageFree": "{{size}} liberi",
   "dashboard.storageUnavailable": "Utilizzo non disponibile",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLegend": "OK · 65 %+ · 80 %+ · 90 %+",
   "dashboard.tagLow": "BASSO",
   "dashboard.tagCrit": "CRIT",

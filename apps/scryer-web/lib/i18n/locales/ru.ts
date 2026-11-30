@@ -11987,10 +11987,10 @@ const ru: LocaleDictionary = {
   "dashboard.rootCountOne": "1 корневая папка",
   "dashboard.storageFree": "Свободно: {{size}}",
   "dashboard.storageUnavailable": "Данные об использовании недоступны",
-  "dashboard.storageUsage": "{{used}}/{{total}} ТБ",
+  "dashboard.storageUsage": "{{used}}/{{total}} ТиБ",
   "dashboard.storageLibrarySize": "{{size}} в этой библиотеке",
   "dashboard.storageLibraryUsageHint":
-    "Библиотека занимает {{library}} ТБ; на томе занято {{used}} ТБ",
+    "Библиотека занимает {{library}} ТиБ; на томе занято {{used}} ТиБ",
   "dashboard.storageLegend": "В норме · 65%+ · 80%+ · 90%+",
   "dashboard.tagLow": "МАЛО",
   "dashboard.tagCrit": "КРИТ",
