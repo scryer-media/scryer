@@ -18,7 +18,10 @@ import {
   wantedItemRowId,
   wantedItemSearchNowId,
 } from "@/lib/utils/dom-ids";
-import { movieAvailabilityHold } from "@/lib/utils/movie-availability-hold";
+import {
+  isHeldOnAvailability,
+  movieAvailabilityHold,
+} from "@/lib/utils/movie-availability-hold";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -836,15 +839,17 @@ function WantedItemsCard({
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="flex-1"
-                      onClick={() => void triggerSearch(item.id)}
-                    >
-                      <Search className="h-4 w-4" />
-                      <span>{t("wanted.searchNow")}</span>
-                    </Button>
+                    {isHeldOnAvailability(item.movieAvailability) ? null : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => void triggerSearch(item.id)}
+                      >
+                        <Search className="h-4 w-4" />
+                        <span>{t("wanted.searchNow")}</span>
+                      </Button>
+                    )}
                     {item.status === "PAUSED" ? (
                       <Button
                         size="sm"
@@ -1129,17 +1134,21 @@ function WantedItemsCard({
                       </TableCodeCell>
                       <TableActionsCell className="min-w-[120px]">
                         <div className="flex flex-wrap justify-center gap-1">
-                          <IconButton
-                            id={wantedItemSearchNowId(item.id)}
-                            data-ui="wanted-item-search-now"
-                            data-wanted-item-id={item.id}
-                            label={t("wanted.searchNow")}
-                            appearance="ghost"
-                            className="h-7 w-7"
-                            onClick={() => void triggerSearch(item.id)}
-                          >
-                            <Search className="h-3.5 w-3.5" />
-                          </IconButton>
+                          {isHeldOnAvailability(
+                            item.movieAvailability,
+                          ) ? null : (
+                            <IconButton
+                              id={wantedItemSearchNowId(item.id)}
+                              data-ui="wanted-item-search-now"
+                              data-wanted-item-id={item.id}
+                              label={t("wanted.searchNow")}
+                              appearance="ghost"
+                              className="h-7 w-7"
+                              onClick={() => void triggerSearch(item.id)}
+                            >
+                              <Search className="h-3.5 w-3.5" />
+                            </IconButton>
+                          )}
                           {item.status === "PAUSED" ? (
                             <IconButton
                               label={t("wanted.resume")}

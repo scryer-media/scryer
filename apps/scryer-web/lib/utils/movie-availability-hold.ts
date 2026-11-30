@@ -46,6 +46,16 @@ const MOVIE_AVAILABILITY_REASON_KEYS: Record<string, string> = {
 };
 
 /**
+ * Whether a wanted row is a movie automatic search is waiting on. Such a row
+ * offers no search: nothing is grabbed for it until its availability opens.
+ */
+export function isHeldOnAvailability(
+  availability: MovieAvailabilityHoldSource | null | undefined,
+): boolean {
+  return Boolean(availability) && availability?.status !== "available";
+}
+
+/**
  * Returns null once the movie is available, when its availability is not
  * known to this view, or when automatic search is not waiting on it: an
  * unmonitored movie is not searched, and one with a file is not held.
