@@ -997,6 +997,8 @@ pub struct TitleMediaFile {
     /// files, adopted downloads, and files that landed short of the band.
     pub announced_size_bytes: Option<i64>,
     pub role: crate::MediaFileRole,
+    /// The quality profile the file is filed under.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub source_signature_scheme: Option<String>,
     pub source_signature_value: Option<String>,
     /// Persisted full-file hashes (migration 0205, FR-041/046/047), separate

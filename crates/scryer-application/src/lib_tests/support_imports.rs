@@ -368,6 +368,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         episode_id: None,
         series_movie_link_ids: Vec::new(),
         role: input.role,
+        profile_slot: input.profile_slot.clone(),
         file_path: input.file_path.clone(),
         size_bytes: input.size_bytes,
         announced_size_bytes: input.announced_size_bytes,

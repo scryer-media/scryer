@@ -3,9 +3,9 @@
 //! The role of a media file is a property of a **logical slot**, not of a
 //! filename. For episodic content that slot is a mapped destination episode and
 //! the enforcement point is real: `idx_file_episode_map_one_primary_per_episode`
-//! is a partial unique index on `(episode_id) WHERE role = 'primary'`, present
-//! and identically defined on both engines (sqlite migration 0158, postgres
-//! migration 0158). A source row arriving as `primary` for an episode the
+//! is a partial unique index on `(episode_id, profile_slot) WHERE role =
+//! 'primary'`, present and identically defined on both engines (migration
+//! 0375; first added on `(episode_id)` by 0158). A source row arriving as `primary` for an episode the
 //! destination already covers *violates that index*, so resolution is not a
 //! nicety — an unresolved plan fails the transaction.
 //!

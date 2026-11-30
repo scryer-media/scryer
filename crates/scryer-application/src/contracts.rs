@@ -1467,6 +1467,9 @@ pub struct InsertMediaFileInput {
     /// (`canonical_scoring::persisted_announced_size_bytes`); `None` otherwise.
     pub announced_size_bytes: Option<i64>,
     pub role: MediaFileRole,
+    /// The quality profile the file is filed under; the main one by default.
+    /// An existing row at the same path keeps the profile it already has.
+    pub profile_slot: ProfileSlot,
     pub source_signature_scheme: Option<String>,
     pub source_signature_value: Option<String>,
     pub quality_label: Option<String>,
@@ -1582,6 +1585,8 @@ pub struct FileEpisodeLinkRecord {
     pub file_id: String,
     pub episode_id: String,
     pub role: MediaFileRole,
+    /// Always the linked file's own quality profile.
+    pub profile_slot: ProfileSlot,
     pub is_filler: bool,
 }
 

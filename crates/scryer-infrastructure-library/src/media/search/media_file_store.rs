@@ -12,7 +12,7 @@ use scryer_application::{
     TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
     derive_primary_quality_label,
 };
-use scryer_domain::Id;
+use scryer_domain::{Id, ProfileSlot};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value as JsonValue;
@@ -73,14 +73,14 @@ macro_rules! hash_column_kept_while_unchanged {
 macro_rules! insert_media_file_values {
     () => {
         "INSERT INTO media_files
-     (id, title_id, file_path, size_bytes, announced_size_bytes, role, quality_id, scan_status, created_at,
+     (id, title_id, file_path, size_bytes, announced_size_bytes, role, profile_slot, quality_id, scan_status, created_at,
       source_signature_scheme, source_signature_value,
       scene_name, release_group, source_type, resolution,
       video_codec_parsed, audio_codec_parsed, audio_channels_parsed,
       acquisition_score, scoring_log,
       indexer_source, grabbed_release_title, grabbed_at,
       edition, original_file_path, release_hash, release_listing_json, arr_file_evidence)
-     VALUES ({}, {}, {}, {}, {}, {}, {}, 'imported', {},
+     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, 'imported', {},
              {}, {},
              {}, {}, {}, {},
              {}, {}, {},
@@ -206,6 +206,7 @@ fn media_file_insert_args(
         SqlArg::I64(input.size_bytes),
         SqlArg::OptI64(input.announced_size_bytes),
         SqlArg::Text(input.role.as_str().to_string()),
+        SqlArg::Text(input.profile_slot.as_str().to_string()),
         SqlArg::OptText(input.quality_label.clone()),
         SqlArg::Timestamp(Utc::now()),
         SqlArg::OptText(input.source_signature_scheme.clone()),
@@ -260,13 +261,8 @@ async fn reconcile_media_file_associations_tx(
     for episode_id in &associations.episode_ids {
         SqlRuntime::execute(
             SqlExec::Tx(tx),
-            "INSERT INTO file_episode_map (file_id, episode_id)
-             VALUES ({}, {})
-             ON CONFLICT(file_id, episode_id) DO NOTHING",
-            &[
-                SqlArg::Text(file_id.to_string()),
-                SqlArg::Text(episode_id.clone()),
-            ],
+            INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
+            &insert_file_episode_link_if_missing_args(file_id, episode_id),
         )
         .await?;
     }
@@ -359,26 +355,43 @@ async fn replace_file_episode_links_tx(
     for episode_id in episode_ids {
         SqlRuntime::execute(
             SqlExec::Tx(tx),
-            "INSERT INTO file_episode_map (file_id, episode_id)
-             VALUES ({}, {})
-             ON CONFLICT(file_id, episode_id) DO NOTHING",
-            &[
-                SqlArg::Text(file_id.to_string()),
-                SqlArg::Text(episode_id.clone()),
-            ],
+            INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
+            &insert_file_episode_link_if_missing_args(file_id, episode_id),
         )
         .await?;
     }
     Ok(EpisodeLinkReplacement::Replaced)
 }
 
-const FILE_EPISODE_LINK_COLUMNS: &str = "file_id, episode_id, role, is_filler";
+const FILE_EPISODE_LINK_COLUMNS: &str = "file_id, episode_id, role, profile_slot, is_filler";
+
+/// The quality profile of the file whose id is bound in its placeholder. Role
+/// writes compare against it so they never reach another quality profile's
+/// files; a missing file yields NULL, which matches nothing.
+const PRIMARY_FILE_PROFILE_SLOT_SQL: &str = "(SELECT profile_slot FROM media_files WHERE id = {})";
+
+/// Link a file to an episode unless the link exists. The link takes the
+/// file's quality profile, so one primary per episode and quality profile
+/// holds without the caller naming it.
+const INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL: &str =
+    "INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+     VALUES ({}, {}, COALESCE((SELECT profile_slot FROM media_files WHERE id = {}), ''))
+     ON CONFLICT(file_id, episode_id) DO NOTHING";
+
+fn insert_file_episode_link_if_missing_args(file_id: &str, episode_id: &str) -> [SqlArg; 3] {
+    [
+        SqlArg::Text(file_id.to_string()),
+        SqlArg::Text(episode_id.to_string()),
+        SqlArg::Text(file_id.to_string()),
+    ]
+}
 
 fn row_to_file_episode_link(row: &SqlRow) -> AppResult<FileEpisodeLinkRecord> {
     Ok(FileEpisodeLinkRecord {
         file_id: row.text("file_id")?,
         episode_id: row.text("episode_id")?,
         role: MediaFileRole::from_label(&row.text("role")?),
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
         is_filler: row.opt_bool("is_filler")?.unwrap_or(false),
     })
 }
@@ -406,12 +419,13 @@ async fn insert_file_episode_link_tx(
 ) -> AppResult<()> {
     SqlRuntime::execute(
         SqlExec::Tx(tx),
-        "INSERT INTO file_episode_map (file_id, episode_id, role, is_filler)
-         VALUES ({}, {}, {}, {})",
+        "INSERT INTO file_episode_map (file_id, episode_id, role, profile_slot, is_filler)
+         VALUES ({}, {}, {}, {}, {})",
         &[
             SqlArg::Text(link.file_id.clone()),
             SqlArg::Text(link.episode_id.clone()),
             SqlArg::Text(link.role.as_str().to_string()),
+            SqlArg::Text(link.profile_slot.as_str().to_string()),
             SqlArg::Bool(link.is_filler),
         ],
     )
@@ -435,7 +449,7 @@ async fn reassign_file_episode_links_tx(
     let file_id = request.file_id.as_str();
     let Some(file_row) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        &format!("SELECT title_id FROM media_files WHERE id = {{}}{lock}"),
+        &format!("SELECT title_id, profile_slot FROM media_files WHERE id = {{}}{lock}"),
         &[SqlArg::Text(file_id.to_string())],
     )
     .await?
@@ -445,6 +459,9 @@ async fn reassign_file_episode_links_tx(
     if file_row.text("title_id")? != request.title_id {
         return Ok(EpisodeFileReassignOutcome::FileNotFound);
     }
+    // Roles are settled within the file's own quality profile: a file kept
+    // for another quality profile neither contests nor fills these episodes.
+    let profile_slot = ProfileSlot::from_stored(file_row.text("profile_slot")?);
     if SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         "SELECT series_movie_link_id FROM file_series_movie_link_map WHERE file_id = {} LIMIT 1",
@@ -493,13 +510,17 @@ async fn reassign_file_episode_links_tx(
     .map(row_to_file_episode_link)
     .collect::<AppResult<Vec<_>>>()?;
 
-    let mut contested_args = vec![SqlArg::Text(file_id.to_string())];
+    let mut contested_args = vec![
+        SqlArg::Text(file_id.to_string()),
+        SqlArg::Text(profile_slot.as_str().to_string()),
+    ];
     contested_args.extend(request.episode_ids.iter().cloned().map(SqlArg::Text));
     let contested = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
         &format!(
             "SELECT {FILE_EPISODE_LINK_COLUMNS} FROM file_episode_map
-              WHERE file_id <> {{}} AND role = 'primary' AND episode_id IN ({})
+              WHERE file_id <> {{}} AND profile_slot = {{}} AND role = 'primary'
+                AND episode_id IN ({})
               ORDER BY episode_id, file_id{lock}",
             placeholders(request.episode_ids.len())
         ),
@@ -541,14 +562,16 @@ async fn reassign_file_episode_links_tx(
                 file_id: file_id.to_string(),
                 episode_id: episode_id.clone(),
                 role: MediaFileRole::Primary,
+                profile_slot: profile_slot.clone(),
                 is_filler,
             },
         )
         .await?;
     }
 
-    // An episode the file served may be left with only an additional file;
-    // that file serves it now, as it would after the primary was deleted.
+    // An episode the file served may be left with only an additional file in
+    // the same quality profile; that file serves it now, as it would after the
+    // primary was deleted.
     let mut promoted_links = Vec::new();
     for left in previous_links
         .iter()
@@ -558,9 +581,12 @@ async fn reassign_file_episode_links_tx(
             SqlExec::Tx(tx),
             &format!(
                 "SELECT {FILE_EPISODE_LINK_COLUMNS} FROM file_episode_map
-                  WHERE episode_id = {{}}{lock}"
+                  WHERE episode_id = {{}} AND profile_slot = {{}}{lock}"
             ),
-            &[SqlArg::Text(left.episode_id.clone())],
+            &[
+                SqlArg::Text(left.episode_id.clone()),
+                SqlArg::Text(profile_slot.as_str().to_string()),
+            ],
         )
         .await?
         .iter()
@@ -614,6 +640,7 @@ async fn restore_file_episode_links_tx(
 struct StoredMediaFileOwnership {
     media_file_id: String,
     title_id: String,
+    profile_slot: ProfileSlot,
     original_file_path: Option<String>,
     episode_ids: Vec<String>,
     series_movie_link_ids: Vec<String>,
@@ -627,7 +654,7 @@ async fn load_media_file_ownership_tx(
     let Some(row) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         &format!(
-            "SELECT mf.id, mf.title_id, mf.original_file_path
+            "SELECT mf.id, mf.title_id, mf.profile_slot, mf.original_file_path
                FROM media_files mf
               WHERE {where_clause}
               LIMIT 1"
@@ -640,6 +667,7 @@ async fn load_media_file_ownership_tx(
     };
     let media_file_id = row.text("id")?;
     let title_id = row.text("title_id")?;
+    let profile_slot = ProfileSlot::from_stored(row.text("profile_slot")?);
     let original_file_path = row.opt_text("original_file_path")?;
     let episode_ids = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
@@ -665,6 +693,7 @@ async fn load_media_file_ownership_tx(
     Ok(Some(StoredMediaFileOwnership {
         media_file_id,
         title_id,
+        profile_slot,
         original_file_path,
         episode_ids,
         series_movie_link_ids,
@@ -699,7 +728,9 @@ fn import_destination_ownership_matches(
             media_file_path_match_key(actual) == media_file_path_match_key(expected)
         });
     let missing_is_recoverable = has_any_association || source_matches;
+    // A file kept for one quality profile is never reclaimed for another.
     actual.title_id == input.title_id
+        && actual.profile_slot == input.profile_slot
         && missing_is_recoverable
         && associations_are_compatible(
             &expected.episode_ids,
@@ -1297,6 +1328,7 @@ impl MediaFileRepository for MediaFileStore {
         let id = Id::new().0;
         let args = media_file_insert_args(&self.datastore, input, &id)?;
         let title_id = input.title_id.clone();
+        let profile_slot = input.profile_slot.clone();
         let mut episode_ids = verified_episode_ids.to_vec();
         episode_ids.sort_unstable();
         episode_ids.dedup();
@@ -1306,6 +1338,7 @@ impl MediaFileRepository for MediaFileStore {
             move |tx| {
                 let args = args.clone();
                 let title_id = title_id.clone();
+                let profile_slot = profile_slot.clone();
                 let episode_ids = episode_ids.clone();
                 Box::pin(async move {
                     let Some(row) = SqlRuntime::fetch_optional(
@@ -1319,8 +1352,11 @@ impl MediaFileRepository for MediaFileStore {
                     };
                     let file_id = row.text("id")?;
                     for episode_batch in episode_ids.chunks(256) {
+                        // The row was inserted just above, so its quality
+                        // profile is the input's and the links carry it.
                         let mut args = vec![
                             SqlArg::Text(file_id.clone()),
+                            SqlArg::Text(profile_slot.as_str().to_string()),
                             SqlArg::Text(title_id.clone()),
                         ];
                         args.extend(episode_batch.iter().cloned().map(SqlArg::Text));
@@ -1328,8 +1364,8 @@ impl MediaFileRepository for MediaFileStore {
                         let linked = SqlRuntime::execute(
                             SqlExec::Tx(tx),
                             &format!(
-                                "INSERT INTO file_episode_map (file_id, episode_id)
-                                 SELECT {{}}, id FROM episodes
+                                "INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+                                 SELECT {{}}, id, {{}} FROM episodes
                                  WHERE title_id = {{}} AND id IN ({placeholders})"
                             ),
                             &args,
@@ -1563,13 +1599,8 @@ impl MediaFileRepository for MediaFileStore {
         execute_write(
             &self.datastore,
             "link_file_to_episode",
-            "INSERT INTO file_episode_map (file_id, episode_id)
-             VALUES ({}, {})
-             ON CONFLICT(file_id, episode_id) DO NOTHING",
-            vec![
-                SqlArg::Text(file_id.to_string()),
-                SqlArg::Text(episode_id.to_string()),
-            ],
+            INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
+            insert_file_episode_link_if_missing_args(file_id, episode_id).to_vec(),
         )
         .await?;
         Ok(())
@@ -2576,8 +2607,8 @@ impl MediaFileRepository for MediaFileStore {
                     SqlRuntime::execute(SqlExec::Tx(tx), &delete_sql, &delete_args).await?;
                     for episode_id in episode_ids {
                         SqlRuntime::execute(SqlExec::Tx(tx),
-                            "INSERT INTO file_episode_map (file_id, episode_id) VALUES ({}, {}) ON CONFLICT(file_id, episode_id) DO NOTHING",
-                            &[SqlArg::Text(expected.id.clone()), SqlArg::Text(episode_id)]).await?;
+                            INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
+                            &insert_file_episode_link_if_missing_args(&expected.id, &episode_id)).await?;
                     }
                 }
                 apply_media_analysis_update_tx(tx, &update).await
@@ -2830,29 +2861,43 @@ impl MediaFileRepository for MediaFileStore {
             }
         }
 
+        // Only files of the primary's quality profile take a role here; an id
+        // from another quality profile is not updated, fails the count and
+        // rolls the whole change back.
         let sql = format!(
             "UPDATE media_files
                 SET role = CASE WHEN id = {{}} THEN 'primary' ELSE 'additional' END
               WHERE title_id = {{}}
+                AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}
                 AND id IN ({})",
             placeholders(ids.len())
         );
         let mut args = vec![
             SqlArg::Text(primary_file_id.to_string()),
             SqlArg::Text(title_id.to_string()),
+            SqlArg::Text(primary_file_id.to_string()),
         ];
         args.extend(ids.iter().cloned().map(SqlArg::Text));
+        let expected = ids.len() as u64;
 
-        let updated =
-            execute_write(&self.datastore, "set_media_file_roles_for_title", sql, args).await?;
-        if updated != ids.len() as u64 {
-            return Err(AppError::Repository(format!(
-                "expected to update {} media file roles, updated {updated}",
-                ids.len()
-            )));
-        }
-
-        Ok(())
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_media_file_roles_for_title",
+            move |tx| {
+                let sql = sql.clone();
+                let args = args.clone();
+                Box::pin(async move {
+                    let updated = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+                    if updated != expected {
+                        return Err(AppError::Repository(format!(
+                            "expected to update {expected} media file roles, updated {updated}"
+                        )));
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn set_media_file_roles_for_episode(
@@ -2882,7 +2927,13 @@ impl MediaFileRepository for MediaFileStore {
                 let primary_file_id = primary_file_id.clone();
                 let ids = ids.clone();
                 Box::pin(async move {
-                    let mut candidate_args = vec![SqlArg::Text(episode_id.clone())];
+                    // Every statement keeps to the primary's quality profile:
+                    // an id from another one fails the count, and that
+                    // profile's primary keeps its role.
+                    let mut candidate_args = vec![
+                        SqlArg::Text(episode_id.clone()),
+                        SqlArg::Text(primary_file_id.clone()),
+                    ];
                     candidate_args.extend(ids.iter().cloned().map(SqlArg::Text));
                     candidate_args.push(SqlArg::Text(title_id.clone()));
                     let updated = SqlRuntime::execute(
@@ -2891,6 +2942,7 @@ impl MediaFileRepository for MediaFileStore {
                             "UPDATE file_episode_map
                                 SET role = 'additional'
                               WHERE episode_id = {{}}
+                                AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}
                                 AND file_id IN ({})
                                 AND EXISTS (
                                     SELECT 1
@@ -2912,11 +2964,17 @@ impl MediaFileRepository for MediaFileStore {
 
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        "UPDATE file_episode_map
-                            SET role = 'additional'
-                          WHERE episode_id = {}
-                            AND role = 'primary'",
-                        &[SqlArg::Text(episode_id.clone())],
+                        &format!(
+                            "UPDATE file_episode_map
+                                SET role = 'additional'
+                              WHERE episode_id = {{}}
+                                AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}
+                                AND role = 'primary'"
+                        ),
+                        &[
+                            SqlArg::Text(episode_id.clone()),
+                            SqlArg::Text(primary_file_id.clone()),
+                        ],
                     )
                     .await?;
 
@@ -3021,15 +3079,20 @@ impl MediaFileRepository for MediaFileStore {
                         )));
                     }
 
+                    // Only the primary's own quality profile steps down;
+                    // another quality profile's primary keeps its role.
+                    let mut demote_args = episode_args.clone().collect::<Vec<_>>();
+                    demote_args.push(SqlArg::Text(primary_file_id.clone()));
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         &format!(
                             "UPDATE file_episode_map
                                 SET role = 'additional'
                               WHERE episode_id IN ({episode_placeholders})
+                                AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}
                                 AND role = 'primary'"
                         ),
-                        &episode_args.clone().collect::<Vec<_>>(),
+                        &demote_args,
                     )
                     .await?;
 
@@ -3176,12 +3239,16 @@ impl MediaFileRepository for MediaFileStore {
                 let replacement_file_id = replacement_file_id.clone();
                 let replacement_file_path = replacement_file_path.clone();
                 Box::pin(async move {
+                    // A replacement takes over only within its own quality
+                    // profile; one for another quality profile is refused
+                    // before the old row is touched.
                     let primary_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
                         "SELECT old_link.episode_id
                            FROM file_episode_map old_link
                            INNER JOIN file_episode_map replacement_link
                                    ON replacement_link.episode_id = old_link.episode_id
+                                  AND replacement_link.profile_slot = old_link.profile_slot
                                   AND replacement_link.file_id = {}
                           WHERE old_link.file_id = {}
                             AND old_link.role = 'primary'",
@@ -3197,8 +3264,15 @@ impl MediaFileRepository for MediaFileStore {
 
                     let deleted = SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        "DELETE FROM media_files WHERE id = {}",
-                        &[SqlArg::Text(old_file_id.clone())],
+                        &format!(
+                            "DELETE FROM media_files
+                              WHERE id = {{}}
+                                AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}"
+                        ),
+                        &[
+                            SqlArg::Text(old_file_id.clone()),
+                            SqlArg::Text(replacement_file_id.clone()),
+                        ],
                     )
                     .await?;
                     if deleted != 1 {
@@ -3991,7 +4065,7 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
         "mf.id, mf.title_id, {episode_expr} AS episode_id,
             {series_movie_link_ids_json} AS series_movie_link_ids_json,
             mf.file_path,
-            mf.size_bytes, mf.announced_size_bytes, {role_expr} AS role,
+            mf.size_bytes, mf.announced_size_bytes, {role_expr} AS role, mf.profile_slot,
             mf.source_signature_scheme, mf.source_signature_value,
             mf.full_blake3, mf.move_crc, mf.move_crc_algorithm, mf.hash_computed_at, mf.full_hash_mark,
             mf.quality_id, mf.scan_status, mf.created_at,
@@ -4466,6 +4540,7 @@ fn title_media_file_columns(
             .as_deref()
             .map(scryer_application::MediaFileRole::from_label)
             .unwrap_or_default(),
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
         source_signature_scheme: row.opt_text("source_signature_scheme")?,
         source_signature_value: row.opt_text("source_signature_value")?,
         content_hashes: row_to_persisted_content_hashes(row)?,
@@ -4697,6 +4772,10 @@ fn missing_scope_episode_sql(
         bool_column_is_true(dialect, "e.monitored"),
     )
 }
+
+#[cfg(test)]
+#[path = "media_file_store_profile_slot_tests.rs"]
+mod profile_slot_tests;
 
 #[cfg(test)]
 mod tests {

@@ -346,6 +346,8 @@ pub(crate) fn linked_row_input(
         size_bytes: source.size_bytes,
         announced_size_bytes: source.announced_size_bytes,
         role: source.role,
+        // The other title's main quality profile: its added ones are its own.
+        profile_slot: crate::ProfileSlot::main(),
         // One file under two names: the same length and modification time.
         source_signature_scheme: source.source_signature_scheme.clone(),
         source_signature_value: source.source_signature_value.clone(),

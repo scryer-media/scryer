@@ -807,13 +807,15 @@ async fn repoint_media_files(
     for row in &plan.role_plan.rows {
         let inserted = tx
             .execute(
-                "INSERT INTO file_episode_map (file_id, episode_id, role, is_filler)
-                 VALUES ({}, {}, {}, {})",
+                "INSERT INTO file_episode_map (file_id, episode_id, role, is_filler, profile_slot)
+                 VALUES ({}, {}, {}, {},
+                         COALESCE((SELECT profile_slot FROM media_files WHERE id = {}), ''))",
                 &[
                     SqlArg::Text(row.file_id.clone()),
                     SqlArg::Text(row.episode_id.clone()),
                     SqlArg::Text(row.role.as_str().to_string()),
                     SqlArg::Bool(row.is_filler),
+                    SqlArg::Text(row.file_id.clone()),
                 ],
             )
             .await?;
