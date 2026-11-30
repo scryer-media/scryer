@@ -119,8 +119,7 @@ pub const LOGOS: &[(&str, &str)] = &[
     ),
     // Format logos: single-colour paths with no fill of their own, so they
     // take the `fill` of the `<use>` drawing them (black when it has none):
-    // with `data-scryer-logos`, the colour of the text they replace. See
-    // `logos/formats/NOTICE.txt`.
+    // with `data-scryer-logos`, the colour of the text they replace.
     (
         "dolby-atmos",
         include_str!("../../../assets/overlays/logos/formats/dolby-atmos.svg"),

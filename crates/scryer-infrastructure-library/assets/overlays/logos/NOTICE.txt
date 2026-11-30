@@ -1,9 +1,0 @@
-Rating and catalogue service logos drawn on poster badges beside their
-scores.
-
-The marks belong to their owners. These logo files are included under no
-licence: the project's GPL-3.0 licence does not cover them and grants no
-rights in them. They are not Scryer marks, and the Scryer trademark policy
-does not apply to them.
-
-The format logos in formats/ have their own notice.
