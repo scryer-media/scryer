@@ -4899,7 +4899,7 @@ const de: LocaleDictionary = {
   "settings.general": "Allgemein",
   "settings.backups": "Sicherungen",
   "settings.enableFormLogin": "Anmeldung aktivieren",
-  "settings.securityLoginSettings": "Login settings",
+  "settings.securityLoginSettings": "Anmeldeeinstellungen",
   "settings.securityPasswordMinLength": "Mindestlänge des Passworts",
   "settings.securitySessionDuration": "Anmeldung gültig für",
   "settings.securitySessionDurationInvalid":
@@ -4907,9 +4907,9 @@ const de: LocaleDictionary = {
   "settings.securityPasswordMinLengthInvalid":
     "Die Mindestlänge des Passworts muss mindestens {{min}} betragen.",
   "settings.openMediaServers": "Medienserver öffnen",
-  "settings.securitySkipLocalIps": "Skip for local IPs",
+  "settings.securitySkipLocalIps": "Für lokale IPs überspringen",
   "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
+    "Wenn aktiviert, können Aufrufer aus 10.0.0.0/8, 172.16.0.0/12 oder 192.168.0.0/16 ohne Anmeldung auf Scryer zugreifen.",
   "settings.securityMcpEnabled": "MCP-Server erlauben",
   "settings.securityMcpEnabledHelp":
     "Erlaubt Coding-Agenten, die Skills von Scryer über MCP unter /mcp mit einem API-Schlüssel zu nutzen. Ist es aus, wird jede MCP-Anfrage abgelehnt; API-Schlüssel funktionieren weiterhin mit der GraphQL-API.",
@@ -4939,19 +4939,19 @@ const de: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "MFA für Jellyfin-Anmeldung verlangen",
   "settings.securityTotpJellyfinLoginHelp":
     "Wenn aktiviert, erfordert die Anmeldung mit durchgereichtem Jellyfin-Passwort den registrierten Scryer-Passkey oder Authenticator-Faktor des Benutzers.",
-  "settings.securitySavedPreference": "Saved preference",
-  "settings.securityEffectiveMode": "Effective runtime mode",
-  "settings.securityOverrideTitle": "Deployment override active",
+  "settings.securitySavedPreference": "Gespeicherte Einstellung",
+  "settings.securityEffectiveMode": "Wirksamer Laufzeitmodus",
+  "settings.securityOverrideTitle": "Bereitstellungsüberschreibung aktiv",
   "settings.securityOverrideDescription":
-    "Environment configuration is currently overriding the saved preference. Change the deployment config and restart Scryer for a different runtime mode.",
-  "settings.securityOverrideReason": "Override source: {{override}}",
-  "settings.securityModeEnabled": "Form login enabled",
-  "settings.securityModeDisabled": "Open admin mode",
-  "settings.securityConfirmTitle": "Enable form login?",
+    "Die Umgebungskonfiguration überschreibt derzeit die gespeicherte Einstellung. Ändere die Bereitstellungskonfiguration und starte Scryer neu, um einen anderen Laufzeitmodus zu erhalten.",
+  "settings.securityOverrideReason": "Quelle der Überschreibung: {{override}}",
+  "settings.securityModeEnabled": "Formularanmeldung aktiviert",
+  "settings.securityModeDisabled": "Offener Admin-Modus",
+  "settings.securityConfirmTitle": "Formularanmeldung aktivieren?",
   "settings.securityConfirmDescription":
-    "Enter your password before Scryer starts requiring login.",
-  "settings.securityConfirmPassword": "Password",
-  "settings.securityConfirmAction": "Enable",
+    "Gib dein Passwort ein, bevor Scryer eine Anmeldung verlangt.",
+  "settings.securityConfirmPassword": "Passwort",
+  "settings.securityConfirmAction": "Aktivieren",
   "settings.securitySetAdminPasswordTitle": "Admin-Passwort festlegen",
   "settings.securitySetAdminPasswordDescription":
     "Dein Konto hat noch kein Passwort. Wähle jetzt eines, und Scryer aktiviert die Anmeldung damit.",
@@ -4960,17 +4960,13 @@ const de: LocaleDictionary = {
   "settings.securitySetAdminPasswordMinLength": "Mindestens {{count}} Zeichen.",
   "settings.securityPasswordTooShort":
     "Das Passwort muss mindestens {{count}} Zeichen lang sein.",
-  "settings.securityAdminPasswordRequiredTitle": "Set the admin password first",
-  "settings.securityAdminPasswordRequiredDescription":
-    "Form login requires the admin account to have a password. Open your profile to set the initial password, then return here to enable form login.",
-  "settings.securityAdminPasswordRequiredAction": "Open Profile",
-  "settings.securityDisableConfirmTitle": "Disable form login?",
+  "settings.securityDisableConfirmTitle": "Formularanmeldung deaktivieren?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
-  "settings.securityDisableConfirmAction": "Disable",
-  "settings.securityCredentialsInvalid": "Invalid password.",
+    "Scryer kehrt nach dem Neuladen in den offenen Admin-Modus zurück.",
+  "settings.securityDisableConfirmAction": "Deaktivieren",
+  "settings.securityCredentialsInvalid": "Ungültiges Passwort.",
   "settings.securityCredentialsInsufficient":
-    "That account cannot manage settings.",
+    "Dieses Konto kann keine Einstellungen verwalten.",
   "settings.mfaStepUpTitle": "Bestätigen, um Einstellungen zu öffnen",
   "settings.securityAccessControl": "Zugriffskontrolle",
   "profile.apiKeyMfaTitle": "Bestätigen, um einen API-Schlüssel zu erstellen",
@@ -4991,12 +4987,14 @@ const de: LocaleDictionary = {
   "settings.mfaStepUpPolicyLoadFailedDescription":
     "Versuche es erneut, bevor du Konfigurationseinstellungen ansiehst oder änderst.",
   "settings.mfaStepUpPolicyRetry": "Erneut versuchen",
-  "settings.securityEnabledSuccess": "Form login enabled.",
+  "settings.securityEnabledSuccess": "Formularanmeldung aktiviert.",
   "settings.securityDisabledSuccess":
-    "Form login disabled. Reloading into open admin mode…",
-  "settings.securityPreferenceSaved": "Security preference saved.",
-  "settings.securityLoadFailed": "Failed to load security settings.",
-  "settings.securitySaveFailed": "Failed to save security settings.",
+    "Formularanmeldung deaktiviert. Wird im offenen Admin-Modus neu geladen …",
+  "settings.securityPreferenceSaved": "Sicherheitseinstellung gespeichert.",
+  "settings.securityLoadFailed":
+    "Sicherheitseinstellungen konnten nicht geladen werden.",
+  "settings.securitySaveFailed":
+    "Sicherheitseinstellungen konnten nicht gespeichert werden.",
   "settings.externalAuthLoginEnabled": "Anmeldung aktiviert",
   "settings.mediaServerLoginRequiresFormLogin":
     "Aktiviere die Formularanmeldung, bevor du die Anmeldung über Medienserver aktivierst.",
@@ -5143,7 +5141,7 @@ const de: LocaleDictionary = {
     "DNS am Proxy aufzulösen entspricht dem socks5h-Verhalten: Der Proxy löst die Ziel-Hostnamen auf, nicht dieser Rechner.",
   "settings.proxiesHelp":
     "Proxys leiten den Verkehr der Indexer und Download-Clients weiter, denen sie zugewiesen sind. Ein Solver beantwortet Browser-Challenges, ein Standard-Proxy ist ein HTTP- oder SOCKS-Hop, und ein Tunnel baut seinen eigenen Transport auf.",
-  "settings.proxyFamilySolver": "Solver",
+  "settings.proxyFamilySolver": "Löser",
   "settings.proxyFamilyStandard": "Standard",
   "settings.proxyFamilyTunnel": "Tunnel",
   "settings.proxyFamilyOther": "Sonstige",
@@ -5533,6 +5531,59 @@ const de: LocaleDictionary = {
     "Sie können den Namen des anderen Titels nicht entfernen, daher kann nur der Name dieses Titels entfernt werden.",
   "deletePreview.linkedFilm.outsideSelection":
     "{{count}} Titel außerhalb dieser Auswahl",
+  "title.filmLink.linked":
+    "Beide Titel teilen sich eine Datei auf dem Datenträger.",
+  "title.filmLink.broken":
+    "Diese Titel teilen sich keine Datei auf dem Datenträger mehr.",
+  "title.filmLink.none":
+    "Jeder Titel hat seine eigene Datei auf dem Datenträger.",
+  "title.filmLink.link": "Eine Datei teilen",
+  "title.filmLink.unlink": "Teilen beenden",
+  "title.filmLink.linkedStatus":
+    "Die beiden Titel teilen sich jetzt eine Datei.",
+  "title.filmLink.unlinkedStatus":
+    "Die beiden Titel teilen sich keine Datei mehr. Beide Namen bleiben bestehen.",
+  "title.filmLink.addRefused":
+    "Der Film wurde hinzugefügt, aber seine Datei wurde nicht geteilt: {{reason}}",
+  "title.filmLink.addHeading": "Eine bereits vorhandene Datei teilen",
+  "title.filmLink.addNone": "Keine Datei teilen",
+  "title.filmLink.addShareWith": "Die Datei teilen, die {{name}} bereits hat",
+  "title.filmLink.addShareHint":
+    "Eine Datei auf dem Datenträger bedient beide Titel.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "Dieser Film ist nicht der Film, den der Serienfilm nennt.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "Einer dieser Titel ist bereits mit einem anderen Eintrag für diesen Film gekoppelt.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "Beide Titel haben bereits eine eigene Datei.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "Ein Titel hat mehr als eine Datei für diesen Film, daher ist unklar, welche geteilt werden soll.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "Die beiden Titel liegen auf verschiedenen Volumes, auf denen sich keine Datei teilen lässt.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "Der Datenträger mit diesen Titeln kann keine Datei unter zwei Namen teilen.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "Die geteilte Datei konnte nicht bestätigt werden und wurde daher wieder entfernt.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Eine andere Datei trägt bereits den Namen, den die geteilte Datei bekommen würde.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED":
+    "Die Datei konnte nicht geteilt werden.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "Die Datei wurde auf dem Datenträger geteilt, aber ihr Datensatz konnte nicht gespeichert werden. Der neue Name wurde belassen.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "Das Qualitätsprofil des anderen Titels hat diese Datei nicht akzeptiert, daher behielt er seine eigene.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "Die Facette des anderen Titels ist ausgeschaltet, daher blieb seine Datei unverändert.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "Ein Titel wurde auf ein anderes Volume verschoben, daher teilen sich die beiden keine Datei mehr.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "Die beiden Namen enthalten nicht mehr dieselbe Datei.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Wähle, ob nur dieser Name oder beide Namen entfernt werden sollen.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Das Entfernen beider Namen erfordert auch die Berechtigung, den anderen Titel zu verwalten.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "Der erste Name wurde entfernt, aber die Datei des anderen Titels wurde behalten.",
   "settings.movieSettingsSaved": "Film-Einstellungen gespeichert.",
   "settings.seriesSettingsSaved": "Serien-Einstellungen gespeichert.",
   "settings.qualityProfileSection": "Qualitätsprofil",
@@ -5968,31 +6019,31 @@ const de: LocaleDictionary = {
   "settings.downloadClientRemotePathMappingsHelp":
     "Ordnet vom Download-Client in seinem Container oder Host gemeldete Pfade lokalen Pfaden zu, die Scryer lesen kann. Eine Regel pro Zeile als REMOTE => LOCAL eingeben.",
   "settings.downloadClientFilesystemPathMapping":
-    "Filesystem Path Mapping (Advanced)",
+    "Dateisystem-Pfadzuordnung (erweitert)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Remote path mappings are rarely needed. Use them only when Scryer and this download client see the same download folder at different filesystem paths.",
-  "settings.downloadClientRemotePathMappingsRemoteLabel": "Remote Path",
+    "Remote-Pfadzuordnungen werden selten benötigt. Verwende sie nur, wenn Scryer und dieser Download-Client denselben Download-Ordner unter verschiedenen Dateisystempfaden sehen.",
+  "settings.downloadClientRemotePathMappingsRemoteLabel": "Remote-Pfad",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
-    "Path reported by the download client.",
-  "settings.downloadClientRemotePathMappingsLocalLabel": "Local Path",
+    "Vom Download-Client gemeldeter Pfad.",
+  "settings.downloadClientRemotePathMappingsLocalLabel": "Lokaler Pfad",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Path Scryer should use on this machine.",
-  "settings.downloadClientRemotePathMappingsAdd": "Add Mapping",
+    "Pfad, den Scryer auf diesem Rechner verwenden soll.",
+  "settings.downloadClientRemotePathMappingsAdd": "Zuordnung hinzufügen",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "No path mappings configured yet. Add one only if Scryer cannot read the path reported by the download client.",
-  "settings.downloadClientRemotePathMappingsExampleLabel": "Example",
+    "Noch keine Pfadzuordnungen konfiguriert. Füge nur eine hinzu, wenn Scryer den vom Download-Client gemeldeten Pfad nicht lesen kann.",
+  "settings.downloadClientRemotePathMappingsExampleLabel": "Beispiel",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
-    "Remote Path is required when a mapping row is present.",
+    "Der Remote-Pfad ist erforderlich, wenn eine Zuordnungszeile vorhanden ist.",
   "settings.downloadClientRemotePathMappingsLocalRequired":
-    "Local Path is required when a mapping row is present.",
+    "Der lokale Pfad ist erforderlich, wenn eine Zuordnungszeile vorhanden ist.",
   "settings.downloadClientRemotePathMappingsLocalAbsolute":
-    "Local Path must be an absolute path.",
+    "Der lokale Pfad muss ein absoluter Pfad sein.",
   "settings.downloadClientRemotePathMappingsRemoteDuplicate":
-    "Remote Path duplicates another mapping in this client.",
+    "Der Remote-Pfad doppelt eine andere Zuordnung in diesem Client.",
   "settings.downloadClientSabnzbdAuthHelp":
-    "SABnzbd supports either an API key or username/password. For Decypharr, this is typically host :8282, URL base /sabnzbd, username = your Arr URL, password = your Arr token.",
+    "SABnzbd unterstützt entweder einen API-Schlüssel oder Benutzername/Passwort. Für Decypharr ist das typischerweise Host :8282, URL-Basis /sabnzbd, Benutzername = deine Arr-URL, Passwort = dein Arr-Token.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "For NzbDav, point SAB-compatible completed downloads at the mounted completed-symlinks path, make sure Scryer can read that mount locally, and add remote path mappings if NzbDav reports a different visible path.",
+    "Für NzbDav: Richte SAB-kompatible abgeschlossene Downloads auf den eingehängten Pfad completed-symlinks, stelle sicher, dass Scryer diesen Einhängepunkt lokal lesen kann, und füge Remote-Pfadzuordnungen hinzu, wenn NzbDav einen anderen sichtbaren Pfad meldet.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "For Decypharr-backed qBittorrent, use your Arr URL as the username and your Arr token as the password.",
   "settings.downloadClientDecypharrFilesystemHelp":
@@ -6022,7 +6073,7 @@ const de: LocaleDictionary = {
     "Numerische ID aus den Indexer-Caps",
   "settings.indexerRoutingCustomCategoryAdd": "Hinzufügen",
   "settings.indexerRoutingIndexerCategories": "Auch auf diesem Indexer",
-  "settings.indexerCategorySeries": "Series",
+  "settings.indexerCategorySeries": "Serien",
   "settings.indexerCategoryMovies": "Filme",
   "settings.indexerCategoryOther": "Sonstige",
   "settings.indexerCategoryForeign": "Ausländisch",
@@ -6789,7 +6840,7 @@ const de: LocaleDictionary = {
   "title.defaultRootFolder": "Standard ({{path}})",
   "title.inheritDefault": "Standard erben",
   "title.monitoredSection": "{{facet}} überwacht",
-  "title.searchReleasesAction": "Search Releases",
+  "title.searchReleasesAction": "Releases suchen",
   "title.queueLatest": "Neuestes abrufen",
   "search.addConfigRequiredAudio": "Erforderliche Audiosprache",
   "search.addConfigPreferredAudio": "Bevorzugte Audiosprache",
@@ -7163,44 +7214,80 @@ const de: LocaleDictionary = {
   "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "Wähle ein Verzeichnis.",
   "lists.refusal.routeAudioLanguageUnknown":
     "Die Audiosprache einer Route kennt Scryer nicht.",
-  "lists.refusal.syncCapInvalid": "Die Höchstzahl an Titeln pro Synchronisierung muss mindestens 1 sein.",
-  "lists.refusal.disabled": "Diese Liste ist ausgeschaltet. Schalte sie ein, um sie zu synchronisieren.",
-  "lists.refusal.exclusionIdsRequired": "Ein Ausschluss braucht mindestens eine ID.",
+  "lists.refusal.syncCapInvalid":
+    "Die Höchstzahl an Titeln pro Synchronisierung muss mindestens 1 sein.",
+  "lists.refusal.disabled":
+    "Diese Liste ist ausgeschaltet. Schalte sie ein, um sie zu synchronisieren.",
+  "lists.refusal.exclusionIdsRequired":
+    "Ein Ausschluss braucht mindestens eine ID.",
   "lists.refusal.exclusionTitleRequired": "Ein Ausschluss braucht einen Titel.",
   "lists.refusal.accountRequired": "Wähle ein verbundenes Konto.",
-  "lists.refusal.accountReconnectRequired": "Verbinde dieses Konto erneut, um es weiter zu nutzen.",
-  "lists.refusal.accountProviderMismatch": "Dieses Konto gehört zu einem anderen Anbieter.",
-  "lists.refusal.accountIdentityMissing": "Der Anbieter hat nicht angegeben, wessen Konto das ist. Verbinde es erneut.",
-  "lists.refusal.accountIdentityUnverified": "Das Konto konnte nicht verifiziert werden. Verbinde es erneut.",
-  "lists.refusal.accountLinkingUnsupported": "Dieser Anbieter unterstützt das Verbinden eines Kontos nicht.",
-  "lists.refusal.accountLinkOriginInvalid": "Die Kontoverknüpfung kann nicht von dieser Adresse aus starten.",
-  "lists.refusal.accountLinksTooMany": "Zu viele Kontoverbindungen warten auf ihren Abschluss. Schließe eine ab oder warte, bis sie abläuft, und verbinde dann erneut.",
-  "lists.refusal.accountLinkResultInvalid": "Die Antwort des Anbieters war nicht verwendbar. Starte die Verbindung erneut.",
-  "lists.refusal.accountLinkIssuerInvalid": "Die Antwort kam nicht vom Anbieter. Starte die Verbindung erneut.",
-  "lists.refusal.accountKeyUnsupported": "Die Konten dieses Anbieters werden nicht mit einem Schlüssel verbunden.",
-  "lists.refusal.accountKeyRequired": "Dieser Anbieter verbindet sich mit deinem eigenen Schlüssel, und das installierte Anbieter-Plugin fragt nicht danach. Ein Administrator muss das Plugin aktualisieren.",
-  "lists.refusal.accountKeyInvalid": "Das sieht nicht wie ein Schlüssel aus. Füge ihn als eine Zeile ohne Leerzeichen ein.",
-  "lists.refusal.accountKeyRejected": "Der Anbieter hat diesen Schlüssel nicht akzeptiert. Prüfe, ob du ihn vollständig kopiert hast, und versuche es dann erneut.",
-  "lists.refusal.accountAuthUnavailable": "Kontoverbindungen sind auf diesem Server nicht verfügbar.",
-  "lists.refusal.accountAuthAccessDenied": "Der Anbieter hat keinen Zugriff gewährt. Verbinde erneut und genehmige die Anfrage.",
-  "lists.refusal.accountAuthAuthorizationFailed": "Der Anbieter hat die Genehmigung nicht akzeptiert. Starte die Verbindung erneut.",
-  "lists.refusal.accountAuthBusy": "Scryer bearbeitet gerade zu viele Kontoverbindungen. Versuche es gleich noch einmal.",
-  "lists.refusal.accountAuthInstanceUnrecognized": "Scryers Anmeldedienst konnte diesen Server nicht bestätigen. Versuche es in ein paar Minuten erneut. Passiert das weiterhin, sollte ein Administrator prüfen, ob die Uhr des Servers stimmt und ob er das Internet erreichen kann.",
-  "lists.refusal.accountAuthInvalidProviderApp": "Die eigene App dieses Servers für den Anbieter hat eine Rückrufadresse, die nicht zu der Adresse passt, unter der Scryer geöffnet wird. Ein Administrator muss sie in den Einstellungen des Anbieters korrigieren.",
-  "lists.refusal.accountAuthInvalidProviderResponse": "Die Antwort des Anbieters war nicht verwendbar. Starte die Verbindung erneut.",
-  "lists.refusal.accountAuthInvalidRequest": "Die Verbindungsanfrage war nicht verwendbar. Starte die Verbindung erneut.",
-  "lists.refusal.accountAuthProviderNotConfigured": "Dieser Anbieter ist noch nicht für Kontoverbindungen eingerichtet. Ein Administrator muss die Einrichtung des Anbieters abschließen.",
-  "lists.refusal.accountAuthProviderRejected": "Der Anbieter hat die Verbindung abgelehnt. Starte die Verbindung erneut.",
-  "lists.refusal.accountAuthProviderUnavailable": "Der Anbieter antwortet gerade nicht. Versuche es später erneut.",
-  "lists.refusal.accountAuthRateLimited": "Der Anbieter hat Scryer gebeten, langsamer zu machen. Warte eine Minute und versuche es dann erneut.",
-  "lists.refusal.accountAuthReconnectRequired": "Der Anbieter akzeptiert diese Anmeldung nicht mehr. Starte die Verbindung erneut.",
-  "lists.refusal.accountAuthRelayUnavailable": "Scryers Anmeldedienst antwortet gerade nicht. Versuche es später erneut.",
-  "lists.refusal.accountAuthTransportUnavailable": "Dieser Server konnte den Anbieter nicht erreichen. Prüfe seine Internetverbindung und versuche es dann erneut.",
-  "lists.refusal.accountAuthUnsupported": "Die Konten dieses Anbieters können nicht auf diese Weise verbunden werden.",
-  "lists.refusal.accountAuthUnsupportedProviderApp": "Dieser Anbieter nimmt keine eigene App an. Ein Administrator muss sie aus den Einstellungen des Anbieters entfernen.",
-  "lists.refusal.providerAppUnsupported": "Dieser Anbieter nimmt keine eigene App an.",
-  "lists.refusal.providerAppRedirectInvalid": "Die Weiterleitungs-URI ist keine gültige URL.",
-  "lists.refusal.providerAppIncomplete": "Eine Anbieter-App braucht eine Client-ID, ein Secret, wo der Anbieter eines verlangt, und eine gültige Konto-Rückruf-URI.",
+  "lists.refusal.accountReconnectRequired":
+    "Verbinde dieses Konto erneut, um es weiter zu nutzen.",
+  "lists.refusal.accountProviderMismatch":
+    "Dieses Konto gehört zu einem anderen Anbieter.",
+  "lists.refusal.accountIdentityMissing":
+    "Der Anbieter hat nicht angegeben, wessen Konto das ist. Verbinde es erneut.",
+  "lists.refusal.accountIdentityUnverified":
+    "Das Konto konnte nicht verifiziert werden. Verbinde es erneut.",
+  "lists.refusal.accountLinkingUnsupported":
+    "Dieser Anbieter unterstützt das Verbinden eines Kontos nicht.",
+  "lists.refusal.accountLinkOriginInvalid":
+    "Die Kontoverknüpfung kann nicht von dieser Adresse aus starten.",
+  "lists.refusal.accountLinksTooMany":
+    "Zu viele Kontoverbindungen warten auf ihren Abschluss. Schließe eine ab oder warte, bis sie abläuft, und verbinde dann erneut.",
+  "lists.refusal.accountLinkResultInvalid":
+    "Die Antwort des Anbieters war nicht verwendbar. Starte die Verbindung erneut.",
+  "lists.refusal.accountLinkIssuerInvalid":
+    "Die Antwort kam nicht vom Anbieter. Starte die Verbindung erneut.",
+  "lists.refusal.accountKeyUnsupported":
+    "Die Konten dieses Anbieters werden nicht mit einem Schlüssel verbunden.",
+  "lists.refusal.accountKeyRequired":
+    "Dieser Anbieter verbindet sich mit deinem eigenen Schlüssel, und das installierte Anbieter-Plugin fragt nicht danach. Ein Administrator muss das Plugin aktualisieren.",
+  "lists.refusal.accountKeyInvalid":
+    "Das sieht nicht wie ein Schlüssel aus. Füge ihn als eine Zeile ohne Leerzeichen ein.",
+  "lists.refusal.accountKeyRejected":
+    "Der Anbieter hat diesen Schlüssel nicht akzeptiert. Prüfe, ob du ihn vollständig kopiert hast, und versuche es dann erneut.",
+  "lists.refusal.accountAuthUnavailable":
+    "Kontoverbindungen sind auf diesem Server nicht verfügbar.",
+  "lists.refusal.accountAuthAccessDenied":
+    "Der Anbieter hat keinen Zugriff gewährt. Verbinde erneut und genehmige die Anfrage.",
+  "lists.refusal.accountAuthAuthorizationFailed":
+    "Der Anbieter hat die Genehmigung nicht akzeptiert. Starte die Verbindung erneut.",
+  "lists.refusal.accountAuthBusy":
+    "Scryer bearbeitet gerade zu viele Kontoverbindungen. Versuche es gleich noch einmal.",
+  "lists.refusal.accountAuthInstanceUnrecognized":
+    "Scryers Anmeldedienst konnte diesen Server nicht bestätigen. Versuche es in ein paar Minuten erneut. Passiert das weiterhin, sollte ein Administrator prüfen, ob die Uhr des Servers stimmt und ob er das Internet erreichen kann.",
+  "lists.refusal.accountAuthInvalidProviderApp":
+    "Die eigene App dieses Servers für den Anbieter hat eine Rückrufadresse, die nicht zu der Adresse passt, unter der Scryer geöffnet wird. Ein Administrator muss sie in den Einstellungen des Anbieters korrigieren.",
+  "lists.refusal.accountAuthInvalidProviderResponse":
+    "Die Antwort des Anbieters war nicht verwendbar. Starte die Verbindung erneut.",
+  "lists.refusal.accountAuthInvalidRequest":
+    "Die Verbindungsanfrage war nicht verwendbar. Starte die Verbindung erneut.",
+  "lists.refusal.accountAuthProviderNotConfigured":
+    "Dieser Anbieter ist noch nicht für Kontoverbindungen eingerichtet. Ein Administrator muss die Einrichtung des Anbieters abschließen.",
+  "lists.refusal.accountAuthProviderRejected":
+    "Der Anbieter hat die Verbindung abgelehnt. Starte die Verbindung erneut.",
+  "lists.refusal.accountAuthProviderUnavailable":
+    "Der Anbieter antwortet gerade nicht. Versuche es später erneut.",
+  "lists.refusal.accountAuthRateLimited":
+    "Der Anbieter hat Scryer gebeten, langsamer zu machen. Warte eine Minute und versuche es dann erneut.",
+  "lists.refusal.accountAuthReconnectRequired":
+    "Der Anbieter akzeptiert diese Anmeldung nicht mehr. Starte die Verbindung erneut.",
+  "lists.refusal.accountAuthRelayUnavailable":
+    "Scryers Anmeldedienst antwortet gerade nicht. Versuche es später erneut.",
+  "lists.refusal.accountAuthTransportUnavailable":
+    "Dieser Server konnte den Anbieter nicht erreichen. Prüfe seine Internetverbindung und versuche es dann erneut.",
+  "lists.refusal.accountAuthUnsupported":
+    "Die Konten dieses Anbieters können nicht auf diese Weise verbunden werden.",
+  "lists.refusal.accountAuthUnsupportedProviderApp":
+    "Dieser Anbieter nimmt keine eigene App an. Ein Administrator muss sie aus den Einstellungen des Anbieters entfernen.",
+  "lists.refusal.providerAppUnsupported":
+    "Dieser Anbieter nimmt keine eigene App an.",
+  "lists.refusal.providerAppRedirectInvalid":
+    "Die Weiterleitungs-URI ist keine gültige URL.",
+  "lists.refusal.providerAppIncomplete":
+    "Eine Anbieter-App braucht eine Client-ID, ein Secret, wo der Anbieter eines verlangt, und eine gültige Konto-Rückruf-URI.",
   "requests.requestedAudioLanguages": "Angefragte Audiosprachen",
   "requests.requestedRequiredAudio": "Erforderlich: {{languages}}",
   "requests.requestedPreferredAudio": "Bevorzugt: {{languages}}",
@@ -7451,7 +7538,7 @@ const de: LocaleDictionary = {
   "queue.state.paused": "Pausiert",
   "queue.state.completed": "Abgeschlossen",
   "queue.state.importedSeeding": "Importiert · Seeding",
-  "queue.state.importing": "Importing",
+  "queue.state.importing": "Wird importiert",
   "queue.state.importPending": "Import ausstehend",
   "queue.state.waitingForDiskSpace": "Wartet auf Speicherplatz",
   "activity.refreshTimedOut": "Zeitüberschreitung bei der Aktualisierung",
@@ -7473,9 +7560,9 @@ const de: LocaleDictionary = {
   "queue.state.unknown": "Unbekannt",
   "queue.manualImport": "Manueller Import",
   "queue.manualImporting": "Wird zur Warteschlange hinzugefügt…",
-  "queue.transfer.copying": "Copying",
-  "queue.transfer.extracting": "Extracting",
-  "queue.transfer.finalizing": "Finalizing",
+  "queue.transfer.copying": "Wird kopiert",
+  "queue.transfer.extracting": "Wird entpackt",
+  "queue.transfer.finalizing": "Wird abgeschlossen",
   "queue.manualImportQueued": "Manueller Import eingereiht.",
   "queue.manualImportFailed": "Manueller Import fehlgeschlagen.",
   "queue.manualImportMultipleEpisodes": "Mehrere Episoden in dieser Datei",
@@ -8400,7 +8487,7 @@ const de: LocaleDictionary = {
   "settings.pp.fireAndForget": "Feuer & Vergessen",
   "settings.pp.executionMode": "Ausführungsmodus",
   "settings.pp.timeout": "Timeout (Sekunden)",
-  "settings.pp.timeoutLabel": "Timeout",
+  "settings.pp.timeoutLabel": "Zeitlimit",
   "settings.pp.priority": "Priorität",
   "settings.pp.priorityHelp": "Die niedrigere Nummer wird zuerst ausgeführt.",
   "settings.pp.facets": "Gilt für",
@@ -8476,7 +8563,7 @@ const de: LocaleDictionary = {
   "settings.pluginOfficial": "Offiziell",
   "settings.pluginVerifiedCommunity": "Verifizierte Community",
   "settings.pluginUnverified": "Nicht verifiziert",
-  "settings.pluginOverride": "Override",
+  "settings.pluginOverride": "Überschreibung",
   "settings.pluginVersion": "v{{version}}",
   "settings.pluginUpdateAvailable": "Update: v{{version}}",
   "settings.pluginUpgrade": "Auf v{{version}} aktualisieren",
@@ -8486,7 +8573,7 @@ const de: LocaleDictionary = {
   "status.pluginInstallAlreadyInProgress":
     "Plugin '{{name}}' wird bereits installiert oder aktualisiert.",
   "status.pluginInstallFailedWithReason":
-    "Failed to install plugin '{{name}}': {{reason}}",
+    "Plugin „{{name}}“ konnte nicht installiert werden: {{reason}}",
   "status.pluginRevertedToBundled":
     "Plugin '{{name}}' wurde auf die integrierte Version zurückgesetzt.",
   "status.pluginUninstalled": "Plugin '{{name}}' deinstalliert.",
@@ -8494,7 +8581,7 @@ const de: LocaleDictionary = {
   "status.pluginsUpgradeQueued": "Upgrades für {{count}} Plugins eingereiht.",
   "status.pluginAutoUpdateSettingsSaved":
     "Einstellung für automatische Plugin-Updates gespeichert.",
-  "status.pluginToggled": "Plugin '{{name}}' {{state}}.",
+  "status.pluginToggled": "Plugin „{{name}}“ {{state}}.",
   "status.catalogRefreshed": "Plugin-Katalog aktualisiert.",
   "form.indexerNamePlaceholder": "Mein Newznab-Indexer",
   "form.indexerRateLimitSeconds":
@@ -9487,7 +9574,7 @@ const de: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Keine Benachrichtigungs-Plugins installiert. Installiere zuerst ein Benachrichtigungs-Plugin auf der Plugins-Seite.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
+    "„Import abgeschlossen“ ist der übliche Auslöser für einen Jellyfin-/Silo-Scan nach dem Import. Hier sind nur Jellyfin-/Silo-Ereignisse verfügbar, die die Bibliothek aktualisieren können.",
   "settings.notificationEvent.grab": "Release geholt",
   "settings.notificationEvent.download": "Download gescheitert",
   "settings.notificationEvent.upgrade": "Upgrade importiert",
@@ -9766,7 +9853,7 @@ const de: LocaleDictionary = {
   "setup.testing": "Wird getestet…",
   "setup.couldntConnect": "Verbindung fehlgeschlagen",
   "setup.enterUrlAndKey": "URL & API-Schlüssel zur Prüfung eingeben",
-  "setup.apiKeyHelpHint": "Settings → General",
+  "setup.apiKeyHelpHint": "Einstellungen → Allgemein",
   "setup.secretDraftOtherUserWarning":
     "Ein anderer Benutzer hat einen gespeicherten Importentwurf. Wenn du hier deine eigenen Schlüssel eingibst, werden seine gespeicherten Zugangsdaten ersetzt.",
   "setup.sourceRoots": "Quell-Stammordner",
@@ -10649,15 +10736,11 @@ const de: LocaleDictionary = {
     "Diese Bibliothek hat keinen weiteren Stammordner als Ziel. Füge der Bibliothek einen hinzu oder verschiebe den Titel in eine andere Bibliothek.",
   "move.back": "Zurück",
   "move.next": "Weiter",
-  "move.destinationRootHelp":
-    "Das Ändern des Ziels öffnet den Verschiebe-Ablauf, statt den Titel zu speichern.",
   "move.destinationNoSelection": "Es sind keine Titel ausgewählt.",
   "move.destinationMixedSourceLibraries":
     "Die Auswahl umfasst mehrere Bibliotheken; verschiebe jeweils nur eine Bibliothek.",
   "move.destinationCrossLibraryNotice":
     "Diese Titel verlassen ihre aktuelle Bibliothek und gehören danach zu {{library}}.",
-  "move.destinationLibraryInMoveWorkflow":
-    "Wähle eine andere Bibliothek im Verschiebe-Workflow, nachdem du ein Ziel-Stammverzeichnis gewählt hast.",
   "move.transferIntoLibrary": "Wird nach {{library}} übertragen.",
   "move.sameNameWarning":
     "In {{library}} gibt es bereits einen Titel namens „{{title}}“. Scryer führt niemals anhand des Namens zusammen, daher bleiben nach dieser Übertragung zwei Titel mit diesem Namen bestehen.",
@@ -10697,10 +10780,13 @@ const de: LocaleDictionary = {
   "move.methodManaged": "Scryer verschiebt die Dateien",
   "move.methodManual": "Ich verschiebe die Dateien selbst",
   "move.manualLoading": "Ordneranweisungen werden geladen …",
-  "move.manualInstructions": "Verschiebe die Dateien, komm dann zurück und klicke auf „Weiter“.",
+  "move.manualInstructions":
+    "Verschiebe die Dateien, komm dann zurück und klicke auf „Weiter“.",
   "move.changeDestination": "Ziel ändern",
-  "move.manualMappingChanged": "Die Katalogorte haben sich geändert. Prüfe die aktualisierten Ordner, bevor du erneut auf „Weiter“ klickst.",
-  "move.manualStructure": "Verwende die Zielordner unten und behalte Dateinamen und relative Verzeichnisse bei. „Weiter“ aktualisiert den Katalog und vertraut darauf, dass du die Dateien verschoben hast; Scryer prüft oder ändert sie nicht.",
+  "move.manualMappingChanged":
+    "Die Katalogorte haben sich geändert. Prüfe die aktualisierten Ordner, bevor du erneut auf „Weiter“ klickst.",
+  "move.manualStructure":
+    "Verwende die Zielordner unten und behalte Dateinamen und relative Verzeichnisse bei. „Weiter“ aktualisiert den Katalog und vertraut darauf, dass du die Dateien verschoben hast; Scryer prüft oder ändert sie nicht.",
   "move.manualSource": "Aktueller Ordner",
   "move.manualDestination": "Verschieben in Ordner",
   "move.retryInstructions": "Anweisungen neu laden",
@@ -10746,7 +10832,8 @@ const de: LocaleDictionary = {
   "move.transferVerifyProgress": "Prüfung",
   "move.transferNoFiles": "Keine Dateiübertragungen für diesen Titel.",
   "move.transferFileState.QUEUED": "In Warteschlange",
-  "move.transferFileState.WAITING_FOR_STORAGE": "Wartet auf Speicher · Prüfung alle 2 Min.",
+  "move.transferFileState.WAITING_FOR_STORAGE":
+    "Wartet auf Speicher · Prüfung alle 2 Min.",
   "move.transferFileState.DUPLICATE": "Duplikat (keine Kopie)",
   "move.transferFileState.MOVING": "Wird verschoben",
   "move.transferFileState.VERIFYING": "Wird geprüft",
@@ -10770,8 +10857,10 @@ const de: LocaleDictionary = {
   "move.transferRange": "{{from}}–{{to}} von {{total}}",
   "move.transferPrevious": "Zurück",
   "move.transferNext": "Weiter",
-  "move.transferActive": "{{copying}} werden verschoben · {{verifying}} werden geprüft",
-  "move.transferActiveRecording": "{{copying}} werden verschoben · {{verifying}} werden geprüft · {{recording}} werden gespeichert",
+  "move.transferActive":
+    "{{copying}} werden verschoben · {{verifying}} werden geprüft",
+  "move.transferActiveRecording":
+    "{{copying}} werden verschoben · {{verifying}} werden geprüft · {{recording}} werden gespeichert",
   "move.transferTitleRecording": "Ergebnisse werden gespeichert",
   "move.transferDetailPending": "Keine weiteren Details verfügbar.",
   "move.assetRenamedAs": "{{from}} → {{to}}",
@@ -10791,26 +10880,40 @@ const de: LocaleDictionary = {
   "move.retryNotPossible": "Dieser Vorgang kann nicht erneut versucht werden.",
   "move.retryFailed": "Der Vorgang konnte nicht erneut versucht werden.",
   "move.abandonAction": "Aufgeben",
-  "move.abandonRequested": "Aufgegeben. Seine Titel und Stammordner sind freigegeben; abgeschlossene Titel bleiben unverändert, und „Erneut versuchen“ verschiebt den Rest, sobald der Speicher wieder da ist.",
+  "move.abandonRequested":
+    "Aufgegeben. Seine Titel und Stammordner sind freigegeben; abgeschlossene Titel bleiben unverändert, und „Erneut versuchen“ verschiebt den Rest, sobald der Speicher wieder da ist.",
   "move.abandonNotPossible": "Dieser Vorgang wurde bereits gestoppt.",
   "move.abandonFailed": "Der Vorgang konnte nicht aufgegeben werden.",
   "move.stalledNoRunner": "Kein Ausführer",
-  "move.stalledGuidance": "Kein Ausführer bearbeitet diesen Vorgang. Ist der Speicher wieder da, klicke auf „Fortsetzen“. Kommt er nicht zurück, klicke auf „Aufgeben“, um seine Titel und Stammordner freizugeben; danach steht „Erneut versuchen“ zur Verfügung.",
+  "move.stalledGuidance":
+    "Kein Ausführer bearbeitet diesen Vorgang. Ist der Speicher wieder da, klicke auf „Fortsetzen“. Kommt er nicht zurück, klicke auf „Aufgeben“, um seine Titel und Stammordner freizugeben; danach steht „Erneut versuchen“ zur Verfügung.",
   "move.planAgainAction": "Neu planen",
   "move.planAgainTitleAction": "Diesen Titel neu planen",
   "move.planAgainFailed": "Der Verschiebedialog konnte nicht geöffnet werden.",
-  "move.planAgainCatalogBlocked": "{{count}} Titel werden bei „Neu planen“ ausgelassen, weil ihre Katalogaktualisierung nach der Prüfung der Dateien nicht abgeschlossen wurde; „Erneut versuchen“ schließt sie ab.",
-  "move.reason.ownership_conflict": "Ein anderer Vorgang hält noch einige dieser Titel oder Stammordner. Warte, bis er abgeschlossen ist (oder brich ihn ab), und versuche es dann erneut.",
-  "move.reason.storage_error": "Eine Datei konnte nicht gelesen oder geschrieben werden. Aus der Quelle wurde nichts entfernt. Behebe das Speicherproblem (freier Speicher, Berechtigungen, Einhängepunkt) und versuche es dann erneut; bereits geprüfte Dateien werden nicht erneut kopiert.",
-  "move.reason.verification_mismatch": "Eine kopierte Datei stimmte nicht mit ihrer Quelle überein. Die Quelle ist unangetastet, und der Kopie wird nicht vertraut. Versuche es erneut; schlägt dieselbe Datei wieder fehl, prüfe den Zieldatenträger.",
-  "move.reason.stale_plan": "Nach der Vorschau hat sich etwas am Plan geändert. Abgeschlossene Titel sind konsistent. Plane die Verschiebung neu, um mit einer frischen Vorschau fortzufahren.",
-  "move.reason.merge_unavailable": "Dieser Titel kann nicht mehr mit seinem Ziel zusammengeführt werden. Korrigiere den Zieltitel (oder wähle ihn ab) und plane die Verschiebung dann neu.",
-  "move.reason.catalog_write_failed": "Die Dateien wurden kopiert und geprüft, aber die Katalogaktualisierung ist fehlgeschlagen. Aus der Quelle wurde nichts entfernt. Versuche es erneut, um die Katalogaktualisierung abzuschließen; plane keine neue Verschiebung für diesen Titel, bis sie gelingt.",
-  "move.reason.source_cleanup_failed": "Die Verschiebung ist abgeschlossen, aber die alte Kopie konnte nicht entfernt werden. Versuche es erneut, um sie zu entfernen, oder bestätige, dass der Titel vom neuen Ort abgespielt wird, und lösche den alten Ordner selbst.",
-  "move.reason.stranded": "Dieser Vorgang wurde angenommen, lief aber nie. Versuche es erneut oder plane die Verschiebung neu.",
-  "move.reason.canceled": "An einer Titelgrenze abgebrochen. Abgeschlossene Titel bleiben unverändert; versuche es erneut, um den Rest zu verschieben.",
-  "move.reason.abandoned": "Aufgegeben. Abgeschlossene Titel bleiben unverändert. Versuche es erneut, sobald der Speicher wieder da ist.",
-  "move.reason.root_unavailable": "Ein Stammordner, den dieser Vorgang braucht, ist nicht verfügbar. Setze fort, sobald er wieder eingehängt ist, oder gib den Vorgang auf, um seine Titel freizugeben.",
+  "move.planAgainCatalogBlocked":
+    "{{count}} Titel werden bei „Neu planen“ ausgelassen, weil ihre Katalogaktualisierung nach der Prüfung der Dateien nicht abgeschlossen wurde; „Erneut versuchen“ schließt sie ab.",
+  "move.reason.ownership_conflict":
+    "Ein anderer Vorgang hält noch einige dieser Titel oder Stammordner. Warte, bis er abgeschlossen ist (oder brich ihn ab), und versuche es dann erneut.",
+  "move.reason.storage_error":
+    "Eine Datei konnte nicht gelesen oder geschrieben werden. Aus der Quelle wurde nichts entfernt. Behebe das Speicherproblem (freier Speicher, Berechtigungen, Einhängepunkt) und versuche es dann erneut; bereits geprüfte Dateien werden nicht erneut kopiert.",
+  "move.reason.verification_mismatch":
+    "Eine kopierte Datei stimmte nicht mit ihrer Quelle überein. Die Quelle ist unangetastet, und der Kopie wird nicht vertraut. Versuche es erneut; schlägt dieselbe Datei wieder fehl, prüfe den Zieldatenträger.",
+  "move.reason.stale_plan":
+    "Nach der Vorschau hat sich etwas am Plan geändert. Abgeschlossene Titel sind konsistent. Plane die Verschiebung neu, um mit einer frischen Vorschau fortzufahren.",
+  "move.reason.merge_unavailable":
+    "Dieser Titel kann nicht mehr mit seinem Ziel zusammengeführt werden. Korrigiere den Zieltitel (oder wähle ihn ab) und plane die Verschiebung dann neu.",
+  "move.reason.catalog_write_failed":
+    "Die Dateien wurden kopiert und geprüft, aber die Katalogaktualisierung ist fehlgeschlagen. Aus der Quelle wurde nichts entfernt. Versuche es erneut, um die Katalogaktualisierung abzuschließen; plane keine neue Verschiebung für diesen Titel, bis sie gelingt.",
+  "move.reason.source_cleanup_failed":
+    "Die Verschiebung ist abgeschlossen, aber die alte Kopie konnte nicht entfernt werden. Versuche es erneut, um sie zu entfernen, oder bestätige, dass der Titel vom neuen Ort abgespielt wird, und lösche den alten Ordner selbst.",
+  "move.reason.stranded":
+    "Dieser Vorgang wurde angenommen, lief aber nie. Versuche es erneut oder plane die Verschiebung neu.",
+  "move.reason.canceled":
+    "An einer Titelgrenze abgebrochen. Abgeschlossene Titel bleiben unverändert; versuche es erneut, um den Rest zu verschieben.",
+  "move.reason.abandoned":
+    "Aufgegeben. Abgeschlossene Titel bleiben unverändert. Versuche es erneut, sobald der Speicher wieder da ist.",
+  "move.reason.root_unavailable":
+    "Ein Stammordner, den dieser Vorgang braucht, ist nicht verfügbar. Setze fort, sobald er wieder eingehängt ist, oder gib den Vorgang auf, um seine Titel freizugeben.",
   "move.class.ROOT_MOVE": "Verschieben in das Ziel-Stammverzeichnis",
   "move.class.CROSS_LIBRARY_TRANSFER": "Übertragung in eine andere Bibliothek",
   "move.class.CATALOG_ONLY": "Nur Katalog (keine Dateien auf der Festplatte)",
@@ -10848,7 +10951,8 @@ const de: LocaleDictionary = {
   "move.checkpointState.SKIPPED": "Übersprungen",
   "move.checkpointState.BLOCKED": "Blockiert",
   "move.checkpointState.FAILED": "Fehlgeschlagen",
-  "move.operationType.TITLE_FOLDER_RECOVERY": "Wiederherstellung des Titelordners (Originale bleiben erhalten)",
+  "move.operationType.TITLE_FOLDER_RECOVERY":
+    "Wiederherstellung des Titelordners (Originale bleiben erhalten)",
   "move.operationType.FOLDER_REASSIGNMENT": "Ordnerneuzuordnung",
   "move.operationType.ROOT_MOVE": "Stammverzeichnis-Verschiebung",
   "move.operationType.ROOT_CHANGE": "Stammverzeichnis-Änderung",
@@ -11031,15 +11135,23 @@ const de: LocaleDictionary = {
   "indexerSearch.advanced.maxAge": "Max. Alter",
   "indexerSearch.advanced.limit": "Ergebnisgrenze",
   "indexerSearch.page.next": "Nächste Seite",
-  "indexerSearch.page.localSort": "Sortierung und Filter gelten für diese Seite. Jede neue Seite folgt der Reihenfolge des Servers, neueste zuerst.",
-  "indexerSearch.page.pending": "Einige Indexer suchen noch. Fahre fort, um nach weiteren Ergebnissen zu sehen.",
-  "indexerSearch.error.capacity": "Der Suchcache ist voll. Starte eine neue Suche, nachdem andere Suchen abgeschlossen sind.",
-  "indexerSearch.error.cursor": "Ein Indexer hat seinen Seitencursor wiederholt und kann diese Suche nicht fortsetzen.",
-  "indexerSearch.error.offset": "Diese Suchfortsetzung ist ungültig. Starte die Suche erneut.",
+  "indexerSearch.page.localSort":
+    "Sortierung und Filter gelten für diese Seite. Jede neue Seite folgt der Reihenfolge des Servers, neueste zuerst.",
+  "indexerSearch.page.pending":
+    "Einige Indexer suchen noch. Fahre fort, um nach weiteren Ergebnissen zu sehen.",
+  "indexerSearch.error.capacity":
+    "Der Suchcache ist voll. Starte eine neue Suche, nachdem andere Suchen abgeschlossen sind.",
+  "indexerSearch.error.cursor":
+    "Ein Indexer hat seinen Seitencursor wiederholt und kann diese Suche nicht fortsetzen.",
+  "indexerSearch.error.offset":
+    "Diese Suchfortsetzung ist ungültig. Starte die Suche erneut.",
   "indexerSearch.error.cancelled": "Diese Suche wurde abgebrochen.",
-  "indexerSearch.error.expired": "Diese Seite ist abgelaufen. Starte die Suche erneut.",
-  "indexerSearch.error.limited": "Alle ausgewählten Indexer pausieren gerade. Versuche es später erneut.",
-  "indexerSearch.error.unavailable": "Kein ausgewählter Indexer konnte diese Suche beantworten.",
+  "indexerSearch.error.expired":
+    "Diese Seite ist abgelaufen. Starte die Suche erneut.",
+  "indexerSearch.error.limited":
+    "Alle ausgewählten Indexer pausieren gerade. Versuche es später erneut.",
+  "indexerSearch.error.unavailable":
+    "Kein ausgewählter Indexer konnte diese Suche beantworten.",
   "indexerSearch.unit.gib": "GiB",
   "indexerSearch.unit.days": "Tage",
   "indexerSearch.unit.perIndexer": "pro Indexer",
@@ -11062,20 +11174,28 @@ const de: LocaleDictionary = {
   "indexerSearch.skipReason.backedOffUntil": "Pausiert bis {{time}}",
   "indexerSearch.skipReason.noTextSearch": "Unterstützt keine Textsuche",
   "indexerSearch.skipReason.queryBudget": "Abfragebudget überschritten",
-  "indexerSearch.skipReason.queryBudgetUntil": "Abfragebudget bis {{time}} überschritten",
-  "indexerSearch.skipReason.queryBudgetRetryAfter": "Abfragebudget überschritten, kann in {{seconds}} s erneut abgefragt werden",
-  "indexerSearch.queryBudget.partlySearched": "Teilweise durchsucht: Das Abfragebudget hat die restlichen Anfragen gestoppt. Ergebnisse der gesendeten Anfragen bleiben erhalten.",
+  "indexerSearch.skipReason.queryBudgetUntil":
+    "Abfragebudget bis {{time}} überschritten",
+  "indexerSearch.skipReason.queryBudgetRetryAfter":
+    "Abfragebudget überschritten, kann in {{seconds}} s erneut abgefragt werden",
+  "indexerSearch.queryBudget.partlySearched":
+    "Teilweise durchsucht: Das Abfragebudget hat die restlichen Anfragen gestoppt. Ergebnisse der gesendeten Anfragen bleiben erhalten.",
   "indexerSearch.caps.fresh": "Fähigkeiten aus zwischengespeichertem Snapshot",
   "indexerSearch.caps.managed": "Fähigkeiten vom verwalteten Indexer",
   "indexerSearch.caps.refreshed": "Fähigkeiten aktualisiert",
   "indexerSearch.caps.stale": "Vorherige Fähigkeiten werden verwendet",
-  "indexerSearch.caps.permissive": "Fähigkeiten unbekannt; angeforderte Suche wird versucht",
+  "indexerSearch.caps.permissive":
+    "Fähigkeiten unbekannt; angeforderte Suche wird versucht",
   "indexerSearch.caps.provider": "Vom Anbieter angegebene Fähigkeiten",
   "indexerSearch.caps.unknown": "Quelle der Fähigkeiten nicht verfügbar",
-  "indexerSearch.caps.refreshFailed": "Aktualisierung der Fähigkeiten fehlgeschlagen",
-  "indexerSearch.caps.refreshDeferred": "Aktualisierung der Fähigkeiten zurückgestellt",
-  "indexerSearch.caps.refreshUnavailable": "Aktualisierung der Fähigkeiten nicht verfügbar",
-  "indexerSearch.caps.retryAfter": "Wartezeit des Anbieters: {{seconds}} Sekunden",
+  "indexerSearch.caps.refreshFailed":
+    "Aktualisierung der Fähigkeiten fehlgeschlagen",
+  "indexerSearch.caps.refreshDeferred":
+    "Aktualisierung der Fähigkeiten zurückgestellt",
+  "indexerSearch.caps.refreshUnavailable":
+    "Aktualisierung der Fähigkeiten nicht verfügbar",
+  "indexerSearch.caps.retryAfter":
+    "Wartezeit des Anbieters: {{seconds}} Sekunden",
   "indexerSearch.health.retryFailed": "Fehlgeschlagene wiederholen",
   "indexerSearch.refine.title": "Eingrenzen",
   "indexerSearch.refine.reset": "Zurücksetzen",
@@ -11113,7 +11233,8 @@ const de: LocaleDictionary = {
   "indexerSearch.row.expand": "Details anzeigen",
   "indexerSearch.row.collapse": "Details ausblenden",
   "indexerSearch.row.grabs": "{{count}} Grabs",
-  "indexerSearch.row.swarm": "{{seeders}} Seeder · {{leechers}} Leecher · {{peers}} Peers",
+  "indexerSearch.row.swarm":
+    "{{seeders}} Seeder · {{leechers}} Leecher · {{peers}} Peers",
   "indexerSearch.protocol.nzb": "NZB",
   "indexerSearch.protocol.torrent": "Torrent",
   "indexerSearch.protocol.http": "HTTP",
@@ -11166,8 +11287,6 @@ const de: LocaleDictionary = {
   "grabDialog.client": "Download-Client",
   "grabDialog.client.placeholder": "Download-Client wählen",
   "grabDialog.client.none": "Kein Download-Client ist aktiviert.",
-  "grabDialog.importPath": "Importpfad",
-  "grabDialog.importPath.clientDefault": "Standard des Download-Clients",
   "grabDialog.option.replace":
     "Die vorhandene Datei durch dieses Release ersetzen",
   "grabDialog.option.acknowledge":
@@ -11183,9 +11302,11 @@ const de: LocaleDictionary = {
   // ── Anfrageregeln ───────────────────────────────────────────────────
   "settings.requestRules": "Anfrageregeln",
   "settings.noRequestRulesFound": "Noch keine Anfrageregeln.",
-  "settings.requestRulesDefault": "Ohne aktivierte Regel werden Anfragen von Mitgliedern mit automatischer Genehmigung genehmigt, und jede andere Anfrage wartet auf Prüfung.",
+  "settings.requestRulesDefault":
+    "Ohne aktivierte Regel werden Anfragen von Mitgliedern mit automatischer Genehmigung genehmigt, und jede andere Anfrage wartet auf Prüfung.",
   "settings.requestRuleEnabledUpdated": "{{name}} aktualisiert.",
-  "settings.requestRuleRequesterFieldsHint": "Diese Regel liest Felder zur anfragenden Person und benötigt zum Speichern die Berechtigung zur Rechteverwaltung.",
+  "settings.requestRuleRequesterFieldsHint":
+    "Diese Regel liest Felder zur anfragenden Person und benötigt zum Speichern die Berechtigung zur Rechteverwaltung.",
   "settings.requestRuleLibraries": "Bibliotheken",
   "settings.requestRuleLibrariesAll": "Alle Bibliotheken",
   "settings.requestRuleLibrariesHelp":
@@ -11230,7 +11351,8 @@ const de: LocaleDictionary = {
   "settings.requestPreviewHideInput": "Eingabe ausblenden",
   "settings.requestPreviewInputUnavailable":
     "Das Eingabedokument konnte nicht gelesen werden.",
-  "settings.requestPreviewUndefinedTags": "Definiere diese unter Einstellungen › Tags, bevor sie angewendet werden können.",
+  "settings.requestPreviewUndefinedTags":
+    "Definiere diese unter Einstellungen › Tags, bevor sie angewendet werden können.",
   "settings.requestDecisionsTitle": "Jüngste Entscheidungen",
   "settings.requestNavRules": "Regeln",
   "settings.requestNavTry": "Anfrage ausprobieren",
@@ -11244,44 +11366,75 @@ const de: LocaleDictionary = {
   "settings.requestDecisionsEmpty": "Noch keine Entscheidungen festgehalten.",
   "settings.requestDecisionsPolicySaid": "Die Regeln sagten {{outcome}}.",
   "settings.requestDecisionNoVotes": "Keine Regel hat abgestimmt.",
-  "settings.requestDecisionOtherRules": "Weitere ausgewertete Regeln: {{count}}",
+  "settings.requestDecisionOtherRules":
+    "Weitere ausgewertete Regeln: {{count}}",
   "settings.requestDecisionHeld": "zurückgehalten",
   "settings.requestTemplateGallery": "Einstiegsregeln",
-  "settings.requestTemplateGalleryTagNote": "Eine Vorlage, die ein Tag ausgibt, braucht dieses Tag unter Einstellungen › Tags; nicht definierte Tags werden verworfen, wenn über eine Anfrage entschieden wird.",
+  "settings.requestTemplateGalleryTagNote":
+    "Eine Vorlage, die ein Tag ausgibt, braucht dieses Tag unter Einstellungen › Tags; nicht definierte Tags werden verworfen, wenn über eine Anfrage entschieden wird.",
   "settings.requestTemplateApply": "In den Editor laden",
   "settings.requestTemplatePersonTargetedBadge": "Nennt Personen",
-  "settings.requestTemplateNamedRequestersTitle": "Benannte anfragende Personen, familientaugliche Medien",
-  "settings.requestTemplateNamedRequestersDescription": "Genehmigt Anfragen von drei benannten Personen, wenn die Altersfreigabe familientauglich ist, und versieht die familienfreundlichsten davon mit einem Tag. Die Namen sind Platzhalter: Ersetze sie vor dem Speichern über die Kontoauswahl.",
-  "settings.requestTemplateShortLeaseTitle": "Kurze Reservierungen von einer Person",
-  "settings.requestTemplateShortLeaseDescription": "Genehmigt die Anfragen einer benannten Person, wenn sie die Medien höchstens zwei Wochen behalten möchte. Eine Anfrage, sie für immer zu behalten, hat keine Tageszahl und wird hier daher nicht genehmigt.",
-  "settings.requestTemplateLowResolutionTitle": "Anfragen mit niedriger Auflösung",
-  "settings.requestTemplateLowResolutionDescription": "Genehmigt die Anfragen einer benannten Person, wenn das gewählte Qualitätsprofil höchstens 720p erreicht.",
+  "settings.requestTemplateNamedRequestersTitle":
+    "Benannte anfragende Personen, familientaugliche Medien",
+  "settings.requestTemplateNamedRequestersDescription":
+    "Genehmigt Anfragen von drei benannten Personen, wenn die Altersfreigabe familientauglich ist, und versieht die familienfreundlichsten davon mit einem Tag. Die Namen sind Platzhalter: Ersetze sie vor dem Speichern über die Kontoauswahl.",
+  "settings.requestTemplateShortLeaseTitle":
+    "Kurze Reservierungen von einer Person",
+  "settings.requestTemplateShortLeaseDescription":
+    "Genehmigt die Anfragen einer benannten Person, wenn sie die Medien höchstens zwei Wochen behalten möchte. Eine Anfrage, sie für immer zu behalten, hat keine Tageszahl und wird hier daher nicht genehmigt.",
+  "settings.requestTemplateLowResolutionTitle":
+    "Anfragen mit niedriger Auflösung",
+  "settings.requestTemplateLowResolutionDescription":
+    "Genehmigt die Anfragen einer benannten Person, wenn das gewählte Qualitätsprofil höchstens 720p erreicht.",
   "settings.requestTemplateDenyAdultTitle": "Inhalte für Erwachsene ablehnen",
-  "settings.requestTemplateDenyAdultDescription": "Lehnt jede Anfrage nach Medien ab, die die Metadaten als Inhalte für Erwachsene kennzeichnen, und hält den Grund fest. Nennt niemanden und gilt daher für alle anfragenden Personen.",
-  "settings.requestTemplateMonthlyQuotaTitle": "Monatliches Genehmigungskontingent",
-  "settings.requestTemplateMonthlyQuotaDescription": "Schickt eine Anfrage zur Prüfung, sobald die anfragende Person in den letzten dreißig Tagen fünf genehmigte Anfragen hatte. Lehnt nie ab; bittet eine Person, sie sich anzusehen.",
-  "settings.requestTemplateHoldApprovalListsTitle": "Listenanfragen von Mitgliedern mit Genehmigungsrichtlinie zurückhalten",
-  "settings.requestTemplateHoldApprovalListsDescription": "Schickt eine Listenanfrage zur Prüfung, wenn für den Eigentümer der Liste die Listenrichtlinie „Genehmigung“ gilt. Manuelle Anfragen bleiben unangetastet.",
-  "settings.requestTemplateDenyPersonalListAbove1080pTitle": "Anfragen aus persönlichen Listen über 1080p ablehnen",
-  "settings.requestTemplateDenyPersonalListAbove1080pDescription": "Lehnt eine Anfrage aus der persönlichen Liste eines Mitglieds ab, wenn ihr Qualitätsprofil über 1080p hinausgeht. Öffentliche Listen und manuelle Anfragen bleiben unangetastet.",
+  "settings.requestTemplateDenyAdultDescription":
+    "Lehnt jede Anfrage nach Medien ab, die die Metadaten als Inhalte für Erwachsene kennzeichnen, und hält den Grund fest. Nennt niemanden und gilt daher für alle anfragenden Personen.",
+  "settings.requestTemplateMonthlyQuotaTitle":
+    "Monatliches Genehmigungskontingent",
+  "settings.requestTemplateMonthlyQuotaDescription":
+    "Schickt eine Anfrage zur Prüfung, sobald die anfragende Person in den letzten dreißig Tagen fünf genehmigte Anfragen hatte. Lehnt nie ab; bittet eine Person, sie sich anzusehen.",
+  "settings.requestTemplateHoldApprovalListsTitle":
+    "Listenanfragen von Mitgliedern mit Genehmigungsrichtlinie zurückhalten",
+  "settings.requestTemplateHoldApprovalListsDescription":
+    "Schickt eine Listenanfrage zur Prüfung, wenn für den Eigentümer der Liste die Listenrichtlinie „Genehmigung“ gilt. Manuelle Anfragen bleiben unangetastet.",
+  "settings.requestTemplateDenyPersonalListAbove1080pTitle":
+    "Anfragen aus persönlichen Listen über 1080p ablehnen",
+  "settings.requestTemplateDenyPersonalListAbove1080pDescription":
+    "Lehnt eine Anfrage aus der persönlichen Liste eines Mitglieds ab, wenn ihr Qualitätsprofil über 1080p hinausgeht. Öffentliche Listen und manuelle Anfragen bleiben unangetastet.",
   "settings.refReqTitle": "Referenz der Anfrageeingabe",
-  "settings.refReqIntro": "Eine Anfrageregel liest ein Dokument, das die Anfrage beschreibt, die Person, die sie gestellt hat, die Zielbibliothek und das, was Scryer über die Medien weiß. Fakten sind einfache Werte. Ein Fakt, den Scryer nicht beobachten konnte, fehlt einfach, und eine Regel, die einen fehlenden Fakt liest, hält die Anfrage für eine Person zurück, statt zu raten — diesen Schutz schreibst du nie selbst.",
+  "settings.refReqIntro":
+    "Eine Anfrageregel liest ein Dokument, das die Anfrage beschreibt, die Person, die sie gestellt hat, die Zielbibliothek und das, was Scryer über die Medien weiß. Fakten sind einfache Werte. Ein Fakt, den Scryer nicht beobachten konnte, fehlt einfach, und eine Regel, die einen fehlenden Fakt liest, hält die Anfrage für eine Person zurück, statt zu raten — diesen Schutz schreibst du nie selbst.",
   "settings.refReqOutputTitle": "Was eine Anfrageregel definiert",
-  "settings.refReqOutputIntro": "Eine Regel muss eine Stimme, einen Wert, der die Genehmigung gestaltet, oder add_tags definieren; eine Regel, die nichts davon definiert, wird beim Speichern abgelehnt. Wertköpfe nehmen einfache Literale mit :=.",
-  "settings.refReqOutputApprove": "approve — die Anfrage darf genehmigt werden, ohne dass eine Person sie sieht.",
-  "settings.refReqOutputDeny": "deny — die Anfrage wird abgelehnt. Regelübergreifend schlägt eine Ablehnung jede andere Stimme; innerhalb einer Regel hat manual Vorrang vor deny.",
-  "settings.refReqOutputManual": "manual — die Anfrage geht an eine Person, sofern keine andere Regel sie ablehnt. Eine Regel, die fehlschlägt oder zurückgehalten wird, zählt als manual.",
-  "settings.refReqOutputTags": "add_tags := [\"…\"] — Tags für den Titel, die nur bei einer Genehmigung angewendet werden.",
-  "settings.refReqOutputSetQualityProfile": "set_quality_profile := \"Profile name\" — mit diesem Qualitätsprofil statt des angefragten genehmigen.",
-  "settings.refReqOutputSetLeaseDays": "set_lease_days := 30 — mit dieser Reservierung genehmigen. 0 behält den Titel für immer; sonst 1 bis 3650 Tage.",
-  "settings.refReqOutputSetMonitor": "set_monitor := \"FUTURE_EPISODES\" — mit dieser Überwachung genehmigen: MONITORED oder UNMONITORED für Filme; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS oder NONE für Serien und Anime.",
-  "settings.refReqOutputSetMonitorSeasons": "set_monitor_seasons := [1] — genehmigen und nur diese Staffeln überwachen, für Serien und Anime. Ersetzt die angefragte Überwachung und lässt sich nicht mit set_monitor kombinieren.",
-  "settings.refReqOutputSetAudioLanguages": "set_required_audio_languages := [\"eng\"] und set_preferred_audio_languages := [\"jpn\", \"eng\"] — ersetzen die angefragten Listen der Audiosprachen.",
-  "settings.refReqOutputNotify": "notify := \"…\" — diese Benachrichtigung senden.",
-  "settings.refReqOutputShapingOutcome": "Eine automatisch genehmigte Anfrage erhält diese Werte. Bei einer zur Prüfung zurückgehaltenen Anfrage sieht die genehmigende Person sie als Vorschläge, und eine abgelehnte führt sie nur in ihrem Ablaufprotokoll auf. Setzen zwei Regeln unterschiedliche Werte für dasselbe, wird die Anfrage zur Prüfung zurückgehalten.",
-  "settings.refReqOutputNoSchedule": "Anfrageregeln haben keinen Zeitplan: Sie laufen bei jeder Anfrage und bei der Vorabprüfung der anfragenden Person.",
-  "settings.refReqOutputReasons": "reasons contains \"…\" — stabile Codes, die der anfragenden Person angezeigt werden.",
-  "settings.refReqOutputNoPackage": "Schreib keine package- oder import-Zeile. Scryer erzeugt beide und entfernt sie wieder, wenn es den Matcher an diesen Editor übergibt.",
+  "settings.refReqOutputIntro":
+    "Eine Regel muss eine Stimme, einen Wert, der die Genehmigung gestaltet, oder add_tags definieren; eine Regel, die nichts davon definiert, wird beim Speichern abgelehnt. Wertköpfe nehmen einfache Literale mit :=.",
+  "settings.refReqOutputApprove":
+    "approve — die Anfrage darf genehmigt werden, ohne dass eine Person sie sieht.",
+  "settings.refReqOutputDeny":
+    "deny — die Anfrage wird abgelehnt. Regelübergreifend schlägt eine Ablehnung jede andere Stimme; innerhalb einer Regel hat manual Vorrang vor deny.",
+  "settings.refReqOutputManual":
+    "manual — die Anfrage geht an eine Person, sofern keine andere Regel sie ablehnt. Eine Regel, die fehlschlägt oder zurückgehalten wird, zählt als manual.",
+  "settings.refReqOutputTags":
+    'add_tags := ["…"] — Tags für den Titel, die nur bei einer Genehmigung angewendet werden.',
+  "settings.refReqOutputSetQualityProfile":
+    'set_quality_profile := "Profile name" — mit diesem Qualitätsprofil statt des angefragten genehmigen.',
+  "settings.refReqOutputSetLeaseDays":
+    "set_lease_days := 30 — mit dieser Reservierung genehmigen. 0 behält den Titel für immer; sonst 1 bis 3650 Tage.",
+  "settings.refReqOutputSetMonitor":
+    'set_monitor := "FUTURE_EPISODES" — mit dieser Überwachung genehmigen: MONITORED oder UNMONITORED für Filme; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS oder NONE für Serien und Anime.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — genehmigen und nur diese Staffeln überwachen, für Serien und Anime. Ersetzt die angefragte Überwachung und lässt sich nicht mit set_monitor kombinieren.",
+  "settings.refReqOutputSetAudioLanguages":
+    'set_required_audio_languages := ["eng"] und set_preferred_audio_languages := ["jpn", "eng"] — ersetzen die angefragten Listen der Audiosprachen.',
+  "settings.refReqOutputNotify":
+    'notify := "…" — diese Benachrichtigung senden.',
+  "settings.refReqOutputShapingOutcome":
+    "Eine automatisch genehmigte Anfrage erhält diese Werte. Bei einer zur Prüfung zurückgehaltenen Anfrage sieht die genehmigende Person sie als Vorschläge, und eine abgelehnte führt sie nur in ihrem Ablaufprotokoll auf. Setzen zwei Regeln unterschiedliche Werte für dasselbe, wird die Anfrage zur Prüfung zurückgehalten.",
+  "settings.refReqOutputNoSchedule":
+    "Anfrageregeln haben keinen Zeitplan: Sie laufen bei jeder Anfrage und bei der Vorabprüfung der anfragenden Person.",
+  "settings.refReqOutputReasons":
+    'reasons contains "…" — stabile Codes, die der anfragenden Person angezeigt werden.',
+  "settings.refReqOutputNoPackage":
+    "Schreib keine package- oder import-Zeile. Scryer erzeugt beide und entfernt sie wieder, wenn es den Matcher an diesen Editor übergibt.",
   "search.keepFor": "Aufbewahren für",
   "search.keepForForever": "Für immer",
   "search.keepForDays": "{{count}} Tage",
@@ -11295,31 +11448,51 @@ const de: LocaleDictionary = {
   "requests.preflightTags": "Es erhält die Tags {{tags}}.",
   "requests.shapingTitle": "Eine Genehmigung würde geändert zu",
   "requests.shapingSetBy": "gesetzt von {{rule}}",
-  "requests.shapingConflict": "{{head}}: Regeln setzen unterschiedliche Werte, daher entscheidet eine Person",
+  "requests.shapingConflict":
+    "{{head}}: Regeln setzen unterschiedliche Werte, daher entscheidet eine Person",
   "requests.shapingSuggested": "Vorgeschlagen von Regel {{rule}}",
   "requests.shapingLeaseDays": "{{count}} Tage",
   "requests.shapingSeasons": "Staffeln {{seasons}}",
-  "requests.fallbackShapingConflict": "Regeln setzen unterschiedliche Werte für dasselbe, daher entscheidet eine Person.",
-  "requests.fallbackShapingInvalid": "Regeln würden genehmigen, aber ein von ihnen gesetzter Wert passt nicht zu dieser Anfrage, daher entscheidet eine Person.",
-  "requests.fallbackReportConflict": "Meldungsregeln sind sich bei dieser Meldung uneinig, daher entscheidet eine Person.",
-  "settings.refReqSectionReport": "— Die Meldung einer fehlerhaften Datei, über die eine Meldungsregel entscheidet; fehlt bei einer Medienanfrage",
-  "settings.refReqReportReason": "corrupted, wrong_content, wrong_language, audio_out_of_sync, poor_quality oder other",
-  "settings.refReqReportRemediation": "Was die meldende Person verlangt hat: mark_bad oder recycle_and_search",
-  "settings.refReqReportProvenance": "grabbed, wenn die Datei aus einem bekannten Grab stammt, sonst unknown",
-  "settings.refReqReportHasDetails": "Ob die meldende Person das Problem beschrieben hat",
+  "requests.fallbackShapingConflict":
+    "Regeln setzen unterschiedliche Werte für dasselbe, daher entscheidet eine Person.",
+  "requests.fallbackShapingInvalid":
+    "Regeln würden genehmigen, aber ein von ihnen gesetzter Wert passt nicht zu dieser Anfrage, daher entscheidet eine Person.",
+  "requests.fallbackReportConflict":
+    "Meldungsregeln sind sich bei dieser Meldung uneinig, daher entscheidet eine Person.",
+  "settings.refReqSectionReport":
+    "— Die Meldung einer fehlerhaften Datei, über die eine Meldungsregel entscheidet; fehlt bei einer Medienanfrage",
+  "settings.refReqReportReason":
+    "corrupted, wrong_content, wrong_language, audio_out_of_sync, poor_quality oder other",
+  "settings.refReqReportRemediation":
+    "Was die meldende Person verlangt hat: mark_bad oder recycle_and_search",
+  "settings.refReqReportProvenance":
+    "grabbed, wenn die Datei aus einem bekannten Grab stammt, sonst unknown",
+  "settings.refReqReportHasDetails":
+    "Ob die meldende Person das Problem beschrieben hat",
   "settings.refReqReportTitleId": "Der Titel der gemeldeten Datei",
-  "settings.refReqReportMediaFileId": "Die gemeldete Datei; Pfade werden nicht offengelegt",
-  "settings.refReqReportAffectedEpisodeIds": "Folgen, die die gemeldete Datei enthält",
-  "settings.refReqReportAffectedSeriesMovieLinkIds": "Serien-Film-Verknüpfungen, die die gemeldete Datei bedient",
-  "settings.refReqSectionReportFacts": "— Was Scryer über die meldende Person und die Medien weiß",
-  "settings.refReqSectionReportObservations": "— Ob jeder Meldungsfakt bekannt ist",
-  "settings.refReqReportFactsReporterRequestedMedia": "Wahr, wenn eine genehmigte Anfrage der meldenden Person den Titel angelegt und die gemeldeten Medien abgedeckt hat",
-  "settings.refReqReportFactsReporterRequestedMediaValue": "Der Wert des Fakts, wenn bekannt",
-  "settings.requestPreviewReportReview": "Das Einreichen dieser Beispielmeldung würde sie zur Prüfung liegen lassen.",
-  "settings.requestPreviewReportReject": "Das Einreichen dieser Beispielmeldung würde sie ablehnen.",
-  "settings.requestPreviewReportMarkBad": "Das Einreichen dieser Beispielmeldung würde die Datei als fehlerhaft markieren. Ein angefragtes Löschen und Suchen würde weiterhin auf einen Betreiber warten.",
+  "settings.refReqReportMediaFileId":
+    "Die gemeldete Datei; Pfade werden nicht offengelegt",
+  "settings.refReqReportAffectedEpisodeIds":
+    "Folgen, die die gemeldete Datei enthält",
+  "settings.refReqReportAffectedSeriesMovieLinkIds":
+    "Serien-Film-Verknüpfungen, die die gemeldete Datei bedient",
+  "settings.refReqSectionReportFacts":
+    "— Was Scryer über die meldende Person und die Medien weiß",
+  "settings.refReqSectionReportObservations":
+    "— Ob jeder Meldungsfakt bekannt ist",
+  "settings.refReqReportFactsReporterRequestedMedia":
+    "Wahr, wenn eine genehmigte Anfrage der meldenden Person den Titel angelegt und die gemeldeten Medien abgedeckt hat",
+  "settings.refReqReportFactsReporterRequestedMediaValue":
+    "Der Wert des Fakts, wenn bekannt",
+  "settings.requestPreviewReportReview":
+    "Das Einreichen dieser Beispielmeldung würde sie zur Prüfung liegen lassen.",
+  "settings.requestPreviewReportReject":
+    "Das Einreichen dieser Beispielmeldung würde sie ablehnen.",
+  "settings.requestPreviewReportMarkBad":
+    "Das Einreichen dieser Beispielmeldung würde die Datei als fehlerhaft markieren. Ein angefragtes Löschen und Suchen würde weiterhin auf einen Betreiber warten.",
   "requests.preflightReason": "Grund: {{reason}}.",
-  "requests.preflightMetadataPartial": "Scryer konnte nicht alles über diesen Titel lesen, daher entscheidet eine Person.",
+  "requests.preflightMetadataPartial":
+    "Scryer konnte nicht alles über diesen Titel lesen, daher entscheidet eine Person.",
   "requests.leaseForever": "Für immer behalten",
   "requests.leaseRequested": "{{count}} Tage angefragt",
   "requests.leaseDormant": "{{count}} Tage ab dem ersten Import",
@@ -11327,9 +11500,11 @@ const de: LocaleDictionary = {
   "requests.leaseExpired": "Reservierung abgelaufen",
   "requests.leaseReleased": "Reservierung freigegeben",
   "requests.decisionTitle": "Wie entschieden wurde",
-  "requests.decisionPolicySaid": "Die Regeln ergaben {{outcome}}; entschieden hat etwas anderes.",
+  "requests.decisionPolicySaid":
+    "Die Regeln ergaben {{outcome}}; entschieden hat etwas anderes.",
   "requests.decisionVotes": "Regelstimmen",
-  "requests.decisionNothingToShow": "Keine Regel hatte etwas zu dieser Anfrage zu sagen.",
+  "requests.decisionNothingToShow":
+    "Keine Regel hatte etwas zu dieser Anfrage zu sagen.",
   "requests.decisionOutcomeAutoApprove": "Durch Regel genehmigt",
   "requests.decisionOutcomeManualReview": "Zur Prüfung geschickt",
   "requests.decisionOutcomeDeny": "Durch Regel abgelehnt",
@@ -11341,18 +11516,24 @@ const de: LocaleDictionary = {
   "requests.voteAbstain": "keine Meinung",
   "requests.voteNone": "keine Stimme",
   "requests.voteFailed": "Ausführung fehlgeschlagen",
-  "requests.fallbackRuleManual": "Eine Regel hat darum gebeten, dass eine Person sich das ansieht.",
-  "requests.fallbackHeld": "Eine Regel konnte nicht entscheiden, weil etwas, das sie liest, unbekannt war.",
-  "requests.fallbackError": "Eine Regel ist fehlgeschlagen, daher ging die Anfrage an eine Person.",
-  "requests.fallbackErrorRules": "{{rules}} fehlgeschlagen, daher ging die Anfrage an eine Person.",
+  "requests.fallbackRuleManual":
+    "Eine Regel hat darum gebeten, dass eine Person sich das ansieht.",
+  "requests.fallbackHeld":
+    "Eine Regel konnte nicht entscheiden, weil etwas, das sie liest, unbekannt war.",
+  "requests.fallbackError":
+    "Eine Regel ist fehlgeschlagen, daher ging die Anfrage an eine Person.",
+  "requests.fallbackErrorRules":
+    "{{rules}} fehlgeschlagen, daher ging die Anfrage an eine Person.",
   "requests.fallbackNoRuleMatched": "Keine Regel traf auf diese Anfrage zu.",
-  "requests.fallbackLibraryPermission": "Genehmigt durch die Berechtigung „Anfragen automatisch genehmigen“ der anfragenden Person.",
+  "requests.fallbackLibraryPermission":
+    "Genehmigt durch die Berechtigung „Anfragen automatisch genehmigen“ der anfragenden Person.",
   "requests.approvedLease": "Behalten für",
   "requests.approvedLeaseKeepForever": "Für immer, wie angefragt",
   "requests.approvedLeaseKeepRequested": "{{count}} Tage, wie angefragt",
   "requests.approvedAudioLanguages": "Audiosprachen",
   "requests.approvedTags": "Tags",
-  "requests.approvedTagsHelp": "Werden beim Genehmigen auf den Titel angewendet. Vorausgefüllt mit dem, was die Regeln ausgegeben haben; füge jedes Tag hinzu oder entferne es, das ein Administrator unter Einstellungen > Tags definiert hat.",
+  "requests.approvedTagsHelp":
+    "Werden beim Genehmigen auf den Titel angewendet. Vorausgefüllt mit dem, was die Regeln ausgegeben haben; füge jedes Tag hinzu oder entferne es, das ein Administrator unter Einstellungen > Tags definiert hat.",
   "requests.approvedTagsNone": "Es werden keine Tags angewendet.",
   "requests.claimsShow": "Aufbewahrung",
   "requests.claimsHide": "Aufbewahrung ausblenden",
@@ -11372,199 +11553,352 @@ const de: LocaleDictionary = {
   "requests.claimRelease": "Freigeben",
   "requests.claimReleaseTitle": "Diese Aufbewahrung freigeben",
   "requests.claimReleaseReason": "Grund",
-  "requests.claimReleaseReasonPlaceholder": "Warum diese Aufbewahrung aufgehoben wird",
-  "requests.claimReleaseReasonHelp": "Ein Grund ist erforderlich; er wird bei der Aufbewahrung festgehalten.",
-  "status.requestApprovedClaimFailed": "{{name}} genehmigt, aber nichts hält den Titel: {{error}}",
+  "requests.claimReleaseReasonPlaceholder":
+    "Warum diese Aufbewahrung aufgehoben wird",
+  "requests.claimReleaseReasonHelp":
+    "Ein Grund ist erforderlich; er wird bei der Aufbewahrung festgehalten.",
+  "status.requestApprovedClaimFailed":
+    "{{name}} genehmigt, aber nichts hält den Titel: {{error}}",
   "status.claimExtended": "Aufbewahrung verlängert.",
   "status.claimMadePermanent": "Der Titel wird jetzt dauerhaft gehalten.",
   "status.claimReleased": "Aufbewahrung freigegeben.",
   "settings.refReqSectionInput": "— Die Anfrage, über die entschieden wird",
-  "settings.refReqInputSchemaVersion": "Version der Struktur dieses Dokuments; ändert sich nur, wenn Felder hinzukommen",
-  "settings.refReqInputEvaluationTime": "RFC3339-Zeitstempel der Auswertung der Anfrage",
-  "settings.refReqSectionNow": "— Die Uhrzeit bei der Auswertung, für Regeln, die davon abhängen, wann eine Anfrage eintrifft",
-  "settings.refReqNowWeekday": "Wochentag in UTC, kleingeschrieben und auf Englisch (monday … sunday)",
+  "settings.refReqInputSchemaVersion":
+    "Version der Struktur dieses Dokuments; ändert sich nur, wenn Felder hinzukommen",
+  "settings.refReqInputEvaluationTime":
+    "RFC3339-Zeitstempel der Auswertung der Anfrage",
+  "settings.refReqSectionNow":
+    "— Die Uhrzeit bei der Auswertung, für Regeln, die davon abhängen, wann eine Anfrage eintrifft",
+  "settings.refReqNowWeekday":
+    "Wochentag in UTC, kleingeschrieben und auf Englisch (monday … sunday)",
   "settings.refReqNowHourUtc": "Stunde des Tages in UTC, 0 bis 23",
-  "settings.refReqSectionRequester": "— Die Person, die die Anfrage gestellt hat. Ein Matcher, der eines dieser Felder liest, braucht zum Speichern die Befugnis zur Rechteverwaltung",
+  "settings.refReqSectionRequester":
+    "— Die Person, die die Anfrage gestellt hat. Ein Matcher, der eines dieser Felder liest, braucht zum Speichern die Befugnis zur Rechteverwaltung",
   "settings.refReqRequesterUserId": "Kennung des anfragenden Kontos",
   "settings.refReqRequesterUsername": "Benutzername des anfragenden Kontos",
-  "settings.refReqRequesterAccountKind": "Wie das Konto angelegt wurde: local oder external_auto_provisioned für ein Konto, das bei der ersten Anmeldung über einen Identitätsanbieter angelegt wurde",
-  "settings.refReqRequesterAppPermissions": "Anwendungsweite Berechtigungen des Kontos",
-  "settings.refReqRequesterLibraryPermissions": "Berechtigungen des Kontos für die Bibliothek, aus der angefragt wird",
-  "settings.refReqRequesterLinkedProviders": "Medienserver- und Identitätsanbieter, die das Konto verknüpft hat",
-  "settings.refReqRequesterCreatedAt": "Wann das Konto angelegt wurde; fehlt bei einem Konto, das angelegt wurde, bevor Scryer dies erfasste",
-  "settings.refReqRequesterLastLoginAt": "Wann sich das Konto zuletzt angemeldet hat; fehlt, wenn Scryer keine Anmeldung erfasst hat",
-  "settings.refReqRequesterAccountAgeDays": "Volle Tage seit dem Anlegen des Kontos; fehlt, wenn der Anlagezeitpunkt fehlt",
-  "settings.refReqSectionLibrary": "— Die Bibliothek, auf die die Anfrage zielt",
+  "settings.refReqRequesterAccountKind":
+    "Wie das Konto angelegt wurde: local oder external_auto_provisioned für ein Konto, das bei der ersten Anmeldung über einen Identitätsanbieter angelegt wurde",
+  "settings.refReqRequesterAppPermissions":
+    "Anwendungsweite Berechtigungen des Kontos",
+  "settings.refReqRequesterLibraryPermissions":
+    "Berechtigungen des Kontos für die Bibliothek, aus der angefragt wird",
+  "settings.refReqRequesterLinkedProviders":
+    "Medienserver- und Identitätsanbieter, die das Konto verknüpft hat",
+  "settings.refReqRequesterCreatedAt":
+    "Wann das Konto angelegt wurde; fehlt bei einem Konto, das angelegt wurde, bevor Scryer dies erfasste",
+  "settings.refReqRequesterLastLoginAt":
+    "Wann sich das Konto zuletzt angemeldet hat; fehlt, wenn Scryer keine Anmeldung erfasst hat",
+  "settings.refReqRequesterAccountAgeDays":
+    "Volle Tage seit dem Anlegen des Kontos; fehlt, wenn der Anlagezeitpunkt fehlt",
+  "settings.refReqSectionLibrary":
+    "— Die Bibliothek, auf die die Anfrage zielt",
   "settings.refReqLibraryId": "Kennung der Bibliothek",
   "settings.refReqLibraryName": "Name der Bibliothek",
-  "settings.refReqLibraryFacet": "Art der Medien in der Bibliothek (movie, series oder anime)",
-  "settings.refReqLibraryIsDefault": "Wahr, wenn dies die Standardbibliothek für ihre Art ist",
+  "settings.refReqLibraryFacet":
+    "Art der Medien in der Bibliothek (movie, series oder anime)",
+  "settings.refReqLibraryIsDefault":
+    "Wahr, wenn dies die Standardbibliothek für ihre Art ist",
   "settings.refReqSectionRequest": "— Was angefragt wurde",
-  "settings.refReqRequestOrigin": "Woher die Anfrage kam: manual, public_list oder personal_list",
-  "settings.refReqRequestTitle": "Titel, wie er zum Zeitpunkt der Anfrage lautete",
-  "settings.refReqRequestYear": "Erscheinungsjahr, wenn der Anbieter eines kannte",
-  "settings.refReqRequestExternalIds": "Anbieterkennungen; siehe input.request.external_ids unten",
-  "settings.refReqRequestQualityProfileId": "Kennung des Qualitätsprofils, das die anfragende Person gewählt hat",
+  "settings.refReqRequestOrigin":
+    "Woher die Anfrage kam: manual, public_list oder personal_list",
+  "settings.refReqRequestTitle":
+    "Titel, wie er zum Zeitpunkt der Anfrage lautete",
+  "settings.refReqRequestYear":
+    "Erscheinungsjahr, wenn der Anbieter eines kannte",
+  "settings.refReqRequestExternalIds":
+    "Anbieterkennungen; siehe input.request.external_ids unten",
+  "settings.refReqRequestQualityProfileId":
+    "Kennung des Qualitätsprofils, das die anfragende Person gewählt hat",
   "settings.refReqRequestQualityProfileName": "Name dieses Profils",
-  "settings.refReqRequestMonitorType": "Die angefragte Überwachung, kleingeschrieben und ohne Leerzeichen, Bindestriche und Unterstriche (zum Beispiel allepisodes)",
-  "settings.refReqRequestMonitorSelectionSeasonCount": "Wie viele Staffeln eine erweiterte Überwachungsauswahl genannt hat",
-  "settings.refReqRequestMonitorSelectionSeasons": "Staffelnummern, die eine erweiterte Überwachungsauswahl genannt hat, aufsteigend; null, wenn es keine Auswahl gibt",
-  "settings.refReqRequestLeaseForever": "Wahr, wenn die anfragende Person die Medien für immer behalten möchte",
-  "settings.refReqRequestLeaseDays": "Wie viele Tage die anfragende Person sie behalten möchte; null, wenn für immer angefragt wurde",
-  "settings.refReqRequestRequiredAudioLanguages": "Audiosprachen, die der Titel laut anfragender Person haben muss. null überlässt es der Bibliothek; eine leere Liste fordert keine Vorgabe",
-  "settings.refReqRequestPreferredAudioLanguages": "Audiosprachen, die die anfragende Person bevorzugt, in Reihenfolge. null überlässt es der Bibliothek",
-  "settings.refReqRequestList": "Die Liste, die die Anfrage eingereicht hat; siehe input.request.list unten. Fehlt bei einer manuellen Anfrage",
-  "settings.refReqSectionExternalIds": "— Anbieterkennungen in input.request.external_ids",
-  "settings.refReqSectionRequestList": "— Die Liste hinter einer Listenanfrage, in input.request.list. Fehlt bei einer manuellen Anfrage und wenn die Liste nicht gelesen werden konnte",
+  "settings.refReqRequestMonitorType":
+    "Die angefragte Überwachung, kleingeschrieben und ohne Leerzeichen, Bindestriche und Unterstriche (zum Beispiel allepisodes)",
+  "settings.refReqRequestMonitorSelectionSeasonCount":
+    "Wie viele Staffeln eine erweiterte Überwachungsauswahl genannt hat",
+  "settings.refReqRequestMonitorSelectionSeasons":
+    "Staffelnummern, die eine erweiterte Überwachungsauswahl genannt hat, aufsteigend; null, wenn es keine Auswahl gibt",
+  "settings.refReqRequestLeaseForever":
+    "Wahr, wenn die anfragende Person die Medien für immer behalten möchte",
+  "settings.refReqRequestLeaseDays":
+    "Wie viele Tage die anfragende Person sie behalten möchte; null, wenn für immer angefragt wurde",
+  "settings.refReqRequestRequiredAudioLanguages":
+    "Audiosprachen, die der Titel laut anfragender Person haben muss. null überlässt es der Bibliothek; eine leere Liste fordert keine Vorgabe",
+  "settings.refReqRequestPreferredAudioLanguages":
+    "Audiosprachen, die die anfragende Person bevorzugt, in Reihenfolge. null überlässt es der Bibliothek",
+  "settings.refReqRequestList":
+    "Die Liste, die die Anfrage eingereicht hat; siehe input.request.list unten. Fehlt bei einer manuellen Anfrage",
+  "settings.refReqSectionExternalIds":
+    "— Anbieterkennungen in input.request.external_ids",
+  "settings.refReqSectionRequestList":
+    "— Die Liste hinter einer Listenanfrage, in input.request.list. Fehlt bei einer manuellen Anfrage und wenn die Liste nicht gelesen werden konnte",
   "settings.refReqRequestListSubscriptionId": "Kennung der Liste",
-  "settings.refReqRequestListName": "Name der Liste; fehlt bei einer persönlichen Liste, die nie benannt wird",
+  "settings.refReqRequestListName":
+    "Name der Liste; fehlt bei einer persönlichen Liste, die nie benannt wird",
   "settings.refReqRequestListScope": "public oder personal",
-  "settings.refReqRequestListMode": "Was die Liste mit ihren Einträgen tut: add, hold, request oder discover",
+  "settings.refReqRequestListMode":
+    "Was die Liste mit ihren Einträgen tut: add, hold, request oder discover",
   "settings.refReqRequestListProvider": "Der Listenanbieter",
-  "settings.refReqRequestListOwnerIsRequester": "Wahr, wenn der Eigentümer der Liste die anfragende Person ist",
-  "settings.refReqRequestListOwnerListPolicy": "Die Listenrichtlinie des Eigentümers: auto, approval oder none; approval, wenn keine gespeichert ist",
-  "settings.refReqRequestListRank": "Der Rang des Eintrags auf der Liste; fehlt, wenn die Liste ihn nicht einordnet",
-  "settings.refReqRequestListIsWatchlist": "Wahr, wenn die Liste die eigene Später-ansehen-Liste des Eigentümers auf einem verknüpften Konto ist",
-  "settings.refReqRequestListSourceType": "Die Art der Liste beim Anbieter, kleingeschrieben (zum Beispiel watchlist, plantowatch oder list)",
-  "settings.refReqExternalIdsTmdb": "TMDB-Kennung, wenn der Anbieter eine hatte",
-  "settings.refReqExternalIdsImdb": "IMDb-Kennung, wenn der Anbieter eine hatte",
-  "settings.refReqExternalIdsTvdb": "TVDB-Kennung, wenn der Anbieter eine hatte",
-  "settings.refReqSectionFacts": "— Was Scryer über die Medien und den Anfrageverlauf dieser anfragenden Person weiß. Ein Fakt, den Scryer nicht beobachten konnte, fehlt, und das Lesen eines fehlenden Fakts hält die Anfrage für eine Person zurück",
-  "settings.refReqFactsAgeRating": "Mindestalter, das die Altersfreigabe vorgibt",
-  "settings.refReqFactsCertifications": "Alle Altersfreigaben in den Metadaten; siehe input.facts.certifications[] unten",
-  "settings.refReqFactsCertificationLabel": "US-Altersfreigabe (zum Beispiel G, PG, PG-13, R)",
-  "settings.refReqFactsCertificationRank": "Diese Freigabe als Zahl, niedrigste zuerst, damit Regeln vergleichen können, statt Freigaben aufzulisten",
-  "settings.refReqFactsCommonsenseRecommended": "Ob Common Sense Media den Titel für seine Altersgruppe empfiehlt",
+  "settings.refReqRequestListOwnerIsRequester":
+    "Wahr, wenn der Eigentümer der Liste die anfragende Person ist",
+  "settings.refReqRequestListOwnerListPolicy":
+    "Die Listenrichtlinie des Eigentümers: auto, approval oder none; approval, wenn keine gespeichert ist",
+  "settings.refReqRequestListRank":
+    "Der Rang des Eintrags auf der Liste; fehlt, wenn die Liste ihn nicht einordnet",
+  "settings.refReqRequestListIsWatchlist":
+    "Wahr, wenn die Liste die eigene Später-ansehen-Liste des Eigentümers auf einem verknüpften Konto ist",
+  "settings.refReqRequestListSourceType":
+    "Die Art der Liste beim Anbieter, kleingeschrieben (zum Beispiel watchlist, plantowatch oder list)",
+  "settings.refReqExternalIdsTmdb":
+    "TMDB-Kennung, wenn der Anbieter eine hatte",
+  "settings.refReqExternalIdsImdb":
+    "IMDb-Kennung, wenn der Anbieter eine hatte",
+  "settings.refReqExternalIdsTvdb":
+    "TVDB-Kennung, wenn der Anbieter eine hatte",
+  "settings.refReqSectionFacts":
+    "— Was Scryer über die Medien und den Anfrageverlauf dieser anfragenden Person weiß. Ein Fakt, den Scryer nicht beobachten konnte, fehlt, und das Lesen eines fehlenden Fakts hält die Anfrage für eine Person zurück",
+  "settings.refReqFactsAgeRating":
+    "Mindestalter, das die Altersfreigabe vorgibt",
+  "settings.refReqFactsCertifications":
+    "Alle Altersfreigaben in den Metadaten; siehe input.facts.certifications[] unten",
+  "settings.refReqFactsCertificationLabel":
+    "US-Altersfreigabe (zum Beispiel G, PG, PG-13, R)",
+  "settings.refReqFactsCertificationRank":
+    "Diese Freigabe als Zahl, niedrigste zuerst, damit Regeln vergleichen können, statt Freigaben aufzulisten",
+  "settings.refReqFactsCommonsenseRecommended":
+    "Ob Common Sense Media den Titel für seine Altersgruppe empfiehlt",
   "settings.refReqFactsGenres": "Genrenamen des Titels",
-  "settings.refReqFactsCanonicalTagKeys": "Scryers kanonische Tag-Schlüssel für den Titel",
+  "settings.refReqFactsCanonicalTagKeys":
+    "Scryers kanonische Tag-Schlüssel für den Titel",
   "settings.refReqFactsThemes": "Themennamen des Titels",
-  "settings.refReqFactsIsAdult": "Ob die Metadaten den Titel als Inhalt für Erwachsene kennzeichnen",
+  "settings.refReqFactsIsAdult":
+    "Ob die Metadaten den Titel als Inhalt für Erwachsene kennzeichnen",
   "settings.refReqFactsRating": "Kombinierte Metadatenbewertung",
-  "settings.refReqFactsRatingsBySource": "Dieselben Bewertungen, nach ihrer Quelle geordnet",
+  "settings.refReqFactsRatingsBySource":
+    "Dieselben Bewertungen, nach ihrer Quelle geordnet",
   "settings.refReqFactsTmdbVoteAverage": "Durchschnittliche TMDB-Bewertung",
-  "settings.refReqFactsTmdbVoteCount": "Aus wie vielen Stimmen sich dieser Durchschnitt ergibt",
+  "settings.refReqFactsTmdbVoteCount":
+    "Aus wie vielen Stimmen sich dieser Durchschnitt ergibt",
   "settings.refReqFactsPopularity": "Popularitätswert des Anbieters",
   "settings.refReqFactsRuntimeMinutes": "Laufzeit in Minuten",
   "settings.refReqFactsOriginalLanguage": "Code der Originalsprache",
   "settings.refReqFactsCountry": "Herkunftsland",
   "settings.refReqFactsNetwork": "Sender, der ihn ausgestrahlt hat",
   "settings.refReqFactsStudio": "Studio, das ihn produziert hat",
-  "settings.refReqFactsContentStatus": "Inhaltsstatus beim Anbieter (zum Beispiel Continuing, Ended)",
+  "settings.refReqFactsContentStatus":
+    "Inhaltsstatus beim Anbieter (zum Beispiel Continuing, Ended)",
   "settings.refReqFactsReleaseDate": "Erscheinungsdatum, für Filme",
   "settings.refReqFactsFirstAired": "Erstausstrahlung, für Serien",
-  "settings.refReqFactsReleaseAgeDays": "Vor wie vielen Tagen er erschienen ist oder erstmals ausgestrahlt wurde",
-  "settings.refReqFactsAwardCount": "Wie viele Auszeichnungen die Metadaten erfassen",
-  "settings.refReqFactsQualityProfileTiers": "Stufennamen im Qualitätsprofil, das die anfragende Person gewählt hat",
-  "settings.refReqFactsQualityProfileMaxResolution": "Höchste vertikale Auflösung, die dieses Profil zulässt, in Pixeln",
-  "settings.refReqFactsQualityProfileAllowsUpgrades": "Ob dieses Profil nach einem ersten Grab weiter upgradet",
-  "settings.refReqFactsExistsInLibraryIds": "Bibliotheken, die diesen Titel bereits enthalten",
-  "settings.refReqFactsPreviousRequestCount": "Wie oft jemand diesen Titel bereits angefragt hat",
-  "settings.refReqFactsPreviouslyDenied": "Ob eine dieser früheren Anfragen abgelehnt wurde",
-  "settings.refReqFactsPreviouslyApproved": "Ob eine dieser früheren Anfragen genehmigt wurde",
-  "settings.refReqFactsPendingRequestCount": "Wie viele Anfragen dieser anfragenden Person noch warten",
-  "settings.refReqFactsApprovedLast30d": "Wie viele Anfragen dieser anfragenden Person in den letzten dreißig Tagen genehmigt wurden",
-  "settings.refReqFactsDeniedLast30d": "Wie viele in den letzten dreißig Tagen abgelehnt wurden",
-  "settings.refReqFactsTotalApproved": "Wie viele Anfragen dieser anfragenden Person insgesamt genehmigt wurden",
-  "settings.refReqFactsActiveLeaseCount": "Für wie viele Titel diese anfragende Person derzeit eine Reservierung hält",
-  "settings.refReqFactsDaysSinceLastRequest": "Tage seit der letzten Anfrage dieser anfragenden Person",
-  "settings.refReqFactsLibraryTitleCount": "Wie viele Titel die Zielbibliothek enthält",
-  "settings.refReqFactsSeasonCount": "Wie viele Staffeln die Serie hat, für Serien",
-  "settings.refReqFactsEpisodeCount": "Wie viele reguläre Folgen die Serie hat, für Serien",
-  "settings.refReqFactsAiredEpisodeCount": "Wie viele dieser Folgen bis zum Auswertungstag ausgestrahlt wurden",
-  "settings.refReqFactsUnairedEpisodeCount": "Wie viele dieser Folgen noch nicht ausgestrahlt wurden",
-  "settings.refReqFactsNextEpisodeAirDate": "Wann die nächste Folge ausgestrahlt wird",
+  "settings.refReqFactsReleaseAgeDays":
+    "Vor wie vielen Tagen er erschienen ist oder erstmals ausgestrahlt wurde",
+  "settings.refReqFactsAwardCount":
+    "Wie viele Auszeichnungen die Metadaten erfassen",
+  "settings.refReqFactsQualityProfileTiers":
+    "Stufennamen im Qualitätsprofil, das die anfragende Person gewählt hat",
+  "settings.refReqFactsQualityProfileMaxResolution":
+    "Höchste vertikale Auflösung, die dieses Profil zulässt, in Pixeln",
+  "settings.refReqFactsQualityProfileAllowsUpgrades":
+    "Ob dieses Profil nach einem ersten Grab weiter upgradet",
+  "settings.refReqFactsExistsInLibraryIds":
+    "Bibliotheken, die diesen Titel bereits enthalten",
+  "settings.refReqFactsPreviousRequestCount":
+    "Wie oft jemand diesen Titel bereits angefragt hat",
+  "settings.refReqFactsPreviouslyDenied":
+    "Ob eine dieser früheren Anfragen abgelehnt wurde",
+  "settings.refReqFactsPreviouslyApproved":
+    "Ob eine dieser früheren Anfragen genehmigt wurde",
+  "settings.refReqFactsPendingRequestCount":
+    "Wie viele Anfragen dieser anfragenden Person noch warten",
+  "settings.refReqFactsApprovedLast30d":
+    "Wie viele Anfragen dieser anfragenden Person in den letzten dreißig Tagen genehmigt wurden",
+  "settings.refReqFactsDeniedLast30d":
+    "Wie viele in den letzten dreißig Tagen abgelehnt wurden",
+  "settings.refReqFactsTotalApproved":
+    "Wie viele Anfragen dieser anfragenden Person insgesamt genehmigt wurden",
+  "settings.refReqFactsActiveLeaseCount":
+    "Für wie viele Titel diese anfragende Person derzeit eine Reservierung hält",
+  "settings.refReqFactsDaysSinceLastRequest":
+    "Tage seit der letzten Anfrage dieser anfragenden Person",
+  "settings.refReqFactsLibraryTitleCount":
+    "Wie viele Titel die Zielbibliothek enthält",
+  "settings.refReqFactsSeasonCount":
+    "Wie viele Staffeln die Serie hat, für Serien",
+  "settings.refReqFactsEpisodeCount":
+    "Wie viele reguläre Folgen die Serie hat, für Serien",
+  "settings.refReqFactsAiredEpisodeCount":
+    "Wie viele dieser Folgen bis zum Auswertungstag ausgestrahlt wurden",
+  "settings.refReqFactsUnairedEpisodeCount":
+    "Wie viele dieser Folgen noch nicht ausgestrahlt wurden",
+  "settings.refReqFactsNextEpisodeAirDate":
+    "Wann die nächste Folge ausgestrahlt wird",
   "settings.refReqFactsTheatricalReleaseDate": "Kinostart, für Filme",
-  "settings.refReqFactsDigitalReleaseDate": "Digitales Erscheinungsdatum, für Filme",
-  "settings.refReqFactsPhysicalReleaseDate": "Erscheinungsdatum auf Datenträger (Disc), für Filme",
-  "settings.refReqFactsHomeReleaseAvailable": "Ob der Film digital oder auf Disc erschienen ist",
-  "settings.refReqFactsDaysUntilRelease": "Tage bis zur ersten Veröffentlichung des Films",
-  "settings.refReqFactsOtherRequesterCount": "Wie viele andere Mitglieder diesen Titel angefragt haben",
-  "settings.refReqFactsPendingByOtherRequester": "Ob die Anfrage eines anderen Mitglieds für diesen Titel wartet",
-  "settings.refReqFactsOnRequesterWatchlist": "Ob der Titel auf der eigenen Merkliste der anfragenden Person steht",
-  "settings.refReqFactsRequesterWatchlistDays": "Wie lange der Titel schon auf der Merkliste der anfragenden Person steht",
-  "settings.refReqFactsListExcluded": "Ob ein Listenausschluss diesen Titel abdeckt",
-  "settings.refReqFactsRequesterTitlesInLibraryCount": "Wie viele Titel die Anfragen dieser anfragenden Person zur Zielbibliothek hinzugefügt haben",
-  "settings.refReqFactsStorageRootId": "Der Stammordner, in dem der Titel gespeichert würde",
-  "settings.refReqFactsStorageAvailableBytes": "Freier Speicher auf diesem Stammordner, in Bytes",
-  "settings.refReqFactsStorageTotalBytes": "Gesamtgröße des Dateisystems dieses Stammordners, in Bytes",
-  "settings.refReqFactsStorageAvailablePercent": "Freier Speicher auf diesem Stammordner, in Prozent",
-  "settings.refReqSectionCertifications": "— Ein Eintrag pro Altersfreigabe in input.facts.certifications",
+  "settings.refReqFactsDigitalReleaseDate":
+    "Digitales Erscheinungsdatum, für Filme",
+  "settings.refReqFactsPhysicalReleaseDate":
+    "Erscheinungsdatum auf Datenträger (Disc), für Filme",
+  "settings.refReqFactsHomeReleaseAvailable":
+    "Ob der Film digital oder auf Disc erschienen ist",
+  "settings.refReqFactsDaysUntilRelease":
+    "Tage bis zur ersten Veröffentlichung des Films",
+  "settings.refReqFactsOtherRequesterCount":
+    "Wie viele andere Mitglieder diesen Titel angefragt haben",
+  "settings.refReqFactsPendingByOtherRequester":
+    "Ob die Anfrage eines anderen Mitglieds für diesen Titel wartet",
+  "settings.refReqFactsOnRequesterWatchlist":
+    "Ob der Titel auf der eigenen Merkliste der anfragenden Person steht",
+  "settings.refReqFactsRequesterWatchlistDays":
+    "Wie lange der Titel schon auf der Merkliste der anfragenden Person steht",
+  "settings.refReqFactsListExcluded":
+    "Ob ein Listenausschluss diesen Titel abdeckt",
+  "settings.refReqFactsRequesterTitlesInLibraryCount":
+    "Wie viele Titel die Anfragen dieser anfragenden Person zur Zielbibliothek hinzugefügt haben",
+  "settings.refReqFactsStorageRootId":
+    "Der Stammordner, in dem der Titel gespeichert würde",
+  "settings.refReqFactsStorageAvailableBytes":
+    "Freier Speicher auf diesem Stammordner, in Bytes",
+  "settings.refReqFactsStorageTotalBytes":
+    "Gesamtgröße des Dateisystems dieses Stammordners, in Bytes",
+  "settings.refReqFactsStorageAvailablePercent":
+    "Freier Speicher auf diesem Stammordner, in Prozent",
+  "settings.refReqSectionCertifications":
+    "— Ein Eintrag pro Altersfreigabe in input.facts.certifications",
   "settings.refReqCertCountry": "Land, in dem die Altersfreigabe erteilt wurde",
   "settings.refReqCertValue": "Die Altersfreigabe selbst (zum Beispiel PG-13)",
   "settings.refReqCertSource": "Woher die Altersfreigabe stammt",
-  "settings.refReqSectionObservations": "— Dieselben Fakten als vollständige Hüllen, für Regeln, die „fehlend“ von „unbekannt“ unterscheiden oder den Grund lesen müssen. Wer einen Fakt hier liest, nimmt ihn vom automatischen Zurückhalten aus: Du übernimmst die Verantwortung für die dreiwertige Antwort.",
-  "settings.refReqObsStatus": "known, absent oder unknown. absent bedeutet, dass die Quelle geantwortet hat und es keinen Wert gibt; unknown bedeutet, dass Scryer es nicht herausfinden konnte. Prüfe dies, bevor du value liest — ein unbekannter Fakt wird nie zu false, 0 oder einer leeren Zeichenkette umgewandelt.",
-  "settings.refReqObsObservedAt": "Wann der Wert beobachtet wurde, falls die Quelle einen Zeitpunkt erfasst hat",
-  "settings.refReqObsReason": "Stabiler Maschinencode, der erklärt, warum der Fakt unbekannt ist oder warum ein fehlender Fakt keinen Wert hat",
-  "settings.refReqSectionObsCertifications": "— Ein Eintrag pro Altersfreigabe in input.observations.certifications.value",
-  "settings.refReqFactsAgeRatingValue": "Mindestalter, das die Altersfreigabe vorgibt; absent mit Grund no_age_rating, wenn die Metadaten keines angeben",
-  "settings.refReqFactsCertificationsValue": "Ein Eintrag pro Altersfreigabe; siehe input.observations.certifications.value[] unten",
-  "settings.refReqFactsCertificationLabelValue": "Die US-Altersfreigabe; absent, wenn die Metadaten keine US-Freigabe enthalten",
-  "settings.refReqFactsCertificationRankValue": "Diese Freigabe als Zahl, niedrigste zuerst; absent, wenn Scryer die Freigabe nicht einordnet",
-  "settings.refReqFactsCommonsenseRecommendedValue": "Wahr, wenn Common Sense Media den Titel für seine Altersgruppe empfiehlt",
-  "settings.refReqFactsGenresValue": "Genrenamen ohne Duplikate; eine leere Liste, wenn die Metadaten keine nennen",
-  "settings.refReqFactsCanonicalTagKeysValue": "Kanonische Tag-Schlüssel ohne Duplikate",
+  "settings.refReqSectionObservations":
+    "— Dieselben Fakten als vollständige Hüllen, für Regeln, die „fehlend“ von „unbekannt“ unterscheiden oder den Grund lesen müssen. Wer einen Fakt hier liest, nimmt ihn vom automatischen Zurückhalten aus: Du übernimmst die Verantwortung für die dreiwertige Antwort.",
+  "settings.refReqObsStatus":
+    "known, absent oder unknown. absent bedeutet, dass die Quelle geantwortet hat und es keinen Wert gibt; unknown bedeutet, dass Scryer es nicht herausfinden konnte. Prüfe dies, bevor du value liest — ein unbekannter Fakt wird nie zu false, 0 oder einer leeren Zeichenkette umgewandelt.",
+  "settings.refReqObsObservedAt":
+    "Wann der Wert beobachtet wurde, falls die Quelle einen Zeitpunkt erfasst hat",
+  "settings.refReqObsReason":
+    "Stabiler Maschinencode, der erklärt, warum der Fakt unbekannt ist oder warum ein fehlender Fakt keinen Wert hat",
+  "settings.refReqSectionObsCertifications":
+    "— Ein Eintrag pro Altersfreigabe in input.observations.certifications.value",
+  "settings.refReqFactsAgeRatingValue":
+    "Mindestalter, das die Altersfreigabe vorgibt; absent mit Grund no_age_rating, wenn die Metadaten keines angeben",
+  "settings.refReqFactsCertificationsValue":
+    "Ein Eintrag pro Altersfreigabe; siehe input.observations.certifications.value[] unten",
+  "settings.refReqFactsCertificationLabelValue":
+    "Die US-Altersfreigabe; absent, wenn die Metadaten keine US-Freigabe enthalten",
+  "settings.refReqFactsCertificationRankValue":
+    "Diese Freigabe als Zahl, niedrigste zuerst; absent, wenn Scryer die Freigabe nicht einordnet",
+  "settings.refReqFactsCommonsenseRecommendedValue":
+    "Wahr, wenn Common Sense Media den Titel für seine Altersgruppe empfiehlt",
+  "settings.refReqFactsGenresValue":
+    "Genrenamen ohne Duplikate; eine leere Liste, wenn die Metadaten keine nennen",
+  "settings.refReqFactsCanonicalTagKeysValue":
+    "Kanonische Tag-Schlüssel ohne Duplikate",
   "settings.refReqFactsThemesValue": "Themennamen ohne Duplikate",
-  "settings.refReqFactsIsAdultValue": "Wahr, wenn die Metadaten den Titel als Inhalt für Erwachsene kennzeichnen",
+  "settings.refReqFactsIsAdultValue":
+    "Wahr, wenn die Metadaten den Titel als Inhalt für Erwachsene kennzeichnen",
   "settings.refReqFactsRatingValue": "Die kombinierte Bewertung als Zahl",
-  "settings.refReqFactsRatingsBySourceValue": "Ein Objekt mit dem Quellennamen als Schlüssel und der Bewertung dieser Quelle als Wert",
-  "settings.refReqFactsTmdbVoteAverageValue": "Durchschnittliche TMDB-Bewertung als Zahl",
-  "settings.refReqFactsTmdbVoteCountValue": "Aus wie vielen Stimmen sich dieser Durchschnitt ergibt",
+  "settings.refReqFactsRatingsBySourceValue":
+    "Ein Objekt mit dem Quellennamen als Schlüssel und der Bewertung dieser Quelle als Wert",
+  "settings.refReqFactsTmdbVoteAverageValue":
+    "Durchschnittliche TMDB-Bewertung als Zahl",
+  "settings.refReqFactsTmdbVoteCountValue":
+    "Aus wie vielen Stimmen sich dieser Durchschnitt ergibt",
   "settings.refReqFactsPopularityValue": "Der Popularitätswert als Zahl",
   "settings.refReqFactsRuntimeMinutesValue": "Laufzeit in ganzen Minuten",
   "settings.refReqFactsOriginalLanguageValue": "Originalsprache als Code",
   "settings.refReqFactsCountryValue": "Herkunftsland",
   "settings.refReqFactsNetworkValue": "Name des Senders",
   "settings.refReqFactsStudioValue": "Name des Studios",
-  "settings.refReqFactsContentStatusValue": "Die Zeichenkette des Inhaltsstatus beim Anbieter",
-  "settings.refReqFactsReleaseDateValue": "Erscheinungsdatum, wie die Quelle es meldet, RFC3339 oder YYYY-MM-DD",
-  "settings.refReqFactsFirstAiredValue": "Erstausstrahlung, wie die Quelle sie meldet, RFC3339 oder YYYY-MM-DD",
-  "settings.refReqFactsReleaseAgeDaysValue": "Volle Tage seit Erscheinen oder Erstausstrahlung",
-  "settings.refReqFactsAwardCountValue": "Anzahl der erfassten Auszeichnungen; eine bestätigte Null, wenn es keine gibt",
-  "settings.refReqFactsAwards": "Alle Auszeichnungen, die der Titel gewonnen hat; siehe input.facts.awards[] unten",
-  "settings.refReqFactsAwardsValue": "Ein Eintrag pro gewonnener Auszeichnung; eine bekannte leere Liste, wenn er keine gewonnen hat. Siehe input.observations.awards.value[] unten",
-  "settings.refReqSectionAwards": "— Ein Eintrag pro gewonnener Auszeichnung in input.facts.awards",
-  "settings.refReqSectionObsAwards": "— Ein Eintrag pro gewonnener Auszeichnung in input.observations.awards.value",
+  "settings.refReqFactsContentStatusValue":
+    "Die Zeichenkette des Inhaltsstatus beim Anbieter",
+  "settings.refReqFactsReleaseDateValue":
+    "Erscheinungsdatum, wie die Quelle es meldet, RFC3339 oder YYYY-MM-DD",
+  "settings.refReqFactsFirstAiredValue":
+    "Erstausstrahlung, wie die Quelle sie meldet, RFC3339 oder YYYY-MM-DD",
+  "settings.refReqFactsReleaseAgeDaysValue":
+    "Volle Tage seit Erscheinen oder Erstausstrahlung",
+  "settings.refReqFactsAwardCountValue":
+    "Anzahl der erfassten Auszeichnungen; eine bestätigte Null, wenn es keine gibt",
+  "settings.refReqFactsAwards":
+    "Alle Auszeichnungen, die der Titel gewonnen hat; siehe input.facts.awards[] unten",
+  "settings.refReqFactsAwardsValue":
+    "Ein Eintrag pro gewonnener Auszeichnung; eine bekannte leere Liste, wenn er keine gewonnen hat. Siehe input.observations.awards.value[] unten",
+  "settings.refReqSectionAwards":
+    "— Ein Eintrag pro gewonnener Auszeichnung in input.facts.awards",
+  "settings.refReqSectionObsAwards":
+    "— Ein Eintrag pro gewonnener Auszeichnung in input.observations.awards.value",
   "settings.refReqAwardName": "Name der Auszeichnung",
-  "settings.refReqAwardId": "Wikidata-ID der Auszeichnung (zum Beispiel Q102427)",
-  "settings.refReqAwardYear": "Jahr, in dem die Auszeichnung gewonnen wurde, falls bekannt",
-  "settings.refReqAwardRecipient": "Wer sie gewonnen hat: der Titel selbst oder die Person, die sie für den Titel gewonnen hat",
+  "settings.refReqAwardId":
+    "Wikidata-ID der Auszeichnung (zum Beispiel Q102427)",
+  "settings.refReqAwardYear":
+    "Jahr, in dem die Auszeichnung gewonnen wurde, falls bekannt",
+  "settings.refReqAwardRecipient":
+    "Wer sie gewonnen hat: der Titel selbst oder die Person, die sie für den Titel gewonnen hat",
   "settings.refReqAwardRecipientId": "Wikidata-ID des Preisträgers",
-  "settings.refReqAwardGivenTo": "work, wenn der Titel sie gewonnen hat, person, wenn eine Person sie für den Titel gewonnen hat",
-  "settings.refReqFactsQualityProfileTiersValue": "Stufennamen im gewählten Profil, in Profilreihenfolge",
-  "settings.refReqFactsQualityProfileMaxResolutionValue": "Höchste vertikale Auflösung, die das Profil zulässt, in Pixeln",
-  "settings.refReqFactsQualityProfileAllowsUpgradesValue": "Wahr, wenn das Profil nach einem ersten Grab weiter upgradet",
-  "settings.refReqFactsExistsInLibraryIdsValue": "Kennungen der Bibliotheken, die den Titel bereits enthalten; eine leere Liste, wenn keine ihn enthält",
-  "settings.refReqFactsPreviousRequestCountValue": "Anzahl früherer Anfragen beliebiger anfragender Personen für diesen Titel",
-  "settings.refReqFactsPreviouslyDeniedValue": "Wahr, wenn eine dieser früheren Anfragen abgelehnt wurde",
-  "settings.refReqFactsPreviouslyApprovedValue": "Wahr, wenn eine dieser früheren Anfragen genehmigt wurde",
-  "settings.refReqFactsPendingRequestCountValue": "Anzahl der Anfragen dieser anfragenden Person, die noch auf eine Entscheidung warten",
-  "settings.refReqFactsApprovedLast30dValue": "Anzahl der Genehmigungen in den letzten dreißig Tagen, gemessen am Auswertungszeitpunkt",
-  "settings.refReqFactsDeniedLast30dValue": "Anzahl der Ablehnungen in den letzten dreißig Tagen, gemessen am Auswertungszeitpunkt",
-  "settings.refReqFactsTotalApprovedValue": "Anzahl der jemals genehmigten Anfragen dieser anfragenden Person",
-  "settings.refReqFactsActiveLeaseCountValue": "Anzahl der Titel, für die diese anfragende Person derzeit eine Reservierung hält, ruhende Reservierungen eingeschlossen",
-  "settings.refReqFactsDaysSinceLastRequestValue": "Volle Tage seit der vorherigen Anfrage der anfragenden Person; absent mit Grund no_previous_request, wenn dies ihre erste ist",
-  "settings.refReqFactsLibraryTitleCountValue": "Anzahl der Titel in der Zielbibliothek",
-  "settings.refReqFactsSeasonCountValue": "Anzahl der Staffeln; absent mit Grund not_a_series bei einem Film, unknown mit Grund metadata_unavailable, wenn die Anfrage keine Serienstruktur enthält",
-  "settings.refReqFactsEpisodeCountValue": "Anzahl der regulären Folgen; absent und unknown wie bei season_count",
-  "settings.refReqFactsAiredEpisodeCountValue": "Folgen, die zum Zeitpunkt der Anfrage ausgestrahlt waren, plus die am oder vor dem Auswertungstag geplanten",
-  "settings.refReqFactsUnairedEpisodeCountValue": "episode_count minus aired_episode_count, nie unter null",
-  "settings.refReqFactsNextEpisodeAirDateValue": "YYYY-MM-DD der ersten Folge nach dem Auswertungstag; absent mit Grund no_scheduled_episode, wenn keine geplant ist",
-  "settings.refReqFactsTheatricalReleaseDateValue": "YYYY-MM-DD; absent mit Grund no_theatrical_release_date, wenn es keines gibt, mit Grund not_a_movie bei einer Serie; unknown mit Grund not_yet_collected oder metadata_unavailable, wenn die Daten nicht erhoben wurden",
-  "settings.refReqFactsDigitalReleaseDateValue": "YYYY-MM-DD; absent mit Grund no_digital_release_date, wenn es keines gibt; sonst wie theatrical_release_date",
-  "settings.refReqFactsPhysicalReleaseDateValue": "YYYY-MM-DD; absent mit Grund no_physical_release_date, wenn es keines gibt; sonst wie theatrical_release_date",
-  "settings.refReqFactsHomeReleaseAvailableValue": "Wahr, wenn ein digitales oder physisches Datum am oder vor dem Auswertungstag liegt",
-  "settings.refReqFactsDaysUntilReleaseValue": "Volle Tage bis zum frühesten bekannten Datum; absent mit Grund already_released, sobald er erschienen ist, oder no_release_date, wenn kein Datum bekannt ist",
-  "settings.refReqFactsOtherRequesterCountValue": "Anzahl unterschiedlicher anderer anfragender Personen; unknown mit Grund catalog_unavailable, wenn Scryer seine Anfragen nicht lesen konnte",
-  "settings.refReqFactsPendingByOtherRequesterValue": "Wahr, wenn die Anfrage eines anderen Mitglieds noch auf eine Entscheidung wartet; unknown wie bei other_requester_count",
-  "settings.refReqFactsOnRequesterWatchlistValue": "Wahr, wenn eine synchronisierte Merkliste, die die anfragende Person verknüpft hat, den Titel enthält; absent mit Grund no_watchlist_linked, wenn sie keine verknüpft hat; unknown mit Grund watchlist_not_synced, watchlist_stale oder list_store_unreadable, wenn den Listen nicht vertraut werden kann",
-  "settings.refReqFactsRequesterWatchlistDaysValue": "Volle Tage, seit er dort zum ersten Mal auftauchte; absent mit Grund not_on_a_watchlist, wenn er auf keiner steht; sonst wie on_requester_watchlist",
-  "settings.refReqFactsListExcludedValue": "Wahr, wenn ein Ausschluss für alle Listen oder für die Liste hinter dieser Anfrage den Titel nennt; unknown mit Grund list_exclusions_unavailable, wenn sie nicht gelesen werden konnten",
-  "settings.refReqFactsRequesterTitlesInLibraryCountValue": "Anzahl der Titel in der Zielbibliothek, die aus Anfragen dieser anfragenden Person angelegt wurden; unknown mit Grund requester_titles_unavailable, wenn sie nicht gezählt werden konnten",
-  "settings.refReqFactsStorageRootIdValue": "Kennung des Standard-Stammordners der Bibliothek oder ihres ersten Stammordners; unknown mit Grund storage_root_unavailable, wenn die Bibliothek keinen hat",
-  "settings.refReqFactsStorageAvailableBytesValue": "Freie Bytes bei der letzten Messung des Stammordners durch Scryer, höchstens zehn Minuten zuvor; observed_at gibt den Zeitpunkt an. Unknown, nie null, mit Grund storage_not_sampled, storage_sample_stale oder storage_capacity_unavailable",
-  "settings.refReqFactsStorageTotalBytesValue": "Gesamtbytes aus derselben Messung; unknown wie bei storage_available_bytes",
-  "settings.refReqFactsStorageAvailablePercentValue": "Verfügbare Bytes mal 100 geteilt durch die Gesamtbytes, aus derselben Messung; unknown wie bei storage_available_bytes",
+  "settings.refReqAwardGivenTo":
+    "work, wenn der Titel sie gewonnen hat, person, wenn eine Person sie für den Titel gewonnen hat",
+  "settings.refReqFactsQualityProfileTiersValue":
+    "Stufennamen im gewählten Profil, in Profilreihenfolge",
+  "settings.refReqFactsQualityProfileMaxResolutionValue":
+    "Höchste vertikale Auflösung, die das Profil zulässt, in Pixeln",
+  "settings.refReqFactsQualityProfileAllowsUpgradesValue":
+    "Wahr, wenn das Profil nach einem ersten Grab weiter upgradet",
+  "settings.refReqFactsExistsInLibraryIdsValue":
+    "Kennungen der Bibliotheken, die den Titel bereits enthalten; eine leere Liste, wenn keine ihn enthält",
+  "settings.refReqFactsPreviousRequestCountValue":
+    "Anzahl früherer Anfragen beliebiger anfragender Personen für diesen Titel",
+  "settings.refReqFactsPreviouslyDeniedValue":
+    "Wahr, wenn eine dieser früheren Anfragen abgelehnt wurde",
+  "settings.refReqFactsPreviouslyApprovedValue":
+    "Wahr, wenn eine dieser früheren Anfragen genehmigt wurde",
+  "settings.refReqFactsPendingRequestCountValue":
+    "Anzahl der Anfragen dieser anfragenden Person, die noch auf eine Entscheidung warten",
+  "settings.refReqFactsApprovedLast30dValue":
+    "Anzahl der Genehmigungen in den letzten dreißig Tagen, gemessen am Auswertungszeitpunkt",
+  "settings.refReqFactsDeniedLast30dValue":
+    "Anzahl der Ablehnungen in den letzten dreißig Tagen, gemessen am Auswertungszeitpunkt",
+  "settings.refReqFactsTotalApprovedValue":
+    "Anzahl der jemals genehmigten Anfragen dieser anfragenden Person",
+  "settings.refReqFactsActiveLeaseCountValue":
+    "Anzahl der Titel, für die diese anfragende Person derzeit eine Reservierung hält, ruhende Reservierungen eingeschlossen",
+  "settings.refReqFactsDaysSinceLastRequestValue":
+    "Volle Tage seit der vorherigen Anfrage der anfragenden Person; absent mit Grund no_previous_request, wenn dies ihre erste ist",
+  "settings.refReqFactsLibraryTitleCountValue":
+    "Anzahl der Titel in der Zielbibliothek",
+  "settings.refReqFactsSeasonCountValue":
+    "Anzahl der Staffeln; absent mit Grund not_a_series bei einem Film, unknown mit Grund metadata_unavailable, wenn die Anfrage keine Serienstruktur enthält",
+  "settings.refReqFactsEpisodeCountValue":
+    "Anzahl der regulären Folgen; absent und unknown wie bei season_count",
+  "settings.refReqFactsAiredEpisodeCountValue":
+    "Folgen, die zum Zeitpunkt der Anfrage ausgestrahlt waren, plus die am oder vor dem Auswertungstag geplanten",
+  "settings.refReqFactsUnairedEpisodeCountValue":
+    "episode_count minus aired_episode_count, nie unter null",
+  "settings.refReqFactsNextEpisodeAirDateValue":
+    "YYYY-MM-DD der ersten Folge nach dem Auswertungstag; absent mit Grund no_scheduled_episode, wenn keine geplant ist",
+  "settings.refReqFactsTheatricalReleaseDateValue":
+    "YYYY-MM-DD; absent mit Grund no_theatrical_release_date, wenn es keines gibt, mit Grund not_a_movie bei einer Serie; unknown mit Grund not_yet_collected oder metadata_unavailable, wenn die Daten nicht erhoben wurden",
+  "settings.refReqFactsDigitalReleaseDateValue":
+    "YYYY-MM-DD; absent mit Grund no_digital_release_date, wenn es keines gibt; sonst wie theatrical_release_date",
+  "settings.refReqFactsPhysicalReleaseDateValue":
+    "YYYY-MM-DD; absent mit Grund no_physical_release_date, wenn es keines gibt; sonst wie theatrical_release_date",
+  "settings.refReqFactsHomeReleaseAvailableValue":
+    "Wahr, wenn ein digitales oder physisches Datum am oder vor dem Auswertungstag liegt",
+  "settings.refReqFactsDaysUntilReleaseValue":
+    "Volle Tage bis zum frühesten bekannten Datum; absent mit Grund already_released, sobald er erschienen ist, oder no_release_date, wenn kein Datum bekannt ist",
+  "settings.refReqFactsOtherRequesterCountValue":
+    "Anzahl unterschiedlicher anderer anfragender Personen; unknown mit Grund catalog_unavailable, wenn Scryer seine Anfragen nicht lesen konnte",
+  "settings.refReqFactsPendingByOtherRequesterValue":
+    "Wahr, wenn die Anfrage eines anderen Mitglieds noch auf eine Entscheidung wartet; unknown wie bei other_requester_count",
+  "settings.refReqFactsOnRequesterWatchlistValue":
+    "Wahr, wenn eine synchronisierte Merkliste, die die anfragende Person verknüpft hat, den Titel enthält; absent mit Grund no_watchlist_linked, wenn sie keine verknüpft hat; unknown mit Grund watchlist_not_synced, watchlist_stale oder list_store_unreadable, wenn den Listen nicht vertraut werden kann",
+  "settings.refReqFactsRequesterWatchlistDaysValue":
+    "Volle Tage, seit er dort zum ersten Mal auftauchte; absent mit Grund not_on_a_watchlist, wenn er auf keiner steht; sonst wie on_requester_watchlist",
+  "settings.refReqFactsListExcludedValue":
+    "Wahr, wenn ein Ausschluss für alle Listen oder für die Liste hinter dieser Anfrage den Titel nennt; unknown mit Grund list_exclusions_unavailable, wenn sie nicht gelesen werden konnten",
+  "settings.refReqFactsRequesterTitlesInLibraryCountValue":
+    "Anzahl der Titel in der Zielbibliothek, die aus Anfragen dieser anfragenden Person angelegt wurden; unknown mit Grund requester_titles_unavailable, wenn sie nicht gezählt werden konnten",
+  "settings.refReqFactsStorageRootIdValue":
+    "Kennung des Standard-Stammordners der Bibliothek oder ihres ersten Stammordners; unknown mit Grund storage_root_unavailable, wenn die Bibliothek keinen hat",
+  "settings.refReqFactsStorageAvailableBytesValue":
+    "Freie Bytes bei der letzten Messung des Stammordners durch Scryer, höchstens zehn Minuten zuvor; observed_at gibt den Zeitpunkt an. Unknown, nie null, mit Grund storage_not_sampled, storage_sample_stale oder storage_capacity_unavailable",
+  "settings.refReqFactsStorageTotalBytesValue":
+    "Gesamtbytes aus derselben Messung; unknown wie bei storage_available_bytes",
+  "settings.refReqFactsStorageAvailablePercentValue":
+    "Verfügbare Bytes mal 100 geteilt durch die Gesamtbytes, aus derselben Messung; unknown wie bei storage_available_bytes",
   // Title tags: the administrator-defined registry in Settings, the per-title
   // picker, the bulk pickers, and the catalog filter.
   "settings.titleTags": "Tags",
@@ -11613,7 +11947,7 @@ const de: LocaleDictionary = {
   "title.tagsAdd": "Tag hinzufügen…",
   "title.tagsRemove": "{{label}} entfernen",
   "title.tagsEmptyRegistry":
-    "No tags are defined yet. An administrator defines them in Settings > Tags.",
+    "Es sind noch keine Tags definiert. Ein Administrator definiert sie unter Einstellungen > Tags.",
   "title.bulkAddTags": "Tags hinzufügen",
   "title.bulkRemoveTags": "Tags entfernen",
   "title.catalogFilters.themes": "Themen",
@@ -11623,13 +11957,17 @@ const de: LocaleDictionary = {
   "title.catalogFilters.incompleteFiles": "Fehlend oder teilweise",
   "title.catalogFilters.onDiskFiles": "Vollständig oder braucht Aufmerksamkeit",
   "title.catalogFilters.presenceMissing": "Fehlend",
-  "title.catalogFilters.presenceMissingHint": "Überhaupt nichts auf dem Datenträger.",
+  "title.catalogFilters.presenceMissingHint":
+    "Überhaupt nichts auf dem Datenträger.",
   "title.catalogFilters.presencePartial": "Teilweise",
-  "title.catalogFilters.presencePartialHint": "Einige Dateien auf dem Datenträger und einige überwachte, bereits ausgestrahlte Folgen ohne Datei. Filme haben nur eine Datei und sind daher nie teilweise vorhanden.",
+  "title.catalogFilters.presencePartialHint":
+    "Einige Dateien auf dem Datenträger und einige überwachte, bereits ausgestrahlte Folgen ohne Datei. Filme haben nur eine Datei und sind daher nie teilweise vorhanden.",
   "title.catalogFilters.presenceComplete": "Vollständig",
-  "title.catalogFilters.presenceCompleteHint": "Alles Überwachte ist auf dem Datenträger: Jede überwachte, bereits ausgestrahlte Folge hat eine Datei, oder die Datei des Films ist vorhanden.",
+  "title.catalogFilters.presenceCompleteHint":
+    "Alles Überwachte ist auf dem Datenträger: Jede überwachte, bereits ausgestrahlte Folge hat eine Datei, oder die Datei des Films ist vorhanden.",
   "title.catalogFilters.needsAttention": "Braucht Aufmerksamkeit",
-  "title.catalogFilters.needsAttentionHint": "Enthält eine Datei, deren Scan fehlgeschlagen ist oder die geprüft werden muss; etwas muss angesehen werden, bevor sie nutzbar ist.",
+  "title.catalogFilters.needsAttentionHint":
+    "Enthält eine Datei, deren Scan fehlgeschlagen ist oder die geprüft werden muss; etwas muss angesehen werden, bevor sie nutzbar ist.",
 
   // Series-movie tags and the lifecycle tag actions (WP4). The long-form
   // sentences carry the English string where no translation is available yet,
@@ -11639,89 +11977,90 @@ const de: LocaleDictionary = {
   "settings.lifecycleActionRemoveTags": "Tags entfernen",
   "settings.lifecycleTemplateTaggedForRemovalTitle": "Zum Entfernen markiert",
   "settings.lifecycleTemplateTaggedForRemovalDescription":
-    'Caution: this template deletes the title and its files. It matches anything carrying the "remove" tag, after a week\'s grace, so tagging a title by hand is the whole trigger and untagging it inside the week calls the deletion off. Define "remove" in Settings > Tags first.',
+    "Achtung: Diese Vorlage löscht den Titel und seine Dateien. Sie trifft nach einer Schonfrist von einer Woche auf alles zu, was das Tag „remove“ trägt; das manuelle Taggen eines Titels ist also der ganze Auslöser, und das Entfernen des Tags innerhalb der Woche sagt die Löschung ab. Definiere „remove“ zuerst unter Einstellungen > Tags.",
   "settings.lifecycleTemplateFlagForReviewTitle": "Zur Prüfung markieren",
   "settings.lifecycleTemplateFlagForReviewDescription":
-    "Adds the needs-review tag to anything imported more than a year ago, so a person can decide what to do with it. Nothing is deleted.",
+    "Fügt das Tag needs-review zu allem hinzu, was vor mehr als einem Jahr importiert wurde, damit eine Person entscheiden kann, was damit geschehen soll. Es wird nichts gelöscht.",
 
   "mediaFile.allInfo": "Info",
-  "mediaFile.noAnalysis": "No native analysis recorded for this file yet.",
-  "mediaInfo.sectionFile": "File",
+  "mediaFile.noAnalysis":
+    "Für diese Datei wurde noch keine native Analyse erfasst.",
+  "mediaInfo.sectionFile": "Datei",
   "mediaInfo.sectionVideo": "Video",
-  "mediaInfo.sectionAudio": "Audio tracks",
-  "mediaInfo.sectionSubtitles": "Subtitle tracks",
-  "mediaInfo.sectionCaptions": "Caption services",
+  "mediaInfo.sectionAudio": "Audiospuren",
+  "mediaInfo.sectionSubtitles": "Untertitelspuren",
+  "mediaInfo.sectionCaptions": "Closed-Caption-Dienste",
   "mediaInfo.sectionRelease": "Release",
-  "mediaInfo.sectionChapters": "Chapters",
-  "mediaInfo.sectionAttachments": "Attachments",
-  "mediaInfo.path": "Path",
-  "mediaInfo.size": "Size",
+  "mediaInfo.sectionChapters": "Kapitel",
+  "mediaInfo.sectionAttachments": "Anhänge",
+  "mediaInfo.path": "Pfad",
+  "mediaInfo.size": "Größe",
   "mediaInfo.container": "Container",
-  "mediaInfo.duration": "Duration",
-  "mediaInfo.chapterCount": "Chapters",
-  "mediaInfo.scanStatus": "Scan status",
-  "mediaInfo.role": "Role",
-  "mediaInfo.added": "Added",
-  "mediaInfo.originalPath": "Original path",
-  "mediaInfo.releaseHash": "Release hash",
-  "mediaInfo.resolution": "Resolution",
+  "mediaInfo.duration": "Dauer",
+  "mediaInfo.chapterCount": "Kapitel",
+  "mediaInfo.scanStatus": "Scanstatus",
+  "mediaInfo.role": "Rolle",
+  "mediaInfo.added": "Hinzugefügt",
+  "mediaInfo.originalPath": "Ursprünglicher Pfad",
+  "mediaInfo.releaseHash": "Release-Hash",
+  "mediaInfo.resolution": "Auflösung",
   "mediaInfo.videoCodec": "Codec",
-  "mediaInfo.profile": "Profile",
-  "mediaInfo.bitDepth": "Bit depth",
+  "mediaInfo.profile": "Profil",
+  "mediaInfo.bitDepth": "Bittiefe",
   "mediaInfo.hdr": "HDR",
   "mediaInfo.threeD": "3D",
-  "mediaInfo.frameRate": "Frame rate",
-  "mediaInfo.videoBitrate": "Video bitrate",
-  "mediaInfo.pixelFormat": "Pixel format",
-  "mediaInfo.fieldOrder": "Field order",
-  "mediaInfo.aspectRatio": "Aspect ratio",
-  "mediaInfo.rotation": "Rotation",
-  "mediaInfo.color": "Color primaries / transfer / matrix",
-  "mediaInfo.contentLight": "Content light MaxCLL / MaxFALL",
-  "mediaInfo.masteringDisplay": "Mastering display luminance",
-  "mediaInfo.dolbyVision": "Dolby Vision profile",
-  "mediaInfo.sceneName": "Scene name",
-  "mediaInfo.releaseGroup": "Release group",
-  "mediaInfo.sourceType": "Source",
-  "mediaInfo.parsedResolution": "Parsed resolution",
-  "mediaInfo.parsedVideoCodec": "Parsed video codec",
-  "mediaInfo.parsedAudioCodec": "Parsed audio codec",
+  "mediaInfo.frameRate": "Bildrate",
+  "mediaInfo.videoBitrate": "Video-Bitrate",
+  "mediaInfo.pixelFormat": "Pixelformat",
+  "mediaInfo.fieldOrder": "Halbbildreihenfolge",
+  "mediaInfo.aspectRatio": "Seitenverhältnis",
+  "mediaInfo.rotation": "Drehung",
+  "mediaInfo.color": "Farbprimärvalenzen / Transfer / Matrix",
+  "mediaInfo.contentLight": "Inhaltshelligkeit MaxCLL / MaxFALL",
+  "mediaInfo.masteringDisplay": "Leuchtdichte des Mastering-Displays",
+  "mediaInfo.dolbyVision": "Dolby-Vision-Profil",
+  "mediaInfo.sceneName": "Szenename",
+  "mediaInfo.releaseGroup": "Release-Gruppe",
+  "mediaInfo.sourceType": "Quelle",
+  "mediaInfo.parsedResolution": "Erkannte Auflösung",
+  "mediaInfo.parsedVideoCodec": "Erkannter Videocodec",
+  "mediaInfo.parsedAudioCodec": "Erkannter Audiocodec",
   "mediaInfo.edition": "Edition",
   "mediaInfo.indexer": "Indexer",
-  "mediaInfo.grabbedTitle": "Grabbed release",
-  "mediaInfo.grabbedAt": "Grabbed at",
-  "mediaInfo.acquisitionScore": "Acquisition score",
-  "mediaInfo.sectionReleaseListing": "Release listing",
-  "mediaInfo.listingPublishedAt": "Published",
-  "mediaInfo.listingAgeAtGrab": "Age at grab",
+  "mediaInfo.grabbedTitle": "Geholtes Release",
+  "mediaInfo.grabbedAt": "Geholt am",
+  "mediaInfo.acquisitionScore": "Beschaffungsscore",
+  "mediaInfo.sectionReleaseListing": "Release-Eintrag",
+  "mediaInfo.listingPublishedAt": "Veröffentlicht",
+  "mediaInfo.listingAgeAtGrab": "Alter beim Grab",
   "mediaInfo.listingAgeDay": "{{count}} Tag",
-  "mediaInfo.listingAgeDays": "{{count}} days",
-  "mediaInfo.listingThumbsUp": "Votes up",
-  "mediaInfo.listingThumbsDown": "Votes down",
-  "mediaInfo.listingPasswordProtected": "Password protected",
-  "mediaInfo.listingIndexerLanguages": "Indexer languages",
-  "mediaInfo.listingCapturedAt": "Captured at",
+  "mediaInfo.listingAgeDays": "{{count}} Tage",
+  "mediaInfo.listingThumbsUp": "Positive Stimmen",
+  "mediaInfo.listingThumbsDown": "Negative Stimmen",
+  "mediaInfo.listingPasswordProtected": "Passwortgeschützt",
+  "mediaInfo.listingIndexerLanguages": "Indexer-Sprachen",
+  "mediaInfo.listingCapturedAt": "Erfasst am",
   "mediaInfo.colIndex": "#",
-  "mediaInfo.colLanguage": "Language",
+  "mediaInfo.colLanguage": "Sprache",
   "mediaInfo.colCodec": "Codec",
-  "mediaInfo.colProfile": "Profile",
-  "mediaInfo.colChannels": "Channels",
+  "mediaInfo.colProfile": "Profil",
+  "mediaInfo.colChannels": "Kanäle",
   "mediaInfo.colBitrate": "Bitrate",
-  "mediaInfo.colSampleRate": "Sample rate",
-  "mediaInfo.colSampleDepth": "Sample depth",
-  "mediaInfo.colRoles": "Roles",
+  "mediaInfo.colSampleRate": "Abtastrate",
+  "mediaInfo.colSampleDepth": "Abtasttiefe",
+  "mediaInfo.colRoles": "Rollen",
   "mediaInfo.colName": "Name",
   "mediaInfo.inferredLanguageFootnote":
     "Aus dem Spurnamen abgeleitet, da die Spur kein Sprachfeld hat.",
-  "mediaInfo.colForced": "Forced",
-  "mediaInfo.colDefault": "Default",
-  "mediaInfo.colStart": "Start",
-  "mediaInfo.colEnd": "End",
-  "mediaInfo.colTitle": "Title",
-  "mediaInfo.colType": "Type",
-  "mediaInfo.colSize": "Size",
-  "mediaInfo.roleDefault": "Default",
-  "mediaInfo.roleForced": "Forced",
+  "mediaInfo.colForced": "Erzwungen",
+  "mediaInfo.colDefault": "Standard",
+  "mediaInfo.colStart": "Beginn",
+  "mediaInfo.colEnd": "Ende",
+  "mediaInfo.colTitle": "Titel",
+  "mediaInfo.colType": "Typ",
+  "mediaInfo.colSize": "Größe",
+  "mediaInfo.roleDefault": "Standard",
+  "mediaInfo.roleForced": "Erzwungen",
   "mediaInfo.roleOriginal": "Original",
   "nav.lists": "Listen",
   "lists.commandDescription":
@@ -11798,33 +12137,50 @@ const de: LocaleDictionary = {
   "lists.membershipState.blockedPermission": "Nicht erlaubt",
   "lists.membershipState.discover": "Nur Entdecken",
   "lists.membershipState.pending": "Wartend",
-  "lists.reason.mediaTypeNotIncluded": "Diese Liste ist nicht so eingestellt, dass sie diese Art von Titel behält.",
-  "lists.reason.noRoute": "Für diese Art von Titel ist keine Bibliothek gewählt.",
-  "lists.reason.duplicateTarget": "Ein anderer Eintrag auf dieser Liste ist derselbe Titel.",
+  "lists.reason.mediaTypeNotIncluded":
+    "Diese Liste ist nicht so eingestellt, dass sie diese Art von Titel behält.",
+  "lists.reason.noRoute":
+    "Für diese Art von Titel ist keine Bibliothek gewählt.",
+  "lists.reason.duplicateTarget":
+    "Ein anderer Eintrag auf dieser Liste ist derselbe Titel.",
   "lists.reason.specials": "Specials werden aus dieser Liste nicht behalten.",
   "lists.reason.filler": "Durch die Filler-Einstellung ausgelassen.",
   "lists.reason.recap": "Durch die Rückblick-Einstellung ausgelassen.",
   "lists.reason.rating": "Seine Bewertung liegt unter dem Minimum.",
-  "lists.reason.missingRating": "Er hat keine Bewertung, die mit dem Minimum verglichen werden kann.",
-  "lists.reason.genre": "Er hat ein Genre oder Thema, das diese Liste auslässt.",
-  "lists.reason.missingGenre": "Seine Genres sind noch nicht bekannt, daher kann ihn der Genrefilter nicht durchlassen.",
-  "lists.reason.adult": "Es ist ein Titel für Erwachsene, den diese Liste auslässt.",
-  "lists.reason.missingAdult": "Ob es ein Titel für Erwachsene ist, ist noch nicht bekannt, daher kann ihn der Erwachsenenfilter nicht durchlassen.",
-  "lists.reason.releaseYear": "Sein Erscheinungsjahr liegt außerhalb des Bereichs.",
+  "lists.reason.missingRating":
+    "Er hat keine Bewertung, die mit dem Minimum verglichen werden kann.",
+  "lists.reason.genre":
+    "Er hat ein Genre oder Thema, das diese Liste auslässt.",
+  "lists.reason.missingGenre":
+    "Seine Genres sind noch nicht bekannt, daher kann ihn der Genrefilter nicht durchlassen.",
+  "lists.reason.adult":
+    "Es ist ein Titel für Erwachsene, den diese Liste auslässt.",
+  "lists.reason.missingAdult":
+    "Ob es ein Titel für Erwachsene ist, ist noch nicht bekannt, daher kann ihn der Erwachsenenfilter nicht durchlassen.",
+  "lists.reason.releaseYear":
+    "Sein Erscheinungsjahr liegt außerhalb des Bereichs.",
   "lists.reason.missingReleaseYear": "Sein Erscheinungsjahr ist nicht bekannt.",
-  "lists.reason.format": "Sein Format gehört nicht zu denen, die diese Liste behält.",
-  "lists.reason.language": "Seine Originalsprache gehört nicht zu denen, die diese Liste behält.",
+  "lists.reason.format":
+    "Sein Format gehört nicht zu denen, die diese Liste behält.",
+  "lists.reason.language":
+    "Seine Originalsprache gehört nicht zu denen, die diese Liste behält.",
   "lists.reason.missingLanguage": "Seine Originalsprache ist nicht bekannt.",
-  "lists.reason.streamingService": "Er ist bei einem deiner Streamingdienste verfügbar.",
+  "lists.reason.streamingService":
+    "Er ist bei einem deiner Streamingdienste verfügbar.",
   "lists.reason.unreleased": "Er ist noch nicht erschienen.",
-  "lists.reason.missingReleaseDate": "Sein Erscheinungsdatum ist nicht bekannt.",
+  "lists.reason.missingReleaseDate":
+    "Sein Erscheinungsdatum ist nicht bekannt.",
   "lists.reason.directorCredit": "Es ist keine Regie-Nennung.",
-  "lists.reason.sequelWithoutBase": "Es ist eine Fortsetzung eines Titels, der nicht in der Bibliothek ist.",
-  "lists.reason.ambiguousSeriesMovie": "Er könnte mehr als ein Film einer Reihe sein und wurde daher nicht zugeordnet.",
-  "lists.reason.notPermitted": "Der Eigentümer der Liste darf ihn nicht hinzufügen oder anfragen.",
+  "lists.reason.sequelWithoutBase":
+    "Es ist eine Fortsetzung eines Titels, der nicht in der Bibliothek ist.",
+  "lists.reason.ambiguousSeriesMovie":
+    "Er könnte mehr als ein Film einer Reihe sein und wurde daher nicht zugeordnet.",
+  "lists.reason.notPermitted":
+    "Der Eigentümer der Liste darf ihn nicht hinzufügen oder anfragen.",
   "lists.reason.refused": "Das Hinzufügen wurde abgelehnt.",
   "lists.reason.notFound": "Er wurde beim Hinzufügen nicht gefunden.",
-  "lists.reason.actionFailed": "Das Hinzufügen ist fehlgeschlagen. Die nächste Synchronisierung versucht es erneut.",
+  "lists.reason.actionFailed":
+    "Das Hinzufügen ist fehlgeschlagen. Die nächste Synchronisierung versucht es erneut.",
   "lists.reason.requestRejected": "Die Anfrage dafür wurde abgelehnt.",
   "lists.runOutcome.succeeded": "Erfolgreich",
   "lists.runOutcome.failed": "Fehlgeschlagen",
@@ -11873,12 +12229,14 @@ const de: LocaleDictionary = {
   "lists.filter.match": "Bewertungsminima erfüllen",
   "lists.filter.canonical": "Ausgeschlossene Genres/Themen",
   "lists.filter.searchCanonical": "Genres und Themen suchen …",
-  "lists.filter.vocabularyError": "Kanonische Genres und Themen sind nicht verfügbar.",
+  "lists.filter.vocabularyError":
+    "Kanonische Genres und Themen sind nicht verfügbar.",
   "lists.filter.retry": "Erneut versuchen",
   "lists.filter.unavailable": "Nicht verfügbar: {{label}}",
   "lists.filter.unresolved": "Muss korrigiert werden: {{label}}",
   "lists.filter.excludeAdult": "Titel für Erwachsene ausschließen",
-  "lists.filter.excludeAdultHelp": "Lässt Titel aus, die als Inhalt für Erwachsene gekennzeichnet sind. Ein Titel, dessen Details noch nicht bekannt sind, bleibt ausgelassen, bis sie es sind.",
+  "lists.filter.excludeAdultHelp":
+    "Lässt Titel aus, die als Inhalt für Erwachsene gekennzeichnet sind. Ein Titel, dessen Details noch nicht bekannt sind, bleibt ausgelassen, bis sie es sind.",
   "title.tagsCreateSelect": "„{{label}}“ erstellen und auswählen",
   "title.tagsSearch": "Tag suchen oder erstellen …",
   "lists.filter.ratingScale": "Bewertungsquelle",
@@ -11942,17 +12300,26 @@ const de: LocaleDictionary = {
   "lists.status.syncQueued": "{{name}} wird synchronisiert.",
   "lists.status.syncAllQueued": "Alle Listen werden synchronisiert.",
   "lists.refusal.alreadyFollowed": "Dieser Liste wird bereits gefolgt.",
-  "lists.refusal.sourceRequired": "Wähle einen Anbieter und eine Liste, oder füge einen Link ein.",
-  "lists.refusal.linkNotRecognized": "Dieser Link ist keine Liste, der Scryer folgen kann.",
-  "lists.refusal.providerNotInstalled": "Dieser Listenanbieter ist nicht installiert.",
-  "lists.refusal.providerUnavailable": "Dieser Listenanbieter ist gerade nicht verfügbar.",
-  "lists.refusal.sourceNotOffered": "Dieser Anbieter bietet diese Liste nicht an.",
+  "lists.refusal.sourceRequired":
+    "Wähle einen Anbieter und eine Liste, oder füge einen Link ein.",
+  "lists.refusal.linkNotRecognized":
+    "Dieser Link ist keine Liste, der Scryer folgen kann.",
+  "lists.refusal.providerNotInstalled":
+    "Dieser Listenanbieter ist nicht installiert.",
+  "lists.refusal.providerUnavailable":
+    "Dieser Listenanbieter ist gerade nicht verfügbar.",
+  "lists.refusal.sourceNotOffered":
+    "Dieser Anbieter bietet diese Liste nicht an.",
   "lists.refusal.chartUnavailable": "Diese Rangliste ist nicht mehr verfügbar.",
-  "lists.refusal.memberAccountOnly": "Diese Liste braucht das eigene Konto eines Mitglieds und kann nicht für alle gefolgt werden.",
-  "lists.refusal.modeNotAllowed": "Diese Aktion ist für diese Art von Liste nicht verfügbar.",
+  "lists.refusal.memberAccountOnly":
+    "Diese Liste braucht das eigene Konto eines Mitglieds und kann nicht für alle gefolgt werden.",
+  "lists.refusal.modeNotAllowed":
+    "Diese Aktion ist für diese Art von Liste nicht verfügbar.",
   "lists.refusal.kindsRequired": "Wähle mindestens eine Art von Titel.",
-  "lists.refusal.routeLibraryRequired": "Wähle für jede Art von Titel eine Bibliothek.",
-  "lists.refusal.routeLibraryNotFound": "Eine gewählte Bibliothek existiert nicht mehr.",
+  "lists.refusal.routeLibraryRequired":
+    "Wähle für jede Art von Titel eine Bibliothek.",
+  "lists.refusal.routeLibraryNotFound":
+    "Eine gewählte Bibliothek existiert nicht mehr.",
   "lists.exclusions.addHeading": "Titel ausschließen",
   "lists.exclusions.titleLabel": "Titel",
   "lists.exclusions.titlePlaceholder": "Nach einem Titel suchen",
@@ -11978,8 +12345,10 @@ const de: LocaleDictionary = {
     "{{name}} wurde entfernt, hat aber keine externen IDs zum Ausschließen von Listen.",
   "lists.exclusions.deleteFailed":
     "{{name}} wurde entfernt, aber der Ausschluss von Listen ist fehlgeschlagen. Füge den Ausschluss auf der Seite Listen hinzu.",
-  "lists.exclusions.bulkDeleteNoIds": "{{count}} der entfernten Titel haben keine externen IDs, die von Listen ausgeschlossen werden könnten.",
-  "lists.exclusions.bulkDeleteFailed": "Das Ausschließen von {{count}} der entfernten Titel aus Listen ist fehlgeschlagen. Füge diese Ausschlüsse auf der Seite „Listen“ hinzu.",
+  "lists.exclusions.bulkDeleteNoIds":
+    "{{count}} der entfernten Titel haben keine externen IDs, die von Listen ausgeschlossen werden könnten.",
+  "lists.exclusions.bulkDeleteFailed":
+    "Das Ausschließen von {{count}} der entfernten Titel aus Listen ist fehlgeschlagen. Füge diese Ausschlüsse auf der Seite „Listen“ hinzu.",
   "lists.policy.heading": "Listenrichtlinie für Mitglieder",
   "lists.policy.help":
     "Legt fest, wie persönliche Listen von Mitgliedern zu Anfragen werden.",
@@ -12633,19 +13002,31 @@ const de: LocaleDictionary = {
     "Achtung: Diese folgenbezogene Vorlage hebt die Überwachung heruntergeladener Folgen auf und löscht sie, wenn sie nach Ausstrahlungsdatum älter als die neuesten drei sind. Specials, künftige Folgen, fehlende Dateien und ungeklärte Daten erhalten keinen Rang und treffen daher nicht zu. Geschützte Folgen belegen trotzdem Plätze unter den neuesten drei.",
   "settings.lifecycleTemplateNewestSeasonsTitle":
     "Neueste 2 heruntergeladene Staffeln behalten",
-  "settings.lifecycleTemplateNewestSeasonsDescription": "Achtung: Diese staffelbezogene Vorlage hebt die Überwachung von Staffeln auf und löscht deren Dateien, wenn sie – gemessen an der neuesten berechtigten heruntergeladenen Folge jeder Staffel – älter als die neuesten zwei sind. Specials, künftige Folgen, fehlende Dateien und ungeklärte Daten erhalten keinen Rang; geschützte Staffeln belegen trotzdem Plätze.",
+  "settings.lifecycleTemplateNewestSeasonsDescription":
+    "Achtung: Diese staffelbezogene Vorlage hebt die Überwachung von Staffeln auf und löscht deren Dateien, wenn sie – gemessen an der neuesten berechtigten heruntergeladenen Folge jeder Staffel – älter als die neuesten zwei sind. Specials, künftige Folgen, fehlende Dateien und ungeklärte Daten erhalten keinen Rang; geschützte Staffeln belegen trotzdem Plätze.",
   "settings.lifecycleTemplateLeftEveryListTitle": "Von allen Listen entfernt",
-  "settings.lifecycleTemplateLeftEveryListDescription": "Titel, die jede Liste entfernt hat, öffentlich oder persönlich, sobald jeder Abgang bearbeitet wurde und der letzte mehr als 30 Tage zurückliegt. Die Überwachung des Bereichs wird aufgehoben, und die Dateien bleiben, wo sie sind.",
-  "settings.lifecycleTemplateListAddedUnwatchedTitle": "Von einer Liste hinzugefügt und nie gesehen",
-  "settings.lifecycleTemplateListAddedUnwatchedDescription": "Fügt das Tag needs-review zu Titeln hinzu, die eine Liste vor mehr als 90 Tagen hinzugefügt hat und die niemand abgespielt hat. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
-  "settings.lifecycleTemplateRollingSeasonsTitle": "Nächste Staffel, sobald eine anfragende Person 80 % geschafft hat",
-  "settings.lifecycleTemplateRollingSeasonsDescription": "Überwacht eine Staffel, sobald eine anfragende Person 80 % der ausgestrahlten Folgen der vorherigen Staffel erreicht hat, etwa Folge 8 von 10; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten, nachdem die anfragende Person diese Folge gestartet hat. Frag nur die erste Staffel an, und jede weitere folgt, während sie geschaut wird. Eine Staffel, die die anfragende Person bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
-  "settings.lifecycleTemplatePulsarrPilotRollingTitle": "Pulsarr: Pilot Rolling",
-  "settings.lifecycleTemplatePulsarrPilotRollingDescription": "Für Serien, die mit dem Überwachungstyp „Pilotfolge“ hinzugefügt wurden. Sobald irgendein Zuschauer die Pilotfolge startet, wird der Rest von Staffel 1 überwacht, und jede weitere Staffel wird überwacht, sobald irgendein Zuschauer zwei Folgen vor dem Ende der vorherigen Staffel ist. Das Überwachen einer Staffel sucht auch danach. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
-  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle": "Pulsarr: First Season Rolling",
-  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription": "Für Serien, die nur mit überwachter Staffel 1 hinzugefügt wurden. Jede weitere Staffel wird überwacht, sobald irgendein Zuschauer zwei Folgen vor dem Ende der vorherigen Staffel ist; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die bereits vollständig überwacht ist oder die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
-  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle": "Pulsarr: All Season Pilot Rolling",
-  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription": "Für Serien, die mit dem Überwachungstyp „Erste Folge jeder Staffel“ hinzugefügt wurden. Sobald irgendein Zuschauer die erste Folge einer Staffel startet, wird der Rest dieser Staffel überwacht; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
+  "settings.lifecycleTemplateLeftEveryListDescription":
+    "Titel, die jede Liste entfernt hat, öffentlich oder persönlich, sobald jeder Abgang bearbeitet wurde und der letzte mehr als 30 Tage zurückliegt. Die Überwachung des Bereichs wird aufgehoben, und die Dateien bleiben, wo sie sind.",
+  "settings.lifecycleTemplateListAddedUnwatchedTitle":
+    "Von einer Liste hinzugefügt und nie gesehen",
+  "settings.lifecycleTemplateListAddedUnwatchedDescription":
+    "Fügt das Tag needs-review zu Titeln hinzu, die eine Liste vor mehr als 90 Tagen hinzugefügt hat und die niemand abgespielt hat. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "Nächste Staffel, sobald eine anfragende Person 80 % geschafft hat",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "Überwacht eine Staffel, sobald eine anfragende Person 80 % der ausgestrahlten Folgen der vorherigen Staffel erreicht hat, etwa Folge 8 von 10; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten, nachdem die anfragende Person diese Folge gestartet hat. Frag nur die erste Staffel an, und jede weitere folgt, während sie geschaut wird. Eine Staffel, die die anfragende Person bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle":
+    "Pulsarr: Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrPilotRollingDescription":
+    "Für Serien, die mit dem Überwachungstyp „Pilotfolge“ hinzugefügt wurden. Sobald irgendein Zuschauer die Pilotfolge startet, wird der Rest von Staffel 1 überwacht, und jede weitere Staffel wird überwacht, sobald irgendein Zuschauer zwei Folgen vor dem Ende der vorherigen Staffel ist. Das Überwachen einer Staffel sucht auch danach. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
+    "Pulsarr: First Season Rolling",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
+    "Für Serien, die nur mit überwachter Staffel 1 hinzugefügt wurden. Jede weitere Staffel wird überwacht, sobald irgendein Zuschauer zwei Folgen vor dem Ende der vorherigen Staffel ist; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die bereits vollständig überwacht ist oder die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
+    "Pulsarr: All Season Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
+    "Für Serien, die mit dem Überwachungstyp „Erste Folge jeder Staffel“ hinzugefügt wurden. Sobald irgendein Zuschauer die erste Folge einer Staffel startet, wird der Rest dieser Staffel überwacht; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
   "lists.providerSettings.heading": "Anbietereinstellungen",
   "lists.providerSettings.copy":
     "Gilt für alle Listen dieses Anbieters auf diesem Server.",
@@ -12663,24 +13044,35 @@ const de: LocaleDictionary = {
   "script.editor.jobNamePlaceholder": "z. B. Nächtliche Bereinigung",
   "script.editor.inline": "Inline",
   "script.editor.interpreter": "Interpreter",
-  "script.editor.interpreterHelp": "Der Interpreter, der das Skript ausführt. Lege Interpreterpfade unter Einstellungen > Skripte fest.",
+  "script.editor.interpreterHelp":
+    "Der Interpreter, der das Skript ausführt. Lege Interpreterpfade unter Einstellungen > Skripte fest.",
   "script.editor.format": "Einrückung formatieren",
-  "script.editor.formatHelp": "Das Skript mit der gewählten Sprache neu einrücken (Shift+Alt+F).",
-  "script.editor.assistanceHint": "Ctrl+Space: Vorschläge · Tab: Einrücken · Shift+Alt+F: Einrückung formatieren",
+  "script.editor.formatHelp":
+    "Das Skript mit der gewählten Sprache neu einrücken (Shift+Alt+F).",
+  "script.editor.assistanceHint":
+    "Ctrl+Space: Vorschläge · Tab: Einrücken · Shift+Alt+F: Einrückung formatieren",
   "script.editor.injectedVariable": "Scryer-Umgebungsvariable",
   "script.editor.snippet": "Sprach-Snippet",
-  "script.editor.env.SCRYER_METADATA": "JSON-Metadaten, die diesen Import oder geplanten Job beschreiben. Lies sie aus der Umgebung und parse sie als JSON.",
-  "script.editor.env.SCRYER_EVENT": "Das Ereignis, das das Skript gestartet hat: post_import oder scheduled_job.",
-  "script.editor.env.SCRYER_FILE_PATH": "Vollständiger Pfad zur importierten Mediendatei.",
-  "script.editor.env.SCRYER_FACET": "Die Medienkategorie des importierten Titels: movie, series oder anime.",
+  "script.editor.env.SCRYER_METADATA":
+    "JSON-Metadaten, die diesen Import oder geplanten Job beschreiben. Lies sie aus der Umgebung und parse sie als JSON.",
+  "script.editor.env.SCRYER_EVENT":
+    "Das Ereignis, das das Skript gestartet hat: post_import oder scheduled_job.",
+  "script.editor.env.SCRYER_FILE_PATH":
+    "Vollständiger Pfad zur importierten Mediendatei.",
+  "script.editor.env.SCRYER_FACET":
+    "Die Medienkategorie des importierten Titels: movie, series oder anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Name des importierten Titels.",
-  "script.editor.env.SCRYER_TITLE_ID": "Scryer-Kennung des importierten Titels.",
+  "script.editor.env.SCRYER_TITLE_ID":
+    "Scryer-Kennung des importierten Titels.",
   "script.editor.env.SCRYER_JOB_ID": "Scryer-Kennung des geplanten Jobs.",
   "script.editor.env.SCRYER_JOB_NAME": "Name des geplanten Jobs.",
   "script.editor.env.SCRYER_RUN_ID": "Kennung dieses Laufs des geplanten Jobs.",
-  "script.editor.env.SCRYER_TRIGGER_SOURCE": "Wie dieser Joblauf gestartet wurde, etwa manual, startup oder schedule.",
-  "script.editor.inlineHelp": "Das Skript läuft mit der oben gewählten Sprache.",
-  "script.editor.filePathHelp": "Absoluter Pfad zu einem Skript auf dem Scryer-Host.",
+  "script.editor.env.SCRYER_TRIGGER_SOURCE":
+    "Wie dieser Joblauf gestartet wurde, etwa manual, startup oder schedule.",
+  "script.editor.inlineHelp":
+    "Das Skript läuft mit der oben gewählten Sprache.",
+  "script.editor.filePathHelp":
+    "Absoluter Pfad zu einem Skript auf dem Scryer-Host.",
   "script.editor.selectFile": "Skriptdatei auswählen",
   "script.editor.fileRequired": "Wähle vor dem Speichern eine Skriptdatei aus.",
   "script.editor.required": "Ein Name und ein Skript sind erforderlich.",
@@ -12703,7 +13095,8 @@ const de: LocaleDictionary = {
   "script.schedule.kind.weekly": "Wöchentlich",
   "script.schedule.kind.cron": "Cron",
   "script.schedule.runOnStartup": "Auch beim Start von Scryer ausführen",
-  "script.schedule.manualHelp": "Der Job läuft nur, wenn du „Jetzt ausführen“ wählst.",
+  "script.schedule.manualHelp":
+    "Der Job läuft nur, wenn du „Jetzt ausführen“ wählst.",
   "script.schedule.every": "Alle",
   "script.schedule.unit": "Einheit",
   "script.schedule.unit.minutes": "Minuten",
@@ -12720,8 +13113,10 @@ const de: LocaleDictionary = {
   "script.schedule.day.saturday": "Sa",
   "script.schedule.day.sunday": "So",
   "script.schedule.cronExpression": "Cron-Ausdruck",
-  "script.schedule.cronHelp": "Fünf Felder: Minute, Stunde, Tag des Monats, Monat, Wochentag.",
-  "script.schedule.cronUnreadable": "Dieser Ausdruck kann nicht beschrieben werden.",
+  "script.schedule.cronHelp":
+    "Fünf Felder: Minute, Stunde, Tag des Monats, Monat, Wochentag.",
+  "script.schedule.cronUnreadable":
+    "Dieser Ausdruck kann nicht beschrieben werden.",
   "script.schedule.invalid": "Ungültiger Zeitplan",
   "script.schedule.nextRuns": "Nächste Läufe",
   "script.schedule.describe.everySeconds": "Alle {{count}} Sekunden",
@@ -12734,37 +13129,46 @@ const de: LocaleDictionary = {
   "script.schedule.describe.daily": "Jeden Tag um {{time}}",
   "script.schedule.describe.weekly": "{{days}} um {{time}}",
   "settings.scriptInterpreters.title": "Skript-Interpreter",
-  "settings.scriptInterpreters.description": "Programme, mit denen Scryer Skripte in der jeweiligen Sprache ausführt. Lass ein Feld leer, um das im PATH gefundene Programm zu verwenden.",
+  "settings.scriptInterpreters.description":
+    "Programme, mit denen Scryer Skripte in der jeweiligen Sprache ausführt. Lass ein Feld leer, um das im PATH gefundene Programm zu verwenden.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
-  "settings.scriptInterpreters.containerHelp": "Das Scryer-Container-Image enthält keine Interpreter. Installiere die benötigten und lass diese Pfade auf sie zeigen.",
-  "settings.scriptInterpreters.powershellHelp": "PowerShell-Skripte laufen mit pwsh, also PowerShell 7.",
+  "settings.scriptInterpreters.containerHelp":
+    "Das Scryer-Container-Image enthält keine Interpreter. Installiere die benötigten und lass diese Pfade auf sie zeigen.",
+  "settings.scriptInterpreters.powershellHelp":
+    "PowerShell-Skripte laufen mit pwsh, also PowerShell 7.",
   "settings.scriptInterpreters.saved": "Interpreterpfade gespeichert",
   "lists.tab.personal": "Persönlich",
   "lists.accounts.heading": "Deine Konten",
   "lists.accounts.copy":
     "Verbinde ein Konto, um deinen privaten Listen und Merkliste zu folgen. Nur du kannst deine Konten und persönlichen Listen sehen.",
   "lists.accounts.connect": "Verbinden",
-  "lists.accounts.installProviders": "Installiere und aktiviere unten einen Anbieter für persönliche Listen und verbinde dann hier dein Konto.",
+  "lists.accounts.installProviders":
+    "Installiere und aktiviere unten einen Anbieter für persönliche Listen und verbinde dann hier dein Konto.",
   "lists.plugins.heading": "Listenanbieter-Plugins",
-  "lists.accounts.askForProviders": "Bitte einen Administrator, ein Listenanbieter-Plugin zu installieren und zu aktivieren, damit du dein Konto verbinden und privaten Listen oder Merklisten folgen kannst.",
+  "lists.accounts.askForProviders":
+    "Bitte einen Administrator, ein Listenanbieter-Plugin zu installieren und zu aktivieren, damit du dein Konto verbinden und privaten Listen oder Merklisten folgen kannst.",
   "profile.listAccounts": "Konten für persönliche Listen",
   "profile.mediaServerAccounts": "Medienserver-Konten",
   "lists.accounts.connected": "Verbunden",
   "lists.accounts.reconnect": "Erneut verbinden",
   "lists.accounts.connectAnother": "Weiteres Konto verbinden",
-  "lists.accounts.connectAnotherHint": "Der Anbieter verbindet das Konto, das dort gerade angemeldet ist. Um ein anderes hinzuzufügen, melde dich im Anbieterfenster damit an.",
+  "lists.accounts.connectAnotherHint":
+    "Der Anbieter verbindet das Konto, das dort gerade angemeldet ist. Um ein anderes hinzuzufügen, melde dich im Anbieterfenster damit an.",
   "lists.accounts.notConnected": "Nicht verbunden",
   "lists.accounts.needsReconnect": "Muss neu verbunden werden",
   "lists.accounts.waiting":
     "Schließe die Autorisierung im Anbieterfenster ab. Die Bestätigung wird automatisch geprüft.",
   "lists.accounts.key.checking": "Schlüssel wird beim Anbieter geprüft …",
   "lists.accounts.key.where": "Wo du ihn findest",
-  "lists.accounts.key.private": "Dein Schlüssel wird verschlüsselt auf diesem Server gespeichert, nur für deine eigenen Listen verwendet und nie wieder angezeigt.",
-  "lists.accounts.key.replace": "Das Speichern eines neuen Schlüssels ersetzt den für dieses Konto gespeicherten.",
-  "lists.accounts.key.approval": "Nachdem der Schlüssel akzeptiert wurde, öffnet sich ein Anbieterfenster, in dem du die Verbindung genehmigst.",
+  "lists.accounts.key.private":
+    "Dein Schlüssel wird verschlüsselt auf diesem Server gespeichert, nur für deine eigenen Listen verwendet und nie wieder angezeigt.",
+  "lists.accounts.key.replace":
+    "Das Speichern eines neuen Schlüssels ersetzt den für dieses Konto gespeicherten.",
+  "lists.accounts.key.approval":
+    "Nachdem der Schlüssel akzeptiert wurde, öffnet sich ein Anbieterfenster, in dem du die Verbindung genehmigst.",
   "lists.accounts.key.missing": "Gib zuerst deinen Schlüssel ein.",
   "lists.accounts.linkFailed":
     "Das Konto konnte nicht verbunden werden. Starte die Verbindung erneut.",
@@ -12839,10 +13243,14 @@ const de: LocaleDictionary = {
     "Das Verschieben der Datei unter ihren neuen Namen ist fehlgeschlagen. Datei und Episoden blieben unverändert.",
   "pendingImports.reason.anime_numbering_ambiguous":
     "Episodennummerierung ist mehrdeutig",
-  "pendingImports.reason.library_layout_choice_required": "Diese Dateien könnten entweder den offiziellen oder den Community-Staffeln folgen",
-  "pendingImports.layoutChoice.official": "Dateien verwenden offizielle Staffeln",
-  "pendingImports.layoutChoice.community": "Dateien verwenden Community-Staffeln",
-  "pendingImports.layoutChoice.failed": "Die Bibliotheksnummerierung konnte nicht gespeichert werden.",
+  "pendingImports.reason.library_layout_choice_required":
+    "Diese Dateien könnten entweder den offiziellen oder den Community-Staffeln folgen",
+  "pendingImports.layoutChoice.official":
+    "Dateien verwenden offizielle Staffeln",
+  "pendingImports.layoutChoice.community":
+    "Dateien verwenden Community-Staffeln",
+  "pendingImports.layoutChoice.failed":
+    "Die Bibliotheksnummerierung konnte nicht gespeichert werden.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Angehalten: Dieser Titel wird gerade auf einem Medienserver abgespielt.",
   "settings.lifecycleExecutionReason.playbackUnknown":
@@ -12855,70 +13263,127 @@ const de: LocaleDictionary = {
     "Angehalten: Der Medienserver konnte den Wiedergabeverlauf vor der Aktion nicht bestätigen.",
   "settings.lifecycleExecutionReason.watchRecheckUnmapped":
     "Angehalten: Ein verbundener Medienserver hat kein passendes Element, daher konnte der Wiedergabeverlauf vor der Aktion nicht geprüft werden.",
-  "error.reason.LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN": "Diese Regel löscht, hat aber kein Limit für Titel pro Lauf, daher werden ihre Aktionen nicht ausgeführt. Sie wird weiterhin ausgewertet und als Vorschau angezeigt; setze ein Limit, damit sie handeln kann.",
-  "settings.lifecycleExecutionReason.watchRecheckNewerFavorite": "Angehalten: Seit die Favoriten zuletzt gelesen wurden, hat ein Konto auf dem Medienserver dieses Element oder die Serie bzw. eine Staffel der geprüften Folgen als Favorit markiert.",
-  "settings.lifecycleExecutionReason.ruleNotEligible": "Angehalten: Bevor die Aktion lief, wurde die Regel deaktiviert, auf Probelauf gesetzt oder entschärft, oder ihr Sicherheitstor hat geschlossen.",
-  "settings.lifecycleExecutionReason.noMatchAtExecution": "Nicht ausgeführt: Bei der erneuten Prüfung unmittelbar vor der Aktion trifft die Regel nicht mehr auf den Titel zu.",
-  "settings.lifecycleExecutionReason.unknownAtExecution": "Angehalten: Bei der erneuten Prüfung unmittelbar vor der Aktion konnte die Regel nicht entscheiden. Sie wird beim nächsten Lauf erneut geprüft.",
-  "settings.lifecycleExecutionReason.activeAcquisition": "Angehalten: Für den Titel läuft ein Grab, Download oder Import.",
-  "settings.lifecycleExecutionReason.acquisitionUnknown": "Angehalten: Scryer konnte nicht feststellen, ob für den Titel ein Grab, Download oder Import läuft.",
-  "settings.lifecycleExecutionReason.storageDeletionInProgress": "Angehalten: Eine Speicherplatzbereinigung löscht gerade Dateien. Die Aktion wartet, bis sie abgeschlossen ist.",
-  "settings.lifecycleExecutionReason.actionNotFullySupported": "Angehalten: Diese Aktion kann für dieses Element nicht ausgeführt werden, etwa eine Aktion für den ganzen Titel auf einer Staffel oder Folge.",
-  "settings.lifecycleExecutionReason.titleMissing": "Der Titel ist nicht mehr in der Bibliothek, daher wurde nichts getan.",
-  "settings.lifecycleExecutionReason.locationOperationHold": "Angehalten: Die Dateien des Titels werden gerade verschoben oder umbenannt. Die Aktion läuft, sobald das abgeschlossen ist.",
-  "settings.lifecycleExecutionReason.passActionStepBudget": "Angehalten durch einen früheren Lauf, der seine Aktionsschritte aufgebraucht hatte. Läufe haben dieses Limit nicht mehr; die Aktion läuft beim nächsten Lauf.",
-  "settings.lifecycleExecutionReason.passHighRiskStepBudget": "Angehalten: In diesem Lauf sind Löschungen wiederholt fehlgeschlagen, daher warten die übrigen Löschungen auf den nächsten Lauf.",
-  "settings.lifecycleExecutionReason.actionSucceeded": "Die Aktion wurde abgeschlossen.",
-  "settings.lifecycleExecutionReason.alreadySatisfied": "Nichts zu ändern: Der Titel war bereits so, wie die Aktion ihn hinterlassen würde.",
-  "settings.lifecycleExecutionReason.retryPending": "Die Aktion ist aus einem Grund fehlgeschlagen, der sich erledigen kann. Sie wird erneut versucht.",
-  "settings.lifecycleExecutionReason.actionFailed": "Die Aktion ist fehlgeschlagen und wird nicht erneut versucht. Der Aktionsverlauf enthält den Fehler.",
-  "settings.lifecycleExecutionReason.leaseReclaimed": "Die Aktion wurde vor ihrem Abschluss gestoppt, zum Beispiel als Scryer neu gestartet wurde. Sie wurde für einen erneuten Lauf freigegeben.",
-  "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage": "Angehalten: Einige Dateien lassen sich nicht den Folgen dieser Staffel oder Folge zuordnen, daher ist ihr Löschen nicht sicher.",
-  "settings.lifecycleExecutionReason.qualityProfileUnresolved": "Angehalten: Das Qualitätsprofil, das diese Regel setzt, benennt nicht mehr genau ein Profil. Es wurde umbenannt oder entfernt, oder zwei Profile tragen denselben Namen.",
-  "settings.lifecycleExecutionReason.actionsNotRunnable": "Angehalten: Die für dieses Element entschiedenen Aktionen können nicht zusammen ausgeführt werden, etwa dasselbe Tag hinzufügen und entfernen.",
-  "settings.lifecycleExecutionReason.actionsChangedAtExecution": "Angehalten: Bei der erneuten Prüfung unmittelbar vor der Aktion entscheidet die Regel jetzt andere Aktionen. Die nächste Auswertung ersetzt diesen Kandidaten.",
-  "settings.lifecycleExecutionReason.actionNotDeclared": "Angehalten: Dieser Kandidat trägt eine Aktion, die der aktuelle Quelltext der Regel nicht mehr deklariert, daher läuft er nie.",
+  "error.reason.LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN":
+    "Diese Regel löscht, hat aber kein Limit für Titel pro Lauf, daher werden ihre Aktionen nicht ausgeführt. Sie wird weiterhin ausgewertet und als Vorschau angezeigt; setze ein Limit, damit sie handeln kann.",
+  "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
+    "Angehalten: Seit die Favoriten zuletzt gelesen wurden, hat ein Konto auf dem Medienserver dieses Element oder die Serie bzw. eine Staffel der geprüften Folgen als Favorit markiert.",
+  "settings.lifecycleExecutionReason.ruleNotEligible":
+    "Angehalten: Bevor die Aktion lief, wurde die Regel deaktiviert, auf Probelauf gesetzt oder entschärft, oder ihr Sicherheitstor hat geschlossen.",
+  "settings.lifecycleExecutionReason.noMatchAtExecution":
+    "Nicht ausgeführt: Bei der erneuten Prüfung unmittelbar vor der Aktion trifft die Regel nicht mehr auf den Titel zu.",
+  "settings.lifecycleExecutionReason.unknownAtExecution":
+    "Angehalten: Bei der erneuten Prüfung unmittelbar vor der Aktion konnte die Regel nicht entscheiden. Sie wird beim nächsten Lauf erneut geprüft.",
+  "settings.lifecycleExecutionReason.activeAcquisition":
+    "Angehalten: Für den Titel läuft ein Grab, Download oder Import.",
+  "settings.lifecycleExecutionReason.acquisitionUnknown":
+    "Angehalten: Scryer konnte nicht feststellen, ob für den Titel ein Grab, Download oder Import läuft.",
+  "settings.lifecycleExecutionReason.storageDeletionInProgress":
+    "Angehalten: Eine Speicherplatzbereinigung löscht gerade Dateien. Die Aktion wartet, bis sie abgeschlossen ist.",
+  "settings.lifecycleExecutionReason.actionNotFullySupported":
+    "Angehalten: Diese Aktion kann für dieses Element nicht ausgeführt werden, etwa eine Aktion für den ganzen Titel auf einer Staffel oder Folge.",
+  "settings.lifecycleExecutionReason.titleMissing":
+    "Der Titel ist nicht mehr in der Bibliothek, daher wurde nichts getan.",
+  "settings.lifecycleExecutionReason.locationOperationHold":
+    "Angehalten: Die Dateien des Titels werden gerade verschoben oder umbenannt. Die Aktion läuft, sobald das abgeschlossen ist.",
+  "settings.lifecycleExecutionReason.passActionStepBudget":
+    "Angehalten durch einen früheren Lauf, der seine Aktionsschritte aufgebraucht hatte. Läufe haben dieses Limit nicht mehr; die Aktion läuft beim nächsten Lauf.",
+  "settings.lifecycleExecutionReason.passHighRiskStepBudget":
+    "Angehalten: In diesem Lauf sind Löschungen wiederholt fehlgeschlagen, daher warten die übrigen Löschungen auf den nächsten Lauf.",
+  "settings.lifecycleExecutionReason.actionSucceeded":
+    "Die Aktion wurde abgeschlossen.",
+  "settings.lifecycleExecutionReason.alreadySatisfied":
+    "Nichts zu ändern: Der Titel war bereits so, wie die Aktion ihn hinterlassen würde.",
+  "settings.lifecycleExecutionReason.retryPending":
+    "Die Aktion ist aus einem Grund fehlgeschlagen, der sich erledigen kann. Sie wird erneut versucht.",
+  "settings.lifecycleExecutionReason.actionFailed":
+    "Die Aktion ist fehlgeschlagen und wird nicht erneut versucht. Der Aktionsverlauf enthält den Fehler.",
+  "settings.lifecycleExecutionReason.leaseReclaimed":
+    "Die Aktion wurde vor ihrem Abschluss gestoppt, zum Beispiel als Scryer neu gestartet wurde. Sie wurde für einen erneuten Lauf freigegeben.",
+  "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
+    "Angehalten: Einige Dateien lassen sich nicht den Folgen dieser Staffel oder Folge zuordnen, daher ist ihr Löschen nicht sicher.",
+  "settings.lifecycleExecutionReason.qualityProfileUnresolved":
+    "Angehalten: Das Qualitätsprofil, das diese Regel setzt, benennt nicht mehr genau ein Profil. Es wurde umbenannt oder entfernt, oder zwei Profile tragen denselben Namen.",
+  "settings.lifecycleExecutionReason.actionsNotRunnable":
+    "Angehalten: Die für dieses Element entschiedenen Aktionen können nicht zusammen ausgeführt werden, etwa dasselbe Tag hinzufügen und entfernen.",
+  "settings.lifecycleExecutionReason.actionsChangedAtExecution":
+    "Angehalten: Bei der erneuten Prüfung unmittelbar vor der Aktion entscheidet die Regel jetzt andere Aktionen. Die nächste Auswertung ersetzt diesen Kandidaten.",
+  "settings.lifecycleExecutionReason.actionNotDeclared":
+    "Angehalten: Dieser Kandidat trägt eine Aktion, die der aktuelle Quelltext der Regel nicht mehr deklariert, daher läuft er nie.",
   "settings.lifecycleRuleMaxTitlesPerRun": "Titel pro Lauf",
-  "settings.lifecycleRuleMaxTitlesPerRunHelp": "Die Höchstzahl an Titeln, auf die diese Regel in einem Lauf wirkt. Eine Regel, die Dateien oder Titel löscht, braucht dieses Limit.",
+  "settings.lifecycleRuleMaxTitlesPerRunHelp":
+    "Die Höchstzahl an Titeln, auf die diese Regel in einem Lauf wirkt. Eine Regel, die Dateien oder Titel löscht, braucht dieses Limit.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Kein Limit",
-  "settings.lifecycleRuleLoadRefused": "Diese Regel kann so, wie sie gespeichert ist, nicht laufen.",
+  "settings.lifecycleRuleLoadRefused":
+    "Diese Regel kann so, wie sie gespeichert ist, nicht laufen.",
   "settings.lifecycleSequenceStepMonitor": "Überwachen",
   "settings.lifecycleSequenceStepFetchSubtitles": "Untertitel abrufen",
   "settings.lifecycleSequenceStepMoveToLibrary": "In Bibliothek verschieben",
   "settings.lifecycleSequenceStepMoveToRoot": "In Stammordner verschieben",
-  "settings.notificationEvent.lifecycleRuleNotified": "Lebenszyklusregel hat benachrichtigt",
-  "settings.lifecycleExecutionReason.tagNotDefined": "Angehalten: Ein Tag, das diese Regel schreibt, ist unter Einstellungen › Tags nicht mehr definiert.",
-  "settings.lifecycleExecutionReason.tagPatchConflict": "Angehalten: Eine andere Regel würde ein Tag hinzufügen, das diese Regel entfernt, oder eines entfernen, das sie hinzufügt.",
-  "settings.lifecycleExecutionReason.monitoringConflict": "Angehalten: Eine andere Regel hat kürzlich das Gegenteil mit der Überwachung dieses Titels gemacht.",
-  "settings.lifecycleExecutionReason.actionsConflict": "Angehalten: Die Regel hat Aktionen entschieden, die nicht zusammen ausgeführt werden können, daher wurde nichts angewendet.",
-  "settings.lifecycleExecutionReason.moveLibraryUnresolved": "Angehalten: Die Bibliothek, die diese Verschiebung nennt, entspricht nicht mehr genau einer Bibliothek.",
-  "settings.lifecycleExecutionReason.moveLibraryFacetMismatch": "Angehalten: Die Bibliothek, die diese Verschiebung nennt, enthält eine andere Art von Titel.",
-  "settings.lifecycleExecutionReason.moveRootNotInLibrary": "Angehalten: Der Stammordner, den diese Verschiebung nennt, ist kein Stammordner der Bibliothek des Titels.",
-  "settings.lifecycleExecutionReason.moveRefused": "Angehalten: Die Verschiebung wurde abgelehnt oder ihr Plan ist veraltet. Die Dateien bleiben, wo sie sind, und die Verschiebung wird erneut versucht.",
-  "settings.lifecycleExecutionCause.staleMovePlan": "Der Verschiebeplan hat sich geändert, bevor er starten konnte. Er wird beim nächsten Durchlauf neu geplant.",
-  "settings.lifecycleExecutionCause.blockedItems": "Einige Dateien brauchen eine Entscheidung, bevor sie verschoben werden können.",
-  "settings.lifecycleExecutionCause.insufficientSpace": "Das Ziel hat keinen Platz für diese Dateien.",
-  "error.ruleActionRequired": "Definiere mindestens eine Aktion, etwa unmonitor, delete_files oder add_tags, damit diese Regel etwas tun kann.",
-  "error.ruleActionHeadFunction": "Eine Aktion kann nicht als Funktion geschrieben werden. Schreib sie stattdessen als Regel.",
-  "error.ruleMixesReportAndRequestHeads": "Eine Regel entscheidet über Medienanfragen oder Meldungen fehlerhafter Dateien, nicht über beides. Verschiebe die Meldungsköpfe (mark_bad, reject_report) in eine eigene Regel.",
-  "error.ruleForeignDataReference": "Diese Regel liest Daten außerhalb ihres eigenen Pakets. Verwende stattdessen input.",
-  "error.ruleWithTargetNotAllowed": "Diese Regel kann {{path}} nicht mit „with“ ersetzen. Ihre Entscheidung muss auf dem beruhen, was Scryer beobachtet hat.",
-  "error.ruleHeadDefinedAsFunction": "{{path}} hat für Scryer eine Bedeutung und kann keine Funktion sein. Schreib es stattdessen als Regel.",
-  "error.ruleQualityProfileUnknown": "Kein Qualitätsprofil hat diesen Namen, daher kann die Regel es nicht anwenden.",
-  "error.ruleQualityProfileAmbiguous": "Mehr als ein Qualitätsprofil hat diesen Namen. Benenne eines um, damit die Regel ein einziges Profil nennt.",
-  "error.ruleMonitorUnsupported": "Keine Bibliothek, für die diese Regel gilt, akzeptiert diesen Überwachungstyp.",
+  "settings.notificationEvent.lifecycleRuleNotified":
+    "Lebenszyklusregel hat benachrichtigt",
+  "settings.lifecycleExecutionReason.tagNotDefined":
+    "Angehalten: Ein Tag, das diese Regel schreibt, ist unter Einstellungen › Tags nicht mehr definiert.",
+  "settings.lifecycleExecutionReason.tagPatchConflict":
+    "Angehalten: Eine andere Regel würde ein Tag hinzufügen, das diese Regel entfernt, oder eines entfernen, das sie hinzufügt.",
+  "settings.lifecycleExecutionReason.monitoringConflict":
+    "Angehalten: Eine andere Regel hat kürzlich das Gegenteil mit der Überwachung dieses Titels gemacht.",
+  "settings.lifecycleExecutionReason.actionsConflict":
+    "Angehalten: Die Regel hat Aktionen entschieden, die nicht zusammen ausgeführt werden können, daher wurde nichts angewendet.",
+  "settings.lifecycleExecutionReason.moveLibraryUnresolved":
+    "Angehalten: Die Bibliothek, die diese Verschiebung nennt, entspricht nicht mehr genau einer Bibliothek.",
+  "settings.lifecycleExecutionReason.moveLibraryFacetMismatch":
+    "Angehalten: Die Bibliothek, die diese Verschiebung nennt, enthält eine andere Art von Titel.",
+  "settings.lifecycleExecutionReason.moveRootNotInLibrary":
+    "Angehalten: Der Stammordner, den diese Verschiebung nennt, ist kein Stammordner der Bibliothek des Titels.",
+  "settings.lifecycleExecutionReason.moveRefused":
+    "Angehalten: Die Verschiebung wurde abgelehnt oder ihr Plan ist veraltet. Die Dateien bleiben, wo sie sind, und die Verschiebung wird erneut versucht.",
+  "settings.lifecycleExecutionCause.staleMovePlan":
+    "Der Verschiebeplan hat sich geändert, bevor er starten konnte. Er wird beim nächsten Durchlauf neu geplant.",
+  "settings.lifecycleExecutionCause.blockedItems":
+    "Einige Dateien brauchen eine Entscheidung, bevor sie verschoben werden können.",
+  "settings.lifecycleExecutionCause.insufficientSpace":
+    "Das Ziel hat keinen Platz für diese Dateien.",
+  "error.ruleActionRequired":
+    "Definiere mindestens eine Aktion, etwa unmonitor, delete_files oder add_tags, damit diese Regel etwas tun kann.",
+  "error.ruleActionHeadFunction":
+    "Eine Aktion kann nicht als Funktion geschrieben werden. Schreib sie stattdessen als Regel.",
+  "error.ruleMixesReportAndRequestHeads":
+    "Eine Regel entscheidet über Medienanfragen oder Meldungen fehlerhafter Dateien, nicht über beides. Verschiebe die Meldungsköpfe (mark_bad, reject_report) in eine eigene Regel.",
+  "error.ruleForeignDataReference":
+    "Diese Regel liest Daten außerhalb ihres eigenen Pakets. Verwende stattdessen input.",
+  "error.ruleWithTargetNotAllowed":
+    "Diese Regel kann {{path}} nicht mit „with“ ersetzen. Ihre Entscheidung muss auf dem beruhen, was Scryer beobachtet hat.",
+  "error.ruleHeadDefinedAsFunction":
+    "{{path}} hat für Scryer eine Bedeutung und kann keine Funktion sein. Schreib es stattdessen als Regel.",
+  "error.ruleQualityProfileUnknown":
+    "Kein Qualitätsprofil hat diesen Namen, daher kann die Regel es nicht anwenden.",
+  "error.ruleQualityProfileAmbiguous":
+    "Mehr als ein Qualitätsprofil hat diesen Namen. Benenne eines um, damit die Regel ein einziges Profil nennt.",
+  "error.ruleMonitorUnsupported":
+    "Keine Bibliothek, für die diese Regel gilt, akzeptiert diesen Überwachungstyp.",
   "error.ruleAudioLanguageUnknown": "Scryer kennt diese Audiosprache nicht.",
-  "error.lifecycleMaxTitlesPerRunRequiredNamed": "Lege die Titel pro Lauf fest. Diese Aktionen der Regel brauchen es: {{actions}}.",
-  "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED": "Die Regel definiert keine Aktion und könnte daher nie etwas tun.",
-  "error.reason.LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH": "Die Bibliothek, die diese Verschiebung nennt, enthält eine andere Art von Titel als die Bibliotheken der Regel.",
-  "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "Die Bibliothek, die diese Verschiebung nennt, existiert nicht.",
-  "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND": "Der Stammordner, den diese Verschiebung nennt, ist kein konfigurierter Bibliotheks-Stammordner.",
-  "error.reason.LIFECYCLE_PREVIEW_NO_DECISION": "Die Regel hat diesem Element weder eine Entscheidung noch einen Fehler gegeben.",
-  "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND": "Das Qualitätsprofil, das diese Regel setzt, existiert nicht.",
-  "error.reason.LIFECYCLE_RULE_MAX_TITLES_PER_RUN_INVALID": "Die Titel pro Lauf müssen mindestens 1 sein.",
-  "error.reason.LIFECYCLE_RULE_MAX_TITLES_PER_RUN_REQUIRED": "Lege die Titel pro Lauf fest: Diese Regel kann löschen.",
-  "error.reason.LIFECYCLE_RULE_REVISION_CONFLICT": "Ein anderes Speichern hat diese Regel zuerst geändert. Es wurde nichts gespeichert; lade die Regel neu und versuche es erneut.",
-  "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE": "Diese Regel wurde gespeichert, bevor Regeln ihre eigenen Aktionen deklarierten, daher läuft sie nie. Ersetze ihren Quelltext, damit sie wieder läuft.",
+  "error.lifecycleMaxTitlesPerRunRequiredNamed":
+    "Lege die Titel pro Lauf fest. Diese Aktionen der Regel brauchen es: {{actions}}.",
+  "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
+    "Die Regel definiert keine Aktion und könnte daher nie etwas tun.",
+  "error.reason.LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH":
+    "Die Bibliothek, die diese Verschiebung nennt, enthält eine andere Art von Titel als die Bibliotheken der Regel.",
+  "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND":
+    "Die Bibliothek, die diese Verschiebung nennt, existiert nicht.",
+  "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
+    "Der Stammordner, den diese Verschiebung nennt, ist kein konfigurierter Bibliotheks-Stammordner.",
+  "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
+    "Die Regel hat diesem Element weder eine Entscheidung noch einen Fehler gegeben.",
+  "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
+    "Das Qualitätsprofil, das diese Regel setzt, existiert nicht.",
+  "error.reason.LIFECYCLE_RULE_MAX_TITLES_PER_RUN_INVALID":
+    "Die Titel pro Lauf müssen mindestens 1 sein.",
+  "error.reason.LIFECYCLE_RULE_MAX_TITLES_PER_RUN_REQUIRED":
+    "Lege die Titel pro Lauf fest: Diese Regel kann löschen.",
+  "error.reason.LIFECYCLE_RULE_REVISION_CONFLICT":
+    "Ein anderes Speichern hat diese Regel zuerst geändert. Es wurde nichts gespeichert; lade die Regel neu und versuche es erneut.",
+  "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
+    "Diese Regel wurde gespeichert, bevor Regeln ihre eigenen Aktionen deklarierten, daher läuft sie nie. Ersetze ihren Quelltext, damit sie wieder läuft.",
   "settings.refLifecycleFactsWatchedByAnyone":
     "Ob irgendjemand mit einem Konto auf einem verbundenen Medienserver den Eintrag abgespielt hat, mit Scryer verknüpft oder nicht; nennt niemanden",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
@@ -12934,88 +13399,112 @@ const de: LocaleDictionary = {
   "uiText.restoreWarnings": "Warnungen zur Wiederherstellung",
   "uiText.libraryTitle": "Bibliothekstitel",
   "uiText.sizeGiBOptional": "Größe (GiB, optional)",
-  "uiText.inputsChangedResultIsStale": "Eingaben geändert; Ergebnis ist veraltet.",
+  "uiText.inputsChangedResultIsStale":
+    "Eingaben geändert; Ergebnis ist veraltet.",
   "uiText.incompleteScoringPreview": "Unvollständige Bewertungsvorschau",
-  "uiText.thisResultIncludesEvaluationErrorsSoItCannotDetermineDownloadAdmission": "Dieses Ergebnis enthält Auswertungsfehler und kann daher nicht bestimmen, ob der Download zugelassen wird.",
+  "uiText.thisResultIncludesEvaluationErrorsSoItCannotDetermineDownloadAdmission":
+    "Dieses Ergebnis enthält Auswertungsfehler und kann daher nicht bestimmen, ob der Download zugelassen wird.",
   "uiText.profile": "Profil:",
   "uiText.context": "Kontext:",
   "uiText.tags": "Tags:",
   "uiText.evaluationErrors": "Auswertungsfehler",
-  "uiText.createAnIntegrationAPIKeyInWeaver": "Erstelle in Weaver einen Integrations-API-Schlüssel:",
+  "uiText.createAnIntegrationAPIKeyInWeaver":
+    "Erstelle in Weaver einen Integrations-API-Schlüssel:",
   "uiText.openWeaverSecuritySettings": "Weaver-Sicherheitseinstellungen öffnen",
-  "uiText.finishTheWeaverURLAboveToGenerateTheLink": "vervollständige die Weaver-URL oben, um den Link zu erzeugen.",
+  "uiText.finishTheWeaverURLAboveToGenerateTheLink":
+    "vervollständige die Weaver-URL oben, um den Link zu erzeugen.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-Indexer werden ermittelt …",
-  "uiText.sponsor": "Sponsor",
+  "uiText.sponsor": "Sponsern",
   "uiText.social": "Soziale Medien",
   "uiText.kbps": "kbps",
   "uiText.forced": "[Erzwungen]",
   "uiText.default": "[Standard]",
-  "uiText.matchFilesToEpisodesOrSeriesMoviesFor": "Dateien Folgen oder Serienfilmen zuordnen für",
-  "uiText.openDownloadClientsSettings": "Einstellungen für Download-Clients öffnen",
-  "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles": "Dieser Download enthält Archive. Entpacke sie, bevor du Mediendateien zuordnest.",
+  "uiText.matchFilesToEpisodesOrSeriesMoviesFor":
+    "Dateien Folgen oder Serienfilmen zuordnen für",
+  "uiText.openDownloadClientsSettings":
+    "Einstellungen für Download-Clients öffnen",
+  "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles":
+    "Dieser Download enthält Archive. Entpacke sie, bevor du Mediendateien zuordnest.",
   "uiText.extractArchivesPreview": "Archive entpacken & Vorschau",
-  "uiText.theVideoFilesInThisDownloadDoNotHaveARecognizedExtension": "Die Videodateien in diesem Download haben keine erkannte Endung.",
+  "uiText.theVideoFilesInThisDownloadDoNotHaveARecognizedExtension":
+    "Die Videodateien in diesem Download haben keine erkannte Endung.",
   "uiText.queueing": "Wird eingereiht …",
   "uiText.more": "mehr",
   "uiText.noSubs": "Keine Untertitel",
   "uiText.mON": "Überw.",
   "uiText.oAuthApplications": "OAuth-Anwendungen",
   "uiText.jellyfinPluginOAuth": "OAuth für das Jellyfin-Plugin",
-  "uiText.createAStandaloneOAuthClientForTheJellyfinPluginThisDoesNotRequireAJellyfinMediaServerConnectionOrAccountLinking": "Erstelle einen eigenständigen OAuth-Client für das Jellyfin-Plugin. Dafür sind weder eine Jellyfin-Medienserververbindung noch eine Kontoverknüpfung nötig.",
+  "uiText.createAStandaloneOAuthClientForTheJellyfinPluginThisDoesNotRequireAJellyfinMediaServerConnectionOrAccountLinking":
+    "Erstelle einen eigenständigen OAuth-Client für das Jellyfin-Plugin. Dafür sind weder eine Jellyfin-Medienserververbindung noch eine Kontoverknüpfung nötig.",
   "uiText.oAuthClient": "OAuth-Client:",
   "uiText.automaticAccountLinking": "Automatische Kontoverknüpfung:",
-  "uiText.accountLinkingCannotUseThisPublicURL": "Die Kontoverknüpfung kann diese öffentliche URL nicht verwenden:",
-  "uiText.thePluginStillSignsInItGrantsLibraryAccessOnlyUntilThisIsFixed": "Das Plugin meldet sich weiterhin an; bis dies behoben ist, gewährt es nur Bibliothekszugriff.",
-  "uiText.moreThanOneOAuthClientIsRegisteredAsTheJellyfinPluginDeleteAllButOneBeforeThePluginSignsIn": "Mehr als ein OAuth-Client ist als Jellyfin-Plugin registriert. Lösche alle bis auf einen, bevor sich das Plugin anmeldet.",
-  "uiText.thisClientHasNoCallbackURLRegisteredEditItToAddThePluginCallback": "Für diesen Client ist keine Callback-URL registriert. Bearbeite ihn, um den Plugin-Callback hinzuzufügen.",
+  "uiText.accountLinkingCannotUseThisPublicURL":
+    "Die Kontoverknüpfung kann diese öffentliche URL nicht verwenden:",
+  "uiText.thePluginStillSignsInItGrantsLibraryAccessOnlyUntilThisIsFixed":
+    "Das Plugin meldet sich weiterhin an; bis dies behoben ist, gewährt es nur Bibliothekszugriff.",
+  "uiText.moreThanOneOAuthClientIsRegisteredAsTheJellyfinPluginDeleteAllButOneBeforeThePluginSignsIn":
+    "Mehr als ein OAuth-Client ist als Jellyfin-Plugin registriert. Lösche alle bis auf einen, bevor sich das Plugin anmeldet.",
+  "uiText.thisClientHasNoCallbackURLRegisteredEditItToAddThePluginCallback":
+    "Für diesen Client ist keine Callback-URL registriert. Bearbeite ihn, um den Plugin-Callback hinzuzufügen.",
   "uiText.publicJellyfinBaseURL": "Öffentliche Jellyfin-Basis-URL",
   "uiText.createJellyfinPluginClient": "Jellyfin-Plugin-Client erstellen",
-  "uiText.jellyfinPluginOAuthClientReconciliationPending": "Abgleich des OAuth-Clients für das Jellyfin-Plugin ausstehend",
+  "uiText.jellyfinPluginOAuthClientReconciliationPending":
+    "Abgleich des OAuth-Clients für das Jellyfin-Plugin ausstehend",
   "uiText.retryClientList": "Clientliste erneut laden",
   "uiText.managedApplications": "Verwaltete Anwendungen",
   "uiText.managedByScryer": "Von Scryer verwaltet",
   "uiText.customApplications": "Eigene Anwendungen",
-  "uiText.noCustomOAuthApplicationsAreRegistered": "Es sind keine eigenen OAuth-Anwendungen registriert.",
+  "uiText.noCustomOAuthApplicationsAreRegistered":
+    "Es sind keine eigenen OAuth-Anwendungen registriert.",
   "uiText.displayName": "Anzeigename",
   "uiText.hTTPSCallbackURLs": "HTTPS-Callback-URLs",
   "uiText.oneExactHTTPSURLPerLine": "Eine exakte HTTPS-URL pro Zeile.",
   "uiText.multiFactorAuthentication": "Mehrfaktor-Authentifizierung",
   "uiText.local": "· lokal",
-  "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup": "Der gewählte Emby-Connect-Benutzer muss für die Einrichtung ein lokaler Administrator sein.",
+  "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup":
+    "Der gewählte Emby-Connect-Benutzer muss für die Einrichtung ein lokaler Administrator sein.",
   "uiText.embyConnectUsernameOrEmail": "Emby-Connect-Benutzername oder E-Mail",
   "uiText.embyServer": "Emby-Server",
   "uiText.remote": "· entfernt",
-  "uiText.allowUsersToSignInThroughEmbyConnect": "Benutzern die Anmeldung über Emby Connect erlauben",
+  "uiText.allowUsersToSignInThroughEmbyConnect":
+    "Benutzern die Anmeldung über Emby Connect erlauben",
   "uiText.testConnect": "Connect testen",
   "uiText.defaultPermissions": "Standardberechtigungen",
   "uiText.allowed": "Erlaubt",
   "uiText.denied": "Verweigert",
   "uiText.aPIKeys": "API-Schlüssel",
   "uiText.copyThisKeyNow": "Kopiere diesen Schlüssel jetzt",
-  "uiText.forYourSecurityScryerWillNotDisplayItAgain": "Zu deiner Sicherheit zeigt Scryer ihn nicht noch einmal an.",
+  "uiText.forYourSecurityScryerWillNotDisplayItAgain":
+    "Zu deiner Sicherheit zeigt Scryer ihn nicht noch einmal an.",
   "uiText.copyKey": "Schlüssel kopieren",
-  "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy": "Das Erstellen von API-Schlüsseln ist durch die aktuelle Sicherheitsrichtlinie deaktiviert.",
+  "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
+    "Das Erstellen von API-Schlüsseln ist durch die aktuelle Sicherheitsrichtlinie deaktiviert.",
   "uiText.loadingAPIKeys": "API-Schlüssel werden geladen …",
   "uiText.noAPIKeysYet": "Noch keine API-Schlüssel.",
   "uiText.expires": "Läuft ab",
   "uiText.sponsorButton": "Sponsor-Schaltfläche",
-  "uiText.showTheSponsorLinkInTheNavigationFooter": "Den Sponsor-Link in der Fußzeile der Navigation anzeigen.",
+  "uiText.showTheSponsorLinkInTheNavigationFooter":
+    "Den Sponsor-Link in der Fußzeile der Navigation anzeigen.",
   "uiText.connectedApps": "Verbundene Apps",
-  "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou": "OAuth-Integrationen, die berechtigt sind, in deinem Namen auf Scryer zuzugreifen.",
+  "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
+    "OAuth-Integrationen, die berechtigt sind, in deinem Namen auf Scryer zuzugreifen.",
   "uiText.noConnectedApps": "Keine verbundenen Apps.",
   "uiText.authorized": "Autorisiert:",
   "uiText.lastUsed": "Zuletzt verwendet:",
   "uiText.revoke": "Widerrufen",
   "uiText.linkEmbyAccount": "Emby-Konto verknüpfen",
   "uiText.verifyAccountSecurity": "Kontosicherheit bestätigen",
-  "uiText.verifyACurrentFactorBeforeManagingPasskeysTOTPOrRecoveryCodes": "Bestätige einen aktuellen Faktor, bevor du Passkeys, TOTP oder Wiederherstellungscodes verwaltest.",
+  "uiText.verifyACurrentFactorBeforeManagingPasskeysTOTPOrRecoveryCodes":
+    "Bestätige einen aktuellen Faktor, bevor du Passkeys, TOTP oder Wiederherstellungscodes verwaltest.",
   "uiText.tOTPOrRecoveryCode": "TOTP oder Wiederherstellungscode",
   "uiText.verifyPassword": "Passwort bestätigen",
   "uiText.verifyWithPasskey": "Mit Passkey bestätigen",
   "uiText.verifyCode": "Code bestätigen",
-  "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange": "Für dieses Konto ist kein Faktor zur erneuten Authentifizierung verfügbar. Melde dich ab und wieder an und versuche die Änderung der Kontosicherheit dann erneut.",
+  "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
+    "Für dieses Konto ist kein Faktor zur erneuten Authentifizierung verfügbar. Melde dich ab und wieder an und versuche die Änderung der Kontosicherheit dann erneut.",
   "uiText.managedByThePackAuthor": "Vom Autor des Pakets verwaltet.",
-  "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA": "Um einen Medienserver (z. B. Jellyfin) zu benachrichtigen, erstelle zuerst eine",
+  "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
+    "Um einen Medienserver (z. B. Jellyfin) zu benachrichtigen, erstelle zuerst eine",
   "uiText.mediaServerConnection": "Medienserververbindung",
   "uiText.enterDetailsManually": "Details manuell eingeben",
   "uiText.bundle": "Paket",
@@ -13024,7 +13513,8 @@ const de: LocaleDictionary = {
   "uiText.datastore": "Datenspeicher",
   "uiText.migration": "Migration",
   "uiText.indexerStatsLast24h": "Indexer-Statistiken (letzte 24 Std.)",
-  "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally": "Die Zahlen umfassen Anfragen, die Scryer sendet. Die Zahlen der Prowlarr-Unterindexer enthalten keine Anfragen, die Prowlarr intern stellt.",
+  "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
+    "Die Zahlen umfassen Anfragen, die Scryer sendet. Die Zahlen der Prowlarr-Unterindexer enthalten keine Anfragen, die Prowlarr intern stellt.",
   "uiText.lastQuery": "Letzte Abfrage:",
   "uiText.observedCallsToday": "Beobachtete Aufrufe heute:",
   "uiText.since": "(seit",
@@ -13033,25 +13523,32 @@ const de: LocaleDictionary = {
   "uiText.failed": "fehlgeschlagen)",
   "uiText.providerAPIUsage": "API-Nutzung beim Anbieter:",
   "uiText.providerGrabUsage": "Grab-Nutzung beim Anbieter:",
-  "uiText.noIndexerActivityInTheLast24Hours": "Keine Indexer-Aktivität in den letzten 24 Stunden.",
+  "uiText.noIndexerActivityInTheLast24Hours":
+    "Keine Indexer-Aktivität in den letzten 24 Stunden.",
   "uiText.eventsLoaded": "Ereignisse geladen",
   "uiText.movie": "Film",
   "uiText.wantedItem": "Gesuchter Eintrag",
   "uiText.confirmItSYou": "Bestätige, dass du es bist",
-  "uiText.completeAnEnrolledAuthenticationFactorToFinishSigningIn": "Schließe einen eingerichteten Authentifizierungsfaktor ab, um die Anmeldung zu beenden.",
-  "uiText.useAnAuthenticatorOrRecoveryCodeInstead": "Stattdessen einen Authenticator- oder Wiederherstellungscode verwenden",
-  "uiText.canTUseYourPasskeyContactAnAdministratorToRecoverYourAccount": "Kannst du deinen Passkey nicht verwenden? Wende dich an einen Administrator, um dein Konto wiederherzustellen.",
+  "uiText.completeAnEnrolledAuthenticationFactorToFinishSigningIn":
+    "Schließe einen eingerichteten Authentifizierungsfaktor ab, um die Anmeldung zu beenden.",
+  "uiText.useAnAuthenticatorOrRecoveryCodeInstead":
+    "Stattdessen einen Authenticator- oder Wiederherstellungscode verwenden",
+  "uiText.canTUseYourPasskeyContactAnAdministratorToRecoverYourAccount":
+    "Kannst du deinen Passkey nicht verwenden? Wende dich an einen Administrator, um dein Konto wiederherzustellen.",
   "uiText.backToSignIn": "Zurück zur Anmeldung",
-  "uiText.protectYourAccountWithAPasskeyOrAnAuthenticatorApp": "Schütze dein Konto mit einem Passkey oder einer Authenticator-App.",
+  "uiText.protectYourAccountWithAPasskeyOrAnAuthenticatorApp":
+    "Schütze dein Konto mit einem Passkey oder einer Authenticator-App.",
   "uiText.createAPasskey": "Passkey erstellen",
-  "uiText.useAnAuthenticatorAppInstead": "Stattdessen eine Authenticator-App verwenden",
+  "uiText.useAnAuthenticatorAppInstead":
+    "Stattdessen eine Authenticator-App verwenden",
   "uiText.keepMeSignedIn": "Angemeldet bleiben",
   "uiText.signInWithEmby": "Mit Emby anmelden",
   "uiText.completingAuthorization": "Autorisierung wird abgeschlossen …",
   "uiText.scopes": "Bereiche",
   "uiText.libraryAccess": "Bibliothekszugriff",
   "uiText.jellyfinAccountLinking": "Jellyfin-Kontoverknüpfung",
-  "uiText.accountLinkingNotGrantedNoEligibleJellyfinConnection": "Kontoverknüpfung nicht gewährt: keine geeignete Jellyfin-Verbindung.",
+  "uiText.accountLinkingNotGrantedNoEligibleJellyfinConnection":
+    "Kontoverknüpfung nicht gewährt: keine geeignete Jellyfin-Verbindung.",
   "uiText.retryValidation": "Prüfung wiederholen",
   "uiText.deny": "Ablehnen",
   "uiText.isReadyToApply": "ist bereit zum Anwenden.",
@@ -13067,11 +13564,13 @@ const de: LocaleDictionary = {
   "uiText.noArt": "Kein Bild",
   "uiText.loadingView": "Ansicht wird geladen …",
   "uiText.loadingLibrary": "Bibliothek wird geladen …",
-  "uiText.checkingYourTitlesAndLibrarySetup": "Deine Titel und die Bibliothekseinrichtung werden geprüft.",
+  "uiText.checkingYourTitlesAndLibrarySetup":
+    "Deine Titel und die Bibliothekseinrichtung werden geprüft.",
   "uiText.currentDownload": "Aktueller Download:",
   "uiText.state": "Zustand:",
   "uiText.pageNotFound": "Seite nicht gefunden",
-  "uiText.thePageYouRequestedDoesNotExist": "Die angeforderte Seite existiert nicht.",
+  "uiText.thePageYouRequestedDoesNotExist":
+    "Die angeforderte Seite existiert nicht.",
   "uiText.goToHome": "Zur Startseite",
   "uiText.liveServiceOutput": "Live-Ausgabe des Dienstes",
   "uiText.buffered": "gepuffert",
@@ -13079,27 +13578,34 @@ const de: LocaleDictionary = {
   "uiText.shown": "angezeigt ·",
   "uiText.matching": "passend",
   "uiText.noLogsAvailableYet": "Noch keine Logs verfügbar.",
-  "uiText.thisLegacyTextLogLineHasNoJSONEventPayload": "Diese alte Text-Logzeile hat keine JSON-Ereignisdaten.",
+  "uiText.thisLegacyTextLogLineHasNoJSONEventPayload":
+    "Diese alte Text-Logzeile hat keine JSON-Ereignisdaten.",
   "uiText.aPIExplorerIsUnavailable": "Der API-Explorer ist nicht verfügbar.",
   "uiText.home": "Start",
   "uiText.managedTRaSHGuides": "Verwaltete TRaSH Guides",
   "uiText.scoreOnlyLocalePackFor": "reines Bewertungs-Sprachpaket für",
-  "routeError.notFoundDetail": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
+  "routeError.notFoundDetail":
+    "Die gesuchte Seite existiert nicht oder wurde verschoben.",
   "routeError.requestFailed": "Anfrage fehlgeschlagen",
-  "routeError.serverStatus": "Der Server hat einen Fehler zurückgegeben ({{status}}).",
+  "routeError.serverStatus":
+    "Der Server hat einen Fehler zurückgegeben ({{status}}).",
   "routeError.somethingWrong": "Etwas ist schiefgelaufen",
   "routeError.unexpected": "Unerwarteter Fehler",
-  "routeError.unknownDetail": "Beim Laden dieser Seite ist ein unbekannter Fehler aufgetreten.",
+  "routeError.unknownDetail":
+    "Beim Laden dieser Seite ist ein unbekannter Fehler aufgetreten.",
   "auth.embyConnectMode": "Emby Connect",
-  "rules.previewSavedSafety": "Nur Bewertungsvorschau. Dies speichert diese Regel nicht, lässt keinen Download zu und erzeugt keinen Verlauf.",
-  "rules.previewDraftSafety": "Nur Bewertungsvorschau. Dies speichert diesen Entwurf nicht, lässt keinen Download zu und erzeugt keinen Verlauf.",
+  "rules.previewSavedSafety":
+    "Nur Bewertungsvorschau. Dies speichert diese Regel nicht, lässt keinen Download zu und erzeugt keinen Verlauf.",
+  "rules.previewDraftSafety":
+    "Nur Bewertungsvorschau. Dies speichert diesen Entwurf nicht, lässt keinen Download zu und erzeugt keinen Verlauf.",
   "uiAttr.18_and_over": "Ab 18",
   "uiAttr.My_Indexer": "Mein Indexer",
   "uiAttr.Select_provider": "Anbieter auswählen",
   "uiAttr.My_Download_Client": "Mein Download-Client",
   "uiAttr.Social_links": "Social-Media-Links",
   "uiAttr.Cancel_import": "Import abbrechen",
-  "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed": "Dies stoppt den wartenden oder laufenden Import. Die Quelldateien bleiben erhalten, und nur die temporäre Importausgabe wird entfernt.",
+  "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
+    "Dies stoppt den wartenden oder laufenden Import. Die Quelldateien bleiben erhalten, und nur die temporäre Importausgabe wird entfernt.",
   "uiAttr.Calendar_monitoring_filter": "Überwachungsfilter des Kalenders",
   "uiAttr.Calendar_media_types": "Medientypen des Kalenders",
   "uiAttr.Refresh_requests": "Anfragen aktualisieren",
@@ -13117,16 +13623,20 @@ const de: LocaleDictionary = {
   "uiAttr.e_g_Home_automation": "z. B. Hausautomation",
   "uiAttr.Expires": "Läuft ab",
   "uiAttr.Revoke_API_key": "API-Schlüssel widerrufen?",
-  "uiAttr.Copy_Jellyfin_plugin_callback_URL": "Callback-URL des Jellyfin-Plugins kopieren",
+  "uiAttr.Copy_Jellyfin_plugin_callback_URL":
+    "Callback-URL des Jellyfin-Plugins kopieren",
   "uiAttr.Example_integration": "Beispielintegration",
   "uiAttr.Enabled": "Aktiviert",
-  "uiAttr.Disabling_immediately_revokes_all_existing_grants_and_tokens_for_this_application": "Das Deaktivieren widerruft sofort alle bestehenden Berechtigungen und Tokens für diese Anwendung.",
+  "uiAttr.Disabling_immediately_revokes_all_existing_grants_and_tokens_for_this_application":
+    "Das Deaktivieren widerruft sofort alle bestehenden Berechtigungen und Tokens für diese Anwendung.",
   "uiAttr.Delete_OAuth_application": "OAuth-Anwendung löschen?",
-  "uiAttr.Deleting_this_application_immediately_revokes_its_existing_OAuth_grants_and_tokens_This_cannot_be_undone": "Das Löschen dieser Anwendung widerruft sofort ihre bestehenden OAuth-Berechtigungen und Tokens. Dies kann nicht rückgängig gemacht werden.",
+  "uiAttr.Deleting_this_application_immediately_revokes_its_existing_OAuth_grants_and_tokens_This_cannot_be_undone":
+    "Das Löschen dieser Anwendung widerruft sofort ihre bestehenden OAuth-Berechtigungen und Tokens. Dies kann nicht rückgängig gemacht werden.",
   "uiAttr.Copy_OAuth_client_ID": "OAuth-Client-ID kopieren",
   "uiAttr.Current_password": "Aktuelles Passwort",
   "uiAttr.TOTP_or_recovery_code": "TOTP oder Wiederherstellungscode",
-  "uiAttr.Restrict_API_keys_to_system_settings_users": "API-Schlüssel auf Benutzer mit Systemeinstellungen beschränken",
+  "uiAttr.Restrict_API_keys_to_system_settings_users":
+    "API-Schlüssel auf Benutzer mit Systemeinstellungen beschränken",
   "uiAttr.Require_MFA_for_Emby_login": "MFA für die Emby-Anmeldung verlangen",
   "uiAttr.Show_Sponsor_button": "Sponsor-Schaltfläche anzeigen",
   "uiAttr.Permissions": "Berechtigungen",
@@ -13138,8 +13648,10 @@ const de: LocaleDictionary = {
   "uiAttr.Select_a_server": "Server auswählen",
   "uiAttr.Preparing_authorization": "Autorisierung wird vorbereitet",
   "uiAttr.Granted_scopes": "Gewährte Bereiche",
-  "uiAttr.Authenticator_or_recovery_code": "Authenticator- oder Wiederherstellungscode",
-  "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code": "Gib einen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.",
+  "uiAttr.Authenticator_or_recovery_code":
+    "Authenticator- oder Wiederherstellungscode",
+  "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
+    "Gib einen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.",
   "catalog.summary.movie": "{{formattedCount}} Titel",
   "catalog.summary.movies": "{{formattedCount}} Titel",
   "catalog.summary.series": "{{formattedCount}} Serien",
@@ -13164,49 +13676,79 @@ const de: LocaleDictionary = {
   "calendar.dateAtTime": "{{date}} um {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-Anwendung aktualisiert.",
   "oauth.ui.OAuth_application_created": "OAuth-Anwendung erstellt.",
-  "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL": "Gib eine gültige öffentliche HTTPS-Basis-URL für Jellyfin ein.",
-  "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing": "Mehrere eigene OAuth-Clients verwenden genau diesen Jellyfin-Callback. Entferne die Duplikate, bevor du fortfährst.",
-  "oauth.ui.Jellyfin_plugin_OAuth_client_is_already_configured": "Der OAuth-Client für das Jellyfin-Plugin ist bereits konfiguriert.",
-  "oauth.ui.The_create_result_is_uncertain_Reloading_OAuth_applications_before_another_create_is_allowed": "Das Ergebnis des Erstellens ist unsicher. Die OAuth-Anwendungen werden neu geladen, bevor ein weiteres Erstellen erlaubt ist.",
-  "oauth.ui.Jellyfin_plugin_OAuth_client_created": "OAuth-Client für das Jellyfin-Plugin erstellt.",
-  "oauth.ui.OAuth_application_deleted_and_its_grants_revoked": "OAuth-Anwendung gelöscht und ihre Berechtigungen widerrufen.",
-  "oauth.ui.reconciling_the_created_client": "erstellter Client wird abgeglichen",
-  "oauth.ui.ambiguous_multiple_custom_clients_use_this_exact_callback_remove_duplicates_before_continuing": "mehrdeutig: mehrere eigene Clients verwenden genau diesen Callback; entferne die Duplikate, bevor du fortfährst",
-  "oauth.ui.not_configured_for_this_callback": "für diesen Callback nicht konfiguriert",
-  "oauth.ui.ambiguous_more_than_one_eligible_Jellyfin_connection_matches_this_public_URL": "mehrdeutig: mehr als eine geeignete Jellyfin-Verbindung passt zu dieser öffentlichen URL",
+  "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
+    "Gib eine gültige öffentliche HTTPS-Basis-URL für Jellyfin ein.",
+  "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
+    "Mehrere eigene OAuth-Clients verwenden genau diesen Jellyfin-Callback. Entferne die Duplikate, bevor du fortfährst.",
+  "oauth.ui.Jellyfin_plugin_OAuth_client_is_already_configured":
+    "Der OAuth-Client für das Jellyfin-Plugin ist bereits konfiguriert.",
+  "oauth.ui.The_create_result_is_uncertain_Reloading_OAuth_applications_before_another_create_is_allowed":
+    "Das Ergebnis des Erstellens ist unsicher. Die OAuth-Anwendungen werden neu geladen, bevor ein weiteres Erstellen erlaubt ist.",
+  "oauth.ui.Jellyfin_plugin_OAuth_client_created":
+    "OAuth-Client für das Jellyfin-Plugin erstellt.",
+  "oauth.ui.OAuth_application_deleted_and_its_grants_revoked":
+    "OAuth-Anwendung gelöscht und ihre Berechtigungen widerrufen.",
+  "oauth.ui.reconciling_the_created_client":
+    "erstellter Client wird abgeglichen",
+  "oauth.ui.ambiguous_multiple_custom_clients_use_this_exact_callback_remove_duplicates_before_continuing":
+    "mehrdeutig: mehrere eigene Clients verwenden genau diesen Callback; entferne die Duplikate, bevor du fortfährst",
+  "oauth.ui.not_configured_for_this_callback":
+    "für diesen Callback nicht konfiguriert",
+  "oauth.ui.ambiguous_more_than_one_eligible_Jellyfin_connection_matches_this_public_URL":
+    "mehrdeutig: mehr als eine geeignete Jellyfin-Verbindung passt zu dieser öffentlichen URL",
   "oauth.ui.connection_status_unavailable": "Verbindungsstatus nicht verfügbar",
-  "oauth.ui.enter_a_public_HTTPS_URL_to_check_connection_binding": "gib eine öffentliche HTTPS-URL ein, um die Verbindungszuordnung zu prüfen",
-  "oauth.ui.requires_exactly_one_enabled_Jellyfin_connection_with_linking_an_API_key_and_this_exact_public_URL": "erfordert genau eine aktivierte Jellyfin-Verbindung mit Verknüpfung, einem API-Schlüssel und genau dieser öffentlichen URL",
-  "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback": "Gib eine öffentliche HTTPS-URL ein, um den exakten Callback abzuleiten.",
-  "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy": "Verwendet Scryers eingebaute native Callback-Richtlinie.",
+  "oauth.ui.enter_a_public_HTTPS_URL_to_check_connection_binding":
+    "gib eine öffentliche HTTPS-URL ein, um die Verbindungszuordnung zu prüfen",
+  "oauth.ui.requires_exactly_one_enabled_Jellyfin_connection_with_linking_an_API_key_and_this_exact_public_URL":
+    "erfordert genau eine aktivierte Jellyfin-Verbindung mit Verknüpfung, einem API-Schlüssel und genau dieser öffentlichen URL",
+  "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
+    "Gib eine öffentliche HTTPS-URL ein, um den exakten Callback abzuleiten.",
+  "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
+    "Verwendet Scryers eingebaute native Callback-Richtlinie.",
   "oauth.ui.Register_an_application": "Anwendung registrieren",
   "oauth.ui.Save_application": "Anwendung speichern",
   "oauth.ui.Create_application": "Anwendung erstellen",
   "oauth.ui.Delete_application": "Anwendung löschen",
   "rules.template.freeleech-bonus.title": "Freeleech-Releases bevorzugen",
-  "rules.template.freeleech-bonus.description": "500 Punkte für Freeleech-Releases von Torznab-Indexern hinzufügen",
+  "rules.template.freeleech-bonus.description":
+    "500 Punkte für Freeleech-Releases von Torznab-Indexern hinzufügen",
   "rules.template.halfleech-bonus.title": "Half-Leech-Releases bevorzugen",
-  "rules.template.halfleech-bonus.description": "200 Punkte für Half-Leech-Releases (50 % Download) hinzufügen",
+  "rules.template.halfleech-bonus.description":
+    "200 Punkte für Half-Leech-Releases (50 % Download) hinzufügen",
   "rules.template.well-seeded-bonus.title": "Gut geseedete Torrents bevorzugen",
-  "rules.template.well-seeded-bonus.description": "Releases mit 10+ Seedern aufwerten, solche mit weniger als 3 abwerten. Es zählen die Zahlen, die der Indexer beim Finden oder Holen des Releases angegeben hat",
+  "rules.template.well-seeded-bonus.description":
+    "Releases mit 10+ Seedern aufwerten, solche mit weniger als 3 abwerten. Es zählen die Zahlen, die der Indexer beim Finden oder Holen des Releases angegeben hat",
   "rules.template.block-exe-torrents.title": "Keine .exe-Torrents",
-  "rules.template.block-exe-torrents.description": "Torrents stark abwerten, deren Titel eine Endung für ausführbare Dateien nennt",
+  "rules.template.block-exe-torrents.description":
+    "Torrents stark abwerten, deren Titel eine Endung für ausführbare Dateien nennt",
   "rules.template.prefer-web-dl.title": "WEB-DL gegenüber WEBRip bevorzugen",
-  "rules.template.prefer-web-dl.description": "Releases mit Quelle WEB-DL um 100 Punkte aufwerten",
+  "rules.template.prefer-web-dl.description":
+    "Releases mit Quelle WEB-DL um 100 Punkte aufwerten",
   "rules.template.prefer-hevc.title": "HEVC bevorzugen",
-  "rules.template.prefer-hevc.description": "HEVC-Releases um 100 Punkte aufwerten und x264 bei 4K um 200 abwerten",
-  "rules.template.size-limits.title": "Kompakte Releases bevorzugen, übergroße abwerten",
-  "rules.template.size-limits.description": "Releases unter 5 GiB aufwerten; über 100 GiB -10000 anwenden",
+  "rules.template.prefer-hevc.description":
+    "HEVC-Releases um 100 Punkte aufwerten und x264 bei 4K um 200 abwerten",
+  "rules.template.size-limits.title":
+    "Kompakte Releases bevorzugen, übergroße abwerten",
+  "rules.template.size-limits.description":
+    "Releases unter 5 GiB aufwerten; über 100 GiB -10000 anwenden",
   "rules.template.prefer-atmos-audio.title": "Atmos-Audio bevorzugen",
-  "rules.template.prefer-atmos-audio.description": "Einen kleinen Bonus für Atmos-Releases und einen leichten Abzug, wenn Atmos fehlt",
+  "rules.template.prefer-atmos-audio.description":
+    "Einen kleinen Bonus für Atmos-Releases und einen leichten Abzug, wenn Atmos fehlt",
   "rules.template.release-group-scores.title": "Release-Gruppen bevorzugen",
-  "rules.template.release-group-scores.description": "Releases der von dir aufgeführten Gruppen aufwerten; verwende einen negativen Score, um sie stattdessen abzuwerten",
-  "rules.template.block-old-releases.title": "Releases älter als 1 Jahr abwerten",
-  "rules.template.block-old-releases.description": "Releases stark abwerten, die beim Finden oder Holen älter als 365 Tage waren. Das Alter wird beim Grab eingefroren, eine Datei wird also nicht alt, nur weil sie in der Bibliothek liegt. Ein Release mit unbekanntem Alter wird nicht abgewertet",
-  "rules.template.block-obfuscated-retagged.title": "Verschleierte oder umgetaggte Releases abwerten",
-  "rules.template.block-obfuscated-retagged.description": "Releases mit normalisierten Signalen für Verschleierung oder Umtaggen stark abwerten",
-  "rules.template.block-hardcoded-subs.title": "Eingebrannte Untertitel abwerten",
-  "rules.template.block-hardcoded-subs.description": "Releases mit fest eingebrannten (hardcoded) Untertiteln stark abwerten",
+  "rules.template.release-group-scores.description":
+    "Releases der von dir aufgeführten Gruppen aufwerten; verwende einen negativen Score, um sie stattdessen abzuwerten",
+  "rules.template.block-old-releases.title":
+    "Releases älter als 1 Jahr abwerten",
+  "rules.template.block-old-releases.description":
+    "Releases stark abwerten, die beim Finden oder Holen älter als 365 Tage waren. Das Alter wird beim Grab eingefroren, eine Datei wird also nicht alt, nur weil sie in der Bibliothek liegt. Ein Release mit unbekanntem Alter wird nicht abgewertet",
+  "rules.template.block-obfuscated-retagged.title":
+    "Verschleierte oder umgetaggte Releases abwerten",
+  "rules.template.block-obfuscated-retagged.description":
+    "Releases mit normalisierten Signalen für Verschleierung oder Umtaggen stark abwerten",
+  "rules.template.block-hardcoded-subs.title":
+    "Eingebrannte Untertitel abwerten",
+  "rules.template.block-hardcoded-subs.description":
+    "Releases mit fest eingebrannten (hardcoded) Untertiteln stark abwerten",
   "rules.category.All": "Alle",
   "rules.category.Torrent": "Torrent",
   "rules.category.Quality": "Qualität",
@@ -13215,15 +13757,248 @@ const de: LocaleDictionary = {
   "rules.category.Groups": "Gruppen",
   "rules.category.Penalties": "Abzüge",
   "jobs.builtin.LibraryScanMovies.name": "Bibliotheksscan: Filme",
-  "jobs.builtin.LibraryScanMovies.description": "Die Filmbibliothek scannen und fehlende Filmdateien importieren.",
+  "jobs.builtin.LibraryScanMovies.description":
+    "Die Filmbibliothek scannen und fehlende Filmdateien importieren.",
   "jobs.builtin.LibraryScanSeries.name": "Bibliotheksscan: Serien",
-  "jobs.builtin.LibraryScanSeries.description": "Die Serienbibliothek scannen und Folgendateien abgleichen.",
+  "jobs.builtin.LibraryScanSeries.description":
+    "Die Serienbibliothek scannen und Folgendateien abgleichen.",
   "jobs.builtin.LibraryScanAnime.name": "Bibliotheksscan: Anime",
-  "jobs.builtin.LibraryScanAnime.description": "Die Anime-Bibliothek scannen und Folgendateien abgleichen.",
-  "jobs.builtin.BackgroundLibraryRefreshMovies.name": "Bibliotheksaktualisierung im Hintergrund: Filme",
-  "jobs.builtin.BackgroundLibraryRefreshMovies.description": "Leichte Aktualisierung der Filmbibliothek für neu entdeckte Ordner oder Dateien.",
-  "jobs.builtin.BackgroundLibraryRefreshSeries.name": "Bibliotheksaktualisierung im Hintergrund: Serien",
-  "jobs.builtin.BackgroundLibraryRefreshSeries.description": "Leichte Serienaktualisierung, die neue Ordner und hinzugekommene Dateiänderungen entdeckt.",
+  "jobs.builtin.LibraryScanAnime.description":
+    "Die Anime-Bibliothek scannen und Folgendateien abgleichen.",
+  "jobs.builtin.BackgroundLibraryRefreshMovies.name":
+    "Bibliotheksaktualisierung im Hintergrund: Filme",
+  "jobs.builtin.BackgroundLibraryRefreshMovies.description":
+    "Leichte Aktualisierung der Filmbibliothek für neu entdeckte Ordner oder Dateien.",
+  "jobs.builtin.BackgroundLibraryRefreshSeries.name":
+    "Bibliotheksaktualisierung im Hintergrund: Serien",
+  "jobs.builtin.BackgroundLibraryRefreshSeries.description":
+    "Leichte Serienaktualisierung, die neue Ordner und hinzugekommene Dateiänderungen entdeckt.",
+  "jobs.builtin.BackgroundLibraryRefreshAnime.name":
+    "Bibliotheksaktualisierung im Hintergrund: Anime",
+  "jobs.builtin.BackgroundLibraryRefreshAnime.description":
+    "Leichte Anime-Aktualisierung, die neue Ordner und hinzugekommene Dateiänderungen entdeckt.",
+  "jobs.builtin.ProwlarrSync.name": "Prowlarr-Synchronisierung",
+  "jobs.builtin.ProwlarrSync.description":
+    "Aktivierte verwaltete Prowlarr-Instanzen synchronisieren und untergeordnete Indexer abgleichen.",
+  "jobs.builtin.RssSync.name": "RSS-Synchronisierung",
+  "jobs.builtin.RssSync.description":
+    "RSS-Feeds aktivierter Indexer abrufen und neue Releases bewerten.",
+  "jobs.builtin.SubtitleSearch.name": "Untertitelsuche",
+  "jobs.builtin.SubtitleSearch.description":
+    "Fehlende Untertitel für überwachte Medien suchen.",
+  "jobs.builtin.PluginRegistryRefresh.name":
+    "Aktualisierung des Plugin-Katalogs",
+  "jobs.builtin.PluginRegistryRefresh.description":
+    "Die Metadaten des installierten Plugin-Katalogs aktualisieren.",
+  "jobs.builtin.Housekeeping.name": "Aufräumen",
+  "jobs.builtin.Housekeeping.description":
+    "Veraltete Datensätze bereinigen und abgelaufene Artefakte löschen.",
+  "jobs.builtin.HealthChecks.name": "Zustandsprüfungen",
+  "jobs.builtin.HealthChecks.description":
+    "Konfigurierte Zustandsprüfungen des Systems ausführen.",
+  "jobs.builtin.AutoBackup.name": "Automatische Sicherung",
+  "jobs.builtin.AutoBackup.description":
+    "Täglich einen Sicherungs-Snapshot erstellen und die neuesten erfolgreichen automatischen Sicherungen behalten.",
+  "jobs.builtin.PendingReleaseProcessing.name":
+    "Verarbeitung ausstehender Releases",
+  "jobs.builtin.PendingReleaseProcessing.description":
+    "Kompatibilitätsjob; ausstehende Releases werden während der RSS-Synchronisierung neu bewertet.",
+  "jobs.builtin.StagedNzbPrune.name": "Bereinigung bereitgestellter NZBs",
+  "jobs.builtin.StagedNzbPrune.description":
+    "Abgelaufene bereitgestellte NZB-Artefakte bereinigen.",
+  "jobs.builtin.FullHashBackfill.name": "Nachberechnung vollständiger Hashes",
+  "jobs.builtin.FullHashBackfill.description":
+    "Fehlende Inhalts-Hashes ganzer Dateien langsam berechnen, damit Duplikaterkennung und Verschiebeprüfung etwas zum Vergleichen haben.",
+  "jobs.builtin.DiscoverySync.name": "Entdecken-Synchronisierung",
+  "jobs.builtin.DiscoverySync.description":
+    "Aktualität der lokalen Entdecken-Daten bewerten und SMG-Entdecken-Snapshots aktualisieren.",
+  "jobs.builtin.ArtworkEncoding.name": "Bildkodierung",
+  "jobs.builtin.ArtworkEncoding.description":
+    "Ausstehende Bilder über Nacht kodieren; „Jetzt ausführen“ übergeht das nächtliche Zeitfenster.",
+  "jobs.builtin.TitleImageCacheRefresh.name":
+    "Aktualisierung des Titelbild-Caches",
+  "jobs.builtin.TitleImageCacheRefresh.description":
+    "Entfernte Bild-URLs von SMG aktualisieren und lokal verarbeitete Titelbilder neu erstellen.",
+  "jobs.builtin.TitleDeletion.name": "Titellöschung",
+  "jobs.builtin.TitleDeletion.description":
+    "Ausgewählte Titel aus dem Katalog löschen.",
+  "jobs.builtin.LibraryDeletion.name": "Bibliothekslöschung",
+  "jobs.builtin.LibraryDeletion.description":
+    "Eine Bibliothek löschen und ihre Titel aus dem Katalog entfernen; die Dateien bleiben auf dem Datenträger.",
+  "jobs.builtin.TitleRename.name": "Titelumbenennung",
+  "jobs.builtin.TitleRename.description":
+    "Dateien ausgewählter Titel umbenennen.",
+  "jobs.builtin.MediaFileRescore.name": "Dateibewertungen aktualisieren",
+  "jobs.builtin.MediaFileRescore.description":
+    "Ausgewählte Dateien nach den aktuellen Bewertungsregeln bewerten.",
+  "jobs.builtin.MediaFileDeletion.name": "Löschung von Mediendateien",
+  "jobs.builtin.MediaFileDeletion.description":
+    "Eine Mediendatei vom Datenträger und aus dem Katalog löschen.",
+  "jobs.builtin.RecycleBinRestore.name": "Wiederherstellung aus dem Papierkorb",
+  "jobs.builtin.RecycleBinRestore.description":
+    "Eine Datei aus dem Papierkorb in ihre Bibliothek wiederherstellen.",
+  "jobs.builtin.RecycleBinPurge.name": "Papierkorb leeren",
+  "jobs.builtin.RecycleBinPurge.description":
+    "Ausgewählte Dateien im Papierkorb endgültig löschen.",
+  "jobs.builtin.AcquisitionSearch.name": "Beschaffungssuche",
+  "jobs.builtin.AcquisitionSearch.description":
+    "Interaktive Beschaffungssuche über die ausgewählten Gesucht-/Upgrade-Bereiche.",
+  "jobs.builtin.ReleaseGrab.name": "Release holen",
+  "jobs.builtin.ReleaseGrab.description":
+    "Ein vom Betreiber gewähltes Release im Hintergrund an einen Download-Client übergeben.",
+  "jobs.builtin.ApplicationUpgrade.name": "Anwendungsupgrade",
+  "jobs.builtin.ApplicationUpgrade.description":
+    "Ein signiertes Anwendungsupgrade herunterladen, prüfen und anwenden.",
+  "jobs.builtin.LifecycleRuleEvaluation.name":
+    "Auswertung der Lebenszyklusregeln",
+  "jobs.builtin.LifecycleRuleEvaluation.description":
+    "Anfrage-Reservierungen planmäßig starten und ablaufen lassen. Jede Lebenszyklusregel wird nach ihrem eigenen Zeitplan ausgewertet; ein Lauf jetzt wertet jede aktivierte Regel aus und führt nie eine Aktion aus.",
+  "jobs.builtin.MediaServerSignalSync.name":
+    "Signalsynchronisierung der Medienserver",
+  "jobs.builtin.MediaServerSignalSync.description":
+    "Den Wiedergabestatus verifizierter verknüpfter Konten auf aktivierten Medienserver-Verbindungen lesen und als normalisierte Wiedergabesignale speichern.",
+  "jobs.builtin.ListSync.name": "Listensynchronisierung",
+  "jobs.builtin.ListSync.description":
+    "Fällige Listenabonnements lesen und ihre Titel dann gemäß den Einstellungen jeder Liste hinzufügen, anfragen oder erfassen.",
+  "jobs.builtin.LocationOperation.name": "Ortsvorgang",
+  "jobs.builtin.LocationOperation.description":
+    "Titelinhalte und Katalogplatzierung zwischen Stammordnern oder Bibliotheken verschieben.",
+  "jobs.builtin.ExternalRuleImport.name": "Import externer Regeln",
+  "jobs.builtin.ExternalRuleImport.description":
+    "Custom Formats aus Sonarr oder Radarr oder Regelgruppen aus Maintainerr als deaktivierte Regeln importieren.",
+  "jobs.builtin.CustomJob.name": "Benutzerdefinierter Job",
+  "jobs.builtin.CustomJob.description":
+    "Ein benutzerdefiniertes Skript nach seinem eigenen Zeitplan ausführen.",
+  "jobs.builtinText.Manual_only": "Nur manuell",
+  "jobs.builtinText.Every_2_hours": "Alle 2 Stunden",
+  "jobs.builtinText.Every_6_hours": "Alle 6 Stunden",
+  "jobs.builtinText.Every_8_hours": "Alle 8 Stunden",
+  "jobs.builtinText.Every_12_hours": "Alle 12 Stunden",
+  "jobs.builtinText.Every_24_hours": "Alle 24 Stunden",
+  "jobs.builtinText.Every_15_minutes": "Alle 15 Minuten",
+  "jobs.builtinText.Every_hour": "Jede Stunde",
+  "jobs.builtinText.Daily_at_configured_local_time":
+    "Täglich zur konfigurierten Ortszeit",
+  "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
+    "Dynamische Entdecken-Bewertung mit täglicher Absicherung",
+  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
+    "Alle 30 Minuten, 02:00–06:00 Ortszeit des Hosts",
+  "jobs.builtinText.Re_evaluated_during_RSS_sync":
+    "Während der RSS-Synchronisierung neu bewertet",
+  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
+    "Vom Planer pro Indexer getaktet (Ziel: 15 Minuten)",
+  "jobs.builtinText.Based_on_subtitle_settings_interval":
+    "Nach dem Intervall der Untertiteleinstellungen",
+  "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
+    "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf ausstehende Bilder.",
+  "providerConfig.Known_provider": "Bekannter Anbieter",
+  "providerConfig.Base_URL": "Basis-URL",
+  "providerConfig.API_Key": "API-Schlüssel",
+  "providerConfig.API_key": "API-Schlüssel",
+  "providerConfig.API_Path": "API-Pfad",
+  "providerConfig.API_path": "API-Pfad",
+  "providerConfig.Host": "Host",
+  "providerConfig.Hostname": "Hostname",
+  "providerConfig.Port": "Port",
+  "providerConfig.Username": "Benutzername",
+  "providerConfig.Password": "Passwort",
+  "providerConfig.Category": "Kategorie",
+  "providerConfig.Categories": "Kategorien",
+  "providerConfig.Tags": "Tags",
+  "providerConfig.Priority": "Priorität",
+  "providerConfig.Default": "Standard",
+  "providerConfig.Custom": "Benutzerdefiniert",
+  "providerConfig.None": "Keine",
+  "providerConfig.Timeout": "Zeitlimit",
+  "providerConfig.Request_timeout": "Zeitlimit für Anfragen",
+  "providerConfig.Use_SSL": "SSL verwenden",
+  "providerConfig.Verify_SSL": "SSL prüfen",
+  "providerConfig.Verify_SSL_certificate": "SSL-Zertifikat prüfen",
+  "providerConfig.URL_Base": "URL-Basis",
+  "providerConfig.URL_base": "URL-Basis",
+  "providerConfig.URL_Path": "URL-Pfad",
+  "providerConfig.Download_directory": "Download-Verzeichnis",
+  "providerConfig.Completed_directory": "Verzeichnis für Abgeschlossenes",
+  "providerConfig.Polling_interval": "Abfrageintervall",
+  "providerConfig.Rate_limit": "Ratenlimit",
+  "providerConfig.Search_limit": "Suchlimit",
+  "providerConfig.Page_size": "Seitengröße",
+  "providerConfig.Proxy": "Proxy",
+  "providerConfig.Enable_RSS": "RSS aktivieren",
+  "providerConfig.Enable_search": "Suche aktivieren",
+  "providerConfig.Seed_ratio": "Seed-Verhältnis",
+  "providerConfig.Seed_time": "Seed-Zeit",
+  "providerConfig.Minimum_seeders": "Mindestanzahl Seeder",
+  "providerConfig.about": "Über {{label}}",
+  "providerConfig.browse": "{{label}} durchsuchen",
+  "providerConfig.select": "{{label}} auswählen",
+  "jobs.artworkWindow":
+    "Täglich {{start}}–{{end}} Ortszeit des Hosts; auf dem Host jetzt {{clock}}",
+  "uiAttr.Replace_download": "Download ersetzen",
+  "uiAttr.Keep_current": "Aktuellen behalten",
+  "uiAttr.Revoke_key": "Schlüssel widerrufen",
+  "uiAttr.Cancel": "Abbrechen",
+  "uiAttr.All": "Alle",
+  "uiAttr.Global": "Global",
+  "uiAttr.Apply_update": "Update anwenden",
+  "uiAttr.Uninstall": "Deinstallieren",
+  "uiAttr.Back": "Zurück",
+  "permissions.MANAGE_USERS": "Benutzer verwalten",
+  "permissions.MANAGE_PERMISSIONS": "Berechtigungen verwalten",
+  "permissions.MANAGE_SYSTEM_SETTINGS": "Systemeinstellungen verwalten",
+  "permissions.MANAGE_CATALOG_SETTINGS": "Katalogeinstellungen verwalten",
+  "permissions.MANAGE_LISTS": "Listen verwalten",
+  "permissions.VIEW": "Ansehen",
+  "permissions.MANAGE_TITLES": "Titel verwalten",
+  "permissions.RESOLVE_IMPORTS": "Importe auflösen",
+  "permissions.MANAGE_LIBRARY": "Bibliothek verwalten",
+  "permissions.REQUEST": "Anfragen",
+  "permissions.AUTO_APPROVE_REQUESTS": "Anfragen automatisch genehmigen",
+  "permissions.MANAGE_SUBTITLES": "Untertitel verwalten",
+  "permissions.selectAll": "Alle auswählen",
+  "permissions.unselectAll": "Alle abwählen",
+  "permissions.facet.MOVIE": "Film",
+  "permissions.facet.SERIES": "Serie",
+  "permissions.facet.ANIME": "Anime",
+  "apiKeys.ui.Revoked": "Widerrufen",
+  "apiKeys.ui.Expired": "Abgelaufen",
+  "apiKeys.ui.Policy_disabled": "Durch Richtlinie deaktiviert",
+  "apiKeys.ui.Active": "Aktiv",
+  "apiKeys.ui.Enter_a_name_for_this_API_key":
+    "Gib einen Namen für diesen API-Schlüssel ein.",
+  "apiKeys.ui.API_key_copied": "API-Schlüssel kopiert",
+  "apiKeys.ui.Copy_API_key": "API-Schlüssel kopieren",
+  "apiKeys.ui.30_days": "30 Tage",
+  "apiKeys.ui.90_days": "90 Tage",
+  "apiKeys.ui.1_year": "1 Jahr",
+  "apiKeys.ui.Never": "Nie",
+  "apiKeys.ui.Creating": "Wird erstellt …",
+  "apiKeys.ui.Create_API_key": "API-Schlüssel erstellen",
+  "apiKeys.ui.Revoking": "Wird widerrufen …",
+  "apiKeys.ui.Revoke": "Widerrufen",
+  "jobs.artworkWait.nightly":
+    "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf das nächtliche Zeitfenster.",
+  "jobs.artworkWait.scan":
+    "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf Bibliotheksscans.",
+  "auth.mfaVerify": "Bestätigen",
+  "auth.mfaVerifying": "Wird bestätigt",
+  "oauth.authorizeClient": "{{name}} autorisieren",
+  "oauth.authorizeIntegration": "Integration autorisieren",
+  "oauth.ui.ready": "bereit",
+  "oauth.ui.exactCallback": "Exakter Callback: {{url}}",
+  "oauth.ui.editApplication": "{{name}} bearbeiten",
+  "apiKeys.ui.Action": "Aktion",
+  "apiKeys.ui.Managed": "Verwaltet",
+  "apiKeys.ui.Actor": "Akteur",
+  "apiKeys.ui.Created": "Erstellt",
+  "apiKeys.ui.Last_used": "Zuletzt verwendet",
+  "apiKeys.ui.revokeDescription":
+    "„{{label}}“ funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.",
+  "routeError.serverStatusText":
+    "Der Server hat einen Fehler zurückgegeben ({{status}} {{statusText}}).",
+  "routeError.technicalDetails": "Technische Details",
+  "routeError.retry": "Erneut versuchen",
+  "mediaFile.bitDepthValue": "{{depth}} Bit",
   "setup.sourceImportProgress": "Quellen werden importiert",
   "setup.sourceImportInvalidRequest":
     "Eine ausgewählte Quelle ist nicht verfügbar. Aktualisieren Sie die Quellensuche und wählen Sie sie erneut aus.",
@@ -13348,6 +14123,56 @@ const de: LocaleDictionary = {
   "qualityProfile.decisionStepDrag": "Ziehen, um {{value}} neu anzuordnen",
   "qualityProfile.decisionStepMoveUp": "{{value}} nach oben verschieben",
   "qualityProfile.decisionStepMoveDown": "{{value}} nach unten verschieben",
+  "ruleOutput.lifecycle.add_tags": "Tags hinzufügen",
+  "ruleOutput.lifecycle.remove_tags": "Tags entfernen",
+  "ruleOutput.lifecycle.set_quality_profile": "Qualitätsprofil ändern",
+  "ruleOutput.lifecycle.monitor": "Überwachen",
+  "ruleOutput.lifecycle.search": "Suchen",
+  "ruleOutput.lifecycle.fetch_subtitles": "Untertitel abrufen",
+  "ruleOutput.lifecycle.move_to_library": "In Bibliothek verschieben",
+  "ruleOutput.lifecycle.move_to_root": "In Stammordner verschieben",
+  "ruleOutput.lifecycle.unmonitor": "Nicht mehr überwachen",
+  "ruleOutput.lifecycle.delete_files": "Dateien löschen",
+  "ruleOutput.lifecycle.delete_title": "Titel und Dateien löschen",
+  "ruleOutput.lifecycle.notify": "Benachrichtigen",
+  "ruleOutput.lifecycle.monitor_season": "Staffel überwachen",
+  "ruleOutput.lifecycle.fetch_season_subtitles":
+    "Untertitel der Staffel abrufen",
+  "ruleOutput.lifecycle.unmonitor_season": "Staffel nicht mehr überwachen",
+  "ruleOutput.lifecycle.delete_season_files": "Dateien der Staffel löschen",
+  "ruleOutput.lifecycle.notify_season": "Über Staffel benachrichtigen",
+  "ruleOutput.lifecycle.monitor_episode": "Folge überwachen",
+  "ruleOutput.lifecycle.fetch_episode_subtitles":
+    "Untertitel der Folge abrufen",
+  "ruleOutput.lifecycle.unmonitor_episode": "Folge nicht mehr überwachen",
+  "ruleOutput.lifecycle.delete_episode_files": "Dateien der Folge löschen",
+  "ruleOutput.lifecycle.notify_episode": "Über Folge benachrichtigen",
+  "ruleSubject.lifecycle.title": "Titel",
+  "ruleSubject.lifecycle.season": "Staffel",
+  "ruleSubject.lifecycle.episode": "Folge",
+  "ruleOutput.lifecycle.notify.placeholder": "Benachrichtigungstext",
+  "ruleOutput.request.approve": "Genehmigen",
+  "ruleOutput.request.deny": "Ablehnen",
+  "ruleOutput.request.manual": "Zur Prüfung zurückhalten",
+  "ruleOutput.request.set_quality_profile": "Qualitätsprofil",
+  "ruleOutput.request.set_lease_days": "Reservierung",
+  "ruleOutput.request.set_lease_days.placeholder":
+    "Tage, oder 0 für dauerhaftes Behalten",
+  "ruleOutput.request.set_monitor": "Überwachung",
+  "ruleOutput.request.set_monitor_seasons": "Überwachte Staffeln",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Staffelnummern, durch Kommas getrennt",
+  "ruleOutput.request.set_required_audio_languages":
+    "Erforderliche Audiosprachen",
+  "ruleOutput.request.set_preferred_audio_languages":
+    "Bevorzugte Audiosprachen",
+  "ruleOutput.request.add_tags": "Tags hinzufügen",
+  "ruleOutput.request.notify": "Benachrichtigen",
+  "ruleOutput.request.mark_bad": "Datei als fehlerhaft markieren",
+  "ruleOutput.request.reject_report": "Meldung ablehnen",
+  "ruleOutput.request.notify.placeholder": "Benachrichtigungstext",
+  "ruleOutput.request.reasons": "Grundcodes",
+  "ruleOutput.request.reasons.placeholder": "Ein Grundcode pro Zeile",
   "settings.proxyReachThrough": "Erreichen über",
   "settings.proxyReachThroughHelp":
     "Scryer sendet seine Anfragen an diesen Solver über den gewählten Transport-Proxy oder Tunnel. Direkt erreicht den Solver aus Scryers eigenem Netzwerk.",
