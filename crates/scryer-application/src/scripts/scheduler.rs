@@ -268,9 +268,6 @@ fn schedule_trigger_source(schedule: &ScriptSchedule) -> JobTriggerSource {
     }
 }
 
-/// The first fire after `anchor`, never earlier than `not_before`: a fire
-/// missed while the host was busy or asleep runs once, not once per missed
-/// occurrence.
 /// The reason code for a schedule that cannot be evaluated at all, judged
 /// once when the schedule is loaded. A schedule that is well formed but could
 /// not be resolved from this anchor has no reason.
@@ -283,6 +280,9 @@ fn schedule_error(schedule: &ScriptSchedule, anchor: DateTime<Utc>) -> Option<&'
     }
 }
 
+/// The first fire after `anchor`, never earlier than `not_before`: a fire
+/// missed while the host was busy or asleep runs once, not once per missed
+/// occurrence.
 fn next_fire(
     schedule: &ScriptSchedule,
     anchor: DateTime<Utc>,
