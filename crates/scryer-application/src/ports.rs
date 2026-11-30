@@ -3308,16 +3308,18 @@ pub trait TitleRepository: Send + Sync {
             .collect();
         Ok(filtered)
     }
-    /// [`Self::list_page_after_id`] restricted to titles in `library_ids`:
-    /// the same titles in the same id order as filtering every page, with
-    /// full pages. An empty `library_ids` pages every library.
+    /// [`Self::list_page_after_id`] restricted to titles in `library_ids`
+    /// and outside `excluded_facets`: the same titles in the same id order as
+    /// filtering every page, with full pages. An empty `library_ids` pages
+    /// every library; an empty `excluded_facets` leaves out no facet.
     async fn list_page_after_id_in_libraries(
         &self,
         after_id: Option<String>,
         library_ids: &[String],
+        excluded_facets: &[MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<Title>> {
-        if library_ids.is_empty() {
+        if library_ids.is_empty() && excluded_facets.is_empty() {
             return self.list_page_after_id(after_id, limit).await;
         }
         let mut selected = Vec::new();
@@ -3328,10 +3330,10 @@ pub trait TitleRepository: Send + Sync {
                 break;
             };
             after_id = Some(last.id.clone());
-            selected.extend(
-                page.into_iter()
-                    .filter(|title| library_ids.contains(&title.library_id)),
-            );
+            selected.extend(page.into_iter().filter(|title| {
+                (library_ids.is_empty() || library_ids.contains(&title.library_id))
+                    && !excluded_facets.contains(&title.facet)
+            }));
         }
         selected.truncate(limit);
         Ok(selected)
@@ -11026,18 +11028,6 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
-    /// Make `file_id` Primary for every episode in `episode_ids`, but only
-    /// while, at write time, no file is Primary for any of them and `file_id`
-    /// is the one file linked to each, as Additional. Returns whether it
-    /// promoted. Never demotes another file and never touches anything but
-    /// the role of `file_id`'s episode links.
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool>;
-
     async fn replace_media_file_for_upgrade(
         &self,
         old_file_id: &str,
@@ -11080,6 +11070,25 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(paths)
+    }
+
+    /// `(file id, stored path)` of each live file of the title whose size is
+    /// `size_bytes`, each file once: the files
+    /// [`Self::list_media_files_for_title`] lists with that size. SQL stores
+    /// read only the two columns; the default reads the title's files.
+    async fn list_title_media_file_paths_of_size(
+        &self,
+        title_id: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut seen = std::collections::HashSet::new();
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| file.size_bytes == size_bytes && seen.insert(file.id.clone()))
+            .map(|file| (file.id, file.file_path))
+            .collect())
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>>;
@@ -12546,12 +12555,17 @@ pub trait LifecycleCandidateRepository: Send + Sync {
     /// examined again by every pass before it. An evaluation's own writes
     /// carry its start time, so a row it holds or refreshes is never left out.
     /// `None` leaves out nothing.
+    ///
+    /// `excluded_facets` leaves out candidates of those facets, which stay
+    /// due and untouched until the facet is turned on. Empty leaves out none.
+    #[allow(clippy::too_many_arguments)]
     async fn list_due_candidates(
         &self,
         rule_set_id: &str,
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>>;
@@ -14974,6 +14988,15 @@ pub trait DownloadClient: Send + Sync {
     fn supports_native_data_removal(&self) -> bool {
         false
     }
+
+    /// Why a client that takes torrents by type cannot take one now (a
+    /// Weaver older than torrents need), as a coded refusal. The router
+    /// skips such a client for torrent grabs and offers it for NZBs as
+    /// before. `None`, the default, is a client whose type says it all.
+    async fn torrent_refusal(&self) -> Option<AppError> {
+        None
+    }
+
     /// An absence verdict requires an adapter that can prove a complete read.
     /// The conservative default can discover retained items but never turns
     /// an unsupported or truncated history into permission to replace them.

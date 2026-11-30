@@ -273,7 +273,8 @@ async fn switching_to_community_lays_out_from_the_stored_community_bridge() {
         .expect("store the bridge");
 
     app.reconcile_library_layout_after_setting_change(&title, true)
-        .await;
+        .await
+        .expect("layout written");
 
     let rows = layouts(&shows).await;
     assert_eq!(rows[2], ("13".into(), part_two(1)));

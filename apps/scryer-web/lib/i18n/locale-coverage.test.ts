@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import cs from "./locales/cs.ts";
+import de from "./locales/de.ts";
+import en from "./locales/en.ts";
+import es from "./locales/es.ts";
+import fr from "./locales/fr.ts";
+import it from "./locales/it.ts";
+import ru from "./locales/ru.ts";
+import zh_CN from "./locales/zh_CN.ts";
+import zh_HK from "./locales/zh_HK.ts";
+import zh_TW from "./locales/zh_TW.ts";
+import type { LocaleDictionary } from "./types.ts";
+
+/** Locales translated in full. Each must keep covering every English key. */
+const COMPLETE_LOCALES: Record<string, LocaleDictionary> = {
+  cs,
+  de,
+  es,
+  fr,
+  it,
+  ru,
+  zh_CN,
+  zh_HK,
+  zh_TW,
+};
+
+const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
+
+const placeholders = (value: string) =>
+  [...value.matchAll(/\{\{([^{}]+)\}\}/g)].map((match) => match[1]).sort();
+
+for (const [name, dictionary] of Object.entries(COMPLETE_LOCALES)) {
+  test(`${name} covers every English fallback key with a nonempty translation`, () => {
+    const missing = Object.keys(en).filter((key) => !dictionary[key]?.trim());
+    assert.deepEqual(
+      missing,
+      [],
+      `${missing.length} ${name} translations missing`,
+    );
+  });
+
+  test(`${name} translations preserve interpolation parameters`, () => {
+    const mismatches = Object.keys(dictionary).filter((key) => {
+      const actual = placeholders(dictionary[key]!);
+      if (key in en) {
+        return (
+          JSON.stringify(placeholders(en[key]!)) !== JSON.stringify(actual)
+        );
+      }
+      const base = en[key.replace(PLURAL_SUFFIX, "")];
+      if (base === undefined) {
+        return false;
+      }
+      // A plural form may leave out {{count}} when its wording implies it.
+      const withoutCount = (names: string[]) =>
+        JSON.stringify(names.filter((name) => name !== "count"));
+      return withoutCount(placeholders(base)) !== withoutCount(actual);
+    });
+    assert.deepEqual(mismatches, []);
+  });
+
+  test(`${name} carries no keys that English no longer has`, () => {
+    const stale = Object.keys(dictionary).filter(
+      (key) =>
+        !(key in en) &&
+        !(PLURAL_SUFFIX.test(key) && key.replace(PLURAL_SUFFIX, "") in en),
+    );
+    assert.deepEqual(stale, []);
+  });
+}

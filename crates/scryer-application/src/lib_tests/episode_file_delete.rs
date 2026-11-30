@@ -2702,7 +2702,7 @@ impl EpisodeDeleteFixture {
 }
 
 #[tokio::test]
-async fn deleting_a_primary_promotes_the_sole_additional_file_of_its_episode() {
+async fn deleting_a_primary_leaves_the_sole_additional_file_of_its_episode_additional() {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -2744,7 +2744,8 @@ async fn deleting_a_primary_promotes_the_sole_additional_file_of_its_episode() {
     );
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional],
+        "only the operator makes a file Primary"
     );
     assert_eq!(
         fixture.role_of(&other_episode).await,
@@ -2757,7 +2758,7 @@ async fn deleting_a_primary_promotes_the_sole_additional_file_of_its_episode() {
                 .root
                 .join("Emberfall/Season 01/Emberfall - S01E01 - second cut.mkv")
         )
-        .expect("promoted file stays on disk"),
+        .expect("additional file stays on disk"),
         b"second cut bytes"
     );
     assert_eq!(
@@ -2881,7 +2882,8 @@ async fn deleting_a_primary_leaves_an_additional_file_spanning_other_episodes_un
 }
 
 #[tokio::test]
-async fn deleting_a_multi_episode_primary_promotes_an_additional_file_with_the_same_episodes() {
+async fn deleting_a_multi_episode_primary_leaves_an_additional_file_with_the_same_episodes_additional()
+ {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -2907,7 +2909,7 @@ async fn deleting_a_multi_episode_primary_promotes_an_additional_file_with_the_s
 
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary, MediaFileRole::Primary]
+        vec![MediaFileRole::Additional, MediaFileRole::Additional]
     );
 }
 
@@ -3153,7 +3155,7 @@ async fn deleting_the_primary_of_an_episode_a_series_movie_is_linked_to_does_not
 }
 
 #[tokio::test]
-async fn an_ordinary_episode_still_promotes_beside_a_series_movie() {
+async fn an_ordinary_episodes_additional_file_stays_additional_beside_a_series_movie() {
     let fixture = seed_episode_delete_fixture().await;
     let (_, movie_additional) = fixture.add_series_movie_pair("episode-movie").await;
     let primary = fixture
@@ -3180,7 +3182,7 @@ async fn an_ordinary_episode_still_promotes_beside_a_series_movie() {
 
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional]
     );
     assert_eq!(
         fixture.role_of(&movie_additional).await,
@@ -3346,7 +3348,7 @@ impl EpisodeDeleteFixture {
 }
 
 #[tokio::test]
-async fn bulk_episode_delete_promotes_the_sole_surviving_additional_file_after_the_batch() {
+async fn bulk_episode_delete_leaves_the_sole_surviving_additional_file_additional() {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -3384,7 +3386,7 @@ async fn bulk_episode_delete_promotes_the_sole_surviving_additional_file_after_t
     assert!(fixture.role_of(&primary).await.is_empty());
     assert_eq!(
         fixture.role_of(&survivor).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional]
     );
     assert_eq!(
         fixture.role_of(&other_episode).await,
@@ -3448,7 +3450,7 @@ async fn bulk_episode_delete_leaves_two_surviving_additional_files_additional() 
 }
 
 #[tokio::test]
-async fn housekeeping_orphan_cleanup_promotes_the_sole_remaining_additional_file() {
+async fn housekeeping_orphan_cleanup_leaves_the_sole_remaining_additional_file_additional() {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -3488,7 +3490,7 @@ async fn housekeeping_orphan_cleanup_promotes_the_sole_remaining_additional_file
     assert!(fixture.role_of(&primary).await.is_empty());
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional]
     );
     assert_eq!(
         fixture.role_of(&other_episode).await,
@@ -3501,7 +3503,7 @@ async fn housekeeping_orphan_cleanup_promotes_the_sole_remaining_additional_file
                 .root
                 .join("Emberfall/Season 01/Emberfall - S01E01 - second cut.mkv")
         )
-        .expect("promoted file stays on disk"),
+        .expect("additional file stays on disk"),
         b"second cut"
     );
     assert_eq!(

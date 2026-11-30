@@ -3745,8 +3745,13 @@ fn is_freetext_strategy_label(label: &str) -> bool {
             | ANIME_ABSOLUTE_TEXT_LABEL
             | ANIME_COUR_TEXT_LABEL
             | ANIME_COUR_NAME_TEXT_LABEL
+            | SEASON_TEXT_LABEL
     )
 }
+
+/// A text query that asks for a whole season (`Title S04`) rather than one
+/// episode: a season-pack question, its own kind beside every episode form.
+const SEASON_TEXT_LABEL: &str = "freetext_season";
 
 /// An anime text query that asks for the episode by an absolute or
 /// cour-relative number under the series name rather than by its official
@@ -3770,6 +3775,9 @@ enum AutoNumberingForm {
     Community,
     /// A cour's own name with its cour-relative episode number.
     CourName,
+    /// A whole season with no episode number: a season-pack query, which
+    /// must never take the place of an episode query.
+    SeasonPack,
 }
 
 /// The numbering form a strategy asks under. Automatic anime search keeps one
@@ -3781,6 +3789,7 @@ fn auto_numbering_form(label: &str) -> AutoNumberingForm {
         "ids_abs" | ANIME_ABSOLUTE_TEXT_LABEL => AutoNumberingForm::Absolute,
         ANIME_COUR_TEXT_LABEL => AutoNumberingForm::Community,
         ANIME_COUR_NAME_TEXT_LABEL => AutoNumberingForm::CourName,
+        SEASON_TEXT_LABEL => AutoNumberingForm::SeasonPack,
         _ => AutoNumberingForm::Official,
     }
 }
@@ -4052,8 +4061,9 @@ fn auto_strategy_rank(strategy: &SearchStrategy) -> (u8, u8) {
         ANIME_ABSOLUTE_TEXT_LABEL => (1, 3),
         ANIME_COUR_TEXT_LABEL => (1, 4),
         ANIME_COUR_NAME_TEXT_LABEL => (1, 5),
+        SEASON_TEXT_LABEL => (1, 6),
         _ if !strategy.ids.is_empty() => (0, 4),
-        _ => (1, 6),
+        _ => (1, 7),
     }
 }
 
@@ -10190,6 +10200,12 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
         && (dashed_anime_episode || query_ends_with_absolute_number(query))
     {
         Some(ANIME_ABSOLUTE_TEXT_LABEL)
+    } else if episode.is_some()
+        && community_coordinates.is_some_and(|(_, query_episode, _)| query_episode.is_none())
+    {
+        // `Title S04` while an episode is wanted asks for the season pack,
+        // not for the episode under another numbering.
+        Some(SEASON_TEXT_LABEL)
     } else if community_coordinates.is_some() {
         Some(ANIME_COUR_TEXT_LABEL)
     } else {
@@ -23581,6 +23597,45 @@ mod tests {
     }
 
     #[test]
+    fn auto_anime_season_query_never_displaces_an_episode_query_of_its_form() {
+        // The season-only queries come first, so a tie on rank would hand
+        // them the community and official slots.
+        let strategies = cour_name_test_strategies(
+            &[
+                "Lantern Verge S02",
+                "Lantern Verge S01",
+                "Lantern Verge S02E03",
+                "Lantern Verge S01E14",
+            ],
+            "anime",
+            Some("Lantern Verge"),
+        );
+
+        let season_query = strategies
+            .iter()
+            .find(|strategy| strategy.request_query == "Lantern Verge S02")
+            .expect("a season query strategy");
+        assert_eq!(season_query.label, SEASON_TEXT_LABEL);
+        assert_eq!(season_query.season, Some(2));
+        assert_eq!(season_query.episode, None);
+
+        let (_, fallback) = split_strategy_tiers(SearchMode::Auto, "anime", strategies);
+        let mut kept = fallback
+            .iter()
+            .map(|strategy| (strategy.label.as_str(), strategy.request_query.as_str()))
+            .collect::<Vec<_>>();
+        kept.sort_unstable();
+        assert_eq!(
+            kept,
+            vec![
+                ("freetext", "Lantern Verge S01E14"),
+                ("freetext_anime_cour", "Lantern Verge S02E03"),
+                (SEASON_TEXT_LABEL, "Lantern Verge S02"),
+            ]
+        );
+    }
+
+    #[test]
     fn dashed_query_under_the_series_name_stays_in_the_absolute_form() {
         for query in ["Lantern Verge - 14", "lantern verge - 14"] {
             let strategies = cour_name_test_strategies(&[query], "anime", Some("Lantern Verge"));
@@ -26087,13 +26142,7 @@ mod absolute_only_text_strategy_tests {
                         Some(10),
                         abs(22)
                     ),
-                    (
-                        "freetext_anime_cour",
-                        "Unnamed Memory S02",
-                        Some(2),
-                        None,
-                        None
-                    ),
+                    ("freetext_season", "Unnamed Memory S02", Some(2), None, None),
                     ("freetext", "Unnamed Memory", Some(2), Some(10), abs(22)),
                     (
                         "freetext_anime_cour_name",
@@ -26134,13 +26183,7 @@ mod absolute_only_text_strategy_tests {
                         abs(5)
                     ),
                     ("freetext", "Quiet Harbor S01E05", Some(1), Some(5), abs(5)),
-                    (
-                        "freetext_anime_cour",
-                        "Quiet Harbor S01",
-                        Some(1),
-                        None,
-                        None
-                    ),
+                    ("freetext_season", "Quiet Harbor S01", Some(1), None, None),
                     ("freetext", "Quiet Harbor", Some(1), Some(5), abs(5)),
                 ]
                 .into_iter()
