@@ -151,11 +151,18 @@ enum WeaverSchemaFeature {
 
 impl WeaverSchemaFeature {
     /// Whether this refusal means the Weaver no longer serves torrents, so
-    /// the version it last reported is stale.
+    /// the version it last reported is stale. `protocol` and `itemIds` are
+    /// sent only in the documents chosen for a Weaver that takes torrents,
+    /// and the queue and history ones select `protocol` before `torrent`.
     fn is_torrent_document(self) -> bool {
         matches!(
             self,
-            Self::Torrent | Self::SubmitTorrent | Self::RemoveTorrent | Self::TorrentRowUpdates
+            Self::Torrent
+                | Self::SubmitTorrent
+                | Self::RemoveTorrent
+                | Self::TorrentRowUpdates
+                | Self::Protocol
+                | Self::QueueItemIds
         )
     }
 }
@@ -6609,20 +6616,28 @@ mod tests {
     // remembered version is dropped, so the next request reads it again.
     #[tokio::test]
     async fn a_refused_torrent_document_drops_the_remembered_version() {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/graphql"))
-            .and(body_string_contains("query QueueItemsWithTorrents"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "errors": [{ "message": "Unknown field \"torrent\" on type \"QueueItem\"." }]
-            })))
-            .mount(&server)
-            .await;
-        let client =
-            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+        // The queue and history documents select `protocol` before
+        // `torrent`, so an older Weaver usually names `protocol` first.
+        for field in ["torrent", "protocol"] {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/graphql"))
+                .and(body_string_contains("query QueueItemsWithTorrents"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "errors": [{ "message": format!("Unknown field \"{field}\" on type \"QueueItem\".") }]
+                })))
+                .mount(&server)
+                .await;
+            let client =
+                WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
 
-        let _ = client.list_queue().await;
-        assert_eq!(client.versions.last_known(&client.graphql_url), None);
+            let _ = client.list_queue().await;
+            assert_eq!(
+                client.versions.last_known(&client.graphql_url),
+                None,
+                "{field}"
+            );
+        }
     }
 
     // A live torrent is removed with `removeTorrent`, under the caller's own
