@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::sync::mpsc;
@@ -792,10 +793,10 @@ fn a_listing_seeds_its_children_and_forgets_ones_it_no_longer_holds() {
 
     // A listing proves kind, not size: a probing read still probes.
     backend.stat_is("/srv/fixture-media/Show/a.mkv", Ok(file(7)));
-    assert!(matches!(
+    assert_matches!(
         disk.fresh_blocking(&p("/srv/fixture-media/Show/a.mkv")),
         PathReading::Known { len: Some(7), .. }
-    ));
+    );
     assert_eq!(backend.calls_of("lstat"), lstats + 1);
 }
 
@@ -2718,6 +2719,7 @@ mod system {
     //! The owner over the real filesystem, on synthetic files in a temporary
     //! directory.
     use super::*;
+    use std::assert_matches;
 
     fn real(root: &Path) -> Disk {
         let disk = Disk::with_seams(Arc::new(SystemBackend), Arc::new(SystemClock));
@@ -2759,14 +2761,14 @@ mod system {
         disk.write_atomic_blocking(&nfo, b"third", Replace::Allowed, Access::Default)
             .unwrap();
         assert_eq!(std::fs::read(&nfo).unwrap(), b"third");
-        assert!(matches!(
+        assert_matches!(
             disk.fresh_blocking(&nfo),
             PathReading::Known {
                 kind: EntryKind::File,
                 len: Some(5),
                 ..
             }
-        ));
+        );
 
         let moved = root.join("Invented Show (2031)").join("show.nfo");
         disk.move_exclusive_blocking(&nfo, &moved).unwrap();
@@ -2933,10 +2935,10 @@ mod system {
         file.write_all(b"3").unwrap();
         disk.finish_blocking(&path, file).unwrap();
         assert_eq!(disk.read_blocking(&path).unwrap(), b"3");
-        assert!(matches!(
+        assert_matches!(
             disk.fresh_blocking(&path),
             PathReading::Known { len: Some(1), .. }
-        ));
+        );
 
         let plain = temp.path().join("invented-plain.txt");
         disk.write_blocking(&plain, b"a", Replace::Never, Access::Default)

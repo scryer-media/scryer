@@ -1950,10 +1950,10 @@ mod real {
         let (source, dest) = (dir.path().join("source.mkv"), dir.path().join("dest.mkv"));
         std::fs::write(&source, b"payload").unwrap();
 
-        assert!(matches!(
+        std::assert_matches!(
             disk().exclusive_rename_blocking(&source, &dest),
             Some(Ok(()))
-        ));
+        );
         assert!(!source.exists());
         assert_eq!(std::fs::read(&dest).expect("dest"), b"payload");
     }

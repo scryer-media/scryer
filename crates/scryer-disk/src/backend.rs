@@ -1253,6 +1253,7 @@ fn exclusive_rename(_source: &Path, _dest: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn stat_lstat_and_list_report_kinds_on_synthetic_files() {
@@ -1557,11 +1558,9 @@ mod tests {
         let refused = SystemBackend
             .rename_no_replace(&source, &dest)
             .expect_err("an existing destination is refused");
-        assert!(
-            matches!(
-                refused.kind(),
-                io::ErrorKind::AlreadyExists | io::ErrorKind::Unsupported
-            ),
+        assert_matches!(
+            refused.kind(),
+            io::ErrorKind::AlreadyExists | io::ErrorKind::Unsupported,
             "{refused:?}"
         );
         // NTFS has an exclusive rename, so this platform never falls back.
