@@ -68,10 +68,10 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
             }
         }
     }
-    // A standalone `[4K]` right after an anime name's leading group tag reads
-    // as the `2160P` it stands for. Only `normalized` changes.
-    let leading_4k_tag = leading_4k_resolution_tag(&lexed.tokens, inputs.target.facet_hint);
-    if let Some(index) = leading_4k_tag {
+    // A standalone `[4K]` tag reads as the `2160P` it stands for when the name
+    // carries no other resolution. Only `normalized` changes.
+    let bracketed_4k_tag = bracketed_4k_resolution_tag(&lexed.tokens);
+    if let Some(index) = bracketed_4k_tag {
         lexed.tokens[index].normalized = "2160P".to_string();
     }
     let context_index = build_context_index(inputs.target);
@@ -82,8 +82,8 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
     if rewrote_fused_label {
         parse_hints.push("lex:fused_episode_label".to_string());
     }
-    if leading_4k_tag.is_some() {
-        parse_hints.push("lex:leading_4k_resolution".to_string());
+    if bracketed_4k_tag.is_some() {
+        parse_hints.push("lex:bracketed_4k_resolution".to_string());
     }
     parse_hints.extend(alias_oracle.parse_hints.iter().cloned());
     if annotations.iter().any(|annotation| annotation.role_pruned) {
@@ -6725,38 +6725,35 @@ fn fused_episode_labels_enabled(facet: ContextFacetHint) -> bool {
     matches!(facet, ContextFacetHint::Series | ContextFacetHint::Anime)
 }
 
-/// The index of a standalone `[4K]` tag that directly follows the leading group
-/// tag of an anime name carrying one explicit single-episode marker
-/// (`[Grp][4K] Show - EP167`). That tag is the release's resolution, 2160p.
-///
-/// Batches and ranges stay out: a name whose episode evidence is not exactly one
-/// single-episode token keeps `4K` as written.
-fn leading_4k_resolution_tag(tokens: &[Token], facet: ContextFacetHint) -> Option<usize> {
-    if facet != ContextFacetHint::Anime {
-        return None;
-    }
-    let index = leading_release_group_token_range(tokens)?.end_token;
-    let tag = tokens.get(index)?;
-    let group_id = tag.group_id?;
-    let standalone = tag.normalized == "4K"
-        && tag.bracket_depth == 1
-        && tag.separator_before == SeparatorKind::OpenBracket
-        && tokens
-            .iter()
-            .filter(|token| token.group_id == Some(group_id))
-            .count()
-            == 1;
-    if !standalone {
-        return None;
-    }
-    let mut episode_markers = tokens
-        .iter()
-        .filter_map(|token| parse_standard_episode_token(&token.normalized));
-    let single_episode = episode_markers
-        .next()
-        .is_some_and(|(_, episodes)| episodes.len() == 1)
-        && episode_markers.next().is_none();
-    single_episode.then_some(index)
+/// The index of a standalone `[4K]` tag: a square-bracket group holding only
+/// `4K`, in any case, anywhere in the name and for any target. That tag is the
+/// release's resolution, 2160p, unless the name already names a resolution, in
+/// which case that resolution stands and the tag is left as written. A bare
+/// `4K` outside such a tag is never read on its own.
+fn bracketed_4k_resolution_tag(tokens: &[Token]) -> Option<usize> {
+    let index = tokens.iter().position(|tag| {
+        tag.normalized == "4K"
+            && tag.bracket_depth == 1
+            && tag.separator_before == SeparatorKind::OpenBracket
+            && tag.group_id.is_some_and(|group_id| {
+                tokens
+                    .iter()
+                    .filter(|token| token.group_id == Some(group_id))
+                    .count()
+                    == 1
+            })
+    })?;
+    let names_resolution = tokens.iter().any(|token| {
+        let normalized = token.normalized.as_str();
+        parse_resolution_quality_token(normalized).is_some()
+            || detect_compound_metadata(normalized).quality.is_some()
+            || normalized
+                .strip_prefix("BD")
+                .and_then(parse_resolution_quality_token)
+                .is_some()
+            || trailing_quality_suffix(normalized).is_some()
+    });
+    (!names_resolution).then_some(index)
 }
 
 /// Rewrite a fused episode label into the canonical `E`-prefixed shape.
