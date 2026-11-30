@@ -150,10 +150,15 @@ impl AppUseCase {
                     Ok(_) | Err(RecvError::Lagged(_)) => {}
                     Err(RecvError::Closed) => return None,
                 }
-                // Its end may have been among events dropped on a lag; a run
-                // that is no longer active has ended, and its record says how.
-                if !tracker.is_run_active(&run_id).await {
-                    return None;
+                // Its end may have been among events dropped on a lag. A run
+                // that is no longer active has ended; its record says how once
+                // it is written. The tracker drops a run before it announces
+                // the end, so a record not yet terminal means the end is still
+                // on its way: keep listening.
+                if !tracker.is_run_active(&run_id).await
+                    && let Some(outcome) = self.arr_compat_stored_delete_outcome(&run_id).await
+                {
+                    return Some(outcome);
                 }
             }
         };
@@ -165,6 +170,20 @@ impl AppUseCase {
             Some(run) if run.status.is_terminal() => outcome(run.status, run.error_text),
             _ => ArrFileDeleteOutcome::Unfinished,
         })
+    }
+
+    /// How the stored run `run_id` ended, when its record says it has.
+    async fn arr_compat_stored_delete_outcome(&self, run_id: &str) -> Option<ArrFileDeleteOutcome> {
+        let run = self
+            .services
+            .events
+            .job_runs
+            .get_job_run(run_id)
+            .await
+            .ok()??;
+        run.status
+            .is_terminal()
+            .then(|| outcome(run.status, run.error_text))
     }
 }
 
