@@ -13970,7 +13970,7 @@ async fn arr_snapshot_scan_skips_unavailable_file_records() {
 }
 
 #[tokio::test]
-async fn arr_snapshot_scan_ignores_an_unreadable_snapshot_index() {
+async fn arr_snapshot_scan_consumes_ready_snapshot_when_index_read_fails() {
     scan_arr_movie_fixture(ArrMovieScanFixture::IndexFailure).await;
 }
 
@@ -14095,9 +14095,10 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
         matches!(fixture, ArrMovieScanFixture::LookupFailure),
         Ordering::SeqCst,
     );
-    if matches!(fixture, ArrMovieScanFixture::IndexFailure) {
-        *snapshots.fail_reads_after.lock().await = Some(-1);
-    }
+    snapshots.fail_arr_index_read_once.store(
+        matches!(fixture, ArrMovieScanFixture::IndexFailure),
+        Ordering::SeqCst,
+    );
     let started = app
         .trigger_library_scan_by_id(&user, &library_id)
         .await
@@ -14113,13 +14114,15 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
     let summary = completed.summary.expect("scan summary");
     let expected_chunks = match fixture {
         ArrMovieScanFixture::Unfinished => 1,
-        ArrMovieScanFixture::IndexFailure => 2,
         _ => 0,
     };
     assert_eq!(summary.arr_files_direct, 0);
     assert_eq!(
         summary.arr_files_conflicted,
-        usize::from(expected_chunks == 0)
+        usize::from(!matches!(
+            fixture,
+            ArrMovieScanFixture::Unfinished | ArrMovieScanFixture::IndexFailure
+        ))
     );
     let rows = files
         .list_media_files_for_title(&title.id)

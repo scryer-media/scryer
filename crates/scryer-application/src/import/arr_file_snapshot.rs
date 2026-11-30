@@ -342,31 +342,37 @@ impl ArrFileSnapshot {
 }
 
 fn index_chunk(
-    offsets: &mut HashMap<Box<str>, Option<FileOffset>>,
+    indexed: &mut Vec<(Box<str>, FileOffset)>,
     run_id: &str,
     chunk: ExternalImportMonitorSnapshotChunk,
-) -> AppResult<()> {
+) {
     let mut start = 0;
+    let mut malformed = 0;
     for line in chunk.payload_ndjson.split_inclusive('\n') {
         let end = start + line.len();
         if is_arr_file_line(line) {
-            let line =
-                serde_json::from_str::<ArrFileLine<ArrFileIndexFields>>(line).map_err(|error| {
-                    AppError::Repository(format!("invalid Arr scan snapshot index entry: {error}"))
-                })?;
-            if line.arr_file.run_id == run_id {
-                offsets
-                    .entry(line.arr_file.path.into_boxed_str())
-                    .and_modify(|offset| *offset = None)
-                    .or_insert(Some(FileOffset {
-                        chunk: chunk.chunk_index,
-                        bytes: start..end,
-                    }));
+            match serde_json::from_str::<ArrFileLine<ArrFileIndexFields>>(line) {
+                Ok(line) if line.arr_file.run_id == run_id => {
+                    indexed.push((
+                        line.arr_file.path.into_boxed_str(),
+                        FileOffset {
+                            chunk: chunk.chunk_index,
+                            bytes: start..end,
+                        },
+                    ));
+                }
+                Ok(_) => {}
+                Err(_) => malformed += 1,
             }
         }
         start = end;
     }
-    Ok(())
+    if malformed > 0 {
+        tracing::warn!(
+            session_id = %chunk.session_id, chunk_index = chunk.chunk_index, malformed,
+            "could not identify malformed Arr snapshot file records"
+        );
+    }
 }
 
 impl AppUseCase {
@@ -448,7 +454,7 @@ impl AppUseCase {
             if cancel.is_some_and(CancellationToken::is_cancelled) {
                 return Ok(None);
             }
-            let chunks = repo
+            let chunks = match repo
                 .list_external_import_monitor_snapshot_chunk_batch(
                     &session_id,
                     facet.clone(),
@@ -456,20 +462,42 @@ impl AppUseCase {
                     after,
                     CHUNK_READ_BATCH,
                 )
-                .await?;
+                .await
+            {
+                Ok(chunks) => chunks,
+                Err(error) => {
+                    tracing::warn!(library_id, facet = facet.as_str(), %error,
+                        "could not finish reading the Arr file snapshot index");
+                    break;
+                }
+            };
             let complete = chunks.len() < CHUNK_READ_BATCH as usize;
             after = chunks.last().map(|chunk| chunk.chunk_index);
-            offsets = tokio::task::spawn_blocking({
+            let indexed = match tokio::task::spawn_blocking({
                 let run_id = run_id.clone();
                 move || {
+                    let mut indexed = Vec::new();
                     for chunk in chunks {
-                        index_chunk(&mut offsets, &run_id, chunk)?;
+                        index_chunk(&mut indexed, &run_id, chunk);
                     }
-                    Ok::<_, AppError>(offsets)
+                    indexed
                 }
             })
             .await
-            .map_err(|error| AppError::Repository(error.to_string()))??;
+            {
+                Ok(indexed) => indexed,
+                Err(error) => {
+                    tracing::warn!(library_id, facet = facet.as_str(), %error,
+                        "could not finish building the Arr file snapshot index");
+                    break;
+                }
+            };
+            for (path, offset) in indexed {
+                offsets
+                    .entry(path)
+                    .and_modify(|entry| *entry = None)
+                    .or_insert(Some(offset));
+            }
             if complete {
                 break;
             }
