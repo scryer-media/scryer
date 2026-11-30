@@ -1291,8 +1291,7 @@ pub fn account_security_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<User> {
         .is_some_and(|expires_at| {
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|now| expires_at > now.as_secs() as i64)
-                .unwrap_or(false)
+                .map_or_default(|now| expires_at > now.as_secs() as i64)
         })
     {
         return Ok(actor);
