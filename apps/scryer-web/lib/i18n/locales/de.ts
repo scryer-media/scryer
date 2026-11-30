@@ -1,19 +1,370 @@
 import type { LocaleDictionary } from "../types";
 
 const de: LocaleDictionary = {
+  "settings.defaultMonitorType": "Standardüberwachung für neue Titel",
+  "settings.defaultMonitorTypeHelp":
+    "Anfangsauswahl beim Hinzufügen oder Anfragen eines Titels. Vorhandene Titel und Listenabonnements bleiben unverändert.",
+  "settings.libraryDefaultTitleTags": "Tags für neue Titel",
+  "settings.libraryDefaultTitleTagsHelp":
+    "Wird jedem Titel hinzugefügt, der dieser Bibliothek hinzugefügt wird – von Hand, aus einer Liste oder durch Genehmigung einer Anfrage. Titel, die ein Bibliotheksscan findet, und bereits vorhandene Titel bleiben unverändert.",
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Diese Prowlarr-Version wird nicht unterstützt. Prowlarr auf 2.0 oder neuer aktualisieren.",
+  "error.reason.ACQUISITION_PROXY_CONFIG_NOT_FOUND":
+    "Die Proxy-Konfiguration wurde nicht gefunden.",
+  "error.reason.ACQUISITION_PROXY_REPOSITORY_UNAVAILABLE":
+    "Dem Download-Client ist ein Proxy zugewiesen, aber das Proxy-Repository ist nicht angebunden.",
+  "error.reason.ACQUISITION_RECOVERY_SEARCH_JOB_NOT_FOUND":
+    "Der Wiederherstellungs-Suchjob wurde nicht gefunden.",
+  "error.reason.ACQUISITION_RELEASE_DOWNLOAD_URL_INVALID":
+    "Die Download-URL des Releases ist ungültig.",
+  "error.reason.ACQUISITION_RELEASE_FLAG_UNSUPPORTED":
+    "Nicht unterstütztes Release-Flag.",
+  "error.reason.ACQUISITION_RELEASE_NAME_SOURCE_REQUIRED_INVALID":
+    "Release-Name und Quelle sind erforderlich und müssen begrenzt sein.",
+  "error.reason.ACQUISITION_RELEASE_PROTOCOL_REQUIRED":
+    "Ein ausgewählter Client erfordert ein Release-Protokoll.",
+  "error.reason.ACQUISITION_RELEASE_SIZE_OUT_OF_RANGE":
+    "Die Release-Größe darf nicht negativ sein.",
+  "error.reason.ACQUISITION_RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT":
+    "Release-URL oder Flag-Liste überschreitet die Eingabegrenze.",
+  "error.reason.ACQUISITION_RELEASE_URL_INVALID":
+    "Die Release-URL muss HTTP, HTTPS oder einen gültigen Magnet-Link verwenden.",
+  "error.reason.ACQUISITION_REPLACEMENT_PASSWORD_REQUIRED":
+    "Ein Ersatzpasswort ist erforderlich.",
+  "error.reason.ACQUISITION_RESOLVED_NZB_INVALID":
+    "Die aufgelösten NZB-Bytes sind ungültig.",
+  "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Der zugewiesene Download-Client wurde nicht gefunden.",
+  "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
+    "SABnzbd benötigt einen API-Schlüssel oder Benutzername und Passwort.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
     "Dieser gesuchte Eintrag wurde nicht gefunden. Lade die Seite neu.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED":
+    "Der Suchauslöser ist deaktiviert.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
+    "Der Suchauslöser existiert nicht mehr.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_UNAVAILABLE":
+    "Der Suchauslöser ist nicht verfügbar.",
+  "error.reason.ACQUISITION_SEARCH_FACET_INVALID":
+    "Ungültige Facette in der gespeicherten Suche.",
+  "error.reason.ACQUISITION_SEARCH_FACET_REQUIRED":
+    "Eine Suchfacette ist erforderlich.",
+  "error.reason.ACQUISITION_SEARCH_FACET_UNSUPPORTED":
+    "Nicht unterstützte Suchfacette.",
+  "error.reason.ACQUISITION_SEARCH_RUNNING":
+    "Eine Beschaffungssuche läuft bereits.",
+  "error.reason.ACQUISITION_SEARCH_VERSION_UNSUPPORTED":
+    "Nicht unterstützte Version der gespeicherten Suche.",
+  "error.reason.ACQUISITION_SEASON_EPISODE_INVALID":
+    "Staffel und Folge müssen Zahlen enthalten.",
+  "error.reason.ACQUISITION_SEASON_EPISODE_REQUIRED":
+    "Staffel und Folge sind erforderlich.",
+  "error.reason.ACQUISITION_SEASON_INVALID":
+    "Die Staffel muss eine ganze Zahl sein.",
+  "error.reason.ACQUISITION_SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS":
+    "Das Ziel der Staffelpaket-Suche hat weder einen durchsuchbaren Titel noch externe IDs.",
+  "error.reason.ACQUISITION_SEASON_VALUE_INVALID": "Ungültiger Staffelwert.",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NAME_CONFLICT":
+    "Ein Seeding-Profil mit diesem Namen existiert bereits.",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NOT_FOUND":
+    "Das Seeding-Profil wurde nicht gefunden.",
+  "error.reason.ACQUISITION_SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT":
+    "Die ausgewählte Bibliothek ist nicht verfügbar oder mit diesem Endpunkt nicht kompatibel.",
+  "error.reason.ACQUISITION_SELECTED_SEASON_NO_LONGER_MATCHES_TITLE":
+    "Die ausgewählte Staffel passt nicht mehr zu diesem Titel. Aktualisiere den Titel und versuche es erneut.",
+  "error.reason.ACQUISITION_SERIES_MOVIE_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE":
+    "Das Ziel der Serienfilm-Suche hat keinen durchsuchbaren Titel.",
+  "error.reason.ACQUISITION_STAGED_PAYLOAD_TOO_LARGE":
+    "Die Nutzlast überschreitet die Größenbeschränkung für die Bereitstellung.",
+  "error.reason.ACQUISITION_TITLE_BEING_MOVED_SEARCH_UNAVAILABLE":
+    "Dieser Titel wird gerade verschoben. Die Suche ist verfügbar, sobald die Verschiebung abgeschlossen ist.",
+  "error.reason.ACQUISITION_TITLE_NOT_FOUND": "Der Titel wurde nicht gefunden.",
+  "error.reason.ACQUISITION_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "Der ausgewählte Titel wurde nicht gefunden.",
+  "error.reason.ACQUISITION_TITLE_NO_NAME_EXTERNAL_IDS":
+    "Der Titel hat weder einen Namen noch externe IDs.",
+  "error.reason.ACQUISITION_TRANSPORT_PROXY_INVALID":
+    "Die zugewiesene Transport-Proxy-Konfiguration ist ungültig.",
+  "error.reason.ACQUISITION_WANTED_ITEM_NOT_FOUND":
+    "Das gesuchte Element wurde nicht gefunden.",
+  "error.reason.ACQUISITION_WANTED_KIND_INVALID":
+    "Ungültige Art des gespeicherten gesuchten Elements.",
+  "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
+    "Ungültige Weaver-Job-Identität.",
+  "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Ungültige Weaver-Job-ID.",
+  "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
+    "API-Schlüssel sind Benutzern vorbehalten, die Systemeinstellungen verwalten.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
+    "Entwicklungs-API-Schlüssel müssen eindeutige Lookup-IDs haben.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATION_INVALID":
+    "Ungültige Deklaration eines Entwicklungs-API-Schlüssels.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY":
+    "Die Lookup-ID des Entwicklungs-API-Schlüssels kollidiert mit einem benutzerverwalteten Schlüssel.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_DIFFERENT_SECRET":
+    "Die Lookup-ID des Entwicklungs-API-Schlüssels hat ein anderes Geheimnis.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST":
+    "Der Besitzer des Entwicklungs-API-Schlüssels existiert nicht.",
+  "error.reason.API_KEY_ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS":
+    "Aus der Umgebung angelegte API-Schlüssel werden über SCRYER_DEV_API_KEYS verwaltet.",
+  "error.reason.API_KEY_EXPIRED_REVOKED":
+    "Der API-Schlüssel ist abgelaufen oder widerrufen.",
+  "error.reason.API_KEY_LABEL_CONTROL_CHARACTER":
+    "Die Bezeichnung des API-Schlüssels darf keine Steuerzeichen enthalten.",
+  "error.reason.API_KEY_LABEL_REQUIRED":
+    "Eine Bezeichnung für den API-Schlüssel ist erforderlich.",
+  "error.reason.API_KEY_LABEL_TOO_LONG":
+    "Die Bezeichnung des API-Schlüssels darf höchstens 120 Zeichen lang sein.",
+  "error.reason.API_KEY_OWNER_DISABLED":
+    "Der Besitzer des API-Schlüssels ist deaktiviert.",
+  "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
+    "Der Besitzer des API-Schlüssels existiert nicht mehr.",
+  "error.reason.API_KEY_VALUE_INVALID": "Ungültiger API-Schlüssel.",
+  "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "Der Update-Hinweis für die Anwendung ist nicht verfügbar.",
+  "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
+    "Eine vorhandene Sicherung der Anwendung wird nicht überschrieben.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedTag passt nicht zum aktuellen Update-Hinweis der Anwendung.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_REQUIRED":
+    "ExpectedTag darf nicht leer sein.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedVersion passt nicht zum aktuellen Update-Hinweis der Anwendung.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_INVALID":
+    "ExpectedVersion muss echt neuer sein als die laufende Version.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_REQUIRED":
+    "ExpectedVersion darf nicht leer sein.",
+  "error.reason.APPLICATION_UPGRADE_INSTALLATION_UNAVAILABLE":
+    "Diese Installation kann nicht über die Anwendung aktualisiert werden.",
+  "error.reason.APPLICATION_UPGRADE_INSTALLER_DIGEST_INVALID":
+    "Ungültiger Installer-Digest.",
+  "error.reason.APPLICATION_UPGRADE_INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE":
+    "Für das Anwendungsupdate ist nicht genug freier Speicher vorhanden.",
+  "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
+    "Ein Anwendungsupdate läuft bereits.",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
+    "Das Journal des Anwendungsupdates enthält eine nicht unterstützte Phase.",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":
+    "Das Journal des Anwendungsupdates verwendet ein nicht unterstütztes Schema.",
+  "error.reason.APPLICATION_UPGRADE_NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "Es ist kein Update-Hinweis für die Anwendung verfügbar.",
+  "error.reason.APPLICATION_UPGRADE_RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY":
+    "Die laufende Programmdatei hat kein übergeordnetes Verzeichnis.",
+  "error.reason.APPLICATION_UPGRADE_RUN_NOT_FOUND":
+    "Der Lauf des Anwendungsupdates wurde nicht gefunden.",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG":
+    "Das Tag im Update-Manifest passt nicht zu expectedTag.",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION":
+    "Die Version im Update-Manifest passt nicht zu expectedVersion.",
+  "error.reason.AUTHORIZATION_ACTION_PERMISSION_DENIED":
+    "Du hast keine Berechtigung für diese Aktion.",
+  "error.reason.AUTHORIZATION_LIBRARY_ACCESS_DENIED":
+    "Du hast keinen Zugriff auf diese Bibliothek.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA":
+    "Das Einreihen zusätzlicher Dateien kann vorhandene Medien nicht ersetzen.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET":
+    "Das Einreihen zusätzlicher Dateien unterstützt noch keine Sammlungen als Bereich.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE":
+    "Das Einreihen zusätzlicher Dateien erfordert einen Titel oder eine Folge als Bereich.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES":
+    "Das Einreihen zusätzlicher Dateien unterstützt nur Titel und einzelne Folgen als Bereich.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
+    "Das Einreihen zusätzlicher Dateien für einen Titel unterstützt nur Filme.",
+  "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
+    "Die Suche nach dem besten Release wird für Sammlungen nicht unterstützt.",
+  "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
+    "Der Sperrlisteneintrag wurde nicht gefunden.",
+  "error.reason.CATALOG_CHANGING_TITLE_FACET_UNSUPPORTED":
+    "Die Facette eines Titels kann nicht geändert werden, da Titel nicht zwischen Bibliotheken wechseln können.",
+  "error.reason.CATALOG_COLLECTION_FIELD_REQUIRED":
+    "Mindestens ein Sammlungsfeld muss angegeben werden.",
+  "error.reason.CATALOG_COLLECTION_INDEX_REQUIRED":
+    "Ein Sammlungsindex ist erforderlich.",
+  "error.reason.CATALOG_COLLECTION_NOT_FOUND":
+    "Die Sammlung wurde nicht gefunden.",
+  "error.reason.CATALOG_COLLECTION_TYPE_REQUIRED":
+    "Ein Sammlungstyp ist erforderlich.",
+  "error.reason.CATALOG_COLLECTION_TYPE_UNKNOWN": "Unbekannter Sammlungstyp.",
+  "error.reason.CATALOG_CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG":
+    "Ein konfiguriertes Qualitätsprofil fehlt im Katalog.",
+  "error.reason.CATALOG_DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK":
+    "Vor dem Löschen von Dateien auf dem Datenträger muss die Löschvorschau bestätigt werden.",
+  "error.reason.CATALOG_DOWNLOAD_ALREADY_QUEUED_TITLE":
+    "Für diesen Titel ist bereits ein Download in der Warteschlange.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DISABLED":
+    "Der ausgewählte Download-Client ist deaktiviert.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DOES_NOT_EXIST":
+    "Der ausgewählte Download-Client existiert nicht.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "Der ausgewählte Download-Client kommt nicht in Frage.",
+  "error.reason.CATALOG_EPISODE_FIELD_REQUIRED":
+    "Mindestens ein Feld der Folge muss angegeben werden.",
+  "error.reason.CATALOG_EPISODE_MISSING_EPISODE_NUMBER":
+    "Der Folge fehlt die Folgennummer.",
+  "error.reason.CATALOG_EPISODE_MISSING_SEASON_NUMBER":
+    "Der Folge fehlt die Staffelnummer.",
+  "error.reason.CATALOG_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
+  "error.reason.CATALOG_EPISODE_SEARCHES_REQUIRE_SEASON":
+    "Folgensuchen erfordern eine Staffel.",
+  "error.reason.CATALOG_EPISODE_TYPE_REQUIRED":
+    "Ein Folgentyp ist erforderlich.",
+  "error.reason.CATALOG_EPISODE_TYPE_UNKNOWN": "Unbekannter Folgentyp.",
+  "error.reason.CATALOG_EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE":
+    "Der vorhandene Download kann nicht mehr sicher ersetzt werden.",
+  "error.reason.CATALOG_ID_ALREADY_ASSIGNED_TITLE":
+    "Diese externe ID ist bereits einem anderen Titel zugewiesen.",
+  "error.reason.CATALOG_INDEXER_UNKNOWN":
+    "Einer der ausgewählten Indexer ist unbekannt.",
+  "error.reason.CATALOG_INTERACTIVE_RELEASE_SEARCH_NOT_FOUND":
+    "Die interaktive Release-Suche wurde nicht gefunden.",
+  "error.reason.CATALOG_LIBRARY_NOT_FOUND":
+    "Die Bibliothek wurde nicht gefunden.",
+  "error.reason.CATALOG_LISTED_BOTH_ADD_REMOVE":
+    "Ein Tag ist sowohl zum Hinzufügen als auch zum Entfernen aufgeführt; wähle eines davon.",
+  "error.reason.CATALOG_MAGNET_LINK_NO_FILE_DOWNLOAD":
+    "Dieses Release ist ein Magnet-Link und hat keine Datei zum Herunterladen.",
+  "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
+    "Für diese Mediendatei läuft bereits ein Löschvorgang.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
+    "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
+    "Die Metadatensprache muss eine der folgenden sein: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces oder rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
     "Die Mindestverfügbarkeit muss announced, in_cinemas oder released sein.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
+    "Die Mindestverfügbarkeit gilt nur für Filme.",
+  "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
+    "Es können höchstens 50 Releases auf einmal heruntergeladen werden.",
+  "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND":
+    "Der Filmeintrag wurde nicht gefunden.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG hat keine Metadaten für diesen Film geliefert.",
+  "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "Filmsuchen dürfen keine Staffel oder Folge enthalten.",
+  "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
+    "Der Film hat keinen kanonischen Ordnerpfad.",
+  "error.reason.CATALOG_NOT_DEFINED_TAG":
+    "Dies ist kein definiertes Tag; ein Administrator muss es in den Einstellungen anlegen, bevor es verwendet werden kann.",
+  "error.reason.CATALOG_NO_QUALITY_PROFILE_NOT_CONFIGURED":
+    "Es ist kein Qualitätsprofil konfiguriert; wähle ein globales, Kategorie-, Bibliotheks- oder Titelprofil.",
+  "error.reason.CATALOG_NO_USABLE_DOWNLOAD_SOURCE":
+    "Dieses Release hat keine nutzbare Download-Quelle.",
+  "error.reason.CATALOG_PENDING_RENAME_REFERS_MISSING_TITLE_TAG":
+    "Eine ausstehende Umbenennung verweist auf ein Titel-Tag, das nicht mehr existiert.",
+  "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
+    "Eine Haupt-Filmdatei kann nur für Filme, Serienfilm-Dateien oder Folgendateien festgelegt werden.",
+  "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
+    "Gib genau eines an: Titel-ID oder Suchanfrage.",
+  "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
+    "Wähle mindestens ein Release zum Herunterladen aus.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Dieses Release ist nicht mehr in den Suchergebnissen. Starte die Suche erneut.",
+  "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "Das Release hat kein Protokoll.",
+  "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
+    "Das Release hat keine nutzbare Download-Quelle.",
+  "error.reason.CATALOG_RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE":
+    "Die Release-Größe stimmt nicht mit dem signierten Kandidaten überein.",
+  "error.reason.CATALOG_ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY":
+    "RootFolderId muss auf einen Stammordner der Bibliothek des Titels verweisen.",
+  "error.reason.CATALOG_ROOT_REQUIRED":
+    "Die Bibliothek des Titels muss mindestens einen Stammordner haben.",
+  "error.reason.CATALOG_SEARCH_QUERY_REQUIRED":
+    "Eine Suchanfrage ist erforderlich.",
+  "error.reason.CATALOG_SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER":
+    "Die ausgewählte Datei liegt außerhalb des kanonischen Filmordners des Titels.",
+  "error.reason.CATALOG_SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT":
+    "Die ausgewählten Release-Dateien überschreiten die Grenze von 64 MiB für ein Download-Paket.",
+  "error.reason.CATALOG_SERIES_MOVIE_DOES_NOT_BELONG_TITLE":
+    "Der Serienfilm gehört nicht zu diesem Titel.",
+  "error.reason.CATALOG_SERIES_MOVIE_LINK_NOT_FOUND":
+    "Die Verknüpfung des Serienfilms wurde nicht gefunden.",
+  "error.reason.CATALOG_SERIES_MOVIE_NOT_FOUND":
+    "Der Serienfilm wurde nicht gefunden.",
+  "error.reason.CATALOG_SERIES_MOVIE_REQUIRED":
+    "Mindestens ein Serienfilm muss angegeben werden.",
+  "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "Serienfilm-Suchen dürfen keine Staffel oder Folge enthalten.",
   "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
     "Die SMG-ID muss eine positive Zahl sein.",
+  "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND":
+    "SMG hat keine Serie zu diesem Titel.",
+  "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID":
+    "Ungültiges Snapshot-JSON.",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS":
+    "Der Snapshot-Titel fehlt oder ist mehrdeutig.",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_NO_LONGER_EXISTS":
+    "Der Snapshot-Titel existiert nicht mehr.",
+  "error.reason.CATALOG_TAG_ADD_REMOVE_REQUIRED":
+    "Mindestens ein Tag zum Hinzufügen oder Entfernen muss angegeben werden.",
+  "error.reason.CATALOG_TITLES_NO_SERIES_METADATA":
+    "Titel dieses Typs haben keine Serienmetadaten.",
+  "error.reason.CATALOG_TITLE_CARRY_MOST_TAGS":
+    "Ein Titel kann höchstens 50 Tags tragen; mit dieser Änderung wären es mehr.",
+  "error.reason.CATALOG_TITLE_FACET_UNSUPPORTED":
+    "Nicht unterstützte Titelfacette.",
+  "error.reason.CATALOG_TITLE_FIELD_REQUIRED":
+    "Mindestens ein Titelfeld muss angegeben werden.",
+  "error.reason.CATALOG_TITLE_IDENTITY_REQUIRED":
+    "Eine Titelidentität ist erforderlich.",
+  "error.reason.CATALOG_TITLE_NAME_REQUIRED": "Ein Titelname ist erforderlich.",
+  "error.reason.CATALOG_TITLE_REQUIRED":
+    "Mindestens ein Titel muss angegeben werden.",
+  "error.reason.CATALOG_TITLE_TAG_CHANGED_WHILE_RENAME_PENDING":
+    "Ein Titel-Tag hat sich geändert, während seine Umbenennung ausstand.",
+  "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
+    "Zu viele gleichzeitige interaktive Suchen.",
   "error.reason.CATALOG_TVDB_ID_INVALID": "Die TVDB-ID muss eine Zahl sein.",
+  "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
+    "Ein Kandidatenübergang muss die erwarteten Zustände angeben.",
+  "error.reason.CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED":
+    "Der Abschluss eines Lebenszyklus-Aktionsschritts muss ein Versuchsergebnis enthalten.",
+  "error.reason.CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE":
+    "Die Lebenszyklusregel hat für diesen Titel bereits einen aktiven Kandidaten.",
+  "error.reason.CONFIGURATION_LIFECYCLE_CANDIDATE_PAGE_TOO_LARGE":
+    "Der Fortschritt einer Lebenszyklus-Sequenz akzeptiert höchstens 100 Kandidaten pro Seite.",
+  "error.reason.CONFIGURATION_LIFECYCLE_DISPATCH_STATE_INVALID":
+    "Ein generischer Lebenszyklus-Job muss im Zustand „Wird ausgelöst“ beginnen.",
+  "error.reason.CONFIGURATION_LIFECYCLE_FAILED_STEP_ID_REQUIRED":
+    "Der Marker einer fehlgeschlagenen Lebenszyklus-Sequenz enthält nicht die ID des fehlgeschlagenen Schritts.",
+  "error.reason.CONFIGURATION_LIFECYCLE_JOB_RUN_ID_REQUIRED":
+    "Angenommene Lebenszyklus-Jobquittungen erfordern eine echte Job-Run-ID.",
+  "error.reason.CONFIGURATION_LIFECYCLE_MEMBERSHIP_TERMINAL":
+    "Die Mitgliedschaft in der Lebenszyklus-Sequenz ist abgeschlossen, bis ein Nicht-Treffer bestätigt wird.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RECEIPT_EXPECTED_STATES_REQUIRED":
+    "Ein Übergang einer Lebenszyklus-Jobquittung muss die erwarteten Zustände angeben.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RECEIPT_PAGE_TOO_LARGE":
+    "Die Quittungsprojektion einer Lebenszyklus-Sequenz akzeptiert höchstens 700 Schritte.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
+    "Ein wiederholter Lebenszyklus-Aktionsschritt muss seinen Versuch weiterzählen.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
+    "Diese Lebenszyklusregel hat aktive Kandidaten oder einen Aktionsverlauf; deaktiviere sie stattdessen.",
+  "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
+    "Der Lebenszyklus-Aktionsschritt passt nicht zur gespeicherten Sequenzidentität.",
+  "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
+    "Die Übernahme eines Lebenszyklus-Aktionsschritts muss einen nicht negativen, laufenden Versuch starten.",
+  "error.reason.CONFIGURATION_LIFECYCLE_STEP_PREFIX_MISMATCH":
+    "Der Marker einer fehlgeschlagenen Lebenszyklus-Sequenz bewahrt das Schrittpräfix nicht.",
+  "error.reason.CONFIGURATION_LIFECYCLE_STEP_TARGET_INVALID":
+    "Die Übernahme eines Lebenszyklus-Aktionsschritts hat eine ungültige Zielidentität.",
+  "error.reason.CONFIGURATION_LIFECYCLE_SUCCESS_EVIDENCE_INCOMPLETE":
+    "Dem Marker einer erfolgreichen Lebenszyklus-Sequenz fehlen vollständige Schrittnachweise.",
+  "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_EVIDENCE_MISMATCH":
+    "Der Abschlussmarker des Lebenszyklus passt nicht zu den gespeicherten Schrittnachweisen.",
+  "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STATE_MISMATCH":
+    "Abschlussmarker der Lebenszyklus-Sequenz und Endzustand des Kandidaten widersprechen sich.",
+  "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STEP_IDS_INVALID":
+    "Der Abschlussmarker der Lebenszyklus-Sequenz hat ungültige erwartete Schritt-IDs.",
+  "error.reason.CONFIGURATION_PLUGIN_NOT_INSTALLED":
+    "Das Plugin ist nicht mehr installiert.",
+  "error.reason.CONFIGURATION_PLUGIN_SETTINGS_PLUGIN_REQUIRED":
+    "Plugin-Einstellungen erfordern ein installiertes Plugin.",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_REPLACEMENT_SCOPE_REQUIRED":
+    "Zum Ersetzen von Qualitätsprofilen ist ein Bereich erforderlich.",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_SCOPE_REQUIRED":
+    "Zum Auflisten von Qualitätsprofilen ist ein Bereich erforderlich.",
+  "error.reason.CONFIGURATION_RULE_COPY_SOURCE_NOT_USER_RULE":
+    "Kopierte Regelsätze müssen gewöhnliche Benutzerregeln sein.",
+  "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
+    "Der Regelsatz gehört nicht zum angeforderten Paket.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Zum Löschen einer Einstellungsüberschreibung werden Bereich und Schlüssel der Einstellung benötigt.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -22,90 +373,2641 @@ const de: LocaleDictionary = {
     "Zum Lesen einer Einstellung werden Bereich und Schlüssel der Einstellung benötigt.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
     "Zum Aktualisieren einer Einstellung werden Bereich und Schlüssel der Einstellung benötigt.",
+  "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY":
+    "Der Einstellungswert darf nicht leer sein.",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "Die Konfiguration des Untertitelanbieters wurde nicht gefunden.",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_UPDATE_EMPTY":
+    "Mindestens ein Feld der Untertitelanbieter-Konfiguration muss angegeben werden.",
+  "error.reason.CONFIGURATION_UNKNOWN_SETTING_KEY":
+    "Unbekannter Einstellungsschlüssel.",
+  "error.reason.DATASTORE_BACKUP_BLOB_BASE64_INVALID":
+    "Die Blob-Nutzlast der Sicherung ist kein gültiges Base64.",
+  "error.reason.DATASTORE_BACKUP_BLOB_BYTES_MISSING":
+    "Der Blob-Nutzlast der Sicherung fehlen die Base64-Bytes.",
+  "error.reason.DATASTORE_BACKUP_BYTEA_UNSUPPORTED":
+    "Die Sicherungszeile enthält einen nicht unterstützten PostgreSQL-bytea-Wert.",
+  "error.reason.DATASTORE_BACKUP_FOREIGN_KEY_INVALID":
+    "Die wiederhergestellte Datenbank hat die Fremdschlüsselprüfung nicht bestanden.",
+  "error.reason.DATASTORE_BACKUP_INTEGER_OUT_OF_RANGE":
+    "Die Sicherungszeile enthält eine Ganzzahl außerhalb des SQLite-i64-Bereichs.",
+  "error.reason.DATASTORE_BACKUP_NUMBER_UNSUPPORTED":
+    "Die Sicherungszeile enthält einen nicht unterstützten Zahlenwert.",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_MISSING":
+    "Der Sicherungszeile fehlt eine Pflichtspalte.",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_NULL":
+    "Die Sicherungszeile enthält null in einer Pflichtspalte.",
+  "error.reason.DATASTORE_BACKUP_ROW_IMPORT_FAILED":
+    "Eine Sicherungszeile konnte nicht importiert werden.",
+  "error.reason.DATASTORE_BACKUP_ROW_INVALID": "Ungültige Sicherungszeile.",
+  "error.reason.DATASTORE_BACKUP_ROW_NOT_OBJECT":
+    "Die Sicherungszeile muss ein Objekt sein.",
+  "error.reason.DATASTORE_BACKUP_ROW_UNREADABLE":
+    "Die Sicherungszeile konnte nicht gelesen werden.",
+  "error.reason.DATASTORE_BACKUP_TABLE_MISSING":
+    "Die Tabellennutzlast der Sicherung fehlt.",
+  "error.reason.DATASTORE_BACKUP_TABLE_SET_MISMATCH":
+    "Die Tabellen der Sicherung passen nicht zum aktuellen Wiederherstellungskatalog.",
+  "error.reason.DATASTORE_BACKUP_TIMESTAMP_BLANK":
+    "Die Sicherungszeile enthält einen leeren Pflicht-Zeitstempel.",
+  "error.reason.DATASTORE_DATABASE_MIGRATION_CHECK_FAILED":
+    "Die Prüfung der Datenbankmigration ist fehlgeschlagen; es stehen Migrationen aus.",
+  "error.reason.DATASTORE_DIRECTORY_RESTORE_ENGINE_UNSUPPORTED":
+    "Die Wiederherstellung aus einem vorbereiteten Sicherungsverzeichnis wird nur für PostgreSQL unterstützt.",
+  "error.reason.DATASTORE_PASSWORD_FILE_EMPTY":
+    "SCRYER_DB_PASSWORD_FILE enthielt kein Passwort.",
+  "error.reason.DATASTORE_PASSWORD_FILE_UNREADABLE":
+    "SCRYER_DB_PASSWORD_FILE konnte nicht gelesen werden.",
+  "error.reason.DATASTORE_POSTGRES_DATABASE_REQUIRED":
+    "Die PostgreSQL-Datenspeicher-URL muss einen Datenbanknamen enthalten.",
+  "error.reason.DATASTORE_POSTGRES_HOST_REQUIRED":
+    "Die PostgreSQL-Datenspeicher-URL muss einen Host enthalten.",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_INVALID":
+    "Das PostgreSQL-Passwort konnte nicht in der Datenspeicher-URL gesetzt werden.",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_REQUIRED":
+    "Der PostgreSQL-Datenspeicher benötigt SCRYER_DB_PASSWORD, SCRYER_DB_PASSWORD_FILE oder ein Passwort in der URL.",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_REQUIRED":
+    "Die PostgreSQL-Datenspeicher-URL muss einen ausdrücklichen sslmode enthalten.",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_UNSUPPORTED":
+    "Der PostgreSQL-SSL-Modus wird nicht unterstützt.",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_INVALID":
+    "Der PostgreSQL-Benutzername konnte nicht in der Datenspeicher-URL gesetzt werden.",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_REQUIRED":
+    "Der PostgreSQL-Datenspeicher benötigt SCRYER_DB_USER oder einen Benutzernamen in der URL.",
+  "error.reason.DATASTORE_RESTORED_EVENT_INVALID":
+    "Die Nutzlast des wiederhergestellten Domänenereignisses konnte nicht kodiert werden.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED":
+    "Die wiederhergestellte Release-Erklärung konnte nicht komprimiert werden.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_INVALID":
+    "Die wiederhergestellte Release-Erklärung konnte nicht kodiert werden.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_NULL":
+    "Eine vorhandene wiederhergestellte Release-Erklärung wurde als null kodiert.",
+  "error.reason.DATASTORE_RESTORED_JSON_INVALID":
+    "Der wiederhergestellte Wert enthält ungültiges JSON.",
+  "error.reason.DATASTORE_RESTORED_REQUIRED_VALUE_NULL":
+    "Ein erforderlicher wiederhergestellter Wert ist null.",
+  "error.reason.DATASTORE_RESTORED_TABLE_ROW_COUNT_MISMATCH":
+    "Die Zeilenanzahl der wiederhergestellten Tabelle stimmt nicht mit der Sicherung überein.",
+  "error.reason.DATASTORE_URL_INVALID": "Ungültige SCRYER_DB_URL.",
+  "error.reason.DATASTORE_URL_SCHEME_UNSUPPORTED":
+    "Die Datenspeicher-URL muss SQLite oder PostgreSQL verwenden.",
+  "error.reason.DISCOVERY_CONTEXT_CHANGE_TYPE_UNSUPPORTED":
+    "Ein Änderungstyp des Entdecken-Kontexts wird nicht unterstützt.",
+  "error.reason.DISCOVERY_HOME_HERO_NOT_FOUND":
+    "Das Titelbild der Entdecken-Startseite wurde nicht gefunden.",
+  "error.reason.DISCOVERY_INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT":
+    "Das inkrementelle Neuladen von Entdecken ergibt mehr als 250 geänderte Einträge und liegt damit über dem SMG-Limit.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON":
+    "Eine ausstehende Entdecken-Änderung hat ungültiges JSON für den vorherigen Eintrag.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON":
+    "Eine ausstehende Entdecken-Änderung hat ungültiges Roh-JSON für den Eintrag.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON":
+    "Einer ausstehenden Entdecken-Änderung fehlt das Roh-JSON des Eintrags.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY":
+    "Einer ausstehenden Entdecken-Änderung fehlt der Eintragsschlüssel.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY":
+    "Einer ausstehenden Neuzuordnung in Entdecken fehlt der vorherige Eintragsschlüssel.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
+    "Einer ausstehenden Entfernung in Entdecken fehlt der Eintragsschlüssel.",
+  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "Ungültiges JSON in der Download-Client-Konfiguration.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "Ungültiges JSON in der Download-Client-Konfiguration.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
     "Die gespeicherten Remote-Pfadzuordnungen sind ungültig.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
+    "Eine Zeile der Remote-Pfadzuordnung wiederholt einen Remote-Pfad, der bereits zugeordnet ist.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
+    "Jede Zeile der Remote-Pfadzuordnung muss das Format REMOTE => LOCAL verwenden.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID":
+    "Der lokale Pfad einer Remote-Pfadzuordnung muss absolut sein.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE":
+    "Der Remote-Pfad einer Remote-Pfadzuordnung darf nicht mit Leerraum enden.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE":
+    "Der Remote-Pfad einer Remote-Pfadzuordnung darf nicht mit Leerraum beginnen.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH":
+    "Einer Zeile der Remote-Pfadzuordnung fehlt der lokale Pfad.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
+    "Einer Zeile der Remote-Pfadzuordnung fehlt der Remote-Pfad.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Für dieses Plugin läuft keine Installation.",
+  "error.reason.EVENTS_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
+  "error.reason.EVENTS_LIBRARY_ACCESS_DENIED":
+    "Du hast keinen Zugriff auf diese Bibliothek.",
+  "error.reason.EXTERNAL_ACCOUNT_IDENTITY_MISMATCH":
+    "Das externe Konto ist bereits mit einer anderen Anbieteridentität verknüpft.",
+  "error.reason.EXTERNAL_ACCOUNT_LINKED_ELSEWHERE":
+    "Dieses Konto ist bereits mit einem anderen Benutzer verknüpft.",
+  "error.reason.EXTERNAL_IMPORT_API_VERSION_EXPECTED_ONE_UNSUPPORTED":
+    "Die API-Version der externen Anwendung wird nicht unterstützt.",
+  "error.reason.EXTERNAL_IMPORT_COULD_NOT_DETERMINE_VERSION":
+    "Die Version der externen Anwendung konnte nicht ermittelt werden.",
+  "error.reason.EXTERNAL_IMPORT_DID_NOT_REPORT_API_VERSION":
+    "Die externe Anwendung hat keine API-Version gemeldet.",
+  "error.reason.EXTERNAL_IMPORT_INVALID_HOST":
+    "Die Quell-URL hat einen ungültigen Host.",
+  "error.reason.EXTERNAL_IMPORT_SESSION_GONE":
+    "Die Importsitzung existiert nicht mehr. Verbinde dich erneut.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_APPLICATION_MISMATCH":
+    "Die Quell-URL gehört zu einer anderen Anwendung.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_INVALID":
+    "Die Quell-URL ist ungültig.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_QUERY_OR_FRAGMENT":
+    "Die Quell-URL darf keinen Query-String und kein Fragment enthalten.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNREACHABLE":
+    "Die Quellanwendung ist nicht erreichbar. Prüfe die URL und ob sie läuft.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNAUTHORIZED":
+    "Die Quellanwendung hat den API-Schlüssel abgelehnt.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RATE_LIMITED":
+    "Zu viele Anfragen an die Quellanwendung. Versuche es gleich noch einmal.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
+    "Die Quellanwendung bietet die erwartete API nicht an. Prüfe die URL und ihren Basispfad.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
+    "Die Quellanwendung hat eine Antwort geliefert, die Scryer nicht lesen konnte.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
+    "Die Quellanwendung hat mehr Daten geliefert, als Scryer annimmt.",
+  "error.reason.RULE_IMPORT_INVALID_REQUEST":
+    "Diese Regelimport-Anfrage ist ungültig.",
+  "error.reason.RULE_IMPORT_REQUEST_CHANGED":
+    "Dieser Import wurde bereits mit einer anderen Quelle gestartet. Starte einen neuen Import.",
+  "error.reason.RULE_IMPORT_NOT_OWNED":
+    "Dieser Regelimport existiert nicht oder gehört einem anderen Benutzer.",
+  "error.reason.RULE_IMPORT_QUEUE_FULL":
+    "Es laufen zu viele Regelimporte. Warte, bis einer abgeschlossen ist.",
+  "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
+    "Für diese Quelle ist ein API-Schlüssel erforderlich.",
+  "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
+    "Scryer kann Regeln aus dieser Quelle noch nicht umwandeln.",
+  "error.reason.RULE_IMPORT_FETCH_FAILED":
+    "Die Regeln konnten nicht aus der Quellanwendung gelesen werden.",
+  "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
+    "Die Quelle hat mehr Regeln, als ein Import annimmt.",
+  "error.reason.RULE_IMPORT_INTERRUPTED":
+    "Der Regelimport wurde vor dem Abschluss unterbrochen.",
+  "error.reason.RULE_IMPORT_ALREADY_EXISTS":
+    "Eine Regel mit diesem Namen existiert bereits, daher wurde sie übersprungen.",
+  "error.reason.RULE_IMPORT_ITEM_FAILED":
+    "Diese Regel konnte nicht importiert werden.",
+  "error.reason.RULE_IMPORT_PROFILES_UNAVAILABLE":
+    "Einige Qualitätsprofile konnten nicht aus der Quelle gelesen werden.",
+  "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
+    "Die Quelle verweist auf mehr verbundene Anwendungen, als ein Import liest.",
+  "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
+    "Dieses Custom Format verwendet Bedingungen, die Scryer nicht umwandeln kann, daher wurde keine Regel gespeichert.",
+  "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
+    "Dieses Custom Format konnte nicht gelesen werden, daher wurde keine Regel gespeichert.",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
+    "Qualitätsprofile bewerten dieses Format unterschiedlich, und Scryer kann einige davon keinem einzelnen Scryer-Qualitätsprofil zuordnen. Die Regel vergibt 0 Punkte, bis du sie prüfst.",
+  "error.reason.RULE_IMPORT_PLAN_FAILED":
+    "Scryer konnte den Import aus seinen eigenen Einstellungen nicht vorbereiten. Es wurden keine Regeln gespeichert.",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
+    "Die Punktzahl folgt dem gleichnamigen Scryer-Qualitätsprofil.",
+  "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
+    "Jedes Qualitätsprofil bewertet dieses Format mit 0, daher vergibt die Regel 0 Punkte.",
+  "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
+    "Diese Regelgruppe konnte nicht übersetzt werden und wurde daher als Startregel gespeichert, die du von Hand fertigstellst.",
+  "error.reason.MAINTAINERR_IMPORT_JSON_TOO_LARGE":
+    "Maintainerr hat mehr Daten geliefert, als ein Import liest.",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_JSON_INVALID":
+    "Die Regelgruppen von Maintainerr konnten nicht gelesen werden.",
+  "error.reason.MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID":
+    "Der Regelkatalog von Maintainerr konnte nicht gelesen werden.",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_TOO_MANY":
+    "Maintainerr enthält mehr Regelgruppen, als ein Import annimmt.",
+  "error.reason.MAINTAINERR_IMPORT_PROFILES_JSON_INVALID":
+    "Die von Maintainerr gelieferten Sonarr- oder Radarr-Qualitätsprofile konnten nicht gelesen werden.",
+  "error.reason.EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED":
+    "Diese Version der externen Anwendung wird nicht unterstützt; eine neuere Hauptversion ist erforderlich.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER":
+    "Ein Bibliotheks-Stammordner kann nicht als Titelordner beansprucht werden.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE":
+    "Der Ordner kann nicht mit einem Ordner verglichen werden, der einem anderen Titel gehört.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE":
+    "Ein Ordner, der einem anderen Titel gehört, kann nicht untersucht werden.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER":
+    "Der Titelordner kann nicht untersucht werden.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER":
+    "Der Titelordner kann nicht aufgelöst werden.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE":
+    "Der Ordner gehört bereits einem anderen Titel.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY":
+    "Der hinterlegte Ordner des Titels ist ein Bibliotheks-Stammordner, kein Titelordner. Korrigiere zuerst den Ordner des Titels.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE":
+    "Der Ordner überschneidet sich mit einem Ordner, der einem anderen Titel gehört.",
+  "error.reason.FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Ein Titelordner außerhalb der Stammordner seiner Bibliothek kann nicht beansprucht werden.",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER":
+    "Das Ziel der Wiederherstellung aus dem Papierkorb überschneidet sich mit dem Ordner eines anderen Titels; die Dateien im Papierkorb wurden behalten.",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER":
+    "Der Wiederherstellungspfad liegt außerhalb des aktuellen Ordners des Titels. Kläre die Ordneränderung, bevor du wiederherstellst.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER":
+    "Diesem Titel gehört bereits ein anderer Ordner.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED":
+    "Der Ordner des Titels hat sich beim Speichern geändert. Lade neu und versuche es erneut.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID":
+    "Der Titelordner muss ein absoluter Pfad ohne Verweise auf übergeordnete Ordner sein.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR":
+    "Das Laufwerk oder Volume des Titelordners fehlt.",
+  "error.missingDriveNamed":
+    "Der Titelordner {{titleFolder}} ist nicht erreichbar: Laufwerk oder Volume {{missingDrive}} fehlt.",
+  "error.unprovenLinkLeftBehindNamed":
+    "Für eine am Ziel angelegte Verknüpfung ließ sich nicht nachweisen, dass sie auf die Quelle zeigt, und sie konnte nicht entfernt werden. Sie liegt daher noch unter {{leftBehindPath}}. Die Quelle wurde behalten; prüfe diesen Pfad, bevor du es erneut versuchst.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
+    "Ein Pfad für den Titelordner ist erforderlich.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY":
+    "Ein konfigurierter Medien-Stammordner ist leer.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY":
+    "Ein konfigurierter Medien-Stammordner ist kein Verzeichnis.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK":
+    "Ein konfigurierter Medien-Stammordner ist ein Symlink.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE":
+    "Ein konfigurierter Medien-Stammordner ist nicht verfügbar.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
+    "Ein konfigurierter Medien-Stammordner ist nicht lesbar.",
+  "error.reason.HTTP_API_EXPLORER_DISABLED":
+    "Der API-Explorer ist deaktiviert.",
+  "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
+    "Doppelter Zugriffsmodus für den API-Explorer.",
+  "error.reason.HTTP_API_EXPLORER_MODE_INVALID":
+    "Ungültiger Zugriffsmodus für den API-Explorer.",
+  "error.reason.HTTP_API_EXPLORER_SESSION_CHANGED":
+    "Die Sitzung des API-Explorers hat sich geändert.",
+  "error.reason.HTTP_API_EXPLORER_WEB_SESSION_REQUIRED":
+    "Der API-Explorer erfordert eine Websitzung.",
+  "error.reason.HTTP_AUTHORIZATION_HEADER_INVALID":
+    "Ungültiger Authorization-Header.",
+  "error.reason.HTTP_BACKUP_BUNDLE_NOT_FOUND":
+    "Das Sicherungspaket wurde nicht gefunden.",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_INVALID":
+    "Die Berechtigung zum Herunterladen der Sicherung ist ungültig.",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_REQUIRED":
+    "Zum Herunterladen der Sicherung ist eine Berechtigung erforderlich.",
+  "error.reason.HTTP_BACKUP_FILENAME_INVALID":
+    "Ungültiger Dateiname der Sicherung.",
+  "error.reason.HTTP_BACKUP_METADATA_NOT_FOUND":
+    "Die Metadaten der Sicherung wurden nicht gefunden.",
+  "error.reason.HTTP_BACKUP_TICKET_QUERY_FORBIDDEN":
+    "Ein Download-Ticket für die Sicherung im Query-String wird nicht akzeptiert.",
+  "error.reason.HTTP_RELEASE_DOWNLOAD_REQUEST_INVALID":
+    "Ungültige Anfrage zum Herunterladen eines Releases.",
+  "error.reason.IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE":
+    "Die Vorgabe für den Standardadministrator hat sich während der Ersteinrichtung geändert.",
+  "error.reason.IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED":
+    "Ein API-Schlüssel mit dieser Lookup-ID wird nicht über die Umgebung verwaltet.",
+  "error.reason.IDENTITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "Die Anmeldesitzung wurde ungültig gemacht.",
+  "error.reason.IDENTITY_EMBY_ACCOUNT_DISABLED":
+    "Das Emby-Konto ist deaktiviert.",
+  "error.reason.IDENTITY_EMBY_API_KEY_LIST_ACCESS_DENIED":
+    "Der Emby-Administrator kann keine API-Schlüssel auflisten.",
+  "error.reason.IDENTITY_EMBY_AVATAR_ID_INVALID": "Ungültige Emby-Avatar-ID.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_INVALID":
+    "Die Emby-Basis-URL ist ungültig.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN":
+    "Die Emby-Basis-URL darf keine Pfadsegmente enthalten.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_UNSAFE":
+    "Die Emby-Basis-URL muss eine absolute HTTP(S)-URL ohne Zugangsdaten, Query-String oder Fragment sein.",
+  "error.reason.IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID":
+    "Ungültige Emby-Connect-Zugangsdaten.",
+  "error.reason.IDENTITY_EMBY_CONNECT_SERVER_ACCESS_DENIED":
+    "Das Emby-Connect-Konto hat keinen Zugriff auf den konfigurierten Server.",
+  "error.reason.IDENTITY_EMBY_CONNECT_SIGN_IN_FAILED":
+    "Die Anmeldung bei Emby Connect ist fehlgeschlagen.",
+  "error.reason.IDENTITY_EMBY_CREDENTIALS_INVALID":
+    "Ungültige Emby-Zugangsdaten.",
+  "error.reason.IDENTITY_EMBY_CREDENTIAL_INVALID":
+    "Der Emby-Zugangsnachweis ist ungültig.",
+  "error.reason.IDENTITY_EMBY_ENDPOINT_URL_INVALID":
+    "Die Emby-Endpunkt-URL ist ungültig.",
+  "error.reason.IDENTITY_EMBY_LOCAL_ADMINISTRATOR_REQUIRED":
+    "Das Emby-Konto muss ein lokaler Administrator sein.",
+  "error.reason.IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH":
+    "Die Identität des Emby-Servers passt nicht zur gespeicherten Verbindung.",
+  "error.reason.IDENTITY_EMBY_SERVER_NOT_RECOGNIZED":
+    "Die angegebene URL ist kein Emby-Server.",
+  "error.reason.IDENTITY_EMBY_USER_LIST_ACCESS_DENIED":
+    "Der Emby-API-Schlüssel ist ungültig oder kann keine Benutzer auflisten.",
+  "error.reason.IDENTITY_EMBY_USER_VERIFICATION_FAILED":
+    "Die Überprüfung des Emby-Benutzers ist fehlgeschlagen.",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED":
+    "Beim Beanspruchen muss die Identität des externen Kontos vorhanden sein.",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
+    "Das externe Konto wurde nicht gefunden.",
+  "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
+    "Das Jellyfin-Konto muss ein Administrator sein, um einen Scryer-API-Schlüssel zu erstellen.",
+  "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
+    "Ungültige Jellyfin-Administrator-Zugangsdaten.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
+    "Das Jellyfin-Administrator-Token kann keine API-Schlüssel auflisten.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_UNAVAILABLE":
+    "Der Jellyfin-API-Schlüssel ist nicht verfügbar.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_URL_INVALID":
+    "Die Jellyfin-API-Schlüssel-URL ist ungültig.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_USER_LIST_ACCESS_DENIED":
+    "Der Jellyfin-API-Schlüssel ist ungültig oder darf keine Benutzer auflisten.",
+  "error.reason.IDENTITY_JELLYFIN_AUTHENTICATION_URL_INVALID":
+    "Die Jellyfin-Authentifizierungs-URL ist ungültig.",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_INVALID":
+    "Die Jellyfin-Basis-URL ist ungültig.",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_QUERY_FRAGMENT_FORBIDDEN":
+    "Die Basis-URL der Jellyfin-Verbindung darf keinen Query-String und kein Fragment enthalten.",
+  "error.reason.IDENTITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Ungültige Jellyfin-Zugangsdaten.",
+  "error.reason.IDENTITY_JELLYFIN_SERVER_NOT_RECOGNIZED":
+    "Die angegebene URL hat sich nicht als Jellyfin-Server ausgewiesen.",
+  "error.reason.IDENTITY_JELLYFIN_SYSTEM_INFO_URL_INVALID":
+    "Die Jellyfin-Systeminfo-URL ist ungültig.",
+  "error.reason.IDENTITY_JELLYFIN_USERS_URL_INVALID":
+    "Die Jellyfin-Benutzer-URL ist ungültig.",
+  "error.reason.IDENTITY_JELLYFIN_USER_ID_INVALID":
+    "Die Jellyfin-Benutzer-ID ist ungültig.",
+  "error.reason.IDENTITY_JELLYFIN_USER_LIST_ACCESS_DENIED":
+    "Der Jellyfin-API-Schlüssel ist ungültig oder kann keine Benutzer auflisten.",
+  "error.reason.IDENTITY_JELLYFIN_USER_URL_INVALID":
+    "Die Jellyfin-Benutzer-URL ist ungültig.",
+  "error.reason.IDENTITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Die Überprüfung des Jellyfin-Benutzers ist fehlgeschlagen.",
+  "error.reason.IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED":
+    "Die letzte verfügbare Anmeldemethode kann nicht entfernt werden.",
+  "error.reason.IDENTITY_LOGIN_VERIFICATION_CHALLENGE_NOT_FOUND":
+    "Die Anmeldebestätigung wurde nicht gefunden.",
+  "error.reason.IDENTITY_MEDIA_SERVER_BASE_URL_INVALID":
+    "Die Basis-URL des Medienservers ist ungültig.",
+  "error.reason.IDENTITY_MEDIA_SERVER_REFRESH_API_KEY_REQUIRED":
+    "Das Aktualisieren des Medienservers erfordert einen API-Schlüssel.",
+  "error.reason.IDENTITY_MEDIA_SERVER_SCAN_API_KEY_REQUIRED":
+    "Der Katalogscan des Medienservers erfordert einen API-Schlüssel.",
+  "error.reason.IDENTITY_MEDIA_SERVER_SIGNAL_USER_ID_REQUIRED":
+    "Zum Lesen von Medienserver-Signalen ist eine Benutzer-ID des Anbieters nötig.",
+  "error.reason.IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "Der OAuth-Client ist deaktiviert oder nicht verfügbar.",
+  "error.reason.IDENTITY_OAUTH_GRANT_NOT_FOUND":
+    "Die OAuth-Berechtigung wurde nicht gefunden.",
+  "error.reason.IDENTITY_PASSKEY_DELETION_SESSION_STALE":
+    "Die Sitzung zum Löschen des Passkeys ist nicht mehr aktuell.",
+  "error.reason.IDENTITY_PASSKEY_ENROLLMENT_SESSION_STALE":
+    "Die Sitzung zum Einrichten des Passkeys ist nicht mehr aktuell.",
+  "error.reason.IDENTITY_PASSWORD_CHANGE_NOT_REQUIRED":
+    "Eine Passwortänderung ist nicht mehr erforderlich.",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_INVALID":
+    "Ungültiges Plex-Auth-Token.",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_REQUIRED":
+    "Ein Plex-Auth-Token ist erforderlich.",
+  "error.reason.IDENTITY_PLEX_REFRESH_SERVER_REQUIRED":
+    "Das Aktualisieren über Plex erfordert einen ausgewählten Server.",
+  "error.reason.IDENTITY_PLEX_SCAN_SERVER_REQUIRED":
+    "Der Plex-Katalogscan erfordert einen ausgewählten Server.",
+  "error.reason.IDENTITY_PLEX_SERVER_ACCESS_DENIED":
+    "Das Plex-Konto hat keinen Zugriff auf den konfigurierten Server.",
+  "error.reason.IDENTITY_PLEX_USER_LIST_ACCESS_DENIED":
+    "Das Plex-Token ist ungültig oder kann keine Benutzer auflisten.",
+  "error.reason.IDENTITY_RECOVERY_CODE_SESSION_STALE":
+    "Die Sitzung zum Ersetzen der Wiederherstellungscodes ist nicht mehr aktuell.",
+  "error.reason.IDENTITY_TOTP_CHALLENGE_NOT_FOUND":
+    "Die TOTP-Abfrage wurde nicht gefunden.",
+  "error.reason.IDENTITY_TOTP_CREDENTIAL_NOT_FOUND":
+    "Der TOTP-Zugangsnachweis wurde nicht gefunden.",
+  "error.reason.IDENTITY_TOTP_DISABLEMENT_SESSION_STALE":
+    "Die Sitzung zum Deaktivieren von TOTP ist nicht mehr aktuell.",
+  "error.reason.IDENTITY_TOTP_ENROLLMENT_SESSION_STALE":
+    "Die Sitzung zum Einrichten von TOTP ist nicht mehr aktuell.",
+  "error.reason.IDENTITY_USER_NOT_FOUND": "Der Benutzer wurde nicht gefunden.",
+  "error.reason.IDENTITY_USER_UI_SETTINGS_NOT_FOUND":
+    "Die Oberflächeneinstellungen des Benutzers wurden nicht gefunden.",
   "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
     "Die WebAuthn-Abfrage wurde nicht gefunden.",
   "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
     "Die WebAuthn-Anmeldedaten wurden nicht gefunden.",
+  "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
+    "Der aktive Importstream wurde nicht gefunden.",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
+    "Bei der Archiverkennung wurde das Verzeichnis- oder Tiefenlimit überschritten.",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED":
+    "Bei der Archiverkennung wurde das Eintragslimit überschritten.",
+  "error.reason.IMPORT_ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY":
+    "Ein Archiveintrag verlässt das Entpackverzeichnis.",
+  "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
+    "Die Archive des Downloads werden entpackt; der Import wartet darauf.",
+  "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
+    "Der Entpackordner des Downloads enthält etwas, das Scryer nicht dafür angelegt hat; es bleibt unverändert.",
+  "error.reason.ARCHIVE_EXTRACTION_WAITING":
+    "Ein früheres Entpacken der Archive des Downloads ist fehlgeschlagen; der nächste Versuch ist noch nicht fällig.",
+  "error.reason.ARCHIVE_EXTRACTION_FAILED":
+    "Die Archive des Downloads konnten nicht entpackt werden; der Import versucht es später erneut.",
+  "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT":
+    "Das Entpacken der Archive des Downloads hat zu lange gedauert; der Import versucht es später erneut.",
+  "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
+    "Die Archive des Downloads ließen sich bei keinem Versuch entpacken; wiederhole den Import, um es erneut zu versuchen.",
+  "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
+    "Heruntergeladen, aber die Datei war nicht besser als die bereits in der Bibliothek vorhandene. Auf allen Indexern gesperrt, damit sie nicht erneut heruntergeladen wird.",
+  "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
+    "Das Entpacken von Archiven erfordert ein aufgelöstes Importziel, bevor die Ausgabe bereitgestellt wird.",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP":
+    "Das Archiv enthält Archive, die mehr als 2 Ebenen tief verschachtelt sind.",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES":
+    "Das Archiv enthält mehr als 16 verschachtelte Archive.",
+  "error.reason.IMPORT_ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING":
+    "Das Archiv passt zu einem Titel, aber die entpackten Dateien konnten nicht ohne Kopieren an das Ziel des Titels verschoben werden.",
+  "error.reason.IMPORT_ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE":
+    "Das Ausgabeverzeichnis des Archivs liegt nicht im Bereitstellungsbereich.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION":
+    "Das Archiv-Plugin unterstützt das Entpacken dieses Archivformats nicht.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE":
+    "Eine Ausgabe im Manifest des Archiv-Plugins ist keine reguläre Datei.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH":
+    "Das Manifest des Archiv-Plugins nennt für eine entpackte Datei eine andere Größe.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK":
+    "Die Ausgabe des Archiv-Plugins enthält einen Symlink.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES":
+    "Die Ausgabe des Archiv-Plugins enthält zu viele Verzeichnisse.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES":
+    "Die Ausgabe des Archiv-Plugins enthält zu viele Einträge.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES":
+    "Die Ausgabe des Archiv-Plugins enthält zu viele Dateien.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES":
+    "Die Ausgabe des Archiv-Plugins überschreitet die Grenze von 2 TiB.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE":
+    "Die Ausgabe des Archiv-Plugins ist keine reguläre Datei.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE":
+    "Die Ausgabe des Archiv-Plugins ist zu groß.",
+  "error.reason.IMPORT_ARCHIVE_REEXTRACTION_FAILED":
+    "Das Archiv passt zu einem Titel, konnte aber nicht erneut am Ziel des Titels entpackt werden.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT":
+    "Die Archivquelle liegt in ihrer eigenen Entpackausgabe.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY":
+    "Die Metadaten der Archivquelle verlassen ihr Quellverzeichnis.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT":
+    "Die Metadaten der Archivquelle überschreiten das Eintragslimit.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE":
+    "Die Metadaten der Archivquelle müssen eine reguläre Datei bezeichnen.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
+    "Die Archivquelle ist kein reguläres Verzeichnis.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
+    "Die Archivquelle darf kein Symlink sein.",
+  "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
+    "Das Bereitstellungs-Ausgabeverzeichnis des Archivs ist nicht leer.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Die Ergebnisse der Sonarr- oder Radarr-Importprüfung sind nicht mehr verfügbar. Starte die Prüfung erneut.",
+  "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
+    "Der Import hat sich geändert, während die Wiederholung angefordert wurde; aktualisiere seinen Verlauf.",
+  "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
+    "Die erfasste Bereinigung hat keine gültige Routing-Zuordnung.",
+  "error.reason.IMPORT_CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS":
+    "Der Bereinigungsverweis wird wiederverwendet oder die Identität ist mehrdeutig.",
+  "error.reason.IMPORT_CLEANUP_STATE_INVALID":
+    "Der erfasste Bereinigungszustand ist ungültig.",
+  "error.reason.IMPORT_CLEANUP_TARGET_IS_OUTPUT_ROOT":
+    "Der Ausgabe-Stammordner des Download-Clients wird nicht gelöscht.",
+  "error.reason.IMPORT_CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT":
+    "Die Nutzlast des Download-Clients wird nicht gelöscht, da sie sich mit einem konfigurierten Bibliotheks-Stammordner überschneidet.",
+  "error.reason.IMPORT_CLIENT_DOES_NOT_REPORT_COMPLETED_DOWNLOAD":
+    "Der Client meldet keinen abgeschlossenen Download; eine Importwiederholung kann keinen fehlgeschlagenen oder laufenden Download neu starten.",
+  "error.reason.IMPORT_CLIENT_JOB_ID_NOW_BELONGS_DIFFERENT_DOWNLOAD":
+    "Die Job-ID des Clients gehört jetzt zu einem anderen Download; verwende den manuellen Import für die behaltenen Dateien.",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE":
+    "Der vom Client gemeldete Untertitel ist keine reguläre Datei.",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_REPARSE_POINT":
+    "Der vom Client gemeldete Untertitel ist ein Reparse-Point.",
+  "error.reason.IMPORT_CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY":
+    "Der Client hat eine andere Download-Identität geliefert; aktualisiere und versuche es erneut.",
+  "error.reason.IMPORT_COMPLETED_DOWNLOAD_NOT_OBSERVED_YET":
+    "Der abgeschlossene Download wurde noch nicht erfasst; gib ihn erneut frei, sobald das geschehen ist.",
+  "error.reason.IMPORT_COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY":
+    "Die abgeschlossene Quelle hat keine vertrauenswürdige Download-Identität; verwende den manuellen Import.",
+  "error.reason.IMPORT_COPY_KEPT_SOURCE_GONE":
+    "Die Kopie wurde am Ziel behalten, weil die Quelle die Datei nicht mehr enthält.",
+  "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
+    "Es ließ sich nicht feststellen, ob das vorhandene Ziel die Quelldatei selbst ist. Es wurde nichts entfernt. Wird ein behaltener Pfad angezeigt, liegt die Quelle dort statt unter ihrem eigenen Namen.",
+  "error.reason.IMPORT_DESTINATION_IS_SOURCE":
+    "Das vorhandene Ziel ist die Quelldatei selbst; das Entfernen der Quelle würde die einzige Kopie entfernen. Es wurde nichts entfernt.",
+  "error.reason.IMPORT_DESTINATION_OCCUPIED":
+    "Am Ziel liegt bereits eine Datei, die nicht von diesem Import stammt. Dort wurde nichts ersetzt.",
+  "error.reason.IMPORT_DISC_IMPORT_TARGETS_INVALID":
+    "Die Ziele eines Disc-Imports müssen genau seinen ausdrücklichen Folgenzuordnungen entsprechen.",
+  "error.reason.IMPORT_DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET":
+    "Die Disc-Auswahl darf kein separates Folgen- oder Serienfilm-Ziel enthalten.",
+  "error.reason.IMPORT_DISC_SELECTION_MAPPING_LIMIT_EXCEEDED_INVALID":
+    "Ungültige Disc-Auswahl oder Zuordnungslimit überschritten.",
+  "error.reason.IMPORT_DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS":
+    "Disc-Titel erfordern eindeutige, ausdrückliche Zuordnungen zu je einer Folge.",
+  "error.reason.IMPORT_DISK_FULL":
+    "Es ist nicht genug Speicherplatz vorhanden, um die Datei zu importieren.",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED":
+    "Dieser Download wird bereits importiert.",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_SETTLED":
+    "Der Download ist bereits abgeschlossen; aktualisiere seinen Verlauf.",
+  "error.reason.IMPORT_DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION":
+    "Dieser Download wartet auf den Abgleich einer Importwiederholung.",
+  "error.reason.IMPORT_DOWNLOAD_BUSY_IMPORT_CHANGED":
+    "Der Download ist beschäftigt oder der Import hat sich geändert; aktualisiere und versuche es erneut.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND":
+    "Der abgeschlossene Download des Download-Clients ist für die Bereinigung der Nutzlast nicht verfügbar.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_CONFIGURATION_NO_LONGER_MATCHES_SOURCE":
+    "Die Konfiguration des Download-Clients passt nicht mehr zu dieser Quelle; verwende den manuellen Import.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Der Download-Client wurde nicht gefunden.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PATH_MAPPING_UNUSABLE_LOCAL_ROOT":
+    "Die Pfadzuordnung des Download-Clients hat einen unbrauchbaren lokalen Stammordner.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY":
+    "Der Prüfpunkt für die Bereinigung der Download-Client-Nutzlast ist kein Verzeichnis.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID":
+    "Die Bereinigung der Download-Client-Nutzlast erfordert eine konfigurierte Client-ID.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID":
+    "Der Nutzlastpfad des Download-Clients muss absolut sein.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK":
+    "Der Nutzlastpfad des Download-Clients ist weder Datei noch Verzeichnis noch Symlink.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT":
+    "Der Nutzlastpfad des Download-Clients liegt außerhalb seines Ausgabe-Stammordners.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_TRAVERSES_SYMLINK":
+    "Der Nutzlastpfad des Download-Clients führt über einen Symlink.",
+  "error.reason.IMPORT_DOWNLOAD_FAILED":
+    "Der Download ist fehlgeschlagen; wiederhole den Download vor dem Import.",
+  "error.reason.IMPORT_DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS":
+    "Der Download enthält mehr als 256 Archivsätze.",
+  "error.reason.IMPORT_DOWNLOAD_NO_STABLE_IDENTITY_YET":
+    "Dieser Download hat noch keine stabile Identität; seine Quellen bleiben zurückgehalten.",
+  "error.reason.IMPORT_DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST":
+    "Ein Import dieses Downloads hat keinen Titel, für den seine Freigabe autorisiert werden kann.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_NO_LONGER_REAL_DIRECTORY":
+    "Das Nutzlastverzeichnis des Downloads ist kein echtes Verzeichnis mehr.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY":
+    "Das Nutzlastverzeichnis des Downloads hat zu viele Einträge, um es sicher zu erfassen.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH":
+    "Ein Eintrag im Nutzlastverzeichnis des Downloads ist kein sicherer relativer Pfad.",
+  "error.reason.IMPORT_DOWNLOAD_STATE_UNAVAILABLE":
+    "Der aktuelle Download-Status des Clients ließ sich nicht ermitteln; versuche es erneut, wenn sein Verlauf verfügbar ist.",
+  "error.reason.IMPORT_DOWNLOAD_STILL_BEING_IMPORTED":
+    "Dieser Download wird noch importiert; gib seine Quellen frei, sobald das abgeschlossen ist.",
+  "error.reason.IMPORT_DO_NOT_ACCESS_ANY_LIBRARIES":
+    "Du hast auf keine Bibliothek Zugriff.",
+  "error.reason.IMPORT_EPISODE_LOOKUP_FAILED":
+    "Die Folge konnte nicht geladen werden.",
+  "error.reason.IMPORT_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
+  "error.reason.IMPORT_EPISODIC_DISCS_REQUIRE_PLAYBACK_TITLE_MAPPINGS":
+    "Serien-Discs erfordern Zuordnungen der Wiedergabetitel; Film-Discs können keine Folgen zuordnen.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED":
+    "Die Einrichtung des externen Imports führt denselben Eintrag mehrfach auf.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED":
+    "Doppelte instanceId in der Einrichtung des externen Imports.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY":
+    "Ein Geheimnisentwurf in der Einrichtung des externen Imports darf nicht leer sein; verwirf stattdessen den Entwurf.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE":
+    "Ein Geheimnis in der Einrichtung des externen Imports ist zu lang.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED":
+    "Ein Geheimnis in der Einrichtung des externen Imports darf nicht leer sein.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST":
+    "Die Einrichtung des externen Imports unterstützt höchstens 500 Überschreibungen je Art.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS":
+    "Die Einrichtung des externen Imports unterstützt höchstens 25 Instanz-API-Schlüssel.",
+  "error.reason.IMPORT_EXTRACTED_ARCHIVE_WORKSPACE_UNAVAILABLE":
+    "Der Arbeitsbereich mit dem entpackten Archiv ist nicht zugänglich.",
+  "error.reason.IMPORT_FILE_NOT_FOUND": "Die Quelldatei wurde nicht gefunden.",
+  "error.reason.IMPORT_FILE_PAYLOAD_CHANGED_SINCE_IMPORT":
+    "Die Dateinutzlast hat sich seit dem Import geändert; Quelle und Client-Eintrag werden behalten.",
+  "error.reason.IMPORT_FILE_PAYLOAD_CLEANUP_REQUIRES_DURABLE_JOB_OWNERSHIP":
+    "Die Bereinigung der Dateinutzlast erfordert eine dauerhafte Job-Zuordnung.",
+  "error.reason.IMPORT_FILE_PAYLOAD_OWNERSHIP_UNVERIFIED":
+    "Die Zugehörigkeit der Dateinutzlast ist nicht bestätigt; Quelle und Client-Eintrag werden behalten.",
+  "error.reason.IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED":
+    "Der Grab, aus dem dieser Download stammt, konnte nicht aufgelöst werden; gib ihn erneut frei, sobald das möglich ist.",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_FILENAME_STEM":
+    "Das importierte Video hat keinen Dateinamensstamm.",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_PARENT_DIRECTORY":
+    "Das importierte Video hat kein übergeordnetes Verzeichnis.",
+  "error.reason.IMPORT_INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES":
+    "Nicht genug Speicherkontingent für Szene-Untertitel; der Arbeitsbereich wurde behalten.",
+  "error.reason.IMPORT_IO_FAILED": "Der Dateisystemvorgang ist fehlgeschlagen.",
+  "error.reason.IMPORT_LIBRARY_ACCESS_DENIED":
+    "Du hast keinen Zugriff auf diese Bibliothek.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_IDS_INVALID":
+    "Die Kandidaten-IDs des manuellen Imports müssen eindeutig sein.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_ID_REQUIRED":
+    "Eine Kandidaten-ID für den manuellen Import ist erforderlich.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_REQUIRED":
+    "Mindestens ein Kandidat für den manuellen Import ist erforderlich.",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE":
+    "Eine Ziel-Folge des manuellen Imports gehört nicht zu diesem Titel.",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE":
+    "Die Ziel-Folge des manuellen Imports ist nicht verfügbar.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_INVALID":
+    "Die Datei für den manuellen Import muss einen Dateinamen haben.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "Die Datei für den manuellen Import liegt außerhalb des vertrauenswürdigen Quell-Stammordners.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "Der Dateipfad für den manuellen Import liegt außerhalb des vertrauenswürdigen Quell-Stammordners.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
+    "Die Datei für den manuellen Import ist nicht zugänglich.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Eine manuelle Importzuordnung kann auf eine Episode oder einen verknüpften Film zeigen, nicht auf beides.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Eine manuelle Importzuordnung muss auf eine Episode oder einen verknüpften Film zeigen.",
+  "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
+    "Der Pfad für den manuellen Import ist nicht zugänglich.",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
+    "Der Auslöser der manuellen Importanfrage existiert nicht mehr.",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
+    "Der manuellen Importanfrage fehlt ein Auslöser.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE":
+    "Ein Serienfilm-Ziel des manuellen Imports gehört nicht zu diesem Titel.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE":
+    "Das Serienfilm-Ziel des manuellen Imports ist nicht verfügbar.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_CONFLICTING_CANONICAL_DOWNLOAD_IDENTITY":
+    "Die Quelle des manuellen Imports hat eine widersprüchliche kanonische Download-Identität.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_NOT_FILE":
+    "Die Quelle des manuellen Imports ist keine Datei.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY":
+    "Der Quell-Stammordner des manuellen Imports ist weder Datei noch Verzeichnis.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED":
+    "Ein Quell-Stammordner für den manuellen Import ist erforderlich.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
+    "Der Quell-Stammordner des manuellen Imports ist nicht zugänglich.",
+  "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "Der Titel des manuellen Imports passt nicht zur Scryer-Übermittlung, die diesen Download geholt hat.",
+  "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
+    "Der manuell gewählte Titel ist nicht der Titel, für den dieser Download übermittelt wurde.",
+  "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
+    "Eine zugeordnete Disc-Folge gehört nicht mehr zum Importtitel.",
+  "error.reason.IMPORT_MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "Die Mediendatei hat sich geändert, bevor die Importmetadaten veröffentlicht wurden.",
+  "error.reason.IMPORT_MEDIA_FILE_NOT_FOUND":
+    "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.IMPORT_MEDIA_ROOT_REQUIRED":
+    "Diese Datei kann nicht sicher aktualisiert werden, weil kein konfigurierter Medien-Stammordner aufgelöst werden konnte.",
+  "error.reason.IMPORT_MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION":
+    "Mehrere Szene-Untertitel zeigen auf dasselbe Ziel; die Quellen wurden behalten.",
+  "error.reason.IMPORT_NEWER_IMPORT_ATTEMPT_OWNS_DOWNLOAD":
+    "Ein neuerer Importversuch ist für diesen Download zuständig; aktualisiere seinen Verlauf.",
+  "error.reason.IMPORT_NOT_HOLDING_SOURCES":
+    "Dieser Import hält seine Quellen nicht zurück.",
+  "error.reason.IMPORT_NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE":
+    "Es gibt keinen abgeschlossenen Importversuch, der wiederholt werden kann; verwende den manuellen Import.",
+  "error.reason.IMPORT_NZBGET_CLEANUP_IDENTITY_CHANGED":
+    "Die Bereinigungsidentität in NZBGet hat sich geändert.",
+  "error.reason.IMPORT_NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA":
+    "Das Entfernen aus dem NZBGet-Verlauf würde behaltene oder nicht überprüfte Daten löschen.",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE":
+    "Das übergeordnete Verzeichnis für das native Löschen in NZBGet ist nicht verfügbar.",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
+    "Der Pfad für das native Löschen in NZBGet ist nicht bestätigt.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
     "Die NZBGet-Aufräumdaten für diesen Download sind nicht mehr verfügbar.",
+  "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Das Upgrade wird verweigert, weil die alte Datei außerhalb der aktuellen Medien-Stammordner liegt. Lass den alten Stammordner konfiguriert, bis vorhandene Dateien verschoben, ersetzt oder gelöscht sind.",
+  "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
+    "Die Zugehörigkeit des Nutzlastverzeichnisses ist nicht bestätigt; ein gemeinsam genutztes Verzeichnis wird nicht gelöscht.",
+  "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
+    "Die Nutzlast überschneidet sich mit einem Papierkorb-Stammordner.",
+  "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
+    "Der Nutzlastpfad des Download-Clients darf kein Dateisystem-Stamm sein und keine Verweise auf übergeordnete Ordner enthalten.",
+  "error.reason.IMPORT_PERMISSION_DENIED":
+    "Das Dateisystem hat den Zugriff für den Import verweigert.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Die Ergebnisse der Prowlarr-Importprüfung sind nicht mehr verfügbar. Starte die Prüfung erneut.",
+  "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
+    "Der Importeintrag widerspricht der Identität seiner abgeschlossenen Quelle; verwende den manuellen Import.",
+  "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
+    "Das Upgrade wird verweigert, weil für den Stammordner der alten Datei keine Papierkorb-Einstellungen aufgelöst werden konnten.",
+  "error.reason.IMPORT_REGULAR_FILE_REQUIRED":
+    "Die alte Datei wird beim Upgrade nicht ersetzt, weil sie keine reguläre Datei ist.",
+  "error.reason.IMPORT_RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS":
+    "Das Freigeben dieser Quellen gibt auch einen Import für einen Titel frei, für den du keine Importe klären darfst.",
+  "error.reason.IMPORT_RESOURCE_NOT_FOUND": "Der Import wurde nicht gefunden.",
+  "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
+    "Diese Importwiederholung läuft bereits oder wartet auf den Abgleich.",
+  "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
+    "Der Importeintrag für die Wiederholung wurde nicht gefunden.",
+  "error.reason.IMPORT_RETRY_LIMIT_REACHED":
+    "Automatische Importwiederholungen wurden eingestellt: Wiederholte Versuche brachten keinen Fortschritt. Wiederhole den Import, sobald die Ursache behoben ist.",
+  "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "Die gespeicherte Disc-Auswahl hat sich geändert, bevor die Importmetadaten veröffentlicht wurden.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
+    "Die Gesamtgrößengrenze für Szene-Untertitel wurde überschritten; der Arbeitsbereich wurde behalten.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE":
+    "Der Zustellkontext für Szene-Untertitel ist nicht verfügbar.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS":
+    "Das Ziel des Szene-Untertitels existiert bereits mit anderem Inhalt; die Quelle wurde behalten.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED":
+    "Das Eintragslimit für das Verzeichnis der Szene-Untertitel wurde überschritten.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED":
+    "Das Verschachtelungslimit für das Verzeichnis der Szene-Untertitel wurde überschritten.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED":
+    "Die Höchstzahl an Szene-Untertiteldateien wurde überschritten; der Arbeitsbereich wurde behalten.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT":
+    "Das Handle des Szene-Untertitels liegt außerhalb seines eigenen Arbeitsbereichs oder ist ein Reparse-Point.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16":
+    "Der Handle-Pfad des Szene-Untertitels ist kein gültiges UTF-16.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE":
+    "Der Szene-Untertitel liegt außerhalb seines eigenen Arbeitsbereichs.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE":
+    "Der Szene-Untertitel ist keine reguläre Datei begrenzter Größe.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_REGULAR_FILE":
+    "Der Szene-Untertitel ist keine reguläre Datei.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_COMPONENT_INVALID":
+    "Ungültiger Pfadbestandteil des Szene-Untertitels.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK":
+    "Der Pfad des Szene-Untertitels enthält einen Symlink.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_INVALID":
+    "Ungültiger Pfad des Szene-Untertitels.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_NO_FILENAME":
+    "Der Pfad des Szene-Untertitels hat keinen Dateinamen.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED":
+    "Die Größengrenze für Szene-Untertitel wurde überschritten.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE":
+    "Das Bereitstellen von Szene-Untertiteln erfordert einen eigenen Archiv-Arbeitsbereich.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE":
+    "Der Bereitstellungsbereich für Szene-Untertitel ist nicht verfügbar.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED":
+    "Die Identität des Arbeitsbereichs für Szene-Untertitel hat sich geändert.",
+  "error.reason.IMPORT_SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE":
+    "Geplante Skripte benötigen einen Zeitplan.",
+  "error.reason.IMPORT_SCRIPT_NOT_FOUND": "Das Skript wurde nicht gefunden.",
+  "error.reason.IMPORT_SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED":
+    "Der Auslöser eines Skripts kann nach dem Erstellen nicht geändert werden.",
+  "error.reason.IMPORT_SOURCE_JOB_FAILED":
+    "Der Quelldownload ist fehlgeschlagen.",
+  "error.reason.IMPORT_SOURCE_UNAVAILABLE":
+    "Die Quelle des manuellen Imports ist nicht verfügbar.",
+  "error.reason.IMPORT_STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED":
+    "Nur fehlgeschlagene oder übersprungene Importe können wiederholt werden.",
+  "error.reason.IMPORT_SYMLINK_REFUSED":
+    "Die alte Datei wird beim Upgrade nicht ersetzt, weil sie ein Symlink ist.",
+  "error.reason.IMPORT_UNAVAILABLE":
+    "Der Import kann nicht mehr abgebrochen werden.",
+  "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH":
+    "Unsicherer Pfad eines Archiveintrags.",
+  "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
+    "Die vorhandene Datei wurde behalten, weil die Vorbereitung ihres Ersatzes fehlgeschlagen ist.",
+  "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
+    "Das Upgrade wird verweigert, weil der Papierkorbpfad unsicher ist.",
+  "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
+    "Du hast keine Berechtigung für diese Aktion.",
+  "error.reason.INTEGRATION_API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY":
+    "Der API-Schlüssel scheint ein maskierter Platzhalter zu sein – gib den echten Schlüssel ein.",
+  "error.reason.INTEGRATION_ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION":
+    "Weise einen Indexer zu, um HTTP/3 CONNECT über dessen Ziel zu testen.",
+  "error.reason.INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN":
+    "Die Basis-URL darf keine eingebetteten Zugangsdaten enthalten.",
+  "error.reason.INTEGRATION_BASE_URL_HOST_REQUIRED":
+    "Die Basis-URL muss einen Host enthalten.",
+  "error.reason.INTEGRATION_BASE_URL_INVALID":
+    "Die Basis-URL muss http oder https verwenden.",
+  "error.reason.INTEGRATION_CHALLENGE_SOLVER_PROXIES_DO_NOT_ACCEPT_USERNAME_PASSWORD":
+    "Challenge-Solver-Proxys akzeptieren weder Benutzername noch Passwort.",
+  "error.reason.INTEGRATION_CLIENT_ID_REQUIRED":
+    "Eine Client-ID ist erforderlich.",
+  "error.reason.INTEGRATION_CLIENT_NAME_REQUIRED":
+    "Der Client-Name darf nicht leer sein.",
+  "error.reason.INTEGRATION_CLIENT_TYPE_REQUIRED":
+    "Ein Client-Typ ist erforderlich.",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_BEING_PROCESSED":
+    "Dieser Download wird bereits verarbeitet.",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_RESOLVED":
+    "Der Download ist bereits geklärt; es gibt nichts zu ignorieren.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "Die Konfiguration des Download-Clients ist ungültig.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "Die Download-Client-Konfiguration wurde nicht gefunden.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_ALL_PROTOCOL_FAMILIES_REQUIRED_INDEXER":
+    "Der Download-Client unterstützt nicht alle Protokollfamilien, die der Indexer benötigt.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_PASSWORD_RETRIES":
+    "Dieser Download-Client unterstützt keine Passwortwiederholungen.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FIELD_REQUIRED":
+    "Mindestens ein Download-Client-Feld muss angegeben werden.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "Eine Element-ID des Download-Clients ist erforderlich.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED":
+    "Ein Name für den Download-Client ist erforderlich.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "Dieser Download-Client-Typ wird nicht unterstützt.",
+  "error.reason.INTEGRATION_DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW":
+    "Dieser Download kann gerade nicht von Hand importiert werden.",
+  "error.reason.INTEGRATION_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "Die Download-Übermittlung wurde nicht gefunden.",
+  "error.reason.INTEGRATION_DOWNLOAD_UNAVAILABLE":
+    "Der Download ist für den manuellen Import nicht mehr verfügbar.",
+  "error.reason.INTEGRATION_ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE":
+    "Aktiviere diesen Proxy, bevor du seine ausgehende Route testest.",
+  "error.reason.INTEGRATION_FIELD_REQUIRED": "Ein Pflichtfeld ist leer.",
+  "error.reason.INTEGRATION_HELD_SOURCES_COULD_NOT_SETTLED":
+    "Zurückgehaltene Quellen konnten nicht abgeschlossen werden.",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_ENDPOINT_INVALID":
+    "Der HTTP/3-CONNECT-Endpunkt muss https://host[:port] ohne Pfad, Query-String oder Fragment sein.",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_REQUIRES_HTTPS_ENDPOINT":
+    "HTTP/3 CONNECT erfordert einen https-Endpunkt.",
+  "error.reason.INTEGRATION_HTTP_PROXY_BASE_URL_INVALID":
+    "Die Basis-URL des HTTP-Proxys muss http oder https verwenden.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_ID_REQUIRED":
+    "Eine Indexer-Konfigurations-ID ist erforderlich.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID":
+    "Die Indexer-Konfiguration ist ungültig.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
     "Die Indexer-Einstellungen müssen ein JSON-Objekt sein.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND":
+    "Die Indexer-Konfiguration wurde nicht gefunden.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
+    "Der Verbindungstest des Indexers hat kein gültiges Newznab-Caps-Dokument geliefert.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_FAILED":
+    "Der Verbindungstest des Indexers ist fehlgeschlagen.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
+    "Der Verbindungstest des Download-Clients ist fehlgeschlagen.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
+    "Der Indexer war nicht erreichbar.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
+    "Eine Verbindungs-URL für den Indexer ist erforderlich.",
+  "error.reason.INTEGRATION_INDEXER_DOES_NOT_SUPPORT_TORRENTS_SO_SEEDING_PROFILE_CANNOT_ASSIGNED":
+    "Dieser Indexer unterstützt keine Torrents, daher kann ihm kein Seeding-Profil zugewiesen werden.",
+  "error.reason.INTEGRATION_INDEXER_FIELD_REQUIRED":
+    "Mindestens ein Indexer-Feld muss angegeben werden.",
+  "error.reason.INTEGRATION_INDEXER_ID_REQUIRED":
+    "Eine Indexer-ID ist erforderlich.",
+  "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
+    "Der Indexer-Name darf nicht leer sein.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
     "Das Indexer-Plugin deklariert mehr als ein Feld für die Verbindungs-URL.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
+    "Der Indexer-Anbieter gibt keine unterstützte Protokollfamilie an.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
+    "Dieser Indexer-Anbietertyp wird nicht unterstützt.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE":
+    "Der Indexer-Anbieter ist nicht verfügbar.",
+  "error.reason.INTEGRATION_INDEXER_REQUEST_REJECTED":
+    "Der Indexer hat die Anfrage abgelehnt.",
+  "error.reason.INTEGRATION_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "Die Indexer-Einstellungen haben sich während der Prüfung geändert. Lade neu und teste erneut.",
+  "error.reason.INTEGRATION_LIBRARY_ACCESS_DENIED":
+    "Du hast keinen Zugriff auf diese Bibliothek.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY":
+    "Verwaltete untergeordnete Indexer können nicht direkt synchronisiert werden.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC":
+    "Verwaltete untergeordnete Indexer werden über die Synchronisierung ihres übergeordneten Eintrags gesteuert.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY":
+    "Verwaltete untergeordnete Indexer werden über die Synchronisierung ihres übergeordneten Eintrags gesteuert und können nicht direkt bearbeitet werden.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY":
+    "Ein verwalteter untergeordneter Indexer benötigt einen Kind-Schlüssel.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT":
+    "Ein verwalteter untergeordneter Indexer benötigt einen übergeordneten Eintrag.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
+    "Der Plan der verwalteten untergeordneten Einträge führt denselben Kind-Schlüssel mehrfach auf.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
     "Jeder verwaltete untergeordnete Indexer-Eintrag braucht einen Kindschlüssel.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
+    "Ein verwalteter untergeordneter Eintrag benötigt einen Namen.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
+    "Ein verwalteter untergeordneter Eintrag benötigt einen Anbietertyp.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE":
+    "Das Routing verwalteter untergeordneter Einträge führt denselben Bereich mehrfach auf.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED":
+    "Ein Routing-Bereich eines verwalteten untergeordneten Eintrags wird nicht unterstützt.",
+  "error.reason.INTEGRATION_MANAGED_INDEXERS_CANNOT_USE_PROXY":
+    "Verwaltete Indexer können keinen Proxy verwenden; die verwaltende Anwendung übernimmt das Lösen von Challenges.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE":
+    "Der Kandidat für den manuellen Import ist nicht verfügbar.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
+    "Die Dateien für den manuellen Import sind nicht mehr verfügbar.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
+    "Die Auswahl für den manuellen Import hat sich geändert; öffne den Importdialog erneut.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
+    "Der Titel der Auswahl für den manuellen Import ist nicht verfügbar.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
+    "Die Auswahl für den manuellen Import ist nicht verfügbar; öffne den Importdialog erneut.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "Der Titel des manuellen Imports passt nicht zur Scryer-Übermittlung, die diesen Download geholt hat.",
+  "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
+    "Ein zugeordneter Download-Client existiert nicht mehr.",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
+    "Die maximalen Abfragen pro Minute müssen mindestens 1 betragen oder leer sein, um kein Budget festzulegen.",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
+    "Die maximalen Abfragen pro Minute werden für jeden verwalteten Indexer festgelegt, nicht für den Indexer, der sie synchronisiert.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Das lokal konfigurierte monatliche Anfragelimit dieses Indexers ist erreicht.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED":
+    "Das lokal konfigurierte monatliche Grab-Limit dieses Indexers ist erreicht.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Die monatliche Indexer-Nutzung konnte nicht zuverlässig geprüft werden; die Anfrage wurde abgelehnt.",
+  "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
+    "Monatliche Anfrage- und Grab-Limits müssen positive ganze Zahlen sein oder leer, um keine Grenze festzulegen.",
+  "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
+    "Die Mindestzahl an Seedern darf nicht negativ sein.",
+  "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
+    "Ein DNS-Eintrag ist keine DNS-Serveradresse; die Zeile `DNS` nimmt IP-Adressen auf.",
+  "error.reason.INTEGRATION_NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE":
+    "Für diesen Anbietertyp ist kein Indexer-Verwaltungsclient verfügbar.",
+  "error.reason.INTEGRATION_NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE":
+    "Für diesen Anbietertyp ist kein Indexer-Anbieter verfügbar.",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNELS_TAKE_PRIVATE_KEY_PASSPHRASE":
+    "Nur SSH-Tunnel nehmen eine Passphrase für den privaten Schlüssel an.",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY":
+    "Nur SSH-Tunnel-Proxys pinnen einen Host-Schlüssel.",
+  "error.reason.INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY":
+    "Nur Tunnel nehmen einen privaten Schlüssel an.",
+  "error.reason.INTEGRATION_PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT":
+    "Eine Passwortwiederholung erfordert einen eindeutigen Download-Client.",
+  "error.reason.INTEGRATION_PLUGIN_RETURNED_INVALID_CONFIG_FIELDS":
+    "Das Plugin hat ungültige Konfigurationsfelder geliefert.",
+  "error.reason.INTEGRATION_PRIVATE_KEY_INVALID":
+    "Der private Schlüssel muss ein PEM-Block sein, der mit -----BEGIN beginnt und mit ----- endet.",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC":
+    "Dieser Anbietertyp unterstützt keine Synchronisierung verwalteter untergeordneter Einträge.",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_REQUIRED":
+    "Der Anbietertyp darf nicht leer sein.",
+  "error.reason.INTEGRATION_PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS":
+    "Prowlarr-Indexer können keine Challenge-Solver verwenden; Prowlarr übernimmt die Behandlung von Challenges.",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_ASSIGNED_SEEDING_PROFILE":
+    "Prowlarr-Verwaltungseinträgen kann kein Seeding-Profil zugewiesen werden.",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT":
+    "Prowlarr-Verwaltungseinträge können keinem Download-Client zugeordnet werden.",
+  "error.reason.INTEGRATION_PROXIES_DO_NOT_USE_CHALLENGE_SOLVER_PROTOCOL":
+    "Proxys dieses Typs verwenden kein Challenge-Solver-Protokoll.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
+    "Die Basis-URL des Proxys muss einen Host enthalten.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "Die Basis-URL des Proxys ist ungültig. Gib eine vollständige URL mit unterstütztem Schema, Host und Port ein.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED":
+    "Eine Basis-URL für den Proxy ist erforderlich.",
+  "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
+    "Die Proxy-Konfiguration wurde nicht gefunden.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_DOWNLOAD_CLIENT_S":
+    "Der Proxy ist aktivierten Download-Clients zugewiesen.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_INDEXER_S":
+    "Der Proxy ist aktivierten Indexern zugewiesen.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS":
+    "Die Proxy-Konfiguration ist einem oder mehreren Download-Clients zugewiesen.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_INDEXERS":
+    "Die Proxy-Konfiguration ist einem oder mehreren Indexern zugewiesen.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ID_REQUIRED":
+    "Eine Proxy-Konfigurations-ID ist erforderlich.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_NOT_FOUND":
+    "Die Proxy-Konfiguration wurde nicht gefunden.",
+  "error.reason.INTEGRATION_PROXY_CREDENTIALS_INVALID":
+    "Die Proxy-Zugangsdaten sind ungültig.",
+  "error.reason.INTEGRATION_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "Der Proxy ist für diesen Download-Client deaktiviert.",
+  "error.reason.INTEGRATION_PROXY_DISABLED_INDEXER":
+    "Der Proxy ist für diesen Indexer deaktiviert.",
+  "error.reason.INTEGRATION_PROXY_FIELD_REQUIRED":
+    "Mindestens ein Proxy-Feld muss angegeben werden.",
+  "error.reason.INTEGRATION_PROXY_NAME_REQUIRED":
+    "Ein Proxy-Name ist erforderlich.",
+  "error.reason.INTEGRATION_PROXY_PASSWORD_REQUIRES_USERNAME":
+    "Ein Proxy-Passwort erfordert einen Benutzernamen.",
+  "error.reason.INTEGRATION_PROXY_TIMEOUT_OUT_OF_RANGE":
+    "Das Proxy-Timeout muss zwischen 1 und 120 Sekunden liegen.",
+  "error.reason.INTEGRATION_PROXY_URL_CREDENTIALS_FORBIDDEN":
+    "Die Basis-URL des Proxys darf keine Zugangsdaten enthalten; verwende die Felder für Benutzername und Passwort.",
+  "error.reason.INTEGRATION_REMOTE_DNS_APPLIES_ONLY_SOCKS_PROXIES":
+    "Remote-DNS gilt nur für SOCKS-Proxys.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_FIELD_REQUIRED":
+    "Mindestens ein Feld des Seeding-Profils muss angegeben werden.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_ID_REQUIRED":
+    "Eine Seeding-Profil-ID ist erforderlich.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_NOT_FOUND":
+    "Das Seeding-Profil wurde nicht gefunden.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_STILL_ASSIGNED":
+    "Das Seeding-Profil ist noch einem Indexer oder Download-Client zugewiesen.",
+  "error.reason.INTEGRATION_SOCKS4_PROXIES_DO_NOT_CARRY_CREDENTIALS":
+    "SOCKS4-Proxys übertragen keine Zugangsdaten; verwende SOCKS5 für einen Proxy mit Anmeldung.",
+  "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
+    "Die Basis-URL eines SOCKS4-Proxys muss socks4 oder socks4a verwenden.",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
     "Die Schemata socks5h:// und socks4a:// lösen Namen am Proxy auf. Nutze socks5:// oder socks4://, um sie lokal aufzulösen.",
+  "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
+    "Die Basis-URL eines SOCKS5-Proxys muss socks5 oder socks5h verwenden.",
+  "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
+    "Der private SSH-Schlüssel konnte nicht gelesen werden.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
+    "SSH-Tunnel akzeptieren keine Passwörter; verwende einen privaten Ed25519-Schlüssel.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
+    "SSH-Tunnel erfordern einen privaten Ed25519-Schlüssel.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
+    "SSH-Tunnel erfordern einen Benutzernamen.",
+  "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
+    "Die Basis-URL eines SSH-Tunnels muss ssh verwenden.",
+  "error.reason.INTEGRATION_STORED_PROXY_PROTOCOL_DOES_NOT_MATCH_PROVIDER":
+    "Das gespeicherte Proxy-Protokoll passt nicht zu seinem Anbieter.",
+  "error.reason.INTEGRATION_TEST_URL_INVALID":
+    "Die Test-URL muss HTTP oder HTTPS verwenden und darf keine Zugangsdaten enthalten.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_BUSY_PROCESSING":
+    "Dieser verfolgte Download wird gerade verarbeitet.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND":
+    "Der verfolgte Download wurde nicht gefunden.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
+    "Nur ein Download, dessen Import blockiert oder fehlgeschlagen ist, kann ignoriert werden.",
+  "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
+    "Die Tunnel-MTU liegt außerhalb des zulässigen Bereichs.",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
+    "Die WireGuard-Schnittstellenadresse ist ungültig.",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_REQUIRED":
+    "WireGuard-Tunnel benötigen mindestens eine Schnittstellenadresse; kopiere die Zeile `Address` aus der WireGuard-Konfiguration (zum Beispiel `10.6.0.2/32`).",
+  "error.reason.INTEGRATION_WIREGUARD_BASE_URL_INVALID":
+    "Die WireGuard-Basis-URL muss wireguard verwenden.",
+  "error.reason.INTEGRATION_WIREGUARD_FIELDS_WRONG_TUNNEL_KIND":
+    "Nur WireGuard-Tunnel nehmen einen öffentlichen Schlüssel der Gegenstelle, einen Preshared Key, Tunneladressen, DNS-Server, MTU oder Keepalive an.",
+  "error.reason.INTEGRATION_WIREGUARD_KEYS_INVALID":
+    "Die WireGuard-Schlüssel sind ungültig.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD":
+    "WireGuard-Tunnel authentifizieren sich mit Schlüsseln, nicht mit Benutzername oder Passwort.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_NO_HOST_KEY_RESET":
+    "WireGuard-Tunnel haben keinen Host-Schlüssel, der zurückgesetzt werden könnte.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PEER_S_PUBLIC_KEY_PEER_SECTION":
+    "WireGuard-Tunnel benötigen den öffentlichen Schlüssel der Gegenstelle aus dem Abschnitt `[Peer]`.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PRIVATE_KEY":
+    "WireGuard-Tunnel benötigen einen privaten Schlüssel; WireGuard-Schlüssel sind 32 Bytes Base64, genau so, wie `wg genkey` sie ausgibt (44 Zeichen, die auf `=` enden).",
+  "error.reason.JOB_RELEASE_GRAB_JOBS_INVALID":
+    "Release-Grab-Jobs müssen über die Grab-Mutation gestartet werden.",
+  "error.reason.JOB_TASK_FAILED":
+    "Die angeforderte Hintergrundaufgabe ist fehlgeschlagen.",
+  "error.reason.JOB_ACQUISITION_SEARCH_JOBS_INVALID":
+    "Beschaffungssuchjobs müssen über die Beschaffungssuche-Mutation gestartet werden.",
+  "error.reason.JOB_ACTION_PERMISSION_DENIED":
+    "Du hast keine Berechtigung für diese Aktion.",
+  "error.reason.JOB_ALREADY_RUNNING": "Dieser Job läuft bereits.",
+  "error.reason.JOB_APPLICATION_UPGRADE_JOBS_INVALID":
+    "Anwendungsupdate-Jobs müssen über die Anwendungsupdate-Mutation gestartet werden.",
+  "error.reason.JOB_ARTWORK_ENCODING_SHUTTING_DOWN":
+    "Die Artwork-Kodierung wird beendet.",
+  "error.reason.JOB_BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED":
+    "Die Bibliotheksaktualisierung im Hintergrund ist vorübergehend deaktiviert.",
+  "error.reason.JOB_CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT":
+    "Der benutzerdefinierte Joblauf nennt kein Skript.",
+  "error.reason.JOB_CUSTOM_JOB_RUN_NEEDS_ID_SCHEDULED_SCRIPT_RUN":
+    "Ein benutzerdefinierter Joblauf benötigt die ID des auszuführenden geplanten Skripts.",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION":
+    "Inkrementelles Entdecken erfordert eine aktive Generation.",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT":
+    "Inkrementelles Entdecken erfordert einen vorherigen Fingerabdruck.",
+  "error.reason.JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING":
+    "Der Papierkorb wird bereits geleert.",
+  "error.reason.JOB_FULL_HASH_BACKFILL_SHUTTING_DOWN":
+    "Das Nachtragen vollständiger Hashes wird beendet.",
+  "error.reason.JOB_LIBRARY_ACCESS_DENIED":
+    "Du hast keinen Zugriff auf diese Bibliothek.",
+  "error.reason.JOB_LIBRARY_DELETION_JOBS_INVALID":
+    "Jobs zum Löschen einer Bibliothek werden durch das Löschen der Bibliothek gestartet.",
+  "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
+    "Speicherortvorgänge müssen über die Speicherortvorgang-Mutation gestartet werden.",
+  "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
+    "Jobs zum Löschen von Mediendateien müssen über die Mediendatei-Löschmutation gestartet werden.",
+  "error.reason.JOB_NO_LIBRARIES": "Für diesen Job gibt es keine Bibliotheken.",
+  "error.reason.JOB_ONLY_RUN_CONFIGURED_SCHEDULE":
+    "Dieser Job kann nur nach seinem konfigurierten Zeitplan laufen.",
+  "error.reason.JOB_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Dieser Papierkorbeintrag wird nicht wiederhergestellt, weil sein ursprünglicher Pfad außerhalb der Bibliotheks-Stammordner liegt.",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_CANNOT_INCLUDE_SAME_ITEM_MORE_ONCE":
+    "Papierkorb-Stapel dürfen dasselbe Element nicht mehrfach enthalten.",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_LIMITED_ITEMS":
+    "Papierkorb-Stapel sind auf 250 Elemente begrenzt.",
+  "error.reason.JOB_RECYCLE_BIN_ITEM_REQUIRED":
+    "Wähle mindestens ein Element im Papierkorb aus.",
+  "error.reason.JOB_RECYCLE_ENTRY_NOT_FOUND":
+    "Der Papierkorbeintrag wurde nicht gefunden.",
+  "error.reason.JOB_RECYCLE_OPERATION_ALREADY_RUNNING":
+    "Für diesen Papierkorbeintrag läuft bereits ein Vorgang.",
+  "error.reason.JOB_RECYCLE_PURGE_JOBS_INVALID":
+    "Jobs zum endgültigen Löschen aus dem Papierkorb müssen über die Papierkorb-Mutation gestartet werden.",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING":
+    "Für diesen Papierkorbeintrag läuft bereits eine Wiederherstellung.",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS":
+    "Für eines der ausgewählten Ziele läuft bereits eine Wiederherstellung aus dem Papierkorb.",
+  "error.reason.JOB_RECYCLE_RESTORE_JOBS_INVALID":
+    "Wiederherstellungsjobs aus dem Papierkorb müssen über die Wiederherstellungs-Mutation gestartet werden.",
+  "error.reason.JOB_RECYCLE_RESTORE_PREVIEW_STALE":
+    "Die Vorschau der Wiederherstellung ist veraltet; prüfe die Konfliktauswahl erneut.",
+  "error.reason.JOB_REGULAR_FILE_REQUIRED":
+    "Das Wiederherstellungsziel wird nicht ersetzt, weil es keine reguläre Datei ist.",
+  "error.reason.JOB_REPLACE_RECYCLE_BIN_UNAVAILABLE":
+    "Die Datei wird nicht ersetzt, weil der Papierkorb nicht verfügbar ist.",
+  "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
+    "Das Wiederherstellungsziel hat sich nach der Bestätigung geändert; erstelle eine neue Vorschau und versuche dieses Element erneut.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
+    "Dieses geplante Skript läuft bereits.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
+    "Dieses geplante Skript ist deaktiviert.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_NO_LONGER_EXISTS":
+    "Dieses geplante Skript existiert nicht mehr.",
+  "error.reason.JOB_SCRIPT_NOT_FOUND": "Das Skript wurde nicht gefunden.",
+  "error.reason.JOB_SCRIPT_NOT_SCHEDULED_SCRIPT":
+    "Dieses Skript ist kein geplantes Skript.",
+  "error.reason.JOB_SELECTED_RECYCLE_ENTRIES_CANNOT_SHARE_SAME_RESTORE_DESTINATION":
+    "Ausgewählte Papierkorbeinträge dürfen nicht dasselbe Wiederherstellungsziel haben.",
+  "error.reason.JOB_SELECT_FILES_SEASONS_TITLES_REFRESH_SCORES":
+    "Wähle Dateien, Staffeln oder Titel aus, um die Bewertungen zu aktualisieren.",
+  "error.reason.JOB_SYMLINK_REFUSED":
+    "Das Wiederherstellungsziel wird nicht ersetzt, weil es ein Symlink ist.",
+  "error.reason.JOB_TITLE_DELETION_JOBS_INVALID":
+    "Jobs zum Löschen von Titeln müssen über die Titel-Löschmutation gestartet werden.",
+  "error.reason.JOB_TITLE_RENAME_JOBS_INVALID":
+    "Jobs zum Umbenennen von Titeln müssen über die Umbenennungs-Mutation gestartet werden.",
+  "error.reason.JOB_VIEW_RECYCLE_BIN_PERMISSION_DENIED":
+    "Du hast keine Berechtigung, den Papierkorb anzuzeigen.",
+  "error.reason.LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED":
+    "Das Tiefenlimit der automatischen Titelerkennung wurde erreicht.",
+  "error.reason.LIBRARY_BATCH_SIZE_OUT_OF_RANGE":
+    "Die Stapelgröße muss positiv sein.",
+  "error.reason.LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE":
+    "Die Sammlung gehört nicht zu diesem Titel.",
+  "error.reason.LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID":
+    "Ein konfigurierter Stammordner ist ungültig.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
+    "Standardbibliotheken können nicht gelöscht werden.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Für diesen Medientyp gibt es keine Standardbibliothek.",
+  "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
+    "Wähle eine Standardüberwachung, die diese Bibliothek unterstützt.",
+  "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
+    "Beim Löschen einer einzelnen Datei wird kein Verzeichnis gelöscht.",
+  "error.reason.LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS":
+    "Dieser Pfad wird nicht gelöscht, weil er außerhalb der konfigurierten Stammordner liegt.",
+  "error.reason.LIBRARY_DELETE_TARGET_PARENT_REQUIRED":
+    "Dieser Pfad wird nicht gelöscht, weil er kein übergeordnetes Verzeichnis hat.",
+  "error.reason.LIBRARY_DELETION_ALREADY_RUNNING":
+    "Diese Bibliothek wird bereits gelöscht.",
+  "error.reason.LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY":
+    "Der Zielordner enthält eine eigenständige oder ungeklärte Titelgrenze.",
+  "error.reason.LIBRARY_DESTINATION_OCCUPIED":
+    "Diese Datei wird nicht aus dem Papierkorb wiederhergestellt, weil ihr Ziel belegt ist.",
+  "error.reason.LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID":
+    "Ungültige optionale Gruppe im Folgenordner.",
+  "error.reason.LIBRARY_EPISODE_FOLDER_PATTERN_INVALID":
+    "Ungültiges Muster für den Folgenordner.",
+  "error.reason.LIBRARY_EPISODE_ID_REQUIRED":
+    "Mindestens eine Folgen-ID ist erforderlich.",
+  "error.reason.LIBRARY_EPISODE_SELECTION_REQUIRED":
+    "Mindestens eine Folge muss ausgewählt sein.",
+  "error.reason.LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND":
+    "Der externe Untertitel wurde nicht gefunden.",
+  "error.reason.LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE":
+    "Die ausstehende Importdatei konnte nicht dem ausgewählten Film zugeordnet werden.",
+  "error.reason.LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES":
+    "Die ausstehende Importdatei konnte nicht den ausgewählten Folgen zugeordnet werden.",
+  "error.reason.LIBRARY_FOLDER_NOT_TITLE_BOUNDARY":
+    "Der Zielordner enthält bereits andere Titelordner; er ist ein Ordnungsordner, kein Titelordner.",
+  "error.reason.LIBRARY_FOLDER_OWNERSHIP_CONFLICT":
+    "Ordner mit Zugehörigkeitskonflikten können nicht zugeordnet oder übernommen werden.",
+  "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
+    "Für den verknüpften Ordner muss die Zugehörigkeit vor dem Scan ausdrücklich geklärt werden.",
+  "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
+    "Die Datei für das Lebenszyklus-Löschen hat sich geändert; eine Neubewertung ist erforderlich.",
+  "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
+    "Der Fingerabdruck für das Lebenszyklus-Löschen hat sich geändert.",
+  "error.reason.LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED":
+    "Die Ziele des Lebenszyklus-Löschens haben sich geändert; eine Neubewertung ist erforderlich.",
+  "error.reason.LIBRARY_MEDIA_FILE_NOT_FOUND":
+    "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER":
+    "Die Medienidentität widerspricht dem vorgeschlagenen Titelordner.",
+  "error.reason.LIBRARY_MEDIA_ROOT_REQUIRED":
+    "Diese Datei wird weder gelöscht noch wiederhergestellt, weil keine konfigurierten Medien-Stammordner verfügbar sind.",
+  "error.reason.LIBRARY_NAME_REQUIRED": "Ein Bibliotheksname ist erforderlich.",
+  "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
+    "Für ein sicheres Löschen sind keine konfigurierten Stammordner verfügbar.",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "Dieser Titel hat Dateien, daher ändert sich seine Bibliotheksnummerierung nur zusammen mit der Umbenennung, die sie verschiebt.",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "Dieser ausstehende Import wartet nicht auf eine Wahl der Bibliotheksnummerierung.",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "Einige Dateien können nicht auf die neue Nummerierung umgestellt werden, daher wurde sie nicht geändert.",
+  "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
+    "Eine oder mehrere ausgewählte Folgen gehören nicht zum Zieltitel.",
+  "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
+    "Nur von einem Anbieter heruntergeladene Untertitel können gesperrt werden.",
+  "error.reason.LIBRARY_OWNED_FOLDER_UNAVAILABLE":
+    "Der zugehörige Ordner ist nicht verfügbar.",
+  "error.reason.LIBRARY_PATH_CANNOT_ESCAPE_ROOT":
+    "Der Pfad darf seinen Stammordner nicht verlassen.",
+  "error.reason.LIBRARY_PATH_COMPONENT_INVALID":
+    "Der Pfad oder die Benennungsvorlage enthält einen ungültigen Pfadbestandteil; verwende nur relative, nicht leere Bestandteile außer . und ..",
+  "error.reason.LIBRARY_PATH_INVALID": "Der Pfad muss absolut sein.",
+  "error.reason.LIBRARY_PATH_NOT_DIRECTORY":
+    "Der Bibliothekspfad ist kein Verzeichnis.",
+  "error.reason.LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Dieser Pfad wird weder gelöscht noch wiederhergestellt, weil er außerhalb der konfigurierten Medien-Stammordner liegt.",
+  "error.reason.LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED":
+    "Dieser ausstehende Import wird bereits geklärt.",
+  "error.reason.LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH":
+    "Das Verzeichnis des ausstehenden Imports enthält keine Dateien zum Zuordnen.",
+  "error.reason.LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE":
+    "Der ausstehende Import hat keinen bekannten Titel.",
+  "error.reason.LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE":
+    "Die Datei des ausstehenden Imports ist nicht verfügbar.",
+  "error.reason.LIBRARY_PENDING_IMPORT_ID_REQUIRED":
+    "Eine ID für den ausstehenden Import ist erforderlich.",
+  "error.reason.LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE":
+    "Zu viele ausstehende Importe, um sie auf einmal zu ignorieren.",
+  "error.reason.LIBRARY_PENDING_IMPORT_NOT_FOUND":
+    "Der ausstehende Import wurde nicht gefunden.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES":
+    "Der Pfad des ausstehenden Imports ist ein Ordner, keine Datei, und kann daher keinen Folgen zugeordnet werden. Seine veraltete Titelverknüpfung wurde entfernt; lade die ausstehenden Importe neu und ordne den Ordner erneut einem Titel zu.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_INVALID":
+    "Der Pfad des ausstehenden Imports fehlt oder ist ungültig.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE":
+    "Der Pfad des ausstehenden Imports ist keine Datei.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY":
+    "Der Pfad des ausstehenden Imports ist weder Datei noch Verzeichnis.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER":
+    "Der Pfad des ausstehenden Imports hat keinen übergeordneten Ordner.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE":
+    "Der Pfad des ausstehenden Imports ist nicht verfügbar.",
+  "error.reason.LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING":
+    "Der ausstehende Import erfordert eine ausdrückliche Zuordnung zu Folgen.",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER":
+    "Der erfasste Medienpfad hat keinen Ordner.",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "Der erfasste Medienpfad liegt außerhalb des Ordners seines Titels.",
+  "error.reason.LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "Der erfasste Untertitelpfad liegt außerhalb des Ordners seines Titels.",
+  "error.reason.LIBRARY_RECYCLE_BIN_PATH_UNSAFE":
+    "Diese Datei wird nicht in den Papierkorb verschoben, weil der Papierkorbpfad unsicher ist.",
+  "error.reason.LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID":
+    "Die ID des Papierkorbeintrags ist keine gültige ID.",
+  "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
+    "Diese Datei wird weder gelöscht noch wiederhergestellt, weil sie keine reguläre Datei ist.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
     "Umbenennen ist für diesen Medientyp ausgeschaltet.",
+  "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
+    "Für diesen Titel läuft bereits eine Umbenennung.",
+  "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP":
+    "Die ausgewählten Titelordner überschneiden sich.",
+  "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
+    "Der vorgeschlagene Umbenennungspfad liegt außerhalb seines Bibliotheks-Stammordners.",
   "error.reason.LIBRARY_RENAME_STALE_PLAN":
     "Die Dateien haben sich nach der Vorschau der Umbenennung geändert. Zeige die Vorschau erneut an.",
+  "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
+    "Die angeforderte Facette passt nicht zur Facette des Titels.",
+  "error.reason.LIBRARY_RESOURCE_NOT_FOUND":
+    "Die Bibliothek wurde nicht gefunden.",
+  "error.reason.LIBRARY_ROOTS_NOT_CONFIGURED":
+    "Für diesen Medientyp sind keine Bibliotheks-Stammordner konfiguriert.",
+  "error.reason.LIBRARY_ROOT_ALREADY_ASSIGNED":
+    "Dieser Bibliotheks-Stammordner wird bereits von einer anderen Bibliothek verwendet.",
+  "error.reason.LIBRARY_ROOT_CANNOT_USED":
+    "Dieser Bibliotheks-Stammordner kann nicht verwendet werden.",
+  "error.reason.LIBRARY_ROOT_DUPLICATED":
+    "Bibliotheks-Stammordner müssen innerhalb einer Bibliothek eindeutig sein.",
+  "error.reason.LIBRARY_ROOT_ID_DUPLICATED":
+    "Derselbe Stammordner ist zweimal aufgeführt. Behalte für jeden Stammordner nur einen Eintrag.",
+  "error.reason.LIBRARY_ROOT_REMOVAL_MISMATCH":
+    "Die zum Entfernen bestätigten Stammordner passen nicht mehr zum Speichern. Lade die Bibliothek neu und versuche es erneut.",
+  "error.reason.LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED":
+    "Dieses Speichern würde nicht bestätigte Stammordner entfernen. Lade die Bibliothek neu und prüfe die Stammordner vor dem Speichern.",
+  "error.reason.LIBRARY_ROOT_ID_REQUIRED":
+    "Dieser Ordner ist bereits ein Stammordner dieser Bibliothek. Behalte den vorhandenen Stammordner, statt ihn erneut hinzuzufügen.",
+  "error.reason.LIBRARY_ROOT_REQUIRED":
+    "Bibliotheken benötigen mindestens einen Stammordner.",
+  "error.reason.LIBRARY_ROOT_TITLES_BUSY":
+    "Ein Titel unter einem zu entfernenden Stammordner wird gerade verschoben oder gelöscht. Versuche es erneut, wenn das abgeschlossen ist.",
+  "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
+    "Ein Bibliotheksscan läuft bereits.",
+  "error.reason.LIBRARY_SCAN_CANCEL_UNAVAILABLE":
+    "Die Bibliotheksscan-Sitzung kann nicht abgebrochen werden.",
+  "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
+    "Der Ordner ist keine gültige Titelgrenze für den Scan.",
+  "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
+    "Die Bibliotheksscan-Sitzung wurde nicht gefunden.",
+  "error.reason.LIBRARY_SCAN_UNSUPPORTED":
+    "Für diese Facette wird kein Bibliotheksscan unterstützt.",
+  "error.reason.LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES":
+    "Bereichsbezogenes Löschen per Richtlinie kann keine Verzeichnisse entfernen.",
+  "error.reason.LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT":
+    "Der ausgewählte Ordner ist ein Ordnungsordner oder enthält gemischte Titel; wähle den Titelordner, der die Medien enthält.",
+  "error.reason.LIBRARY_SYMLINK_REFUSED":
+    "Diese Datei wird weder gelöscht noch wiederhergestellt, weil sie ein Symlink ist.",
+  "error.reason.LIBRARY_TEMPLATE_BRACES_UNBALANCED":
+    "Die Benennungsvorlage enthält eine nicht geschlossene Klammer.",
+  "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
+    "Die Benennungsvorlage muss ein Identitäts-Token enthalten.",
+  "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
+    "Die optionale Gruppe der Vorlage ist ungültig.",
+  "error.reason.LIBRARY_TEMPLATE_REQUIRED":
+    "Eine Umbenennungsvorlage ist erforderlich.",
+  "error.reason.LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED":
+    "Die Benennungsvorlage verwendet ein nicht unterstütztes Token.",
+  "error.reason.LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY":
+    "Der Titel existiert bereits in dieser Bibliothek.",
+  "error.reason.LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY":
+    "Das Titelverzeichnis ist kein Verzeichnis.",
+  "error.reason.LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE":
+    "Der Titelordner überschneidet sich mit einem anderen Titel; Medien werden nicht gelöscht.",
+  "error.reason.LIBRARY_TITLE_IDENTITY_REQUIRED":
+    "Eine Titelidentität ist erforderlich.",
+  "error.reason.LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED":
+    "Doppelte Titel-ID in der Umbenennungsanfrage.",
+  "error.reason.LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES":
+    "Der Bibliotheksscan eines Titels wird nur für Titel mit Folgen unterstützt.",
+  "error.reason.LIBRARY_TITLE_NO_OWNED_FOLDER":
+    "Der Titel hat keinen eigenen Ordner.",
+  "error.reason.LIBRARY_TITLE_NO_RECORDED_MEDIA":
+    "Der Titel hat keine erfassten Medien.",
+  "error.reason.LIBRARY_TITLE_REQUIRED":
+    "Zum Umbenennen ist mindestens ein Titel erforderlich.",
+  "error.reason.LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN":
+    "Nicht geschlossenes Token im Folgenordner.",
+  "error.reason.LIST_ACCOUNT_DISABLED": "Das Konto ist deaktiviert.",
+  "error.reason.LIST_ACCOUNT_LINK_NOT_FOUND":
+    "Die Kontoverknüpfung der Liste wurde nicht gefunden.",
+  "error.reason.LIST_ACCOUNT_NOT_FOUND":
+    "Das Listenkonto wurde nicht gefunden.",
+  "error.reason.LIST_ADD_SEARCH_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "Hinzufügen und Suchen erfordern die Berechtigung zur Titelverwaltung.",
+  "error.reason.LIST_COULD_NOT_START_ACCOUNT_LINK":
+    "Die Kontoverknüpfung konnte nicht gestartet werden.",
+  "error.reason.LIST_DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "Änderungen beim Verlassen der Liste erfordern die Berechtigung zur Titelverwaltung.",
+  "error.reason.LIST_EXCLUSION_NOT_FOUND":
+    "Der Listenausschluss wurde nicht gefunden.",
+  "error.reason.LIST_OWNER_DISABLED": "Der Besitzer der Liste ist deaktiviert.",
+  "error.reason.LIST_OWNER_NOT_FOUND":
+    "Der Besitzer der Liste wurde nicht gefunden.",
+  "error.reason.LIST_PERSONAL_LISTS_NOT_ALLOWED_MEMBER":
+    "Persönliche Listen sind für dieses Mitglied nicht erlaubt.",
+  "error.reason.LIST_PROVIDER_NOT_FOUND":
+    "Der Listenanbieter wurde nicht gefunden.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
     "Das Konto dieser Liste hat sich während der Anfrage geändert. Lade die Seite neu und versuche es erneut.",
+  "error.reason.LIST_SUBSCRIPTION_NOT_FOUND":
+    "Das Listenabonnement wurde nicht gefunden.",
+  "error.reason.LIST_TITLE_NOT_FOUND": "Der Titel wurde nicht gefunden.",
+  "error.reason.LIST_USER_NOT_FOUND": "Der Benutzer wurde nicht gefunden.",
+  "error.reason.LOCATION_CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER":
+    "Der Katalog kann keine Datei außerhalb des erfassten Ordners des Titels zuordnen. Korrigiere zuerst seine Ordnerzuordnung.",
+  "error.reason.LOCATION_CATALOG_PATH_AMBIGUOUS":
+    "Der Katalogpfad für diesen Titel ist mehrdeutig. Korrigiere seine Ordnerzuordnung, bevor du ihn verschiebst.",
+  "error.reason.LOCATION_CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE":
+    "Der bestätigte Plan enthält keine Anweisungen für diesen Titel.",
+  "error.reason.LOCATION_COULD_NOT_COMPARE":
+    "Die Dateien konnten nicht verglichen werden. Prüfe, ob sie lesbar sind, und versuche es erneut; die Quelle wurde behalten.",
+  "error.reason.LOCATION_DESTINATION_CHANGED_DURING_COMPARISON":
+    "Das Ziel hat sich während des Vergleichs geändert. Die Quelle wurde behalten; versuche es erneut, wenn sich die Dateien nicht mehr ändern.",
+  "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
+    "Die Kopie am Ziel enthält nicht mehr den Inhalt, den diese Verschiebung als identisch mit der Quelle nachgewiesen hat. Die Quelle wurde behalten; versuche es erneut, um die Dateien neu zu vergleichen.",
+  "error.reason.LOCATION_DESTINATION_NO_SPACE":
+    "Am Ziel ist nicht genug freier Speicher für diese Datei. Die Quelle wurde behalten; schaffe dort Platz und versuche es erneut.",
+  "error.reason.LOCATION_DESTINATION_OCCUPIED":
+    "Der Bereitstellungspfad am Ziel ist durch eine Datei belegt, die diese Verschiebung nicht geschrieben hat. Beide Dateien wurden behalten; verschiebe oder entferne diese Datei und versuche es erneut.",
+  "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
+    "Scryer darf diese Datei am Ziel nicht schreiben. Die Quelle wurde behalten; prüfe die Berechtigungen des Ordners und versuche es erneut.",
+  "error.reason.LOCATION_DESTINATION_REQUIRED":
+    "Wähle eine Zielbibliothek oder einen Ziel-Stammordner.",
+  "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
+    "Der Zieltitel wurde nicht gefunden.",
+  "error.reason.LOCATION_EXISTING_PATH_NOT_REGULAR_FILE":
+    "Ein vorhandener Pfad ist keine reguläre Datei. Kläre den kollidierenden Pfad und versuche es erneut; die Quelle wurde behalten.",
+  "error.reason.LOCATION_FILE_CHANGED_BEFORE_SOURCE_CLEANUP":
+    "Eine Datei hat sich vor der Bereinigung der Quelle geändert. Die Quelle wurde behalten; versuche es erneut, um sie neu zu vergleichen.",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_BEING_COMPARED":
+    "Eine Datei hat sich während des Vergleichs geändert. Die Quelle wurde behalten; versuche es erneut, wenn sich die Dateien nicht mehr ändern.",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_HASHING":
+    "Die Datei hat sich während des Hashens geändert.",
+  "error.reason.LOCATION_FOLDER_ALREADY_OWNED_TITLE":
+    "Der Ordner gehört bereits einem anderen Titel; wähle Tauschen oder Übernehmen.",
+  "error.reason.LOCATION_FOLDER_NOT_INSIDE_ROOT_LIBRARY":
+    "Der Ordner liegt nicht in einem Stammordner dieser Bibliothek.",
+  "error.reason.LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE":
+    "Der Ordner gehört keinem anderen Titel, daher trifft diese Lösung nicht zu.",
+  "error.reason.LOCATION_FOLDER_NOT_TITLE_BOUNDARY":
+    "Der Ordner ist ein Bibliotheks-Stammordner, kein Titelordner.",
+  "error.reason.LOCATION_FOLDER_PATH_REQUIRED":
+    "Ein Ordnerpfad ist erforderlich.",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_ALREADY_RUNNING":
+    "Das Nachtragen vollständiger Hashes läuft bereits.",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_CANCELLED":
+    "Das Nachtragen vollständiger Hashes wurde abgebrochen.",
+  "error.reason.LOCATION_LIBRARY_NOT_FOUND":
+    "Die Bibliothek wurde nicht gefunden.",
+  "error.reason.LOCATION_LIBRARY_ROOT_NOT_FOUND":
+    "Der Bibliotheks-Stammordner wurde nicht gefunden.",
+  "error.reason.LOCATION_MERGE_TITLE_INTO_BLOCKED":
+    "Das Zusammenführen dieser Titel ist blockiert.",
+  "error.reason.LOCATION_MERGE_UNAVAILABLE":
+    "Die Zusammenführung hat keine gültige Identitätszuordnung.",
+  "error.reason.LOCATION_MORE_ONE_CATALOG_RECORD_WOULD_POINT":
+    "Mehr als ein Katalogeintrag würde auf denselben Pfad zeigen. Kläre diesen Katalogkonflikt, bevor du die manuelle Verschiebung bestätigst.",
+  "error.reason.LOCATION_OPERATION_NOT_FOUND":
+    "Der Speicherortvorgang wurde nicht gefunden.",
+  "error.reason.LOCATION_OPERATION_SOURCE_LIBRARIES_UNAVAILABLE":
+    "Die Quellbibliotheken des Speicherortvorgangs sind nicht verfügbar.",
+  "error.reason.LOCATION_OPERATION_STILL_RUNNING":
+    "Dieser Speicherortvorgang läuft noch; brich ihn ab oder warte, bis er beendet ist.",
+  "error.reason.LOCATION_OWNERSHIP_BUSY":
+    "Ein Speicherortvorgang bearbeitet diese Elemente gerade.",
+  "error.reason.LOCATION_PATH_COMPONENT_INVALID":
+    "Der Ordner darf keine Bestandteile . oder .. enthalten.",
+  "error.reason.LOCATION_PATH_NOT_FOUND": "Der Pfad wurde nicht gefunden.",
+  "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Der ausgewählte Ordner führt aus seinem Bibliotheks-Stammordner heraus.",
+  "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":
+    "Der erfasste Ordner des Titels ist ein Bibliotheks-Stammordner, kein Ordner zum Tauschen; übernimm stattdessen den Ordner.",
+  "error.reason.LOCATION_RECOVERY_ALREADY_RUNNING":
+    "Die Wiederherstellung läuft bereits.",
+  "error.reason.LOCATION_RECOVERY_COMMIT_RECEIPT_REQUIRED":
+    "Die Wiederherstellung wurde bereits übernommen; eine fehlende Quittung kann keine weitere Kopie autorisieren.",
+  "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
+    "Das Limit für die Inhaltserkennung wurde erreicht.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
     "Keiner der übergeordneten Ordner des Wiederherstellungsziels existiert.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
+    "Das Wiederherstellungsziel ist kein gültiger Titelordner.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
+    "Das Ziel hat sich während der Inhaltserkennung geändert.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CLAIM_FAILED":
+    "Das Ziel konnte nicht beansprucht werden; Original- und bereitgestellte Dateien wurden behalten.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH":
+    "Der Inhalt am Ziel stimmt nicht überein; beide Dateien wurden behalten.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
+    "Mehrere Zieldateien passen zum Hash der fehlenden Quelle.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
     "Keine Zieldatei passt zum Hash des vollständigen Inhalts der fehlenden Quelle.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
+    "Mehr als eine Zieldatei hat den Namen und die Größe der fehlenden Quelle.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
+    "Keine Zieldatei hat den Namen und die Größe der fehlenden Quelle.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
+    "Das Inventarlimit für das erzeugte Ziel wurde überschritten.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
     "Der Wiederherstellungsplan hat kein Ziel.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
+    "Das Ziel liegt außerhalb der Bibliothek des Titels.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
+    "Ein anderer Titel besitzt einen überlappenden Zielordner.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY":
+    "Das übergeordnete Element des Wiederherstellungsziels ist kein Verzeichnis.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_REQUIRED":
+    "Das Ziel hat kein übergeordnetes Verzeichnis.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PATH_INVALID":
+    "Die Dateiziele der Wiederherstellung kollidieren oder verlassen den Titelordner.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_RECORD_CONFLICT":
+    "Ein Ziel ist bereits einem anderen Medieneintrag zugeordnet.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ROOT_UNPROVEN":
+    "Kein nachgewiesener Ziel-Stammordner.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNPROVEN":
+    "Kein nachgewiesenes Ziel.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNRELATED_CONTENT":
+    "Das erzeugte Ziel enthält fremde Inhalte; die Zugehörigkeit bleibt ungeklärt.",
+  "error.reason.LOCATION_RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN":
+    "Die Wiederherstellung folgt keinen Pfaden mit Punktsegmenten.",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNAVAILABLE":
+    "Die Dateisystemidentität ist nicht verfügbar.",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNSUPPORTED":
+    "Die Dateisystemidentität wird nicht unterstützt.",
+  "error.reason.LOCATION_RECOVERY_FILE_NOT_IN_PLAN":
+    "Die Wiederherstellungsdatei ist nicht im gespeicherten Plan enthalten.",
+  "error.reason.LOCATION_RECOVERY_FILE_OWNERSHIP_CONFLICT":
+    "Ein anderer Titel verfolgt eine Quell- oder Zieldatei.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED":
+    "Das Limit für die Ordnererkennung wurde erreicht; keine automatische Reparatur.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_AMBIGUOUS":
+    "Mehrere Ordner kennzeichnen diesen Titel.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED":
+    "Die genaue Ordneridentität hat sich geändert; die Zugehörigkeit bleibt ungeklärt.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN":
+    "Weder Medien noch ein Ordner mit genauer ID belegen die Zugehörigkeit.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH":
+    "Die Identität des verfolgten Ordners widerspricht dem Titel.",
+  "error.reason.LOCATION_RECOVERY_FULL_HASH_REQUIRED":
+    "Vollständiger Hash fehlt.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH":
+    "Das erzeugte Ziel ist nicht der erfasste Ordner dieser Wiederherstellung.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY":
+    "Das erzeugte Ziel ist kein Verzeichnis.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_UNCLAIMED":
+    "Das erzeugte Ziel existiert bereits ohne Nachweis der Zugehörigkeit.",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_EVIDENCE_CONFLICT":
+    "Die Nachweise zur Ordneridentität widersprechen sich.",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_SIDECAR_INVALID":
+    "Die Identitäts-Begleitdatei wird nicht unterstützt oder ist zu groß.",
+  "error.reason.LOCATION_RECOVERY_INDEPENDENT_COPY_REQUIRED":
+    "Die Wiederherstellung erfordert eine eigenständige Kopie am Ziel, keinen Hardlink.",
+  "error.reason.LOCATION_RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR":
+    "Die Medien liegen nicht lose im beschädigten übergeordneten Ordner.",
+  "error.reason.LOCATION_RECOVERY_MEDIA_PARENT_REQUIRED":
+    "Die Medien haben keinen übergeordneten Ordner.",
+  "error.reason.LOCATION_RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED":
+    "Die Wiederherstellung erfordert einen absoluten, nativen Dateisystempfad.",
+  "error.reason.LOCATION_RECOVERY_OWNERSHIP_CHANGED":
+    "Die Zugehörigkeit des Titels hat sich geändert; die Originale wurden behalten.",
+  "error.reason.LOCATION_RECOVERY_PATH_UNAVAILABLE":
+    "Der Wiederherstellungspfad ist nicht verfügbar.",
+  "error.reason.LOCATION_RECOVERY_PLAN_NOT_FOUND":
+    "Der Wiederherstellungsplan wurde nicht gefunden.",
+  "error.reason.LOCATION_RECOVERY_PLAN_UNSUPPORTED":
+    "Nicht unterstützter Wiederherstellungsplan.",
+  "error.reason.LOCATION_RECOVERY_RECYCLE_STORAGE_OVERLAP":
+    "Das Wiederherstellungsziel überschneidet sich mit dem konfigurierten Papierkorbspeicher.",
+  "error.reason.LOCATION_RECOVERY_REGULAR_FILE_REQUIRED":
+    "Die Wiederherstellung erfordert eine reguläre Datei.",
+  "error.reason.LOCATION_RECOVERY_REPARSE_POINT_FORBIDDEN":
+    "Die Wiederherstellung folgt keinen Reparse-Points.",
+  "error.reason.LOCATION_RECOVERY_ROOTS_CHANGED":
+    "Die Bibliotheks-Stammordner haben sich geändert; die Wiederherstellung braucht einen neuen Plan.",
+  "error.reason.LOCATION_RECOVERY_ROOTS_REQUIRED":
+    "Die Bibliothek des Titels hat keine konfigurierten Stammordner.",
+  "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
+    "Die Zugehörigkeit des Titels ist kein Fall eines beschädigten Stammordners.",
   "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
     "Der Bibliotheksstamm für diese Wiederherstellung ist nicht mehr eingerichtet.",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
+    "Der ausgewählte Stammordner wurde nicht gefunden.",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
+    "Der ausgewählte Stammordner liegt nicht unterhalb des beschädigten übergeordneten Ordners.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
     "Sowohl die Quelle als auch das Ziel fehlen.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED":
+    "Die Quelle hat sich während der Prüfung geändert.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
+    "Für die fehlende Quelle gibt es keinen Nachweis des vollständigen Inhalts.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FILENAME_REQUIRED":
+    "Der Dateiname der Quelle ist nicht verfügbar.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FULL_HASH_REQUIRED":
+    "Für die fehlende Quelle gibt es keinen bestätigten vollständigen Hash.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_LOCATION_UNPROVEN":
+    "Die verfolgte Quelle liegt weder im nachgewiesenen Ordner noch lose im beschädigten übergeordneten Ordner.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_PARENT_UNAVAILABLE":
+    "Das übergeordnete Verzeichnis der Quelle ist nicht verfügbar.",
+  "error.reason.LOCATION_RECOVERY_SYMLINK_FORBIDDEN":
+    "Die Wiederherstellung folgt keinen symbolischen Links.",
+  "error.reason.LOCATION_RECOVERY_TITLE_CHANGED":
+    "Der Titel hat sich während der Wiederherstellung geändert; die ursprünglichen Zuordnungen wurden behalten.",
+  "error.reason.LOCATION_RECOVERY_TITLE_NOT_FOUND":
+    "Der Titel wurde nicht gefunden.",
+  "error.reason.LOCATION_RECOVERY_TRACKED_MEDIA_CHANGED":
+    "Die verfolgten Medien haben sich geändert; die Originale wurden behalten.",
+  "error.reason.LOCATION_RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED":
+    "Die zugehörige Mediendatei konnte nicht übertragen werden. Ihre Begleitdateien wurden behalten.",
+  "error.reason.LOCATION_RELATED_MEDIA_TRANSFER_INTERRUPTED":
+    "Die Übertragung der zugehörigen Medien wurde unterbrochen. Die Quelle wurde behalten.",
+  "error.reason.LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY":
+    "Eine Stammordner-Verschiebung umfasst eine Bibliothek; wähle eine Zielbibliothek für eine Auswahl, die mehrere umfasst.",
+  "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED":
+    "Wähle einen neuen Pfad für diesen Stammordner.",
   "error.reason.LOCATION_ROOT_NOT_FOUND":
     "Dieser Stammordner ist kein eingerichteter Stamm der Bibliothek.",
+  "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
+    "Der ausgewählte Ordner überschneidet sich mit dem Ordner eines anderen Titels; an der Zugehörigkeit wurde nichts geändert.",
+  "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
+    "In dieser Auswahl gibt es nichts zu verschieben.",
+  "error.reason.LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK":
+    "Eine Bereinigung hat die Quelle beiseitegelegt, um sie von ihrer Kopie zu unterscheiden, und konnte sie nicht unter ihrem eigenen Namen zurücklegen. Sie bleibt dort, wo sie beiseitegelegt wurde, und es wurde nichts entfernt.",
+  "error.setAsideSourceKeptNamed":
+    "Eine Bereinigung hat die Quelle beiseitegelegt, um sie von ihrer Kopie zu unterscheiden, und konnte sie nicht unter ihrem eigenen Namen zurücklegen. Sie liegt unter {{leftBehindPath}}, und es wurde nichts entfernt.",
+  "error.reason.LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP":
+    "Die Quelle hat sich vor der Bereinigung geändert; sie wurde behalten.",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT":
+    "Die Quelle hat sich beim Ablegen der Datei geändert.",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_TRANSFER":
+    "Die Quelle hat sich während der Übertragung geändert. Sie wurde behalten; versuche es erneut, wenn sich die Datei nicht mehr ändert.",
+  "error.reason.LOCATION_SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP":
+    "Quelle oder Ziel haben sich vor der Bereinigung geändert.",
+  "error.reason.LOCATION_SOURCE_DESTINATION_SAME_PATH":
+    "Quelle und Ziel sind derselbe Pfad.",
+  "error.reason.LOCATION_STALE_PLAN":
+    "Der Plan hat sich geändert. Erstelle die Vorschau erneut.",
+  "error.reason.LOCATION_TITLE_OWNS_NO_FOLDER_SWAP":
+    "Dieser Titel besitzt keinen Ordner zum Tauschen; übernimm stattdessen den Ordner.",
+  "error.reason.LOCATION_TITLE_SELECTION_REQUIRED":
+    "Wähle mindestens einen Titel zum Verschieben aus.",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED":
+    "Die übertragene Datei muss erneut überprüft werden, bevor ihr Katalogeintrag aktualisiert werden kann.",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION":
+    "Die Überprüfung der übertragenen Datei ist nicht abgeschlossen. Ihr Katalogeintrag blieb unverändert.",
+  "error.reason.LOCATION_UNPROVEN_LINK_NOT_REMOVED":
+    "Für eine am Ziel angelegte Verknüpfung ließ sich nicht nachweisen, dass sie auf die Quelle zeigt, und sie konnte nicht entfernt werden; sie liegt daher noch dort. Die Quelle wurde behalten; prüfe diesen Pfad, bevor du es erneut versuchst.",
+  "error.reason.LOCATION_VERIFICATION_FAILED":
+    "Die Überprüfung der übertragenen Datei ist fehlgeschlagen.",
+  "error.reason.LOCATION_VERIFICATION_MISMATCH":
+    "Das Ziel hat die Überprüfung nicht bestanden.",
+  "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY":
+    "Diese Regel hat bereits Aktionen in deiner Bibliothek ausgeführt, und durch das Löschen ginge die Aufzeichnung darüber verloren. Setze sie stattdessen auf „Deaktiviert“: Die Regel stoppt sofort und ihr Verlauf bleibt erhalten.",
+  "error.reason.LIFECYCLE_FILE_COVERAGE_AMBIGUOUS":
+    "Mehrdeutige Dateiabdeckung im Lebenszyklus.",
+  "error.reason.LIFECYCLE_ARM_COUNT_MISMATCH":
+    "Die Zahl der Kandidaten hat sich geändert. Prüfe die aktuelle Zahl, bevor du scharf schaltest.",
+  "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
+    "Das Löschen untergeordneter Elemente erfordert eine Folge oder Staffel.",
+  "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
+    "Diese Regel verfolgt gerade Titel, und durch das Löschen würden sie spurlos verworfen. Setze sie stattdessen auf „Deaktiviert“ oder entferne zuerst die Kandidaten.",
+  "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
+    "DeleteFiles hat eine inkompatible Unmonitor-Voraussetzung.",
+  "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
+    "DeleteFiles erfordert einen vorherigen Unmonitor-Schritt.",
+  "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
+    "Der Lebenszyklus-Ausschluss wurde nicht gefunden.",
+  "error.reason.LIFECYCLE_FIELD_REQUIRED": "Ein Pflichtfeld ist leer.",
+  "error.reason.LIFECYCLE_FILE_OWNERSHIP_CHANGED":
+    "Die Dateizugehörigkeit im Lebenszyklus hat sich geändert.",
+  "error.reason.LIFECYCLE_FILE_TARGETS_CHANGED":
+    "Die Dateiziele des Lebenszyklus haben sich geändert; eine weitere Auswertung ist erforderlich.",
+  "error.reason.LIFECYCLE_GRACE_PERIOD_INVALID":
+    "Die Schonfrist muss null oder mehr Tage betragen.",
+  "error.reason.LIFECYCLE_GRACE_PERIOD_OUT_OF_RANGE":
+    "Die Schonfrist darf höchstens 3650 Tage (zehn Jahre) betragen.",
+  "error.reason.LIFECYCLE_MOVIE_HAS_NO_EPISODES":
+    "Filme haben keinen Folgenbestand.",
+  "error.reason.LIFECYCLE_PERSON_TARGETING_PERMISSION_REQUIRED":
+    "Diese Regel liest Angaben über bestimmte Personen, daher erfordert das Speichern die Berechtigung zur Rechteverwaltung. Bitte einen Administrator, sie zu speichern, oder formuliere die Regel ohne diese Angaben.",
+  "error.reason.LIFECYCLE_PREVIEW_TITLE_LIMIT_EXCEEDED":
+    "Die Vorschau akzeptiert höchstens 50 Titel.",
+  "error.reason.LIFECYCLE_PREVIEW_SUBJECT_COUNT_OUT_OF_RANGE":
+    "Die Vorschau erfordert zwischen einem und fünfzig Elementen.",
+  "error.reason.LIFECYCLE_PREVIEW_SUBJECT_OUTSIDE_LIBRARIES":
+    "Ein Vorschauelement fehlt, liegt außerhalb der Bibliotheken der Regel oder gehört nicht zu den ausgewählten Titeln und dem Bereich.",
+  "error.reason.LIFECYCLE_RULE_CHANGED_WHILE_CONFIRMING":
+    "Die Regel hat sich während der Bestätigung geändert; prüfe sie erneut, bevor du das Löschen scharf schaltest.",
+  "error.reason.LIFECYCLE_ARM_CONFIRMATION_STALE":
+    "Die Regelkonfiguration muss erneut geprüft werden, bevor du das Löschen scharf schaltest; öffne die Bestätigung erneut.",
+  "error.reason.LIFECYCLE_RULE_EVALUATION_FAILED":
+    "Die Regelauswertung ist fehlgeschlagen.",
+  "error.reason.LIFECYCLE_RULE_COMPILE_FAILED":
+    "Die Lebenszyklusregel konnte nicht kompiliert werden.",
+  "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
+    "Der Lebenszyklus-Regelsatz wurde nicht gefunden.",
+  "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
+    "Diese Regel wird mit Scryer ausgeliefert und kann nicht bearbeitet werden. Du kannst sie ansehen und ihren Zustand ändern.",
+  "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
+    "Diese Regel wird mit Scryer ausgeliefert und kann nicht gelöscht werden. Setze sie stattdessen auf „Deaktiviert“.",
+  "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
+    "Diese Regel wird mit Scryer ausgeliefert und kann nicht umbenannt werden.",
+  "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
+    "Der Quelltext der Lebenszyklusregel ist ungültig.",
+  "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
+    "Die Aktion dieser Regel ändert nie etwas, daher kann sie nur als Probelauf ausgeführt werden.",
+  "error.reason.LIFECYCLE_RULE_VALIDATION_FAILED":
+    "Die Regelprüfung ist fehlgeschlagen.",
+  "error.reason.LIFECYCLE_SEQUENCE_STEP_PARAMETERS_INVALID":
+    "Die Parameter eines Lebenszyklus-Sequenzschritts sind ungültig.",
+  "error.reason.LIFECYCLE_SUBJECT_ID_REQUIRED":
+    "Eine ID für das Lebenszyklus-Element ist erforderlich.",
+  "error.reason.LIFECYCLE_SUBJECT_KIND_INVALID":
+    "Ungültige Art des Lebenszyklus-Elements.",
+  "error.reason.LIFECYCLE_SUBJECT_NOT_FOUND":
+    "Das Lebenszyklus-Element wurde nicht gefunden oder gehört nicht mehr zu diesem Titel.",
+  "error.reason.LIFECYCLE_CANDIDATE_TITLE_MISMATCH":
+    "Die Identität des Kandidaten zum Aufheben der Überwachung passt nicht zu seinem Titel.",
+  "error.reason.MEDIA_ANALYSIS_INVALID":
+    "Das Ergebnis der Medienanalyse ist ungültig.",
+  "error.reason.MEDIA_ARTWORK_WORKER_COUNT_INVALID":
+    "Die Zahl der Artwork-Worker muss zwei oder vier sein.",
+  "error.reason.MEDIA_CACHED_AVIF_INVALID":
+    "Der JPEG-Encoder für den Cache hat ungültiges AVIF geliefert.",
+  "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
+    "Das zwischengespeicherte Bild ist kein JPEG.",
+  "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
+    "Das zwischengespeicherte JPEG konnte nicht dekodiert werden.",
+  "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":
+    "Ungültige Größe des zwischengespeicherten JPEG oder ungültige Zielbreite.",
+  "error.reason.MEDIA_CACHED_JPEG_KIND_UNSUPPORTED":
+    "Nicht unterstützte Art des zwischengespeicherten JPEG.",
+  "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE":
+    "Das zwischengespeicherte JPEG überschreitet die Größengrenze für Quellen.",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
+    "Die Verlängerung des Anspruchs muss in der Zukunft liegen.",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
+    "Die Verlängerung des Anspruchs muss eine aktive, befristete Reservierung verlängern.",
+  "error.reason.MEDIA_COLLECTION_NOT_FOUND":
+    "Die Sammlung wurde nicht gefunden.",
+  "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
+    "Mindestens ein Sammlungsfeld muss angegeben werden.",
+  "error.reason.MEDIA_DESTINATION_LIBRARY_NOT_FOUND":
+    "Die Zielbibliothek wurde nicht gefunden.",
+  "error.reason.MEDIA_DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE":
+    "Die Disc-Analyse muss geprüft werden, bevor Folgen verfügbar gemacht werden können.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE":
+    "Disc-Folgenzuordnungen erfordern ein ISO-Image.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_DUPLICATE":
+    "Doppelte Disc-Folgenzuordnung.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_INVALID":
+    "Ungültige oder unvollständige Disc-Folgenzuordnung.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_LIMIT_EXCEEDED":
+    "Das Limit für Disc-Folgenzuordnungen wurde überschritten.",
+  "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
+    "Die Disc-Folge gehört zu einem anderen Titel oder existiert nicht mehr.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
+    "Die Disc-Auswahl erfordert ein ISO-Image.",
+  "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
+    "Die Laufzeit eines Disc-Titels ist für die zugeordnete Folge nicht plausibel.",
+  "error.reason.MEDIA_EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING":
+    "Jede Folge und jeder einzelne Wiedergabetitel darf nur in einer Zuordnung vorkommen.",
+  "error.reason.MEDIA_EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE":
+    "Folgenzuordnungen erfordern eine Serie.",
+  "error.reason.MEDIA_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
+  "error.reason.MEDIA_EPISODE_UPDATE_EMPTY":
+    "Mindestens ein Feld der Folge muss angegeben werden.",
+  "error.reason.MEDIA_EXTERNAL_ID_AMBIGUOUS":
+    "Externe IDs sind bereits mehreren Titeln zugeordnet.",
+  "error.reason.MEDIA_FACET_LIBRARY_NOT_FOUND":
+    "Die Bibliothek der Facette wurde nicht gefunden.",
+  "error.reason.MEDIA_FILE_NOT_FOUND": "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.MEDIA_FILE_OWNERSHIP_CHANGED":
+    "Die Zugehörigkeit der Mediendatei hat sich geändert.",
+  "error.reason.MEDIA_IMAGE_DECODE_FAILED":
+    "Das Bild konnte nicht dekodiert werden.",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_EMPTY":
+    "Die Bildabmessungen dürfen nicht null sein.",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_TOO_LARGE":
+    "Dieses Bild hat mehr Pixel, als Artwork haben darf.",
+  "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED":
+    "Das Bildformat konnte nicht erkannt werden.",
+  "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
+    "Nicht unterstütztes Bildformat.",
+  "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
+    "Das Image enthält keine erkannten Disc-Titel.",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
+    "Die Bytes der Bild-Proxy-Antwort passen nicht zu ihrem Bild-Inhaltstyp.",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_UNSUPPORTED":
+    "Nicht unterstützter Inhaltstyp des Bild-Proxys.",
+  "error.reason.MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE":
+    "Die Antwort des Bild-Proxys ist zu groß.",
+  "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED":
+    "Nicht zugelassene Quelle für den Bild-Proxy.",
+  "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
+    "Die Bildquelle hat die Prüfung als öffentliche HTTP-URL nicht bestanden.",
+  "error.reason.MEDIA_LIBRARY_NOT_FOUND":
+    "Die Bibliothek wurde nicht gefunden.",
+  "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
+    "Der Bibliothekspfad muss ein Verzeichnis sein.",
+  "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "Fehler beim Bibliothekspfad.",
+  "error.reason.MEDIA_LIBRARY_ROOT_ALREADY_CONFIGURED":
+    "Dieser Bibliotheks-Stammordner ist bereits konfiguriert.",
+  "error.reason.MEDIA_LIBRARY_ROOT_NOT_FOUND":
+    "Der Bibliotheks-Stammordner wurde nicht gefunden.",
+  "error.reason.MEDIA_LIBRARY_ROOT_ID_REQUIRED":
+    "Dieser Ordner ist bereits ein Stammordner dieser Bibliothek. Behalte den vorhandenen Stammordner, statt ihn erneut hinzuzufügen.",
+  "error.reason.MEDIA_LIBRARY_ROOT_PATH_EMPTY":
+    "Der Pfad eines Bibliotheks-Stammordners darf nicht leer sein.",
+  "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
+    "Der Bibliotheks-Stammordner kann nicht entfernt werden, solange Titel darauf verweisen.",
+  "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE":
+    "Der Lebenszyklus-Anspruch ist nicht mehr aktiv.",
+  "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND":
+    "Das Listenkonto wurde nicht gefunden.",
+  "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND":
+    "Der Listenausschluss wurde nicht gefunden.",
+  "error.reason.MEDIA_LIST_MOVIE_SELECTION_MISSING":
+    "Die Filmauswahl der Liste fehlt.",
+  "error.reason.MEDIA_LIST_SUBSCRIPTION_NOT_FOUND":
+    "Das Listenabonnement wurde nicht gefunden.",
+  "error.reason.MEDIA_LOCATION_OPERATION_NOT_FOUND":
+    "Der Speicherortvorgang wurde nicht gefunden.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS":
+    "Ein zugeordneter Disc-Titel hat eine unvollständige oder nicht unterstützte Analyse.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME":
+    "Für einen zugeordneten Disc-Titel ist keine Laufzeit ermittelt.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_LONGER_EXISTS":
+    "Ein zugeordneter Disc-Titel existiert nicht mehr; prüfe die Zuordnung.",
+  "error.reason.MEDIA_MAPPED_EPISODE_DOES_NOT_BELONG_TITLE":
+    "Die zugeordnete Folge gehört nicht zu diesem Titel.",
+  "error.reason.MEDIA_MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE":
+    "Ordne jeden vollständigen Disc-Titel genau einer Folge zu; zusammengefasste Folgen erfordern eigene Wiedergabetitel.",
+  "error.reason.MEDIA_MOST_SEARCH_LANGUAGES_ALLOWED":
+    "Höchstens 16 Suchsprachen sind erlaubt.",
+  "error.reason.MEDIA_MOVIE_IDENTITY_UNSUPPORTED":
+    "Der ausgewählte Film hat keine unterstützte Identität.",
+  "error.reason.MEDIA_NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET":
+    "Native Diagnosefunktionen sind in dieses Ziel nicht einkompiliert.",
+  "error.reason.MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID":
+    "Ungültige numerische Identität des Disc-Titels.",
+  "error.reason.MEDIA_PENDING_IMPORT_UNRESOLVED":
+    "Der ausstehende Import konnte für den Titel nicht aufgelöst werden.",
+  "error.reason.MEDIA_PLAYBACK_CONNECTION_MISMATCH":
+    "Die Verbindungs-ID der Wiedergabezuordnung passt nicht zum Speicherziel.",
+  "error.reason.MEDIA_RECOVERY_CANCELED_BEFORE_COMMIT":
+    "Die Wiederherstellung wurde vor der Übernahme in den Katalog abgebrochen; die ursprünglichen Zuordnungen wurden behalten.",
+  "error.reason.MEDIA_RECOVERY_CATALOG_EVIDENCE_LIMIT_EXCEEDED":
+    "Das Limit für Katalognachweise der Wiederherstellung wurde überschritten; es wurde nichts geändert.",
+  "error.reason.MEDIA_RECOVERY_IDENTITY_CHANGED":
+    "Die Identität der Wiederherstellung hat sich geändert.",
+  "error.reason.MEDIA_RECOVERY_MEDIA_CHANGED":
+    "Die Medien haben sich während der Wiederherstellung geändert.",
+  "error.reason.MEDIA_RECOVERY_NOT_REPLANNABLE":
+    "Die Wiederherstellung kann in ihrem aktuellen Zustand nicht neu geplant werden.",
+  "error.reason.MEDIA_RECOVERY_OPERATION_INVALID":
+    "Ungültiger Wiederherstellungsvorgang.",
+  "error.reason.MEDIA_RECOVERY_OPERATION_NOT_FOUND":
+    "Der Wiederherstellungsvorgang wurde nicht gefunden.",
+  "error.reason.MEDIA_RECOVERY_PLAN_UNRESOLVED":
+    "Der Wiederherstellungsplan hat sich geändert oder ist weiterhin ungeklärt.",
+  "error.reason.MEDIA_RECOVERY_ROOT_MISSING":
+    "Der Stammordner der Wiederherstellung fehlt.",
+  "error.reason.MEDIA_RECOVERY_STAGING_EVIDENCE_LIMIT_EXCEEDED":
+    "Das Limit für Bereitstellungsnachweise der Wiederherstellung wurde überschritten.",
+  "error.reason.MEDIA_RECOVERY_TITLE_NOT_FOUND":
+    "Der Titel der Wiederherstellung wurde nicht gefunden.",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_MISMATCH":
+    "Die Wiederherstellung erfordert übereinstimmende vollständige Prüfquittungen.",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_RECEIPT_REQUIRED":
+    "Die Wiederherstellungsdatei hat keine dauerhafte Prüfquittung.",
+  "error.reason.MEDIA_REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION":
+    "Der registrierte Medienpfad hat sich vor der Untersuchung geändert.",
+  "error.reason.MEDIA_RENAME_TARGET_PATH_REQUIRED":
+    "Für Verschiebeaktionen ist ein Zielpfad für die Umbenennung erforderlich.",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED":
+    "Der angeforderte Disc-Titel konnte nicht ermittelt werden; prüfe seinen Untersuchungsstatus.",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST":
+    "Der angeforderte Disc-Titel existiert nicht.",
+  "error.reason.MEDIA_REQUEST_ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES":
+    "Die erweiterte Überwachung gilt nur für Serien und Anime.",
+  "error.reason.MEDIA_REQUEST_APPROVAL_TITLE_CHANGED":
+    "Der Titel der Anfrage hat sich während der Genehmigung geändert; versuche es erneut.",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_NAME_REQUIRED":
+    "Der Name des genehmigten Qualitätsprofils ist erforderlich.",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
+    "Ein genehmigtes Qualitätsprofil ist erforderlich.",
+  "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
+    "Die Verlängerung des Anspruchs muss eine befristete Reservierung in die Zukunft verlängern.",
+  "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
+    "Diese Medienanfrage gehört dir nicht.",
+  "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
+    "Externe IDs sind mehreren Titeln zugeordnet.",
+  "error.reason.MEDIA_REQUEST_ID_REQUIRED":
+    "Eine ID der Medienanfrage ist erforderlich.",
+  "error.reason.MEDIA_REQUEST_LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET":
+    "Die Facette der Bibliothek passt nicht zur Facette des angefragten Mediums.",
+  "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND":
+    "Die Bibliothek wurde nicht gefunden.",
+  "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
+    "Der Lebenszyklus-Anspruch wurde nicht gefunden.",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
+    "Die Genehmigung eines Films aus einer Liste muss den ausgewählten Film beibehalten.",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
+    "Die Anfrage eines Films aus einer Liste muss den ausgewählten Film beibehalten.",
+  "error.reason.MEDIA_REQUEST_MEDIA_REQUESTS_INVALID":
+    "Medienanfragen müssen eine durchsuchbare SMG-Kennung enthalten.",
+  "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
+    "Die erweiterte Überwachung erfordert mindestens eine Staffel oder einen Serienfilm.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG hat keine Metadaten für diesen Film geliefert.",
+  "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
+    "Nur eine abgewiesene Medienanfrage kann wieder geöffnet werden.",
+  "error.reason.MEDIA_REQUEST_NOT_FOUND": "Die Anfrage wurde nicht gefunden.",
+  "error.reason.MEDIA_REQUEST_NOT_PENDING":
+    "Die Anfrage ist nicht mehr ausstehend.",
+  "error.reason.MEDIA_REQUEST_NO_LONGER_PENDING":
+    "Die Medienanfrage ist nicht mehr ausstehend.",
+  "error.reason.MEDIA_REQUEST_ONLY_DISMISSED_MEDIA_REQUEST_REOPENED":
+    "Nur eine abgewiesene Medienanfrage kann wieder geöffnet werden.",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_ID_REQUIRED":
+    "Eine Qualitätsprofil-ID ist erforderlich.",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "Das ausgewählte Qualitätsprofil ist unbekannt.",
+  "error.reason.MEDIA_REQUEST_RELEASE_REASON_REQUIRED":
+    "Ein Freigabegrund ist erforderlich.",
+  "error.reason.MEDIA_REQUEST_REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY":
+    "Das angefragte Qualitätsprofil ist für diese Bibliothek nicht erlaubt.",
+  "error.reason.MEDIA_REQUEST_REQUEST_MONITOR_TYPE_UNSUPPORTED":
+    "Der Überwachungstyp der Anfrage wird nicht unterstützt.",
+  "error.reason.MEDIA_REQUEST_REQUEST_TITLE_REQUIRED":
+    "Ein Titel für die Anfrage ist erforderlich.",
+  "error.reason.MEDIA_REQUEST_RESOURCE_NOT_FOUND":
+    "Die Medienanfrage wurde nicht gefunden.",
+  "error.reason.MEDIA_REQUEST_STATE_NOT_PENDING":
+    "Die Medienanfrage ist nicht mehr ausstehend.",
+  "error.reason.MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY":
+    "Der Titel existiert bereits in der Zielbibliothek.",
+  "error.reason.MEDIA_REQUEST_TITLE_BEING_MODIFIED":
+    "Der Titel wird gerade geändert; versuche die Genehmigung erneut.",
+  "error.reason.MEDIA_REQUEST_TITLE_CHANGED_DURING_APPROVAL":
+    "Der Titel hat sich während der Genehmigung geändert; versuche es erneut.",
+  "error.reason.MEDIA_REQUEST_TITLE_NOT_FOUND":
+    "Der Titel wurde nicht gefunden.",
+  "error.reason.MEDIA_SCAN_BATCH_SIZE_INVALID":
+    "Die Stapelgröße muss größer als 0 sein.",
+  "error.reason.MEDIA_SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN":
+    "Eine Suchsprache ist unbekannt; wähle eine Sprache aus der Suchsprachenauswahl.",
+  "error.reason.MEDIA_SELECTED_ROOT_CHANGED":
+    "Der ausgewählte Stammordner hat sich geändert.",
+  "error.reason.MEDIA_SERIES_MOVIE_LINK_NOT_FOUND":
+    "Die Verknüpfung des Serienfilms wurde nicht gefunden.",
+  "error.reason.MEDIA_SERVER_ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION":
+    "Konten können nur aus einem Jellyfin- oder Emby-Server ausgewählt werden; Plex-Konten werden durch die Anmeldung mit Plex verknüpft.",
+  "error.reason.MEDIA_SERVER_BASE_URL_INVALID":
+    "Die Basis-URL des Medienservers muss eine HTTP- oder HTTPS-URL sein.",
+  "error.reason.MEDIA_SERVER_BASE_URL_QUERY_OR_FRAGMENT":
+    "Die Basis-URL des Medienservers darf keinen Query-String und kein Fragment enthalten.",
+  "error.reason.MEDIA_SERVER_BASE_URL_REQUIRED":
+    "Eine Basis-URL für den Medienserver ist erforderlich.",
+  "error.reason.MEDIA_SERVER_BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED":
+    "Benutzername und Passwort des Emby-Administrators sind beide erforderlich.",
+  "error.reason.MEDIA_SERVER_BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED":
+    "Benutzername und Passwort des Jellyfin-Administrators sind beide erforderlich.",
+  "error.reason.MEDIA_SERVER_CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS":
+    "Der Anbieter einer Verbindung mit verknüpften Konten kann nicht geändert werden.",
+  "error.reason.MEDIA_SERVER_CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY":
+    "Das Ändern einer Emby-Server-URL erfordert einen gespeicherten API-Schlüssel.",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH":
+    "Wähle entweder einen Emby-API-Schlüssel oder lokale Administrator-Zugangsdaten, nicht beides.",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH":
+    "Wähle entweder einen Jellyfin-API-Schlüssel oder Jellyfin-Administrator-Anmeldedaten, nicht beides.",
+  "error.reason.MEDIA_SERVER_CONNECTION_ID_REQUIRED":
+    "Eine ID der Medienserver-Verbindung ist erforderlich.",
+  "error.reason.MEDIA_SERVER_CONNECTION_NOT_FOUND":
+    "Die Serververbindung wurde nicht gefunden.",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_LINKED_ACCOUNTS":
+    "Auf die Medienserver-Verbindung verweisen verknüpfte Konten; deaktiviere sie stattdessen.",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_NOTIFICATION_CHANNELS":
+    "Auf die Medienserver-Verbindung verweisen Benachrichtigungskanäle; deaktiviere sie stattdessen.",
+  "error.reason.MEDIA_SERVER_DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD":
+    "Suche und wähle einen Plex-Server, bevor du Anmeldung, Verknüpfung oder automatisches Hinzufügen aktivierst.",
+  "error.reason.MEDIA_SERVER_EMBY_API_KEY_REQUIRED":
+    "Ein Emby-API-Schlüssel ist erforderlich.",
+  "error.reason.MEDIA_SERVER_EMBY_AVATAR_NOT_FOUND":
+    "Der Emby-Avatar wurde nicht gefunden.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "Die Emby-Verbindung hat keine bestätigte Serveridentität.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY":
+    "Die Emby-Verbindung erfordert einen bestätigten Integrations-API-Schlüssel.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "Der Test der Emby-Verbindung erfordert einen gespeicherten Integrations-API-Schlüssel.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN":
+    "Die Einrichtung von Emby Connect akzeptiert weder einen eingefügten API-Schlüssel noch lokale Administrator-Zugangsdaten.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY":
+    "Die Anmeldung über Emby Connect erfordert eine bestätigte Serveridentität.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_PASSWORD_REQUIRED":
+    "Ein Emby-Connect-Passwort ist erforderlich.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "Die Anmeldung über Emby Connect ist für diese Verbindung deaktiviert.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION":
+    "Der Emby-Connect-Test erfordert eine Emby-Verbindung.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_USERNAME_EMAIL_REQUIRED":
+    "Ein Emby-Connect-Benutzername oder eine E-Mail-Adresse ist erforderlich.",
+  "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
+    "Die Identität des Emby-Servers passt nicht zur gespeicherten Verbindung.",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
+    "Das Auflisten von Emby-Benutzern erfordert eine Emby-Verbindung.",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "Das Auflisten von Emby-Benutzern erfordert einen gespeicherten Integrations-API-Schlüssel.",
+  "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":
+    "Eine aktivierte Emby-Verbindung muss einen bestätigten API-Schlüssel behalten.",
+  "error.reason.MEDIA_SERVER_EPISODE_NOT_FOUND":
+    "Die Folge wurde nicht gefunden.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_CREDENTIALS_FORBIDDEN":
+    "Die externe URL des Medienservers darf keine Zugangsdaten enthalten.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_INVALID":
+    "Die externe URL des Medienservers muss eine HTTP- oder HTTPS-URL sein.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT":
+    "Die externe URL des Medienservers darf keinen Query-String und kein Fragment enthalten.",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION":
+    "Das Auflisten von Jellyfin-Benutzern erfordert eine Jellyfin-Verbindung.",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY":
+    "Das Auflisten von Jellyfin-Benutzern erfordert einen gespeicherten API-Schlüssel; speichere einen API-Schlüssel, um Jellyfin-Benutzer zu laden.",
+  "error.reason.MEDIA_SERVER_LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS":
+    "Die lokale Emby-Einrichtung akzeptiert keine Emby-Connect-Zugangsdaten.",
+  "error.reason.MEDIA_SERVER_PATH_MAPPINGS_INVALID":
+    "Die Pfadzuordnungen des Medienservers müssen eindeutige Quellpfade haben.",
+  "error.reason.MEDIA_SERVER_PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER":
+    "Das Plex-Konto hat keinen Zugriff auf den ausgewählten Server.",
+  "error.reason.MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT":
+    "Plex hat für dieses Konto keine zugänglichen Server geliefert.",
+  "error.reason.MEDIA_SERVER_SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER":
+    "Die Identität des ausgewählten Emby-Connect-Servers passt nicht zum erreichbaren Server.",
+  "error.reason.MEDIA_SERVER_SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY":
+    "Der ausgewählte Plex-Server wurde von der Plex-Suche nicht gefunden.",
+  "error.reason.MEDIA_SERVER_SELECT_EMBY_CONNECT_SERVER":
+    "Wähle einen Emby-Connect-Server aus.",
+  "error.reason.MEDIA_SERVER_SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION":
+    "Wähle einen Plex-Server, bevor du diese Verbindung speicherst.",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER":
+    "Melde dich bei Plex an, bevor du einen Plex-Server auswählst.",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION":
+    "Melde dich bei Plex an, um diese Verbindung zu testen.",
+  "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION":
+    "Die Medienquelle hat sich während der Untersuchung geändert.",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION":
+    "Medienquelle oder Auswahl haben sich während der Untersuchung geändert; aktualisiere und versuche es erneut.",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING":
+    "Medienquelle oder Auswahl haben sich während der Zuordnung geändert; aktualisiere und versuche es erneut.",
+  "error.reason.MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED":
+    "Die Facette eines Titels kann nicht geändert werden, da Titel nicht zwischen Bibliotheken wechseln können.",
+  "error.reason.MEDIA_TITLE_IMAGE_CONTENT_TYPE_UNSUPPORTED":
+    "Nicht unterstützter Inhaltstyp des Titelbilds.",
+  "error.reason.MEDIA_TITLE_IMAGE_HOST_UNAPPROVED":
+    "Der Host des Titelbilds ist kein zugelassener Artwork-Anbieter.",
+  "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
+    "Weiterleitungen für Titelbilder sind nicht erlaubt.",
   "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
     "Das Titelbild ist größer als die zulässige Höchstgröße.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
+    "Die URL des Titelbilds darf keine Zugangsdaten enthalten.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY":
+    "Die URL des Titelbilds darf nicht leer sein.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_HOST_REQUIRED":
+    "Die URL des Titelbilds muss einen Host enthalten.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_INVALID": "Ungültige URL des Titelbilds.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_SCHEME_UNSUPPORTED":
+    "Die URL des Titelbilds muss http oder https verwenden.",
+  "error.reason.MEDIA_TITLE_MERGE_BLOCKED":
+    "Die ausgewählten Titel können nicht zusammengeführt werden.",
+  "error.reason.MEDIA_TITLE_NAME_EMPTY": "Der Titelname darf nicht leer sein.",
+  "error.reason.MEDIA_TITLE_SLUG_AMBIGUOUS":
+    "Der Slug des Titels ist mehreren Titeln zugeordnet.",
+  "error.reason.MEDIA_TITLE_TAG_LIMIT_EXCEEDED":
+    "Der Titel hat sein Tag-Limit erreicht.",
+  "error.reason.MEDIA_TITLE_TAG_NOT_FOUND":
+    "Das Titel-Tag wurde nicht gefunden.",
+  "error.reason.MEDIA_TITLE_UPDATE_EMPTY":
+    "Mindestens ein Titelfeld muss angegeben werden.",
+  "error.reason.MEDIA_TRANSFER_DESTINATION_REQUIRED":
+    "Eine Übertragung benötigt sowohl eine Zielbibliothek als auch einen Ziel-Stammordner.",
+  "error.reason.MEDIA_VIDEO_NOT_FOUND":
+    "In den ausgewählten Medien wurde kein Videostream gefunden.",
+  "error.reason.NOTIFICATION_CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS":
+    "Benachrichtigungskanäle können nicht auf Medienserver-Verbindungen verweisen.",
+  "error.reason.NOTIFICATION_CHANNEL_DISABLED":
+    "Der Benachrichtigungskanal ist deaktiviert.",
+  "error.reason.NOTIFICATION_CHANNEL_MEDIA_SERVER_CONNECTION_PROVIDER_DOES_NOT_MATCH_CHANNEL_TYPE":
+    "Der Anbieter der Medienserver-Verbindung des Benachrichtigungskanals passt nicht zum Kanaltyp.",
+  "error.reason.NOTIFICATION_CHANNEL_NAME_REQUIRED":
+    "Der Kanalname darf nicht leer sein.",
+  "error.reason.NOTIFICATION_CHANNEL_NOT_FOUND":
+    "Der Kanal wurde nicht gefunden.",
+  "error.reason.NOTIFICATION_CHANNEL_TYPE_INVALID": "Ungültiger Kanaltyp.",
+  "error.reason.NOTIFICATION_CONFIGURATION_INVALID":
+    "Die Benachrichtigungskonfiguration muss ein JSON-Objekt sein.",
+  "error.reason.NOTIFICATION_EVENT_TYPE_NOT_SUBSCRIBABLE":
+    "Dieser Benachrichtigungs-Ereignistyp kann nicht abonniert werden.",
+  "error.reason.NOTIFICATION_EVENT_TYPE_UNKNOWN":
+    "Unbekannter Benachrichtigungs-Ereignistyp.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_DISABLED":
+    "Die Medienserver-Verbindung ist deaktiviert.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_NOT_FOUND":
+    "Die Medienserver-Verbindung wurde nicht gefunden.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID":
+    "Benachrichtigungsanbieter für Medienserver müssen über Medienserver-Verbindungen angesprochen werden.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID":
+    "Benachrichtigungsziele für Medienserver müssen unter „Medienserver“ verwaltet werden.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_PROVIDER_INVALID":
+    "Der Medienserver-Anbieter ist ungültig.",
+  "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
+    "Die Basis-URL des Plex Media Servers ist ungültig.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Kein installiertes Benachrichtigungs-Plugin unterstützt diesen Kanaltyp.",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
+    "Dieser Benachrichtigungsanbieter unterstützt eines der ausgewählten Ereignisse nicht.",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
+    "Dieser Benachrichtigungsanbieter unterstützt keine Testbenachrichtigungen.",
+  "error.reason.NOTIFICATION_PROVIDER_REQUIRES":
+    "Diesem Benachrichtigungsanbieter fehlt eine erforderliche Einstellung.",
+  "error.reason.NOTIFICATION_PROVIDER_UNAVAILABLE":
+    "Dieser Benachrichtigungsanbieter ist nicht verfügbar.",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_NOT_FOUND":
+    "Das Abonnement wurde nicht gefunden.",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_TARGET_REQUIRED":
+    "Ein Ziel für das Benachrichtigungsabonnement ist erforderlich.",
+  "error.reason.NOTIFICATION_TARGET_ID_REQUIRED_TARGET_KIND":
+    "Für diese Zielart ist eine Benachrichtigungsziel-ID erforderlich.",
+  "error.reason.NOTIFICATION_TARGET_KIND_INVALID":
+    "Ungültige Art des Benachrichtigungsziels.",
+  "error.reason.NOTIFICATION_TARGET_KIND_REQUIRED_WHEN_TARGET_ID_PROVIDED":
+    "Wenn eine Ziel-ID angegeben ist, ist die Art des Benachrichtigungsziels erforderlich.",
+  "error.reason.OAUTH_AUTHLESS_AUTHORIZATION_CODE_NO_LONGER_ALLOWED":
+    "Ein Autorisierungscode ohne Authentifizierung ist nicht mehr erlaubt.",
+  "error.reason.OAUTH_AUTHLESS_REFRESH_GRANT_NO_LONGER_ALLOWED":
+    "Eine Refresh-Berechtigung ohne Authentifizierung ist nicht mehr erlaubt.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_BINDING_MISMATCH":
+    "Die Bindung des Autorisierungscodes stimmt nicht überein.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_EXPIRED_ALREADY_USED":
+    "Der Autorisierungscode ist abgelaufen oder wurde bereits verwendet.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_INVALID":
+    "Der Autorisierungscode ist ungültig.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_SESSION_UNAVAILABLE":
+    "Die Sitzung des Autorisierungscodes ist nicht mehr gültig.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_UNAVAILABLE":
+    "Der Autorisierungscode ist nicht mehr gültig.",
+  "error.reason.OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "Der OAuth-Client ist deaktiviert oder nicht verfügbar.",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_REQUIRED":
+    "Ein Anzeigename für den OAuth-Client ist erforderlich.",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
+    "Der Anzeigename des OAuth-Clients darf höchstens 120 Zeichen lang sein.",
   "error.reason.OAUTH_CLIENT_NOT_FOUND":
     "Der OAuth-Client wurde nicht gefunden.",
+  "error.reason.OAUTH_CLIENT_UNKNOWN": "Unbekannter OAuth-Client.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
     "Der Parameter code_challenge muss ein gültiger S256-Wert in base64url sein.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
     "Der Parameter code_challenge_method muss S256 sein.",
   "error.reason.OAUTH_CODE_VERIFIER_INVALID":
     "Der Parameter code_verifier muss aus 43 bis 128 nicht reservierten Zeichen nach RFC 7636 bestehen.",
+  "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
+    "Eigene OAuth-Weiterleitungs-URIs müssen absolute HTTPS-URLs ohne Zugangsdaten sein.",
+  "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
+    "Die OAuth-Berechtigung wurde widerrufen oder ist nicht verfügbar.",
+  "error.reason.OAUTH_INVALID_SCOPE":
+    "Der angeforderte Autorisierungsbereich wird nicht unterstützt.",
+  "error.reason.OAUTH_JELLYFIN_CONNECTION_AMBIGUOUS":
+    "Mehr als eine Jellyfin-Verbindung passt. Wähle eine Verbindung.",
+  "error.reason.OAUTH_PKCE_VERIFICATION_FAILED":
+    "Die PKCE-Überprüfung ist fehlgeschlagen.",
+  "error.reason.OAUTH_REDIRECT_URIS_INVALID":
+    "OAuth-Weiterleitungs-URIs müssen eindeutig sein.",
   "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
     "Der Parameter redirect_uri darf kein Fragment enthalten.",
+  "error.reason.OAUTH_REDIRECT_URI_INVALID":
+    "Ungültige OAuth-Weiterleitungs-URI.",
   "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
     "Diese redirect_uri ist für diesen OAuth-Client nicht erlaubt.",
+  "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
+    "Mindestens eine OAuth-Weiterleitungs-URI ist erforderlich.",
+  "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
+    "Der Client des Refresh-Tokens stimmt nicht überein.",
+  "error.reason.OAUTH_REFRESH_TOKEN_INVALID": "Das Refresh-Token ist ungültig.",
+  "error.reason.OAUTH_REFRESH_TOKEN_REUSED":
+    "Das Refresh-Token wurde wiederverwendet.",
+  "error.reason.OAUTH_REFRESH_TOKEN_REVOKED":
+    "Das Refresh-Token wurde widerrufen.",
+  "error.reason.OAUTH_REFRESH_TOKEN_SESSION_UNAVAILABLE":
+    "Die Sitzung des Refresh-Tokens ist nicht mehr gültig.",
+  "error.reason.OAUTH_TOKEN_MALFORMED": "Das OAuth-Token ist fehlerhaft.",
+  "error.reason.OAUTH_USER_NO_LONGER_EXISTS":
+    "Der OAuth-Benutzer existiert nicht mehr.",
+  "error.reason.PLUGIN_ALREADY_INSTALLED":
+    "Dieses Plugin ist bereits installiert.",
+  "error.reason.PLUGIN_ALREADY_VERSION_SELECTED_RELEASE":
+    "Das Plugin hat bereits die Version des ausgewählten Releases.",
+  "error.reason.PLUGIN_ARCHIVE_EXTRACTOR_CONFLICT":
+    "Mehrere aktivierte Plugins zum Entpacken von Archiven unterstützen dieses Format. Deaktiviere eines unter Einstellungen → Plugins.",
+  "error.reason.PLUGIN_ARCHIVE_PATH_OUTSIDE_ROOT":
+    "Der Pfad des Archiv-Plugins liegt außerhalb des erlaubten Stammordners.",
+  "error.reason.PLUGIN_ARCHIVE_PATH_UNSAFE":
+    "Der Pfad des Archiv-Plugins ist kein sicherer relativer Pfad.",
+  "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
+    "Das Plugin-Artefakt muss mindestens einen Digest enthalten.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
+    "Weiterleitungen sind für dieses Plugin-Artefakt nicht erlaubt.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
+    "Eine Weiterleitung für ein Plugin-Artefakt enthielt keinen Location-Header.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER":
+    "Eine Weiterleitung für ein Plugin-Artefakt enthielt einen ungültigen Location-Header.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL":
+    "Eine Weiterleitung für ein Plugin-Artefakt enthielt eine ungültige Location-URL.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "Der Download des Plugin-Artefakts wurde zu oft weitergeleitet.",
+  "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
+    "Dem Plugin-Artefakt konnte nicht vertraut werden.",
+  "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
+    "Dieses Plugin ist für diese Scryer-Version gesperrt und kann daher nicht getestet werden.",
+  "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "Die Brotli-Dekomprimierung für Plugins ist in dieses Ziel nicht einkompiliert.",
+  "error.reason.PLUGIN_BUNDLED_PLUGIN":
+    "Dies ist ein mitgeliefertes Plugin; deinstalliere jede heruntergeladene Überschreibung, bevor du einen lokalen Build hochlädst.",
+  "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
+    "Dieses integrierte Plugin kann nicht zurückgesetzt werden, da keine mitgelieferte Definition verfügbar ist.",
+  "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
+    "Integrierte Plugins können nicht deinstalliert werden; deaktiviere sie stattdessen.",
+  "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
+    "Die Weiterleitung des Plugin-Katalogs enthielt keine Artefakte.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
     "Die catalog_version einer Plugin-Katalog-Weiterleitung muss größer als null sein.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
+    "Die Weiterleitung des Plugin-Katalogs ergab keinen nutzbaren Katalog.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
+    "Ungültiges JSON in der Weiterleitung des Plugin-Katalogs.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_OUT_OF_RANGE":
+    "Die Weiterleitung des Plugin-Katalogs muss mindestens ein Artefakt enthalten.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_SCHEMA_UNSUPPORTED":
+    "Die Weiterleitung des Plugin-Katalogs verwendet ein nicht unterstütztes Schema.",
+  "error.reason.PLUGIN_CATALOG_SCHEMA_UNSUPPORTED":
+    "Der Plugin-Katalog verwendet ein nicht unterstütztes Schema.",
+  "error.reason.PLUGIN_CATALOG_V3_JSON_INVALID":
+    "Ungültiges JSON im Plugin-Katalog v3.",
+  "error.reason.PLUGIN_CATALOG_VERSION_INVALID":
+    "Die Katalogversion ist ungültig.",
+  "error.reason.PLUGIN_CATALOG_VERSION_OUT_OF_RANGE":
+    "Die Version des Plugin-Katalogs muss größer als null sein.",
+  "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
+    "Das Plugin hat sich geändert, während seine Laufzeitumgebung vorbereitet wurde.",
   "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
     "Die Einstellungen des Download-Clients sind ungültig.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
+    "Die genehmigte Stufe einer Community-Katalogquelle muss verified_community sein.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
+    "Eine Community-Katalogquelle muss genau ein Plugin veröffentlichen.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_PUBLISHED_PLUGIN":
+    "Die Community-Katalogquelle hat ein anderes Plugin veröffentlicht als das, für das sie genehmigt wurde.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SIGNER_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "Das Signatur-Repository der Community-Katalogquelle passt nicht zu ihrem genehmigten Repository.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SOURCE_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "Das Quell-Repository der Community-Katalogquelle passt nicht zu ihrem genehmigten Repository.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SUPPORT_TIER_DOES_NOT_MATCH_APPROVED_TIER":
+    "Die Support-Stufe der Community-Katalogquelle passt nicht zu ihrer genehmigten Stufe.",
+  "error.reason.PLUGIN_COMMUNITY_RULE_PACK_PUBLISH_FORBIDDEN":
+    "Eine Community-Katalogquelle darf keine Regelpakete veröffentlichen.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_ID_PLUGIN_CATALOG_DUPLICATED":
+    "Der Plugin-Katalog führt dieselbe Community-Quell-ID mehrfach auf.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_NESTING_FORBIDDEN":
+    "Eine Community-Katalogquelle darf keine verschachtelten Community-Quellen veröffentlichen.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_SUPPORT_TIER_INVALID":
+    "Die Support-Stufe einer Community-Quelle muss verified_community sein.",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_DIFFERS_PERSISTED_METADATA":
+    "Der Komponenten-Deskriptor weicht von seinen gespeicherten Metadaten ab.",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_MISMATCH":
+    "Der initialisierte Komponenten-Deskriptor weicht von den eingebetteten Metadaten ab.",
+  "error.reason.PLUGIN_COMPONENT_REPLACEMENT_CHANGED_PLUGIN_IDENTITY":
+    "Das Ersetzen der Komponente hat die Identität des Plugins geändert.",
+  "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
+    "Das Plugin-Upgrade wird durch installierte Komponenten blockiert.",
+  "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "Die dekomprimierte Nutzlast überschreitet ihre maximale Größe.",
+  "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
+    "Die Grenze für die dekomprimierte Größe überschreitet die maximale Puffergröße dieser Plattform.",
+  "error.reason.PLUGIN_DESCRIPTOR_ID_MISMATCH":
+    "Die Deskriptor-ID des heruntergeladenen Plugins passt nicht zur Registry-ID.",
+  "error.reason.PLUGIN_DIGEST_ALGORITHM_REQUIRED":
+    "Der Digest-Algorithmus fehlt.",
+  "error.reason.PLUGIN_DIGEST_MISMATCH":
+    "Der blake3-Digest des Plugin-Artefakts stimmt nicht überein.",
+  "error.reason.PLUGIN_DIGEST_STRING_INVALID":
+    "Die Digest-Zeichenfolge ist ungültig.",
+  "error.reason.PLUGIN_DIGEST_VALUE_INVALID":
+    "Der Digest-Wert muss hexadezimal sein.",
+  "error.reason.PLUGIN_DIGEST_VALUE_REQUIRED": "Der Digest-Wert fehlt.",
+  "error.reason.PLUGIN_DOES_NOT_INCLUDE_BLAKE3_DIGEST":
+    "Das Plugin-Artefakt enthält keinen blake3-Digest.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PLUGIN_TYPE_BUT_REGISTRY_EXPECTS":
+    "Der Plugin-Typ des heruntergeladenen Plugins passt nicht zu dem, was die Registry erwartet.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PROVIDER_TYPE_BUT_REGISTRY_EXPECTS":
+    "Der Anbietertyp des heruntergeladenen Plugins passt nicht zu dem, was die Registry erwartet.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_SDK_VERSION_BUT_SELECTED_RELEASE":
+    "Die SDK-Version des heruntergeladenen Plugins passt nicht zum ausgewählten Release.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_VERSION_BUT_SELECTED_RELEASE":
+    "Die Version des heruntergeladenen Plugins passt nicht zum ausgewählten Release.",
+  "error.reason.PLUGIN_FIELD_REQUIRED": "Ein Pflichtfeld ist leer.",
+  "error.reason.PLUGIN_GITHUB_OWNER_REQUIRED": "Der GitHub-Eigentümer fehlt.",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_INVALID":
+    "Das GitHub-Repository muss Eigentümer und Repo enthalten.",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_URL_INVALID":
+    "Ungültige URL des GitHub-Repositorys.",
+  "error.reason.PLUGIN_GITHUB_REPO_NAME_REQUIRED":
+    "Der Name des GitHub-Repos fehlt.",
+  "error.reason.PLUGIN_ID_PLUGIN_CATALOG_DUPLICATED":
+    "Der Plugin-Katalog führt dieselbe Plugin-ID mehrfach auf.",
+  "error.reason.PLUGIN_INDEXER_HOST_FORBIDDEN":
+    "Der Indexer-Host ist für diese Instanz nicht erlaubt.",
+  "error.reason.PLUGIN_INSTALLED_PACK_VERSION_INVALID":
+    "Ungültige Version des installierten Pakets.",
+  "error.reason.PLUGIN_INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE":
+    "Der Einstellungs-Deskriptor des installierten Plugins ist nicht verfügbar.",
+  "error.reason.PLUGIN_INSTALLED_VERSION_INVALID":
+    "Die installierte Version ist ungültig.",
+  "error.reason.PLUGIN_INVALID_PERSISTED_DESCRIPTOR_JSON":
+    "Der gespeicherte Deskriptor des Plugins ist ungültig.",
+  "error.reason.PLUGIN_LIST_LINKED_ACCOUNT_REQUIRED":
+    "Der Listenanbieter liest nur die eigenen Listen eines Mitglieds und benötigt dessen verknüpftes Konto.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_NOT_UTF_8":
+    "Der manuelle Plugin-Katalog ist kein UTF-8.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_SOURCE_MISSING_GITHUB_REPO":
+    "Der Quelle des manuellen Plugin-Katalogs fehlt das GitHub-Repository.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_MISSING_SOURCE_REPO":
+    "Dem manuellen Plugin fehlt sein Quell-Repository.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPOSITORIES_INVALID":
+    "Repositorys für manuelle Plugins müssen auf github.com gehostet sein.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_MUST_PUBLISH_EXACTLY_ONE_PLUGIN_ENTRY":
+    "Ein Repository für ein manuelles Plugin muss genau einen Plugin-Eintrag veröffentlichen.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_NO_SDK_COMPATIBLE_RELEASE":
+    "Das Repository des manuellen Plugins hat kein SDK-kompatibles Release.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_PUBLISHED_PLUGIN_SOURCE_REPO":
+    "Das Repository des manuellen Plugins hat ein Plugin aus einem anderen Quell-Repository veröffentlicht.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED":
+    "Für den manuellen Plugin-Upload ist ein Dateiname erforderlich.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_INVALID":
+    "Ein manueller Plugin-Upload muss eine .wasm- oder .wasm.zst-Datei sein.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID":
+    "Die Nutzlast des manuellen Plugin-Uploads ist kein gültiges Base64.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_REQUIRES_EXPLICIT_RISK_ACKNOWLEDGEMENT":
+    "Ein manueller Plugin-Upload erfordert die ausdrückliche Bestätigung des Risikos.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_DESCRIPTOR_JSON":
+    "Dem Plugin fehlt sein gespeicherter Deskriptor.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_ALGORITHM":
+    "Dem Plugin fehlt sein gespeicherter WASM-Digest-Algorithmus.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_VALUE":
+    "Dem Plugin fehlt sein gespeicherter WASM-Digest-Wert.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_PAYLOAD":
+    "Dem Plugin fehlt seine gespeicherte WASM-Nutzlast.",
+  "error.reason.PLUGIN_MISSING_USABLE_BLAKE3_DIGEST":
+    "Dem Plugin-Artefakt fehlt ein nutzbarer blake3-Digest.",
+  "error.reason.PLUGIN_MUST_USE_SUPPORTED_ALGORITHM_HEX_DIGEST":
+    "Ein Digest muss das unterstützte Format <algorithm>:<hex> verwenden.",
+  "error.reason.PLUGIN_NETWORK_ENDPOINT_RESOLUTION_FAILED":
+    "Die konfigurierten Endpunkte des Indexers konnten nicht aufgelöst werden.",
+  "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
+    "Das ausgewählte Newznab-Anbieterprofil ist ungültig.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Dieses Plugin ist im Plugin-Katalog nicht verfügbar.",
+  "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
+    "Das Plugin hat kein Release mehr, das mit dieser Scryer-Version kompatibel ist.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Dieses Plugin ist nicht mehr installiert.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "Das offizielle NZBgeek-Plugin ist für die Umstellung vom integrierten Indexer nicht verfügbar.",
+  "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "Die Nutzlast überschreitet ihre maximale Größe.",
+  "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
+    "Die Nutzlast ist zu groß, um ihre dekomprimierte Größe zu prüfen.",
+  "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
+    "Dieser Anbietertyp ist für eigenen Code von Scryer reserviert.",
+  "error.reason.PLUGIN_PROXY_CONFIGURATION_NOT_FOUND":
+    "Die Proxy-Konfiguration wurde nicht gefunden.",
+  "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "Der Proxy ist für diesen Download-Client deaktiviert.",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE":
+    "Die Größe eines Plugin-Release-Artefakts muss größer als null sein.",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_INVALID":
+    "Ein Plugin-Release-Artefakt muss wasm_digests enthalten.",
+  "error.reason.PLUGIN_RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS":
+    "Ein Plugin-Release hat doppelte Zeilen für Artefaktvariante und Kodierung.",
+  "error.reason.PLUGIN_RELEASE_INVALID_MAX_SCRYER_VERSION":
+    "Ein Plugin-Release hat eine ungültige max_scryer_version.",
+  "error.reason.PLUGIN_RELEASE_INVALID_MIN_SCRYER_VERSION":
+    "Ein Plugin-Release hat eine ungültige min_scryer_version.",
+  "error.reason.PLUGIN_RELEASE_MIN_SCRYER_VERSION_GREATER_MAX_SCRYER_VERSION":
+    "Bei einem Plugin-Release ist min_scryer_version größer als max_scryer_version.",
+  "error.reason.PLUGIN_RELEASE_OUT_OF_RANGE":
+    "Ein Release muss mindestens ein Artefakt enthalten.",
+  "error.reason.PLUGIN_RELEASE_VERSION_INVALID":
+    "Die Version des Plugin-Releases ist ungültig.",
+  "error.reason.PLUGIN_RELEASE_VERSION_PLUGIN_DUPLICATED":
+    "Ein Plugin führt dieselbe Release-Version mehrfach auf.",
+  "error.reason.PLUGIN_REQUESTS_HOST_PROCESS_CAPABILITY_WHICH_RESERVED_OFFICIAL_PLUGINS":
+    "Das Plugin fordert die Host-Prozess-Fähigkeit an, die offiziellen Plugins vorbehalten ist.",
+  "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
+    "Eine erforderliche Plugin-Einstellung fehlt.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "Dieses Plugin ist nicht installiert.",
+  "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
+    "Der Regelpaket-Katalog hat sich während des Downloads geändert.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
+    "Das Regelpaket enthält eine doppelte Regel-ID.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_NO_RULES":
+    "Das Regelpaket enthält keine Regeln.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_RULE_REQUIRED_FIELDS_MISSING":
+    "Das Regelpaket enthält eine Regel, der Pflichtfelder fehlen.",
+  "error.reason.PLUGIN_RULE_PACK_DOES_NOT_MATCH_CATALOG_ID_VERSION":
+    "Das Regelpaket passt nicht zu ID und Version im Katalog.",
+  "error.reason.PLUGIN_RULE_PACK_EMPTY":
+    "Im Regelpaket ist ein Pflichtfeld leer.",
+  "error.reason.PLUGIN_RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED":
+    "Der Plugin-Katalog führt dieselbe Regelpaket-ID mehrfach auf.",
+  "error.reason.PLUGIN_RULE_PACK_INVALID_MIN_SCRYER_VERSION":
+    "Ein Regelpaket hat eine ungültige min_scryer_version.",
+  "error.reason.PLUGIN_RULE_PACK_NOT_FOUND":
+    "Das Regelpaket wurde nicht gefunden.",
+  "error.reason.PLUGIN_RULE_PACK_NO_COMPATIBLE_ARTIFACT":
+    "Das Regelpaket hat kein kompatibles Artefakt.",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_INVALID":
+    "Ein Regelpaket-Release muss rule_pack_digests enthalten.",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_VERSION_DUPLICATED":
+    "Ein Regelpaket führt dieselbe Release-Version mehrfach auf.",
+  "error.reason.PLUGIN_RULE_PACK_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "Das ausgewählte Artefakt des Regelpakets hat eine nicht unterstützte Kodierung.",
+  "error.reason.PLUGIN_RULE_PACK_USES_UNSUPPORTED_SCHEMA_VERSION":
+    "Das Regelpaket verwendet eine nicht unterstützte Schemaversion.",
+  "error.reason.PLUGIN_SDK_CONSTRAINT_PLUGIN_INVALID":
+    "Ein Plugin hat eine ungültige sdk_constraint.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_BYTES_MISMATCH":
+    "Das ausgewählte Artefakt des Plugins hat nicht die im Katalog angegebene Größe.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_TOO_LARGE_VALIDATE_BYTES":
+    "Das ausgewählte Artefakt des Plugins ist zu groß für die Prüfung.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "Das ausgewählte Artefakt des Plugins hat eine nicht unterstützte Kodierung.",
+  "error.reason.PLUGIN_SETTING_UNKNOWN": "Unbekannte Plugin-Einstellung.",
+  "error.reason.PLUGIN_SETTING_VALUE_INVALID":
+    "Ungültiger Wert für die Plugin-Einstellung.",
+  "error.reason.PLUGIN_SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET":
+    "Die Signaturprüfung für Plugins ist in dieses Ziel nicht einkompiliert.",
+  "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
+    "Das Signatur-Repository des Plugins passt nicht zu seinem Quell-Repository.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
     "Die Einstellungen des Untertitelanbieters müssen ein JSON-Objekt sein.",
+  "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
+    "Dem Untertitelanbieter fehlt eine erforderliche Host-Bindung.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
+    "Der Eingabepfad für Untertitel muss eine Datei bezeichnen.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LARGE":
+    "Die Untertiteleingabe überschreitet die Größengrenze.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LONG":
+    "Die Untertiteleingabe überschreitet die Längengrenze.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_FILENAME_REQUIRED":
+    "Der Pfad für die Untertitelsynchronisierung muss eine Datei bezeichnen.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE":
+    "Die Ausgabe des Plugins zur Untertitelsynchronisierung ist keine reguläre Datei.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_OUTSIDE_DIRECTORY":
+    "Die Ausgabe des Plugins zur Untertitelsynchronisierung verlässt das Ausgabeverzeichnis.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH":
+    "Das Plugin zur Untertitelsynchronisierung hat einen unerwarteten Ausgabepfad geliefert.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_TOO_LARGE":
+    "Die Ausgabe der Untertitelsynchronisierung überschreitet die Größengrenze.",
+  "error.reason.PLUGIN_TEST_CONNECTION_UNSUPPORTED":
+    "Der Verbindungstest wird für diesen Client-Typ nicht unterstützt.",
+  "error.reason.PLUGIN_TYPE_BUILT_PREPARATION_UNSUPPORTED":
+    "Dieser Plugin-Typ wird für die integrierte Vorbereitung nicht unterstützt.",
+  "error.reason.PLUGIN_TYPE_BUILT_RESTORE_UNSUPPORTED":
+    "Dieser Plugin-Typ wird für die integrierte Wiederherstellung nicht unterstützt.",
+  "error.reason.PLUGIN_TYPE_RUNTIME_REMOVAL_UNSUPPORTED":
+    "Dieser Plugin-Typ wird für das Entfernen zur Laufzeit nicht unterstützt.",
+  "error.reason.PLUGIN_TYPE_RUNTIME_UPSERT_UNSUPPORTED":
+    "Dieser Plugin-Typ wird für Installation oder Aktualisierung zur Laufzeit nicht unterstützt.",
+  "error.reason.PLUGIN_URL_INVALID":
+    "Die URL ist ungültig; sie muss http oder https verwenden.",
+  "error.reason.PLUGIN_USES_UNSUPPORTED_DIGEST_ALGORITHM":
+    "Der Digest verwendet einen nicht unterstützten Algorithmus.",
+  "error.reason.PLUGIN_WASM_ARTIFACT_TOO_LARGE":
+    "Das WASM-Artefakt des Plugins überschreitet die Grenze von 128 MiB.",
+  "error.reason.PLUGIN_ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "Die zstd-Komprimierung für Plugins ist in dieses Ziel nicht einkompiliert.",
+  "error.reason.PLUGIN_ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "Die zstd-Dekomprimierung für Plugins ist in dieses Ziel nicht einkompiliert.",
+  "error.reason.PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED":
+    "Dieser Client unterstützt keinen Artefakt-Download.",
+  "error.reason.PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE":
+    "Die JPEG-Kodierung für den Cache ist nicht verfügbar.",
+  "error.reason.PORTS_CATEGORY_OUT_OF_RANGE":
+    "Die Kategorie darf höchstens 255 Byte lang sein und keine Steuerzeichen enthalten.",
+  "error.reason.PORTS_CLIENT_ROUTING_DISCOVERY_UNSUPPORTED":
+    "Die Erkennung des Client-Routings wird nicht unterstützt.",
+  "error.reason.PORTS_DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER":
+    "Dieser Analysator unterstützt keine Auswahl von Disc-Titeln.",
+  "error.reason.PORTS_INDEXER_CONFIGURATION_NOT_FOUND":
+    "Die Indexer-Konfiguration wurde nicht gefunden.",
+  "error.reason.PORTS_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "Die Indexer-Einstellungen haben sich während der Prüfung geändert; lade neu und versuche es erneut.",
+  "error.reason.PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP":
+    "Für die Slug-Suche wurden mehrere Titel gefunden.",
+  "error.reason.PORTS_SELECT_DOWNLOAD_CLIENT": "Wähle einen Download-Client.",
+  "error.reason.PORTS_STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER":
+    "Dieser Analysator unterstützt keine Strukturdiagnose.",
+  "error.reason.QUALITY_FILE_NOT_FOUND":
+    "Die ausgewählte Datei wurde nicht gefunden.",
+  "error.reason.QUALITY_FILE_SCORE_EVALUATION_FAILED":
+    "Die Bewertung der Datei ist fehlgeschlagen; die vorherige Bewertung wurde behalten.",
+  "error.reason.QUALITY_FILE_SCORING_INPUTS_CHANGED":
+    "Die Eingaben für die Dateibewertung haben sich geändert; aktualisiere erneut.",
+  "error.reason.QUALITY_MEDIA_FILE_NOT_FOUND":
+    "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.QUALITY_MEDIA_TITLE_NOT_FOUND":
+    "Der Medientitel wurde nicht gefunden.",
+  "error.reason.QUALITY_SCORE_REFRESH_BELONGS_ANOTHER_USER":
+    "Die Aktualisierung der Bewertung gehört einem anderen Benutzer.",
+  "error.reason.QUALITY_SCORE_REFRESH_QUEUE_FULL":
+    "Die Warteschlange für Bewertungsaktualisierungen ist voll.",
+  "error.reason.QUALITY_SCORE_REFRESH_USER_NO_LONGER_EXISTS":
+    "Der Benutzer der Bewertungsaktualisierung existiert nicht mehr.",
+  "error.reason.QUALITY_SEASON_NOT_FOUND":
+    "Die ausgewählte Staffel wurde nicht gefunden.",
+  "error.reason.QUALITY_SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES":
+    "Wähle zwischen 1 und 1000 Dateien, Staffeln oder Titeln.",
+  "error.reason.QUALITY_TITLE_NOT_FOUND":
+    "Der ausgewählte Titel wurde nicht gefunden.",
+  "error.reason.RELEASE_TOKEN_EXPIRED":
+    "Die Suchergebnisse sind abgelaufen. Suche erneut.",
+  "error.reason.RELEASE_TOKEN_INVALID":
+    "Die Release-Auswahl konnte nicht überprüft werden. Suche erneut.",
+  "error.reason.REQUEST_RULE_ENGINE_BUILD_FAILED":
+    "Die Regel-Engine für Anfragen konnte nicht erstellt werden.",
+  "error.reason.REQUEST_RULE_FIELD_REQUIRED": "Ein Pflichtfeld ist leer.",
+  "error.reason.REQUEST_RULE_LEASE_OUT_OF_RANGE":
+    "Eine Reservierung muss zwischen 1 und 3650 Tagen (zehn Jahren) liegen oder unbefristet sein.",
+  "error.reason.REQUEST_RULE_LIBRARY_FACET_MISMATCH":
+    "Die Facette der Bibliothek passt nicht zur Facette des angefragten Mediums.",
+  "error.reason.REQUEST_RULE_LIBRARY_NOT_FOUND":
+    "Die Bibliothek wurde nicht gefunden.",
+  "error.reason.REQUEST_RULE_DECISION_READ_FORBIDDEN":
+    "Du darfst die Entscheidung zu dieser Anfrage nicht lesen.",
+  "error.reason.REQUEST_RULE_MEDIA_REQUESTS_INVALID":
+    "Medienanfragen müssen externe SMG-Kennungen enthalten.",
+  "error.reason.REQUEST_RULE_MEDIA_REQUEST_ID_REQUIRED":
+    "Eine ID der Medienanfrage ist erforderlich.",
+  "error.reason.REQUEST_RULE_MEDIA_REQUEST_NOT_FOUND":
+    "Die Medienanfrage wurde nicht gefunden.",
+  "error.reason.REQUEST_RULE_PERSON_TARGETING_PERMISSION_REQUIRED":
+    "Diese Regel liest Angaben über bestimmte Personen, daher erfordert das Speichern die Berechtigung zur Rechteverwaltung. Bitte einen Administrator, sie zu speichern, oder formuliere die Regel ohne diese Angaben.",
+  "error.reason.REQUEST_RULE_TAG_LIMIT_EXCEEDED":
+    "Eine Anfrage darf höchstens 16 Tags tragen.",
+  "error.reason.REQUEST_RULE_RULE_EVALUATION_FAILED":
+    "Die Regelauswertung ist fehlgeschlagen.",
+  "error.reason.REQUEST_RULE_COMPILE_FAILED":
+    "Die Regel konnte nicht kompiliert werden.",
+  "error.reason.REQUEST_RULE_RULE_VALIDATION_FAILED":
+    "Die Regelprüfung ist fehlgeschlagen.",
+  "error.reason.REQUEST_RULE_SAMPLE_LIBRARY_NOT_FOUND":
+    "Die Beispielbibliothek wurde nicht gefunden.",
+  "error.reason.REQUEST_RULE_SAMPLE_REQUESTER_NOT_FOUND":
+    "Der Beispiel-Anfragende wurde nicht gefunden.",
+  "error.reason.REQUEST_RULE_SET_NOT_FOUND":
+    "Der Regelsatz für Anfragen wurde nicht gefunden.",
+  "error.reason.REQUEST_RULE_TAG_TOO_LONG":
+    "Ein Tag darf höchstens 64 Zeichen lang sein.",
+  "error.reason.REQUEST_RULE_TAG_CONTAINS_UNSUPPORTED_CHARACTER":
+    "Ein Tag enthält ein nicht unterstütztes Zeichen; verwende Buchstaben, Ziffern, '.', '_', '-' oder Leerzeichen.",
+  "error.reason.REQUEST_RULE_TAG_REQUIRED": "Das Tag darf nicht leer sein.",
+  "error.reason.REQUEST_RULE_TAG_USES_RESERVED_PREFIX":
+    "Ein Tag darf nicht mit dem reservierten Präfix 'scryer:' beginnen.",
+  "error.reason.RULE_AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR":
+    "Automatische Regelpaket-Updates erfordern einen stabilen Patch auf der installierten Haupt-/Nebenversion.",
+  "error.reason.RULE_BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "Die Installation des mitgelieferten Regelpakets kollidierte mit einer anderen Änderung.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES":
+    "Das mitgelieferte TRaSH-Paket enthält keine Vorlagen.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_INVALID":
+    "Ungültiges mitgeliefertes TRaSH-Paket.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA":
+    "Das mitgelieferte TRaSH-Paket hat eine nicht unterstützte Identität oder ein nicht unterstütztes Schema.",
+  "error.reason.RULE_CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES":
+    "Doppelte alte Sprachregeln können für diese Vorlage nicht übernommen werden.",
+  "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
+    "Das Kopieren einer verfolgten Regel erfordert das Deaktivieren ihrer Quelle.",
   "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
     "Zum Ausschalten der ursprünglichen Regel wird eine Regel benötigt, von der kopiert wird.",
+  "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
+    "Aktivierte Vorlagen müssen eindeutige Mitglieder des ausgewählten Pakets sein.",
+  "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
+    "Beim Testen einer Filmregel kann keine Folge ausgewählt werden.",
+  "error.reason.RULE_EPISODE_DOES_NOT_BELONG_TITLE":
+    "Die Folge gehört nicht zu diesem Titel.",
+  "error.reason.RULE_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
+  "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
+    "Beim Testen einer Serien- oder Anime-Regel ist eine Folge erforderlich.",
+  "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
+    "Die Regel-Engine konnte nicht erstellt werden.",
+  "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
+    "Die Indexer-Sprachen sind für eine Bewertungsvorschau zu umfangreich.",
+  "error.reason.RULE_INPUT_RETIRED":
+    "Die Regel verwendet ein ausgemustertes Eingabefeld.",
+  "error.reason.RULE_MANAGED_CONVENIENCE_SETTING":
+    "Diese Regel wird über eine Komforteinstellung verwaltet. Ändere die Einstellung, statt die Regel direkt zu bearbeiten.",
+  "error.reason.RULE_MANAGED_LOCALE_FILTER_FORBIDDEN":
+    "Verwaltete TRaSH-Guides-Sprachpakete verwenden ihre vordefinierte Sprachrichtlinie und können nicht gefiltert werden.",
+  "error.reason.RULE_MANAGED_TRACKED_RULES_INVALID":
+    "Verwaltete oder verfolgte Regeln müssen vor dem Bearbeiten kopiert werden.",
+  "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
+    "Die Mediendatei deckt diese Folge nicht ab.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
     "Diese Mediendatei wurde beim Titel nicht gefunden.",
+  "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
+    "Nur eine aktivierte Regel darf eine exklusive Gruppe verwenden.",
+  "error.reason.RULE_PACK_ALREADY_INSTALLED":
+    "Dieses Regelpaket ist bereits installiert.",
+  "error.reason.RULE_PACK_FACET_INVALID":
+    "Die Facette des Regelpakets ist ungültig.",
+  "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "Die Installation des Regelpakets kollidierte mit einer anderen Änderung.",
+  "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
+    "Doppelte Prioritätsvorlagen-ID im Regelpaket.",
+  "error.reason.RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE":
+    "Die Einstellungen des Regelpakets verweisen auf eine unbekannte oder entfernte Vorlage.",
+  "error.reason.RULE_PACK_TEMPLATE_ID_DUPLICATED":
+    "Doppelte Vorlagen-ID im Regelpaket.",
+  "error.reason.RULE_PACK_UPDATE_INVALID":
+    "Ein Regelpaket-Update muss eine neuere Version sein.",
+  "error.reason.RULE_PACK_UP_TO_DATE": "Das Regelpaket ist bereits aktuell.",
+  "error.reason.RULE_PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE":
+    "Version oder Digest des Regelpakets passten nicht zum überprüften Katalog-Release.",
+  "error.reason.RULE_PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME":
+    "Eine Vorschau kann eine Regel nicht gleichzeitig bearbeiten und kopieren.",
+  "error.reason.RULE_PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET":
+    "Eine Vorschau erfordert entweder einen Entwurf oder einen gespeicherten Regelsatz.",
+  "error.reason.RULE_PUBLISHED_INVALID":
+    "„Veröffentlicht am“ muss ein Zeitstempel nach RFC 2822 oder RFC 3339 sein.",
+  "error.reason.RULE_RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW":
+    "Der Release-Name ist für eine Bewertungsvorschau zu lang.",
+  "error.reason.RULE_RULES_PACK_CANNOT_COPIED":
+    "Regeln aus diesem Paket können nicht kopiert werden.",
+  "error.reason.RULE_SET_FIELD_REQUIRED":
+    "Mindestens ein Feld des Regelsatzes muss angegeben werden.",
+  "error.reason.RULE_SET_NOT_FOUND": "Der Regelsatz wurde nicht gefunden.",
+  "error.reason.RULE_SET_NOT_TRACKED_RULE_PACK":
+    "Der Regelsatz wird von keinem Regelpaket verfolgt.",
+  "error.reason.RULE_SIZE_BYTES_CANNOT_NEGATIVE":
+    "Die Größe in Byte darf nicht negativ sein.",
+  "error.reason.RULE_SOURCE_INVALID": "Der Quelltext der Regel ist ungültig.",
+  "error.reason.RULE_SOURCE_USES_RETIRED_FIELDS":
+    "Der Regelquelltext verwendet ausgemusterte Felder.",
+  "error.reason.RULE_STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS":
+    "Eine gespeicherte Mediendatei wird nach ihrer eigenen Größe und ihren Listungsangaben bewertet; Größen- und Listungseingaben gelten nur für einen Release-Namen.",
+  "error.reason.RULE_TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS":
+    "Ein Tag-Filter gilt nur für verwaltete Regelsätze.",
+  "error.reason.RULE_TARGETS_PERSON":
+    "Anfrageregeln können nicht auf eine Person zielen.",
+  "error.reason.RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT":
+    "Der Test einer gespeicherten Regel darf keinen Entwurfs-, Bearbeitungs- oder Kopierkontext enthalten.",
+  "error.reason.RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH":
+    "Teste entweder einen Release-Namen oder eine gespeicherte Mediendatei, nicht beides.",
+  "error.reason.RULE_TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED":
+    "Ein Titel und entweder ein Release-Name oder eine gespeicherte Mediendatei sind erforderlich.",
+  "error.reason.RULE_TITLE_REQUIRED": "Ein Titel ist erforderlich.",
+  "error.reason.RULE_TRACKED_COMMUNITY_PACK":
+    "Diese Regel wird von einem Community-Paket verfolgt. Ändere ihre Einstellungen über das verfolgte Paket, damit Änderungen der Mitgliedschaft atomar bleiben, oder kopiere sie, um ihren Inhalt anzupassen.",
+  "error.reason.RULE_TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED":
+    "Automatische Updates für das verfolgte Regelpaket sind deaktiviert.",
+  "error.reason.RULE_TRACKED_RULE_PACK_CHANGED":
+    "Das verfolgte Regelpaket hat sich geändert; lade neu und versuche es erneut.",
+  "error.reason.RULE_TRACKED_RULE_PACK_NOT_FOUND":
+    "Das verfolgte Regelpaket wurde nicht gefunden.",
+  "error.reason.RULE_TRACKED_RULE_REQUIRED": "Eine verfolgte Regel fehlt.",
+  "error.reason.RULE_VALIDATION_ERROR": "Fehler bei der Regelprüfung.",
+  "error.reason.RULE_VALIDATION_FAILED": "Die Regelprüfung ist fehlgeschlagen.",
+  "error.reason.RULE_VERSION_INVALID":
+    "Die Version ist keine gültige semantische Version.",
+  "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
+    "Stimmen dürfen nicht negativ sein.",
+  "error.reason.SCRIPTS_SCHEDULE_INVALID":
+    "Der Zeitplan des Skripts ist ungültig.",
   "error.reason.STANDBY_NOT_FOUND":
     "Dieser gespeicherte Kandidat existiert nicht mehr.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -118,14 +3020,419 @@ const de: LocaleDictionary = {
     "Dieses Release befindet sich bereits in der Download-Warteschlange.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Für diesen Titel läuft bereits eine Suche oder Einreihung. Erneut versuchen, sobald sie abgeschlossen ist.",
+  "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
+    "Für das Konto ist kein Passwort festgelegt.",
+  "error.reason.SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN":
+    "Unbekannter Fähigkeitsanspruch des Akteurs.",
+  "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
+    "Admin ist durch SCRYER_DISABLE_DEFAULT_ADMIN deaktiviert; entferne diese Einstellung und starte neu, bevor du den Standardadministrator verwendest.",
+  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
+    "Ein Admin-Passwort ist erforderlich.",
+  "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
+    "SCRYER_ADMIN_PASSWORD_RESET erfordert SCRYER_ADMIN_PASSWORD oder SCRYER_ADMIN_PASSWORD_FILE.",
+  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED":
+    "Ein Admin-Benutzername ist erforderlich.",
+  "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
+    "SCRYER_DISABLE_DEFAULT_ADMIN erfordert einen weiteren aktivierten lokalen Vollzugriffs-Administrator mit nutzbarem Passwort.",
+  "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
+    "„Anonymous“ ist für die Protokollzuordnung ohne Anmeldung reserviert.",
+  "error.reason.SECURITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "Die Anmeldesitzung wurde ungültig gemacht.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD":
+    "Diese Sicherung ist verschlüsselt und erfordert ein Passwort.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
+    "Diese Sicherung enthält etwas anderes als Dateien und Ordner und kann daher nicht wiederhergestellt werden.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "Die Sicherung ist ungültig.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
+    "Die Sicherung wurde nicht gefunden.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
+    "Es ist nicht genug freier Speicherplatz vorhanden, um diese Sicherung zur Wiederherstellung zu entpacken.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
+    "Die Sicherung wird noch erstellt.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
+    "Die Tabellen der Sicherung passen nicht zu dem, was diese Scryer-Version wiederherstellen kann.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
+    "Diese Sicherung enthält mehr Einträge als eine Scryer-Sicherung und kann daher nicht wiederhergestellt werden.",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
+    "Das Prüfsummen-Manifest der Sicherung ist unvollständig.",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
+    "Eine Prüfsumme der Sicherung stimmt nicht überein.",
+  "error.reason.SECURITY_BACKUP_CREATION_FAILED":
+    "Die Sicherung konnte nicht erstellt werden.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_SUBJECT_UNKNOWN":
+    "Unbekanntes Subjekt des Sicherungs-Downloads.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_FILENAME_DOES_NOT_MATCH_REQUEST":
+    "Der Dateiname im Token für den Sicherungs-Download passt nicht zur Anfrage.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_INVALID":
+    "Ungültiges Token für den Sicherungs-Download.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_KIND_INVALID":
+    "Ungültige Art des Tokens für den Sicherungs-Download.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "Das Subjekt des Tokens für den Sicherungs-Download passt nicht zum Akteur.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_EMPTY":
+    "Das Subjekt des Tokens für den Sicherungs-Download ist leer.",
+  "error.reason.SECURITY_BACKUP_ENCRYPTION_METADATA_INVALID":
+    "Die Verschlüsselungsmetadaten der Sicherung sind ungültig.",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY":
+    "Der Export einer Sicherung erfordert einen konfigurierten Hauptschlüssel für die Verschlüsselung.",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD":
+    "Der Export einer Sicherung erfordert ein nicht leeres Passwort.",
+  "error.reason.SECURITY_BACKUP_FILENAME_INVALID":
+    "Ungültiger Dateiname der Sicherung.",
+  "error.reason.SECURITY_BACKUP_FORMAT_VERSION_UNSUPPORTED":
+    "Diese Formatversion der Sicherung wird nicht unterstützt.",
+  "error.reason.SECURITY_BACKUP_MANIFEST_INVALID":
+    "Das Manifest der Sicherung ist ungültig.",
+  "error.reason.SECURITY_BACKUP_MANIFEST_MISSING":
+    "Das Manifest der Sicherung fehlt.",
+  "error.reason.SECURITY_BACKUP_METADATA_NOT_FOUND":
+    "Die Metadaten der Sicherung wurden nicht gefunden.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT":
+    "Der Pfad eines Sicherungsteils verlässt das Stammverzeichnis der Sicherung.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_INVALID":
+    "Der Pfad eines Sicherungsteils muss eine reguläre Datei sein.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_UNREADABLE":
+    "Der Pfad eines Sicherungsteils ist nicht lesbar.",
+  "error.reason.SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS":
+    "Für vollständige Sicherungen ist ein Sicherungspasswort erforderlich.",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_INVALID":
+    "Die Geheimnis-Nutzlast der Sicherung ist ungültig.",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_MISSING":
+    "Die Geheimnis-Nutzlast der Sicherung fehlt.",
+  "error.reason.SECURITY_BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS":
+    "Der Bootstrap-Administrator hat keine nutzbaren Zugangsdaten.",
+  "error.reason.SECURITY_BOOTSTRAP_ADMIN_PASSWORD_REQUIRED":
+    "Ein neuer Bootstrap-Administrator erfordert SCRYER_ADMIN_PASSWORD oder SCRYER_ADMIN_PASSWORD_FILE.",
+  "error.reason.SECURITY_CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER":
+    "Der Anmeldestatus des aktuellen Benutzers kann nicht geändert werden.",
+  "error.reason.SECURITY_CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "Admin kann nicht erstellt werden, solange SCRYER_DISABLE_DEFAULT_ADMIN true ist.",
+  "error.reason.SECURITY_CANNOT_DELETE_CURRENT_USER":
+    "Der aktuelle Benutzer kann nicht gelöscht werden.",
+  "error.reason.SECURITY_CANNOT_DELETE_DEFAULT_ADMIN":
+    "Der Standard-Admin kann nicht gelöscht werden; deaktiviere stattdessen seine Anmeldung.",
+  "error.reason.SECURITY_CANNOT_DELETE_LAST_FULL_ADMINISTRATOR":
+    "Der letzte Vollzugriffs-Administrator kann nicht gelöscht werden.",
+  "error.reason.SECURITY_CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR":
+    "Der letzte Vollzugriffs-Administrator kann nicht herabgestuft werden.",
+  "error.reason.SECURITY_CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR":
+    "Admin kann ohne einen weiteren nutzbaren Administrator nicht deaktiviert werden.",
+  "error.reason.SECURITY_CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR":
+    "Der letzte nutzbare Vollzugriffs-Administrator kann nicht deaktiviert werden.",
+  "error.reason.SECURITY_CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "Admin kann nicht bereitgestellt oder ausgewählt werden, solange SCRYER_DISABLE_DEFAULT_ADMIN true ist.",
+  "error.reason.SECURITY_CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS":
+    "Du kannst dir den Zugriff auf die Benutzer- oder Rechteverwaltung nicht selbst entziehen.",
+  "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
+    "Du kannst deine eigenen Anmeldefaktoren nicht zurücksetzen.",
+  "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
+    "Der Signaturschlüssel für Sicherungs-Downloads konnte für diesen Benutzer nicht ermittelt werden.",
+  "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":
+    "Der Signaturschlüssel für Release-Kandidaten konnte für diesen Benutzer nicht ermittelt werden.",
+  "error.reason.SECURITY_CONNECTION_DISABLED":
+    "Diese Anmeldeverbindung ist deaktiviert.",
+  "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
+    "Diese Anmeldeverbindung ist nicht für die externe Anmeldung konfiguriert.",
+  "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
+    "Für das externe Konto konnte kein Scryer-Benutzername vergeben werden.",
+  "error.reason.SECURITY_CREDENTIALS_INVALID": "Ungültige Zugangsdaten.",
+  "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
+    "Zugangsdaten nicht verfügbar.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INCORRECT":
+    "Das aktuelle Passwort ist falsch.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INVALID":
+    "Ungültiges aktuelles Passwort.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED":
+    "Das aktuelle Passwort ist erforderlich.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED_REAUTHENTICATION":
+    "Für die erneute Anmeldung ist das aktuelle Passwort erforderlich.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "Der auffindbare Passkey hat sich während der Anmeldung geändert.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_RESOLVED_USER":
+    "Der auffindbare Passkey gehört nicht zum ermittelten Benutzer.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND":
+    "Der auffindbare Passkey wurde nicht gefunden.",
+  "error.reason.SECURITY_EMBY_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Das Emby-Konto ist bereits verknüpft oder eingeladen.",
+  "error.reason.SECURITY_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "Die Emby-Verbindung hat keine bestätigte Serveridentität.",
+  "error.reason.SECURITY_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "Die Anmeldung über Emby Connect ist für diese Verbindung deaktiviert.",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SAVED_INTEGRATION_API_KEY":
+    "Emby-Einladungen erfordern einen gespeicherten Integrations-API-Schlüssel.",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SELECTING_EMBY_USER_PICKER":
+    "Für Emby-Einladungen muss ein Emby-Benutzer aus der Auswahl gewählt werden.",
+  "error.reason.SECURITY_EMBY_SIGN_FAILED":
+    "Die Emby-Anmeldung ist fehlgeschlagen.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_HEADER_TRUNCATED":
+    "Der Header der verschlüsselten Sicherung ist abgeschnitten.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED":
+    "Der Metadaten-Header der verschlüsselten Sicherung ist abgeschnitten.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_TRUNCATED":
+    "Die Metadaten der verschlüsselten Sicherung sind abgeschnitten.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID":
+    "Die Nutzlastlänge der verschlüsselten Sicherung ist ungültig.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED":
+    "Die Nutzlastlänge der verschlüsselten Sicherung ist abgeschnitten.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID":
+    "Die Nutzlast der verschlüsselten Sicherung ist abgeschnitten oder ungültig.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
+    "Diese Version der verschlüsselten Sicherung wird nicht unterstützt.",
+  "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
+    "Extern verwaltete Benutzer können kein Scryer-Passwort festlegen.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
+    "Das externe Konto ist deaktiviert.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
+    "Das externe Konto ist deaktiviert und muss von einem Administrator repariert werden.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_FOUND":
+    "Das externe Konto wurde nicht gefunden.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_INVITED":
+    "Das externe Konto ist nicht eingeladen.",
+  "error.reason.SECURITY_FAILED_COMPUTE_NEXT_BACKUP_DAY":
+    "Der nächste Sicherungstag konnte nicht berechnet werden.",
+  "error.reason.SECURITY_FAILED_DECRYPT_BACKUP_BUNDLE":
+    "Die Sicherung konnte nicht entschlüsselt werden: falsches Passwort oder beschädigte Daten.",
+  "error.reason.SECURITY_FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD":
+    "Der Verschlüsselungsschlüssel der Sicherung konnte nicht aus dem Passwort abgeleitet werden.",
+  "error.reason.SECURITY_FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "Die Anmeldung mit auffindbarem Passkey konnte nicht abgeschlossen werden.",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_AUTHENTICATION":
+    "Die Passkey-Anmeldung konnte nicht abgeschlossen werden.",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION":
+    "Die Passkey-Registrierung konnte nicht abgeschlossen werden.",
+  "error.reason.SECURITY_FAILED_IDENTIFY_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "Die Anmeldung mit auffindbarem Passkey konnte nicht zugeordnet werden.",
+  "error.reason.SECURITY_FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME":
+    "Die konfigurierte lokale Sicherungszeit konnte nicht ermittelt werden.",
+  "error.reason.SECURITY_FAILED_START_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "Die Anmeldung mit auffindbarem Passkey konnte nicht gestartet werden.",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_AUTHENTICATION":
+    "Die Passkey-Anmeldung konnte nicht gestartet werden.",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_REGISTRATION":
+    "Die Passkey-Registrierung konnte nicht gestartet werden.",
+  "error.reason.SECURITY_JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Das Jellyfin-Konto ist bereits verknüpft oder eingeladen.",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED":
+    "Die Autorisierung der Jellyfin-Verbindung hat sich geändert.",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_UNAVAILABLE":
+    "Die Jellyfin-Verbindung ist nicht verfügbar.",
+  "error.reason.SECURITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Ungültige Jellyfin-Zugangsdaten.",
+  "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
+    "Für Jellyfin-Einladungen muss ein Jellyfin-Benutzer aus der Auswahl gewählt werden.",
+  "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
+    "Jellyfin-Einladungen erfordern einen gespeicherten Jellyfin-API-Schlüssel, damit Scryer die unveränderliche Benutzer-ID ermitteln kann.",
+  "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
+    "Die Autorisierung der Jellyfin-Verknüpfung hat sich geändert.",
+  "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
+    "Die Jellyfin-Benutzer-ID ist ungültig.",
+  "error.reason.SECURITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Die Überprüfung des Jellyfin-Benutzers ist fehlgeschlagen.",
+  "error.reason.SECURITY_LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN":
+    "Die letzte externe Anmeldung kann ohne lokales Passwort oder Passkey nicht getrennt werden.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED":
+    "Die Anmeldebestätigung wurde bereits verwendet.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_EXPIRED":
+    "Die Anmeldebestätigung ist abgelaufen.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_INVALIDATED":
+    "Die Anmeldebestätigung wurde ungültig gemacht.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE":
+    "Die Anmeldebestätigung ist nicht verfügbar.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_USER_UNAVAILABLE":
+    "Der Benutzer der Anmeldebestätigung ist nicht verfügbar.",
+  "error.reason.SECURITY_MALFORMED_BACKUP_DOWNLOAD_TOKEN":
+    "Fehlerhaftes Token für den Sicherungs-Download.",
+  "error.reason.SECURITY_MALFORMED_TOKEN": "Fehlerhaftes Token.",
+  "error.reason.SECURITY_MANUAL_BACKUP_ALREADY_RUNNING":
+    "Eine manuelle Sicherung läuft bereits.",
+  "error.reason.SECURITY_NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD":
+    "Das neue Passwort muss sich vom temporären Passwort unterscheiden.",
+  "error.reason.SECURITY_NOT_ENABLED":
+    "Dieser Anmeldeanbieter ist für diesen Zweck nicht aktiviert.",
+  "error.reason.SECURITY_OAUTH_CLIENT_UNAVAILABLE":
+    "Der OAuth-Client ist nicht verfügbar.",
+  "error.reason.SECURITY_OAUTH_GRANT_UNAVAILABLE":
+    "Die OAuth-Berechtigung ist für die Jellyfin-Verknüpfung nicht geeignet.",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "OAuth-Tokens können keine Akteursfähigkeiten tragen.",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS":
+    "OAuth-Tokens können keine App-Berechtigungen tragen.",
+  "error.reason.SECURITY_OAUTH_TOKEN_CLAIMS_INVALID":
+    "Ungültige Claims im OAuth-Token.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_NOT_CONFIGURED":
+    "Die Passkey-Anmeldung ist nicht konfiguriert.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID":
+    "Ungültige Antwort-Nutzlast der Passkey-Anmeldung.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_UNAVAILABLE_WHILE_FORM_LOGIN_DISABLED":
+    "Die Passkey-Anmeldung ist nicht verfügbar, solange die Formularanmeldung deaktiviert ist.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_CURRENT_USER":
+    "Die Passkey-Challenge gehört nicht zum aktuellen Benutzer.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "Die Passkey-Challenge gehört nicht zu dieser Anmeldebestätigung.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_EXPIRED":
+    "Die Passkey-Challenge ist abgelaufen.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_ACTOR_BOUND":
+    "Die Passkey-Challenge ist an keinen Akteur gebunden.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY":
+    "Die Passkey-Challenge ist kein Anmeldevorgang.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_FOUND":
+    "Die Passkey-Challenge wurde nicht gefunden.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY":
+    "Die Passkey-Challenge ist kein Registrierungsvorgang.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_SESSION_INVALIDATED":
+    "Die Sitzung der Passkey-Challenge wurde ungültig gemacht.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY":
+    "Die Passkey-Challenge hat einen Anmeldevorgang gespeichert.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY":
+    "Die Passkey-Challenge hat einen Registrierungsvorgang gespeichert.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_AUTHENTICATION_PURPOSE":
+    "Die Passkey-Challenge hat einen unerwarteten Anmeldezweck.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_REGISTRATION_PURPOSE":
+    "Die Passkey-Challenge hat einen unerwarteten Registrierungszweck.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "Der Passkey hat sich während der Anmeldung geändert.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_CHALLENGE_USER":
+    "Der Passkey gehört nicht zum Benutzer der Challenge.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "Der Passkey gehört nicht zu dieser Anmeldebestätigung.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_ID_ALREADY_REGISTERED":
+    "Ein Passkey mit dieser Credential-ID ist bereits registriert.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_NOT_FOUND":
+    "Der Passkey wurde nicht gefunden.",
+  "error.reason.SECURITY_PASSKEY_FACTOR_UNAVAILABLE":
+    "Der Passkey-Faktor ist nicht mehr verfügbar.",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_CHALLENGE_BELONGS_ANOTHER_USER":
+    "Die Challenge zur erneuten Passkey-Anmeldung gehört einem anderen Benutzer.",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "Die erneute Anmeldung per Passkey ist für dieses Konto nicht verfügbar.",
+  "error.reason.SECURITY_PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID":
+    "Ungültige Antwort-Nutzlast der Passkey-Registrierung.",
+  "error.reason.SECURITY_PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID":
+    "Ungültige Claims im Token für die Passwortänderung.",
+  "error.reason.SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED":
+    "Nicht unterstützte Version des Passwort-Hashes.",
+  "error.reason.SECURITY_PASSWORD_OUT_OF_RANGE":
+    "Das Passwort muss mindestens {{minLength}} Zeichen lang sein.",
+  "error.passwordLengthRequirement":
+    "Das Passwort erfüllt die konfigurierte Längenanforderung nicht.",
+  "error.reason.SECURITY_PASSWORD_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "Die erneute Anmeldung per Passwort ist für dieses Konto nicht verfügbar.",
+  "error.reason.SECURITY_PASSWORD_REQUIRED": "Ein Passwort ist erforderlich.",
+  "error.reason.SECURITY_PLEX_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Das Plex-Konto ist bereits verknüpft oder eingeladen.",
+  "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
+    "Für Plex-Einladungen muss ein Plex-Benutzer aus der Auswahl gewählt werden.",
+  "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
+    "Plex-Einladungen erfordern ein gespeichertes Plex-Token, damit Scryer die unveränderliche Benutzer-ID ermitteln kann.",
+  "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
+    "Bevor Plex zur Anmeldung verwendet werden kann, muss ein Plex-Server gesucht werden.",
+  "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
+    "Das vorbereitete Sicherungsverzeichnis enthält einen nicht unterstützten Eintrag.",
+  "error.reason.SECURITY_RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT":
+    "Die Anmeldung von recovery-admin wird über die Umgebung verwaltet.",
+  "error.reason.SECURITY_RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN":
+    "Der Benutzer recovery-admin wird extern verwaltet und kann nicht für die lokale Anmeldung repariert werden.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_EXPIRED":
+    "Der Release-Kandidat ist abgelaufen; suche erneut.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_EMPTY_EPISODE_SET_SCOPE":
+    "Das Token des Release-Kandidaten hat einen leeren Folgengruppen-Bereich.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_KIND_INVALID":
+    "Ungültige Art des Release-Kandidaten-Tokens.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_COLLECTION_SCOPE_ID":
+    "Dem Token des Release-Kandidaten fehlt die Bereichs-ID der Sammlung.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SCOPE_ID":
+    "Dem Token des Release-Kandidaten fehlt die Bereichs-ID der Folge.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SET_SCOPE_ID":
+    "Dem Token des Release-Kandidaten fehlt die Bereichs-ID der Folgengruppe.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_SERIES_MOVIE_SCOPE_ID":
+    "Dem Token des Release-Kandidaten fehlt die Bereichs-ID des Serienfilms.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_HINT":
+    "Das Token des Release-Kandidaten erfordert einen Quellhinweis.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_TITLE":
+    "Das Token des Release-Kandidaten erfordert einen Quelltitel.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SCOPE_DOES_NOT_MATCH_REQUEST":
+    "Der Bereich des Release-Kandidaten-Tokens passt nicht zur Anfrage.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "Das Subjekt des Release-Kandidaten-Tokens passt nicht zum Akteur.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_TITLE_DOES_NOT_MATCH_REQUEST":
+    "Der Titel des Release-Kandidaten-Tokens passt nicht zur Anfrage.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE":
+    "Das Token des Release-Kandidaten hat einen unbekannten Bereich.",
+  "error.reason.SECURITY_RELEASE_REPORTS_SEEDERS_BELOW_MINIMUM_INDEXER":
+    "Das Release meldet weniger Seeder als das Minimum für diesen Indexer.",
+  "error.reason.SECURITY_REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE":
+    "Der angeforderte Faktor für die Anmeldebestätigung ist nicht verfügbar.",
+  "error.reason.SECURITY_RESERVED_INSTANCE_RECOVERY":
+    "Der Benutzername recovery-admin ist für die Wiederherstellung der Instanz reserviert.",
+  "error.reason.SECURITY_RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "Eingeschränkte Anmeldetokens können keine Akteursfähigkeiten tragen.",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME":
+    "SCRYER_ADMIN_USERNAME kollidiert mit einem vorhandenen Benutzernamen; verwende genau dessen gespeicherte Schreibweise.",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR":
+    "SCRYER_ADMIN_USERNAME muss einen nicht reservierten lokalen Administrator bezeichnen.",
+  "error.reason.SECURITY_SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR":
+    "Das ausgewählte Bootstrap-Konto muss bereits ein aktivierter lokaler Vollzugriffs-Administrator sein; verwende bei Aussperrungen die Wiederherstellung.",
+  "error.reason.SECURITY_SELECTED_EMBY_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "Der ausgewählte Emby-Benutzer wurde auf dem konfigurierten Server nicht gefunden.",
+  "error.reason.SECURITY_SELECTED_JELLYFIN_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "Der ausgewählte Jellyfin-Benutzer wurde auf dem konfigurierten Server nicht gefunden.",
+  "error.reason.SECURITY_SELECTED_PLEX_USER_NOT_FOUND_CONFIGURED_ACCOUNT":
+    "Der ausgewählte Plex-Benutzer wurde im konfigurierten Konto nicht gefunden.",
+  "error.reason.SECURITY_SESSION_DURATION_OUT_OF_RANGE":
+    "Die Sitzungsdauer muss zwischen 1 und 365 Tagen liegen.",
+  "error.reason.SECURITY_TOKEN_INVALID": "Ungültiges Token.",
+  "error.reason.SECURITY_TOKEN_SUBJECT_NO_LONGER_EXISTS":
+    "Das Subjekt des Tokens existiert nicht mehr.",
+  "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN":
+    "Unbekanntes Subjekt des Tokens.",
+  "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP ist bereits aktiviert.",
   "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
     "Die TOTP-Abfrage ist abgelaufen oder existiert nicht. Melde dich erneut an.",
+  "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
+    "Die TOTP-Einrichtungs-Challenge ist abgelaufen.",
+  "error.reason.SECURITY_USERNAME_REQUIRED":
+    "Ein Benutzername ist erforderlich.",
+  "error.reason.SECURITY_USER_ALREADY_EXISTS":
+    "Dieser Benutzer existiert bereits.",
+  "error.reason.SECURITY_USER_NOT_FOUND": "Der Benutzer wurde nicht gefunden.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
     "Ändere dein eigenes Passwort in deinem Profil, nicht in der Benutzerverwaltung.",
+  "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID":
+    "Ungültiger v2-Passwort-Hash.",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
+    "Die Verbindung der bestätigten externen Identität passte nicht zur angeforderten Verbindung.",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_PROVIDER_DID_NOT_MATCH_REQUESTED_PROVIDER":
+    "Der Anbieter der bestätigten externen Identität passte nicht zum angeforderten Anbieter.",
+  "error.reason.SERVICES_ACTION_PERMISSION_DENIED":
+    "Du hast keine Berechtigung für diese Aktion.",
+  "error.reason.SERVICES_COMPLETED_DOWNLOAD_NOT_FOUND":
+    "Der abgeschlossene Download wurde nicht gefunden.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED":
+    "Dem Download-Client ist ein Proxy zugewiesen, der deaktiviert ist.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "Eine Element-ID des Download-Clients ist erforderlich.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
     "Dieser Download-Client nutzt einen Proxy, den es nicht mehr gibt. Wähle einen anderen Proxy für ihn.",
+  "error.reason.SERVICES_LIBRARY_ACCESS_DENIED":
+    "Du hast keinen Zugriff auf diese Bibliothek.",
+  "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
+    "Ein Wartungsvorgang läuft.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG hat keine Metadaten für diesen Film geliefert.",
+  "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED":
+    "Eine Titelidentität ist erforderlich.",
+  "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE":
+    "Titel-IDs müssen positiv sein.",
+  "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
+    "Das Abfrageintervall der Beschaffung muss mindestens 1 Sekunde betragen.",
+  "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
+    "Schwellenwerte der Beschaffung dürfen nicht negativ sein.",
+  "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
+    "Das Durchlaufintervall der Beschaffung muss mindestens 1 Sekunde betragen.",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
+    "Anime-spezifische Einstellungen erfordern eine Anime-Bibliothek.",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
+    "Anime-spezifische Einstellungen erfordern den Bereich Anime.",
   "wanted.standby": "Reserve · {{count}}",
   "wanted.standbyTooltip":
     "{{count}} gespeicherte Kandidaten werden versucht, falls der aktuelle Grab fehlschlägt.",
@@ -158,6 +3465,97 @@ const de: LocaleDictionary = {
     "Kopieren fehlgeschlagen. Der Text ist markiert; Strg+C oder ⌘C drücken.",
   "status.copyFailed":
     "Kopieren fehlgeschlagen: Der Browser hat den Zugriff auf die Zwischenablage verweigert.",
+  "pendingImports.conflict.returnToConflicts": "Zurück zu den Ordnerkonflikten",
+  "error.reason.LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED":
+    "Diese Ordnerumbenennung würde eine zusätzliche Filmdatei außerhalb des Titelordners zurücklassen. Behalte den Ordnernamen bei oder verschiebe den Titel samt seinen zusätzlichen Dateien, bevor du umbenennst.",
+  "pendingImports.conflict.taskMissing":
+    "Diese Lösungsaufgabe ist nicht mehr verfügbar. Prüfe unter Aktivität die zugehörigen Speicherort-Vorgänge oder schließe diese Fortschrittsanzeige.",
+  "pendingImports.conflict.hideProgress": "Fortschritt ausblenden",
+  "pendingImports.conflict.showFiles": "Dateien anzeigen",
+  "pendingImports.conflict.sampledFiles":
+    "Es wird nur eine Auswahl der Pfade angezeigt; die Zählungen umfassen alle Dateien.",
+  "pendingImports.conflict.ownershipHelp":
+    "Dieser Titel besitzt bereits {{folder}}. Sieh dir „Alle übernehmen“ oder „Einen behalten“ in der Vorschau an, um seine Ordner zu bereinigen, oder nutze „Zuordnung korrigieren“, wenn dieser Ordner zu einem anderen Titel gehört.",
+  "error.reason.LOCATION_CONFLICT_SELECTION_INVALID":
+    "Wähle offene Ordnerkonflikte zum Lösen aus.",
+  "error.reason.LOCATION_CONFLICT_NOT_FOUND":
+    "Ein ausgewählter Konflikt existiert nicht mehr. Lade die Seite neu.",
+  "error.reason.LOCATION_CONFLICT_UNSUPPORTED":
+    "Dieser Konflikt kann mit diesem Ablauf nicht gelöst werden.",
+  "error.reason.LOCATION_CONFLICT_PATH_MISSING":
+    "Eine Konfliktdatei oder ein Konfliktordner existiert nicht mehr. Stelle den Zugriff wieder her oder scanne die Bibliothek erneut.",
+  "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
+    "Ein Konfliktordnerpfad verweist auf eine Datei statt auf ein Verzeichnis.",
+  "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
+    "Scryer hat keine Berechtigung, eine Konfliktdatei oder einen Konfliktordner zu lesen.",
+  "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
+    "Eine Konfliktdatei oder ein Konfliktordner konnte nicht gelesen werden. Prüfe den Speicherzugriff und aktualisiere die Vorschau.",
+  "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
+    "Die Konfliktvorschau konnte nicht erstellt werden. Aktualisiere die Vorschau und prüfe die Serverprotokolle, falls es weiterhin fehlschlägt.",
+  "pendingImports.conflict.actionableCount":
+    "{{failed}} können nicht gelöst werden und werden übersprungen.",
+  "error.reason.LOCATION_CONFLICT_FOLDER_UNSAFE":
+    "Ein Ordner liegt außerhalb der zulässigen Stammordner oder kann nicht sicher angesprochen werden.",
+  "error.reason.LOCATION_CONFLICT_OWNERSHIP_CHANGED":
+    "Die Ordnerzuordnung hat sich geändert. Aktualisiere die Vorschau.",
+  "error.reason.LOCATION_CONFLICT_MEDIA_MISSING":
+    "Die zum Lösen dieses Konflikts benötigten Medien fehlen.",
+  "error.reason.LOCATION_CONFLICT_PLAN_CHANGED":
+    "Dateien oder Ordnerzuordnung haben sich geändert. Aktualisiere die Vorschau vor dem Anwenden.",
+  "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
+    "Bestätige die aufgeführten endgültigen Löschungen, bevor du fortfährst.",
+  "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
+    "Eine Datei hat sich seit der Vorschau geändert. Aktualisiere die Vorschau.",
+  "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
+    "Das Papierkorbziel ist nicht verfügbar. Stelle den Zugriff wieder her und versuche es erneut.",
+  "error.reason.LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS":
+    "Ein Konfliktordner enthält einen Film, der einen anderen Titel nennt. Verschiebe jeden Film in einen eigenen Ordner und aktualisiere dann die Vorschau.",
+  "error.reason.LOCATION_CONFLICT_MULTI_PART_MEDIA":
+    "Dieser Titel ist in Teile aufgeteilt, daher würde das Behalten einer Datei die anderen entfernen. Verwende stattdessen „Alle übernehmen“.",
+  "pendingImports.conflict.select": "Konflikt auswählen",
+  "pendingImports.conflict.adoptAll": "Alle übernehmen",
+  "pendingImports.conflict.keepOne": "Einen behalten",
+  "pendingImports.conflict.title": "Ordnerkonflikte lösen",
+  "pendingImports.conflict.policy": "Medienrichtlinie",
+  "pendingImports.conflict.leftovers": "Verbleibende Dateien",
+  "pendingImports.conflict.preserveAll": "Alle Dateien behalten",
+  "pendingImports.conflict.mediaOnly": "Nur Mediendateien behalten",
+  "pendingImports.conflict.preview": "Vorschau aktualisieren",
+  "pendingImports.conflict.sampled":
+    "Dies ist eine Stichprobe. Die Zählungen umfassen die gesamte Auswahl.",
+  "pendingImports.conflict.titleColumn": "Titel",
+  "pendingImports.conflict.primary": "Hauptdatei",
+  "pendingImports.conflict.moveBytes": "Zu verschieben",
+  "pendingImports.conflict.recycleBytes": "In den Papierkorb",
+  "pendingImports.conflict.leftoverFiles": "Verbleibende Dateien",
+  "pendingImports.conflict.renamedFiles": "{{count}} umbenannt",
+  "pendingImports.conflict.filesBytes": "{{count}} Dateien · {{bytes}}",
+  "pendingImports.conflict.apply": "Lösung anwenden",
+  "pendingImports.conflict.permanentTitle": "Dateien endgültig löschen?",
+  "pendingImports.conflict.permanentDescription":
+    "Es ist kein Papierkorb eingerichtet. Die {{count}} Dateien aus der Vorschau ({{bytes}}) werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
+  "pendingImports.conflict.permanentConfirm": "Endgültig löschen",
+  "pendingImports.conflict.previewFailed":
+    "Für diese Konflikte konnte keine Vorschau erstellt werden. Versuche es erneut.",
+  "pendingImports.conflict.applyFailed":
+    "Die Konfliktlösung konnte nicht gestartet werden. Aktualisiere die Vorschau und versuche es erneut.",
+  "pendingImports.conflict.progress":
+    "{{settled}} von {{total}} Konflikten gelöst; {{failed}} fehlgeschlagen.",
+  "pendingImports.conflict.completed":
+    "Lösung abgeschlossen: {{settled}} von {{total}} gelöst; {{failed}} fehlgeschlagen.",
+  "pendingImports.conflict.progressUnavailable":
+    "Der Fortschritt ist vorübergehend nicht verfügbar. Die Hintergrundaufgabe kann weiterlaufen; prüfe Aktivität.",
+  "pendingImports.conflict.operation": "Vorgang {{id}} anzeigen",
+  "pendingImports.conflict.selectPage": "Konflikte auf dieser Seite auswählen",
+  "pendingImports.conflict.selected": "{{count}} ausgewählt",
+  "pendingImports.conflict.selectedConflicts":
+    "{{count}} davon sind Ordnerkonflikte",
+  "pendingImports.conflict.resolveSelected": "Ausgewählte lösen",
+  "move.operationType.FOLDER_CONSOLIDATION": "Ordnerzusammenführung",
+  "move.operationType.FOLDER_KEEP_ONE": "Einen Ordner behalten",
+  "settings.copyVerificationTitle": "Kopierprüfung",
+  "settings.copyVerificationScope":
+    "Gilt für Importe aus Download-Clients sowie für Bibliotheks- und Stammordner-Verschiebungen. „Schnell“ ist die Standardeinstellung. Wähle „Vollständig“, wenn du von einem Datenträger wegziehst, den du löschen willst.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Die Mediendatei konnte nicht überprüft werden und kann daher keine vorhandene Bibliotheksdatei ersetzen.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -168,21 +3566,408 @@ const de: LocaleDictionary = {
     "Die Medienstruktur ist fehlerhaft. Prüfe die Quelldatei vor dem Import.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Die Mediendatei ist verschlüsselt und konnte nicht überprüft werden.",
+  "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
+    "Diese Datei ist für den Titel als fehlerhaft markiert und wurde daher nicht importiert.",
+  "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
+    "Die fehlerhaften Dateien des Titels konnten nicht geprüft werden, daher wartet der Import auf eine Überprüfung.",
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer kann keine Verbindung zum Metadaten-Gateway herstellen, da Ihre Systemuhr um mehr als 5 Minuten abweicht. Synchronisieren Sie Ihre Systemuhr und starten Sie Scryer neu.",
+  "initialAuth.title": "Zugriff auf Scryer einrichten",
+  "initialAuth.description":
+    "Lege vor dem Fortfahren fest, ob diese Instanz eine Anmeldung erfordert.",
+  "initialAuth.choose": "Wie sollen Personen auf Scryer zugreifen?",
+  "initialAuth.passwordMode": "Administratorpasswort verlangen",
+  "initialAuth.noAuthMode": "Ohne Authentifizierung fortfahren",
+  "initialAuth.environment":
+    "Deine Startumgebung schränkt den verfügbaren Authentifizierungsmodus ein.",
+  "initialAuth.admin":
+    "Lege das Passwort für admin fest. Verwende mindestens {{minLength}} Zeichen.",
+  "initialAuth.password": "Neues Passwort",
+  "initialAuth.confirm": "Passwort bestätigen",
+  "initialAuth.mismatch": "Die Passwörter stimmen nicht überein.",
+  "initialAuth.acknowledge":
+    "Mir ist bewusst, dass jeder, der diese Instanz ohne Authentifizierung erreichen darf, als Administrator handeln kann. Bestehende Netzwerkbeschränkungen gelten weiterhin.",
+  "initialAuth.networkHeading": "Wer kann Scryer erreichen?",
+  "initialAuth.networkLocal": "Nur dieser Computer",
+  "initialAuth.networkLocalBody": "Erreichbar unter localhost.",
+  "initialAuth.networkOther": "Andere Computer können mit Scryer kommunizieren",
+  "initialAuth.networkOtherBody":
+    "Andere Geräte in deinem Netzwerk können Scryer erreichen. Wird nach einem Neustart wirksam.",
+  "initialAuth.networkContainer":
+    "Der Netzwerkzugriff hängt von den Ports ab, die dein Container veröffentlicht.",
+  "initialAuth.networkEnvironment":
+    "Diese Installation legt Scryers Adresse mit SCRYER_BIND fest.",
+  "initialAuth.noAuthNetworkWarning":
+    "Ohne Authentifizierung erhält jeder in deinem Netzwerk, der Scryer erreichen kann, vollen Administratorzugriff, und nicht authentifizierter Zugriff von anderen Computern ist veraltet. Wenn andere Computer Scryer nutzen sollen, wähle stattdessen „Administratorpasswort verlangen“.",
+  "initialAuth.restartTitle": "Scryer neu starten",
+  "initialAuth.restartBody":
+    "Die Einrichtung ist gespeichert. Andere Computer können Scryer nach dem Neustart erreichen.",
+  "initialAuth.restartNow": "Jetzt neu starten",
+  "initialAuth.restartLater": "Später neu starten",
+  "initialAuth.restarting": "Scryer wird neu gestartet…",
+  "initialAuth.restartUnreachable":
+    "Scryer hat seit 45 Sekunden nicht geantwortet. Prüfe die Serverausgabe und lade diese Seite dann neu.",
+  "initialAuth.code": "Einrichtungscode",
+  "initialAuth.codeHelp":
+    "Den Einmalcode findest du in der Serverkonsole oder in der Container- bzw. Dienstausgabe. Öffne auf dem Desktop logs/console.log im Datenordner von Scryer. Ein Neustart von Scryer ersetzt den Code.",
+  "initialAuth.continue": "Passwort speichern und fortfahren",
+  "initialAuth.continueWithout":
+    "Ohne Authentifizierung bestätigen und fortfahren",
+  "initialAuth.saving": "Wird gespeichert…",
+  "initialAuth.loadFailed":
+    "Der Status der Authentifizierungseinrichtung konnte nicht geladen werden. Versuche es erneut, um fortzufahren.",
+  "initialAuth.retry": "Erneut versuchen",
+  "initialAuth.saveFailed":
+    "Die Authentifizierungseinrichtung konnte nicht gespeichert werden.",
+  "initialAuth.required":
+    "Schließe die Authentifizierungseinrichtung ab, bevor du fortfährst.",
+  "initialAuth.alreadyCompleted":
+    "Die Authentifizierungseinrichtung wurde bereits abgeschlossen. Aktualisiere die Seite, um fortzufahren.",
+  "initialAuth.replaceRequired":
+    "Melde dich mit dem temporären Administratorpasswort an und ersetze es.",
+  "initialAuth.invalidCode":
+    "Gib den Einrichtungscode aus der Serverkonsole ein oder, auf dem Desktop, aus logs/console.log im Datenordner von Scryer.",
+  "initialAuth.rateLimited":
+    "Zu viele falsche Einrichtungscodes. Warte eine Minute und versuche es erneut.",
+  "initialAuth.modeConflict":
+    "Diese Auswahl steht im Widerspruch zur Startumgebung oder zum angegebenen Passwort.",
+  "initialAuth.acknowledgeRequired":
+    "Bestätige, dass du ohne Authentifizierung fortfahren möchtest.",
+  "initialAuth.sessionExpired":
+    "Diese temporäre Sitzung ist abgelaufen. Melde dich erneut an, um fortzufahren.",
+  "initialAuth.replacementTitle": "Neues Passwort wählen",
+  "initialAuth.replacementDescription":
+    "Für die Anmeldung wurde ein temporäres Administratorpasswort verwendet. Ersetze es durch ein anderes Passwort, das nur du kennst.",
+  "initialAuth.showPasswords": "Passwörter anzeigen",
+  "initialAuth.signOut": "Abmelden",
+  "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED":
+    "Das externe Konto konnte nicht verknüpft werden.",
+  "error.reason.CATALOG_TAG_INVALID": "Der Titel-Tag ist ungültig.",
+  "error.reason.NETWORK_BIND_HOST_INVALID":
+    "Gib eine IP-Adresse wie 127.0.0.1 oder 192.168.1.20 ohne Port ein.",
+  "error.reason.NETWORK_BIND_ENV_PINNED":
+    "SCRYER_BIND legt Scryers Adresse in dieser Installation fest, daher kann sie hier nicht geändert werden.",
+  "error.reason.NETWORK_BIND_SAVE_AND_RESET":
+    "Wähle eine Adresse oder den Standard, nicht beides.",
+  "error.reason.NETWORK_RESTART_NOT_REQUIRED":
+    "Scryer verwendet diese Netzwerkeinstellung bereits, daher ist kein Neustart nötig.",
+  "error.reason.NETWORK_RESTART_UNAVAILABLE":
+    "Scryer kann sich hier nicht selbst neu starten. Starte es auf dieselbe Weise neu, wie du es gestartet hast.",
+  "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
+    "Der Katalog der Verzögerungsprofile ist ungültig.",
+  "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
+    "Die Richtlinie für vertrauenswürdige Proxys ist ungültig.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
+    "Das Seeding-Profil ist ungültig.",
+  "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
+    "Der Plugin-Deskriptor ist mit diesem SDK nicht kompatibel.",
+  "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
+    "Der Plugin-Deskriptor fordert ungültige Host-Berechtigungen an.",
+  "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
+    "API-Schlüssel werden für WebSocket-Verbindungen nicht unterstützt.",
+  "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
+    "Für nicht authentifizierten WebSocket-Zugriff ist ein Nachweis des Scryer-Webclients erforderlich.",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
+    "Ein zulässiger Hostname ist ungültig. Gib bis zu 64 Hostnamen ohne Schema, Port oder Pfad ein.",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
+    "In dieser Liste fehlt der Hostname, den diese Seite verwendet, daher würde das Speichern diese Seite aussperren. Füge diesen Namen zuerst hinzu.",
+  "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
+    "Füge einen vertrauenswürdigen Proxy hinzu, bevor du weitergeleiteten Adressen nur von vertrauenswürdigen Proxys vertraust.",
+  "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
+    "Scryer wurde über einen Hostnamen erreicht, der nicht in der Liste der zulässigen Hostnamen steht.",
+  "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
+    "Die Artefakt-URL verweist auf ein privates oder anderweitig verbotenes Ziel.",
+  "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
+    "Der Artefakt-Host konnte nicht aufgelöst werden.",
+  "error.reason.INDEXER_CATEGORY_MISMATCH":
+    "Die Indexer-Kategorie passt nicht zum Inhalt des Releases.",
+  "importHistory.skipReason.SCENE_SUBTITLE_PENDING":
+    "Scene-Untertitel werden noch vorbereitet",
+  "importHistory.skipReason.ALREADY_IMPORTED": "Bereits importiert",
+  "importHistory.skipReason.DUPLICATE_FILE": "Doppelte Datei",
+  "importHistory.skipReason.POST_DOWNLOAD_RULE_BLOCKED":
+    "Durch eine Nach-Download-Regel blockiert",
+  "importHistory.skipReason.POLICY_MISMATCH":
+    "Entspricht nicht der Importrichtlinie",
+  "importHistory.skipReason.UNRESOLVED_IDENTITY":
+    "Titelidentität konnte nicht ermittelt werden",
+  "importHistory.skipReason.UNPARSEABLE_EPISODE":
+    "Episode konnte nicht erkannt werden",
+  "importHistory.skipReason.NO_VIDEO_FILES": "Keine Videodateien gefunden",
+  "importHistory.skipReason.UNWANTED_EXECUTABLES":
+    "Download enthält unerwünschte ausführbare Dateien",
+  "importHistory.skipReason.DOWNLOAD_IN_PROGRESS": "Download läuft noch",
+  "importHistory.skipReason.SOURCE_CHANGED":
+    "Quelle hat sich nach der Prüfung geändert",
+  "importHistory.skipReason.SOURCE_UNAVAILABLE":
+    "Quelle ist vorübergehend nicht verfügbar",
+  "importHistory.skipReason.DISK_FULL": "Nicht genügend Speicherplatz",
+  "importHistory.skipReason.PERMISSION_DENIED": "Zugriff verweigert",
+  "importHistory.skipReason.PASSWORD_REQUIRED": "Archivpasswort erforderlich",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_PLUGIN_REQUIRED":
+    "Archiv-Entpacker erforderlich",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
+    "Zeitüberschreitung beim Entpacken des Archivs",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
+    "Entpacken des Archivs ist bei jedem Versuch fehlgeschlagen",
+  "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
+    "Titelordner erfordert Aufmerksamkeit",
+  "error.reason.LIST_SOURCE_RATE_LIMITED":
+    "Der Listenanbieter hat um weniger Anfragen gebeten.",
+  "error.reason.LIST_SOURCE_UNAVAILABLE":
+    "Der Listenanbieter war nicht erreichbar.",
+  "error.reason.LIST_SOURCE_FAILED":
+    "Der Anbieter hat keine lesbare Liste zurückgegeben.",
+  "error.fallback.accountSecurityVerificationFailed":
+    "Die Überprüfung der Kontosicherheit ist fehlgeschlagen.",
+  "error.fallback.connectedAppCouldNotBeRevoked":
+    "Die verbundene App konnte nicht widerrufen werden.",
+  "error.fallback.connectedAppsCouldNotBeLoaded":
+    "Verbundene Apps konnten nicht geladen werden.",
+  "error.fallback.connectionFailed": "Verbindung fehlgeschlagen",
+  "error.fallback.connectionSucceededButProwlarrDiscoveryCouldNotStart":
+    "Verbindung erfolgreich, aber die Prowlarr-Erkennung konnte nicht gestartet werden",
+  "error.fallback.connectionTestFailed": "Verbindungstest fehlgeschlagen",
+  "error.fallback.embyConnectTestFailed": "Emby-Connect-Test fehlgeschlagen",
+  "error.fallback.failedToCompleteSetup":
+    "Einrichtung konnte nicht abgeschlossen werden",
+  "error.fallback.failedToCreateLibrary":
+    "Bibliothek konnte nicht erstellt werden",
+  "error.fallback.failedToFinalizeImport":
+    "Import konnte nicht abgeschlossen werden",
+  "error.fallback.failedToLoadImportActivity":
+    "Importaktivität konnte nicht geladen werden.",
+  "error.fallback.failedToLoadImportProgress":
+    "Importfortschritt konnte nicht geladen werden",
+  "error.fallback.failedToLoadPreview": "Vorschau konnte nicht geladen werden",
+  "error.fallback.failedToLoadProwlarrDiscoveryStatus":
+    "Status der Prowlarr-Erkennung konnte nicht geladen werden",
+  "error.fallback.failedToLoadQueue":
+    "Warteschlange konnte nicht geladen werden.",
+  "error.fallback.failedToLoadWarmupProgress":
+    "Fortschritt des Aufwärmens konnte nicht geladen werden",
+  "error.fallback.failedToRestartProwlarrDiscovery":
+    "Prowlarr-Erkennung konnte nicht neu gestartet werden",
+  "error.fallback.failedToSave": "Speichern fehlgeschlagen",
+  "error.fallback.failedToUpdateFacetVisibility":
+    "Die angezeigten Medientypen konnten nicht aktualisiert werden.",
+  "error.fallback.failedToUpdateSponsorPreference":
+    "Sponsor-Einstellung konnte nicht aktualisiert werden.",
+  "error.fallback.importFailed": "Import fehlgeschlagen",
+  "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
+    "Das Ergebnis des Erstellens ist unklar. Lade die OAuth-Anwendungen neu, bevor du es erneut versuchst.",
+  "error.fallback.thisOAuthRequestHasAnInvalidClientOrRedirectURI":
+    "Diese OAuth-Anfrage hat einen ungültigen Client oder eine ungültige Weiterleitungs-URI.",
+  "error.fallback.unableToAuthorizeThisIntegration":
+    "Diese Integration konnte nicht autorisiert werden.",
+  "error.fallback.unableToCancelImport":
+    "Import konnte nicht abgebrochen werden.",
+  "error.fallback.unableToCreateAPIKey":
+    "API-Schlüssel konnte nicht erstellt werden.",
+  "error.fallback.unableToDeleteOAuthApplication":
+    "OAuth-Anwendung konnte nicht gelöscht werden.",
+  "error.fallback.unableToLoadAPIKeys":
+    "API-Schlüssel konnten nicht geladen werden.",
+  "error.fallback.unableToLoadOAuthApplications":
+    "OAuth-Anwendungen konnten nicht geladen werden.",
+  "error.fallback.unableToRevokeAPIKey":
+    "API-Schlüssel konnte nicht widerrufen werden.",
+  "error.fallback.unableToSaveOAuthApplication":
+    "OAuth-Anwendung konnte nicht gespeichert werden.",
+  "error.reason.ACQUISITION_ANOTHER_SEARCH_RUNNING":
+    "Eine andere Suche läuft. Warte, bis sie fertig ist, oder brich sie ab, bevor du diese Suche startest.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED":
+    "Die Weiterleitungen des Download-Artefakts haben ihr Limit ausgeschöpft.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "Das Download-Artefakt hat das Weiterleitungslimit überschritten.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LOOP":
+    "Die Weiterleitung des Download-Artefakts bildete eine Schleife.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "Weiterleitungen von Download-Artefakten müssen HTTP(S)- oder Magnet-URLs verwenden.",
+  "error.reason.ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE":
+    "Artefakt-Download wird nicht unterstützt: Es ist kein Indexer-Artefaktauflöser angebunden.",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE":
+    "Die automatische Suche erfordert einen Titel.",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM":
+    "Die automatische Suche erfordert einen Titel und kann kein gesuchtes Element auswählen.",
+  "error.reason.ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE":
+    "Das Bandbreitenlimit muss null oder größer sein.",
+  "error.reason.ACQUISITION_CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID":
+    "Die kanonische Download-Übermittlung erfordert eine Download-ID.",
+  "error.reason.ACQUISITION_CLIENT_ID_REQUIRED": "Client-ID ist erforderlich.",
+  "error.reason.ACQUISITION_CONNECTION_TEST_UNSUPPORTED":
+    "Verbindungstests werden für diesen Download-Client-Typ nicht unterstützt.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID":
+    "Das Weiterleitungsziel des Download-Artefakts war ungültig.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION":
+    "Bei der Weiterleitung des Download-Artefakts fehlte das Ziel.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REQUIRED":
+    "Das Release hat kein abrufbares Download-Artefakt.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED":
+    "Die Download-URL wurde aufgelöst, aber das Ergebnis war keine NZB, keine Magnet-URI und keine Torrent-Datei.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID":
+    "Die URL des Download-Artefakts ist ungültig.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID":
+    "Der Download-Client hat keine gültige Basis-URL.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "Ungültiges Konfigurations-JSON des Download-Clients.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "Die Konfiguration des Download-Clients wurde nicht gefunden.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
     "SABnzbd braucht einen API-Schlüssel oder einen Benutzernamen und ein Passwort.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
+    "Der Download-Client ist deaktiviert.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
+    "Basis-URL kann nicht aus der Konfiguration ermittelt werden – Host ist erforderlich.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND":
+    "Das Element im Download-Client wurde nicht gefunden.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Der Download-Client wurde nicht gefunden.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_NOT_FOUND":
+    "Für diesen Typ ist kein Download-Client eingerichtet.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "Dieser Download-Client-Typ wird nicht unterstützt.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "Der Download-Client fehlt oder ist deaktiviert.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UPDATE_EMPTY":
+    "Mindestens ein Konfigurationsfeld des Download-Clients muss angegeben werden.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_CREDENTIALS_FORBIDDEN":
+    "Die URL darf keine eingebetteten Zugangsdaten enthalten.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_HOST_REQUIRED":
+    "Die URL muss einen Host enthalten.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_INVALID": "Ungültige URL.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_SCHEME_UNSUPPORTED":
+    "Die URL muss http oder https verwenden.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_ABSOLUTE":
+    "Der HTTP-Downloader benötigt einen absoluten Pfad für das Download-Verzeichnis.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY":
+    "Das Download-Verzeichnis ist kein Verzeichnis.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE":
+    "Das Download-Verzeichnis ist nicht beschreibbar.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_REQUIRED":
+    "Der HTTP-Downloader benötigt ein Download-Verzeichnis.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE":
+    "Das Download-Verzeichnis ist nicht erreichbar.",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_PAUSABLE":
+    "Ein Download kann nicht pausiert werden.",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_RESUMABLE":
+    "Ein Download kann nicht fortgesetzt werden.",
+  "error.reason.ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH":
+    "Die per Proxy weitergeleitete Download-URL passt nicht zum zugewiesenen Indexer-Ursprung.",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_DISABLED":
+    "Der zugewiesene Proxy des Download-Clients ist deaktiviert.",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_NOT_FOUND":
+    "Der Download-Proxy wurde nicht gefunden.",
+  "error.reason.ACQUISITION_DOWNLOAD_ROUTING_STALE":
+    "Der ausgewählte Download-Client kommt nicht mehr infrage. Aktualisiere das Routing und versuche es erneut.",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL":
+    "Die Download-Quelle muss eine NZB-URL sein.",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_REQUIRED":
+    "Zum Einreihen eines Downloads ist ein Quellhinweis erforderlich.",
+  "error.reason.ACQUISITION_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "Die Download-Übermittlung wurde nicht gefunden.",
+  "error.reason.ACQUISITION_EPISODE_VALUE_INVALID": "Ungültiger Episodenwert.",
+  "error.reason.ACQUISITION_HTTP_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "Weiterleitungen von Download-Artefakten müssen HTTP(S)-URLs verwenden.",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED":
+    "Dieser Download wurde bereits an den HTTP-Downloader übermittelt.",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND":
+    "Der HTTP-Download wurde nicht gefunden.",
+  "error.reason.ACQUISITION_HTTP_QUEUE_NOT_WRITABLE":
+    "Die Warteschlange des HTTP-Downloaders ist nicht beschreibbar.",
+  "error.reason.ACQUISITION_HTTP_QUEUE_UNREADABLE":
+    "Die Warteschlange des HTTP-Downloaders kann nicht geprüft werden.",
+  "error.reason.ACQUISITION_HTTP_SETTING_OUT_OF_RANGE":
+    "Eine Einstellung des HTTP-Downloaders liegt außerhalb ihres zulässigen Bereichs.",
+  "error.reason.ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED":
+    "Nicht unterstützter Bereich für die ID-Suche.",
+  "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
+    "Eine Indexer-Artefaktquelle ist erforderlich.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "Die Basis-URL des Indexers ist ungültig.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "Zum Aktualisieren der Indexer-Fähigkeiten wird seine Basis-URL benötigt.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
+    "Die Caps-Aktualisierung für den Indexer hat ihren zugewiesenen Proxy nicht erhalten; sie wird nicht direkt gesendet.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "Die Indexer-Einstellungen sind ungültig.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND":
+    "Die Indexer-Konfiguration wurde nicht gefunden.",
+  "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
+    "Ungültiger Cursor für Indexer-Fehler.",
+  "error.reason.ACQUISITION_INDEXER_MAPPING_CHANGED":
+    "Die Indexer-Zuordnung hat sich geändert. Aktualisiere das Routing und versuche es erneut.",
+  "error.reason.ACQUISITION_INDEXER_NOT_FOUND":
+    "Der Indexer wurde nicht gefunden.",
+  "error.reason.ACQUISITION_INDEXER_PROVIDER_UNSUPPORTED":
+    "Dieser Indexer-Anbieter wird nicht unterstützt.",
+  "error.reason.ACQUISITION_INDEXER_PROXY_DISABLED":
+    "Der Proxy ist für diesen Indexer deaktiviert.",
+  "error.reason.ACQUISITION_INDEXER_PROXY_NOT_FOUND":
+    "Der Indexer-Proxy wurde nicht gefunden.",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_ITEM":
+    "Der Indexer hat ein anderes Element aufgelöst; es wird nicht übermittelt.",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_PAGE":
+    "Der Indexer hat eine andere Seite aufgelöst; es wird nicht übermittelt.",
+  "error.reason.ACQUISITION_INDEXER_ROUTING_UNAVAILABLE":
+    "Das Indexer-Routing ist nicht verfügbar.",
+  "error.reason.ACQUISITION_INDEXER_SETTINGS_STALE":
+    "Die Indexer-Einstellungen haben sich während der Prüfung geändert. Lade neu und versuche es erneut.",
+  "error.reason.ACQUISITION_INDEXER_UPDATE_EMPTY":
+    "Mindestens ein Feld der Indexer-Konfiguration muss angegeben werden.",
+  "error.reason.ACQUISITION_MAGNET_REQUIRES_TORRENT_PROTOCOL":
+    "Ein Magnet-Link erfordert das Torrent-Protokoll.",
+  "error.reason.ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_ACCEPTED_RECEIPT_INTENT":
+    "Das Auslösen einer Lebenszyklus-Suche erfordert eine angenommene Empfangsabsicht.",
+  "error.reason.ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID":
+    "Das Auslösen einer Lebenszyklus-Suche erfordert eine vorab vergebene Job-Run-ID.",
+  "error.reason.ACQUISITION_MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "Der zugeordnete Titel wurde nicht gefunden.",
+  "error.reason.ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING":
+    "Die passenden Folgen sind pausiert oder werden bereits heruntergeladen. Setze die pausierte Beschaffung fort oder warte, bis der Download fertig ist.",
+  "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
+    "Das Routing erlaubt keinen aktivierten, kompatiblen Download-Client.",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "Die NZBGet-Job-ID ist ungültig.",
+  "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
+    "Die NZBGet-Einstellung KeepHistory steht auf 0, daher werden fertige Downloads entfernt, bevor Scryer sie importieren kann. Setze KeepHistory in NZBGet auf mindestens 1.",
+  "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
+    "NZBGet unterstützt diese Anfragesignatur nicht.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "Die NZBGet-Warteschlangen-ID ist ungültig.",
+  "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
+    "Diese NZBGet-Version ist zu alt. Scryer benötigt NZBGet 12.0 oder neuer.",
+  "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
+    "Das aufgelöste NZB-Artefakt überschreitet die Größenbeschränkung.",
+  "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
+    "Die NZB-Download-Nutzlast ist eine Datei; nur unkomprimierte, gzip-, zlib- oder zstd-NZBs können bereitgestellt werden.",
+  "error.reason.ACQUISITION_NZB_DECOMPRESSION_FAILED":
+    "Die komprimierte NZB-Nutzlast konnte nicht entpackt werden.",
+  "error.reason.ACQUISITION_NZB_PAYLOAD_NOT_XML":
+    "Die NZB-Download-Nutzlast sah nicht wie XML aus.",
+  "error.reason.ACQUISITION_NZB_ROOT_INVALID":
+    "Das Wurzelelement der NZB-Download-Nutzlast muss <nzb> sein.",
+  "error.reason.ACQUISITION_NZB_TEXT_DECODE_FAILED":
+    "Der NZB-XML-Text konnte nicht dekodiert werden.",
+  "error.reason.ACQUISITION_NZB_TRAILING_CONTENT":
+    "Die NZB-Download-Nutzlast enthält Inhalt außerhalb ihres Wurzelelements.",
+  "error.reason.ACQUISITION_NZB_XML_INVALID":
+    "Die NZB-Download-Nutzlast war kein gültiges XML: unerwartetes Dateiende.",
+  "error.reason.ACQUISITION_OUTPUT_FILENAME_INVALID":
+    "Der Ausgabename ist kein einfacher Dateiname.",
+  "error.reason.ACQUISITION_PASSWORD_RETRY_INPUT_REQUIRED":
+    "Job-ID und Ersatzpasswort sind erforderlich.",
+  "error.reason.ACQUISITION_PAUSED_CONTENT_COVERED_RELEASE":
+    "Die Beschaffung ist für Inhalte dieses Releases pausiert. Setze sie fort, bevor du suchst.",
+  "error.reason.ACQUISITION_PAUSED_WHILE_SEARCH_WAITING":
+    "Die Beschaffung wurde pausiert, während diese Suche wartete. Setze sie fort, bevor du suchst.",
+  "error.reason.ACQUISITION_PROWLARR_AUTH_FAILED":
+    "Prowlarr hat die konfigurierten Zugangsdaten abgelehnt.",
+  "error.reason.ACQUISITION_PROWLARR_CONFIG_INVALID":
+    "Die Prowlarr-Konfiguration ist ungültig.",
+  "error.reason.ACQUISITION_PROWLARR_PARENT_SEARCH_UNSUPPORTED":
+    "Prowlarr-Hauptkonfigurationen dienen nur der Verwaltung; suche über die synchronisierten untergeordneten Indexer.",
   "httpRelease.refusal.detailsUnavailable":
     "Die Details dieses Releases sind nicht mehr verfügbar. Suche erneut, um es zu holen.",
   "httpRelease.refusal.live":
@@ -198,6 +3983,32 @@ const de: LocaleDictionary = {
     "Dieses Release enthält keine Mediendatei zum Herunterladen.",
   "httpRelease.refusal.noSubtitleResource":
     "Für dieses Release werden keine Untertitel in einer gewünschten Sprache angeboten.",
+  "httpRelease.refusal.noAudioResource":
+    "Keine Medienressource erfüllt die erforderlichen Audiosprachen.",
+  "httpRelease.refusal.unsupportedAuth":
+    "Diese Ressource erfordert eine Anmeldung beim Anbieter, die der HTTP-Downloader nicht leisten kann.",
+  "httpRelease.refusal.unknownContainer":
+    "Die heruntergeladene Nutzlast konnte nicht als unterstützter Videocontainer erkannt werden. Die Teildatei wurde behalten.",
+  "httpRelease.refusal.destinationExists":
+    "Das Ziel existiert bereits. Vorhandene Dateien wurden nicht angerührt.",
+  "httpRelease.refusal.publicationFailed":
+    "Der Download konnte auf diesem Dateisystem nicht sicher bereitgestellt werden. Die Teildatei wurde behalten.",
+  "httpRelease.refusal.recoveryUnverified":
+    "Die vorhandene Ausgabe konnte nicht mit diesem Download abgeglichen werden. Sie wurde zur Prüfung behalten.",
+  "palette.title": "Farbpalette",
+  "palette.description":
+    "Wähle ein Erscheinungsbild für dein Konto auf allen Geräten.",
+  "palette.scryerDefault": "Scryer-Standard",
+  "palette.slate": "Schiefer",
+  "palette.ocean": "Ozean",
+  "palette.forest": "Wald",
+  "palette.plum": "Pflaume",
+  "palette.ember": "Glut",
+  "palette.graphite": "Graphit",
+  "palette.papyrus": "Papyrus",
+  "palette.choose": "Farbpalette wählen",
+  "palette.saveFailed":
+    "Dein Erscheinungsbild konnte nicht gespeichert werden. Deine vorherige Auswahl wurde wiederhergestellt.",
   "titleDelete.refusal.selection": "Titel ohne Duplikate auswählen.",
   "titleDelete.refusal.busy": "Ein Löschvorgang läuft bereits.",
   "titleDelete.refusal.preview": "Löschvorschau aktualisieren und bestätigen.",
@@ -334,6 +4145,41 @@ const de: LocaleDictionary = {
   "settings.publicUrlEffective": "Öffentliche URL",
   "settings.publicUrlBasePath": "Basispfad",
   "settings.publicUrlBindAddress": "Bind-Adresse",
+  "settings.publicUrlBindPending": "Lauschadresse nach dem Neustart",
+  "settings.networkGroupTitle": "Netzwerk",
+  "settings.networkTitle": "Wer Scryer erreichen kann",
+  "settings.networkHelp":
+    "Wähle, ob nur dieser Computer oder auch andere Computer in deinem Netzwerk Scryer öffnen können. Änderungen werden nach einem Neustart von Scryer wirksam.",
+  "settings.networkAdvanced": "Erweitert",
+  "settings.networkCustom": "Eine bestimmte Adresse auf diesem Computer",
+  "settings.networkCustomLabel": "IP-Adresse",
+  "settings.networkCustomHelp":
+    "Gib eine IP-Adresse ein, die zu diesem Computer gehört, etwa seine Adresse in deinem Netzwerk. Scryer behält seinen aktuellen Port.",
+  "settings.networkPinnedEnvironment":
+    "Diese Steuerelemente sind deaktiviert, weil SCRYER_BIND in der Startkonfiguration von Scryer diese Einstellung überschreibt. Mit cargo xtask serve gestartete Entwicklungsläufe setzen sie automatisch. Ändere die Adresse in deiner Startkonfiguration und starte Scryer neu, oder entferne die Überschreibung, um sie hier zu verwalten.",
+  "settings.networkPinnedContainer":
+    "Der Netzwerkzugriff wird durch die Ports bestimmt, die dein Container veröffentlicht, und kann daher hier nicht geändert werden.",
+  "settings.networkClear": "Standard verwenden",
+  "settings.networkSaved": "Netzwerkzugriff gespeichert.",
+  "settings.networkLoadError": "Netzwerkzugriff konnte nicht geladen werden.",
+  "settings.networkSaveError":
+    "Netzwerkzugriff konnte nicht gespeichert werden.",
+  "settings.networkPendingSource": "Nach dem Neustart",
+  "settings.networkRestartPending":
+    "Scryer lauscht nach dem Neustart auf {{address}}.",
+  "settings.networkRestartNow": "Jetzt neu starten",
+  "settings.networkRestarting": "Scryer wird neu gestartet…",
+  "settings.networkRestartUnreachable":
+    "Scryer hat seit 45 Sekunden nicht geantwortet. Falls du geändert hast, wer es erreichen kann, öffne es unter seiner neuen Adresse ({{address}}) oder prüfe die Serverausgabe.",
+  "settings.networkRestartFailed": "Scryer konnte nicht neu gestartet werden.",
+  "settings.networkFallbackTitle":
+    "Scryer lauscht auf {{address}} statt auf der konfigurierten Adresse.",
+  "settings.networkFallback.unbindable":
+    "Scryer konnte {{address}} nicht verwenden und blieb daher nur von diesem Computer aus erreichbar. Prüfe, ob die Adresse zu diesem Computer gehört, und wähle erneut.",
+  "settings.networkFallback.storedInvalid":
+    "Die gespeicherte Netzwerkadresse ist ungültig, daher hat Scryer seinen Standard verwendet. Wähle erneut, um sie zu ersetzen.",
+  "settings.networkFallback.storedUnreadable":
+    "Die gespeicherte Netzwerkadresse konnte nicht gelesen werden, daher hat Scryer seinen Standard verwendet. Wähle erneut, um sie zu ersetzen.",
   "settings.publicUrlTrustedProxies": "Vertrauenswürdige Proxys",
   "settings.publicUrlPasskeyRpId": "Passkey-Relying-Party-ID",
   "settings.publicUrlPasskeyRpOrigin": "Passkey-Ursprung",
@@ -355,6 +4201,92 @@ const de: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningRecovery":
     "Um den Zugang wiederherzustellen, kann ein Administrator, der sich noch anmelden kann, {{users}} öffnen und für jeden ausgesperrten Benutzer {{reset}} verwenden; oder setze die öffentliche URL zurück und starte Scryer neu; oder starte Scryer mit SCRYER_RECOVERY_ADMIN_PASSWORD, um dich als Wiederherstellungsadministrator anzumelden.",
   "settings.publicUrlPasskeyWarningConfirm": "Trotzdem speichern",
+  "settings.pluginSettings": "Plugin-Einstellungen",
+  "settings.pluginSettingsLoadFailed":
+    "Plugin-Einstellungen konnten nicht geladen werden.",
+  "settings.pluginSettingsLoading": "Plugin-Einstellungen werden geladen…",
+  "settings.additionalArchivePasswords": "Weitere Passwörter",
+  "settings.additionalArchivePasswordsHelp":
+    "Ein Passwort pro Zeile. Wird nur versucht, wenn ein Archiv ein Passwort erfordert.",
+  "settings.pluginSecretSaved":
+    "Ein Wert ist gespeichert. Gib einen Ersatz ein oder lösche ihn.",
+  "settings.showEnteredPasswords": "Eingegebene Passwörter anzeigen",
+  "settings.hideEnteredPasswords": "Eingegebene Passwörter ausblenden",
+  "settings.pluginSettingsSaveFailed":
+    "Plugin-Einstellungen konnten nicht gespeichert werden.",
+  "settings.regoValidationUnavailable":
+    "Prüfung nicht verfügbar. Prüfe deine Verbindung und versuche erneut zu speichern.",
+  "settings.regoValidationFailed":
+    "Regelprüfung fehlgeschlagen. Fehler anzeigen.",
+  "settings.regoFileAvailability":
+    "Nur verfügbar, wenn eine importierte Datei mit Medieninformationen bewertet wird. Bei Release-Suchen ist input.file null; prüfe das, bevor du Felder liest.",
+  "settings.regoExtraAvailability":
+    "Vom Indexer gelieferte Attribute. Die Schlüssel unterscheiden sich je nach Indexer und werden nicht vorgeschlagen.",
+  "settings.regoSnippetLabel": "Snippet",
+  "settings.regoHelper.blockScore":
+    "Gibt die Standard-Sperrstrafe (-10000) zurück. Andere Bewertungseinträge können diese Strafe noch ausgleichen.",
+  "settings.regoHelper.sizeGib":
+    "Wandelt eine Byte-Anzahl in Gibibyte (GiB) um.",
+  "settings.regoHelper.langMatches":
+    "Vergleicht einen Sprachcode mit einem anderen Code oder einem unterstützten Sprachalias.",
+  "settings.regoHelper.normalizeSource":
+    "Normalisiert eine Quellbezeichnung, etwa webdl zu WEB-DL.",
+  "settings.regoHelper.normalizeCodec":
+    "Normalisiert eine Codec-Bezeichnung, etwa x265 zu H.265.",
+  "settings.regoHelper.lower":
+    "Wandelt eine Zeichenkette in Kleinbuchstaben um.",
+  "settings.regoHelper.upper":
+    "Wandelt eine Zeichenkette in Großbuchstaben um.",
+  "settings.regoHelper.count":
+    "Zählt die Elemente in einem Array, einer Menge oder einem Objekt oder die Zeichen in einer Zeichenkette.",
+  "settings.regoHelper.objectGet":
+    "Liest einen Objektschlüssel und gibt den Standardwert zurück, wenn er fehlt. Verwende in Anfrage- und Lebenszyklusregeln eine benannte Eingabeangabe.",
+  "settings.regoHelper.startsWith":
+    "Gibt zurück, ob eine Zeichenkette mit einem Präfix beginnt.",
+  "settings.regoSnippet.scoreEntry":
+    "Füge eine benannte Bewertungsanpassung hinzu, wenn eine Release-Bedingung zutrifft.",
+  "settings.regoSnippet.tagScore":
+    "Füge eine Bewertungsanpassung für ein Titel-Tag hinzu. Ersetze die Platzhalter für Tag und Bewertung.",
+  "settings.regoSnippet.nullableField":
+    "Prüfe, ob es eine Release-Gruppe gibt, bevor du ihren kleingeschriebenen Namen vergleichst.",
+  "settings.regoSnippet.denyRequest":
+    "Lehne eine Anfrage ab, wenn ihre Angabe zu Inhalten für Erwachsene zutrifft.",
+  "settings.regoSnippet.manualRequest":
+    "Verlange eine manuelle Prüfung, wenn die Zahl der jüngsten Genehmigungen einen Schwellenwert erreicht.",
+  "settings.regoHelper.daysSince":
+    "Ganze Tage zwischen einem RFC3339-Zeitstempel und dem Auswertungszeitpunkt. Nur für Lebenszyklusregeln.",
+  "settings.regoSnippet.unmonitorTagged":
+    "Hebe die Überwachung eines Elements auf, das ein Tag trägt.",
+  "settings.regoSnippet.tagAfterDays":
+    "Versieh ein Element mit einem Tag, das vor mehr als einer Anzahl von Tagen hinzugefügt wurde.",
+  "settings.regoSnippet.setProfile":
+    "Verschiebe große Titel auf ein benanntes Qualitätsprofil.",
+  "settings.trustedProxiesTitle":
+    "Vertrauenswürdige Proxys für die Ratenbegrenzung",
+  "settings.trustedProxiesHelp":
+    "Vertraue X-Forwarded-For nur von diesen Proxy-Adressen, wenn Clients für die Ratenbegrenzung erkannt werden. Anmelderegeln, lokaler Zugriff und Ausnahmen von der Ratenbegrenzung ändern sich dadurch nicht. Änderungen gelten sofort.",
+  "settings.trustedProxiesAddresses":
+    "IPv4-, IPv6- oder CIDR-Adressen (eine pro Zeile oder durch Kommas getrennt)",
+  "settings.trustedProxiesEmptyHelp":
+    "Eine leere Liste zu speichern bedeutet, keinem Proxy zu vertrauen. Gespeicherte Einstellungen überschreiben SCRYER_RATE_LIMIT_TRUSTED_PROXY_IPS.",
+  "settings.trustedProxiesSavedSource": "Quelle: gespeicherte Einstellungen",
+  "settings.trustedProxiesEnvironmentSource":
+    "Quelle: Umgebung (standardmäßig keine vertrauenswürdigen Proxys)",
+  "settings.trustedProxiesReset": "Umgebung/Standard verwenden",
+  "settings.trustedProxiesSaved":
+    "Richtlinie für vertrauenswürdige Proxys angewendet.",
+  "settings.trustedProxiesLoadError":
+    "Einstellungen für vertrauenswürdige Proxys konnten nicht geladen werden.",
+  "settings.trustedProxiesSaveError":
+    "Einstellungen für vertrauenswürdige Proxys konnten nicht gespeichert werden.",
+  "mediaInfo.discIntactImport":
+    "Das Disc-Image wird als eine Datei importiert. Ordne für Folgen jeden erstellten Titel ausdrücklich zu.",
+  "mediaInfo.discReviewRequired": "Disc-Analyse muss geprüft werden",
+  "mediaInfo.discImportMovie": "Film importieren",
+  "mediaInfo.discSkip": "Überspringen (nicht zugeordnet)",
+  "mediaInfo.discAutomaticChoice": "Automatisch der längste Titel",
+  "mediaInfo.discNoTitles":
+    "Es wurden keine unterstützten Disc-Titel gefunden. Die Quelle bleibt an Ort und Stelle.",
   "scoring.mandatoryRejection": "Pflichtanforderung nicht erfüllt",
   "scoring.finalScoreRejection": "Endpunktzahl abgelehnt",
   "settings.refFnBlockScore":
@@ -373,8 +4305,12 @@ const de: LocaleDictionary = {
   "series.searchSeason": "Staffelpaket suchen",
   "help.seasonSearchTooltip":
     "Indexer nach einem Staffelpaket-Release für diese Staffel durchsuchen.",
+  "series.interactiveSearchSeason": "Staffel suchen",
+  "help.seasonInteractiveSearchTooltip":
+    "Suche jetzt nach dieser ganzen Staffel und wähle aus, welches Release eingereiht wird.",
   "label.refresh": "Aktualisieren",
   "label.refreshing": "Wird aktualisiert…",
+  "label.retry": "Erneut versuchen",
   "label.save": "Speichern",
   "label.saving": "Wird gespeichert…",
   "label.loading": "Wird geladen…",
@@ -385,7 +4321,10 @@ const de: LocaleDictionary = {
   "label.load": "Laden",
   "label.edit": "Bearbeiten",
   "label.delete": "Löschen",
+  "label.account": "Konto",
   "label.actions": "Aktionen",
+  "label.advanced": "Erweitert",
+  "label.custom": "Benutzerdefiniert",
   "label.create": "Erstellen",
   "label.cancel": "Abbrechen",
   "folderBrowser.selectPath": "Pfad auswählen",
@@ -406,6 +4345,7 @@ const de: LocaleDictionary = {
   "folderBrowser.newFolderName": "Ordnername",
   "folderBrowser.create": "Erstellen",
   "folderBrowser.newFolderFailed": "Der Ordner konnte nicht erstellt werden.",
+  "label.discard": "Änderungen verwerfen",
   "error.reason.FOLDER_CREATE_NAME_REQUIRED": "Gib einen Ordnernamen ein.",
   "error.reason.FOLDER_CREATE_NAME_RESERVED":
     "Dieser Name ist reserviert und kann nicht für einen Ordner verwendet werden.",
@@ -441,12 +4381,225 @@ const de: LocaleDictionary = {
     "Das Laufwerk oder die Netzwerkfreigabe antwortet nicht. Prüfe, ob es verbunden und eingebunden ist.",
   "error.reason.FOLDER_CREATE_FAILED":
     "Scryer konnte den Ordner nicht erstellen. Details stehen im Serverprotokoll.",
+  "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
+    "Einträge im Katalogfilter dürfen nicht leer sein.",
+  "error.reason.INTERFACE_CATALOG_RATING_INVALID":
+    "Wähle eine Mindestbewertung zwischen 0 und 10.",
+  "error.reason.INTERFACE_CATALOG_TAG_FILTER_INVALID":
+    "Wähle gültige Katalog-Tags.",
+  "error.reason.INTERFACE_CATALOG_YEARS_INVALID":
+    "Das Mindestjahr darf das Höchstjahr nicht überschreiten.",
+  "error.reason.INTERFACE_CONFIG_KEY_REQUIRED":
+    "Gib einen Konfigurationsschlüssel ein.",
+  "error.reason.INTERFACE_CONFIG_NUMBER_INVALID":
+    "Gib eine gültige endliche Zahl ein.",
+  "error.reason.INTERFACE_CONFIG_VALUE_AMBIGUOUS":
+    "Gib genau einen Konfigurationswert an.",
+  "error.reason.INTERFACE_CONFIG_VALUE_OUT_OF_RANGE":
+    "Der Konfigurationswert liegt außerhalb seines erlaubten Bereichs.",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_REQUIRED":
+    "Wähle den benutzerdefinierten Auftrag, der ausgeführt werden soll.",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_UNEXPECTED":
+    "Eine Kennung für einen benutzerdefinierten Auftrag kann nur mit einem benutzerdefinierten Auftrag verwendet werden.",
+  "error.reason.INTERFACE_DISCOVERY_FACET_UNSUPPORTED":
+    "Wähle einen unterstützten Medientyp.",
+  "error.reason.INTERFACE_DISCOVERY_FILTER_BLANK":
+    "Einträge im Entdecken-Filter dürfen nicht leer sein.",
+  "error.reason.INTERFACE_DISCOVERY_LIMIT_INVALID":
+    "Wähle eine gültige Anzahl von Ergebnissen pro Bereich.",
+  "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
+    "Wähle einen Entdecken-Bereich zum Öffnen.",
+  "error.reason.INTERFACE_DISCOVERY_RATING_INVALID":
+    "Wähle eine Mindestbewertung zwischen 0 und 10.",
+  "error.reason.INTERFACE_DISCOVERY_SURFACE_UNSUPPORTED":
+    "Wähle eine unterstützte Entdecken-Oberfläche.",
+  "error.reason.INTERFACE_DISCOVERY_YEARS_INVALID":
+    "Das Mindestjahr darf das Höchstjahr nicht überschreiten.",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Der Download-Client wurde nicht gefunden.",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_PROVIDER_MISMATCH":
+    "Der ausgewählte Download-Client verwendet einen anderen Anbietertyp.",
+  "error.reason.INTERFACE_DOWNLOAD_ID_INVALID":
+    "Die Download-Kennung ist ungültig.",
+  "error.reason.INTERFACE_HISTORY_EVENT_TYPE_INVALID":
+    "Wähle einen unterstützten Ereignistyp für den Titelverlauf.",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_DUPLICATE":
+    "Jede Anfrage muss einen eindeutigen Idempotenzschlüssel haben.",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_REQUIRED":
+    "Ein Idempotenzschlüssel ist erforderlich.",
+  "error.reason.INTERFACE_IMPORT_LIBRARY_FACET_MISMATCH":
+    "Die ausgewählte Bibliothek hat einen anderen Medientyp.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_DUPLICATE":
+    "Jeder Quell-Stammordner kann nur einmal zugeordnet werden.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_FACET_MISMATCH":
+    "Die Zuordnung hat einen inkompatiblen Medientyp.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_INCOMPLETE":
+    "Ordne jeden Quell-Stammordner zu, bevor du fortfährst.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_REQUIRED":
+    "Verbinde eine Quelle oder füge eine Zuordnung hinzu.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_ROOT_UNKNOWN":
+    "Verbinde dich erneut, um den Quell-Stammordner zu ermitteln, bevor du ihn zuordnest.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_INCOMPLETE":
+    "Die Quellzuordnung erfordert einen Quellschlüssel und einen Typ.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_MISMATCH":
+    "Die Zuordnung passt nicht zur verbundenen Quelle.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_UNSELECTED":
+    "Die Zuordnung verweist auf eine Quelle, die nicht ausgewählt wurde.",
+  "error.reason.INTERFACE_IMPORT_PROWLARR_SOURCE_CONFLICT":
+    "Wähle eine Prowlarr-Quelle.",
+  "error.reason.INTERFACE_IMPORT_ROOT_LIBRARY_MISMATCH":
+    "Wähle einen Stammordner der ausgewählten Bibliothek.",
+  "error.reason.INTERFACE_IMPORT_SOURCE_NOT_READY":
+    "Warte, bis die Quellerkennung abgeschlossen ist, bevor du fortfährst.",
+  "error.reason.INTERFACE_IMPORT_SOURCE_REQUIRED":
+    "Verbinde mindestens eine Arr- oder Prowlarr-Quelle.",
+  "error.reason.INTERFACE_IMPORT_URL_REQUIRED":
+    "Gib die Basis-URL der Arr-Instanz ein.",
+  "error.reason.INTERFACE_INDEXER_ERROR_LIMIT_INVALID":
+    "Wähle zwischen 1 und 100 Indexer-Fehlern.",
+  "error.reason.INTERFACE_INTERACTIVE_SESSION_REQUIRED":
+    "Melde dich mit einer interaktiven Sitzung an, um fortzufahren.",
+  "error.reason.INTERFACE_LIST_EPISODE_POLICY_INVALID":
+    "Wähle eine Folgenrichtlinie für eine Serien- oder Anime-Liste.",
+  "error.reason.INTERFACE_LIST_EXCLUSIONS_INVALID":
+    "Wähle gültige kanonische Ausschlüsse.",
+  "error.reason.INTERFACE_LIST_EXCLUSION_TARGET_REQUIRED":
+    "Wähle die auszuschließende Liste.",
+  "error.reason.INTERFACE_LIST_FACET_REQUIRED":
+    "Wähle einen Medientyp für diesen Listenfilter.",
+  "error.reason.INTERFACE_LIST_LANGUAGE_UNSUPPORTED":
+    "Wähle eine unterstützte Originalsprache.",
+  "error.reason.INTERFACE_LIST_NOT_PUBLIC":
+    "Hier können nur öffentliche Listen gefolgt werden.",
+  "error.reason.INTERFACE_LIST_RATING_LIMIT_EXCEEDED":
+    "Verringere die Zahl der Filter für Mindestbewertungen.",
+  "error.reason.INTERFACE_LIST_RATING_OUT_OF_RANGE":
+    "Wähle eine Mindestbewertung innerhalb der Skala der Quelle.",
+  "error.reason.INTERFACE_LIST_RATING_SCALE_REQUIRED":
+    "Wähle eine Skala für den Bewertungsfilter.",
+  "error.reason.INTERFACE_LIST_RATING_SOURCE_UNSUPPORTED":
+    "Wähle eine unterstützte Bewertungsquelle.",
+  "error.reason.INTERFACE_LIST_RATING_VALUE_REQUIRED":
+    "Gib einen Wert für den Bewertungsfilter ein.",
+  "error.reason.INTERFACE_LOCATION_DESTINATION_INVALID":
+    "Wähle einen Zielpfad oder einen Stammordner, nicht beides.",
+  "error.reason.INTERFACE_LOCATION_TARGET_INVALID":
+    "Wähle entweder Titel oder einen Bibliotheks-Stammordner.",
+  "error.reason.INTERFACE_LOGIN_MFA_CONFLICT":
+    "Wähle einheitliche MFA-Anforderungen für diese Anmeldemethode.",
+  "error.reason.INTERFACE_LOGIN_MFA_REQUIRED":
+    "Wähle eine MFA-Anforderung für die Jellyfin-Anmeldung.",
+  "error.reason.INTERFACE_LIFECYCLE_RULE_NOT_FOUND":
+    "Die Lebenszyklusregel wurde nicht gefunden.",
+  "error.reason.INTERFACE_METADATA_DATE_INVALID":
+    "Gib ein gültiges Metadatendatum ein.",
+  "error.reason.INTERFACE_METADATA_ID_INVALID":
+    "Gib eine gültige Metadatenkennung ein.",
+  "error.reason.INTERFACE_NOTIFICATION_CHANNEL_NOT_FOUND":
+    "Der Benachrichtigungskanal wurde nicht gefunden.",
+  "error.reason.INTERFACE_PROXY_PROTOCOL_UNSUPPORTED":
+    "Wähle ein unterstütztes Proxy-Protokoll.",
+  "error.reason.INTERFACE_PROXY_PROVIDER_UNSUPPORTED":
+    "Wähle einen unterstützten Proxy-Anbieter.",
+  "error.reason.INTERFACE_PROXY_TIMEOUT_INVALID":
+    "Das Anfrage-Timeout muss positiv sein.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_ID_REQUIRED":
+    "Gib eine Qualitätsprofil-Kennung ein.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_NAME_REQUIRED":
+    "Gib einen Namen für das Qualitätsprofil ein.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID":
+    "Gib für die Mindestzahl fehlender Folgen eines Pakets mindestens 1 ein.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID":
+    "Gib für Pakete mit mehreren Staffeln einen Prozentsatz von 0 bis 100 ein.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_TIERS_REQUIRED":
+    "Füge mindestens eine Qualitätsstufe hinzu.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_VALUE_INVALID":
+    "Gib einen gültigen Wert für das Qualitätsprofil ein.",
+  "error.reason.INTERFACE_RELEASE_EXTRA_INVALID":
+    "Zusätzliche Release-Daten müssen ein JSON-Objekt sein.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE":
+    "Wähle sowohl eine Staffel als auch eine Folge.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID":
+    "Eine Suche nach einem Serienfilm darf keine Staffel oder Folge enthalten.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED":
+    "Diese Suche nimmt einen Titel, keinen Freitext. Führe eine Freitextsuche stattdessen als interaktive Suche aus.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED":
+    "Wähle einen Titel, um nach Releases zu suchen.",
+  "error.reason.INTERFACE_REQUEST_LEASE_CONFLICT":
+    "Wähle eine Reservierungsdauer oder eine unbefristete Reservierung, nicht beides.",
+  "error.reason.INTERFACE_RESERVED_TAG":
+    "Verwende die Titeloptionen, um reservierte Tags zu ändern.",
+  "error.reason.INTERFACE_RESTORE_SETUP_REQUIRED":
+    "Die Wiederherstellung ist nur vor Abschluss der Einrichtung verfügbar.",
+  "error.reason.INTERFACE_RESTORE_UNAVAILABLE":
+    "Die Wiederherstellung ist für diese Installation nicht verfügbar.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_ID_INVALID":
+    "Prüfe die Wiederherstellungsdatei erneut, bevor du fortfährst.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_INVALID":
+    "Die hochgeladene Wiederherstellungsdatei ist ungültig.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_NOT_FOUND":
+    "Der Upload für die Wiederherstellung wurde nicht gefunden. Prüfe die Datei erneut.",
+  "error.reason.INTERFACE_ROOT_FOLDER_REQUIRED": "Wähle einen Stammordner.",
+  "error.reason.INTERFACE_RULE_EXCLUSION_SUBJECT_REQUIRED":
+    "Wähle ein Element für Folgen- oder Staffelausschlüsse.",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_CONFLICT":
+    "Wähle eine gespeicherte Regel oder einen ungespeicherten Matcher, nicht beides.",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_REQUIRED":
+    "Wähle eine gespeicherte Regel oder gib einen Entwurf mit seiner Aktion an.",
+  "error.reason.INTERFACE_RULE_SCOPE_CONFLICT":
+    "Wähle Titel oder eine Bibliothek, nicht beides.",
+  "error.reason.INTERFACE_RULE_SCOPE_REQUIRED":
+    "Wähle Titel oder eine Bibliothek für die Vorschau.",
+  "error.reason.INTERFACE_RULE_SOURCE_REQUIRED":
+    "Gib den Regelquelltext ein, um diesen Matcher in der Vorschau zu sehen.",
+  "error.reason.INTERFACE_RULE_SUBJECT_SELECTION_INVALID":
+    "Wähle bei der Auswahl von Elementen Titel aus, ohne eine Bibliotheksauswahl.",
+  "error.reason.INTERFACE_SCRIPT_ACKNOWLEDGEMENT_REQUIRED":
+    "Bestätige das Ausführen des Inline-Shell-Skripts.",
+  "error.reason.INTERFACE_SCRIPT_NOT_FOUND": "Das Skript wurde nicht gefunden.",
+  "error.reason.INTERFACE_SCRIPT_PATH_NOT_ABSOLUTE":
+    "Der Skriptpfad muss absolut sein.",
+  "error.reason.INTERFACE_SCRIPT_PATH_REQUIRED":
+    "Gib einen Pfad zur Skriptdatei ein.",
+  "error.reason.INTERFACE_SCRIPT_SCHEDULE_INCOMPLETE":
+    "Fülle die für diesen Zeitplan erforderlichen Felder aus.",
+  "error.reason.INTERFACE_SCRIPT_TRIGGER_IMMUTABLE":
+    "Erstelle ein neues Skript, um einen anderen Auslöser zu verwenden.",
+  "error.reason.INTERFACE_SCRIPT_TYPE_INVALID":
+    "Wähle einen unterstützten Typ für Nachbearbeitungsskripte.",
+  "error.reason.INTERFACE_SUBTITLE_DELETE_CONFIRMATION_REQUIRED":
+    "Sieh dir die Untertiteldateien in der Vorschau an und bestätige sie, bevor du sie löschst.",
+  "error.reason.INTERFACE_TAG_NOT_FOUND": "Das Titel-Tag wurde nicht gefunden.",
+  "error.reason.INTERFACE_TIMESTAMP_INVALID":
+    "Gib einen gültigen Zeitstempel ein.",
+  "error.reason.INTERFACE_UPGRADE_INELIGIBLE":
+    "Diese Installation ist für das angeforderte Upgrade nicht geeignet.",
+  "error.libraryScanAlreadyRunning": "Ein Bibliotheksscan läuft bereits.",
+  "error.externalImportSessionGone":
+    "Diese Importsitzung ist abgelaufen. Verbinde dich erneut, um fortzufahren.",
+  "error.tagAlreadyExists": "Ein Tag mit diesem Namen existiert bereits.",
+  "error.ruleTargetsPerson":
+    "Um Felder zum Anfragenden in einer Regel zu verwenden, ist die Berechtigung zur Rechteverwaltung erforderlich.",
+  "error.rulePackUpToDate": "Dieses Regelpaket ist bereits aktuell.",
+  "error.lifecycleArmCountMismatch":
+    "Die Zahl der Kandidaten hat sich geändert. Prüfe und bestätige die aktuelle Zahl erneut.",
+  "error.mfaStepUpRequired":
+    "Die Bestätigung für die Einstellungen ist abgelaufen. Gib einen Authenticator-Code ein, um fortzufahren.",
+  "error.reauthenticationRequired":
+    "Bestätige deine Identität, um fortzufahren.",
+  "error.rateLimited": "Zu viele Anfragen. Versuche es gleich noch einmal.",
+  "error.authenticationRequired": "Melde dich an, um fortzufahren.",
+  "error.internal": "Interner Serverfehler",
+  "error.internalReference": "Interner Serverfehler. Referenz-ID: {{id}}",
+  "error.disconnected": "Verbindung getrennt",
   "label.clear": "Leeren",
   "label.add": "Hinzufügen",
   "label.remove": "Entfernen",
   "label.yes": "Ja",
   "label.no": "Nein",
   "label.filter": "Filter",
+  "label.filterOptions": "Optionen filtern",
+  "label.noMatchingOptions": "Keine passenden Optionen",
   "label.filters": "Filter",
   "label.enabled": "Aktiviert",
   "label.disabled": "Deaktiviert",
@@ -459,24 +4612,36 @@ const de: LocaleDictionary = {
   "label.type": "Typ",
   "label.title": "Titel",
   "label.status": "Status",
+  "label.duration": "Dauer",
+  "label.output": "Ausgabe",
   "label.testConnection": "Verbindung testen",
   "external.openOn": "Öffnen auf {{site}}",
   "label.unknown": "Unbekannt",
+  "label.multiEpisodePack": "Mehrfolgen-Paket",
+  "label.multiEpisodePackHint":
+    "Dieses Release umfasst mehr als die gesuchte Folge.",
+  "label.unchanged": "Unverändert",
   "label.deleting": "Wird gelöscht…",
   "label.default": "Standard",
   "label.language": "Sprache",
+  "label.movies": "Filme",
+  "label.series": "Serien",
+  "label.anime": "Anime",
   "label.unknownType": "Unbekannter Typ",
   "label.yearUnknown": "Jahr unbekannt",
   "label.noArt": "Kein Artwork",
+  "label.none": "Keine",
   "color.magenta": "Magenta",
   "nav.dashboard": "Übersicht",
   "nav.movies": "Filme",
   "nav.series": "Serien",
   "nav.anime": "Anime",
+  "nav.discovery": "Entdecken",
   "nav.activity": "Aktivität",
   "nav.calendar": "Kalender",
   "nav.settings": "Einstellungen",
   "nav.library": "Bibliothek",
+  "nav.catalog": "Katalog",
   "nav.import": "Import",
   "nav.requests": "Anfragen",
   "nav.logs": "Protokolle",
@@ -489,6 +4654,7 @@ const de: LocaleDictionary = {
   "nav.mobileTrigger": "Navigation öffnen",
   "nav.group.overview": "Übersicht",
   "nav.group.catalogs": "Kataloge",
+  "nav.group.discover": "Entdecken",
   "nav.group.requests": "Anfragen",
   "nav.group.automation": "Automatisierung",
   "nav.group.integrations": "Integrationen",
@@ -529,6 +4695,7 @@ const de: LocaleDictionary = {
   "dashboard.approveRequest": "{{name}} genehmigen",
   "dashboard.dismissRequest": "{{name}} ablehnen",
   "dashboard.upgradeBadge": "Upgrade",
+  "dashboard.newImportBadge": "Neuer Import",
   "dashboard.emptyRequests": "Keine Anfragen offen.",
   "dashboard.emptyImports": "Keine Importe erfordern Aufmerksamkeit.",
   "dashboard.emptyImported": "Bisher wurde nichts importiert.",
@@ -558,16 +4725,172 @@ const de: LocaleDictionary = {
   "dashboard.storageFree": "{{size}} frei",
   "dashboard.storageUnavailable": "Belegung nicht verfügbar",
   "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageLibrarySize": "{{size}} in dieser Bibliothek",
+  "dashboard.storageLibraryUsageHint":
+    "Diese Bibliothek belegt {{library}} TB; {{used}} TB des Volumes sind belegt",
   "dashboard.tagLow": "KNAPP",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "{{count}} aktiv",
   "dashboard.queueCountOne": "1 aktiv",
+  "dashboard.columnType": "Typ",
+  "dashboard.requestedBy": "Angefragt von {{names}}",
+  "dashboard.panel.stats": "Auf einen Blick",
+  "dashboard.panel.statsDescription":
+    "Bibliotheksgröße sowie Grabs und Importe der letzten 24 Stunden.",
+  "dashboard.panel.requestsDescription":
+    "Anfragen, die auf Genehmigung warten, die ältesten zuerst.",
+  "dashboard.panel.manualImportsDescription":
+    "Downloads, die nicht selbstständig importiert werden konnten.",
+  "dashboard.panel.recentlyImportedDescription":
+    "Die neuesten Titel und Folgen, die der Bibliothek hinzugefügt wurden.",
+  "dashboard.panel.indexersDescription":
+    "Zustand der Indexer, Suchen, Grabs und API-Kontingent.",
+  "dashboard.panel.downloadClientsDescription":
+    "Zustand der Download-Clients und aktuelle Aktivität.",
+  "dashboard.panel.storageDescription":
+    "Belegter Speicherplatz pro Stammordner.",
+  "dashboard.panel.activeQueueDescription":
+    "Was gerade heruntergeladen wird und wie lange es noch dauert.",
+  "dashboard.recycleBin": "Ausstehende Löschung",
+  "dashboard.panel.recycleBinDescription":
+    "Dateien im Papierkorb, die in den nächsten 72 Stunden endgültig gelöscht werden, einschließlich überfälliger Elemente.",
+  "dashboard.recycleBinEmpty":
+    "In den nächsten 72 Stunden sind keine Papierkorb-Elemente zur Löschung fällig.",
+  "dashboard.recycleBinWindow": "Nächste 72 Stunden",
+  "dashboard.recycleBinDueNow": "Jetzt fällig",
+  "dashboard.recycleBinDueIn": "In {{hours}} Std.",
+  "dashboard.lifecycleUpcoming": "Anstehende Lebenszyklus-Aktionen",
+  "dashboard.panel.lifecycleUpcomingDescription":
+    "Aktionen, die aktivierte Lebenszyklusregeln demnächst ausführen, die nächsten zuerst. Füge das Panel mehrfach hinzu, um verschiedene Aktionen zu verfolgen.",
+  "dashboard.lifecycleUpcomingEmpty":
+    "Für keine aktivierte Lebenszyklusregel steht eine Aktion an.",
+  "dashboard.lifecycleUpcomingEmptyFiltered":
+    "Für keine aktivierte Lebenszyklusregel steht eine dieser Aktionen an.",
+  "dashboard.lifecycleUpcomingOff":
+    "Lebenszyklusregeln sind für diese Instanz ausgeschaltet, daher stehen keine Aktionen an.",
+  "dashboard.lifecycleUpcomingPaused": "Aktionen pausiert",
+  "dashboard.lifecycleUpcomingSettingsDescription":
+    "Wähle, welche Aktionen dieses Panel verfolgt und wie es heißt.",
+  "dashboard.lifecycleUpcomingName": "Panel-Name",
+  "dashboard.lifecycleUpcomingAllActions": "Alle Aktionen",
+  "dashboard.layout.edit": "Dashboard bearbeiten",
+  "dashboard.layout.editing": "Dashboard wird bearbeitet",
+  "dashboard.layout.editHint":
+    "Ziehe Panels, um sie zu verschieben, und ziehe an einer Kante oder Ecke, um die Größe zu ändern.",
+  "dashboard.layout.editHintStacked": "Ziehe Panels, um sie neu anzuordnen.",
+  "dashboard.layout.panels": "Panels",
+  "dashboard.layout.reset": "Auf Standard zurücksetzen",
+  "dashboard.layout.resetConfirmTitle": "Dashboard zurücksetzen?",
+  "dashboard.layout.resetConfirmDescription":
+    "Jede Bildschirmgröße kehrt zum Standardlayout zurück. Deine gespeicherte Anordnung wird entfernt.",
+  "dashboard.layout.unsavedTitle": "Ungespeicherte Dashboard-Änderungen",
+  "dashboard.layout.unsavedDescription":
+    "Du hast das Dashboard umgestellt, ohne zu speichern. Verlassen und diese Änderungen verwerfen?",
+  "dashboard.layout.trayTitle": "Dashboard-Panels",
+  "dashboard.layout.trayDescription":
+    "Ziehe ein Panel auf das Dashboard oder füge es am Ende hinzu.",
+  "dashboard.layout.placed": "Auf dem Dashboard",
+  "dashboard.layout.addPanel": "{{name}} hinzufügen",
+  "dashboard.layout.dragPanel": "{{name}} auf das Dashboard ziehen",
+  "dashboard.layout.movePanel": "{{name}} verschieben",
+  "dashboard.layout.removePanel": "{{name}} entfernen",
+  "dashboard.layout.configurePanel": "{{name}} konfigurieren",
+  "dashboard.layout.applyPanelSettings": "Übernehmen",
+  "dashboard.layout.empty":
+    "Auf dem Dashboard sind keine Panels. Öffne „Panels“, um welche hinzuzufügen.",
+  "dashboard.layout.saved": "Dashboard-Layout gespeichert.",
+  "dashboard.layout.saveFailed":
+    "Das Dashboard-Layout konnte nicht gespeichert werden.",
+  "dashboard.layout.resetDone":
+    "Dashboard auf das Standardlayout zurückgesetzt.",
+  "dashboard.layout.resetFailed":
+    "Das Dashboard-Layout konnte nicht zurückgesetzt werden.",
+  "dashboard.layout.refusal.columnsOutOfRange":
+    "Dieses Layout verwendet eine Spaltenzahl, die der Server nicht akzeptiert.",
+  "dashboard.layout.refusal.tooManyPanels":
+    "Dieses Layout hat mehr Panels, als der Server erlaubt.",
+  "dashboard.layout.refusal.panelIdInvalid":
+    "Dieses Layout nennt ein Panel, das der Server nicht kennt.",
+  "dashboard.layout.refusal.panelIdDuplicate":
+    "Dieses Layout platziert dasselbe Panel zweimal.",
+  "dashboard.layout.refusal.outsideGrid":
+    "Ein Panel in diesem Layout liegt außerhalb des Rasters.",
+  "dashboard.layout.refusal.sizeInvalid":
+    "Ein Panel in diesem Layout hat keine Breite oder Höhe.",
+  "dashboard.layout.refusal.panelSettingsInvalid":
+    "Ein Panel in diesem Layout hat Einstellungen, die der Server nicht speichern kann.",
+  "discovery.failedToLoad": "Entdecken konnte nicht geladen werden",
+  "discovery.featured": "Empfohlen",
+  "discovery.add": "Hinzufügen",
+  "discovery.request": "Anfragen",
+  "discovery.requested": "Angefragt",
+  "discovery.openFilters": "Filter öffnen",
+  "discovery.closeFilters": "Filter schließen",
+  "discovery.filters": "Filter",
+  "discovery.contentType": "Inhaltstyp",
+  "discovery.type.movies": "Filme",
+  "discovery.type.series": "Serien",
+  "discovery.type.anime": "Anime",
+  "discovery.genres": "Genres",
+  "discovery.selectGenres": "Genres auswählen...",
+  "discovery.tags": "Tags",
+  "discovery.selectTags": "Tags auswählen...",
+  "discovery.emptyTitle": "Noch keine Entdecken-Elemente",
+  "discovery.emptyDescription":
+    "Entdecken-Feeds erscheinen hier, sobald die Synchronisierung Daten hat.",
+  "discovery.clearAll": "Alle löschen",
+  "discovery.releaseYear": "Erscheinungsjahr",
+  "discovery.minimumRating": "Mindestbewertung",
+  "discovery.studio": "Studio",
+  "discovery.section.newOnStreaming": "Neu im Streaming",
+  "discovery.section.newOnPhysical": "Neu auf Blu-ray",
+  "discovery.section.allTimeFavorites": "Allzeit-Favoriten",
+  "discovery.section.rightNow": "Gerade angesagt",
+  "discovery.section.fromYourTaste": "Nach deinem Geschmack",
   "settings.profile": "Profil",
   "settings.general": "Allgemein",
+  "settings.backups": "Sicherungen",
+  "settings.enableFormLogin": "Anmeldung aktivieren",
   "settings.securityLoginSettings": "Login settings",
+  "settings.securityPasswordMinLength": "Mindestlänge des Passworts",
+  "settings.securitySessionDuration": "Anmeldung gültig für",
+  "settings.securitySessionDurationInvalid":
+    "Die Sitzungsdauer muss eine ganze Zahl von 1 bis 365 Tagen sein.",
+  "settings.securityPasswordMinLengthInvalid":
+    "Die Mindestlänge des Passworts muss mindestens {{min}} betragen.",
+  "settings.openMediaServers": "Medienserver öffnen",
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
     "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
+  "settings.securityMcpEnabled": "MCP-Server erlauben",
+  "settings.securityMcpEnabledHelp":
+    "Erlaubt Coding-Agenten, die Skills von Scryer über MCP unter /mcp mit einem API-Schlüssel zu nutzen. Ist es aus, wird jede MCP-Anfrage abgelehnt; API-Schlüssel funktionieren weiterhin mit der GraphQL-API.",
+  "settings.securityMcpEnvOverride":
+    "SCRYER_MCP_ENABLED ist gesetzt und bestimmt, ob der MCP-Server antwortet. Die gespeicherte Auswahl gilt, sobald die Variable entfernt ist.",
+  "settings.securityLocalTrust": "Vertrauen im lokalen Netzwerk",
+  "settings.securityLocalTrustHelp":
+    "Der offene Admin-Modus und „Für lokale IPs überspringen“ vertrauen einer Anfrage aufgrund ihrer Herkunftsadresse. Diese Einstellungen schränken dieses Vertrauen ein.",
+  "settings.securityLocalTrustProxyWarning":
+    "Unsicher hinter einem Reverse Proxy, der keine Client-Adressen weiterleitet. Dann kommt jede Anfrage von der lokalen Adresse des Proxys und überspringt die Anmeldung.",
+  "settings.securityAuthlessProxyWarning":
+    "Ohne Anmeldung lässt Scryer jeden Aufrufer von einer lokalen Adresse zu. Hinter einem Reverse Proxy, der keine Client-Adressen weiterleitet, kommt jeder Besucher von der lokalen Adresse des Proxys und erhält vollen Zugriff.",
+  "settings.securityRestrictLocalTrustToProxies":
+    "Weitergeleiteten Adressen nur von vertrauenswürdigen Proxys vertrauen",
+  "settings.securityRestrictLocalTrustToProxiesHelp":
+    "Wenn aktiv, gilt ein eingetragener vertrauenswürdiger Proxy nur dann als lokal, wenn er eine lokale Client-Adresse weiterleitet, und Weiterleitungs-Header anderer Aufrufer werden nicht vertraut. Lokale Aufrufer, die sich direkt verbinden, gelten weiterhin als lokal. Erfordert mindestens einen vertrauenswürdigen Proxy.",
+  "settings.securityLocalTrustAllowedHosts": "Erlaubte Hostnamen",
+  "settings.securityLocalTrustAllowedHostsHelp":
+    "Anfragen, denen aufgrund ihrer Adresse vertraut wird, müssen eine IP-Adresse, localhost, den Host der öffentlichen URL oder einen dieser Hostnamen nennen. Das verhindert DNS-Rebinding. Ein Name pro Zeile; leer lassen, um die Prüfung auszuschalten.",
+  "settings.securityMfaConfigStepUp":
+    "MFA-Bestätigung für Konfigurationsänderungen verlangen",
+  "settings.securityMfaConfigStepUpHelp":
+    "Wenn aktiviert, erfordern Änderungen an System- und Facettenkonfiguration eine kürzlich erfolgte MFA-Bestätigung.",
+  "settings.securityMfaPasswordLogin": "MFA für Passwortanmeldung verlangen",
+  "settings.securityMfaPasswordLoginHelp":
+    "Wenn aktiviert, erfordert die Anmeldung mit Scryer-Benutzername und Passwort einen Einmalcode. Passkeys bleiben unverändert.",
+  "settings.securityTotpJellyfinLogin": "MFA für Jellyfin-Anmeldung verlangen",
+  "settings.securityTotpJellyfinLoginHelp":
+    "Wenn aktiviert, erfordert die Anmeldung mit durchgereichtem Jellyfin-Passwort den registrierten Scryer-Passkey oder Authenticator-Faktor des Benutzers.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",
@@ -581,6 +4904,14 @@ const de: LocaleDictionary = {
     "Enter your password before Scryer starts requiring login.",
   "settings.securityConfirmPassword": "Password",
   "settings.securityConfirmAction": "Enable",
+  "settings.securitySetAdminPasswordTitle": "Admin-Passwort festlegen",
+  "settings.securitySetAdminPasswordDescription":
+    "Dein Konto hat noch kein Passwort. Wähle jetzt eines, und Scryer aktiviert die Anmeldung damit.",
+  "settings.securitySetAdminPasswordAction":
+    "Passwort festlegen und aktivieren",
+  "settings.securitySetAdminPasswordMinLength": "Mindestens {{count}} Zeichen.",
+  "settings.securityPasswordTooShort":
+    "Das Passwort muss mindestens {{count}} Zeichen lang sein.",
   "settings.securityAdminPasswordRequiredTitle": "Set the admin password first",
   "settings.securityAdminPasswordRequiredDescription":
     "Form login requires the admin account to have a password. Open your profile to set the initial password, then return here to enable form login.",
@@ -592,15 +4923,134 @@ const de: LocaleDictionary = {
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
     "That account cannot manage settings.",
+  "settings.mfaStepUpTitle": "Bestätigen, um Einstellungen zu öffnen",
+  "settings.securityAccessControl": "Zugriffskontrolle",
+  "profile.apiKeyMfaTitle": "Bestätigen, um einen API-Schlüssel zu erstellen",
+  "profile.apiKeyMfaDescription":
+    "Gib einen Authenticator- oder Wiederherstellungscode ein, um mit dem Erstellen deines API-Schlüssels fortzufahren.",
+  "profile.apiKeyMfaCode": "Authenticator- oder Wiederherstellungscode",
+  "settings.mfaStepUpDescription":
+    "Gib einen Authenticator-Code ein, bevor du Konfigurationseinstellungen ansiehst oder änderst.",
+  "settings.mfaStepUpSubmit": "Weiter",
+  "settings.mfaStepUpVerifying": "Wird überprüft...",
+  "settings.mfaStepUpVerified": "Zugriff auf die Einstellungen bestätigt.",
+  "settings.mfaStepUpFailed":
+    "Der Code konnte nicht bestätigt werden. Versuche es erneut.",
+  "settings.mfaStepUpRequiredAgain":
+    "Die Bestätigung für die Einstellungen ist abgelaufen. Gib einen neuen Authenticator-Code ein, um fortzufahren.",
+  "settings.mfaStepUpPolicyLoadFailed":
+    "Status der Einstellungsbestätigung konnte nicht geladen werden",
+  "settings.mfaStepUpPolicyLoadFailedDescription":
+    "Versuche es erneut, bevor du Konfigurationseinstellungen ansiehst oder änderst.",
+  "settings.mfaStepUpPolicyRetry": "Erneut versuchen",
   "settings.securityEnabledSuccess": "Form login enabled.",
   "settings.securityDisabledSuccess":
     "Form login disabled. Reloading into open admin mode…",
   "settings.securityPreferenceSaved": "Security preference saved.",
   "settings.securityLoadFailed": "Failed to load security settings.",
   "settings.securitySaveFailed": "Failed to save security settings.",
+  "settings.externalAuthLoginEnabled": "Anmeldung aktiviert",
+  "settings.mediaServerLoginRequiresFormLogin":
+    "Aktiviere die Formularanmeldung, bevor du die Anmeldung über Medienserver aktivierst.",
+  "settings.openSecuritySettings": "Sicherheitseinstellungen öffnen",
+  "settings.externalAuthLinkingEnabled": "Verknüpfung aktiviert",
+  "settings.externalAccountInvites": "Einladungen für externe Konten",
+  "settings.externalAccountInviteRequired":
+    "Wähle einen Benutzer und ein Medienserver-Konto.",
+  "settings.externalAccountInviteCreated":
+    "Einladung für externes Konto erstellt.",
+  "settings.externalAccountInviteFailed":
+    "Einladung für externes Konto konnte nicht erstellt werden.",
+  "settings.mediaServerUser": "Medienserver-Benutzer",
+  "settings.mediaServerUserSearchPlaceholder": "Medienserver-Benutzer suchen",
+  "settings.mediaServerUserSearchFailed":
+    "Die Suche nach Medienserver-Benutzern ist fehlgeschlagen.",
+  "settings.mediaServerUserPickerEmpty":
+    "Keine Medienserver-Benutzer gefunden.",
+  "settings.mediaServerUserPickerServerEmpty":
+    "Auf diesem Server wurden keine Benutzer gefunden.",
+  "settings.previousExternalAccountInvites": "Frühere Einladungen",
+  "settings.noExternalAccountInvites":
+    "Noch keine Einladungen für externe Konten.",
+  "settings.externalAccountInviteStatusDisabled": "Deaktiviert",
+  "settings.externalAccountInviteStatusLoggedIn": "Angemeldet",
+  "settings.externalAccountInviteStatusPending": "Ausstehend",
+  "settings.externalAccountInviteStatusActive": "Aktiv",
+  "settings.externalAccountInviteProviderUser": "Anbieter-Benutzer",
+  "settings.externalAccountInviteCreatedAt": "Erstellt",
+  "settings.externalAccountInviteLastLogin": "Letzte Anmeldung",
+  "settings.provider": "Anbieter",
+  "settings.createInvite": "Einladung erstellen",
   "settings.users": "Benutzer",
   "settings.indexers": "Indexer",
   "settings.indexerSearch": "Indexer-Suche",
+  "settings.indexerClients": "Client-Verwaltung",
+  "indexerClients.endpoints": "Endpunkte",
+  "indexerClients.existing": "Indexer-Clients",
+  "indexerClients.none": "Noch keine Indexer-Clients.",
+  "indexerClients.key": "Schlüssel",
+  "indexerClients.protocol.newznab": "Newznab",
+  "indexerClients.protocol.torznab": "Torznab",
+  "indexerClients.rotateConfirmTitle": "Schlüssel für {{name}} erneuern?",
+  "indexerClients.revokeConfirmTitle": "Schlüssel für {{name}} widerrufen?",
+  "indexerClients.mfaTitle": "Bestätigen, um Indexer-Clients zu ändern",
+  "indexerClients.mfaDescription":
+    "Gib einen Authenticator- oder Wiederherstellungscode ein, um mit dem Ändern der Indexer-Clients fortzufahren.",
+  "indexerClients.secretOnce":
+    "Speichere diesen Schlüssel jetzt. Er wird nicht erneut angezeigt.",
+  "indexerClients.apiKey": "API-Schlüssel",
+  "indexerClients.keyActive": "Schlüssel aktiv",
+  "indexerClients.keyRevoked": "Schlüssel widerrufen",
+  "indexerClients.lastUsed": "Zuletzt verwendet",
+  "indexerClients.never": "Nie",
+  "indexerClients.outcome.caps": "Antwort zu Fähigkeiten erstellt",
+  "indexerClients.outcome.search": "Suchantwort erstellt",
+  "indexerClients.outcome.partial": "Teilweise Suchantwort erstellt",
+  "indexerClients.outcome.artifact": "Download abgerufen",
+  "indexerClients.outcome.refused": "Anfrage abgelehnt",
+  "indexerClients.outcome.unavailable": "Anfrage vorübergehend nicht verfügbar",
+  "indexerClients.outcome.failed": "Anfrage fehlgeschlagen",
+  "indexerClients.outcome.unknown": "Ergebnis nicht verfügbar",
+  "indexerClients.edit": "Client bearbeiten",
+  "indexerClients.rotate": "Schlüssel erneuern",
+  "indexerClients.revoke": "Schlüssel widerrufen",
+  "indexerClients.create": "Client erstellen",
+  "indexerClients.name": "Client-Name",
+  "indexerClients.protocols": "Erlaubte Protokolle",
+  "indexerClients.grants": "Freigegebene Indexer",
+  "indexerClients.allCategories": "Alle Kategorien auf diesem Indexer erlauben",
+  "indexerClients.grantAll": "Jeden Indexer freigeben",
+  "indexerClients.grantIndexer": "Indexer",
+  "indexerClients.granted": "Freigegeben",
+  "indexerClients.grantAllCategories": "Alle Kategorien",
+  "indexerClients.enableRequiresKey":
+    "Erneuere den Schlüssel, bevor du diesen Client aktivierst.",
+  "indexerClients.error.enableRequiresKey":
+    "Der Schlüssel dieses Clients wurde widerrufen. Erneuere den Schlüssel, bevor du ihn aktivierst.",
+  "indexerClients.categories": "Erlaubte Kategorien",
+  "indexerClients.noCategories":
+    "Keine Kategorien ausgewählt: Dieser Indexer liefert dem Client keine Ergebnisse.",
+  "indexerClients.save": "Client speichern",
+  "indexerClients.keyChangeWarning":
+    "Der aktuelle Schlüssel und seine Abruflinks funktionieren sofort nicht mehr. Aktualisiere das Tool mit einem neuen Schlüssel, um den Zugriff wiederherzustellen.",
+  "indexerClients.error.session":
+    "Melde dich mit deinem Konto an, um Indexer-Clients zu verwalten. Das Überspringen der Anmeldung für lokale IPs gilt nicht für Client-Schlüssel.",
+  "indexerClients.error.permissions":
+    "Zum Verwalten von Indexer-Clients ist jede Anwendungsberechtigung erforderlich.",
+  "indexerClients.error.key":
+    "Der Client-Schlüssel ist ungültig, widerrufen oder deaktiviert.",
+  "indexerClients.error.unavailable":
+    "Die Verwaltung von Indexer-Clients ist nicht verfügbar.",
+  "indexerClients.error.missing":
+    "Dieser Client existiert nicht mehr. Aktualisiere die Client-Liste.",
+  "indexerClients.error.changed":
+    "Dieser Client hat sich geändert. Aktualisiere die Client-Liste und öffne ihn erneut, bevor du speicherst.",
+  "indexerClients.error.name":
+    "Gib einen Client-Namen mit 1 bis 120 Byte ohne Steuerzeichen ein.",
+  "indexerClients.error.grant":
+    "Wähle vorhandene einzelne Indexer jeweils einmal aus, mit gültigen Kategorieeinschränkungen.",
+  "indexerClients.error.revision":
+    "Die Revisionskapazität dieses Clients ist erschöpft.",
   "settings.pluginBeta": "Beta",
   "settings.proxies": "Proxys",
   "settings.proxyUsername": "Benutzername",
@@ -627,6 +5077,16 @@ const de: LocaleDictionary = {
   "settings.proxyHealthUnhealthy": "Gestört",
   "settings.proxyEmpty": "Keine Proxys konfiguriert.",
   "settings.proxyTest": "Testen",
+  "settings.proxyTestTitle": "{{name}} testen",
+  "settings.proxyTestUrl": "Test-URL",
+  "settings.proxyTestDescription":
+    "Ruft diese URL über den gespeicherten Proxy ab und zeigt die vom Endpunkt gemeldete öffentliche IP.",
+  "settings.proxyTestSolverDescription":
+    "Lässt den Solver diese URL abrufen und zeigt seine ausgehende IP. Das prüft das Abrufen, aber nicht das Lösen von Challenges oder die Route, die anderer Scryer-Verkehr nimmt.",
+  "settings.proxyTestRunning": "Ausgehende Verbindung wird getestet…",
+  "settings.proxyTestExitIp": "Ausgangs-IP des Proxys",
+  "settings.proxyTestSolverIp": "Ausgangs-IP des Solvers",
+  "settings.proxyTestNoIp": "Die Antwort enthielt keine erkennbare IP.",
   "settings.proxyTimeout": "Zeitlimit",
   "settings.proxyCreateNew": "Proxy verbinden",
   "settings.proxyCreate": "Proxy erstellen",
@@ -737,6 +5197,7 @@ const de: LocaleDictionary = {
   "status.proxyTunnelPublicKeyCopied": "Öffentlicher Schlüssel kopiert.",
   "settings.qualityProfiles": "Qualitätsprofile",
   "settings.downloadClients": "Download-Clients",
+  "settings.mediaServers": "Medienserver",
   "settings.downloadClientRouting": "Download-Client-Routing",
   "settings.moviesSettings": "Film-Einstellungen",
   "settings.seriesSettings": "Serien-Einstellungen",
@@ -787,6 +5248,61 @@ const de: LocaleDictionary = {
   "settings.seriesLibrarySettings": "Serien-Medieneinstellungen",
   "libraryFilter.all": "Alle Bibliotheken",
   "libraryFilter.selectedCount": "{{count}} Bibliotheken",
+  "settings.librariesLabel": "Bibliotheken",
+  "settings.libraryNameLabel": "Bibliotheksname",
+  "settings.libraryNamePlaceholder": "Kinder",
+  "settings.libraryNewButton": "Neue Bibliothek",
+  "settings.librarySaveAndScanButton": "Speichern & scannen",
+  "settings.librarySaveOnlyButton": "Nur speichern",
+  "settings.libraryDeleteButton": "Bibliothek löschen",
+  "settings.libraryDeleteConfirm":
+    "{{name}} löschen? Mediendateien auf dem Datenträger werden nicht entfernt.",
+  "settings.libraryRemoveRootsTitle": "Stammordner entfernen",
+  "settings.libraryRemoveRootsConfirm":
+    "Das Entfernen von {{paths}} entfernt auch jeden Titel darunter aus dem Katalog. Mediendateien auf dem Datenträger werden nicht entfernt.",
+  "settings.libraryRemoveRootsEntry": "{{path}} ({{count}} Titel)",
+  "settings.libraryRemoveRootsEntry.one": "{{path}} ({{count}} Titel)",
+  "settings.libraryRootsRemovedTitles":
+    "Bibliothek gespeichert. Aus dem Katalog entfernte Titel: {{count}}.",
+  "settings.libraryEmpty": "Keine Bibliotheken verfügbar.",
+  "settings.libraryCreated": "Bibliothek erstellt.",
+  "settings.librarySaved": "Bibliothek gespeichert.",
+  "settings.libraryDeleted": "Bibliothek gelöscht.",
+  "settings.librarySaveFailed": "Bibliothek konnte nicht gespeichert werden.",
+  "settings.libraryDeleteFailed": "Bibliothek konnte nicht gelöscht werden.",
+  "settings.libraryDeleteQueued":
+    "Die Bibliothek wird gelöscht. Sie bleibt aufgeführt, bis ihre Titel entfernt sind.",
+  "settings.libraryDeleteProgressClearing":
+    "Titeldatensätze werden geleert: {{processed}} von {{total}}",
+  "settings.libraryDeleteProgressDeleting":
+    "Titel werden entfernt: {{processed}} von {{total}}",
+  "settings.librarySettingsLoadFailed":
+    "Bibliothekseinstellungen konnten nicht geladen werden.",
+  "settings.libraryRequiredAudioLabel": "Erforderliches Audio",
+  "settings.libraryEffectiveAudio": "Wirksam: {{value}}",
+  "settings.libraryEffectiveValue": "Wirksam: {{value}}",
+  "settings.searchLanguages": "Sprachen für die Release-Suche",
+  "settings.searchLanguagesHelp":
+    "Release-Namen, nach denen zusätzlich gesucht wird, in dieser Reihenfolge. Automatische Suchen greifen ersatzweise darauf zurück; interaktive Suchen probieren alle.",
+  "settings.searchAliases": "Eigene Release-Namen",
+  "settings.searchAliasesHelp": "Trenne Namen durch Semikolons",
+  "settings.libraryMetadataLanguageLabel": "Metadatensprache",
+  "settings.libraryEffectiveMetadataLanguage": "Wirksam: {{value}}",
+  "settings.librarySeasonFoldersLabel": "Staffelordner",
+  "settings.libraryEffectiveSeasonFolders": "Wirksam: {{value}}",
+  "settings.libraryInheritGlobal": "Globalen Standard übernehmen",
+  "settings.useSeasonFoldersLabel": "Staffelordner verwenden",
+  "settings.useSeasonFoldersHelp":
+    "Lege Folgendateien in ihrem Staffel- oder Specials-Ordner ab.",
+  "settings.libraryQualityProfileLabel": "Qualitätsprofil",
+  "settings.libraryRequestQualityProfilesLabel": "Profile für Anfragen",
+  "settings.libraryRequestQualityProfilesHelp":
+    "Leer lassen, damit Anfragen das Qualitätsprofil der Bibliothek verwenden.",
+  "settings.libraryInheritFacet": "Katalogstandard übernehmen",
+  "settings.libraryCustomRouting": "Eigenes Bibliotheks-Routing",
+  "settings.libraryEffectiveProfile": "Wirksam: {{value}}",
+  "settings.libraryScoringPersonaLabel": "Bewertungspersona",
+  "settings.libraryEffectivePersona": "Wirksam: {{value}}",
   "settings.rootFoldersLabel": "Stammordner",
   "settings.rootFoldersEmpty":
     "Keine Stammordner konfiguriert. Füge mindestens einen Pfad hinzu.",
@@ -797,6 +5313,14 @@ const de: LocaleDictionary = {
   "settings.rootFolderConflict":
     "Dieser Stammordner wird bereits von {{libraries}} verwendet.",
   "settings.rootFolderSetDefault": "Als Standard festlegen",
+  "settings.rootFolderInvalid": "Ungültig",
+  "settings.rootFolderInvalidTooltip":
+    "Scryer konnte diesen Stammordner vom Host aus nicht durchsuchen.",
+  "settings.rootFolderValidationUnavailable":
+    "Die Prüfung der Stammordner ist vorübergehend nicht verfügbar. Gespeicherte Pfade wurden nicht als ungültig markiert.",
+  "settings.unsavedLibraryChangesTitle": "Ungespeicherte Bibliotheksänderungen",
+  "settings.unsavedLibraryChangesConfirm":
+    "Ungespeicherte Bibliotheksänderungen verwerfen und diese Seite verlassen?",
   "settings.libraryScanTitle": "Bibliothek scannen",
   "settings.libraryScanButton": "Bibliothek scannen",
   "settings.libraryScanRunning": "Bibliothek wird gescannt…",
@@ -821,6 +5345,19 @@ const de: LocaleDictionary = {
   "settings.libraryScanAlreadyRunning":
     "{{facet}} Bibliotheksscan wird bereits ausgeführt.",
   "settings.libraryScanProgressCount": "{{current}} / {{total}}",
+  "settings.libraryScanScanningSubtitle":
+    "{{count}} Titel gefunden · Medien werden analysiert…",
+  "settings.libraryScanDoneSubtitle": "Scan abgeschlossen · {{count}} Titel",
+  "settings.libraryScanIssuesSubtitle":
+    "Mit Problemen abgeschlossen · {{count}} Titel",
+  "settings.libraryScanFailedSubtitle": "Scan fehlgeschlagen",
+  "settings.libraryScanCanceledSubtitle": "Scan abgebrochen",
+  "settings.libraryScanBadgeDone": "Fertig",
+  "settings.libraryScanBadgeReview": "Prüfen",
+  "settings.libraryScanBadgeFailed": "Fehlgeschlagen",
+  "settings.libraryScanBadgeCanceled": "Abgebrochen",
+  "settings.libraryScanViewTitles": "{{count}} Titel ansehen",
+  "settings.libraryScanReviewUnmatched": "{{count}} nicht zugeordnete prüfen",
   "jobs.title": "Jobs",
   "jobs.schedule": "Zeitplan",
   "jobs.never": "Nie",
@@ -834,6 +5371,7 @@ const de: LocaleDictionary = {
   "jobs.fullHashBackfillFailuresMore":
     "…und {{count}} weitere, nicht aufgeführt",
   "jobs.nextRunPrefix": "Nächste Ausführung: {{value}}",
+  "jobs.nothingToDo": "Nichts zu tun, {{value}} geprüft",
   "jobs.startedAt": "Gestartet {{value}}",
   "jobs.completedAt": "Abgeschlossen {{value}}",
   "jobs.failedToTrigger": "Job konnte nicht gestartet werden",
@@ -848,6 +5386,7 @@ const de: LocaleDictionary = {
     "Abbruch angefordert. Der aktuelle Suchschritt wird beendet, bevor die übrigen Schritte gestoppt werden.",
   "jobs.cancelSearchNotRunning": "Diese Suche läuft nicht mehr.",
   "jobs.cancelSearchFailed": "Die Suche konnte nicht abgebrochen werden.",
+  "jobs.action.runArtworkNow": "Jetzt ausführen (Zeitplan übergehen)",
   "jobs.status.idle": "Inaktiv",
   "jobs.status.queued": "In Warteschlange",
   "jobs.status.discovering": "Erkennung läuft",
@@ -855,10 +5394,38 @@ const de: LocaleDictionary = {
   "jobs.status.completed": "Abgeschlossen",
   "jobs.status.warning": "Warnung",
   "jobs.status.failed": "Fehlgeschlagen",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
+    "{{workspaces}} Download-Arbeitsbereich(e) belegen {{bytes}} Byte an entpackten Archiven",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
+    "{{blocked}} Download(s) konnten bei keinem Versuch entpackt werden; wiederhole ihren Import, um es erneut zu versuchen",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
+    "{{unmarked}} Element(e) in den .scry-ex-Ordnern der Bibliotheks-Stammordner stammen nicht von Scryer und bleiben unangetastet",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Geplanter Start",
   "jobs.triggerSource.scheduledInterval": "Geplantes Intervall",
+  "jobs.triggerSource.scheduledDaily": "Täglich geplant",
   "jobs.triggerSource.systemInternal": "Systemintern",
+  "jobs.builtin.title": "Auftragsplan",
+  "jobs.custom.title": "Deine Aufträge",
+  "jobs.custom.description":
+    "Skripte, die du nach Zeitplan oder bei Bedarf ausführst.",
+  "jobs.custom.add": "Auftrag hinzufügen",
+  "jobs.custom.addTitle": "Auftrag hinzufügen",
+  "jobs.custom.editTitle": "Auftrag bearbeiten",
+  "jobs.custom.editorDescription":
+    "Schreibe ein Skript oder verweise auf eines auf dem Datenträger und wähle dann, wann es läuft.",
+  "jobs.custom.empty":
+    "Noch keine Aufträge. Füge ein Skript hinzu, um es nach Zeitplan auszuführen.",
+  "jobs.custom.edit": "Auftrag bearbeiten",
+  "jobs.custom.enable": "Auftrag aktivieren",
+  "jobs.custom.disable": "Auftrag deaktivieren",
+  "jobs.custom.disabled": "Deaktiviert",
+  "jobs.custom.delete": "Auftrag löschen",
+  "jobs.custom.capturedOutput": "Erfasste Ausgabe",
+  "jobs.custom.noOutput": "Noch keine Läufe mit erfasster Ausgabe.",
+  "jobs.custom.started": "Gestartet",
+  "jobs.custom.duration": "Dauer",
+  "jobs.custom.exitCode": "Exit-Code",
   "deletePreview.counting": "Anzahl der zu löschenden Dateien...",
   "deletePreview.error": "Die Löschvorschau kann nicht vorbereitet werden.",
   "deletePreview.folderUnknown":
@@ -896,6 +5463,8 @@ const de: LocaleDictionary = {
   "settings.qualityProfileGlobalLabel": "Standard-Qualitätsprofil (global)",
   "settings.qualityProfileNameRequired":
     "Qualitätsprofilname ist erforderlich.",
+  "settings.qualityProfileNameDuplicate":
+    "Namen von Qualitätsprofilen müssen eindeutig sein.",
   "settings.qualityProfileGlobalHelp":
     "Wird verwendet, wenn eine Kategorie dies nicht überschreibt.",
   "settings.qualityProfileOverrideLabel":
@@ -957,17 +5526,75 @@ const de: LocaleDictionary = {
     "Suchdurchlauf-Intervall (Sekunden)",
   "settings.acquisitionWalkIntervalSecondsHelp":
     "Wie oft die Bibliothek auf fehlende und verbesserbare Medien geprüft und ein Stapel von Titeln durchsucht wird. Das Hinzufügen eines Titels, das Bearbeiten eines Qualitätsprofils und ähnliche Änderungen starten sofort einen Durchlauf. Ein Durchlauf läuft nie häufiger als das Abfrageintervall.",
+  "settings.acquisitionWalkIntensity": "Intensität des Suchdurchlaufs",
+  "settings.acquisitionWalkIntensityHelp":
+    "Wie viel der Maschine der Suchdurchlauf nutzen darf. „Normal“ wechselt von selbst zu „Leise“, sobald mehr als 10.000 Elemente fehlen oder unter ihrem Cutoff liegen, damit eine große Bibliothek im Hintergrund bleibt. „Eifrig“ wechselt nie.",
+  "settings.acquisitionWalkIntensity.QUIET":
+    "Leise: etwa ein Zehntel der Zeit, ein Titel gleichzeitig",
+  "settings.acquisitionWalkIntensity.NORMAL":
+    "Normal: etwa ein Fünftel der Zeit, zwei Titel gleichzeitig",
+  "settings.acquisitionWalkIntensity.EAGER":
+    "Eifrig: etwa die Hälfte der Zeit, vier Titel gleichzeitig",
   "settings.acquisitionMaxScopesPerCycle": "Max. geprüfte Einträge pro Zyklus",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Obergrenze der Auswertung je Nachfüllzyklus. Die tatsächliche Anfragerate bestimmen die Indexer-Limits, nicht dieser Wert.",
   "settings.acquisitionReconvergeDays": "Erneut abgleichen nach (Tagen)",
   "settings.acquisitionReconvergeDaysHelp":
     "0 deaktiviert (empfohlen): Konvergierte Einträge werden über RSS überwacht. Nur als Notfall-Nachprüfung aktivieren, wenn ein Feed nachweislich unvollständig ist.",
+  "settings.movieAvailability": "Filmverfügbarkeit",
+  "settings.libraryMovieAvailabilityDescription":
+    "Überschreibe die Verfügbarkeitseinstellungen der Film-Facette für diese Bibliothek. Jeder Film kann weiterhin seine eigene Mindestverfügbarkeit festlegen.",
+  "settings.movieAvailabilityFacetDescription":
+    "Wann die automatische Suche nach einem Film beginnt. Jede Filmbibliothek kann diese Einstellungen überschreiben, und jeder Film kann seine eigene Mindestverfügbarkeit festlegen.",
+  "settings.movieDefaultAvailability": "Standard-Mindestverfügbarkeit",
+  "settings.movieDefaultAvailabilityHelp":
+    "Gilt für jeden Film, der keine eigene Mindestverfügbarkeit festlegt.",
+  "settings.movieReleaseMarket": "Veröffentlichungsmarkt",
+  "settings.movieReleaseMarketHelp":
+    "Zweibuchstabiger Ländercode nach ISO 3166, mit dem Kino-, Digital- und Datenträgertermine ausgewählt werden.",
+  "settings.movieAvailabilityDelay": "Verfügbarkeitsversatz (Tage)",
+  "settings.movieAvailabilityDelayHelp":
+    "Negative Werte erlauben eine frühe Beschaffung; positive Werte verzögern sie. Null beginnt am Veröffentlichungstag.",
+  "settings.movieAvailabilityStatus.available": "Verfügbar",
+  "settings.movieAvailabilityStatus.waiting": "Wartet",
+  "settings.movieAvailabilityStatus.unknown": "Unbekannt",
+  "settings.movieAvailability.known": "Bekanntes Datum",
+  "settings.movieAvailability.estimated": "Geschätztes Datum",
+  "settings.movieAvailability.reason.available":
+    "Der gewählte Schwellenwert ist erreicht.",
+  "settings.movieAvailability.reason.release_dates_unknown":
+    "Die Veröffentlichungstermine sind noch nicht bekannt.",
+  "settings.movieAvailability.reason.release_market_refresh_pending":
+    "Termine für den gewählten Markt werden aktualisiert.",
+  "settings.movieAvailability.reason.theatrical_release_date_unknown":
+    "Der Kinostart ist unbekannt.",
+  "settings.movieAvailability.reason.home_release_date_unknown":
+    "Der digitale oder physische Veröffentlichungstermin ist unbekannt.",
+  "settings.movieAvailability.reason.home_release_date_unusable":
+    "Der bekannte Heimkino-Termin konnte nicht gelesen werden.",
+  "settings.movieAvailability.reason.home_release_date_estimated_worldwide":
+    "Geschätzt anhand der frühesten digitalen oder physischen Veröffentlichung in einem beliebigen Markt.",
+  "settings.movieAvailability.reason.home_release_date_estimated_from_worldwide_theatrical":
+    "Geschätzt 90 Tage nach dem frühesten Kinostart in einem beliebigen Markt.",
+  "settings.movieAvailability.reason.theatrical_release_date_estimated_worldwide":
+    "Geschätzt anhand des frühesten Kinostarts in einem beliebigen Markt.",
+  "settings.movieAvailability.reason.theatrical_release_date_estimated_from_worldwide_home":
+    "Geschätzt anhand der frühesten Heimkino-Veröffentlichung in einem beliebigen Markt.",
+  "settings.movieAvailability.reason.waiting_for_release_date":
+    "Warten auf den Veröffentlichungstermin.",
+  "settings.movieAvailability.reason.effective_release_date_out_of_range":
+    "Der wirksame Veröffentlichungstermin liegt außerhalb des gültigen Bereichs.",
   "settings.delayProfileExisting": "Vorhandene Verzögerungsprofile",
   "settings.delayProfileNone":
     "Keine Verzögerungsprofile konfiguriert. Releases werden sofort abgerufen.",
   "settings.delayProfileCreate": "Profil erstellen",
+  "settings.delayProfileCreateNew": "Neues Verzögerungsprofil erstellen",
   "settings.delayProfileEdit": "Profil bearbeiten",
+  "settings.delayProfileConfirmDiscardTitle":
+    "Aktuelle Änderungen am Verzögerungsprofil verwerfen?",
+  "settings.delayProfileConfirmDiscardDescription":
+    "Deine aktuellen Änderungen am Verzögerungsprofil gehen verloren.",
+  "settings.delayProfileDeleteConfirm": "Dieses Verzögerungsprofil löschen?",
   "settings.delayProfileNameLabel": "Name",
   "settings.delayProfileNamePlaceholder": "z.B. Auf bessere Qualität warten",
   "settings.delayProfileNameRequired":
@@ -1016,8 +5643,232 @@ const de: LocaleDictionary = {
   "settings.delayProfilesSaved": "Verzögerungsprofile gespeichert.",
   "settings.delayProfileSaveError":
     "Fehler beim Speichern der Verzögerungsprofile.",
+  "settings.seedingProfiles": "Seeding-Profile",
+  "settings.seedingProfileExisting": "Vorhandene Seeding-Profile",
+  "settings.seedingProfileNone":
+    "Keine Seeding-Profile konfiguriert. Torrents werden ohne Seeding-Ziele von Scryer geholt und folgen den eigenen Limits deines Download-Clients.",
+  "settings.seedingProfileCreate": "Profil erstellen",
+  "settings.seedingProfileCreateNew": "Neues Seeding-Profil erstellen",
+  "settings.seedingProfileEdit": "Profil bearbeiten",
+  "settings.seedingProfileConfirmDiscardTitle":
+    "Aktuelle Änderungen am Seeding-Profil verwerfen?",
+  "settings.seedingProfileConfirmDiscardDescription":
+    "Deine aktuellen Änderungen am Seeding-Profil gehen verloren.",
+  "settings.seedingProfileDeleteConfirm": "Dieses Seeding-Profil löschen?",
+  "settings.seedingProfileNameLabel": "Name",
+  "settings.seedingProfileNamePlaceholder":
+    "z. B. Privater Tracker — Ratio 1.0",
+  "settings.seedingProfileGoalPlaceholder":
+    "Leer lassen, um das eigene Limit des Clients zu verwenden",
+  "settings.seedingProfileRatioLabel": "Ratio",
+  "settings.seedingProfileRatioHelp":
+    "Seeding beenden, sobald diese Share-Ratio erreicht ist. Gib 0.00 für keine Seeding-Pflicht ein; berücksichtigte Tracker-Minima können den Wert erhöhen. Leer überlässt es dem eigenen Limit des Download-Clients.",
+  "settings.seedingProfileNameRequired":
+    "Gib einen Namen für dieses Profil ein.",
+  "settings.seedingProfileRatioInvalid":
+    "Gib eine Zahl von null oder mehr ein oder lass das Feld leer.",
+  "settings.seedingProfileDurationInvalid":
+    "Gib eine Dauer wie 90m, 36h, 1d 12h oder 2w ein oder lass das Feld leer.",
+  "settings.seedingProfileMinimumSeedersInvalid":
+    "Gib eine ganze Zahl von 0 oder mehr ein oder lass das Feld leer.",
+  "settings.seedingProfileSeedTimeFormatHint":
+    "Dauer wie 90m, 36h, 1d 12h oder 2w. Eine einfache Zahl steht für Minuten.",
+  "settings.seedingProfileSeedTimeLabel": "Seed-Zeit",
+  "settings.seedingProfileMinimumSeedersLabel": "Mindestzahl an Seedern",
+  "settings.seedingProfileMinimumSeedersHelp":
+    "Releases von einem Indexer mit diesem Profil brauchen mindestens so viele Seeder, um geholt zu werden. Leer lassen, um den Systemstandard zu verwenden; gib 0 ein, um die Prüfung auszuschalten.",
+  "settings.seedingProfileMinimumSeedersUnknownHelp":
+    "Indexer, die keine Seederzahl melden, sind immer zulässig.",
+  "settings.seedingProfileMinimumSeedersRoutingHelp":
+    "Ein Profil, das nur über einen Routing-Eintrag eines Download-Clients zugewiesen ist, wendet sein Minimum nicht an: Die Prüfung läuft, bevor ein Client gewählt wird, und betrachtet daher das Profil des Indexers, dann ein aus Prowlarr importiertes Profil und dann das Standardprofil.",
+  "settings.seedingProfileMinimumSeedersInheritHelp":
+    "Ein leeres Feld übernimmt die Einstellung „Standard-Mindestzahl an Seedern“, nicht einen aus Prowlarr importierten Wert — wird dieses Profil einem von Prowlarr verwalteten Indexer zugewiesen, ersetzt es das importierte Minimum.",
+  "settings.seedingProfileMinimumSeedersPlaceholder":
+    "Leer lassen, um den Systemstandard zu verwenden",
+  "settings.seedingProfileMinimumSeedersOffBadge": "Seeder-Prüfung aus",
+  "settings.seedingProfileMinimumSeedersBadge": "≥ {{value}} Seeder",
+  "settings.seedingMinimumSeedersFloorLabel": "Standard-Mindestzahl an Seedern",
+  "settings.seedingMinimumSeedersFloorHelp":
+    "Gilt, wenn kein Seeding-Profil den Indexer abdeckt, von dem ein Release stammt. Gib 0 ein, um überall Releases ohne Seeder zu erlauben.",
+  "settings.seedingMinimumSeedersFloorSaved":
+    "Standard-Mindestzahl an Seedern gespeichert.",
+  "settings.seedingProfileSeedTimeHelp":
+    "Seeding beenden, sobald der Torrent so lange geseedet hat. Leer überlässt es dem eigenen Limit des Download-Clients.",
+  "settings.seedingProfileSeedTimeTransmissionHelp":
+    "Transmission hat kein Limit für die gesamte Seed-Zeit, daher wird dies dort auf das Leerlauflimit abgebildet.",
+  "settings.seedingProfileBehaviorColumn": "Verhalten",
+  "settings.seedingProfileSeasonPackSummary": "Staffelpakete: {{value}}",
+  "settings.seedingProfileIgnoresMinimums": "Ignoriert Tracker-Minima",
+  "settings.seedingProfileNoneAvailable":
+    "Noch keine Profile — erstelle eines unter Einstellungen → Seeding-Profile",
+  "settings.seedingProfileSeasonPackAdvanced":
+    "Überschreibungen für Staffelpakete (Erweitert)",
+  "settings.seedingProfileSeasonPackModeLabel": "Ziele für Staffelpakete",
+  "settings.seedingProfileSeasonPackModeHelp":
+    "„Übernehmen“ verwendet die obigen Ziele auch für Staffelpakete. „Überschreiben“ wendet stattdessen die Staffelpaket-Ziele an.",
+  "settings.seedingProfileSeasonPackInherit": "Übernehmen",
+  "settings.seedingProfileSeasonPackOverride": "Überschreiben",
+  "settings.seedingProfileSeasonPackRatioLabel": "Ratio für Staffelpakete",
+  "settings.seedingProfileSeasonPackSeedTimeLabel":
+    "Seed-Zeit für Staffelpakete",
+  "settings.seedingProfileSeasonPackGoalsHelp":
+    "Wird nur im Überschreiben-Modus verwendet. Eine Ratio von 0.00 bedeutet keine Seeding-Pflicht; berücksichtigte Tracker-Minima können sie erhöhen. Ein leeres Feld überlässt dieses Ziel dem Download-Client.",
+  "settings.seedingProfileHonorTrackerMinimumsLabel":
+    "Tracker-Minima berücksichtigen",
+  "settings.seedingProfileHonorTrackerMinimumsHelp":
+    "Hebt die ermittelten Ziele auf die Mindest-Ratio und Seed-Zeit an, die ein Release angibt, damit private Tracker keinen Hit-and-Run verzeichnen.",
+  "settings.seedingProfilePostImportTrackingLabel": "Nach dem Import",
+  "settings.seedingProfilePostImportTrackingHelp":
+    "Ob Scryer den Torrent weiter verwaltet, nachdem die Dateien importiert wurden.",
+  "settings.seedingProfilePostImportTrackingPark":
+    "Weiter verwalten, bis die Ziele erreicht sind",
+  "settings.seedingProfilePostImportTrackingHandOff":
+    "An den Download-Client übergeben",
+  "settings.seedingProfilePostImportTrackingHandOffBadge": "Übergeben",
+  "settings.seedingProfilePostImportTrackingHandOffHelp":
+    "Nach dem Import verwaltet Scryer diesen Torrent nicht mehr: Der Eintrag bleibt im Client, wird nie automatisch entfernt und verlässt die Warteschlange. Seeding-Ziele und die Aktion bei Zielerreichung gelten nicht mehr — die eigenen Limits deines Clients übernehmen. Dateien werden weiterhin per Hardlink oder Kopie importiert, während der Torrent seedet.",
+  "settings.seedingProfileGoalMetActionLabel": "Wenn das Ziel erreicht ist",
+  "settings.seedingProfileGoalMetActionHelp":
+    "Was mit dem Torrent passiert, sobald sein Seeding-Ziel erreicht ist.",
+  "settings.seedingProfileGoalMetRemoveEntry": "Eintrag entfernen",
+  "settings.seedingProfileGoalMetStopSeeding": "Seeding beenden",
+  "settings.seedingProfileGoalMetKeep": "Weiter seeden",
+  "settings.seedingProfileNeverRemoveLabel": "Nie entfernen",
+  "settings.seedingProfileNeverRemoveHelp":
+    "Verhindert jedes automatische Entfernen von Torrents, die mit diesem Profil geholt wurden, auch nach Erreichen des Ziels. Du musst sie selbst entfernen.",
+  "settings.seedingProfileNeverRemoveBadge": "Wird nie entfernt",
+  "settings.seedingProfileDefaultTitle": "Standard-Seeding-Profil",
+  "settings.seedingProfileDefaultLabel":
+    "Gilt, wenn nichts Spezifischeres zutrifft",
+  "settings.seedingProfileDefaultHelp":
+    "Wird für Torrent-Grabs verwendet, wenn weder der Indexer noch der Routing-Eintrag des Download-Clients ein Profil nennt.",
+  "settings.seedingProfileDefaultNone":
+    "Kein Standard — die eigenen Limits des Clients verwenden",
+  "settings.seedingProfileDefaultBadge": "Standard",
+  "settings.seedingProfileMissing": "Fehlendes Profil „{{id}}“",
+  "settings.seedingProfileSaved": "Seeding-Profil gespeichert.",
+  "settings.seedingProfileSaveError":
+    "Das Seeding-Profil konnte nicht gespeichert werden.",
+  "settings.seedingProfileDeleted": "Seeding-Profil gelöscht.",
+  "settings.seedingProfileDeleteError":
+    "Das Seeding-Profil konnte nicht gelöscht werden.",
+  "settings.seedingProfileDefaultSaved": "Standard-Seeding-Profil gespeichert.",
+  "settings.seedingProfileProwlarrManaged": "Von Prowlarr verwaltet",
+  "settings.seedingProfileProwlarrManagedMinimum":
+    "Von Prowlarr verwaltet · mindestens {{count}} Seeder",
+  "settings.seedingProfileProwlarrManagedMinimumOne":
+    "Von Prowlarr verwaltet · mindestens 1 Seeder",
+  "settings.seedingProfileProwlarrManagedMinimumOff":
+    "Von Prowlarr verwaltet · Seeder-Prüfung aus",
+  "settings.seedingProfileInherit": "Standard übernehmen",
+  "settings.seedingProfileInheritProwlarrMinimum":
+    "Standard übernehmen · Prowlarr-Minimum {{count}} Seeder",
+  "settings.seedingProfileInheritProwlarrMinimumOne":
+    "Standard übernehmen · Prowlarr-Minimum 1 Seeder",
+  "settings.seedingProfileInheritProwlarrMinimumOff":
+    "Standard übernehmen · Prowlarr-Seeder-Prüfung aus",
+  "settings.seedingProfileRoutingInherit": "Globalen Standard übernehmen",
+  "settings.seedingProfileColumn": "Seeding-Profil",
+  "settings.seedingProfileIndexerLabel": "Seeding-Profil für {{name}}",
+  "settings.seedingProfileRoutingLabel": "Seeding-Profil für {{name}}",
+  "settings.seedingProfileNotApplicable": "Nur Torrent-Indexer",
+  "status.indexerSeedingProfileSaving": "Seeding-Profil wird gespeichert…",
+  "status.indexerSeedingProfileSaved":
+    "Seeding-Profil für „{{name}}“ gespeichert.",
+  "settings.mediaServersSection": "Medienserver-Verbindungen",
+  "settings.mediaServerCreate": "Medienserver speichern",
+  "settings.mediaServerCreateNew": "Neuen Medienserver verbinden",
+  "settings.mediaServerUpdate": "Medienserver aktualisieren",
+  "settings.mediaServerConfirmDiscardTitle":
+    "Aktuelle Änderungen am Medienserver verwerfen?",
+  "settings.mediaServerConfirmDiscardDescription":
+    "Deine aktuellen Änderungen am Medienserver gehen verloren.",
+  "settings.mediaServerAuthCapabilities": "Berechtigungen",
+  "settings.mediaServerAutoAddEnabled":
+    "Neue bestätigte Benutzer automatisch hinzufügen",
+  "settings.mediaServerRefreshOffer":
+    "Die Bibliothek dieses Servers aktualisieren, wenn Scryer Medien importiert, umbenennt, löscht oder verschiebt",
+  "settings.mediaServerRefreshOfferHelp":
+    "Abonniert für diese Verbindung unter Benachrichtigungen: {{events}}. Du kannst das dort ändern oder entfernen.",
+  "settings.mediaServerRefreshPluginMissing":
+    "Die Bibliotheksaktualisierung nach Importen benötigt das Benachrichtigungs-Plugin dieses Servers, das nicht installiert ist. Zum Installieren öffne",
+  "settings.mediaServerPathMappings": "Pfadzuordnungen",
+  "settings.mediaServerPathMappingsHelp":
+    "Jede Regel wird als Serverpfad => Scryer-Pfad gespeichert.",
+  "settings.mediaServerValidation": "Name und Basis-URL sind erforderlich.",
+  "settings.noMediaServersFound": "Keine Medienserver-Verbindungen gefunden.",
+  "settings.capabilities": "Fähigkeiten",
+  "settings.credentials": "Zugangsdaten",
+  "settings.watchHistory": "Wiedergabeverlauf",
+  "settings.watchHistoryNotRead": "Noch nicht gelesen",
+  "settings.watchHistoryLastFullRead": "Zuletzt vollständig gelesen {{time}}",
+  "settings.watchHistoryIncomplete": "Letzter Lesevorgang unvollständig",
+  "settings.watchHistoryIncompleteHelp":
+    "Lebenszyklusregeln behandeln den Wiedergabeverlauf als unbekannt, bis jeder aktivierte Medienserver vollständig gelesen wurde. Grund: {{reason}}",
+  "settings.watchHistorySignalCount":
+    "{{count}} gesehene Elemente von {{accounts}} verknüpften Konten",
+  "settings.watchHistoryDisabled": "Wird nicht gelesen, solange deaktiviert",
+  "settings.watchHistoryStale": "Veraltet",
+  "settings.watchHistoryStaleHelp":
+    "Lebenszyklusregeln behandeln den Wiedergabeverlauf als unbekannt, bis jeder aktivierte Medienserver kürzlich vollständig gelesen wurde.",
+  "settings.watchSyncReason.credentialMissing":
+    "Für diese Verbindung ist kein API-Schlüssel gespeichert.",
+  "settings.watchSyncReason.providerUnsupported":
+    "Dieser Medienservertyp unterstützt das Lesen des Wiedergabeverlaufs nicht.",
+  "settings.watchSyncReason.baseUrlInvalid":
+    "Die Basis-URL der Verbindung ist keine nutzbare Adresse.",
+  "settings.watchSyncReason.plexServerNotSelected":
+    "Für diese Verbindung ist kein Plex-Server ausgewählt.",
+  "settings.watchSyncReason.plexServerUnreachable":
+    "Der ausgewählte Plex-Server ist im Konto nicht aufgeführt oder nennt keine Adresse, unter der er erreichbar ist.",
+  "settings.watchSyncReason.plexAccountIdInvalid":
+    "Ein verknüpftes Plex-Konto hat eine ID, die der Server nicht nachschlagen kann.",
+  "settings.watchSyncReason.participantIdMissing":
+    "Ein verknüpftes Konto hat keine Medienserver-Benutzer-ID.",
+  "settings.watchSyncReason.accessDenied":
+    "Der Medienserver hat den Zugriff verweigert.",
+  "settings.watchSyncReason.requestRejected":
+    "Der Medienserver hat die Anfrage abgelehnt.",
+  "settings.watchSyncReason.requestFailed":
+    "Der Medienserver konnte nicht erreicht werden.",
+  "settings.watchSyncReason.responseUnreadable":
+    "Der Medienserver hat eine Antwort gesendet, die Scryer nicht lesen konnte.",
+  "settings.watchSyncReason.itemsUnreadable":
+    "Einige gesehene Elemente konnten nicht gelesen werden.",
+  "settings.watchSyncReason.pagingNotHonoured":
+    "Der Medienserver hat seinen Wiedergabeverlauf nicht wie angefordert seitenweise geliefert.",
+  "settings.watchSyncReason.filterNotHonoured":
+    "Der Medienserver hat ungesehene Elemente geliefert, obwohl gesehene angefordert wurden.",
+  "settings.watchSyncReason.unmappedPlayedMovies":
+    "Einige gesehene Filme konnten keinem Bibliothekstitel zugeordnet werden.",
+  "settings.watchSyncReason.unplacedFavorites":
+    "Einige Favoriten konnten keinen Bibliotheksmedien zugeordnet werden, daher gelten die Favoriten dieses Kontos nicht als bekannt.",
+  "settings.watchSyncReason.storeFailed":
+    "Scryer konnte den gelesenen Wiedergabeverlauf nicht speichern.",
+  "settings.watchSyncReason.sourceUnavailable":
+    "Das Lesen des Wiedergabeverlaufs ist in diesem Build nicht verfügbar.",
+  "settings.apiKeyConfigured": "API-Schlüssel gespeichert",
+  "settings.apiKeyMissing": "API-Schlüssel fehlt",
+  "settings.plexServerSelected": "Plex-Server ausgewählt",
+  "settings.plexServerMissing": "Plex-Server nicht ausgewählt",
+  "settings.discoverPlexServers": "Mit Plex anmelden, um Server zu finden",
+  "settings.plexServer": "Plex-Server",
+  "settings.plexServerDiscoveryEmpty":
+    "Plex hat keine zugänglichen Server geliefert.",
+  "settings.plexServerDiscoveryRequired":
+    "Melde dich mit Plex an und wähle einen Server, bevor du Plex-Anmeldung, Verknüpfung oder automatisches Hinzufügen aktivierst.",
+  "settings.setupViaApiKey": "Einrichtung per API-Schlüssel",
+  "settings.loginAsAdmin": "Als Admin anmelden",
+  "settings.clearSavedApiKey": "Gespeicherten API-Schlüssel löschen",
+  "settings.adminUsername": "Admin-Benutzername",
+  "settings.adminPassword": "Admin-Passwort",
   "settings.downloadClientCreate": "Download-Client speichern",
+  "settings.downloadClientCreateNew": "Download-Client verbinden",
   "settings.downloadClientUpdate": "Download-Client aktualisieren",
+  "settings.downloadClientConfirmDiscardTitle":
+    "Aktuelle Änderungen am Download-Client verwerfen?",
+  "settings.downloadClientConfirmDiscardDescription":
+    "Deine aktuellen Änderungen am Download-Client gehen verloren.",
   "settings.downloadClientUseSsl": "SSL verwenden",
   "settings.downloadClientUrlBase": "URL-Basis",
   "settings.downloadClientUrlPreview": "Berechnete Basis-URL",
@@ -1076,6 +5927,9 @@ const de: LocaleDictionary = {
   "settings.downloadClientPortPlaceholder": "8080",
   "settings.downloadClientCategoryPlaceholder": "series",
   "settings.downloadClientStatus": "Status",
+  "settings.downloadClientLastError": "Fehler",
+  "settings.downloadClientLastSeen": "Gesehen {{time}}",
+  "settings.downloadClientNoActivity": "Keine Aktivität",
   "settings.downloadClientRoutingScope":
     "Download-Client-Metadaten für {{scope}}",
   "settings.downloadClientRoutingGloballyEnabled": "Global aktiviert",
@@ -1109,7 +5963,27 @@ const de: LocaleDictionary = {
   "settings.downloadClientValidation": "Name und Host sind erforderlich.",
   "settings.downloadClientBaseUrlRequired":
     "Ein gültiger Host und Port sind erforderlich.",
+  "settings.folderTemplateLabel": "Ordnervorlage",
+  "settings.folderTemplatePlaceholder": "Platzhalter",
+  "settings.folderTemplateRequired": "Eine Ordnervorlage ist erforderlich.",
+  "settings.seasonFolderTemplateLabel": "Vorlage für Staffelordner",
+  "settings.seasonFolderTemplatePlaceholder": "Staffel {season}",
+  "settings.seasonFolderTemplateRequired":
+    "Eine Vorlage für Staffelordner ist erforderlich.",
+  "settings.specialsFolderTemplateLabel": "Vorlage für Specials-Ordner",
+  "settings.specialsFolderTemplatePlaceholder": "Specials",
+  "settings.specialsFolderTemplateRequired":
+    "Eine Vorlage für Specials-Ordner ist erforderlich.",
+  "settings.seasonFolderTemplateMustContainSeason":
+    "Die Vorlage für Staffelordner muss {season} enthalten.",
+  "settings.seasonFolderValidationUnknownToken":
+    "Vorlagen für Staffelordner unterstützen {season}, Titel, Jahr und Tokens für externe IDs. Ungültiges Token: {{token}}",
+  "settings.folderRenameSectionTitle": "Ordner umbenennen",
   "settings.renameTemplateLabel": "Umbenennungsvorlage",
+  "settings.renameTemplateNoExtensionTitle": "Ohne {ext} speichern?",
+  "settings.renameTemplateNoExtensionDescription":
+    "Diese Umbenennungsvorlage hat kein {ext}-Token. Scryer hängt die Endung jeder Datei an das Ende des Namens an.",
+  "settings.renameTemplateNoExtensionConfirm": "Trotzdem speichern",
   "settings.renameTemplatePlaceholder": "Platzhalter",
   "settings.renameTemplateRequired": "Umbenennungsvorlage ist erforderlich.",
   "settings.renameCollisionPolicyLabel": "Kollisionsrichtlinie",
@@ -1121,11 +5995,45 @@ const de: LocaleDictionary = {
   "settings.renameMissingMetadataPolicyFallbackTitle": "Auf Titel zurückfallen",
   "settings.renameMissingMetadataPolicySkip": "Überspringen",
   "settings.renameSectionTitle": "Dateiumbenennnung",
+  "settings.renameReferenceTitle": "Referenz",
+  "settings.renameReferenceTokens": "Tokens",
+  "settings.renameReferenceFunctions": "Funktionen",
+  "settings.renameReferenceFiles": "Dateien",
+  "settings.renameReferenceFolders": "Ordner",
+  "settings.renameLiteralBracesLabel": "Wörtliche geschweifte Klammern",
+  "settings.renameFunctionTruncateTitle": "Länge",
+  "settings.renameFunctionOptionalGroupTitle": "Optionale Gruppe",
+  "settings.renameOptionalGroupDescription":
+    "Gibt die Gruppe nur aus, wenn ihr Wächter-Token einen Wert hat. Optionale Gruppen können nicht verschachtelt werden.",
+  "settings.renameFunctionWhitespaceTitle": "Leerraum",
+  "settings.renameFunctionWhitespaceDescription":
+    "Verwende einen Leerzeichenfilter, um das Trennzeichen für Token-Text zu wählen.",
+  "settings.renameFunctionPaddingTitle": "Zahlenauffüllung",
+  "settings.renameFunctionChainTitle": "Verkettung",
+  "settings.renameFunctionBracesTitle": "Geschweifte Klammern",
+  "settings.renameTruncateFilterLabel":
+    "Begrenzt ein Token auf die ersten N Zeichen.",
+  "settings.renameNumberPaddingLabel":
+    "Füllt numerische Tokens auf N Ziffern auf.",
+  "settings.renameSpaceUnderscoreFilterLabel":
+    "Ersetzt Leerraum durch Unterstriche.",
+  "settings.renameSpaceDotFilterLabel": "Ersetzt Leerraum durch Punkte.",
+  "settings.renameSpaceDashFilterLabel": "Ersetzt Leerraum durch Bindestriche.",
+  "settings.renameSpaceRemoveFilterLabel":
+    "Entfernt Leerraum aus dem Token-Wert.",
+  "settings.renameFilterChainLabel": "Wendet Filter von links nach rechts an.",
   "settings.renameTokenTitle": "Titelname",
   "settings.renameTokenYear": "Erscheinungsjahr",
   "settings.renameTokenTitleWithYear":
     "Titelname gefolgt vom Jahr, das nur angehängt wird, wenn der Name nicht bereits damit endet",
   "settings.renameTokenTitleWithoutYear": "Titelname ohne ein Jahr am Ende",
+  "settings.renameTokenTitleWithArticle":
+    "Titel, bei dem ein führender Artikel anhand seiner Metadatensprache ans Ende verschoben wird",
+  "settings.renameTokenTitleFirstCharacter":
+    "Erster Buchstabe oder erste Ziffer nach sprachabhängiger Artikelsortierung; behält nicht-lateinische Zeichen bei und greift ersatzweise auf _ zurück",
+  "rename.namingLanguage": "Benennungssprache: {{language}}",
+  "rename.organizingFolderChanges":
+    "Titel, deren Ordnungsordner sich ändert: {{count}}",
   "settings.renameTokenQuality": "Qualität (z.B. 1080p)",
   "settings.renameTokenEdition": "Ausgabe (z.B. Director's Cut)",
   "settings.renameTokenImdbId": "IMDb-ID",
@@ -1154,9 +6062,23 @@ const de: LocaleDictionary = {
   "settings.renameValidationUnmatchedClose":
     "Nicht geöffnete schließende Klammer '}'",
   "settings.renameValidationUnknownToken": "Unbekanntes Token: {{token}}",
+  "settings.renameValidationInvalidPadding":
+    "Die Zahlenauffüllung muss eine ASCII-Ganzzahl von 0 bis 240 sein: {{padding}}",
+  "settings.renameValidationInvalidFilter":
+    "Ungültiger Token-Filter: {{filter}}",
   "settings.folderValidationUnknownToken":
     "Ordnervorlagen unterstützen {title}, {year} und externe ID-Token. Ungültiges Token: {{token}}",
+  "settings.folderValidationEmpty": "Die Ordnervorlage darf nicht leer sein",
+  "settings.folderValidationLeafTitleToken":
+    "Der letzte Ordner in der Vorlage muss ein Titel-Token oder ein Token für eine externe ID enthalten",
+  "settings.folderValidationIllegalCharacter":
+    "Die Ordnervorlage enthält ein im Dateisystem unzulässiges Zeichen: {{character}}",
   "settings.renameValidationEmpty": "Umbenennungsvorlage darf nicht leer sein",
+  "settings.renameValidationInvalidOptionalGroup": "Ungültige optionale Gruppe",
+  "settings.renameValidationNestedOptionalGroup":
+    "Optionale Gruppen können nicht verschachtelt werden",
+  "settings.renameValidationUnsupportedOptionalFallback":
+    "Optionale Gruppen unterstützen keine Ersatzzweige",
   "settings.mediaSettingsSaved": "Medien-Einstellungen gespeichert.",
   "rename.previewButton": "Umbenennung Vorschau",
   "rename.previewing": "Vorschau…",
@@ -1166,6 +6088,11 @@ const de: LocaleDictionary = {
   "rename.proposedPath": "Vorgeschlagen",
   "rename.planSummary":
     "{{total}} Element(e), {{renamable}} umbenennbar, {{noop}} unverändert, {{conflicts}} Konflikte, {{errors}} Fehler",
+  "rename.noRenamableFiles": "Keine Dateien müssen umbenannt werden.",
+  "rename.blockedFiles":
+    "{{count}} Datei(en) können nicht umbenannt werden und verhindern das Umbenennen dieses Titels.",
+  "rename.sampleNote":
+    "Die ersten {{shown}} von {{renamable}} umzubenennenden Dateien werden angezeigt.",
   "settings.sectionTitle": "Einstellungen • {{section}}",
   "settings.generalText": "Allgemeine Anwendungseinstellungen.",
   "settings.verificationDepthHelp":
@@ -1178,27 +6105,137 @@ const de: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "Vergleicht die Dateigröße sowie stichprobenartig Anfang und Ende der Datei. Schneller, aber eine schwächere Garantie.",
   "settings.verificationDepthSaved": "Prüftiefe gespeichert.",
+  "settings.uiSaved": "Anzeigeeinstellungen gespeichert.",
   "settings.generalPlaceholder":
     "Sprache und andere globale Einstellungen konfigurieren.",
+  "settings.dateTimeFormatLabel": "Datums- und Zeitformat",
+  "settings.dateTimeFormatLocale": "Regionaler Standard",
+  "settings.dateTimeFormatIso24h": "JJJJ-MM-TT, 24-Stunden-Format",
+  "settings.dateTimeFormatHelp":
+    "Legt fest, wie Datum und Uhrzeit in der Oberfläche angezeigt werden.",
   "settings.historyRetentionTitle": "Aufbewahrung des Verlaufs",
   "settings.historyRetentionHelp":
     "Dadurch bleiben der benutzerseitige Verlauf und die Audit-Spur von Scryer erhalten. Änderungen werden beim nächsten Housekeeping-Lauf wirksam.",
   "settings.historyRetentionExternalHelp":
     "Die betriebliche Bereinigung für temporäre Akquisitionsdaten läuft weiterhin, und dies steuert nicht den Verlauf, der von SABnzbd, NZBGet oder Weaver aufbewahrt wird.",
   "settings.featuresHeader": "Funktionen",
+  "settings.apiExplorerLabel": "API-Explorer aktivieren",
+  "settings.apiExplorerHelp":
+    "Fügt dem API-Navigationspunkt GraphiQL für Benutzer mit „Systemeinstellungen verwalten“ hinzu. Anfragen laufen mit den Bibliotheksberechtigungen des API-Schlüssels oder von OAuth.",
+  "apiExplorer.accessMode": "Zugriff als",
+  "apiExplorer.renameTab": "Tab umbenennen",
+  "apiExplorer.tabName": "Tab-Name",
+  "apiExplorer.apiKey": "API-Schlüssel",
+  "apiExplorer.oauth": "OAuth-App",
+  "apiExplorer.apiKeyHelp":
+    "Deine App- und Bibliotheksberechtigungen, ohne interaktiven Kontozugriff. Subscriptions sind nicht verfügbar.",
+  "apiExplorer.oauthHelp":
+    "Nur deine Bibliotheksberechtigungen. App-Einstellungen und Kontovorgänge sind nicht verfügbar.",
+  "apiExplorer.sessionHelp":
+    "Verwendet deine aktuelle Sitzung. Keine Zugangsdaten oder Client-Einrichtung erforderlich.",
   "settings.experimentalFeaturesLabel": "Experimentelle Funktionen aktivieren",
   "settings.experimentalFeaturesHelp":
     "Zeigt Funktionen, die für alle auf dieser Instanz noch fertiggestellt werden: das Verschieben von Titeln zwischen Bibliotheken und Stammverzeichnissen sowie Lebenszyklusregeln.",
   "settings.personalizedDiscoveryLabel": "Personalisierte Entdeckung",
   "settings.personalizedDiscoveryHelp":
     "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
+  "settings.disabledFacetsLabel": "Medientypen",
+  "settings.disabledFacetsHelp":
+    "Schaltet einen Medientyp für alle aus. Er verschwindet aus Navigation, Entdecken, Suche und Auswahlen, und seine Suchen, Scans und Aktualisierungen stoppen. Titel, die du bereits hast, bleiben erreichbar.",
+  "settings.disabledFacetsLastEnabled":
+    "Mindestens ein Medientyp muss eingeschaltet bleiben.",
   "settings.srrdbFilenameRecoveryLabel":
     "Verschleierte Dateinamen über srrdb.com wiederherstellen",
   "settings.srrdbFilenameRecoveryHelp":
     "Wenn ein automatischer Import aus SABnzbd oder NZBGet Videodateien mit verschleierten Namen enthält, sendet Scryer die CRC-32-Prüfsumme und die Größe jeder Datei an srrdb.com, einen Drittanbieterdienst, um den ursprünglichen Dateinamen nachzuschlagen. Sonst wird nichts über Ihre Bibliothek oder die Datei gesendet. Dateien auf der Festplatte werden niemals umbenannt.",
   "discovery.personalizedDisabled":
     "Die personalisierte Entdeckung ist für diese Instanz deaktiviert.",
+  "discovery.browseBy.action": "Action",
+  "discovery.browseBy.adventure": "Abenteuer",
+  "discovery.browseBy.comedy": "Komödie",
+  "discovery.browseBy.crime": "Krimi",
+  "discovery.browseBy.documentary": "Dokumentationen",
+  "discovery.browseBy.drama": "Drama",
+  "discovery.browseBy.family": "Familie",
+  "discovery.browseBy.fantasy": "Fantasy",
+  "discovery.browseBy.history": "Historie",
+  "discovery.browseBy.horror": "Horror",
+  "discovery.browseBy.mystery": "Mystery",
+  "discovery.browseBy.romance": "Romantik",
+  "discovery.browseBy.science-fiction": "Science-Fiction",
+  "discovery.browseBy.thriller": "Thriller",
+  "discovery.browseBy.war": "Krieg",
+  "discovery.browseBy.western": "Western",
+  "discovery.browseBy.sports": "Sport",
+  "discovery.browseBy.supernatural": "Übernatürliches",
+  "discovery.browseBy.coming-of-age": "Coming-of-Age",
+  "discovery.browseBy.found-family": "Wahlfamilie",
+  "discovery.browseBy.revenge": "Rache",
+  "discovery.browseBy.heist": "Heist",
+  "discovery.browseBy.time-travel": "Zeitreisen",
+  "discovery.browseBy.dystopia": "Dystopie",
+  "discovery.browseBy.cyberpunk": "Cyberpunk",
+  "discovery.browseBy.superhero": "Superhelden",
+  "discovery.browseBy.vampire": "Vampire",
+  "discovery.browseBy.zombie": "Zombies",
+  "discovery.browseBy.survival": "Survival",
+  "discovery.browseBy.space": "Weltraum",
+  "discovery.browseBy.detective": "Detektive",
+  "discovery.browseBy.organized-crime": "Organisiertes Verbrechen",
+  "discovery.browseBy.period-drama": "Historiendramen",
+  "discovery.browseBy.psychological": "Psycho",
+  "discovery.browseBy.mythology": "Mythologie",
+  "discovery.browseBy.isekai": "Isekai",
+  "discovery.browseBy.mecha": "Mecha",
+  "discovery.browseBy.martial-arts": "Kampfkunst",
+  "discovery.browseBy.music": "Musik",
+  "discovery.browseBy.workplace": "Arbeitsplatz",
+  "discovery.browseBy.medical": "Medizin",
+  "discovery.browseBy.military": "Militär",
+  "discovery.browseBy.spy": "Spionage",
+  "discovery.browseBy.royal-politics": "Intrigen bei Hofe",
+  "discovery.browseBy.first-love": "Erste Liebe",
+  "discovery.browseBy.forbidden-love": "Verbotene Liebe",
+  "discovery.browseBy.lgbtq": "LGBTQ+",
+  "discovery.browseBy.samurai": "Samurai",
+  "discovery.browseBy.magical-girl": "Magical Girls",
+  "discovery.browseBy.genreHeading": "Nach Genre stöbern",
+  "discovery.browseBy.themeHeading": "Nach Thema stöbern",
+  "discovery.browseBy.titleCount": "{{count}} Titel",
+  "discovery.railScroll.right": "{{heading}}: nach rechts scrollen",
+  "discovery.railScroll.left": "{{heading}}: nach links scrollen",
+  "discovery.section.seeAll": "Alle ansehen",
+  "discovery.section.seeAllLabel": "Alle ansehen: {{section}}",
+  "discovery.section.backToDiscovery": "Zurück zu Entdecken",
+  "discovery.section.titleCount": "{{count}} Titel",
+  "discovery.section.sortLabel": "Sortieren nach",
+  "discovery.section.sort.relevance": "Relevanz",
+  "discovery.section.sort.popularity": "Beliebtheit",
+  "discovery.section.sort.rating": "Bewertung",
+  "discovery.section.sort.releaseDate": "Erscheinungsdatum",
+  "discovery.section.sort.title": "Titel",
+  "discovery.section.hideOwned": "Vorhandene ausblenden",
+  "discovery.section.hideRequested": "Angefragte ausblenden",
+  "discovery.section.empty": "Keine Titel passen zu diesen Filtern.",
+  "discovery.section.loadMore": "Mehr laden",
+  "discovery.section.preferenceSaveFailed":
+    "Die Rastereinstellung konnte nicht gespeichert werden.",
   "discovery.section.fromYourWatchlist": "Von Ihrer Merkliste",
+  "discovery.section.almostComplete": "Fast vollständig",
+  "discovery.section.nextAnimeSeason": "Nächste Anime-Season",
+  "discovery.section.popularInAnime": "Beliebt bei Anime",
+  "discovery.section.thisSeasonInAnime": "Diese Anime-Season",
+  "discovery.section.comingSoonMovies": "Demnächst: Filme",
+  "discovery.section.comingSoonSeries": "Demnächst: Serien",
+  "discovery.section.topRatedForYou": "Bestbewertet für dich",
+  "discovery.section.topRated": "Bestbewertet",
+  "discovery.section.recommended": "Empfohlen",
+  "discovery.notInterested": "Kein Interesse",
+  "discovery.hiddenTitles": "Ausgeblendete Titel",
+  "discovery.showHidden": "Ausgeblendete anzeigen",
+  "discovery.updatePending": "Aktualisierung ausstehend",
+  "discovery.updatePendingHint":
+    "Neue Änderungen an der Bibliothek erscheinen nach der nächsten Synchronisierung.",
   "discovery.rail.becauseYouLike.action": "Weil Sie Action mögen",
   "discovery.rail.becauseYouLike.adventure": "Weil Sie Abenteuer mögen",
   "discovery.rail.becauseYouLike.comedy": "Weil Sie Komödien mögen",
@@ -1263,14 +6300,50 @@ const de: LocaleDictionary = {
   "settings.historyRetentionDaysHeader": "Verlauf aufbewahren für",
   "settings.historyRetentionDaysSuffix": "Tage",
   "settings.securitySessionDurationSuffix": "Tage",
+  "settings.generalSaved": "Allgemeine Einstellungen gespeichert.",
   "settings.historyRetentionValidation":
     "Die Anzahl der Tage für die Verlaufsaufbewahrung muss mindestens 1 sein, sofern der Verlauf nicht dauerhaft aufbewahrt wird.",
+  "settings.imageCacheTitle": "Bildcache",
+  "settings.imageCacheMaxSizeLabel": "Größe des Bildcaches",
+  "settings.imageCacheMbSuffix": "MiB",
+  "settings.imageCacheEnvOverride":
+    "SCRYER_IMAGE_CACHE_MAX_BYTES ist aktiv. Sein Wert ist wirksam; das gespeicherte Limit gilt, sobald die Überschreibung durch die Umgebung entfernt ist.",
+  "settings.imageCacheMaxSizeValidation":
+    "Die maximale Größe des Bildcaches muss mindestens 1 MiB betragen.",
+  "settings.clearImageCache": "Bildcache leeren",
+  "settings.clearingImageCache": "Bildcache wird geleert…",
+  "settings.imageCacheClearQueued": "Zurücksetzen des Bildcaches eingereiht.",
+  "settings.pluginHttpTrustTitle":
+    "Vertrauenswürdige HTTPS-Zertifikate für Plugins",
+  "settings.pluginHttpTrustAdvancedLabel": "Erweiterte Funktion",
+  "settings.pluginHttpTrustStoredCount": "{{count}} gespeichert",
+  "settings.pluginHttpTrustDescription":
+    "Erweitere das Vertrauen für ausgehendes HTTPS von WASM-Plugins um zusätzliche private oder selbst verwaltete Zertifizierungsstellen.",
+  "settings.pluginHttpTrustWarningTitle":
+    "Nur verwenden, wenn du der Zertifizierungsstelle vertraust",
+  "settings.pluginHttpTrustWarningBody":
+    "Diese Zertifikate erweitern das HTTPS-Vertrauen für ausgehende Plugin-Anfragen. Lade nur Dateien von Zertifizierungsstellen hoch, die du kontrollierst oder denen du ausdrücklich vertraust.",
+  "settings.pluginHttpTrustUploadButton":
+    "Vertrauenswürdige Zertifikate hochladen",
+  "settings.pluginHttpTrustClearButton": "Alle löschen",
+  "settings.pluginHttpTrustEmpty":
+    "Keine zusätzlichen vertrauenswürdigen Zertifikate hochgeladen.",
+  "settings.pluginHttpTrustEntryLabel": "Vertrauenswürdiges Zertifikat",
+  "settings.pluginHttpTrustUploadMissingCertificate":
+    "Die hochgeladene Datei enthielt keinen PEM-Zertifikatsblock und kein DER-Zertifikat.",
+  "settings.pluginHttpTrustUploadTrailingText":
+    "Die hochgeladene PEM-Datei enthielt unerwarteten Text, der kein Zertifikat ist.",
+  "settings.pluginHttpTrustUploadInvalidCertificate":
+    "Das hochgeladene Zertifikat konnte nicht gelesen werden.",
+  "settings.pluginHttpTrustUploadReadError":
+    "Die hochgeladene Zertifikatsdatei konnte nicht verarbeitet werden.",
   "settings.languageChangeTitle": "Sprache ändern",
   "settings.languageChangeWarning":
     "Wenn Sie zu {{language}} wechseln, werden die Metadaten für alle Titel in Ihrer Bibliothek (Namen, Beschreibungen, Sortiertitel) in der neuen Sprache erneut heruntergeladen. Dies kann je nach Größe Ihrer Bibliothek mehrere Minuten dauern. Die Schnittstelle wird sich sofort ändern.",
   "settings.languageChangeConfirm": "Sprache ändern",
   "settings.metadataRehydrationStarted":
     "Metadaten-Rehydrierung gestartet. Die Titel werden im Hintergrund aktualisiert.",
+  "theme.label": "Design",
   "theme.light": "Hell",
   "theme.dark": "Dunkel",
   "theme.system": "System",
@@ -1344,6 +6417,8 @@ const de: LocaleDictionary = {
   "search.addConfigQualityProfile": "Qualitätsprofil",
   "search.addConfigRootFolder": "Stammordner",
   "search.addConfigSeasonFolder": "Staffelordner",
+  "search.addConfigMinAvailabilityNoReleaseDate":
+    "Es ist noch kein Veröffentlichungstermin bekannt. Automatische Suchen warten, bis einer bekannt ist.",
   "search.addConfigMonitorType": "Überwachungstyp",
   "search.addConfigNoQualityProfiles": "Keine Qualitätsprofile konfiguriert.",
   "search.seasonFolder.enabled": "Aktiviert",
@@ -1354,7 +6429,29 @@ const de: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Fehlende + zukünftige Episoden",
   "search.monitorType.allEpisodes": "Alle Episoden",
+  "search.monitorType.pilot": "Pilotfolge",
+  "search.monitorType.allSeasonPilots": "Erste Folge jeder Staffel",
   "search.monitorType.none": "Keine",
+  "search.monitorType.advanced": "Erweitert",
+  "monitorSelection.seasons": "Staffeln",
+  "monitorSelection.seriesMovies": "Serienfilme",
+  "monitorSelection.specials": "Specials",
+  "monitorSelection.season": "Staffel {{number}}",
+  "monitorSelection.seasonNamed": "Staffel {{number}}: {{name}}",
+  "monitorSelection.selectAll": "Alle auswählen",
+  "monitorSelection.clear": "Leeren",
+  "monitorSelection.retry": "Erneut versuchen",
+  "monitorSelection.loading": "Staffeln werden geladen…",
+  "monitorSelection.loadFailed":
+    "Die Staffeln dieses Titels konnten nicht geladen werden.",
+  "monitorSelection.noSeasons":
+    "Für diesen Titel wurden keine Staffeln geliefert.",
+  "monitorSelection.unavailable":
+    "Die erweiterte Überwachung benötigt eine TVDB-Zuordnung, die dieses Ergebnis nicht hat.",
+  "monitorSelection.emptyHint":
+    "Wähle mindestens eine Staffel oder einen Serienfilm.",
+  "monitorSelection.summaryPrefix": "Angefragt: {{selection}}",
+  "monitorSelection.summaryMovies": "Filme: {{movies}}",
   "search.adding": "Wird hinzugefügt…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Series",
@@ -1363,9 +6460,12 @@ const de: LocaleDictionary = {
 
   "toast.catalogAdded": "Zum Katalog hinzugefügt",
   "toast.catalogAddedAutoSearch": "Automatische Suche eingereiht.",
+  "toast.releaseGrabbed": "Release geholt",
+  "toast.titleImported": "Titel importiert",
   "toast.viewInCatalog": "Im Katalog anzeigen",
 
   "label.back": "Zurück",
+  "label.close": "Schließen",
   "label.copy": "Kopieren",
   "label.copied": "Kopiert",
   "label.dismiss": "Ausblenden",
@@ -1374,6 +6474,18 @@ const de: LocaleDictionary = {
   "pwa.installApp": "Scryer installieren",
   "pwa.iosInstallHint":
     'Tippe auf das Teilen-Symbol und wähle "Zum Home-Bildschirm" zum Installieren.',
+  "smgUpgrade.deprecatedTitle": "Scryer-Update empfohlen",
+  "smgUpgrade.deprecatedBody":
+    "Der Support für diese Scryer-Version endet bald. Aktualisiere bald, um Scryer weiter zu nutzen.",
+  "smgUpgrade.blockedTitle": "Scryer-Update erforderlich",
+  "smgUpgrade.blockedBody":
+    "Diese Scryer-Version wird nicht mehr unterstützt. Aktualisiere jetzt, um Scryer weiter zu nutzen.",
+  "smgUpgrade.minimumVersion": "Mindestens unterstützte Version: {{version}}",
+  "smgUpgrade.deadline": "Supportende: {{date}}",
+  "smgUpdate.title": "Scryer-Update verfügbar",
+  "smgUpdate.body":
+    "Du verwendest {{current}}. Die neueste Version ist {{latest}}.",
+  "smgUpdate.releaseNotes": "Versionshinweise",
   "title.addAndQueue": "Hinzufügen und in Warteschlange",
   "title.addToCatalog": "Zum Katalog hinzufügen",
   "title.name": "Titelname",
@@ -1383,6 +6495,7 @@ const de: LocaleDictionary = {
   "title.manageSeries": "Serien verwalten",
   "title.manageAnime": "Anime verwalten",
   "title.monitored": "Überwacht",
+  "title.unmonitored": "Nicht überwacht",
   "title.ended": "Beendet",
   "title.continuing": "Fortsetzung",
   "title.upcoming": "Bevorstehende",
@@ -1392,14 +6505,43 @@ const de: LocaleDictionary = {
   "title.addedAt": "Hinzugefügt {{date}}",
   "title.monitorAction": "Überwachen",
   "title.unmonitorAction": "Nicht mehr überwachen",
+  "title.renameAction": "Umbenennen",
+  "title.moveAction": "Verschieben",
   "title.filterPlaceholder": "Verwaltete Titel filtern",
   "title.loading": "Keine Daten geladen",
   "title.noManaged": "Keine Titel für diesen Bereich gefunden.",
   "title.statusTemplate": "{{count}} Titel geladen.",
   "title.contextPanelTitle": "Titeldetails",
+  "title.contextTitleList": "Titelliste",
+  "title.contextListDisclosure": "Liste",
+  "title.showTitleList": "Liste anzeigen",
+  "title.sortBy": "Sortieren nach",
+  "title.sortAscending": "Aufsteigend",
+  "title.sortDescending": "Absteigend",
+  "title.sameFilmAsSeriesMovie":
+    "Wird auch als Serienfilm von {{titles}} verfolgt.",
+  "title.sameFilmAsMovieTitle": "Wird auch als Film verfolgt: {{titles}}.",
+  "title.sameFilmBeforeAdd":
+    "Wird bereits als Serienfilm von {{titles}} verfolgt.",
+  "title.sameFilmMarker": "Wird auch als Film verfolgt",
+  "title.hideTitleList": "Liste ausblenden",
   "title.contextForYouTitle": "Aus deiner Bibliothek empfohlen",
   "title.contextForYouTop": "Top",
+  "title.contextPopular": "Beliebt",
+  "title.contextForYouTopMoviesThisWeek": "Top-Filme dieser Woche",
+  "title.contextForYouTopSeriesThisWeek": "Top-Serien dieser Woche",
+  "title.contextForYouTopAnimeThisWeek": "Top-Anime dieser Woche",
   "title.contextForYouGenre": "Weil du {{genre}} magst",
+  "title.contextForYouTag": "Weil du {{tag}} magst",
+  "title.contextForYouAcclaimed": "Gefeiert – nicht in deiner Bibliothek",
+  "title.contextForYouCompleteCollection": "Vervollständige die Sammlung",
+  "title.contextForYouReasonTop": "Starke Übereinstimmung mit der Bibliothek",
+  "title.contextForYouReasonWeekly": "Wöchentliches Bibliothekssignal",
+  "title.contextForYouReasonGenre": "Passt zu deinem {{genre}}-Regal",
+  "title.contextForYouReasonTag": "Passt zu deinem {{tag}}-Regal",
+  "title.contextForYouReasonAcclaimed":
+    "Sehr gut bewertet und nicht in deiner Bibliothek",
+  "title.contextForYouReasonCollection": "Teil einer Sammlung, die du hast",
   "title.contextForYouEmptyTitle": "Noch keine Empfehlungen",
   "title.contextForYouEmptyBody":
     "Füge Titel hinzu oder scanne sie, um diese Bibliotheksansicht aufzubauen.",
@@ -1407,13 +6549,42 @@ const de: LocaleDictionary = {
   "title.dubCast": "Synchronbesetzung",
   "title.dubCastLanguage": "Sprache",
   "title.contextMoreLikeThis": "Ähnliche Titel",
+  "title.contextBlockedReleases": "Gesperrte Releases",
+  "title.clearBlockedRelease": "{{releaseName}} von der Sperrliste entfernen",
+  "title.clearBlockedReleaseHint":
+    "Entferne dieses Release von der Sperrliste, damit es wieder geholt werden kann",
+  "title.markedBadFile": "Als fehlerhaft markiert",
+  "title.badFileEntry": "Fehlerhafte Datei ({{size}})",
+  "title.unmarkBadFile":
+    "Markierung als fehlerhaft für {{releaseName}} aufheben",
+  "title.unmarkBadFileAction": "Markierung als fehlerhaft aufheben",
+  "title.unmarkBadFileHint":
+    "Hebe die Markierung dieser Datei auf, damit derselbe Inhalt wieder importiert werden kann.",
   "title.contextAdded": "Hinzugefügt",
+  "title.columns": "Spalten",
+  "title.toggleColumns": "Spalten ein-/ausblenden",
+  "title.table.groupCore": "Grundlegend",
+  "title.table.groupRatings": "Bewertungen",
+  "title.table.groupMedia": "Medien",
+  "title.table.groupOperational": "Betrieb",
   "title.table.facet": "Typ",
+  "title.table.library": "Bibliothek",
   "title.table.monitored": "Überwacht",
   "title.table.qualityTier": "Qualität",
   "title.table.profile": "Profil",
   "title.table.episodes": "Folgen",
+  "title.table.year": "Jahr",
+  "title.table.runtime": "Laufzeit",
+  "title.table.avgRuntime": "Ø Laufzeit",
+  "title.table.episodeProgressTooltip": "{{owned}} / {{total}} Folgen",
+  "title.table.episodeProgressExpectedTooltip":
+    "{{onDisk}} / {{expected}} Folgen (gesamt: {{total}})",
   "title.table.status": "Status",
+  "title.table.root": "Stammordner",
+  "title.table.popularity": "Beliebtheit",
+  "title.table.resolution": "Auflösung",
+  "title.table.hdr": "HDR",
+  "title.table.audioCodec": "Audio-Codec",
   "title.table.size": "Größe",
   "title.viewModeToggle": "Ansichtsmodus",
   "title.viewModeCompact": "Kompakt",
@@ -1456,6 +6627,19 @@ const de: LocaleDictionary = {
   "libraryGraph.trailLabel": "Erkundet",
   "libraryGraph.canvasLabel":
     "Bibliotheksgraph. Mit den Pfeiltasten wechselst du zwischen Titeln eines Clusters, mit Enter öffnest du einen.",
+  "title.bulkSelectionCount": "{{count}} ausgewählt",
+  "title.bulkSelectionPanelTitle": "Mehrfachauswahl",
+  "title.bulkEditTitle": "Ausgewählte Titel bearbeiten",
+  "title.bulkEditDescription":
+    "Änderungen auf {{count}} ausgewählte Titel anwenden.",
+  "title.bulkDeleteTitle": "Ausgewählte Titel löschen",
+  "title.bulkDeleteDescription":
+    "{{count}} ausgewählte Titel aus dem Katalog entfernen.",
+  "title.bulkRenameTitle": "Ausgewählte Titel umbenennen",
+  "title.bulkRenameDescription":
+    "Umbenennungen für {{count}} ausgewählte Titel in der Vorschau ansehen und anwenden.",
+  "title.selectTitle": "{{name}} auswählen",
+  "title.selectAllTitles": "Alle sichtbaren Titel auswählen",
   "title.seasonMonitored": "Staffel überwacht",
   "title.episodeMonitored": "Episode überwacht",
   "title.seriesMovieMonitored": "Serienfilm überwacht",
@@ -1464,11 +6648,16 @@ const de: LocaleDictionary = {
   "title.noTrackedSeasons":
     "Für diese Serie werden noch keine Staffeln überwacht.",
   "title.fetchingData": "Daten werden geladen",
+  "title.files": "Dateien",
   "title.noFilesTracked": "Keine Dateien erfasst.",
   "title.noFilesTrackedHint":
     "Führe einen Bibliotheksscan aus, um Dateien auf dem Datenträger zu erkennen.",
   "title.configureRootFoldersHint":
     "Konfiguriere deine Root-Datenordner in den Bereichseinstellungen, bevor du diese Bibliothek scannst.",
+  "title.invalidRootFoldersTitle":
+    "Ein oder mehrere Stammordner sind ungültig.",
+  "title.invalidRootFoldersHint":
+    "Korrigiere die konfigurierten Stammordner in den Facetteneinstellungen, bevor du einen Bibliotheksscan ausführst.",
   "title.configureRootFoldersButton": "Root-Datenordner konfigurieren",
   "title.descriptionUnavailable": "Keine Beschreibung verfügbar.",
   "title.canon": "Kanon",
@@ -1478,6 +6667,34 @@ const de: LocaleDictionary = {
   "title.episodeRange": "Folgen {{start}} - {{end}}",
   "title.episodeCountOne": "{{count}} Folge",
   "title.episodeCountOther": "{{count}} Folgen",
+  "title.contextReleaseSearchSummary":
+    "{{releaseCount}} Releases · {{indexerCount}} Indexer durchsucht",
+  "title.contextReleaseSearchProgress":
+    "{{releaseCount}} Releases · {{done}}/{{total}} Indexer",
+  "title.contextReleaseSearchSummaryDetailed":
+    "{{releaseCount}} Releases · {{searched}}/{{total}} Indexer durchsucht",
+  "title.contextReleaseSearchIndexerFailures":
+    "{{count}} Indexer fehlgeschlagen: {{names}}",
+  "title.contextReleaseSearchIndexerSkipped":
+    "{{count}} Indexer übersprungen: {{names}}",
+  "title.contextReleaseSearchIndexerPartlySearched":
+    "{{count}} Indexer nur teilweise durchsucht, über ihrem Abfragebudget: {{names}}",
+  "title.contextReleaseSearchIndexerRetryAfter":
+    "{{name}}: kann in {{seconds}} s erneut abgefragt werden",
+  "title.contextReleaseSearchUnroutable.noUsenetClient":
+    "{{count}} Usenet-Release(s) ausgeblendet, kein aktivierter Usenet-Download-Client: {{names}}",
+  "title.contextReleaseSearchUnroutable.noTorrentClient":
+    "{{count}} Torrent-Release(s) ausgeblendet, kein aktivierter Torrent-Download-Client: {{names}}",
+  "title.contextReleaseSearchUnroutable.noHttpClient":
+    "{{count}} Direktdownload-Release(s) ausgeblendet, kein aktivierter HTTP-Download-Client: {{names}}",
+  "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable":
+    "{{count}} Usenet-Release(s) ausgeblendet, das Plugin eines aktivierten Download-Clients ist nicht geladen: {{names}}",
+  "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable":
+    "{{count}} Torrent-Release(s) ausgeblendet, das Plugin eines aktivierten Download-Clients ist nicht geladen: {{names}}",
+  "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable":
+    "{{count}} Direktdownload-Release(s) ausgeblendet, das Plugin eines aktivierten Download-Clients ist nicht geladen: {{names}}",
+  "title.contextReleaseSearchUnroutable.unknown":
+    "{{count}} Release(s) ausgeblendet, kein aktivierter Download-Client nimmt sie an: {{names}}",
   "title.noReleasesFound": "Keine Releases für {{name}} gefunden.",
   "title.searchNeedsDownloadClientTitle":
     "Suche erfordert einen Download-Client",
@@ -1486,6 +6703,13 @@ const de: LocaleDictionary = {
   "title.searchNeedsDownloadClientAction": "Download-Clients öffnen",
   "title.qualityProfile": "Qualitätsprofil",
   "title.rootFolder": "Stammordner",
+  "title.catalogFilters.allRootFolders": "Alle Stammordner",
+  "title.catalogFilters.selectedCount": "{{count}} ausgewählt",
+  "title.catalogFilters.minimumYear": "Frühestes Erscheinungsjahr",
+  "title.catalogFilters.maximumYear": "Spätestes Erscheinungsjahr",
+  "title.catalogFilters.loadError":
+    "Filteroptionen konnten nicht aktualisiert werden.",
+  "title.catalogFilters.retry": "Filteroptionen erneut laden",
   "title.defaultRootFolder": "Standard ({{path}})",
   "title.inheritDefault": "Standard erben",
   "title.monitoredSection": "{{facet}} überwacht",
@@ -1495,21 +6719,106 @@ const de: LocaleDictionary = {
   "search.addConfigPreferredAudio": "Bevorzugte Audiosprache",
   "search.addConfigAudioChoose": "Sprachen wählen",
   "search.addConfigAudioRequireNone": "Keine verlangen",
+  "search.addConfigInheritLibrary": "Von Bibliothek übernehmen",
   "title.preferredAudioLanguages": "Bevorzugte Audiosprachen",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Diese Audiosprache kennt Scryer nicht.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
+    "Automatische Sicherungen erfordern einen Sicherungsschlüssel.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
     "Der Schlüssel für automatische Backups kann nicht gelöscht werden, solange automatische Backups eingeschaltet sind. Schalte automatische Backups zuerst aus.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
+    "Der Schlüssel für automatische Sicherungen kann nicht in derselben Anfrage ersetzt und gelöscht werden.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
+    "Der Schlüssel für automatische Sicherungen muss mindestens 8 Zeichen ohne Leerraum haben.",
+  "error.reason.SETTINGS_BACKUP_PATH_INVALID":
+    "Der Sicherungspfad muss ein Verzeichnis sein.",
+  "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
+    "Der Sicherungspfad ist nicht beschreibbar.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
+    "Dieses Qualitätsprofil kann nicht entfernt werden, da es der globale Standard ist.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS":
+    "Dieses Qualitätsprofil kann nicht entfernt werden, da eine Bibliothek es für Anfragen erlaubt.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES":
+    "Dieses Qualitätsprofil kann nicht entfernt werden, da eine Bibliothek es verwendet.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED":
+    "Dieses Qualitätsprofil kann nicht entfernt werden, da es das konfigurierte Profil für einen Medientyp ist.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE":
+    "Dieses Qualitätsprofil kann nicht entfernt werden, da ausstehende Medienanfragen es verwenden.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE":
+    "Dieses Qualitätsprofil kann nicht entfernt werden, da Titel es verwenden.",
+  "error.reason.SETTINGS_CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER":
+    "Vertrauenswürdige Proxys können nicht gleichzeitig gespeichert und zurückgesetzt werden.",
+  "error.reason.SETTINGS_CATALOG_VIEW_COLUMNS_INVALID":
+    "Die Spalten der Katalogansicht müssen zur gespeicherten Geräteklasse und Facette passen.",
+  "error.reason.SETTINGS_CERTIFICATE_BUNDLE_EMPTY":
+    "Das Bündel vertrauenswürdiger Zertifikate enthielt kein lesbares X.509-Zertifikat.",
+  "error.reason.SETTINGS_CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN":
+    "Ändere das Passwort des Standard-Admins, bevor du die Formularanmeldung aktivierst.",
+  "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
+    "Richte eine aktivierte Anmeldung für einen Vollzugriffs-Administrator ein, bevor du die Formularanmeldung aktivierst.",
+  "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
+    "Die Obergrenze für Bereiche pro Abgleichzyklus muss mindestens 1 betragen.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Für diesen Medientyp gibt es keine Standardbibliothek.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "Die Standardverfügbarkeit für Filme muss announced, in_cinemas oder released sein.",
+  "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
+    "Eine Verzögerungsprofil-ID ist erforderlich.",
+  "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
+    "Ein Verzögerungsprofil nennt eine unbekannte Bibliothek.",
+  "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
+    "Das Verzögerungsprofil wurde nicht gefunden.",
   "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
     "Jeder Routing-Eintrag für Download-Clients muss einen Download-Client nennen.",
+  "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
+    "Jeder Eintrag für ein vertrauenswürdiges Zertifikat muss genau ein X.509-Zertifikat enthalten.",
+  "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY":
+    "Das Sicherungsverzeichnis konnte nicht erstellt werden.",
+  "error.reason.SETTINGS_FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE":
+    "Nachfolgender PEM-Inhalt des vertrauenswürdigen Zertifikats konnte nicht gelesen werden.",
+  "error.reason.SETTINGS_FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK":
+    "Der PEM-Block des vertrauenswürdigen Zertifikats konnte nicht gelesen werden.",
+  "error.reason.SETTINGS_FAILED_REMOVE_BACKUP_PATH_PROBE":
+    "Die Testdatei im Sicherungspfad konnte nicht entfernt werden.",
+  "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
+    "Die Formularanmeldung kann nicht ausgeschaltet werden, solange SCRYER_DISABLE_DEFAULT_ADMIN true ist, da der Betrieb ohne Anmeldung das Standard-Admin-Konto verwendet; entferne zuerst diese Einstellung und starte neu.",
+  "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
+    "Die Aufbewahrung des Verlaufs muss mindestens 1 Tag betragen.",
+  "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
+    "Die maximale Größe des Bildcaches muss mindestens 1 MiB betragen.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
     "Jeder Routing-Eintrag für Indexer muss einen Indexer nennen.",
+  "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
+    "Die Sprache muss ein Sprachcode aus höchstens 16 Buchstaben, Ziffern oder Bindestrichen sein.",
+  "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
+    "Du hast keinen Zugriff auf diese Bibliothek.",
+  "error.reason.SETTINGS_LIBRARY_NOT_FOUND":
+    "Die Bibliothek wurde nicht gefunden.",
+  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
+    "Ein Limit ist erforderlich und muss größer als null sein.",
+  "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
+    "Mindestens eine Änderung an den Medieneinstellungen ist erforderlich.",
+  "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
+    "Die Metadatensprache muss eine von eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces oder rus sein.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "„Specials und OVAs überwachen“ ist nur für Anime-Bibliotheken verfügbar.",
+  "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
+    "Die Einstellungen der Filmtabelle dürfen keine Folgenspalte enthalten.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
+    "Einstellungen zur Filmverfügbarkeit erfordern eine Filmbibliothek.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE":
+    "Einstellungen zur Filmverfügbarkeit erfordern den Bereich Film.",
+  "error.reason.SETTINGS_MOVIE_RELEASE_MARKET_INVALID":
+    "Der Veröffentlichungsmarkt für Filme muss ein zweibuchstabiger Ländercode nach ISO 3166 sein.",
+  "error.reason.SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS":
+    "Der Interpreter muss ein absoluter Pfad oder ein Befehlsname ohne Pfadtrennzeichen sein.",
+  "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
+    "Die Farbe muss eine Hex-Farbe im Format #RRGGBB sein.",
+  "error.reason.SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE":
+    "Die Mindestlänge für Passwörter muss mindestens 8 betragen.",
+  "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
+    "Die Berechtigungsgruppe ist ungültig: Ihre numerische Gruppen-ID liegt außerhalb des gültigen Bereichs.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
     "Wähle eine Persona, wenn diese Einstellung nicht von global erbt.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
@@ -1520,12 +6829,262 @@ const de: LocaleDictionary = {
     "Ein Qualitätsprofil ist erforderlich.",
   "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
     "Wähle ein Qualitätsprofil, wenn diese Einstellung nicht von global erbt.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "Zwei Qualitätsprofil-IDs unterscheiden sich nur in der Groß-/Kleinschreibung.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "Diese Qualitätsprofil-ID ist mehrdeutig, da sich Profil-IDs nur in der Groß-/Kleinschreibung unterscheiden.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_REQUIRED":
+    "Eine Qualitätsprofil-ID ist erforderlich.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND":
+    "Das Qualitätsprofil wurde nicht gefunden.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
+    "Das Qualitätsprofil ist unbekannt.",
+  "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
+    "Der Papierkorbpfad ist unsicher oder überschneidet sich mit verwalteten Medien.",
+  "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
+    "Die Aufbewahrung im Papierkorb muss zwischen 1 und 3650 Tagen liegen.",
+  "error.reason.SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "Ein Qualitätsprofil für Anfragen ist unbekannt.",
+  "error.reason.SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE":
+    "Die Rückfallgrenze für den erneuten Abgleich darf nicht negativ sein.",
+  "error.reason.SETTINGS_ROOT_FOLDER_PATH_REQUIRED":
+    "Ein Stammordnerpfad ist erforderlich.",
+  "error.reason.SETTINGS_ROOT_REQUIRED":
+    "Mindestens ein Stammordner ist erforderlich.",
+  "error.reason.SETTINGS_SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "Staffelordner gelten nur für Serien- und Anime-Bibliotheken.",
+  "error.reason.SETTINGS_SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME":
+    "Vorlagen für Staffelordner werden nur für Serien und Anime unterstützt.",
+  "error.reason.SETTINGS_SESSION_DURATION_OUT_OF_RANGE":
+    "Die Sitzungsdauer muss zwischen 1 und 365 Tagen liegen.",
+  "error.reason.SETTINGS_SETTING_VALUE_INVALID":
+    "Dieser Einstellungswert ist ungültig. Eine Berechtigungsmaske ist eine 3- oder 4-stellige Oktalzahl.",
+  "error.reason.SETTINGS_SOURCE_REQUIRED": "Eine Quelle ist erforderlich.",
+  "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
+    "Die Prozentwerte für die Mindestbewertung von Untertiteln müssen zwischen 0 und 100 liegen.",
+  "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":
+    "Das Suchintervall für Untertitel muss mindestens 1 Stunde betragen.",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE":
+    "Der maximale Versatz der Untertitelsynchronisierung darf nicht negativ sein.",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE":
+    "Die Prozentwerte für Schwellen der Untertitelsynchronisierung müssen zwischen 0 und 100 liegen.",
+  "error.reason.SETTINGS_TABLE_COLUMN_ORDER_OUT_OF_RANGE":
+    "Die Spaltenreihenfolge der Tabelle muss größer oder gleich 0 sein.",
+  "error.reason.SETTINGS_TABLE_COLUMN_UNSUPPORTED":
+    "Eine Tabellenspalte wird nicht unterstützt.",
+  "error.reason.SETTINGS_TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING":
+    "Die Aktualisierung des Titelbild-Caches läuft bereits.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID":
+    "Das Bündel vertrauenswürdiger Zertifikate muss PEM-kodierte X.509-Zertifikate enthalten.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS":
+    "Das Bündel vertrauenswürdiger Zertifikate darf nur PEM-Blöcke mit X.509-Zertifikaten enthalten.",
+  "error.reason.SETTINGS_UI_ALL_FACETS_HIDDEN":
+    "Mindestens ein Medientyp muss sichtbar bleiben.",
+  "error.reason.SETTINGS_ALL_FACETS_DISABLED":
+    "Mindestens ein Medientyp muss eingeschaltet bleiben.",
+  "error.reason.SETTINGS_FACET_DISABLED":
+    "Dieser Medientyp ist für diese Instanz ausgeschaltet.",
+  "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
+    "Die Spalteneinstellungen einer Tabelle führen dieselbe Spalte mehrfach auf.",
+  "error.reason.SETTINGS_VIEW_QUALITY_PROFILES_PERMISSION_DENIED":
+    "Du hast keine Berechtigung, Qualitätsprofile anzusehen.",
+  "error.reason.SETTINGS_VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED":
+    "Du hast keine Berechtigung, die Papierkorb-Einstellungen anzusehen.",
+  "error.reason.SETTINGS_VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED":
+    "Du hast keine Berechtigung, die Überprüfungseinstellungen anzusehen.",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT":
+    "Das Archiv-Plugin unterstützt dieses Untertitel-Archivformat nicht.",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT":
+    "Die Ausgabe des Archiv-Plugins hat das Ausgabeverzeichnis verlassen.",
+  "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
+    "Das Untertitelarchiv enthielt keine unterstützte Untertiteldatei.",
+  "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
+    "Die Datei ist zu klein für den Untertitel-Dateihash.",
+  "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
+    "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
+    "Es sind keine aktivierten Untertitelanbieter konfiguriert.",
+  "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
+    "Die Untertitel-Begleitdatei darf kein symbolischer Link sein.",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
+    "Das Untertitelarchiv enthält zu viele Dateien.",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES":
+    "Das Untertitelarchiv enthält mehrere gleich bewertete Untertiteldateien.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES":
+    "Die Untertitel-Artefakte enthalten zu viele Dateien.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS":
+    "Das Untertitel-Artefakt überschreitet die Verschachtelungs- oder Eingabegrenzen.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT":
+    "Das Untertitel-Artefakt wird beim Entpacken größer als die Grenze von 128 MiB.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED":
+    "Nicht unterstütztes Format des Untertitel-Artefakts.",
+  "error.reason.SUBTITLES_SUBTITLE_FORMAT_UNSUPPORTED":
+    "Nicht unterstütztes Untertitelformat.",
+  "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
+    "Ungültiger Sprachcode für Untertitel.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "Kein installiertes Untertitel-Plugin unterstützt diesen Anbietertyp.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
+    "Mindestens ein Konfigurationsfeld des Untertitelanbieters muss angegeben werden.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
     "Die Einstellungen des Untertitelanbieters müssen ein gültiges JSON-Objekt sein.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
+    "Der Konfigurationsname des Untertitelanbieters darf nicht leer sein.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "Die Konfiguration des Untertitelanbieters wurde nicht gefunden.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
     "Dieser Untertitelanbieter ist nicht eingerichtet.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
+    "Der Typ des Untertitelanbieters darf nicht leer sein.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":
+    "Die Untertitel-Begleitdatei hat sich während der Inhaltsprüfung geändert.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT":
+    "Die Untertitel-Begleitdatei überschreitet die Größengrenze für die Inhaltsprüfung.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_INVALID":
+    "Die Untertitel-Begleitdatei muss eine reguläre Datei sein.",
+  "error.reason.SUBTITLES_TITLE_NOT_FOUND": "Der Titel wurde nicht gefunden.",
+  "error.reason.TITLE_NOT_FOUND": "Der Titel konnte nicht gefunden werden.",
+  "error.reason.WORKFLOW_ACQUISITION_RECEIPT_REQUIRED":
+    "Die Lebenszyklus-Suche erfordert eine akzeptierte Quittung für ihren Beschaffungsauftrag.",
+  "error.reason.WORKFLOW_CLEANUP_IDENTITY_REQUIRED":
+    "Die manuelle Bereinigung erfordert Titel und Facette.",
+  "error.reason.WORKFLOW_DOWNLOAD_AWAITING_RETRY_RECONCILIATION":
+    "Der Download wartet auf den Abgleich des erneuten Versuchs.",
+  "error.reason.WORKFLOW_DOWNLOAD_BINDING_CHANGED_DURING_RETRY":
+    "Die Download-Bindung hat sich während des erneuten Versuchs geändert; ein Abgleich ist erforderlich.",
+  "error.reason.WORKFLOW_DOWNLOAD_IDENTITY_UNRESOLVED":
+    "Dieser Download hat noch keine stabile Identität; seine Quellen bleiben zurückgehalten.",
+  "error.reason.WORKFLOW_DOWNLOAD_RETRY_OWNERSHIP_LOST":
+    "Der erneute Download-Versuch besitzt diesen Auftrag nicht mehr.",
+  "error.reason.WORKFLOW_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "Die Download-Übermittlung wurde nicht gefunden.",
+  "error.reason.WORKFLOW_IMPORT_NOT_FOUND": "Der Import wurde nicht gefunden.",
+  "error.reason.WORKFLOW_IMPORT_RELEASE_STALE":
+    "Der Import hat sich während der Freigabeanforderung geändert; aktualisiere die Warteschlange.",
+  "error.reason.WORKFLOW_IMPORT_RETRY_DOWNLOAD_NOT_FOUND":
+    "Der Download für den erneuten Importversuch wurde nicht gefunden.",
+  "error.reason.WORKFLOW_IMPORT_RUNNING":
+    "Dieser Download wird noch importiert; gib seine Quellen frei, sobald das abgeschlossen ist.",
+  "error.reason.WORKFLOW_IMPORT_SOURCES_HELD":
+    "Ein anderer Import dieses Downloads hält seine Quellen; aktualisiere die Warteschlange.",
+  "error.reason.WORKFLOW_OPERATION_NOT_FOUND":
+    "Der Vorgang wurde nicht gefunden.",
+  "error.reason.WORKFLOW_PASSWORD_RETRY_AWAITING_RECONCILIATION":
+    "Der erneute Versuch mit Passwort wartet auf den Abgleich; die Bindung bleibt erhalten.",
+  "error.reason.WORKFLOW_RETRY_DOWNLOAD_MISMATCH":
+    "Die Antwort auf den erneuten Versuch gehört zu einem anderen Download; ein Abgleich ist erforderlich.",
+  "error.reason.WORKFLOW_RETRY_PROGRESS_CONFLICT":
+    "Die Antwort auf den erneuten Versuch widerspricht dem beobachteten Fortschritt; ein Abgleich ist erforderlich.",
+  "error.reason.WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED":
+    "Die Quellbereinigung besitzt diesen Download bereits.",
+  "error.ruleUnknownInputPath":
+    "Unbekannter Regel-Eingabepfad: {{path}}. Wähle ein dokumentiertes Feld.",
+  "error.ruleDynamicInputPath":
+    "Dieser Regel-Eingabepfad kann nicht statisch aufgelöst werden: {{path}}. Nenne das Feld direkt.",
+  "error.rulePackageRequired":
+    "Die Regel muss ihr zugewiesenes Paket deklarieren.",
+  "error.ruleInputImportUnsupported":
+    "Verweise direkt auf die Regeleingabe, statt sie unter einem anderen Namen zu importieren.",
+  "error.ruleActionValueNotLiteral":
+    "Weise diesem Kopf ein einfaches Literal zu: eine Zeichenkette in Anführungszeichen, eine ganze Zahl für set_lease_days oder eine Liste von Zeichenketten in Anführungszeichen für Tag- und Audiosprach-Köpfe.",
+  "error.ruleActionValueInvalid":
+    "Der Wert dieses Kopfes ist ungültig: Ein Name darf nicht leer sein, Tags müssen gültige Tag-Bezeichnungen sein, eine Reservierung liegt zwischen 0 und 3650 Tagen, und Überwachungs- und Sprachwerte müssen von Scryer angeboten werden.",
+  "error.ruleActionUnknownQualityProfile":
+    "Kein Qualitätsprofil hat diesen Namen, daher kann die Regel es nicht anwenden.",
+  "error.ruleActionUndefinedTag":
+    "Dieses Tag ist unter Einstellungen › Tags nicht definiert und wird daher beim Anwenden der Regel verworfen.",
+  "settings.regoSnippet.shapeRequest":
+    "Lege die Reservierung fest, die eine Genehmigung schreibt, wenn eine Bedingung zutrifft.",
+  "settings.regoSnippet.tagRequest":
+    "Versieh den angefragten Titel mit einem Tag, wenn eine Bedingung zutrifft.",
+  "error.ruleHostHelperRedefined":
+    "days_since wird von Scryer bereitgestellt und kann nicht neu definiert werden. Gib deiner eigenen Hilfsfunktion einen anderen Namen.",
+  "error.ruleUnreferencedRule":
+    "Diese Regel ist keine Aktion, und nichts anderes im Quelltext verwendet sie. Prüfe die Schreibweise, falls sie eine Aktion sein sollte.",
+  "error.ruleMatchRequired":
+    "Definiere für diesen Lebenszyklus-Matcher eine boolesche match-Regel.",
+  "error.ruleVoteRequired":
+    "Definiere für diese Anfrageregel eine Stimme (approve, deny oder manual), einen Wert, der die Genehmigung gestaltet, oder add_tags.",
+  "error.reason.INTERFACE_ACTION_DEFINITION_CONFLICT":
+    "Wähle eine Aktion oder eine Aktionsfolge, nicht beides.",
+  "error.reason.INTERFACE_ACTION_DEFINITION_REQUIRED":
+    "Wähle eine Aktion oder eine Aktionsfolge.",
+  "error.reason.INTERFACE_ACTION_SEQUENCE_INPUT_REQUIRED":
+    "Verwende eine Aktionsfolgen-Eingabe, um eine Folge zu erstellen.",
+  "error.reason.INTERFACE_ACTION_SCHEMA_VERSION_INVALID":
+    "Die Schemaversion der Aktionsfolge darf nicht negativ sein.",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_PARAMETERS_INVALID":
+    "Ein Schritt zum Aufheben der Überwachung akzeptiert nur die Option für untergeordnete Elemente.",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_DESCENDANTS_REQUIRED":
+    "Wähle, ob der Schritt zum Aufheben der Überwachung untergeordnete Elemente einschließt.",
+  "error.reason.INTERFACE_ACTION_QUALITY_PARAMETERS_INVALID":
+    "Ein Qualitätsprofil-Schritt akzeptiert nur ein Zielprofil.",
+  "error.reason.INTERFACE_ACTION_QUALITY_PROFILE_REQUIRED":
+    "Wähle ein Ziel-Qualitätsprofil für den Schritt.",
+  "error.reason.INTERFACE_ACTION_SEARCH_PARAMETERS_INVALID":
+    "Ein Suchschritt akzeptiert nur eine Suchbedingung.",
+  "error.reason.INTERFACE_ACTION_SEARCH_CONDITION_REQUIRED":
+    "Wähle eine Suchbedingung für den Schritt.",
+  "error.reason.INTERFACE_ACTION_TAG_PARAMETERS_INVALID":
+    "Ein Tag-Schritt akzeptiert nur Tags.",
+  "error.reason.INTERFACE_ACTION_TAGS_REQUIRED": "Wähle Tags für den Schritt.",
+  "error.reason.INTERFACE_ACTION_PARAMETERS_UNEXPECTED":
+    "Dieser Aktionsschritt akzeptiert keine Parameter.",
+  "error.reason.INTERFACE_REQUEST_SAMPLE_LEASE_CONFLICT":
+    "Wähle eine Reservierungsdauer für die Vorschau oder eine unbefristete Reservierung, nicht beides.",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_INVALID":
+    "Wähle die Verfügbarkeit „angekündigt“, „im Kino“ oder „veröffentlicht“.",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_FACET_UNSUPPORTED":
+    "Die Mindestverfügbarkeit kann nur für einen Film festgelegt werden.",
+  "error.reason.INTERFACE_SEASON_FOLDERS_FACET_UNSUPPORTED":
+    "Staffelordner können nur für Serien oder Anime festgelegt werden.",
+  "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
+    "Die Release-Nummerierung kann nur für Serien oder Anime festgelegt werden.",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "Die Bibliotheksnummerierung kann nur für Serien oder Anime festgelegt werden.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
+    "Die erweiterte Überwachung kann nur für Serien oder Anime festgelegt werden.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
+    "Wähle für die erweiterte Überwachung mindestens eine Staffel oder einen Serienfilm.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_MODE_INVALID":
+    "Verwende die erweiterte Überwachung, um Staffeln oder Serienfilme auszuwählen.",
+  "error.reason.INTERFACE_METADATA_LANGUAGE_UNSUPPORTED":
+    "Wähle eine unterstützte Metadatensprache.",
+  "error.reason.INTERFACE_SEARCH_OPTIONS_LIMIT_EXCEEDED":
+    "Wähle höchstens 32 Suchoptionen.",
+  "error.reason.INTERFACE_SEARCH_ALIAS_INVALID":
+    "Suchaliasse müssen zwischen 1 und 200 Zeichen ohne Steuerzeichen enthalten.",
+  "error.reason.INTERFACE_ROOT_FOLDER_NOT_FOUND":
+    "Wähle einen konfigurierten Bibliotheks-Stammordner.",
+  "error.reason.INTERFACE_ROOT_FOLDER_LIBRARY_MISMATCH":
+    "Wähle einen Stammordner der Bibliothek des Titels.",
+  "error.reason.INTERFACE_TITLE_LIBRARY_UNAVAILABLE":
+    "Die Bibliothek des Titels ist nicht verfügbar.",
+  "error.reason.INTERFACE_SEARCH_LANGUAGE_UNSUPPORTED":
+    "Wähle eine unterstützte Suchsprache.",
+  "error.reason.INTERFACE_CONFIG_JSON_INVALID":
+    "Die Konfiguration muss gültiges JSON sein.",
+  "error.reason.INTERFACE_NOTIFICATION_JSON_INVALID":
+    "Die Benachrichtigungskonfiguration muss gültiges JSON sein.",
+  "error.reason.INTERFACE_LOGIN_FORM_REQUIRED":
+    "Aktiviere die Formularanmeldung, bevor du die Anmeldung über Medienserver aktivierst.",
+  "error.reason.INTERFACE_OAUTH_SESSION_REQUIRED":
+    "Verwende für diesen Vorgang eine OAuth-Sitzung.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_MISSING":
+    "Das Verzeichnis existiert nicht.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNREADABLE":
+    "Das Verzeichnis kann nicht gelesen werden.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNAVAILABLE":
+    "Das Verzeichnis kann nicht geöffnet werden.",
+  "error.reason.INTERFACE_RULE_ACTION_INVALID":
+    "Die Definition der Lebenszyklus-Aktion ist ungültig.",
+  "error.reason.INTERFACE_REQUEST_RULE_SAMPLE_INVALID":
+    "Das Beispiel für die Anfrageregel ist ungültig.",
+  "error.reason.INTERFACE_ACQUISITION_SCOPE_INVALID":
+    "Die automatische Suche erfordert einen Titel und optional eine Staffel, ohne Filter für Gesucht.",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_ABSOLUTE":
+    "Wähle einen absoluten Verzeichnispfad.",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "Wähle ein Verzeichnis.",
   "lists.refusal.routeAudioLanguageUnknown":
     "Die Audiosprache einer Route kennt Scryer nicht.",
   "requests.requestedAudioLanguages": "Angefragte Audiosprachen",
@@ -1537,6 +7096,8 @@ const de: LocaleDictionary = {
     "Diese Sprachen werden bei der Releaseauswahl und Importvalidierung für diesen Aspekt erzwungen.",
   "title.fixMatchHeading": "Metadatenübereinstimmung korrigieren",
   "title.fixMatchAction": "Übereinstimmung korrigieren",
+  "title.fixMatchDescriptionMovie":
+    "Repariere die TVDB-Zuordnung dieses Films. Lokaler Titel und Ordnerbenennung bleiben gleich.",
   "title.fixMatchDescriptionSeries":
     "Reparieren Sie die TVDB-Übereinstimmung für diesen Titel. Lokale Titel- und Ordnernamen bleiben gleich.",
   "title.fixMatchDialogTitle": "Übereinstimmung korrigieren",
@@ -1625,27 +7186,82 @@ const de: LocaleDictionary = {
     "Ordnerzuordnung vom Benutzer geändert",
   "pendingImports.folderOwnershipChangedHelp":
     "Dieser Ordner wurde einem anderen Titel zugewiesen, daher hat dieser Titel keinen Ordner mehr. Öffnen Sie den Titel und weisen Sie ihm über „Ordner ändern“ den richtigen Ordner zu, oder blenden Sie diesen Eintrag mit „Ignorieren“ aus.",
+  "pendingImports.ownershipConflictHelp":
+    "Dieser Titel ist {{folder}} zugewiesen. Verschiebe die Dateien dieses Ordners dorthin oder lösche den doppelten Ordner und scanne dann erneut.",
+  "pendingImports.bindEpisodes": "Folgen zuordnen",
+  "pendingImports.bindPreviewLoadFailed":
+    "Vorschau der Zuordnung konnte nicht geladen werden",
+  "pendingImports.bindFailed":
+    "Ausstehender Import konnte nicht zugeordnet werden.",
+  "pendingImports.selectAtLeastOneEpisode": "Wähle mindestens eine Folge.",
+  "pendingImports.loadingEpisodeBindings":
+    "Folgenzuordnungen werden geladen...",
+  "pendingImports.parsedHints": "Erkannte Hinweise:",
+  "pendingImports.parsedHintSeason": "Staffel {{season}}",
+  "pendingImports.parsedHintEpisodes": "• Folgen {{episodes}}",
+  "pendingImports.parsedHintAbsolute": "• absolut {{absolute}}",
+  "pendingImports.useSuggested": "Vorschlag verwenden",
+  "pendingImports.specials": "Specials",
+  "pendingImports.seasonNumber": "Staffel {{number}}",
+  "pendingImports.selectSeason": "Staffel auswählen",
+  "pendingImports.bindSelectedEpisodes": "Ausgewählte Folgen zuordnen",
+  "pendingImports.episodeNumberLabel": "Folge {{number}}",
   "pendingImports.title": "Ausstehende Importe",
   "pendingImports.description":
     "Lösen Sie nicht übereinstimmende Elemente auf der Festplatte für {{facet}} auf, indem Sie die richtige Metadatenübereinstimmung auswählen.",
+  "pendingImports.unresolvedCountOne": "1 ungeklärt",
+  "pendingImports.unresolvedCountOther": "{{count}} ungeklärt",
   "pendingImports.loading": "Ausstehende Importe werden geladen…",
   "pendingImports.loadFailed":
     "Ausstehende Importe konnten nicht geladen werden.",
   "pendingImports.empty": "Für diese Facette sind keine Importe ausstehend.",
   "pendingImports.path": "Pfad",
   "pendingImports.searchPlaceholder": "Suchen Sie nach Metadatentiteln",
+  "pendingImports.searchYearLabel": "Jahr",
+  "pendingImports.searchYearPlaceholder": "Jahr",
+  "pendingImports.searchYearClear": "Jahr löschen",
+  "pendingImports.searchYearHint":
+    "Das Jahr stammt aus dem Scan. Lösche es, um die Suche zu erweitern, wenn das Jahr im Dateinamen falsch ist.",
   "pendingImports.searching": "Metadaten werden durchsucht…",
   "pendingImports.searchFailed": "Metadaten konnten nicht durchsucht werden.",
+  "pendingImports.searchRequestFailed":
+    "Metadatensuche fehlgeschlagen: {{error}}",
   "pendingImports.noSearchResults":
     "Keine Metadaten-Übereinstimmungen gefunden.",
   "pendingImports.searchAction": "Suchen und abgleichen",
   "pendingImports.match": "Zuordnen",
+  "pendingImports.alreadyInLibrary": "Bereits in dieser Bibliothek",
+  "pendingImports.attachToExistingTitle": "Vorhandenem Titel zuordnen",
+  "pendingImports.attachSuccess": "Ausstehenden Import {{name}} zugeordnet.",
+  "pendingImports.ignoredSection": "Ignorierte Importe",
+  "pendingImports.ignore": "Ignorieren",
+  "pendingImports.ignoreConfirmTitle": "Import ignorieren?",
+  "pendingImports.selectItem": "{{name}} auswählen",
+  "pendingImports.selectAll": "Alle Importe auswählen",
+  "pendingImports.bulkIgnoreConfirmTitle": "Ausgewählte Importe ignorieren?",
+  "pendingImports.bulkIgnoreConfirmDescription":
+    "{{count}} ausgewählte Importe zu „Ignorierte Importe“ verschieben?",
+  "pendingImports.bulkIgnoreResult":
+    "{{ignored}} Importe ignoriert; {{failed}} fehlgeschlagen.",
+  "pendingImports.ignoreSuccess": "Import für {{name}} ignoriert.",
+  "pendingImports.ignoreFailed":
+    "Ausstehender Import konnte nicht ignoriert werden.",
   "pendingImports.resolveSuccess": "Ausstehender Import für {{name}} behoben.",
   "pendingImports.resolveFailed":
     "Ausstehender Import konnte nicht aufgelöst werden.",
   "pendingImports.prev": "Vorherige",
   "pendingImports.next": "Nächste",
   "pendingImports.pageRange": "{{start}}–{{end}} / {{total}}",
+  "pendingImports.library": "Bibliothek:",
+  "pendingImports.knownTitle": "Bekannter Titel:",
+  "pendingImports.reason.invalid_title_folder_ownership":
+    "Titelordner muss wiederhergestellt werden",
+  "pendingImports.invalidOwnershipHelp":
+    "Dieser Titel beansprucht fälschlicherweise einen Bibliotheks-Stammordner oder dessen übergeordneten Ordner. Prüfe die Wiederherstellung des Titelordners unter Aktivität. Die Originaldateien bleiben erhalten; verschiebe keine Dateien in den erfassten Stammordner.",
+  "pendingImports.reason.title_already_owns_another_folder":
+    "Titel besitzt bereits einen anderen Ordner",
+  "pendingImports.reason.metadata_id_lookup_unresolved":
+    "Die Metadatensuche konnte die externe ID dieses Ordners nicht auflösen; der nächste Scan versucht es erneut",
   "tvdb.searchResults": "TVDB-Suchergebnisse",
   "tvdb.searchPrompt": "TVDB durchsuchen – gib oben einen Titel ein.",
   "tvdb.searchByTvdb": "TVDB durchsuchen",
@@ -1657,20 +7273,43 @@ const de: LocaleDictionary = {
   "nzb.audioLanguageHint":
     "Wie dieses Release bei den Audiosprach-Präferenzen abschneidet",
   "nzb.noResultsYet": "Noch keine Release-Treffer.",
+  "nzb.currentFile": "Aktuelle Datei",
   "nzb.searchFailed": "Release-Suche fehlgeschlagen.",
   "nzb.queue": "Warteschlange",
+  "nzb.movieAvailabilityWarning": "Die automatische Suche wartet: {{reason}}",
   "nzb.queueAdditionalFile": "Als zusätzliche Datei",
   "nzb.noConsideredResults":
     "Keine Releases haben das Qualitätsprofil bestanden.",
   "nzb.showScoringLog": "Scoring-Log anzeigen",
   "nzb.hideScoringLog": "Scoring-Log ausblenden",
   "nzb.score": "Punktzahl",
+  "nzb.recommended": "Empfohlen",
   "nzb.size": "Größe",
   "nzb.scoringLog": "Scoring-Log",
   "nzb.total": "Gesamt",
   "media.posterAlt": "{{name}} Poster",
+  "activity.filterBarLabel": "Filter für Download-Aktivität",
+  "activity.import": "Import",
+  "activity.activity": "Aktivität",
   "activity.history": "Verlauf",
+  "activity.importFilter.pending": "Ausstehend",
+  "activity.importFilter.blocked": "Blockiert",
+  "activity.importFilter.failed": "Fehlgeschlagen",
+  "activity.activityFilter.downloading": "Lädt herunter",
+  "activity.activityFilter.queued": "In Warteschlange",
+  "activity.activityFilter.paused": "Pausiert",
+  "activity.activityFilter.postProcessing": "Nachbearbeitung",
+  "activity.activityFilter.seeding": "Seeding",
+  "activity.activityFilter.warning": "Warnung",
+  "activity.historyFilter.all": "Alle",
   "activity.scryerSubmitted": "Von Scryer gesendet",
+  "activity.selectAllImportItems": "Alle Importelemente auswählen",
+  "activity.selectImportItem": "Importelement auswählen",
+  "activity.selectedImportCount": "{{count}} ausgewählt",
+  "activity.importEmpty": "Keine Importelemente.",
+  "activity.activityEmpty": "Keine aktiven Downloads.",
+  "activity.queueStale":
+    "Die Warteschlangendaten sind veraltet; die letzte erfolgreiche Aktualisierung wird angezeigt.",
   "queue.title": "Titel",
   "queue.client": "Client",
   "queue.status": "Status",
@@ -1685,9 +7324,24 @@ const de: LocaleDictionary = {
   "queue.state.postProcessing": "Nachbearbeitung",
   "queue.state.paused": "Pausiert",
   "queue.state.completed": "Abgeschlossen",
+  "queue.state.importedSeeding": "Importiert · Seeding",
   "queue.state.importing": "Importing",
   "queue.state.importPending": "Import ausstehend",
+  "queue.state.waitingForDiskSpace": "Wartet auf Speicherplatz",
+  "activity.refreshTimedOut": "Zeitüberschreitung bei der Aktualisierung",
+  "activity.refreshBehind":
+    "Die Aktualisierung der Warteschlange hat den neuesten Stand nicht erreicht. Versuche es erneut.",
+  "activity.retry": "Erneut versuchen",
+  "activity.loadMore": "Mehr laden",
+  "activity.staleData":
+    "Das letzte erfolgreiche Ergebnis wird angezeigt. Aktualisierung fehlgeschlagen.",
+  "activity.countUnknown":
+    "Die Zahl der Importe, die Aufmerksamkeit brauchen, ist noch nicht verfügbar",
+  "activity.runningJobs": "Lang laufende Aufträge: {{count}}",
+  "activity.countStale":
+    "Die Zahl der Importe, die Aufmerksamkeit brauchen, ist möglicherweise veraltet",
   "queue.state.importBlocked": "Import blockiert",
+  "queue.state.warning": "Warnung",
   "queue.state.failed": "Fehlgeschlagen",
   "queue.state.ignored": "Ignoriert",
   "queue.state.unknown": "Unbekannt",
@@ -1728,6 +7382,15 @@ const de: LocaleDictionary = {
     "Der automatische Import konnte Staffel und Episode nicht eindeutig zuordnen. Öffnen Sie den manuellen Import und weisen Sie die richtige Staffel und Episode zu.",
   "queue.blockReasonFallbackReview":
     "Der automatische Import muss geprüft werden. Öffnen Sie den manuellen Import und bestätigen Sie die Dateizuordnung, um fortzufahren.",
+  "queue.seeding.stateSeeding": "Seeding",
+  "queue.seeding.stateGoalMet": "Seeding-Ziel erreicht",
+  "queue.seeding.stateHeldPrivate": "Seeding · privat",
+  "queue.seeding.stateNeverRemove": "Seeding dauerhaft",
+  "queue.seeding.ratio": "Ratio {{value}}",
+  "queue.seeding.seedTime": "Geseedet {{value}}",
+  "queue.seeding.private": "Privater Tracker",
+  "queue.seeding.privateTooltip":
+    "Privater Tracker. Scryer entfernt diesen Torrent nie von selbst aus dem Client, es sei denn, ein Ziel des Seeding-Profils ist erreicht.",
   "queue.errorCode": "Fehlercode",
   "queue.showDetails": "Details anzeigen",
   "queue.hideDetails": "Details ausblenden",
@@ -1739,11 +7402,30 @@ const de: LocaleDictionary = {
   "queue.assignTitlePlaceholder": "Titel suchen…",
   "queue.assignTitleResults": "Passende Titel",
   "queue.assignTitleEmpty": "Keine passenden Titel gefunden.",
+  "queue.assignTitleSearchHint": "Gib einen Titelnamen ein, um zu suchen…",
   "queue.assignTitleQueued": "Titel vergeben. Der Import wird neu bewertet.",
   "queue.assignTitleFailed": "Titel konnte nicht zugewiesen werden.",
   "queue.assignTitleBeforeImport":
     "Weisen Sie einen Titel zu, bevor Sie den manuellen Import starten.",
   "queue.ignore": "Ignorieren",
+  "queue.dismissImportWarning": "Warnung verwerfen — weiter seeden",
+  "queue.resumeImportTracking": "Importverfolgung fortsetzen",
+  "queue.state.importDismissed": "Importwarnung verworfen",
+  "activity.importFilter.dismissed": "Verworfene Warnungen",
+  "queue.importTrackingFailed":
+    "Die Importverfolgung konnte nicht geändert werden.",
+  "queue.importDismissedSuccess":
+    "Warnung verworfen. Eintrag im Download-Client, Seeding und Dateien blieben unverändert. Du findest ihn unter „Verworfene Warnungen“, um die Verfolgung fortzusetzen.",
+  "queue.importTrackingResumed":
+    "Importverfolgung fortgesetzt. Die normalen Importprüfungen gelten weiterhin.",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
+    "Nur ein blockierter Import kann verworfen und nur ein verworfener Import fortgesetzt werden. Aktualisiere die Warteschlange und versuche es erneut.",
+  "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
+    "Dieser Download hat keinen bestätigten Grab-Verlauf in Scryer. Er wurde weder gesperrt noch gelöscht, und es wurde keine Ersatzsuche angefordert.",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
+    "Dieses Client-Element gehört jetzt zu einem anderen Download. Aktualisiere die Warteschlange und versuche es erneut.",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
+    "Dieser Download wurde bereits importiert, ist fehlgeschlagen oder wurde ignoriert, daher kann sich seine Warnung nicht mehr ändern.",
   "queue.ignoreSuccess": "Download ignoriert.",
   "queue.ignoreFailed": "Download konnte nicht ignoriert werden.",
   "queue.releaseHeldSources": "Zurückgehaltene Quellen freigeben",
@@ -1795,11 +7477,32 @@ const de: LocaleDictionary = {
     "der Download wurde nicht als importiert bestätigt",
   "queue.releaseHeldSourcesPreservedLookupIncomplete":
     "nicht jeder Ordner konnte geprüft werden",
+  "queue.markFailedSearchAgain": "Sperren, Daten löschen und erneut suchen",
+  "queue.markFailedOnly": "Sperren und Daten löschen",
+  "queue.markFailedSearchSuccess":
+    "Sperren und Datenentfernung angefordert; erneute Beschaffung aktiviert.",
+  "queue.markFailedOnlySuccess":
+    "Sperren und Datenentfernung ohne erneute Beschaffung angefordert.",
+  "queue.markFailedFailed":
+    "Download konnte nicht als fehlgeschlagen markiert werden.",
+  "queue.bulkIgnoreSuccess": "{{count}} Downloads ignoriert.",
+  "queue.bulkIgnorePartial":
+    "{{count}} Downloads ignoriert; {{failed}} fehlgeschlagen.",
+  "queue.bulkIgnoreFailed":
+    "Ausgewählte Downloads konnten nicht ignoriert werden.",
   "queue.pause": "Pausieren",
   "queue.pauseSuccess": "Download pausiert.",
   "queue.pauseFailed": "Download konnte nicht pausiert werden.",
   "queue.resume": "Fortsetzen",
   "queue.resumeSuccess": "Download fortgesetzt.",
+  "queue.passwordRetryAccepted":
+    "Passwort aktualisiert und erneuter Versuch angenommen.",
+  "queue.passwordRetryRefused":
+    "Der Download-Client hat den erneuten Versuch abgelehnt. Der Download wurde behalten.",
+  "queue.passwordRetryUncertain":
+    "Das Ergebnis des erneuten Versuchs ist ungewiss. Der Download wird bis zum Abgleich behalten; ein weiterer Versuch wurde nicht gesendet.",
+  "queue.passwordRetryFailed":
+    "Der erneute Versuch mit Passwort konnte nicht gestartet werden. Aktualisiere den Auftrag, um seinen aktuellen Zustand zu prüfen.",
   "queue.resumeFailed": "Download konnte nicht fortgesetzt werden.",
   "queue.deleting": "Wird gelöscht…",
   "queue.deleteQueued": "Entfernung aus dem Downloader eingereiht.",
@@ -1809,14 +7512,27 @@ const de: LocaleDictionary = {
   "queue.deleteConfirmTitle": "Aus dem Downloader entfernen",
   "queue.deleteConfirmDescription":
     "Diesen Download aus dem Downloader entfernen? Er wird ignoriert, sobald der Downloader die Entfernung bestätigt.",
+  "queue.bulkDeleteQueued":
+    "Entfernen aus dem Downloader für {{count}} Downloads eingereiht.",
+  "queue.bulkDeletePartial":
+    "Entfernen für {{count}} Downloads eingereiht; {{failed}} fehlgeschlagen.",
+  "queue.bulkDeleteFailed":
+    "Ausgewählte Downloads konnten nicht gelöscht werden.",
+  "queue.bulkDeleteConfirmTitle": "Ausgewählte aus dem Downloader entfernen",
+  "queue.bulkDeleteConfirmDescription":
+    "{{count}} ausgewählte Downloads aus dem Downloader entfernen? Nach erfolgreichem Entfernen werden sie ignoriert.",
   "queue.manualUnavailableForResult":
     "Manuelles Queueing ist für dieses Ergebnis nicht verfügbar.",
+  "queue.belowMinimumSeeders":
+    "Zu wenige Seeder für das Minimum dieses Indexers.",
   "importHistory.retry": "Import erneut versuchen",
   "importHistory.retryHelp":
     "Prüft bereits heruntergeladene Dateien erneut anhand der aktuellen Zuordnung und des aktuellen Qualitätsprofils. Startet keinen neuen Download.",
   "importHistory.retryWithPassword": "Import mit Passwort erneut versuchen",
   "importHistory.passwordRequired": "Passwort erforderlich",
   "importHistory.passwordPlaceholder": "Archiv-Passwort",
+  "importHistory.showPassword": "Passwort anzeigen",
+  "importHistory.hidePassword": "Passwort ausblenden",
   "importHistory.retrySuccess": "Import-Wiederholung gestartet",
   "system.title": "Systemgesundheit",
   "system.diagnosticsBundle.download": "Diagnosepaket herunterladen",
@@ -1832,6 +7548,11 @@ const de: LocaleDictionary = {
   "system.diagnosticsBundle.refusal.failed":
     "Das Diagnosepaket konnte nicht erstellt werden. Details stehen im Serverprotokoll.",
   "system.jobsTitle": "Jobs",
+  "system.auditTitle": "Audit",
+  "system.auditLoaded": "Auditprotokoll geladen.",
+  "system.auditEmpty": "Keine Audit-Ereignisse gefunden.",
+  "system.auditTarget": "Ziel",
+  "system.auditStream": "Stream",
   "system.loaded": "Systemstatus geladen.",
   "system.notReady": "Dienst nicht bereit.",
   "system.serviceReady": "Dienst bereit",
@@ -1849,11 +7570,23 @@ const de: LocaleDictionary = {
   "system.sourceMalName": "MyAnimeList",
   "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "Bekannte Benutzer",
+  "settings.user": "Benutzer",
   "settings.createUser": "Benutzer erstellen",
   "settings.username": "Benutzername",
   "settings.password": "Passwort",
+  "settings.passwordMinLengthError":
+    "Das Passwort muss mindestens {{min}} Zeichen lang sein.",
   "settings.permissions": "Berechtigungen",
   "settings.noUsers": "Keine Benutzer geladen.",
+  "settings.temporaryPassword": "Temporäres Passwort",
+  "settings.resetPassword": "Passwort zurücksetzen",
+  "settings.setTemporaryPassword": "Temporäres Passwort festlegen",
+  "settings.temporaryPasswordHelp":
+    "Der Benutzer muss dieses Passwort nach der lokalen Anmeldung ersetzen. Übermittle es über einen sicheren separaten Kanal.",
+  "settings.passwordChangeRequired": "Passwortänderung erforderlich",
+  "settings.temporaryPasswordResetTitle": "Temporäres Passwort festlegen?",
+  "settings.temporaryPasswordResetDescription":
+    "Dadurch werden die aktiven Sitzungen von {{name}} widerrufen, und nach der lokalen Anmeldung muss ein neues Passwort gewählt werden.",
   "settings.apiKey": "API-Schlüssel",
   "settings.existingIndexers": "Vorhandene Indexer",
   "settings.indexerProvider": "Anbieter",
@@ -1867,8 +7600,16 @@ const de: LocaleDictionary = {
   "settings.indexerLastError": "Fehler {{time}}",
   "settings.indexerLastSearched": "Gesucht {{time}}",
   "settings.indexerNoActivity": "Keine Aktivität",
+  "settings.indexerSyncNow": "Jetzt synchronisieren",
   "settings.indexerUpdate": "Indexer aktualisieren",
   "settings.indexerCreate": "Indexer erstellen",
+  "settings.indexerCreateNew": "Indexer verbinden",
+  "settings.indexerManagedParentHint":
+    "Übergeordnete Prowlarr-Konfigurationen dienen nur der Verwaltung. Suchmodi stammen von den synchronisierten untergeordneten Indexern.",
+  "settings.indexerConfirmDiscardTitle":
+    "Aktuelle Indexer-Änderungen verwerfen?",
+  "settings.indexerConfirmDiscardDescription":
+    "Deine aktuellen Indexer-Änderungen gehen verloren.",
   "settings.indexerFilterPlaceholder": "Nach Anbietertyp filtern",
   "settings.noIndexersFound": "Keine Indexer gefunden.",
   "settings.indexerConfig": "Plugin-Konfiguration",
@@ -1889,6 +7630,57 @@ const de: LocaleDictionary = {
     "Das Anmeldebild hat ein Format, das Scryer nicht anzeigt.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "Das Anmeldebild ist zu groß zum Anzeigen.",
+  "settings.advancedConfig": "Erweitert",
+  "settings.managedIndexerBadge": "Verwaltet",
+  "settings.managedByIndexer": "Verwaltet von {{name}}",
+  "settings.managedByParent": "Vom übergeordneten Element verwaltet",
+  "settings.managesIndexerCount": "Verwaltet {{count}} Indexer",
+  "settings.managedIndexerReadOnly":
+    "Verwaltete Indexer werden durch die Synchronisierung ihres übergeordneten Elements gesteuert und können nicht direkt bearbeitet werden.",
+  "settings.indexerRateLimits": "Ratenlimits",
+  "settings.indexerDownloadClient": "Download-Client",
+  "settings.indexerDownloadClientLabel": "Download-Client für {{name}}",
+  "settings.indexerDownloadClientAutomatic": "Automatisch",
+  "settings.indexerDownloadClientLoading": "Download-Clients werden geladen…",
+  "settings.indexerDownloadClientLoadRetry":
+    "Laden der Download-Clients erneut versuchen",
+  "settings.indexerDownloadClientCatalogStale":
+    "Die Download-Client-Optionen sind möglicherweise veraltet.",
+  "settings.indexerDownloadClientSelectionInvalid":
+    "Wähle „Automatisch“ oder einen mit diesem Indexer kompatiblen Download-Client.",
+  "settings.indexerDownloadClientNotApplicable": "Nicht zutreffend",
+  "settings.indexerDownloadClientDisabled": "Deaktiviert",
+  "settings.indexerDownloadClientDisabledWarning":
+    "{{name}} ist deaktiviert. Grabs schlagen fehl, bis er aktiviert ist.",
+  "settings.indexerDownloadClientChooseAutomatic": "„Automatisch“ wählen",
+  "settings.indexerDownloadClientInvalidOption": "Ungültig: {{name}}",
+  "settings.indexerDownloadClientInvalidMissing":
+    "Der zugeordnete Download-Client fehlt. Wähle einen gültigen Client oder „Automatisch“.",
+  "settings.indexerDownloadClientInvalidIncompatible":
+    "Der zugeordnete Download-Client ist mit diesem Indexer nicht kompatibel.",
+  "settings.indexerDownloadClientInvalidUnavailable":
+    "Der zugeordnete Download-Client ist nicht verfügbar. Wähle einen gültigen Client oder „Automatisch“.",
+  "settings.downloadClientDeleteConfirmDescription":
+    "{{name}} löschen? Alle ihm zugeordneten Indexer fallen auf „Automatisch“ zurück.",
+  "settings.mfa": "MFA",
+  "settings.passkey": "Passkey",
+  "settings.setUp": "Einrichten",
+  "settings.notSetUp": "Nicht eingerichtet",
+  "settings.resetMfa": "Authentifizierungsfaktoren zurücksetzen",
+  "settings.resetMfaConfirm":
+    "Authentifizierungsfaktoren für {{name}} zurücksetzen? Alle aktiven Sitzungen und registrierten Authentifizierungsfaktoren werden widerrufen. Die primären Zugangsdaten werden erneut benötigt. Wenn die Anmelderichtlinie MFA verlangt, muss ein neuer Passkey oder Authenticator eingerichtet werden; andernfalls gelingt die nächste Passwortanmeldung ohne Einrichtung.",
+  "settings.loginEnabled": "Anmeldung aktiviert",
+  "settings.loginDisabled": "Anmeldung deaktiviert",
+  "settings.accountOrigin.scryer": "Scryer-Konto",
+  "settings.accountOrigin.mediaServerLogin":
+    "Durch {{provider}}-Anmeldung erstellt",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Durch Medienserver-Anmeldung erstellt",
+  "settings.linkedMediaServer": "Mit {{provider}} verknüpft",
+  "settings.enableLogin": "Anmeldung aktivieren",
+  "settings.disableLogin": "Anmeldung deaktivieren",
+  "settings.disableLoginConfirm":
+    "Anmeldung für {{name}} deaktivieren? Zugangsdaten und Faktoren bleiben erhalten, bestehende Sitzungen werden jedoch widerrufen.",
   "settings.rules": "Benutzerdefinierte Regeln",
   "settings.noRulesFound": "Keine benutzerdefinierten Regeln konfiguriert.",
   "settings.trashPacksTitle": "TRaSH-Guides-Locale-Pakete",
@@ -1897,7 +7689,13 @@ const de: LocaleDictionary = {
   "settings.trashPackFrenchConflict":
     "„{{name}}“ ist bereits aktiviert. Zuerst deaktivieren, bevor ein anderes Französisch-Paket aktiviert wird.",
   "settings.ruleCreate": "Regel erstellen",
+  "settings.ruleCreateNew": "Neue Regel erstellen",
+  "settings.ruleCopyAsCustom": "Als eigene Regel kopieren",
   "settings.ruleUpdate": "Regel aktualisieren",
+  "settings.ruleApplyTemplate": "Vorlage anwenden",
+  "settings.ruleConfirmDiscardTitle": "Aktuelle Regeländerungen verwerfen?",
+  "settings.ruleConfirmDiscardDescription":
+    "Deine aktuellen Regeländerungen gehen verloren.",
   "settings.ruleDescription": "Beschreibung",
   "settings.ruleRegoSource": "Rego-Quellcode",
   "settings.ruleAppliedFacets": "Angewandte Typen",
@@ -1911,8 +7709,297 @@ const de: LocaleDictionary = {
   "settings.ruleLibraryDescription":
     "Vorgefertigte Regeln, die du mit einem Klick hinzufügen kannst. Wähle eine Vorlage, um den Editor zu befüllen.",
   "settings.ruleLibraryAll": "Alle",
+  "settings.scoringNavRules": "Regeln",
+  "settings.scoringNavCommunity": "Community",
+  "settings.communityRulePacks": "Verfügbare Regelpakete",
+  "settings.communityRulePacksAllInstalled":
+    "Alle Community-Regelpakete sind bereits installiert.",
+  "settings.rulePackAuthor": "Autor",
+  "settings.rulePackInstall": "Installieren",
+  "settings.rulePackInstalling": "Wird installiert…",
   "settings.ruleLibraryCommunityEmpty":
     "Keine Community-Regelpakete verfügbar. Aktualisieren Sie die Plugin-Registrierung, um nach neuen Paketen zu suchen.",
+  "settings.arrImportAction": "Aus Arr importieren",
+  "settings.ruleAiPrompt": "KI-Prompt",
+  "settings.ruleAiPromptTitle": "Regel mit KI erstellen",
+  "settings.ruleAiPromptDescription":
+    "Beschreibe das gewünschte Ergebnis und kopiere den Prompt dann in einen KI-Assistenten.",
+  "settings.ruleAiPromptOutcome": "Gewünschtes Ergebnis",
+  "settings.ruleAiPromptOutcomePlaceholder":
+    "Zum Beispiel: Gib Releases mit japanischem Audio 100 Punkte.",
+  "settings.ruleAiPromptCopy": "Prompt kopieren",
+  "settings.ruleAiPromptCopied": "Kopiert",
+  "settings.arrImportTitle": "Arr-Custom-Formats importieren",
+  "settings.arrImportSource": "Quellanwendung",
+  "settings.arrImportJson": "Custom-Format-JSON",
+  "settings.arrImportJsonPlaceholder":
+    "Füge ein Custom Format oder ein Array von Custom Formats ein.",
+  "settings.arrImportReviewAction": "Formate prüfen",
+  "settings.arrImportReview":
+    "{{count}} Custom Format(s) bereit zur Übersetzung",
+  "settings.arrImportNoFormats":
+    "In diesem JSON wurden keine gültigen Custom Formats gefunden.",
+  "settings.arrImportInvalidJson":
+    "Füge gültiges, aus Sonarr oder Radarr exportiertes JSON ein.",
+  "settings.arrImportRefusalTooLarge":
+    "Füge höchstens {{maxBytes}} Byte JSON ein.",
+  "settings.arrImportRefusalEmpty": "Füge mindestens ein Custom Format ein.",
+  "settings.arrImportRefusalTooMany":
+    "Füge höchstens {{maxFormats}} Custom Formats auf einmal ein.",
+  "settings.arrImportReviewFailed":
+    "Diese Custom Formats konnten nicht geprüft werden.",
+  "settings.arrImportScore": "Punktzahl",
+  "settings.arrImportScoreRequired":
+    "Gib vor der Übersetzung eine ganzzahlige Punktzahl für {{name}} ein.",
+  "settings.arrImportSuggestedScore": "Vorgeschlagene Punktzahl: {{score}}.",
+  "settings.arrImportUseSuggestion": "Vorschlag übernehmen",
+  "settings.arrImportScoreReasonExported":
+    "Verwendet die im Export enthaltene Punktzahl.",
+  "settings.arrImportScoreReasonDefault":
+    "Verwendet die Standardpunktzahl des Exports; weitere Profiloptionen findest du unten.",
+  "settings.arrImportScoreReasonPreference":
+    "Der Formatname drückt eine Präferenz aus.",
+  "settings.arrImportScoreReasonPenalty":
+    "Der Formatname kennzeichnet etwas Unerwünschtes.",
+  "settings.arrImportScoreReasonExtras":
+    "Das Format scheint Extras oder Samples zu kennzeichnen.",
+  "settings.arrImportAmbiguousScore":
+    "Für dieses Format gibt es mehr als eine vorgeschlagene Punktzahl. Wähle die Punktzahl, die du anwenden möchtest.",
+  "settings.arrImportTranslate": "In Rego übersetzen",
+  "settings.arrImportTranslationFailed":
+    "Übersetzung fehlgeschlagen. Dein eingefügtes JSON steht weiterhin zur Prüfung oder für einen neuen Versuch bereit.",
+  "settings.arrImportResultSummary":
+    "{{translated}} übersetzt; {{disabled}} zur manuellen Korrektur deaktiviert.",
+  "settings.arrImportDraftName": "Importierte Arr-Custom-Formats",
+  "settings.arrImportDraftDescription":
+    "Aus Arr-Custom-Format-JSON importiert.",
+  "settings.arrImportDiagnostics": "Übersetzungshinweise",
+  "settings.arrImportApply": "Importierten Entwurf verwenden",
+  "settings.arrImportDialogDescription":
+    "Custom Formats aus Sonarr oder Radarr als Bewertungsregeln importieren.",
+  "settings.arrImportTabConnect": "Verbinden",
+  "settings.arrImportTabPaste": "JSON einfügen",
+  "settings.arrImportBaseUrl": "Basis-URL",
+  "settings.arrImportApiKey": "API-Schlüssel",
+  "settings.arrImportStart": "Import starten",
+  "settings.arrImportStartAnother": "Erneut importieren",
+  "settings.arrImportRunning": "Custom Formats werden importiert…",
+  "settings.arrImportRunFailed":
+    "Der Import wurde beendet, bevor Regeln gespeichert werden konnten.",
+  "settings.arrImportCounts":
+    "{{total}} Custom Formats: {{saved}} gespeichert, {{review}} zu prüfen, {{skipped}} übersprungen, {{failed}} fehlgeschlagen",
+  "settings.arrImportStateSaved": "Gespeichert, deaktiviert",
+  "settings.arrImportStateNeedsReview":
+    "Gespeichert, deaktiviert, Prüfung nötig",
+  "settings.arrImportStateSavedFailedTranslation":
+    "Ohne Übersetzung gespeichert",
+  "settings.arrImportStateSkipped": "Existiert bereits, übersprungen",
+  "settings.arrImportStatePending": "Ausstehend",
+  "settings.arrImportStateFailed": "Nicht importiert",
+  "settings.arrImportUnmatchedProfiles":
+    "Qualitätsprofile ohne gleichnamiges Scryer-Profil: {{names}}",
+  "settings.arrImportDuplicateProfiles":
+    "Qualitätsprofilnamen, die die Quelle mit unterschiedlichen Punktzahlen wiederholt: {{names}}",
+  "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
+  "settings.maintainerrImportAction": "Von Maintainerr migrieren",
+  "settings.maintainerrImportTitle": "Von Maintainerr migrieren",
+  "settings.maintainerrImportDescription":
+    "Scryer liest die Regelgruppen eines laufenden Maintainerr und speichert jede als Lebenszyklusregel.",
+  "settings.maintainerrImportBaseUrl": "Maintainerr-URL",
+  "settings.maintainerrImportStart": "Import starten",
+  "settings.maintainerrImportStartAnother": "Erneut importieren",
+  "settings.maintainerrImportRunning": "Regelgruppen werden importiert…",
+  "settings.maintainerrImportRunningCount":
+    "Regelgruppen werden importiert… {{done}} von {{total}}",
+  "settings.maintainerrImportRunFailed":
+    "Der Import wurde beendet, bevor alle Regelgruppen gespeichert waren.",
+  "settings.maintainerrImportCounts":
+    "{{total}} Regelgruppe(n): {{saved}} gespeichert, {{untranslated}} unübersetzt gespeichert, {{skipped}} übersprungen, {{failed}} nicht importiert",
+  "settings.maintainerrImportStateSaved": "Gespeichert, deaktiviert",
+  "settings.maintainerrImportStateSavedFailedTranslation":
+    "Unübersetzt gespeichert, deaktiviert",
+  "settings.maintainerrImportStateSkipped": "Existiert bereits, übersprungen",
+  "settings.maintainerrImportStatePending": "Ausstehend",
+  "settings.maintainerrImportStateFailed": "Nicht importiert",
+  "settings.maintainerrImportSeverityError": "Nicht übersetzt",
+  "settings.maintainerrImportSeverityWarning": "Prüfen",
+  "settings.maintainerrImportDiagnostic": "{{severity}}: {{message}}",
+  "settings.maintainerrImportDiagnosticAtRule":
+    "{{severity}}: {{message}} (Regel {{rule}})",
+  "settings.maintainerrImportCode.groupInvalid":
+    "Die Regeln der Gruppe können so, wie Maintainerr sie kombiniert, nie zutreffen.",
+  "settings.maintainerrImportCode.groupRulesDisabled":
+    "Die Gruppe verwendet keine Regeln.",
+  "settings.maintainerrImportCode.groupRulesEmpty":
+    "Die Gruppe hat keine Regeln.",
+  "settings.maintainerrImportCode.groupRulesTooMany":
+    "Die Gruppe hat mehr Regeln, als eine Lebenszyklusregel fassen kann.",
+  "settings.maintainerrImportCode.groupMediaTypeUnsupported":
+    "Scryer verarbeitet den Medientyp der Gruppe nicht.",
+  "settings.maintainerrImportCode.ruleInvalid": "Eine Regel ist fehlerhaft.",
+  "settings.maintainerrImportCode.ruleSecondValueMissing":
+    "Eine Regel vergleicht mit einer anderen Eigenschaft, die fehlt.",
+  "settings.maintainerrImportCode.ruleUsernameMissing":
+    "Eine benutzerbezogene Regel nennt keinen Benutzer.",
+  "settings.maintainerrImportCode.applicationUnknown":
+    "Eine Regel liest eine Anwendung, die Maintainerr nicht aufführt, meist eine, mit der es nicht verbunden ist.",
+  "settings.maintainerrImportCode.propertyUnknown":
+    "Eine Regel liest eine Eigenschaft, die Maintainerr nicht aufführt.",
+  "settings.maintainerrImportCode.propertyUnmapped":
+    "Eine Regel liest eine Eigenschaft, für die Scryer keinen passenden Fakt hat.",
+  "settings.maintainerrImportCode.propertyCollectionUnsupported":
+    "Eine Regel liest Sammlungen, Playlists oder Labels des Medienservers.",
+  "settings.maintainerrImportCode.propertyLevelUnsupported":
+    "Eine Regel liest eine Eigenschaft, die Scryer nur für einen anderen Medientyp hat.",
+  "settings.maintainerrImportCode.comparatorUnsupported":
+    "Der Vergleich einer Regel lässt sich in Scryer nicht exakt ausdrücken.",
+  "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
+    "Eine Regel prüft Datumswerte auf Gleichheit, was von der Zeitzone von Maintainerr abhängt.",
+  "settings.maintainerrImportCode.comparatorPartialListWidens":
+    "Eine Regel liest eine Liste, die Scryer nur teilweise hat, auf eine Weise, die Titel treffen könnte, die Maintainerr nicht träfe.",
+  "settings.maintainerrImportCode.comparatorAbsenceWidens":
+    "Eine Regel trifft auf einen fehlenden Wert zu, der bei Scryer fehlen kann, während Maintainerr ihn hat.",
+  "settings.maintainerrImportCode.comparatorDateDriftWidens":
+    "Eine Regel vergleicht ein Datum, das Scryer anders erfassen kann als Maintainerr, in einer Richtung, die Titel treffen könnte, die Maintainerr nicht träfe.",
+  "settings.maintainerrImportCode.usernameUnknownWidens":
+    "Eine Regel nennt einen Benutzer, den es in Scryer nicht gibt, und würde auf jeden Titel ohne Wiedergaben von ihm zutreffen.",
+  "settings.maintainerrImportCode.scopeAllLibraries":
+    "Die Gruppe gilt in Maintainerr für eine Medienserver-Bibliothek; die importierte Regel gilt für jede Scryer-Bibliothek.",
+  "settings.maintainerrImportCode.customValueInvalid":
+    "Der Wert einer Regel kann nicht so gelesen werden, wie Maintainerr ihn liest.",
+  "settings.maintainerrImportCode.actionMissing":
+    "Die Gruppe hat keine Aktion.",
+  "settings.maintainerrImportCode.actionUnsupported":
+    "Die Aktion der Gruppe hat für ihren Medientyp keine Entsprechung in Scryer.",
+  "settings.maintainerrImportCode.qualityProfileUnresolved":
+    "Das Qualitätsprofil der Gruppe wird von Sonarr oder Radarr nicht aufgeführt.",
+  "settings.maintainerrImportCode.qualityProfileNotInScryer":
+    "Kein Scryer-Qualitätsprofil trägt den Namen des Qualitätsprofils der Gruppe.",
+  "settings.maintainerrImportCode.sourceTooLarge":
+    "Die übersetzte Regel ist größer, als eine Lebenszyklusregel sein darf.",
+  "settings.maintainerrImportCode.sourceInvalid":
+    "Die übersetzte Regel hat die Validierung für Lebenszyklusregeln nicht bestanden.",
+  "settings.maintainerrImportCode.usernameUnknown":
+    "Eine Regel nennt einen Benutzer, den es in Scryer nicht gibt, daher trifft sie für diesen Benutzer auf nichts zu.",
+  "settings.maintainerrImportCode.factApproximate":
+    "Eine Regel liest einen Scryer-Fakt, der leicht von dem in Maintainerr abweicht.",
+  "settings.maintainerrImportCode.actionApproximate":
+    "Die Aktion der Gruppe entspricht Scryer-Aktionen, die leicht von denen in Maintainerr abweichen.",
+  "settings.arrImportDiagnosticAtCondition":
+    "{{message}} (Bedingung {{number}})",
+  "settings.refTitle": "Referenz des Eingabekontexts",
+  "settings.refSubtitle":
+    "Klicke, um die vollständige Referenz aller Felder anzuzeigen, die deinen Rego-Regeln zur Verfügung stehen.",
+  "settings.refIntro":
+    "Jede Regel erhält ein input-Objekt mit fünf Dokumenten auf oberster Ebene. Dein Rego-Code greift über input.release, input.profile, input.context, input.builtin_score und input.file darauf zu. input.file ist null, wenn ein Indexer-Ergebnis bewertet wird, und ist gefüllt, sobald die Datei selbst analysiert wurde: bei der Importprüfung nach dem Download und wenn eine Datei, die bereits in der Bibliothek liegt, neu bewertet wird.",
+  "settings.refColField": "Feld",
+  "settings.refColType": "Typ",
+  "settings.refColDescription": "Beschreibung",
+  "settings.refColFunction": "Funktion",
+  "settings.refColReturns": "Rückgabe",
+  "settings.refSectionRelease": "— Geparste Release-Metadaten",
+  "settings.refReleaseRawTitle":
+    "Ursprünglicher, ungeparster Release-Titel vom Indexer",
+  "settings.refReleaseQuality":
+    "Erkannte Qualitätsstufe in Kleinbuchstaben (z. B. 2160p, 1080p, 720p)",
+  "settings.refReleaseSource":
+    "Aus dem Namen geparste Medienquelle (z. B. WEB-DL, WEBRip, BluRay, HDTV). scryer.normalize_source liefert die Großschreibung (WEBDL, WEBRIP, BLURAY)",
+  "settings.refReleaseVideoCodec": "Video-Codec (z. B. H.265, H.264, AV1)",
+  "settings.refReleaseAudio":
+    "Primärer Audio-Codec (z. B. DDP, AAC, TRUEHD, DTSMA)",
+  "settings.refReleaseAudioCodecs": "Alle erkannten Audio-Codecs als Array",
+  "settings.refReleaseNormalizedTokens":
+    "Geordnete, normalisierte Tokens aus dem Release-Parser",
+  "settings.refReleaseAudioChannels":
+    "Audiokanal-Konfiguration (z. B. 5.1, 7.1, 2.0)",
+  "settings.refReleaseLangsAudio":
+    "ISO-639-3-Codes der Audiosprachen (z. B. eng, jpn). Enthält die Sprachen, die der Indexer-Eintrag gemeldet hat (beim Grab eingefroren), sowie Sprachen, die Scryer ableitet: Eine Dual-Audio- oder MULTi-Markierung fügt die Originalsprache des Titels hinzu (und eng, wenn keine Sprache genannt ist), und ein unbeschriftetes Release fügt die Originalsprache hinzu, wenn das Profil Audiosprachen verlangt. Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden, tragen nur bei, was Name und Datei zeigen",
+  "settings.refReleaseIndexerLanguages":
+    "ISO-639-3-Codes der Audiosprachen, die der Indexer-Eintrag selbst gemeldet hat, beim Grab eingefroren. Nie aus Name oder Titel abgeleitet; leer, wenn der Indexer nichts angegeben hat",
+  "settings.refReleaseLangsSub": "ISO-639-3-Codes der Untertitelsprachen",
+  "settings.refReleaseIsDualAudio":
+    "True, wenn der Release-Name eine Dual-Audio-Markierung trägt",
+  "settings.refReleaseIsAtmos": "True, wenn Dolby-Atmos-Audio vorhanden ist",
+  "settings.refReleaseIsDV": "True, wenn Dolby-Vision-Metadaten erkannt werden",
+  "settings.refReleaseHasHdrFallback":
+    "True, wenn der Release-Parser eine HDR-Fallback-Ebene erkennt",
+  "settings.refReleaseDetectedHdr": "True, wenn HDR erkannt wird (nicht DV)",
+  "settings.refReleaseIsRemux":
+    "True bei vollständigem Remux (ohne Transkodierung)",
+  "settings.refReleaseIsBdDisk": "True bei Blu-ray-Disc als Quelle",
+  "settings.refReleaseStereoscopy":
+    "Vom Release-Namen beanspruchte Darstellung; null bedeutet unbekannt",
+  "settings.refSectionStereoscopy": "— Stereoskopische Darstellung",
+  "settings.refStereoPresentation":
+    "two_d, three_d oder mixed_2d_3d; dies sind Angaben im Namen, keine geprüften Stream-Eigenschaften",
+  "settings.refStereoLayout":
+    "side_by_side, top_bottom, frame_sequential, row_interleaved, column_interleaved, checkerboard oder anaglyph; null, wenn nicht angegeben, widersprüchlich oder gemischt",
+  "settings.refStereoSampling":
+    "half oder full bei Side-by-Side oder Top/Bottom; null, wenn unbekannt",
+  "settings.refStereoEncoding":
+    "mvc, wenn ausdrücklich durch eine 3D-Markierung bestätigt; null, wenn unbekannt",
+  "settings.refReleaseStereoscopyTokens":
+    "Kanonische Stereo-Tokens: stereo:two_d, stereo:three_d, stereo:mixed_2d_3d, stereo:has_3d, stereo:layout:<layout>, stereo:sampling:half/full, stereo:encoding:mvc und stereo:<field>_conflict. Leer bedeutet unbekannt. Rohe normalized_tokens behalten ihre ursprüngliche Bedeutung.",
+  "settings.refReleaseRevision":
+    "Numerische Release-Revision: 0 für das Original, 1 für PROPER/REPACK/RERIP, 2 für REPACK2 usw.",
+  "settings.refReleaseIsProper":
+    "True, wenn das Release als Proper markiert ist",
+  "settings.refReleaseIsRepack":
+    "True, wenn das Release als Repack markiert ist",
+  "settings.refReleaseIsAiEnhanced":
+    "True, wenn der Parser eine Markierung für KI-verbesserte Kodierung erkannt hat",
+  "settings.refReleaseIsHardcodedSubs":
+    "True, wenn im Release-Namen eingebrannte Untertitel erkannt werden",
+  "settings.refReleaseIsPasswordProtected":
+    "True, wenn der Indexer-Eintrag das Release als passwortgeschützt markiert hat. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren; null, wenn der Indexer nichts angegeben hat, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
+  "settings.refReleaseIsHdr10Plus":
+    "True, wenn HDR10+ anhand der Release-Metadaten erkannt wird",
+  "settings.refReleaseIsHlg":
+    "True, wenn HLG anhand der Release-Metadaten erkannt wird",
+  "settings.refReleaseIs10Bit":
+    "True, wenn 10-Bit-Video anhand der Release-Metadaten erkannt wird",
+  "settings.refReleaseIsUncensored":
+    "True, wenn das Release als unzensiert markiert ist",
+  "settings.refReleaseIsDubsOnly":
+    "True, wenn das Release als reine Synchronfassung markiert ist",
+  "settings.refReleaseHasReleaseGroup":
+    "True, wenn eine nicht leere Release-Gruppe geparst wurde",
+  "settings.refReleaseIsObfuscated":
+    "True, wenn der Release-Name verschleiert wirkt",
+  "settings.refReleaseIsRetagged":
+    "True, wenn der Release-Name umgetaggt oder erneut gepostet wirkt",
+  "settings.refReleaseStreamingService":
+    "Erkanntes Streamingdienst-Tag, falls vorhanden",
+  "settings.refReleaseEdition":
+    "Editions-Tag wie extended, IMAX oder criterion",
+  "settings.refReleaseAnimeVersion":
+    "Anime-Versionsnummer wie v2 oder v3, falls vorhanden",
+  "settings.refReleaseEpisodeReleaseType":
+    "Art der Folgenpaketierung wie single_episode, multi_episode, season_pack oder unknown",
+  "settings.refReleaseIsSeasonPack":
+    "True, wenn das Release ein vollständiges oder teilweises Staffelpaket zu enthalten scheint",
+  "settings.refReleaseIsMultiEpisode":
+    "True, wenn das Release mehrere Folgen zu enthalten scheint",
+  "settings.refReleaseGroup": "Name der Release-Gruppe oder des Uploaders",
+  "settings.refReleaseYear": "Erscheinungsjahr",
+  "settings.refReleaseParseConf": "Konfidenzwert des Parsens (0.0 bis 1.0)",
+  "settings.refReleaseSizeBytes":
+    "Dateigröße in Byte (zum Umrechnen scryer.size_gib() verwenden)",
+  "settings.refReleaseAgeDays":
+    "Ganze Tage von der Veröffentlichung beim Indexer bis zum Grab. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren: das Alter zum Zeitpunkt des Grabs, das sich danach nicht mehr ändert. Ein noch nicht geholtes Release wird zum jetzigen Zeitpunkt gealtert. Null, wenn die Veröffentlichungszeit unbekannt ist, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
+  "settings.refReleaseThumbsUp":
+    "Positive Indexer-Stimmen. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren; null, wenn der Indexer keine Stimmen gemeldet hat, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
+  "settings.refReleaseThumbsDown":
+    "Negative Indexer-Stimmen. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren; null, wenn der Indexer keine Stimmen gemeldet hat, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
+  "settings.refReleaseExtra":
+    "Indexer-spezifische Eintragsattribute (einfache Werte und Wertlisten), lesbar als input.release.extra.<key>. Fakten des Indexer-Eintrags, beim Grab eingefroren; ein leeres Objekt für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden, sodass jeder Zugriff auf input.release.extra.<key> undefined (nicht null) ist und ein Vergleich wie == null nicht zutrifft",
+  "settings.refReleaseProtocol":
+    "Download-Protokoll: usenet, torrent oder http; null, wenn unbekannt. Aus dem Eintrag für Import und spätere Neubewertung eingefroren. Historische Dateien bleiben unbekannt, sofern ihr Eintrag keine Protokoll-Metadaten behalten hat.",
+  "settings.ruleTestListingProtocol": "Download-Protokoll",
+  "settings.ruleTestModeLabel": "Was getestet werden soll",
+  "settings.ruleTestModeRelease": "Release-Name",
+  "settings.ruleTestModeStoredFile": "Gespeicherte Datei testen",
+  "settings.ruleTestStoredFile": "Gespeicherte Datei",
   "settings.subtitles": "Untertitel",
   "settings.sub.languages": "Untertitelsprache",
   "settings.sub.languagePickerAriaLabel": "Untertitelsprachen auswählen",
@@ -4123,6 +10210,23 @@ const de: LocaleDictionary = {
     "Die gemeinsame Filmdatei konnte wegen eines unerwarteten Fehlers nicht verarbeitet werden.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Dadurch würde eine für den Titel als fehlerhaft markierte Datei ersetzt, daher wartet dies auf Prüfung.",
+  "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
+    "Diese Meldung ist für die ausgewählte Aktion nicht zulässig.",
+  "error.reason.MEDIA_RECYCLE_FAILED":
+    "Die Datei konnte nicht gelöscht werden.",
+  "error.reason.MEDIA_DETAILS_TOO_LONG":
+    "Die Details sind zu lang. Verwende höchstens 4096 Zeichen.",
+  "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
+    "Beschreibe das Problem, wenn der Grund „Etwas anderes“ ist.",
+  "error.reason.MEDIA_REASON_UNKNOWN": "Dieser Meldegrund ist unbekannt.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
+    "Diese Datei hat weitere Hardlinks, daher würde Löschen keinen Speicher freigeben. Markiere sie stattdessen als fehlerhaft.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
+    "Diese Datei ist per Hardlink mit ihrer Download-Kopie verbunden. Lösche beide Namen oder brich ab.",
+  "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
+    "Das Löschen einer gemeldeten Datei wird auf dieser Plattform nicht unterstützt. Markiere sie stattdessen als fehlerhaft.",
+  "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
+    "Dieses Element ist eine für seinen Titel als fehlerhaft markierte Datei. Bestätige, um sie wiederherzustellen und die Markierung aufzuheben.",
 };
 
 export default de;
