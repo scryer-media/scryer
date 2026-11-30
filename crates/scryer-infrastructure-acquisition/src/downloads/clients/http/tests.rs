@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::path::Path;
 use std::time::Duration;
 
@@ -618,10 +619,10 @@ fn a_whole_file_answer_is_fresh_and_a_range_answered_whole_restarts() {
             }),
         }
     );
-    assert!(matches!(
+    assert_matches!(
         judge_response(StatusCode::OK, &response, &resume_request(4, 34)),
         ResponseVerdict::Restart(_)
-    ));
+    );
 }
 
 #[test]
@@ -651,26 +652,24 @@ fn a_partial_answer_continues_only_when_its_range_and_identity_match() {
         ]),
     ];
     for response in restarts {
-        assert!(
-            matches!(
-                judge_response(
-                    StatusCode::PARTIAL_CONTENT,
-                    &response,
-                    &resume_request(4, 34)
-                ),
-                ResponseVerdict::Restart(_)
+        assert_matches!(
+            judge_response(
+                StatusCode::PARTIAL_CONTENT,
+                &response,
+                &resume_request(4, 34)
             ),
+            ResponseVerdict::Restart(_),
             "{response:?} was trusted"
         );
     }
-    assert!(matches!(
+    assert_matches!(
         judge_response(
             StatusCode::RANGE_NOT_SATISFIABLE,
             &HeaderMap::new(),
             &resume_request(4, 34)
         ),
         ResponseVerdict::Restart(_)
-    ));
+    );
 }
 
 #[test]
@@ -686,22 +685,22 @@ fn throttling_and_errors_are_classified() {
             "the server answered 429 Too Many Requests".into()
         ))
     );
-    assert!(matches!(
+    assert_matches!(
         judge_response(
             StatusCode::SERVICE_UNAVAILABLE,
             &headers(&[("retry-after", "86400")]),
             &RangeRequest::Whole
         ),
         ResponseVerdict::Failed(TransferError::Permanent(_))
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         judge_response(
             StatusCode::BAD_GATEWAY,
             &HeaderMap::new(),
             &RangeRequest::Whole
         ),
         ResponseVerdict::Failed(TransferError::Transient(_))
-    ));
+    );
     let now = chrono::DateTime::parse_from_rfc2822("Mon, 19 Oct 2026 10:00:00 GMT")
         .unwrap()
         .with_timezone(&Utc);
@@ -732,14 +731,14 @@ fn final_size_must_match_an_exact_size_but_not_an_estimate() {
     let mut exact = muxed("https://media.invalid/a.mp4", 720);
     exact.size_bytes = Some(34);
     assert!(check_final_size(34, 34, &exact).is_ok());
-    assert!(matches!(
+    assert_matches!(
         check_final_size(30, 30, &exact),
         Err(TransferError::Permanent(_))
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         check_final_size(30, 34, &exact),
         Err(TransferError::Permanent(_))
-    ));
+    );
     let mut estimated = muxed("https://media.invalid/a.mp4", 720);
     estimated.size_estimate = Some(1000);
     assert!(check_final_size(34, 34, &estimated).is_ok());
@@ -891,10 +890,10 @@ async fn downloads_a_file_and_its_sidecar_and_keeps_headers_on_their_origin() {
         )
         .await
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         observed,
         scryer_application::DownloadClientObservation::Absent
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1176,11 +1175,9 @@ fn a_forbidden_answer_is_its_own_class_and_other_client_errors_are_rejections() 
         StatusCode::GONE,
         StatusCode::UNAUTHORIZED,
     ] {
-        assert!(
-            matches!(
-                judge_response(status, &HeaderMap::new(), &RangeRequest::Whole),
-                ResponseVerdict::Failed(TransferError::Rejected(_))
-            ),
+        assert_matches!(
+            judge_response(status, &HeaderMap::new(), &RangeRequest::Whole),
+            ResponseVerdict::Failed(TransferError::Rejected(_)),
             "{status}"
         );
     }
@@ -1655,7 +1652,7 @@ fn finished_media_is_judged_against_its_expected_running_time_and_video() {
     );
     let short = judge_media(&probed(Some(600), Some(true)), Some(3600), &verify)
         .expect_err("a sixth of the running time is a truncated file");
-    assert!(matches!(short, TransferError::Permanent(_)), "{short:?}");
+    assert_matches!(short, TransferError::Permanent(_), "{short:?}");
     let message = short.message();
     assert!(
         message.contains("600s") && message.contains("3600s"),
@@ -2882,14 +2879,12 @@ async fn publishing_never_replaces_a_file_already_under_the_final_name() {
     std::fs::write(&final_path, b"someone else's file").unwrap();
 
     let refused = super::transfer::publish_part(&part, &final_path).await;
-    assert!(
-        matches!(
-            refused,
-            Err(TransferError::Refused(
-                http_release_refusal::DESTINATION_EXISTS,
-                _
-            ))
-        ),
+    assert_matches!(
+        refused,
+        Err(TransferError::Refused(
+            http_release_refusal::DESTINATION_EXISTS,
+            _
+        )),
         "{refused:?}"
     );
     assert_eq!(std::fs::read(&final_path).unwrap(), b"someone else's file");
@@ -2903,14 +2898,12 @@ async fn publishing_never_replaces_a_file_already_under_the_final_name() {
     std::fs::write(&file.final_path, b"someone else's file").unwrap();
     let cancel = tokio_util::sync::CancellationToken::new();
     let result = transfer_once(&checkpoint, &mut file, None, &cancel).await;
-    assert!(
-        matches!(
-            result,
-            Err(TransferError::Refused(
-                http_release_refusal::RECOVERY_UNVERIFIED,
-                _
-            ))
-        ),
+    assert_matches!(
+        result,
+        Err(TransferError::Refused(
+            http_release_refusal::RECOVERY_UNVERIFIED,
+            _
+        )),
         "{result:?}"
     );
     assert!(!file.complete);

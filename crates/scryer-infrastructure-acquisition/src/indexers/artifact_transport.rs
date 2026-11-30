@@ -1660,6 +1660,7 @@ mod tests {
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_application::{IndexerConfigUpdate, IndexerQueryStats};
+    use std::assert_matches;
     use std::sync::atomic::{AtomicU32, Ordering};
     use wiremock::matchers::{header, method, path};
     use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
@@ -1960,9 +1961,9 @@ mod tests {
                 .await
                 .unwrap_err();
                 if status == 429 {
-                    assert!(matches!(error, AppError::TemporaryUnavailable { .. }));
+                    assert_matches!(error, AppError::TemporaryUnavailable { .. });
                 } else {
-                    assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
+                    assert_matches!(error, AppError::DownloadSubmitUnavailable(_));
                 }
                 assert_eq!(proxy.requests.lock().unwrap().len(), 2);
             }
@@ -2999,7 +3000,7 @@ mod tests {
         let Err(error) = result else {
             panic!("closed gate must reject before HTTP");
         };
-        assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
+        assert_matches!(error, AppError::DownloadSubmitUnavailable(_));
         assert!(server.received_requests().await.unwrap().is_empty());
         assert_eq!(stats.sent.load(Ordering::SeqCst), 0);
     }
@@ -3199,10 +3200,7 @@ mod tests {
         let Err(error) = quota_result else {
             panic!("quota must propagate");
         };
-        assert!(matches!(
-            error,
-            AppError::NewznabQuotaExceeded { code: 500, .. }
-        ));
+        assert_matches!(error, AppError::NewznabQuotaExceeded { code: 500, .. });
         assert_eq!(server.received_requests().await.unwrap().len(), 1);
         assert_eq!(stats.sent.load(Ordering::SeqCst), 1);
         drop(tally);
@@ -3291,19 +3289,15 @@ mod tests {
                 panic!("{label} must propagate");
             };
             match status {
-                429 => assert!(matches!(error, AppError::TemporaryUnavailable { .. })),
-                404 | 410 => assert!(
-                    matches!(&error, AppError::DownloadSourceGone(message) if message.contains("search again")),
+                429 => assert_matches!(error, AppError::TemporaryUnavailable { .. }),
+                404 | 410 => assert_matches!(
+                    &error, AppError::DownloadSourceGone(message) if message.contains("search again"),
                     "{label}: {error:?}"
                 ),
-                _ if body.contains("501") => assert!(matches!(
-                    error,
-                    AppError::NewznabQuotaExceeded { code: 501, .. }
-                )),
-                _ => assert!(matches!(
-                    error,
-                    AppError::NewznabQuotaExceeded { code: 910, .. }
-                )),
+                _ if body.contains("501") => {
+                    assert_matches!(error, AppError::NewznabQuotaExceeded { code: 501, .. })
+                }
+                _ => assert_matches!(error, AppError::NewznabQuotaExceeded { code: 910, .. }),
             }
             assert_eq!(
                 server.received_requests().await.unwrap().len(),
@@ -3385,7 +3379,7 @@ mod tests {
             )
             .await
             .expect("direct artifact");
-        assert!(matches!(artifact, ResolvedDownloadArtifact::Nzb { .. }));
+        assert_matches!(artifact, ResolvedDownloadArtifact::Nzb { .. });
         assert_eq!(server.received_requests().await.unwrap().len(), 1);
         assert_eq!(stats.sent.load(Ordering::SeqCst), 1);
         drop(tally);
@@ -3465,7 +3459,7 @@ mod tests {
             )
             .await
             .expect("solver retry resolves artifact");
-        assert!(matches!(artifact, ResolvedDownloadArtifact::Nzb { .. }));
+        assert_matches!(artifact, ResolvedDownloadArtifact::Nzb { .. });
         let requests = server.received_requests().await.unwrap();
         assert_eq!(
             requests
@@ -3521,7 +3515,7 @@ mod tests {
             None,
         )
         .unwrap();
-        assert!(matches!(artifact, ResolvedDownloadArtifact::Magnet { uri, .. } if uri == magnet));
+        assert_matches!(artifact, ResolvedDownloadArtifact::Magnet { uri, .. } if uri == magnet);
         assert!(
             classify(
                 "fixture",
@@ -3545,8 +3539,8 @@ mod tests {
                 None,
             )
             .expect_err("quota error must not be treated as an artifact");
-            assert!(
-                matches!(error, AppError::NewznabQuotaExceeded { code: actual, .. } if actual == code)
+            assert_matches!(
+                error, AppError::NewznabQuotaExceeded { code: actual, .. } if actual == code
             );
         }
     }
@@ -3587,8 +3581,8 @@ mod tests {
             assert!(super::looks_nzb(&bytes), "{label}");
             let artifact = classify("fixture", None, None, bytes.clone(), None)
                 .unwrap_or_else(|error| panic!("{label}: {error:?}"));
-            assert!(
-                matches!(&artifact, ResolvedDownloadArtifact::Nzb { bytes: kept, .. } if *kept == bytes),
+            assert_matches!(
+                &artifact, ResolvedDownloadArtifact::Nzb { bytes: kept, .. } if *kept == bytes,
                 "{label}"
             );
         }
@@ -3645,10 +3639,7 @@ mod tests {
             None,
         )
         .expect_err("disabled API must not be treated as an artifact");
-        assert!(matches!(
-            error,
-            AppError::NewznabQuotaExceeded { code: 910, .. }
-        ));
+        assert_matches!(error, AppError::NewznabQuotaExceeded { code: 910, .. });
     }
 
     #[test]
@@ -3835,13 +3826,12 @@ mod tests {
             client.calls.lock().unwrap().as_slice(),
             std::slice::from_ref(&download_url)
         );
-        assert!(matches!(
-            response,
-            Some(ArtifactFetchResponse::Resolved(ResolvedDownloadArtifact::TorrentFile {
+        assert!(
+            matches!(response, Some(ArtifactFetchResponse::Resolved(ResolvedDownloadArtifact::TorrentFile {
                 ref bytes,
                 ..
-            })) if bytes == b"torrent bytes"
-        ));
+            })) if bytes == b"torrent bytes")
+        );
     }
 
     #[tokio::test]

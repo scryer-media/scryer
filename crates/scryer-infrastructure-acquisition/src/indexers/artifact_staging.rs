@@ -906,6 +906,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -1010,10 +1011,10 @@ mod tests {
                     "fixture", None, None, bytes, None,
                 )
                 .unwrap();
-                assert!(matches!(
+                assert_matches!(
                     artifact,
                     scryer_application::ResolvedDownloadArtifact::Magnet { .. }
-                ));
+                );
             }
         }
         let mut oversized = stream::iter(vec![Ok::<_, std::io::Error>(vec![
@@ -1337,11 +1338,9 @@ mod tests {
         .await
         .err()
         .expect("category gate must reject the inflated NZB");
-        assert!(
-            matches!(
-                denied,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            denied,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "{denied:?}"
         );
 
@@ -1387,8 +1386,8 @@ mod tests {
         .await
         .err()
         .expect("an NZB inflating past the limit must reject");
-        assert!(
-            matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("payload exceeded")),
+        assert_matches!(
+            &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("payload exceeded"),
             "{error:?}"
         );
         assert!(!contains_partial(tempdir.path()));
@@ -1396,11 +1395,9 @@ mod tests {
         let error = super::inflate_compressed_nzb(compressed)
             .await
             .expect_err("in-memory inflation is capped too");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "{error:?}"
         );
     }
@@ -1429,9 +1426,9 @@ mod tests {
             .await
             .err()
             .expect("corrupt compressed payload must reject");
-            assert!(
-                matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. }
-                    if message.contains(&format!("{label}-compressed"))),
+            assert_matches!(
+                &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. }
+                    if message.contains(&format!("{label}-compressed")),
                 "{label}: {error:?}"
             );
         }
@@ -1455,9 +1452,9 @@ mod tests {
             .await
             .err()
             .expect("archive payload must reject");
-            assert!(
-                matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. }
-                    if message.contains(&format!("a {label} file"))),
+            assert_matches!(
+                &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. }
+                    if message.contains(&format!("a {label} file")),
                 "{label}: {error:?}"
             );
         }
@@ -1488,9 +1485,9 @@ mod tests {
         .await
         .err()
         .expect("a broken body must reject");
-        assert!(
-            matches!(&error, AppError::DownloadSubmitUnavailable(message)
-                if message.contains("body read failed")),
+        assert_matches!(
+            &error, AppError::DownloadSubmitUnavailable(message)
+                if message.contains("body read failed"),
             "{error:?}"
         );
         assert!(!contains_partial(tempdir.path()));
@@ -1516,11 +1513,11 @@ mod tests {
         )
         .await
         .unwrap();
-        assert!(matches!(
+        assert_matches!(
             crate::indexers::artifact_transport::classify("fixture", None, None, inflated, None)
                 .unwrap(),
             scryer_application::ResolvedDownloadArtifact::Nzb { .. }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1595,10 +1592,10 @@ mod tests {
             Ok(_) => panic!("category assertion must reject"),
             Err(error) => error,
         };
-        assert!(matches!(
+        assert_matches!(
             denied,
             AppError::Validation(_) | AppError::ValidationRefused { .. }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1646,7 +1643,7 @@ mod tests {
             Ok(_) => panic!("cancellation must interrupt stream"),
             Err(error) => error,
         };
-        assert!(matches!(error, AppError::TemporaryUnavailable { .. }));
+        assert_matches!(error, AppError::TemporaryUnavailable { .. });
         assert!(!contains_partial(tempdir.path()));
     }
 
@@ -1680,8 +1677,8 @@ mod tests {
             Ok(_) => panic!("an oversized stream must reject"),
             Err(error) => error,
         };
-        assert!(
-            matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("payload exceeded")),
+        assert_matches!(
+            &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("payload exceeded"),
             "{error:?}"
         );
         assert!(!contains_partial(tempdir.path()));
@@ -1691,11 +1688,9 @@ mod tests {
         let error = super::read_artifact_prefix(&mut oversized_prefix, &CancellationToken::new())
             .await
             .expect_err("an oversized prefix must reject");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "{error:?}"
         );
 
@@ -1720,12 +1715,10 @@ mod tests {
             Ok(_) => panic!("a truncated stream must reject"),
             Err(error) => error,
         };
-        assert!(
-            matches!(
-                &error,
-                AppError::DownloadSubmitUnavailable(message)
-                    if message.contains("body read failed") && message.contains("decoding")
-            ),
+        assert_matches!(
+            &error,
+            AppError::DownloadSubmitUnavailable(message)
+                if message.contains("body read failed") && message.contains("decoding"),
             "{error:?}"
         );
         assert!(error.is_retryable_download_submit_failure());
@@ -1738,9 +1731,6 @@ mod tests {
         let error = super::read_artifact_prefix(&mut broken_prefix, &CancellationToken::new())
             .await
             .expect_err("a broken prefix must reject");
-        assert!(
-            matches!(error, AppError::DownloadSubmitUnavailable(_)),
-            "{error:?}"
-        );
+        assert_matches!(error, AppError::DownloadSubmitUnavailable(_), "{error:?}");
     }
 }

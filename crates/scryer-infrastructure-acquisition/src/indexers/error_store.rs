@@ -393,6 +393,7 @@ fn checked_u16(value: i32, column: &str) -> AppResult<u16> {
 mod tests {
     use super::*;
     use sqlx::sqlite::SqlitePoolOptions;
+    use std::assert_matches;
 
     async fn test_store() -> (IndexerErrorStore, sqlx::SqlitePool) {
         let (store, pool, _writer_gate) = test_store_with_writer_gate().await;
@@ -516,7 +517,7 @@ mod tests {
                 "recording an indexer error blocked the task while a sibling future held the writer gate"
             );
         }
-        assert!(matches!(finished, Ok(Ok(()))), "{finished:?}");
+        assert_matches!(finished, Ok(Ok(())), "{finished:?}");
         let persisted = persisted_rx.recv_timeout(BOUND);
         assert_eq!(persisted.as_deref(), Ok("sibling"));
         let detail = runtime

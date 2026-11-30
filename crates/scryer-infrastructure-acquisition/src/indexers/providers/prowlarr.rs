@@ -2068,6 +2068,7 @@ mod tests {
     use chrono::Utc;
     use scryer_domain::IndexerConfig;
     use serde_json::json;
+    use std::assert_matches;
     use std::sync::Mutex;
     use std::time::Instant;
     use wiremock::matchers::{method, path, query_param};
@@ -2778,7 +2779,7 @@ mod tests {
             .fetch_system_status()
             .await
             .expect_err("500 response");
-        assert!(matches!(error, ProwlarrRequestError::Unreachable(_)));
+        assert_matches!(error, ProwlarrRequestError::Unreachable(_));
         let errors = repository.errors.lock().await;
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].operation, IndexerErrorOperation::ConnectionTest);
@@ -2805,7 +2806,7 @@ mod tests {
             .fetch_system_status()
             .await
             .expect_err("invalid JSON response");
-        assert!(matches!(error, ProwlarrRequestError::Unsupported(_)));
+        assert_matches!(error, ProwlarrRequestError::Unsupported(_));
         let errors = repository.errors.lock().await;
         assert_eq!(errors.len(), 2);
         assert_eq!(errors[1].response.as_ref().unwrap().status, 200);
@@ -2913,7 +2914,7 @@ mod tests {
             .await
             .expect_err("response exceeds capture limit");
 
-        assert!(matches!(error, CapturedProwlarrResponseError::TooLarge));
+        assert_matches!(error, CapturedProwlarrResponseError::TooLarge);
         server
             .await
             .expect("oversized response server")

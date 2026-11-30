@@ -2922,6 +2922,7 @@ mod tests {
     use scryer_domain::{DownloadQueueState, MediaFacet, Title};
     use scryer_outbound_http::OutboundHttpError;
     use serde_json::json;
+    use std::assert_matches;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::Semaphore;
@@ -3657,8 +3658,8 @@ mod tests {
             client.list_history_page(0, 100).await.map(|_| ()),
             client.observe_download(&locator, 0).await.map(|_| ()),
         ] {
-            assert!(matches!(result, Err(AppError::Repository(message))
-                if message == "duplicate nzo_id in SABnzbd history response"));
+            assert_matches!(result, Err(AppError::Repository(message))
+                if message == "duplicate nzo_id in SABnzbd history response");
         }
     }
 
@@ -3840,7 +3841,7 @@ mod tests {
     fn evaluate_sab_addfile_empty_nzo_ids_is_rejected() {
         let outcome =
             evaluate_sab_addfile_response(StatusCode::OK, r#"{"status": true, "nzo_ids": []}"#);
-        assert!(matches!(outcome, SabAddfileOutcome::Rejected(_)));
+        assert_matches!(outcome, SabAddfileOutcome::Rejected(_));
     }
 
     #[test]
@@ -3863,36 +3864,36 @@ mod tests {
             StatusCode::OK,
             r#"{"status": false, "error": "API Key Incorrect"}"#,
         );
-        assert!(matches!(outcome, SabAddfileOutcome::Auth(_)));
+        assert_matches!(outcome, SabAddfileOutcome::Auth(_));
     }
 
     #[test]
     fn evaluate_sab_addfile_unauthorized_status_is_auth() {
         let outcome = evaluate_sab_addfile_response(StatusCode::UNAUTHORIZED, "");
-        assert!(matches!(outcome, SabAddfileOutcome::Auth(_)));
+        assert_matches!(outcome, SabAddfileOutcome::Auth(_));
     }
 
     #[test]
     fn evaluate_sab_addfile_server_error_is_ambiguous() {
         let outcome =
             evaluate_sab_addfile_response(StatusCode::INTERNAL_SERVER_ERROR, "addfile failed");
-        assert!(matches!(
+        assert_matches!(
             outcome,
             SabAddfileOutcome::Ambiguous(AppError::DownloadSubmitAmbiguous(_))
-        ));
+        );
     }
 
     #[test]
     fn evaluate_sab_addfile_non_json_body_is_ambiguous() {
         let outcome = evaluate_sab_addfile_response(StatusCode::OK, "<html>gateway error</html>");
-        assert!(matches!(outcome, SabAddfileOutcome::Ambiguous(_)));
+        assert_matches!(outcome, SabAddfileOutcome::Ambiguous(_));
     }
 
     #[test]
     fn evaluate_sab_addfile_unexpected_shape_is_ambiguous() {
         let outcome =
             evaluate_sab_addfile_response(StatusCode::OK, r#"{"data":{"api_key":"abc123"}}"#);
-        assert!(matches!(outcome, SabAddfileOutcome::Ambiguous(_)));
+        assert_matches!(outcome, SabAddfileOutcome::Ambiguous(_));
     }
 
     // The addfile POST targets an already-resolved API path, so a 404 there is
@@ -3901,7 +3902,7 @@ mod tests {
     #[test]
     fn evaluate_sab_addfile_not_found_is_ambiguous() {
         let outcome = evaluate_sab_addfile_response(StatusCode::NOT_FOUND, "");
-        assert!(matches!(outcome, SabAddfileOutcome::Ambiguous(_)));
+        assert_matches!(outcome, SabAddfileOutcome::Ambiguous(_));
     }
 
     #[test]
@@ -4074,7 +4075,7 @@ mod tests {
             .mount(&server)
             .await;
         let client = SabnzbdDownloadClient::new(server.uri(), "key".into());
-        assert!(matches!(
+        assert_matches!(
             client
                 .observe_download(
                     &ClientJobLocator::new(Some("sab"), "sabnzbd", "missing-job"),
@@ -4086,7 +4087,7 @@ mod tests {
                 next_history_offset: 4,
                 ..
             }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -4154,13 +4155,13 @@ mod tests {
             panic!("scan must be bounded");
         };
         assert_eq!(next_history_offset, 4);
-        assert!(matches!(
+        assert_matches!(
             client
                 .observe_download(&locator, next_history_offset)
                 .await
                 .unwrap(),
             DownloadClientObservation::Absent
-        ));
+        );
     }
 
     #[tokio::test]
@@ -4353,8 +4354,8 @@ mod tests {
             .observe_download(&ClientJobLocator::new(Some("sab"), "sabnzbd", "old-job"), 0)
             .await
             .unwrap();
-        assert!(
-            matches!(result, DownloadClientObservation::Present(item) if item.download_client_item_id == "old-job")
+        assert_matches!(
+            result, DownloadClientObservation::Present(item) if item.download_client_item_id == "old-job"
         );
     }
 

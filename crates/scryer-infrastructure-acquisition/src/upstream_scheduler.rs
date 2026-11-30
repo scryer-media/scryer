@@ -1536,6 +1536,7 @@ fn api_remaining_fraction(entry: &SchedulerStateEntry) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     // The cadence knob itself now lives in `scryer-application`; these
     // assertions stay here because they pin the contract this scheduler's
     // deferral arithmetic is written against.
@@ -1676,8 +1677,9 @@ mod tests {
         interactive.host_key = HostKey::from("interactive-cooldown-bypass.test");
         interactive.destination_key = dest.clone();
         let decision = decide_candidate(interactive, Utc::now(), None, None);
-        assert!(
-            matches!(decision, SchedulerAdmission::Admit { .. }),
+        assert_matches!(
+            decision,
+            SchedulerAdmission::Admit { .. },
             "interactive search must attempt the wire during a destination cooldown: {decision:?}"
         );
 
@@ -1685,14 +1687,12 @@ mod tests {
         background.host_key = HostKey::from("interactive-cooldown-bypass.test");
         background.destination_key = dest;
         let decision = decide_candidate(background, Utc::now(), None, None);
-        assert!(
-            matches!(
-                decision,
-                SchedulerAdmission::Skip {
-                    reason: SkipReason::DestinationCooldown,
-                    ..
-                }
-            ),
+        assert_matches!(
+            decision,
+            SchedulerAdmission::Skip {
+                reason: SkipReason::DestinationCooldown,
+                ..
+            },
             "background work still honors the destination cooldown: {decision:?}"
         );
     }
@@ -1845,14 +1845,12 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Defer {
-                    reason: DeferralReason::AccountQuotaProbePending,
-                    ..
-                }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Defer {
+                reason: DeferralReason::AccountQuotaProbePending,
+                ..
+            }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -1891,11 +1889,9 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Admit { .. }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Admit { .. }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -1925,11 +1921,9 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Admit { .. }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Admit { .. }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -1970,14 +1964,12 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Defer {
-                    reason: DeferralReason::AccountQuotaProbePending,
-                    ..
-                }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Defer {
+                reason: DeferralReason::AccountQuotaProbePending,
+                ..
+            }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -2007,13 +1999,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::InteractiveDeadline,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2028,13 +2020,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Defer {
                 reason: DeferralReason::LowValueBackground,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2091,13 +2083,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Defer {
                 reason: DeferralReason::RssCadence,
                 ..
             }]
-        ));
+        );
 
         let snapshot = scheduler
             .snapshot(SchedulerSnapshotFilter::default())
@@ -2218,14 +2210,14 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Skip {
                 reason: SkipReason::DestinationCooldown,
                 retry_after: Some(_),
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2356,10 +2348,10 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit { .. }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2399,14 +2391,14 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Defer {
                 reason: DeferralReason::AccountQuotaProbePending,
                 retry_after: Some(_),
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2447,13 +2439,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::InteractiveDeadline,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2494,13 +2486,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::HighCapacity,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2532,13 +2524,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::HighCapacity,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2570,13 +2562,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::HighCapacity,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2673,13 +2665,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::RssFreshness,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3291,11 +3283,9 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Admit { .. }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Admit { .. }],
             "cold candidate should admit when quota is healthy: {:?}",
             decision.decisions
         );
