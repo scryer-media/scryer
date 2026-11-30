@@ -977,18 +977,7 @@ impl MediaAnalyzer for BlockingMediaAnalyzer {
     async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
         self.analyze_calls.fetch_add(1, Ordering::SeqCst);
         let active = self.active_calls.fetch_add(1, Ordering::SeqCst) + 1;
-        let mut observed = self.max_active_calls.load(Ordering::SeqCst);
-        while active > observed {
-            match self.max_active_calls.compare_exchange(
-                observed,
-                active,
-                Ordering::SeqCst,
-                Ordering::SeqCst,
-            ) {
-                Ok(_) => break,
-                Err(current) => observed = current,
-            }
-        }
+        self.max_active_calls.fetch_max(active, Ordering::SeqCst);
         self.analyze_started.notify_waiters();
         loop {
             let notified = self.release_analysis.notified();
