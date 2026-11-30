@@ -4102,9 +4102,9 @@ async fn scanned_episode_completion_in_one_write_matches_one_write_per_episode()
         tx.commit().await.expect("commit seed");
 
         // The scan found every episode but the last ten covered.
-        let covered = (0..EPISODES - 10)
-            .map(|index| format!("cmp-scan-series-e{index:04}"))
-            .collect::<Vec<_>>();
+        let covered = Vec::from_fn(EPISODES - 10, |index| {
+            format!("cmp-scan-series-e{index:04}")
+        });
         let (busy, _, _): (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)")
             .fetch_one(&ctx.db.pool)
             .await

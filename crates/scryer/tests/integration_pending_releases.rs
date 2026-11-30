@@ -537,7 +537,7 @@ async fn rss_pending_query_excludes_history_and_preserves_explicit_replays() {
         .update_pending_release_status(&seeded[0].id, PendingReleaseStatus::Expired, None)
         .await
         .unwrap();
-    let mut replay_ids: Vec<_> = (0..401).map(|i| format!("missing-replay-{i}")).collect();
+    let mut replay_ids: Vec<_> = Vec::from_fn(401, |i| format!("missing-replay-{i}"));
     replay_ids.extend([
         seeded[0].id.clone(),
         seeded[4].id.clone(),

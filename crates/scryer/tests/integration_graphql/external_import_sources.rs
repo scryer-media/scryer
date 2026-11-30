@@ -62,13 +62,13 @@ async fn source_import_plugin_install_is_single_flight_and_retry_preserves_succe
         }]}).to_string();
         let now = chrono::Utc::now();
         ctx.customization.upsert_plugin_catalog_source(&scryer_domain::PluginCatalogSource { source_key:"__central_catalog".into(),source_kind:"central".into(),source_url:format!("{}/catalog.json",server.uri()),github_repo:Some("scryer-media/scryer-plugins".into()),support_tier:scryer_domain::PluginSupportTier::Official,catalog_json:Some(catalog),last_success_at:Some(now),last_error:None,updated_at:now }).await.expect("seed official catalog fixture");
-        let mut selections: Vec<_> = (0..15).map(|index| {
+        let mut selections: Vec<_> = Vec::from_fn(15, |index| {
             let mut item = selection(index, false);
             item.key = format!("source-install-fixture:{index}");
             let SourceImportInput::Indexer(input) = &mut item.input else { unreachable!() };
             input.provider_type = "source-install-fixture".into();
             item
-        }).collect();
+        });
         let sibling = selection(50, false);
         selections.push(sibling.clone());
         let generation = ctx.plugin_install_orchestrator.operation_generation().await;
@@ -101,7 +101,7 @@ async fn source_import_plugin_install_is_single_flight_and_retry_preserves_succe
 async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt() {
     timeout(Duration::from_secs(180), async {
         let (events, mut observed) = mpsc::unbounded_channel();
-        let releases = (0..16).map(|_| Arc::new(Semaphore::new(0))).collect();
+        let releases = Vec::from_fn(16, |_| Arc::new(Semaphore::new(0)));
         let ctx = TestContext::new_with_indexer_provider(Arc::new(BarrierProvider {
             events,
             releases,
@@ -114,7 +114,7 @@ async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt(
             .create(User::new_admin("source-shutdown-operator"))
             .await
             .expect("operator");
-        let selections: Vec<_> = (0..16).map(|index| selection(index, true)).collect();
+        let selections: Vec<_> = Vec::from_fn(16, |index| selection(index, true));
         let accepted = ctx
             .app
             .start_source_import(&actor, "source-shutdown", selections.clone())
@@ -553,7 +553,7 @@ fn selection(index: usize, enabled: bool) -> SourceImportSelection {
 async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_routing() {
     timeout(Duration::from_secs(180), async {
         let (events, mut observed) = mpsc::unbounded_channel();
-        let releases: Vec<_> = (0..16).map(|_| Arc::new(Semaphore::new(0))).collect();
+        let releases: Vec<_> = Vec::from_fn(16, |_| Arc::new(Semaphore::new(0)));
         let provider = Arc::new(BarrierProvider {
             events,
             releases: releases.clone(),
@@ -566,7 +566,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
             .create(User::new_admin("source-import-operator"))
             .await
             .expect("operator");
-        let selections: Vec<_> = (0..16).map(|index| selection(index, true)).collect();
+        let selections: Vec<_> = Vec::from_fn(16, |index| selection(index, true));
         let accepted = timeout(
             Duration::from_secs(120),
             ctx.app

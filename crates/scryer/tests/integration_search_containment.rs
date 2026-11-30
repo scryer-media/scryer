@@ -260,9 +260,7 @@ fn assert_resumable(outcome: IndexerSearchOutcome, what: &str) {
 /// the offset the next page would start at.
 fn assert_reads_on_from(offsets: &[usize], from: usize, what: &str) -> usize {
     assert!(!offsets.is_empty(), "{what}: the pass asked the indexer");
-    let expected = (0..offsets.len())
-        .map(|page| from + page * PAGE_SIZE)
-        .collect::<Vec<_>>();
+    let expected = Vec::from_fn(offsets.len(), |page| from + page * PAGE_SIZE);
     assert_eq!(
         offsets, expected,
         "{what}: the pass resumes where the last one stopped and reads each page once"

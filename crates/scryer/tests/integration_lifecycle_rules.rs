@@ -978,7 +978,7 @@ async fn lifecycle_rule_preview_runs_a_stored_rule_at_its_current_revision() {
 async fn lifecycle_rule_preview_rejects_an_oversized_selection() {
     let ctx = TestContext::new().await;
 
-    let title_ids: Vec<String> = (0..51).map(|index| format!("title-{index}")).collect();
+    let title_ids: Vec<String> = Vec::from_fn(51, |index| format!("title-{index}"));
     let body = gql(
         &ctx,
         PREVIEW_MUTATION,

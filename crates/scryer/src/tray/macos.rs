@@ -978,14 +978,12 @@ impl ScryerDelegate {
         stack.addArrangedSubview(&message);
         pin_width(&message, POPOVER_CONTENT_WIDTH);
 
-        let rows = (0..shared::POPOVER_ROWS)
-            .map(|_| {
-                let views = build_popover_row(mtm);
-                stack.addArrangedSubview(&views.row);
-                pin_width(&views.row, POPOVER_CONTENT_WIDTH);
-                views
-            })
-            .collect();
+        let rows = Vec::from_fn(shared::POPOVER_ROWS, |_| {
+            let views = build_popover_row(mtm);
+            stack.addArrangedSubview(&views.row);
+            pin_width(&views.row, POPOVER_CONTENT_WIDTH);
+            views
+        });
 
         PopoverViews {
             stack,
