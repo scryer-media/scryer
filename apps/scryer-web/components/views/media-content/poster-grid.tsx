@@ -263,7 +263,7 @@ const PosterCard = React.memo(function PosterCard({
               aria-label={t("title.selectTitle", { name: title.name })}
               disabled={selectionDisabled}
               className={cn(
-                "shadow-[0_6px_14px_rgba(0,0,0,0.28)] transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100",
+                "shadow-[0_6px_14px_rgba(0,0,0,0.28)] transition-opacity duration-200 no-hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100",
                 selectionMode || checked || selected
                   ? "opacity-100"
                   : "opacity-0",
