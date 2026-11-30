@@ -27991,18 +27991,57 @@ async fn an_import_that_only_lost_to_the_library_is_refused() {
     }
 }
 
-/// An operator's grab wins against the library copy and against a better
-/// download still in the queue: it replaces the library file instead of being
-/// refused, failed or blocklisted. Scryer's automatic grab of the same release
-/// still loses to the library copy, as before.
+/// A release a person chose for the title wins against the library copy and
+/// against a better download still in the queue: it replaces the library file
+/// instead of being refused, failed or blocklisted. That covers an
+/// interactive grab, a release handed over with the title it adds, and a
+/// chosen replacement. A release grabbed with no title (an orphan row matched
+/// only at import), Scryer's automatic grab, and a saved candidate Scryer
+/// grabbed on its own still lose to the library copy.
 #[tokio::test]
 async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
-    for (purpose, better_download_queued) in [
-        (crate::DownloadSubmissionPurpose::OperatorQueued, false),
-        (crate::DownloadSubmissionPurpose::OperatorQueued, true),
-        (crate::DownloadSubmissionPurpose::Standard, false),
+    use crate::DownloadSubmissionPurpose as Purpose;
+    let episode_set = |episode: &Episode| SubmissionScope::EpisodeSet {
+        episode_ids: vec![episode.id.clone()],
+    };
+    for (case, purpose, orphan, better_download_queued, chosen) in [
+        (
+            "interactive grab",
+            Purpose::OperatorQueued,
+            false,
+            false,
+            true,
+        ),
+        (
+            "interactive grab past a better queued download",
+            Purpose::OperatorQueued,
+            false,
+            true,
+            true,
+        ),
+        (
+            "chosen replacement",
+            Purpose::ManualReplacement,
+            false,
+            false,
+            true,
+        ),
+        (
+            "orphan grab matched at import",
+            Purpose::OperatorQueued,
+            true,
+            false,
+            false,
+        ),
+        (
+            "automatic grab or standby grab",
+            Purpose::Standard,
+            false,
+            false,
+            false,
+        ),
     ] {
-        let label = format!("{purpose:?}, better download queued: {better_download_queued}");
+        let label = format!("{case}: {purpose:?}");
         let (
             FailClosedPackFixture {
                 app,
@@ -28062,8 +28101,10 @@ async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
             &title.id,
             "operator-release",
             "Fail.Closed.Pack.S01E01.720p.WEB-DL",
-            SubmissionScope::EpisodeSet {
-                episode_ids: vec![episode.id.clone()],
+            if orphan {
+                SubmissionScope::Orphan
+            } else {
+                episode_set(&episode)
             },
             purpose,
         )
@@ -28082,29 +28123,29 @@ async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
         };
 
         assert!(!result.release_burned, "{label}: {result:?}");
-        if purpose == crate::DownloadSubmissionPurpose::OperatorQueued {
+        let files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        let primaries = files
+            .iter()
+            .filter(|file| file.episode_id.as_deref() == Some(episode.id.as_str()))
+            .filter(|file| file.role.is_primary())
+            .collect::<Vec<_>>();
+        assert_eq!(primaries.len(), 1, "{label}: {files:?}");
+        if chosen {
             assert_eq!(
                 result.decision,
                 scryer_domain::ImportDecision::Imported,
                 "{label}: {result:?}"
             );
             assert!(!result.release_refused, "{label}: {result:?}");
-            let files = app
-                .services
-                .library
-                .media_files
-                .list_media_files_for_title(&title.id)
-                .await
-                .expect("list media files");
-            let primaries = files
-                .iter()
-                .filter(|file| file.episode_id.as_deref() == Some(episode.id.as_str()))
-                .filter(|file| file.role.is_primary())
-                .collect::<Vec<_>>();
-            assert_eq!(primaries.len(), 1, "{label}: {files:?}");
             assert!(
                 primaries[0].file_path.contains("720p"),
-                "{label}: the operator's release replaced the library copy: {files:?}"
+                "{label}: the chosen release replaced the library copy: {files:?}"
             );
         } else {
             assert_ne!(
@@ -28112,7 +28153,10 @@ async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
                 scryer_domain::ImportDecision::Imported,
                 "{label}: {result:?}"
             );
-            assert!(result.release_refused, "{label}: {result:?}");
+            assert!(
+                primaries[0].file_path.contains("1080p"),
+                "{label}: the library copy stays: {files:?}"
+            );
         }
     }
 }

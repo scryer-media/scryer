@@ -64,7 +64,15 @@ use scryer_domain::{ImportSkipReason, Title};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ImportOrigin {
     Automatic,
+    /// A grab an operator queued without choosing what it replaces: a
+    /// release grabbed with no title, matched to one only at import. Guard
+    /// failures are held for review, and it is compared with the library copy
+    /// like an automatic grab.
     OperatorQueued,
+    /// A release a person chose for a title: an interactive grab, a release
+    /// handed over with the title it adds, a saved candidate queued by hand,
+    /// or a chosen replacement. It wins against the library copy.
+    OperatorChosen,
     /// A download Scryer never submitted: someone added it to the client by
     /// hand. Guard failures cost it what they cost an automatic grab, but a
     /// lost comparison with the library copy is held for manual import rather
@@ -74,26 +82,40 @@ pub(crate) enum ImportOrigin {
 }
 
 impl ImportOrigin {
-    pub(crate) fn from_submission_purpose(purpose: crate::DownloadSubmissionPurpose) -> Self {
-        if purpose.is_operator_queued() || purpose.is_manual_replacement() {
+    /// The origin a submission row records: its purpose says whether an
+    /// operator queued it, and its scope whether they chose it for a title.
+    /// Only the human-choice entry points write an operator purpose, so a row
+    /// without one is never taken as chosen.
+    pub(crate) fn from_submission(
+        purpose: crate::DownloadSubmissionPurpose,
+        scope: &crate::SubmissionScope,
+    ) -> Self {
+        if !(purpose.is_operator_queued() || purpose.is_manual_replacement()) {
+            Self::Automatic
+        } else if matches!(scope, crate::SubmissionScope::Orphan) {
             Self::OperatorQueued
         } else {
-            Self::Automatic
+            Self::OperatorChosen
         }
     }
 
-    /// An operator chose this release, so it wins against the library copy
-    /// and any download still in the queue: admission compares no scores and
-    /// the release replaces what it covers through the replace path. The
-    /// structural guard against dropping coverage still binds.
+    /// An operator put this download in the client through Scryer.
+    pub(crate) fn is_operator_grab(self) -> bool {
+        matches!(self, Self::OperatorQueued | Self::OperatorChosen)
+    }
+
+    /// A person chose this release for the title, so it wins against the
+    /// library copy and any download still in the queue: admission compares
+    /// no scores and the release replaces what it covers through the replace
+    /// path. The structural guard against dropping coverage still binds.
     fn operator_grab_wins(self) -> bool {
-        self == Self::OperatorQueued
+        self == Self::OperatorChosen
     }
 
     fn rejection_disposition(self) -> RejectionDisposition {
         match self {
             Self::Automatic | Self::DownloaderObservation => RejectionDisposition::Blocklist,
-            Self::OperatorQueued => RejectionDisposition::Hold,
+            Self::OperatorQueued | Self::OperatorChosen => RejectionDisposition::Hold,
         }
     }
 
@@ -124,8 +146,9 @@ impl ImportOrigin {
     /// Whether a refusal blocks its release from being grabbed again. Only an
     /// automatic grab's file that lost the comparison with the library
     /// qualifies: a download added by hand was never Scryer's to repeat, an
-    /// operator's grab never loses that comparison, and an operator's explicit
-    /// import decision says nothing about the release.
+    /// operator's grab is theirs to settle (a chosen one never loses that
+    /// comparison), and an operator's explicit import decision says nothing
+    /// about the release.
     fn blocks_release_that_lost_to_library(
         self,
         refusal: &ImportAdmissionRefusal,
@@ -133,7 +156,7 @@ impl ImportOrigin {
     ) -> bool {
         let automatic_grab = match self {
             Self::Automatic => true,
-            Self::OperatorQueued | Self::DownloaderObservation => false,
+            Self::OperatorQueued | Self::OperatorChosen | Self::DownloaderObservation => false,
         };
         automatic_grab
             && !operator_intent
@@ -145,7 +168,7 @@ impl ImportOrigin {
         self,
         mut rejection: ImportedFileRejection,
     ) -> ImportedFileRejection {
-        if self == Self::OperatorQueued {
+        if self.is_operator_grab() {
             rejection.message = format!(
                 "held for manual import because the file failed {}: {}",
                 rejection.recycle_reason, rejection.message
@@ -1053,8 +1076,12 @@ mod tests {
             );
             for (origin, why) in [
                 (
+                    ImportOrigin::OperatorChosen,
+                    "a chosen release never loses to the library",
+                ),
+                (
                     ImportOrigin::OperatorQueued,
-                    "an operator's grab never loses to the library",
+                    "an operator's grab is theirs to settle",
                 ),
                 (
                     ImportOrigin::DownloaderObservation,
@@ -1077,6 +1104,64 @@ mod tests {
                 "{reason:?}"
             );
         }
+    }
+
+    /// Only a release a person chose for a title wins against the library
+    /// copy. The submission's purpose says an operator queued it; a grab
+    /// with no title (an orphan row) was not chosen for the title it lands
+    /// on, and every automatic purpose is Scryer's own.
+    #[test]
+    fn only_a_release_chosen_for_its_title_wins() {
+        use crate::{DownloadSubmissionPurpose as Purpose, SubmissionScope as Scope};
+        let episode = || Scope::Episode {
+            episode_id: "episode-1".to_string(),
+        };
+        let cases = [
+            // Interactive grab and the routed search-result grab.
+            (
+                Purpose::OperatorQueued,
+                episode(),
+                ImportOrigin::OperatorChosen,
+            ),
+            // A release handed over with the title it adds.
+            (
+                Purpose::OperatorQueued,
+                Scope::Title,
+                ImportOrigin::OperatorChosen,
+            ),
+            // A chosen replacement for the library copy.
+            (
+                Purpose::ManualReplacement,
+                Scope::Title,
+                ImportOrigin::OperatorChosen,
+            ),
+            // A release grabbed with no title, matched only at import.
+            (
+                Purpose::OperatorQueued,
+                Scope::Orphan,
+                ImportOrigin::OperatorQueued,
+            ),
+            // Automatic grabs, a forced or automatic standby grab, and
+            // additional files.
+            (Purpose::Standard, Scope::Title, ImportOrigin::Automatic),
+            (Purpose::Standard, Scope::Orphan, ImportOrigin::Automatic),
+            (Purpose::AdditionalFile, episode(), ImportOrigin::Automatic),
+        ];
+        for (purpose, scope, expected) in cases {
+            let origin = ImportOrigin::from_submission(purpose, &scope);
+            assert_eq!(origin, expected, "{purpose:?} {scope:?}");
+            assert_eq!(
+                origin.operator_grab_wins(),
+                expected == ImportOrigin::OperatorChosen,
+                "{purpose:?} {scope:?}"
+            );
+        }
+        // Rows read back from storage keep their purpose label.
+        assert_eq!(
+            Purpose::from_label(Purpose::OperatorQueued.as_str()),
+            Purpose::OperatorQueued
+        );
+        assert_eq!(Purpose::from_label("unknown"), Purpose::Standard);
     }
 
     /// A download added to the client by hand that loses to the library copy

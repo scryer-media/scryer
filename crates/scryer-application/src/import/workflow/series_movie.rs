@@ -2412,7 +2412,7 @@ async fn import_movie_download(
                 )
                 .await;
             }
-            if origin == crate::import_decide::ImportOrigin::OperatorQueued {
+            if origin.is_operator_grab() {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,
@@ -3439,7 +3439,7 @@ async fn import_series_movie_download(
                 )
                 .await;
             }
-            if origin == crate::import_decide::ImportOrigin::OperatorQueued {
+            if origin.is_operator_grab() {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,
