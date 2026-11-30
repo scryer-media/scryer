@@ -2097,7 +2097,7 @@ const fr: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Revenir à l’intégrée",
   "settings.pluginRevert": "Revenir",
   "settings.pluginUninstallWarning":
-    "La désinstallation de « {{name}} » supprimera définitivement toute la configuration associée. Si vous souhaitez conserver vos paramètres, désactivez plutôt le plugin.",
+    "La désinstallation de ce plugin supprime définitivement tous ses paramètres. Pour conserver vos paramètres, désactivez plutôt le plugin.",
   "settings.pluginRevertToBundledWarning":
     "Cela supprime la surcharge téléchargée pour « {{name}} » et rétablit le plugin intégré.",
   "settings.pluginBuiltin": "Intégré",
@@ -4072,6 +4072,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Horodatage RFC3339 de la lecture la plus récente par un compte quelconque ; absent avec le motif never_watched lorsque personne ne l'a lu, et inconnu avec le motif play_time_missing (episode_play_time_missing pour les saisons et les séries) lorsqu'une lecture n'a pas d'heure enregistrée, ou audience_not_read lorsque tous les comptes n'ont pas été lus",
   "settings.lifecyclePreviewFacts": "Faits lus par la règle",
+  "uiText.mON": "Surv.",
   "setup.sourceImportProgress": "Importation des sources",
   "setup.sourceImportInvalidRequest":
     "Une source sélectionnée est indisponible. Actualisez la découverte des sources et sélectionnez-la à nouveau.",

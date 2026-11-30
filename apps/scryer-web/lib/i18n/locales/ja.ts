@@ -1969,7 +1969,7 @@ const ja: LocaleDictionary = {
   "settings.pluginRevertToBundled": "組み込み版に戻す",
   "settings.pluginRevert": "戻す",
   "settings.pluginUninstallWarning":
-    "'{{name}}'をアンインストールすると、関連するすべての設定が完全に削除されます。設定を保持したい場合は、プラグインを無効化してください。",
+    "このプラグインをアンインストールすると、すべての設定が完全に削除されます。設定を残したい場合は、代わりにプラグインを無効にしてください。",
   "settings.pluginRevertToBundledWarning":
     "これにより '{{name}}' のダウンロード済みオーバーライドが削除され、組み込みプラグインに戻ります。",
   "settings.pluginBuiltin": "組み込み",
@@ -3898,6 +3898,7 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "いずれかのアカウントによる最新の再生の RFC3339 タイムスタンプ。誰も再生していない場合は理由 never_watched で値なし、再生に記録時刻がない場合は理由 play_time_missing(シーズンと番組では episode_play_time_missing)、すべてのアカウントが読み取られていない場合は audience_not_read で不明になります",
   "settings.lifecyclePreviewFacts": "ルールが読み取ったファクト",
+  "uiText.mON": "監視",
   "setup.sourceImportProgress": "ソースをインポート中",
   "setup.sourceImportInvalidRequest":
     "選択したソースを利用できません。ソースの検出を更新して、もう一度選択してください。",

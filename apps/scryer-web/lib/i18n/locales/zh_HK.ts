@@ -4984,7 +4984,8 @@ const zh_HK: LocaleDictionary = {
   "settings.pluginUninstall": "卸載",
   "settings.pluginRevertToBundled": "恢復為內置版本",
   "settings.pluginRevert": "恢復",
-  "settings.pluginUninstallWarning": "刪除此插件將會刪除與其相關的所有設定",
+  "settings.pluginUninstallWarning":
+    "解除安裝此插件會永久刪除它的所有設定。若要保留設定，請改為停用插件。",
   "settings.pluginRevertToBundledWarning":
     "這會移除 '{{name}}' 的已下載覆蓋版本，並恢復為內置插件。",
   "settings.pluginBuiltin": "內置",
@@ -12154,7 +12155,7 @@ const zh_HK: LocaleDictionary = {
   "uiText.queueing": "正在加入隊列...",
   "uiText.more": "更多",
   "uiText.noSubs": "無字幕",
-  "uiText.mON": "週一",
+  "uiText.mON": "監控",
   "uiText.oAuthApplications": "OAuth 應用程式",
   "uiText.jellyfinPluginOAuth": "Jellyfin 插件 OAuth",
   "uiText.createAStandaloneOAuthClientForTheJellyfinPluginThisDoesNotRequireAJellyfinMediaServerConnectionOrAccountLinking":

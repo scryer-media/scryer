@@ -1932,7 +1932,7 @@ const ko: LocaleDictionary = {
   "settings.pluginRevertToBundled": "내장 버전으로 되돌리기",
   "settings.pluginRevert": "되돌리기",
   "settings.pluginUninstallWarning":
-    "'{{name}}'을(를) 제거하면 관련된 모든 설정이 영구적으로 삭제됩니다. 설정을 유지하려면 플러그인을 비활성화하세요.",
+    "이 플러그인을 제거하면 모든 설정이 영구적으로 삭제됩니다. 설정을 유지하려면 대신 플러그인을 비활성화하세요.",
   "settings.pluginRevertToBundledWarning":
     "이 작업은 '{{name}}'의 다운로드된 재정의를 제거하고 내장 플러그인으로 되돌립니다.",
   "settings.pluginBuiltin": "내장",
@@ -3820,6 +3820,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "어떤 계정이든 가장 최근에 재생한 RFC3339 타임스탬프. 아무도 재생하지 않았으면 never_watched 사유로 값이 없고, 재생에 기록된 시각이 없으면 play_time_missing(시즌과 시리즈는 episode_play_time_missing), 모든 계정을 읽지 못했으면 audience_not_read 사유로 알 수 없습니다",
   "settings.lifecyclePreviewFacts": "규칙이 읽은 사실",
+  "uiText.mON": "모니터",
   "setup.sourceImportProgress": "소스 가져오는 중",
   "setup.sourceImportInvalidRequest":
     "선택한 소스를 사용할 수 없습니다. 소스 검색을 새로 고친 후 다시 선택하세요.",

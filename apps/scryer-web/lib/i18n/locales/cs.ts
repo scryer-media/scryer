@@ -5361,7 +5361,7 @@ const cs: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Vrátit k výchozí verzi",
   "settings.pluginRevert": "Vrátit",
   "settings.pluginUninstallWarning":
-    "smazáním tohoto pluginu se smažou i všechna nastavení s ním spojená",
+    "Odinstalací tohoto pluginu se trvale smažou všechna jeho nastavení. Pokud chcete nastavení zachovat, plugin raději vypněte.",
   "settings.pluginRevertToBundledWarning":
     "Tím se odstraní stažené přepsání pro „{{name}}“ a vrátí se vestavěný plugin dodávaný se Scryer.",
   "settings.pluginBuiltin": "Vestavěný",

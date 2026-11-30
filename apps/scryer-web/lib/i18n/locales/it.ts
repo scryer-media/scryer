@@ -2025,7 +2025,7 @@ const it: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Ripristina l’integrato",
   "settings.pluginRevert": "Ripristina",
   "settings.pluginUninstallWarning":
-    "La disinstallazione di '{{name}}' eliminerà permanentemente tutta la configurazione associata. Se desideri conservare le impostazioni, disabilita il plugin.",
+    "La disinstallazione di questo plugin elimina definitivamente tutte le sue impostazioni. Per conservare le impostazioni, disattiva invece il plugin.",
   "settings.pluginRevertToBundledWarning":
     "Questo rimuove l’override scaricato per '{{name}}' e ripristina il plugin integrato.",
   "settings.pluginBuiltin": "Integrato",
@@ -3993,6 +3993,7 @@ const it: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Timestamp RFC3339 della riproduzione più recente da parte di qualsiasi account; assente con il motivo never_watched quando nessuno lo ha riprodotto, e sconosciuto con il motivo play_time_missing (episode_play_time_missing per stagioni e serie) quando una riproduzione non ha un orario registrato, o audience_not_read quando non tutti gli account sono stati letti",
   "settings.lifecyclePreviewFacts": "Dati letti dalla regola",
+  "uiText.mON": "Monitor.",
   "setup.sourceImportProgress": "Importazione delle sorgenti",
   "setup.sourceImportInvalidRequest":
     "Una sorgente selezionata non è disponibile. Aggiorna il rilevamento delle sorgenti e selezionala di nuovo.",

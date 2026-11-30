@@ -2018,7 +2018,7 @@ const de: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Auf integriert zurücksetzen",
   "settings.pluginRevert": "Zurücksetzen",
   "settings.pluginUninstallWarning":
-    "Die Deinstallation von '{{name}}' löscht dauerhaft alle zugehörigen Konfigurationen. Wenn du deine Einstellungen behalten möchtest, deaktiviere stattdessen das Plugin.",
+    "Die Deinstallation dieses Plugins löscht dauerhaft alle seine Einstellungen. Wenn du deine Einstellungen behalten möchtest, deaktiviere stattdessen das Plugin.",
   "settings.pluginRevertToBundledWarning":
     "Dadurch wird die heruntergeladene Überschreibung für '{{name}}' entfernt und auf das integrierte Plugin zurückgesetzt.",
   "settings.pluginBuiltin": "Integriert",
@@ -3966,6 +3966,7 @@ const de: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "RFC3339-Zeitstempel der letzten Wiedergabe durch ein beliebiges Konto; fehlt mit Grund never_watched, wenn niemand ihn abgespielt hat, und ist unbekannt mit Grund play_time_missing (episode_play_time_missing bei Staffeln und Serien), wenn eine Wiedergabe keine erfasste Zeit hat, oder audience_not_read, wenn nicht alle Konten gelesen wurden",
   "settings.lifecyclePreviewFacts": "Vom Regelwerk gelesene Fakten",
+  "uiText.mON": "Überw.",
   "setup.sourceImportProgress": "Quellen werden importiert",
   "setup.sourceImportInvalidRequest":
     "Eine ausgewählte Quelle ist nicht verfügbar. Aktualisieren Sie die Quellensuche und wählen Sie sie erneut aus.",

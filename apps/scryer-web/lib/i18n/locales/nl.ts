@@ -2870,7 +2870,7 @@ const nl: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Terug naar bundled",
   "settings.pluginRevert": "Terugzetten",
   "settings.pluginUninstallWarning":
-    "het verwijderen van deze plugin verwijdert alle gerelateerde configuraties",
+    "Het verwijderen van deze plug-in wist al zijn instellingen definitief. Schakel de plug-in liever uit als je je instellingen wilt behouden.",
   "settings.pluginRevertToBundledWarning":
     "Dit verwijdert de gedownloade override voor '{{name}}' en zet terug naar de ingebouwde bundled plugin.",
   "settings.pluginBuiltin": "Ingebouwd",
@@ -4777,6 +4777,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "RFC3339-tijdstempel van de meest recente weergave door een willekeurig account; afwezig met reden never_watched wanneer niemand het heeft afgespeeld, en onbekend met reden play_time_missing (episode_play_time_missing bij seizoenen en series) wanneer een weergave geen vastgelegde tijd heeft, of audience_not_read wanneer niet alle accounts zijn gelezen",
   "settings.lifecyclePreviewFacts": "Feiten die de regel las",
+  "uiText.mON": "Monitor",
   "setup.sourceImportProgress": "Bronnen importeren",
   "setup.sourceImportInvalidRequest":
     "Een geselecteerde bron is niet beschikbaar. Vernieuw de bronnendetectie en selecteer de bron opnieuw.",

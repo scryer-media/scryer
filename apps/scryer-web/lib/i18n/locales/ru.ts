@@ -2760,7 +2760,7 @@ const ru: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Вернуться к встроенной версии",
   "settings.pluginRevert": "Вернуть",
   "settings.pluginUninstallWarning":
-    "Удаление этого плагина приведёт к удалению всех связанных с ним конфигураций.",
+    "Удаление этого плагина безвозвратно удалит все его настройки. Чтобы сохранить настройки, лучше отключите плагин.",
   "settings.pluginRevertToBundledWarning":
     "Загруженное переопределение для «{{name}}» будет удалено, после чего будет восстановлена встроенная версия плагина.",
   "settings.pluginBuiltin": "Встроенный",

@@ -2018,7 +2018,7 @@ const pt_BR: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Reverter para o integrado",
   "settings.pluginRevert": "Reverter",
   "settings.pluginUninstallWarning":
-    "Desinstalar '{{name}}' excluirá permanentemente toda a configuração associada. Se você deseja manter suas configurações, desabilite o plugin em vez disso.",
+    "Desinstalar este plugin exclui permanentemente todas as configurações dele. Para manter suas configurações, desative o plugin em vez disso.",
   "settings.pluginRevertToBundledWarning":
     "Isso remove a substituição baixada de '{{name}}' e volta para o plugin integrado.",
   "settings.pluginBuiltin": "Integrado",
@@ -3978,6 +3978,7 @@ const pt_BR: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Carimbo de data/hora RFC3339 da reprodução mais recente por qualquer conta; ausente com o motivo never_watched quando ninguém o reproduziu, e desconhecido com o motivo play_time_missing (episode_play_time_missing para temporadas e séries) quando uma reprodução não tem horário registrado, ou audience_not_read quando nem todas as contas foram lidas",
   "settings.lifecyclePreviewFacts": "Fatos que a regra leu",
+  "uiText.mON": "Monitor.",
   "setup.sourceImportProgress": "Importando fontes",
   "setup.sourceImportInvalidRequest":
     "Uma fonte selecionada não está disponível. Atualize a descoberta de fontes e selecione-a novamente.",

@@ -8118,7 +8118,7 @@ const en: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Revert to bundled",
   "settings.pluginRevert": "Revert",
   "settings.pluginUninstallWarning":
-    "deleting this plugin will delete all configurations related to it",
+    "Uninstalling this plugin permanently deletes all of its settings. To keep your settings, disable the plugin instead.",
   "settings.pluginRevertToBundledWarning":
     "This removes the downloaded override for '{{name}}' and reverts to the bundled built-in plugin.",
   "settings.pluginBuiltin": "Built-in",
@@ -13122,7 +13122,7 @@ const en: LocaleDictionary = {
   "uiText.queueing": "Queueing...",
   "uiText.more": "more",
   "uiText.noSubs": "No subs",
-  "uiText.mON": "MON.",
+  "uiText.mON": "Monit.",
   "uiText.oAuthApplications": "OAuth applications",
   "uiText.jellyfinPluginOAuth": "Jellyfin plugin OAuth",
   "uiText.createAStandaloneOAuthClientForTheJellyfinPluginThisDoesNotRequireAJellyfinMediaServerConnectionOrAccountLinking":
