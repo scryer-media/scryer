@@ -124,7 +124,7 @@ impl HttpMediaServerPlaybackProbe {
         if owner_sessions.is_empty() {
             return;
         }
-        let token = connection.api_key.as_deref().map(str::trim).unwrap_or("");
+        let token = connection.api_key.as_deref().map_or_default(str::trim);
         let key = (connection.id.clone(), token.to_string());
         let owner = {
             let mut owners = self.plex_owners.lock().await;
@@ -260,7 +260,7 @@ fn plex_sessions_status(body: &Value) -> PlaybackProbeStatus {
         .flatten()
         .map(plex_playing_media)
         .collect::<Vec<_>>();
-    let counted = size.map_or(0, |size| size as usize);
+    let counted = size.map_or_default(|size| size as usize);
     while sessions.len() < counted {
         sessions.push(PlayingMedia::Other {
             provider_item_id: None,

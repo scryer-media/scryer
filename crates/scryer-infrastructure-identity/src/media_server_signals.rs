@@ -732,15 +732,12 @@ impl HttpMediaServerSignalSource {
             .join("users/account.json")
             .map_err(|_| unreadable_listing())?;
         let body = self.fetch_json(url, SignalAuth::Plex(token), None).await?;
-        let ids = body
-            .get("user")
-            .map(|user| {
-                ["id", "uuid"]
-                    .into_iter()
-                    .filter_map(|key| user.get(key).and_then(scalar_string))
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+        let ids = body.get("user").map_or_default(|user| {
+            ["id", "uuid"]
+                .into_iter()
+                .filter_map(|key| user.get(key).and_then(scalar_string))
+                .collect::<Vec<_>>()
+        });
         if ids.is_empty() {
             return Err(SignalReadFailure::new(
                 reasons::RESPONSE_UNREADABLE,
@@ -5339,8 +5336,8 @@ mod tests {
             .and(header("X-Plex-Token", PLEX_TOKEN))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "MediaContainer": {
-                    "size": rows.as_array().map_or(0, Vec::len),
-                    "totalSize": rows.as_array().map_or(0, Vec::len),
+                    "size": rows.as_array().map_or_default(Vec::len),
+                    "totalSize": rows.as_array().map_or_default(Vec::len),
                     "Metadata": rows
                 }
             })))

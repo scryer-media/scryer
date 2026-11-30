@@ -180,9 +180,7 @@ fn non_empty(value: Option<String>) -> Option<String> {
 
 pub(super) fn client_authorization(connection_id: &str, user_id: Option<&str>) -> String {
     let connection_id = connection_id.replace(['"', '\\'], "");
-    let user = user_id
-        .map(|id| format!(" UserId=\"{}\",", id.replace(['"', '\\'], "")))
-        .unwrap_or_default();
+    let user = user_id.map_or_default(|id| format!(" UserId=\"{}\",", id.replace(['"', '\\'], "")));
     format!(
         "Emby{user} Client=\"{SCRYER_PRODUCT}\", Device=\"{SCRYER_PRODUCT}\", DeviceId=\"scryer-{connection_id}\", Version=\"{SCRYER_VERSION}\""
     )
@@ -236,8 +234,7 @@ async fn limited_bytes(response: Response, limit: usize, operation: &str) -> App
     let mut bytes = Vec::with_capacity(
         response
             .content_length()
-            .map(|length| length as usize)
-            .unwrap_or_default()
+            .map_or_default(|length| length as usize)
             .min(limit),
     );
     let mut stream = response.bytes_stream();
@@ -483,8 +480,7 @@ async fn authenticate_local(
             .user
             .name
             .as_deref()
-            .map(str::trim)
-            .unwrap_or_default()
+            .map_or_default(str::trim)
             .is_empty()
         || non_empty(auth.access_token.clone()).is_none()
         || non_empty(auth.server_id.clone()).is_none()
