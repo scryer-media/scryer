@@ -154,6 +154,8 @@ const ru: LocaleDictionary = {
     "Сервер раз за разом отклонял ссылки на загрузку файла.",
   "httpRelease.refusal.linkUnavailable":
     "Для файла так и не появилась ссылка на загрузку.",
+  "httpRelease.refusal.diskFull":
+    "Во время загрузки файла на диске закончилось место.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox отклонил API-токен.",
   "error.reason.TORBOX_PLAN_RESTRICTED":
     "Тариф TorBox не включает эту функцию.",

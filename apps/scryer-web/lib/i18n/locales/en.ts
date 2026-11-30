@@ -4547,6 +4547,8 @@ const en: LocaleDictionary = {
     "The server kept refusing the download links for a file.",
   "httpRelease.refusal.linkUnavailable":
     "No download link became available for a file.",
+  "httpRelease.refusal.diskFull":
+    "The disk ran out of space while a file was being downloaded.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox rejected the API token.",
   "error.reason.TORBOX_PLAN_RESTRICTED":
     "The TorBox plan does not include this feature.",
