@@ -9339,11 +9339,30 @@ async fn record_pack_identity_submission(
     source_title: &str,
     scope: SubmissionScope,
 ) {
+    record_pack_identity_submission_for(
+        download_submissions,
+        title_id,
+        item_id,
+        source_title,
+        scope,
+        crate::DownloadSubmissionPurpose::Standard,
+    )
+    .await;
+}
+
+async fn record_pack_identity_submission_for(
+    download_submissions: &TrackingDownloadSubmissionRepo,
+    title_id: &str,
+    item_id: &str,
+    source_title: &str,
+    scope: SubmissionScope,
+    purpose: crate::DownloadSubmissionPurpose,
+) {
     download_submissions
         .record_submission(DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
             title_id: title_id.to_string(),
-            purpose: crate::DownloadSubmissionPurpose::Standard,
+            purpose,
             facet: "series".to_string(),
             download_client_id: Some("primary".to_string()),
             download_client_type: "nzbget".to_string(),
@@ -27800,5 +27819,131 @@ async fn an_import_that_only_lost_to_the_library_is_refused() {
             assert!(result.release_refused, "{result:?}");
         }
         assert!(lower.exists(), "import leaves the refused source in place");
+    }
+}
+
+/// An operator's grab wins against the library copy and against a better
+/// download still in the queue: it replaces the library file instead of being
+/// refused, failed or blocklisted. Scryer's automatic grab of the same release
+/// still loses to the library copy, as before.
+#[tokio::test]
+async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
+    for (purpose, better_download_queued) in [
+        (crate::DownloadSubmissionPurpose::OperatorQueued, false),
+        (crate::DownloadSubmissionPurpose::OperatorQueued, true),
+        (crate::DownloadSubmissionPurpose::Standard, false),
+    ] {
+        let label = format!("{purpose:?}, better download queued: {better_download_queued}");
+        let (
+            FailClosedPackFixture {
+                app,
+                user,
+                title,
+                episode,
+                library_dir: _library_dir,
+                ..
+            },
+            submissions,
+        ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            ..Default::default()
+        })
+        .await;
+
+        let initial_source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(
+            initial_source.path(),
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+        );
+        let initial = series_pack_completed_download(
+            "operator-initial",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+            initial_source.path(),
+        );
+        let initial_result = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run")
+        };
+        assert_eq!(
+            initial_result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{label}"
+        );
+
+        if better_download_queued {
+            record_pack_identity_submission(
+                &submissions,
+                &title.id,
+                "operator-queued-better",
+                "Fail.Closed.Pack.S01E01.2160p.WEB-DL",
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            )
+            .await;
+        }
+
+        let source = tempfile::tempdir().expect("source tempdir");
+        write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv");
+        record_pack_identity_submission_for(
+            &submissions,
+            &title.id,
+            "operator-release",
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            SubmissionScope::EpisodeSet {
+                episode_ids: vec![episode.id.clone()],
+            },
+            purpose,
+        )
+        .await;
+        let completed = series_pack_completed_download(
+            "operator-release",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            source.path(),
+        );
+        let result = {
+            let _probe = probe_agrees_with_the_name(1280, 720);
+            crate::import::import::import_completed_download(&app, &user, &completed)
+                .await
+                .expect("second completed import should run")
+        };
+
+        assert!(!result.release_burned, "{label}: {result:?}");
+        if purpose == crate::DownloadSubmissionPurpose::OperatorQueued {
+            assert_eq!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(!result.release_refused, "{label}: {result:?}");
+            let files = app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&title.id)
+                .await
+                .expect("list media files");
+            let primaries = files
+                .iter()
+                .filter(|file| file.episode_id.as_deref() == Some(episode.id.as_str()))
+                .filter(|file| file.role.is_primary())
+                .collect::<Vec<_>>();
+            assert_eq!(primaries.len(), 1, "{label}: {files:?}");
+            assert!(
+                primaries[0].file_path.contains("720p"),
+                "{label}: the operator's release replaced the library copy: {files:?}"
+            );
+        } else {
+            assert_ne!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(result.release_refused, "{label}: {result:?}");
+        }
     }
 }

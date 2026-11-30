@@ -82,6 +82,14 @@ impl ImportOrigin {
         }
     }
 
+    /// An operator chose this release, so it wins against the library copy
+    /// and any download still in the queue: admission compares no scores and
+    /// the release replaces what it covers through the replace path. The
+    /// structural guard against dropping coverage still binds.
+    fn operator_grab_wins(self) -> bool {
+        self == Self::OperatorQueued
+    }
+
     fn rejection_disposition(self) -> RejectionDisposition {
         match self {
             Self::Automatic | Self::DownloaderObservation => RejectionDisposition::Blocklist,
@@ -113,20 +121,21 @@ impl ImportOrigin {
         refusal
     }
 
-    /// Whether a refusal blocks its release from being grabbed again. Only a
-    /// grab's file that lost the comparison with the library qualifies: a
-    /// download added by hand was never Scryer's to repeat, and an operator's
-    /// explicit import decision says nothing about the release.
+    /// Whether a refusal blocks its release from being grabbed again. Only an
+    /// automatic grab's file that lost the comparison with the library
+    /// qualifies: a download added by hand was never Scryer's to repeat, an
+    /// operator's grab never loses that comparison, and an operator's explicit
+    /// import decision says nothing about the release.
     fn blocks_release_that_lost_to_library(
         self,
         refusal: &ImportAdmissionRefusal,
         operator_intent: bool,
     ) -> bool {
-        let grabbed = match self {
-            Self::Automatic | Self::OperatorQueued => true,
-            Self::DownloaderObservation => false,
+        let automatic_grab = match self {
+            Self::Automatic => true,
+            Self::OperatorQueued | Self::DownloaderObservation => false,
         };
-        grabbed
+        automatic_grab
             && !operator_intent
             && refusal.lost_library_comparison
             && refusal.disposition == RejectionDisposition::Skip
@@ -390,7 +399,7 @@ pub(crate) async fn decide_import(
     match evaluate_import_admission(
         &subject,
         candidate,
-        input.operator_intent,
+        input.operator_intent || input.origin.operator_grab_wins(),
         &input.incumbent_rows,
         input.scope_label,
     ) {
@@ -1031,25 +1040,34 @@ mod tests {
         ];
         for reason in lost {
             assert!(lost_library_comparison(&reason), "{reason:?}");
-            for origin in [ImportOrigin::Automatic, ImportOrigin::OperatorQueued] {
-                let refusal =
-                    origin.hold_lost_library_comparison(library_comparison_refusal(reason.clone()));
-                assert!(
-                    origin.blocks_release_that_lost_to_library(&refusal, false),
-                    "{origin:?} {reason:?}"
-                );
-                assert!(
-                    !origin.blocks_release_that_lost_to_library(&refusal, true),
-                    "an operator's import decision blocks nothing: {reason:?}"
-                );
-            }
-            let origin = ImportOrigin::DownloaderObservation;
+            let origin = ImportOrigin::Automatic;
             let refusal =
                 origin.hold_lost_library_comparison(library_comparison_refusal(reason.clone()));
             assert!(
-                !origin.blocks_release_that_lost_to_library(&refusal, false),
-                "a download added by hand was never grabbed: {reason:?}"
+                origin.blocks_release_that_lost_to_library(&refusal, false),
+                "{reason:?}"
             );
+            assert!(
+                !origin.blocks_release_that_lost_to_library(&refusal, true),
+                "an operator's import decision blocks nothing: {reason:?}"
+            );
+            for (origin, why) in [
+                (
+                    ImportOrigin::OperatorQueued,
+                    "an operator's grab never loses to the library",
+                ),
+                (
+                    ImportOrigin::DownloaderObservation,
+                    "a download added by hand was never grabbed",
+                ),
+            ] {
+                let refusal =
+                    origin.hold_lost_library_comparison(library_comparison_refusal(reason.clone()));
+                assert!(
+                    !origin.blocks_release_that_lost_to_library(&refusal, false),
+                    "{why}: {reason:?}"
+                );
+            }
         }
         for reason in not_lost {
             assert!(!lost_library_comparison(&reason), "{reason:?}");
