@@ -1,6 +1,7 @@
 use scryer_application::{AppError, MetadataGateway, TitleExternalRef};
 use scryer_domain::ExternalId;
 use serde_json::json;
+use std::assert_matches;
 use wiremock::matchers::{method, path, query_param};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
@@ -137,8 +138,8 @@ async fn an_unknown_chart_is_an_error_not_an_empty_list() {
         .list_chart_items("tmdb", "tmdb.missing", "global", 250, "eng")
         .await
         .expect_err("unknown chart");
-    assert!(
-        matches!(&error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } if message == "unknown chart")
+    assert_matches!(
+        &error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } if message == "unknown chart"
     );
 }
 

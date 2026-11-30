@@ -7242,6 +7242,7 @@ mod tests {
     use scryer_infrastructure_datastore::postgres::PostgresServices;
     use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
     use serde_json::json;
+    use std::assert_matches;
 
     fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
         labels
@@ -12402,8 +12403,8 @@ mod tests {
         let subjects = plan
             .iter()
             .position(|detail| detail.starts_with("SEARCH subjects"));
-        assert!(
-            matches!((links, subjects), (Some(links), Some(subjects)) if links < subjects),
+        assert_matches!(
+            (links, subjects), (Some(links), Some(subjects)) if links < subjects,
             "the matched count reads an item's links before the run's subjects: {plan:?}"
         );
         drop(store);

@@ -2628,6 +2628,7 @@ mod tests {
         DiscoverySubjectInput, MetadataGateway, TitleCredit,
     };
     use serde_json::json;
+    use std::assert_matches;
 
     #[test]
     fn gateway_external_ids_carry_the_entity_kind() {
@@ -4185,11 +4186,11 @@ mod tests {
             })
             .await
             .expect_err("an auth rejection must not fall back to an anonymous request");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. }
                 if message == "SMG instance auth enrollment failed: SMG enrollment persistence is not implemented for this datastore engine"
-        ));
+        );
 
         let requests = server
             .received_requests()
@@ -4224,11 +4225,11 @@ mod tests {
             })
             .await
             .expect_err("public discovery must require configured instance auth");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. }
                 if message == "metadata gateway discovery requests require configured instance auth enrollment"
-        ));
+        );
         assert!(
             server
                 .received_requests()
