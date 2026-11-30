@@ -885,6 +885,13 @@ fn settle_sync(
 
 /// Matched on the errno as well as the kind: std reports macOS `ENOTSUP`
 /// (errno 45) as `Uncategorized`, not `Unsupported`.
+#[cfg_attr(
+    not(unix),
+    expect(
+        clippy::needless_bool,
+        reason = "the unix errno check sits after the early return and is compiled out here"
+    )
+)]
 fn is_unsupported_sync_error(error: &io::Error) -> bool {
     if error.kind() == io::ErrorKind::Unsupported {
         return true;
