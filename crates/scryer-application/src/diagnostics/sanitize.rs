@@ -756,10 +756,7 @@ impl Sanitizer {
                 return None;
             }
             let raw_value = captures.get(2)?.as_str();
-            let (quoted, inner) = match raw_value
-                .strip_prefix('"')
-                .and_then(|rest| rest.strip_suffix('"'))
-            {
+            let (quoted, inner) = match raw_value.strip_circumfix('"', '"') {
                 Some(inner) => (true, inner),
                 None => (false, raw_value),
             };

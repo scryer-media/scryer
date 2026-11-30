@@ -1516,10 +1516,7 @@ pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections:
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
-        let Some(output_name) = name
-            .strip_prefix(".source-replacements-")
-            .and_then(|name| name.strip_suffix(".json"))
-        else {
+        let Some(output_name) = name.strip_circumfix(".source-replacements-", ".json") else {
             continue;
         };
         if !is_workspace_output_dir_name(output_name) {
