@@ -38,6 +38,75 @@ impl MediaServerConnectionStore {
     fn encryption_key(&self) -> AppResult<Option<EncryptionKey>> {
         current_encryption_key(&self.encryption_key)
     }
+
+    /// Mappings for `(kind, id)` pairs, on one connection when
+    /// `connection_id` is given, ordered by kind, id and connection.
+    async fn playback_items_for_entities(
+        &self,
+        connection_id: Option<&str>,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+        if entities.is_empty() {
+            return Ok(Vec::new());
+        }
+        // One `entity_id IN (...)` list per kind, kinds in byte order.
+        let mut ids_by_kind: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+        for (entity_kind, entity_id) in entities {
+            ids_by_kind
+                .entry(entity_kind.as_str())
+                .or_default()
+                .push(entity_id.clone());
+        }
+        let exec = self.datastore.read_exec();
+        let connection_binds = usize::from(connection_id.is_some());
+        let limit = max_binds(&exec);
+        let connection_arg = connection_id.map(|id| SqlArg::Text(id.to_string()));
+
+        // Everything fits: one statement, ordered by the database.
+        if entities.len() + ids_by_kind.len() + connection_binds <= limit {
+            let mut predicates = Vec::with_capacity(ids_by_kind.len());
+            let mut args = Vec::with_capacity(entities.len() + ids_by_kind.len() + 1);
+            args.extend(connection_arg.clone());
+            for (entity_kind, ids) in &ids_by_kind {
+                predicates.push(playback_kind_predicate(ids.len()));
+                args.push(SqlArg::Text((*entity_kind).to_string()));
+                args.extend(ids.iter().cloned().map(SqlArg::Text));
+            }
+            let sql = playback_items_sql(connection_id.is_some(), &predicates.join(" OR "));
+            let rows = SqlRuntime::fetch_all(exec, &sql, &args).await?;
+            return rows.iter().map(row_to_playback_item).collect();
+        }
+
+        // Past the bind limit each kind's ids are distinct, in byte order and
+        // split into consecutive chunks, so reading the kinds in order and each
+        // kind's chunks in order keeps `entity_kind, entity_id, connection_id`
+        // across the whole result.
+        let mut items = Vec::new();
+        for (entity_kind, ids) in &ids_by_kind {
+            let (ids, per_statement) = id_list_statements(
+                ids,
+                1,
+                1 + connection_binds,
+                limit,
+                PLAYBACK_ENTITY_ID_CHUNK,
+            );
+            for chunk in ids.chunks(per_statement) {
+                let sql = playback_items_sql(
+                    connection_id.is_some(),
+                    &playback_kind_predicate(chunk.len()),
+                );
+                let mut args = Vec::with_capacity(chunk.len() + 2);
+                args.extend(connection_arg.clone());
+                args.push(SqlArg::Text((*entity_kind).to_string()));
+                args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+                for row in &rows {
+                    items.push(row_to_playback_item(row)?);
+                }
+            }
+        }
+        Ok(items)
+    }
 }
 
 #[async_trait]
@@ -183,54 +252,16 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
         &self,
         entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        if entities.is_empty() {
-            return Ok(Vec::new());
-        }
-        // One `entity_id IN (...)` list per kind, kinds in byte order.
-        let mut ids_by_kind: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
-        for (entity_kind, entity_id) in entities {
-            ids_by_kind
-                .entry(entity_kind.as_str())
-                .or_default()
-                .push(entity_id.clone());
-        }
-        let exec = self.datastore.read_exec();
-        let limit = max_binds(&exec);
+        self.playback_items_for_entities(None, entities).await
+    }
 
-        // Everything fits: one statement, ordered by the database.
-        if entities.len() + ids_by_kind.len() <= limit {
-            let mut predicates = Vec::with_capacity(ids_by_kind.len());
-            let mut args = Vec::with_capacity(entities.len() + ids_by_kind.len());
-            for (entity_kind, ids) in &ids_by_kind {
-                predicates.push(playback_kind_predicate(ids.len()));
-                args.push(SqlArg::Text((*entity_kind).to_string()));
-                args.extend(ids.iter().cloned().map(SqlArg::Text));
-            }
-            let sql = playback_items_sql(&predicates.join(" OR "));
-            let rows = SqlRuntime::fetch_all(exec, &sql, &args).await?;
-            return rows.iter().map(row_to_playback_item).collect();
-        }
-
-        // Past the bind limit each kind's ids are distinct, in byte order and
-        // split into consecutive chunks, so reading the kinds in order and each
-        // kind's chunks in order keeps `entity_kind, entity_id, connection_id`
-        // across the whole result.
-        let mut items = Vec::new();
-        for (entity_kind, ids) in &ids_by_kind {
-            let (ids, per_statement) =
-                id_list_statements(ids, 1, 1, limit, PLAYBACK_ENTITY_ID_CHUNK);
-            for chunk in ids.chunks(per_statement) {
-                let sql = playback_items_sql(&playback_kind_predicate(chunk.len()));
-                let mut args = Vec::with_capacity(chunk.len() + 1);
-                args.push(SqlArg::Text((*entity_kind).to_string()));
-                args.extend(chunk.iter().cloned().map(SqlArg::Text));
-                let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-                for row in &rows {
-                    items.push(row_to_playback_item(row)?);
-                }
-            }
-        }
-        Ok(items)
+    async fn list_playback_items_for_entities_on_connection(
+        &self,
+        connection_id: Option<&str>,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+        self.playback_items_for_entities(connection_id, entities)
+            .await
     }
 
     async fn list_playback_items_for_provider_items(
@@ -252,10 +283,13 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
             ids.sort();
             ids.dedup();
             for chunk in ids.chunks(PLAYBACK_ENTITY_ID_CHUNK) {
-                let sql = playback_items_sql(&format!(
-                    "connection_id = {{}} AND provider_item_id IN ({})",
-                    vec!["{}"; chunk.len()].join(", ")
-                ));
+                let sql = playback_items_sql(
+                    false,
+                    &format!(
+                        "connection_id = {{}} AND provider_item_id IN ({})",
+                        vec!["{}"; chunk.len()].join(", ")
+                    ),
+                );
                 let mut args = Vec::with_capacity(chunk.len() + 1);
                 args.push(SqlArg::Text(connection_id.to_string()));
                 args.extend(chunk.iter().cloned().map(SqlArg::Text));
@@ -595,11 +629,18 @@ fn playback_kind_predicate(ids: usize) -> String {
     )
 }
 
-fn playback_items_sql(predicate: &str) -> String {
+/// The mapping rows matching `predicate`, narrowed to one connection when
+/// `on_connection` is set (its bind comes first).
+fn playback_items_sql(on_connection: bool, predicate: &str) -> String {
+    let connection = if on_connection {
+        "connection_id = {} AND "
+    } else {
+        ""
+    };
     format!(
         "SELECT connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
            FROM media_server_playback_items
-          WHERE {predicate}
+          WHERE {connection}({predicate})
           ORDER BY entity_kind, entity_id, connection_id"
     )
 }
