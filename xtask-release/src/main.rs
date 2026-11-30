@@ -1524,7 +1524,7 @@ fn sort_and_validate_archive_members(
 ) -> Result<()> {
     members.sort_by(|left, right| left.path.cmp(&right.path));
     if let Some(duplicate) = members
-        .windows(2)
+        .array_windows::<2>()
         .find(|pair| pair[0].path == pair[1].path)
         .map(|pair| &pair[0].path)
     {
