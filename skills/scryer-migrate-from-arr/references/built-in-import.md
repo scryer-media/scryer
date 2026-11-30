@@ -222,7 +222,8 @@ file without a grabbed release name, indexer source or prior Arr evidence, the
 scan fills empty release fields and preserves its role and episode links.
 The scan skips and counts conflicts, continues with other titles, and applies
 monitored state. It ignores an unfinished snapshot and leaves it in place.
-Scryer's successful media analysis replaces the technical details Arr supplied. The
+Scryer's scan uses measured media details. If it cannot determine resolution or
+video codec, it keeps the stored label for that field. The
 release name, group, source classification and revision remain available for upgrade
 decisions. The scan summary reports direct matches, matches supplemented by linked
 download history and files whose evidence conflicted.
