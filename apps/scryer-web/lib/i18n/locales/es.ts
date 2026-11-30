@@ -1,19 +1,376 @@
 import type { LocaleDictionary } from "../types";
 
 const es: LocaleDictionary = {
+  "settings.defaultMonitorType":
+    "Monitorización predeterminada para títulos nuevos",
+  "settings.defaultMonitorTypeHelp":
+    "Selección inicial al añadir o solicitar un título. Los títulos existentes y las suscripciones a listas no cambian.",
+  "settings.libraryDefaultTitleTags": "Etiquetas para títulos nuevos",
+  "settings.libraryDefaultTitleTagsHelp":
+    "Se añaden a cada título que se agrega a esta biblioteca, ya sea a mano, desde una lista o al aprobar una solicitud. Los títulos encontrados por un escaneo de la biblioteca y los que ya están aquí no cambian.",
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Esta versión de Prowlarr no es compatible. Actualiza Prowlarr a la 2.0 o posterior.",
+  "error.reason.ACQUISITION_PROXY_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del proxy.",
+  "error.reason.ACQUISITION_PROXY_REPOSITORY_UNAVAILABLE":
+    "El cliente de descarga tiene asignado un proxy, pero el repositorio de proxies no está conectado.",
+  "error.reason.ACQUISITION_RECOVERY_SEARCH_JOB_NOT_FOUND":
+    "No se encontró la tarea de búsqueda de recuperación.",
+  "error.reason.ACQUISITION_RELEASE_DOWNLOAD_URL_INVALID":
+    "La URL de descarga del lanzamiento no es válida.",
+  "error.reason.ACQUISITION_RELEASE_FLAG_UNSUPPORTED":
+    "Indicador de lanzamiento no compatible.",
+  "error.reason.ACQUISITION_RELEASE_NAME_SOURCE_REQUIRED_INVALID":
+    "El nombre y el origen del lanzamiento son obligatorios y deben tener una longitud limitada.",
+  "error.reason.ACQUISITION_RELEASE_PROTOCOL_REQUIRED":
+    "Un cliente seleccionado requiere un protocolo de lanzamiento.",
+  "error.reason.ACQUISITION_RELEASE_SIZE_OUT_OF_RANGE":
+    "El tamaño del lanzamiento no debe ser negativo.",
+  "error.reason.ACQUISITION_RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT":
+    "La URL o la lista de indicadores del lanzamiento supera el límite de entrada.",
+  "error.reason.ACQUISITION_RELEASE_URL_INVALID":
+    "La URL del lanzamiento debe usar HTTP, HTTPS o un magnet válido.",
+  "error.reason.ACQUISITION_REPLACEMENT_PASSWORD_REQUIRED":
+    "Se requiere la contraseña de reemplazo.",
+  "error.reason.ACQUISITION_RESOLVED_NZB_INVALID":
+    "Los bytes del NZB resuelto no son válidos.",
+  "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
+    "No se encontró el cliente de descarga enrutado.",
+  "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
+    "SABnzbd requiere una clave de API o un usuario y contraseña.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
     "No se encontró este elemento buscado. Actualiza la página.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED":
+    "El actor de la búsqueda está desactivado.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
+    "El actor de la búsqueda ya no existe.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_UNAVAILABLE":
+    "El actor de la búsqueda no está disponible.",
+  "error.reason.ACQUISITION_SEARCH_FACET_INVALID":
+    "Tipo de búsqueda guardado no válido.",
+  "error.reason.ACQUISITION_SEARCH_FACET_REQUIRED":
+    "Se requiere el tipo de búsqueda.",
+  "error.reason.ACQUISITION_SEARCH_FACET_UNSUPPORTED":
+    "Tipo de búsqueda no compatible.",
+  "error.reason.ACQUISITION_SEARCH_RUNNING":
+    "Ya hay una búsqueda de adquisición en curso.",
+  "error.reason.ACQUISITION_SEARCH_VERSION_UNSUPPORTED":
+    "Versión de búsqueda guardada no compatible.",
+  "error.reason.ACQUISITION_SEASON_EPISODE_INVALID":
+    "La temporada y el episodio deben incluir valores numéricos.",
+  "error.reason.ACQUISITION_SEASON_EPISODE_REQUIRED":
+    "Se requieren la temporada y el episodio.",
+  "error.reason.ACQUISITION_SEASON_INVALID":
+    "La temporada debe ser un número entero.",
+  "error.reason.ACQUISITION_SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS":
+    "El sujeto de la búsqueda del pack de temporada no tiene ningún título ni ID externos que se puedan buscar.",
+  "error.reason.ACQUISITION_SEASON_VALUE_INVALID":
+    "Valor de temporada no válido.",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NAME_CONFLICT":
+    "Ya existe un perfil de compartición con este nombre.",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NOT_FOUND":
+    "No se encontró el perfil de compartición.",
+  "error.reason.ACQUISITION_SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT":
+    "La biblioteca seleccionada no está disponible o no es compatible con este endpoint.",
+  "error.reason.ACQUISITION_SELECTED_SEASON_NO_LONGER_MATCHES_TITLE":
+    "La temporada seleccionada ya no coincide con este título. Actualiza el título e inténtalo de nuevo.",
+  "error.reason.ACQUISITION_SERIES_MOVIE_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE":
+    "El sujeto de la búsqueda de la película de la serie no tiene ningún título que se pueda buscar.",
+  "error.reason.ACQUISITION_STAGED_PAYLOAD_TOO_LARGE":
+    "La carga supera el límite de tamaño de preparación.",
+  "error.reason.ACQUISITION_TITLE_BEING_MOVED_SEARCH_UNAVAILABLE":
+    "Este título se está moviendo. La búsqueda estará disponible cuando termine el traslado.",
+  "error.reason.ACQUISITION_TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.ACQUISITION_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "No se encontró el título seleccionado.",
+  "error.reason.ACQUISITION_TITLE_NO_NAME_EXTERNAL_IDS":
+    "El título no tiene nombre ni ID externos.",
+  "error.reason.ACQUISITION_TRANSPORT_PROXY_INVALID":
+    "La configuración del proxy de transporte asignado no es válida.",
+  "error.reason.ACQUISITION_WANTED_ITEM_NOT_FOUND":
+    "No se encontró el elemento buscado.",
+  "error.reason.ACQUISITION_WANTED_KIND_INVALID":
+    "Tipo de elemento buscado guardado no válido.",
+  "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
+    "Identidad de tarea de Weaver no válida.",
+  "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID":
+    "Id de tarea de Weaver no válido.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "Este Weaver es demasiado antiguo para torrents. Actualiza Weaver para usarlo con torrents.",
+  "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
+    "Las claves de API están restringidas a los usuarios que gestionan los ajustes del sistema.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
+    "Las declaraciones de claves de API de desarrollo deben tener ID de búsqueda únicos.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATION_INVALID":
+    "Declaración de clave de API de desarrollo no válida.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY":
+    "El ID de búsqueda de la clave de API de desarrollo coincide con una clave gestionada por un usuario.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_DIFFERENT_SECRET":
+    "El ID de búsqueda de la clave de API de desarrollo tiene un secreto distinto.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST":
+    "El propietario de la clave de API de desarrollo no existe.",
+  "error.reason.API_KEY_ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS":
+    "Las claves de API cargadas desde el entorno se gestionan con SCRYER_DEV_API_KEYS.",
+  "error.reason.API_KEY_EXPIRED_REVOKED":
+    "La clave de API ha caducado o ha sido revocada.",
+  "error.reason.API_KEY_LABEL_CONTROL_CHARACTER":
+    "La etiqueta de la clave de API no debe contener caracteres de control.",
+  "error.reason.API_KEY_LABEL_REQUIRED":
+    "Se requiere una etiqueta para la clave de API.",
+  "error.reason.API_KEY_LABEL_TOO_LONG":
+    "La etiqueta de la clave de API no debe superar los 120 caracteres.",
+  "error.reason.API_KEY_OWNER_DISABLED":
+    "El propietario de la clave de API está desactivado.",
+  "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
+    "El propietario de la clave de API ya no existe.",
+  "error.reason.API_KEY_VALUE_INVALID": "Clave de API no válida.",
+  "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "El aviso de actualización de la aplicación no está disponible.",
+  "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
+    "Se rechaza sobrescribir una copia de seguridad existente de la aplicación.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedTag no coincide con el aviso de actualización actual de la aplicación.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_REQUIRED":
+    "ExpectedTag no debe estar vacío.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedVersion no coincide con el aviso de actualización actual de la aplicación.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_INVALID":
+    "ExpectedVersion debe ser estrictamente más reciente que la versión en ejecución.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_REQUIRED":
+    "ExpectedVersion no debe estar vacío.",
+  "error.reason.APPLICATION_UPGRADE_INSTALLATION_UNAVAILABLE":
+    "Esta instalación no es apta para la actualización de la aplicación.",
+  "error.reason.APPLICATION_UPGRADE_INSTALLER_DIGEST_INVALID":
+    "Resumen del instalador no válido.",
+  "error.reason.APPLICATION_UPGRADE_INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE":
+    "No hay suficiente espacio libre para la actualización de la aplicación.",
+  "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
+    "Ya hay una tarea de actualización de la aplicación en curso.",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
+    "El diario de actualización de la aplicación registra una fase no compatible.",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":
+    "El diario de actualización de la aplicación usa un esquema no compatible.",
+  "error.reason.APPLICATION_UPGRADE_NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "No hay ningún aviso de actualización de la aplicación disponible.",
+  "error.reason.APPLICATION_UPGRADE_RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY":
+    "El ejecutable en ejecución no tiene directorio principal.",
+  "error.reason.APPLICATION_UPGRADE_RUN_NOT_FOUND":
+    "No se encontró la ejecución de la actualización de la aplicación.",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG":
+    "La etiqueta del manifiesto de actualización no coincide con expectedTag.",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION":
+    "La versión del manifiesto de actualización no coincide con expectedVersion.",
+  "error.reason.AUTHORIZATION_ACTION_PERMISSION_DENIED":
+    "No tienes permiso para realizar esta acción.",
+  "error.reason.AUTHORIZATION_LIBRARY_ACCESS_DENIED":
+    "No tienes acceso a esta biblioteca.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA":
+    "Poner en cola archivos adicionales no puede reemplazar los medios existentes.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET":
+    "Poner en cola archivos adicionales aún no admite ámbitos de colección.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE":
+    "Poner en cola archivos adicionales requiere un ámbito de título o de episodio.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES":
+    "Poner en cola archivos adicionales solo admite ámbitos de título y de un solo episodio.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
+    "Poner en cola archivos adicionales por título solo admite títulos de película.",
+  "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
+    "La búsqueda del mejor lanzamiento no es compatible con ámbitos de colección.",
+  "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
+    "No se encontró la entrada de la lista de bloqueo.",
+  "error.reason.CATALOG_CHANGING_TITLE_FACET_UNSUPPORTED":
+    "No se puede cambiar el tipo de un título porque los títulos no pueden moverse entre bibliotecas.",
+  "error.reason.CATALOG_COLLECTION_FIELD_REQUIRED":
+    "Se debe proporcionar al menos un campo de la colección.",
+  "error.reason.CATALOG_COLLECTION_INDEX_REQUIRED":
+    "Se requiere el índice de la colección.",
+  "error.reason.CATALOG_COLLECTION_NOT_FOUND": "No se encontró la colección.",
+  "error.reason.CATALOG_COLLECTION_TYPE_REQUIRED":
+    "Se requiere el tipo de colección.",
+  "error.reason.CATALOG_COLLECTION_TYPE_UNKNOWN":
+    "Tipo de colección desconocido.",
+  "error.reason.CATALOG_CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG":
+    "Falta en el catálogo un perfil de calidad configurado.",
+  "error.reason.CATALOG_DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK":
+    "Se requiere confirmar la vista previa de eliminación antes de eliminar archivos del disco.",
+  "error.reason.CATALOG_DOWNLOAD_ALREADY_QUEUED_TITLE":
+    "Ya hay una descarga en cola para este título.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DISABLED":
+    "El cliente de descarga seleccionado está desactivado.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DOES_NOT_EXIST":
+    "El cliente de descarga seleccionado no existe.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "El cliente de descarga seleccionado no es apto.",
+  "error.reason.CATALOG_EPISODE_FIELD_REQUIRED":
+    "Se debe proporcionar al menos un campo del episodio.",
+  "error.reason.CATALOG_EPISODE_MISSING_EPISODE_NUMBER":
+    "Al episodio le falta el número de episodio.",
+  "error.reason.CATALOG_EPISODE_MISSING_SEASON_NUMBER":
+    "Al episodio le falta el número de temporada.",
+  "error.reason.CATALOG_EPISODE_NOT_FOUND": "No se encontró el episodio.",
+  "error.reason.CATALOG_EPISODE_SEARCHES_REQUIRE_SEASON":
+    "Las búsquedas de episodios requieren una temporada.",
+  "error.reason.CATALOG_EPISODE_TYPE_REQUIRED":
+    "Se requiere el tipo de episodio.",
+  "error.reason.CATALOG_EPISODE_TYPE_UNKNOWN": "Tipo de episodio desconocido.",
+  "error.reason.CATALOG_EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE":
+    "Ya no es seguro reemplazar la descarga existente.",
+  "error.reason.CATALOG_ID_ALREADY_ASSIGNED_TITLE":
+    "Este id externo ya está asignado a otro título.",
+  "error.reason.CATALOG_INDEXER_UNKNOWN":
+    "Uno de los indexadores seleccionados es desconocido.",
+  "error.reason.CATALOG_INTERACTIVE_RELEASE_SEARCH_NOT_FOUND":
+    "No se encontró la búsqueda interactiva de lanzamientos.",
+  "error.reason.CATALOG_LIBRARY_NOT_FOUND": "No se encontró la biblioteca.",
+  "error.reason.CATALOG_LISTED_BOTH_ADD_REMOVE":
+    "Una etiqueta figura a la vez para añadir y para quitar; elige una opción.",
+  "error.reason.CATALOG_MAGNET_LINK_NO_FILE_DOWNLOAD":
+    "Este lanzamiento es un enlace magnet y no tiene ningún archivo que descargar.",
+  "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
+    "Ya hay una eliminación en curso para este archivo multimedia.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
+    "No se encontró el archivo multimedia.",
+  "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
+    "El idioma de los metadatos debe ser eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces o rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
     "La disponibilidad mínima debe ser announced, in_cinemas o released.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
+    "La disponibilidad mínima solo es válida para títulos de película.",
+  "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
+    "Se pueden descargar como máximo 50 lanzamientos a la vez.",
+  "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND":
+    "No se encontró la entidad de la película.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG no devolvió metadatos para esta película.",
+  "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "Las búsquedas de películas no pueden incluir temporada ni episodio.",
+  "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
+    "El título de la película no tiene una ruta de carpeta canónica.",
+  "error.reason.CATALOG_NOT_DEFINED_TAG":
+    "Esta etiqueta no está definida; un administrador tiene que añadirla en Ajustes antes de que se pueda aplicar.",
+  "error.reason.CATALOG_NO_QUALITY_PROFILE_NOT_CONFIGURED":
+    "No hay ningún perfil de calidad configurado; elige un perfil global, de categoría, de biblioteca o de título.",
+  "error.reason.CATALOG_NO_USABLE_DOWNLOAD_SOURCE":
+    "Este lanzamiento no tiene ningún origen de descarga utilizable.",
+  "error.reason.CATALOG_PENDING_RENAME_REFERS_MISSING_TITLE_TAG":
+    "Un cambio de nombre pendiente hace referencia a una etiqueta de título que ya no existe.",
+  "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
+    "El archivo de película principal solo se puede establecer para títulos de película, archivos de películas de series o archivos de episodios.",
+  "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
+    "Proporciona exactamente uno: el id del título o la consulta.",
+  "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
+    "Selecciona al menos un lanzamiento para descargar.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Este lanzamiento ya no está en los resultados de búsqueda. Vuelve a buscar.",
+  "error.reason.CATALOG_RELEASE_NO_PROTOCOL":
+    "El lanzamiento no tiene protocolo.",
+  "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
+    "El lanzamiento no tiene ningún origen de descarga utilizable.",
+  "error.reason.CATALOG_RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE":
+    "El tamaño del lanzamiento no coincide con el candidato firmado.",
+  "error.reason.CATALOG_ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY":
+    "RootFolderId debe hacer referencia a una raíz de la biblioteca del título.",
+  "error.reason.CATALOG_ROOT_REQUIRED":
+    "La biblioteca del título debe tener al menos una carpeta raíz.",
+  "error.reason.CATALOG_SEARCH_QUERY_REQUIRED":
+    "Se requiere una consulta de búsqueda.",
+  "error.reason.CATALOG_SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER":
+    "El archivo seleccionado está fuera de la carpeta de película canónica del título.",
+  "error.reason.CATALOG_SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT":
+    "Los archivos de lanzamiento seleccionados superan el límite de 64 MiB del paquete de descarga.",
+  "error.reason.CATALOG_SERIES_MOVIE_DOES_NOT_BELONG_TITLE":
+    "La película de la serie no pertenece al título.",
+  "error.reason.CATALOG_SERIES_MOVIE_LINK_NOT_FOUND":
+    "No se encontró el vínculo de la película de la serie.",
+  "error.reason.CATALOG_SERIES_MOVIE_NOT_FOUND":
+    "No se encontró la película de la serie.",
+  "error.reason.CATALOG_SERIES_MOVIE_REQUIRED":
+    "Se debe proporcionar al menos una película de la serie.",
+  "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "Las búsquedas de películas de series no pueden incluir temporada ni episodio.",
   "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
     "El ID de SMG debe ser un número positivo.",
+  "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND":
+    "SMG no tiene ninguna serie para este título.",
+  "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID":
+    "JSON de instantánea no válido.",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS":
+    "Falta el título de la instantánea o es ambiguo.",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_NO_LONGER_EXISTS":
+    "El título de la instantánea ya no existe.",
+  "error.reason.CATALOG_TAG_ADD_REMOVE_REQUIRED":
+    "Se debe proporcionar al menos una etiqueta para añadir o quitar.",
+  "error.reason.CATALOG_TITLES_NO_SERIES_METADATA":
+    "Los títulos de este tipo no tienen metadatos de serie.",
+  "error.reason.CATALOG_TITLE_CARRY_MOST_TAGS":
+    "Un título puede llevar como máximo 50 etiquetas; este cambio lo dejaría con más.",
+  "error.reason.CATALOG_TITLE_FACET_UNSUPPORTED":
+    "Tipo de título no compatible.",
+  "error.reason.CATALOG_TITLE_FIELD_REQUIRED":
+    "Se debe proporcionar al menos un campo del título.",
+  "error.reason.CATALOG_TITLE_IDENTITY_REQUIRED":
+    "Se requiere una identidad de título.",
+  "error.reason.CATALOG_TITLE_NAME_REQUIRED":
+    "Se requiere el nombre del título.",
+  "error.reason.CATALOG_TITLE_REQUIRED":
+    "Se debe proporcionar al menos un título.",
+  "error.reason.CATALOG_TITLE_TAG_CHANGED_WHILE_RENAME_PENDING":
+    "Una etiqueta de título cambió mientras su cambio de nombre estaba pendiente.",
+  "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
+    "Demasiadas búsquedas interactivas simultáneas.",
   "error.reason.CATALOG_TVDB_ID_INVALID": "El ID de TVDB debe ser un número.",
+  "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
+    "Una transición de candidato debe indicar los estados que espera.",
+  "error.reason.CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED":
+    "La finalización de un paso de acción del ciclo de vida debe llevar un resultado de intento.",
+  "error.reason.CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE":
+    "La regla de ciclo de vida ya tiene un candidato activo para el título.",
+  "error.reason.CONFIGURATION_LIFECYCLE_CANDIDATE_PAGE_TOO_LARGE":
+    "El progreso de la secuencia del ciclo de vida acepta como máximo 100 candidatos por página.",
+  "error.reason.CONFIGURATION_LIFECYCLE_DISPATCH_STATE_INVALID":
+    "Un envío genérico de tarea del ciclo de vida debe comenzar en estado de envío.",
+  "error.reason.CONFIGURATION_LIFECYCLE_FAILED_STEP_ID_REQUIRED":
+    "Al marcador de secuencia del ciclo de vida fallida le falta el id del paso fallido.",
+  "error.reason.CONFIGURATION_LIFECYCLE_JOB_RUN_ID_REQUIRED":
+    "Los recibos aceptados de tareas del ciclo de vida requieren un id de ejecución de tarea real.",
+  "error.reason.CONFIGURATION_LIFECYCLE_MEMBERSHIP_TERMINAL":
+    "La pertenencia a la secuencia del ciclo de vida es terminal hasta que se confirme una no coincidencia.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RECEIPT_EXPECTED_STATES_REQUIRED":
+    "Una transición de recibo de tarea del ciclo de vida debe indicar los estados esperados.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RECEIPT_PAGE_TOO_LARGE":
+    "La proyección de recibos de la secuencia del ciclo de vida acepta como máximo 700 pasos.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
+    "Un paso de acción del ciclo de vida reintentado debe avanzar su intento.",
+  "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
+    "Esta regla de ciclo de vida tiene candidatos activos o historial de acciones; desactívala en su lugar.",
+  "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
+    "El paso de acción del ciclo de vida no coincide con la identidad de secuencia guardada.",
+  "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
+    "La reclamación de un paso de acción del ciclo de vida debe iniciar un intento en ejecución no negativo.",
+  "error.reason.CONFIGURATION_LIFECYCLE_STEP_PREFIX_MISMATCH":
+    "El marcador de secuencia del ciclo de vida fallida no conserva su prefijo de pasos.",
+  "error.reason.CONFIGURATION_LIFECYCLE_STEP_TARGET_INVALID":
+    "La reclamación de un paso de acción del ciclo de vida tiene una identidad de destino no válida.",
+  "error.reason.CONFIGURATION_LIFECYCLE_SUCCESS_EVIDENCE_INCOMPLETE":
+    "Al marcador de secuencia del ciclo de vida correcta le falta evidencia completa de los pasos.",
+  "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_EVIDENCE_MISMATCH":
+    "El marcador terminal del ciclo de vida no coincide con la evidencia de pasos guardada.",
+  "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STATE_MISMATCH":
+    "El marcador terminal de la secuencia del ciclo de vida y el estado terminal del candidato no coinciden.",
+  "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STEP_IDS_INVALID":
+    "El marcador terminal de la secuencia del ciclo de vida tiene ids de paso esperados no válidos.",
+  "error.reason.CONFIGURATION_PLUGIN_NOT_INSTALLED":
+    "El plugin ya no está instalado.",
+  "error.reason.CONFIGURATION_PLUGIN_SETTINGS_PLUGIN_REQUIRED":
+    "Los ajustes del plugin requieren un plugin instalado.",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_REPLACEMENT_SCOPE_REQUIRED":
+    "Se requiere un ámbito para reemplazar los perfiles de calidad.",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_SCOPE_REQUIRED":
+    "Se requiere un ámbito para listar los perfiles de calidad.",
+  "error.reason.CONFIGURATION_RULE_COPY_SOURCE_NOT_USER_RULE":
+    "Los conjuntos de reglas copiados deben ser reglas de usuario normales.",
+  "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
+    "El conjunto de reglas no pertenece al paquete solicitado.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
     "Se necesitan el ámbito y la clave del ajuste para eliminar una anulación de ajuste.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
@@ -22,6 +379,78 @@ const es: LocaleDictionary = {
     "Se necesitan el ámbito y la clave del ajuste para leer un ajuste.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
     "Se necesitan el ámbito y la clave del ajuste para actualizar un ajuste.",
+  "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY":
+    "El valor del ajuste no puede estar vacío.",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del proveedor de subtítulos.",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_UPDATE_EMPTY":
+    "Se debe proporcionar al menos un campo de configuración del proveedor de subtítulos.",
+  "error.reason.CONFIGURATION_UNKNOWN_SETTING_KEY":
+    "Clave de ajuste desconocida.",
+  "error.reason.DATASTORE_BACKUP_BLOB_BASE64_INVALID":
+    "La carga del blob de la copia de seguridad no es base64 válido.",
+  "error.reason.DATASTORE_BACKUP_BLOB_BYTES_MISSING":
+    "A la carga del blob de la copia de seguridad le faltan los bytes en base64.",
+  "error.reason.DATASTORE_BACKUP_BYTEA_UNSUPPORTED":
+    "La fila de la copia de seguridad contiene un valor bytea de PostgreSQL no compatible.",
+  "error.reason.DATASTORE_BACKUP_FOREIGN_KEY_INVALID":
+    "La base de datos restaurada no superó la validación de claves foráneas.",
+  "error.reason.DATASTORE_BACKUP_INTEGER_OUT_OF_RANGE":
+    "La fila de la copia de seguridad contiene un entero fuera del rango i64 de SQLite.",
+  "error.reason.DATASTORE_BACKUP_NUMBER_UNSUPPORTED":
+    "La fila de la copia de seguridad contiene un valor numérico no compatible.",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_MISSING":
+    "A la fila de la copia de seguridad le falta una columna obligatoria.",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_NULL":
+    "La fila de la copia de seguridad contiene null en una columna obligatoria.",
+  "error.reason.DATASTORE_BACKUP_ROW_IMPORT_FAILED":
+    "No se pudo importar la fila de la copia de seguridad para.",
+  "error.reason.DATASTORE_BACKUP_ROW_INVALID":
+    "Fila de copia de seguridad no válida para.",
+  "error.reason.DATASTORE_BACKUP_ROW_NOT_OBJECT":
+    "La fila de la copia de seguridad debe ser un objeto.",
+  "error.reason.DATASTORE_BACKUP_ROW_UNREADABLE":
+    "No se pudo leer la fila de la copia de seguridad.",
+  "error.reason.DATASTORE_BACKUP_TABLE_MISSING":
+    "Falta la carga de la tabla de la copia de seguridad para.",
+  "error.reason.DATASTORE_BACKUP_TABLE_SET_MISMATCH":
+    "El conjunto de tablas de la copia de seguridad no coincide con el catálogo de restauración actual.",
+  "error.reason.DATASTORE_BACKUP_TIMESTAMP_BLANK":
+    "La fila de la copia de seguridad contiene una marca de tiempo obligatoria en blanco.",
+  "error.reason.DATASTORE_DATABASE_MIGRATION_CHECK_FAILED":
+    "Falló la comprobación de migraciones de la base de datos; migraciones pendientes.",
+  "error.reason.DATASTORE_DIRECTORY_RESTORE_ENGINE_UNSUPPORTED":
+    "La restauración desde un directorio de copia de seguridad preparado solo es compatible con PostgreSQL.",
+  "error.reason.DATASTORE_PASSWORD_FILE_EMPTY":
+    "SCRYER_DB_PASSWORD_FILE no contenía ninguna contraseña.",
+  "error.reason.DATASTORE_PASSWORD_FILE_UNREADABLE":
+    "No se pudo leer SCRYER_DB_PASSWORD_FILE.",
+  "error.reason.DATASTORE_POSTGRES_DATABASE_REQUIRED":
+    "La URL del almacén de datos PostgreSQL debe incluir un nombre de base de datos.",
+  "error.reason.DATASTORE_POSTGRES_HOST_REQUIRED":
+    "La URL del almacén de datos PostgreSQL debe incluir un host.",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_INVALID":
+    "No se pudo establecer la contraseña de PostgreSQL en la URL del almacén de datos.",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_REQUIRED":
+    "El almacén de datos PostgreSQL requiere SCRYER_DB_PASSWORD, SCRYER_DB_PASSWORD_FILE o una contraseña en la URL.",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_REQUIRED":
+    "La URL del almacén de datos PostgreSQL debe incluir un sslmode explícito.",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_UNSUPPORTED":
+    "El modo SSL de PostgreSQL no es compatible.",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_INVALID":
+    "No se pudo establecer el usuario de PostgreSQL en la URL del almacén de datos.",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_REQUIRED":
+    "El almacén de datos PostgreSQL requiere SCRYER_DB_USER o un usuario en la URL.",
+  "error.reason.DATASTORE_RESTORED_EVENT_INVALID":
+    "No se pudo codificar la carga del evento de dominio restaurado.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED":
+    "No se pudo compactar la explicación de lanzamiento restaurada.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_INVALID":
+    "No se pudo codificar la explicación de lanzamiento restaurada.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_NULL":
+    "La explicación de lanzamiento restaurada presente está codificada como null.",
+  "error.reason.DATASTORE_RESTORED_JSON_INVALID":
+    "El valor restaurado contiene JSON no válido.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
     "Los mapeos de rutas remotas guardados no son válidos.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
@@ -155,6 +584,100 @@ const es: LocaleDictionary = {
     "No se pudo copiar. El texto está seleccionado; pulsa Ctrl+C o ⌘C.",
   "status.copyFailed":
     "No se pudo copiar: el navegador denegó el acceso al portapapeles.",
+  "pendingImports.conflict.returnToConflicts":
+    "Volver a los conflictos de carpetas",
+  "error.reason.LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED":
+    "Este cambio de nombre de carpeta dejaría un archivo de película adicional fuera de la carpeta del título. Mantén el nombre de la carpeta o mueve el título con sus archivos adicionales antes de cambiarle el nombre.",
+  "pendingImports.conflict.taskMissing":
+    "Esta tarea de resolución ya no está disponible. Revisa Actividad para ver sus operaciones de ubicación o cierra este panel de progreso.",
+  "pendingImports.conflict.hideProgress": "Ocultar progreso",
+  "pendingImports.conflict.showFiles": "Mostrar archivos",
+  "pendingImports.conflict.sampledFiles":
+    "Solo se muestra una muestra de las rutas; los recuentos incluyen todos los archivos.",
+  "pendingImports.conflict.ownershipHelp":
+    "Este título ya es propietario de {{folder}}. Previsualiza Adoptar todo o Conservar una para ordenar sus carpetas, o usa Corregir coincidencia si esta carpeta pertenece a otro título.",
+  "error.reason.LOCATION_CONFLICT_SELECTION_INVALID":
+    "Selecciona los conflictos de carpetas pendientes que quieres resolver.",
+  "error.reason.LOCATION_CONFLICT_NOT_FOUND":
+    "Un conflicto seleccionado ya no existe. Actualiza la página.",
+  "error.reason.LOCATION_CONFLICT_UNSUPPORTED":
+    "Este conflicto no se puede resolver con este flujo de trabajo.",
+  "error.reason.LOCATION_CONFLICT_PATH_MISSING":
+    "Un archivo o carpeta del conflicto ya no existe. Restablece el acceso o vuelve a escanear la biblioteca.",
+  "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
+    "La ruta de una carpeta del conflicto apunta a un archivo en lugar de a un directorio.",
+  "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
+    "Scryer no tiene permiso para leer un archivo o carpeta del conflicto.",
+  "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
+    "No se pudo leer un archivo o carpeta del conflicto. Comprueba el acceso al almacenamiento y actualiza la vista previa.",
+  "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
+    "No se pudo preparar la vista previa del conflicto. Actualiza la vista previa y revisa los registros del servidor si sigue fallando.",
+  "pendingImports.conflict.actionableCount":
+    "{{failed}} no se pueden resolver y se omitirán.",
+  "error.reason.LOCATION_CONFLICT_FOLDER_UNSAFE":
+    "Una carpeta está fuera de las raíces permitidas o no se puede acceder a ella de forma segura.",
+  "error.reason.LOCATION_CONFLICT_OWNERSHIP_CHANGED":
+    "La propiedad de la carpeta ha cambiado. Actualiza la vista previa.",
+  "error.reason.LOCATION_CONFLICT_MEDIA_MISSING":
+    "Faltan los medios necesarios para resolver este conflicto.",
+  "error.reason.LOCATION_CONFLICT_PLAN_CHANGED":
+    "Los archivos o la propiedad de las carpetas han cambiado. Actualiza la vista previa antes de aplicar.",
+  "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
+    "Confirma las eliminaciones permanentes indicadas antes de continuar.",
+  "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
+    "Un archivo ha cambiado desde la vista previa. Actualiza la vista previa.",
+  "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
+    "El destino de reciclaje no está disponible. Restablece el acceso e inténtalo de nuevo.",
+  "error.reason.LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS":
+    "Una carpeta del conflicto contiene una película que nombra otro título. Mueve cada película a su propia carpeta y luego actualiza la vista previa.",
+  "error.reason.LOCATION_CONFLICT_MULTI_PART_MEDIA":
+    "Este título está dividido en partes, así que conservar un archivo eliminaría los demás. Usa Adoptar todo en su lugar.",
+  "pendingImports.conflict.select": "Seleccionar conflicto",
+  "pendingImports.conflict.adoptAll": "Adoptar todo",
+  "pendingImports.conflict.keepOne": "Conservar una",
+  "pendingImports.conflict.title": "Resolver conflictos de carpetas",
+  "pendingImports.conflict.policy": "Política de medios",
+  "pendingImports.conflict.leftovers": "Archivos restantes",
+  "pendingImports.conflict.preserveAll": "Conservar todos los archivos",
+  "pendingImports.conflict.mediaOnly": "Conservar solo los archivos multimedia",
+  "pendingImports.conflict.preview": "Actualizar vista previa",
+  "pendingImports.conflict.sampled":
+    "Esto es una muestra. Los recuentos incluyen toda la selección.",
+  "pendingImports.conflict.titleColumn": "Título",
+  "pendingImports.conflict.primary": "Archivo principal",
+  "pendingImports.conflict.moveBytes": "Por mover",
+  "pendingImports.conflict.recycleBytes": "Por reciclar",
+  "pendingImports.conflict.leftoverFiles": "Archivos restantes",
+  "pendingImports.conflict.renamedFiles": "{{count}} renombrados",
+  "pendingImports.conflict.filesBytes": "{{count}} archivos · {{bytes}}",
+  "pendingImports.conflict.apply": "Aplicar resolución",
+  "pendingImports.conflict.permanentTitle":
+    "¿Eliminar los archivos de forma permanente?",
+  "pendingImports.conflict.permanentDescription":
+    "No hay ninguna papelera de reciclaje configurada. Los {{count}} archivos de la vista previa ({{bytes}}) se eliminarán de forma permanente. Esto no se puede deshacer.",
+  "pendingImports.conflict.permanentConfirm": "Eliminar permanentemente",
+  "pendingImports.conflict.previewFailed":
+    "No se pudo obtener la vista previa de estos conflictos. Inténtalo de nuevo.",
+  "pendingImports.conflict.applyFailed":
+    "No se pudo iniciar la resolución de conflictos. Actualiza la vista previa e inténtalo de nuevo.",
+  "pendingImports.conflict.progress":
+    "{{settled}} de {{total}} conflictos resueltos; {{failed}} fallaron.",
+  "pendingImports.conflict.completed":
+    "Resolución terminada: {{settled}} de {{total}} resueltos; {{failed}} fallaron.",
+  "pendingImports.conflict.progressUnavailable":
+    "El progreso no está disponible temporalmente. La tarea en segundo plano puede continuar; revisa Actividad.",
+  "pendingImports.conflict.operation": "Ver operación {{id}}",
+  "pendingImports.conflict.selectPage":
+    "Seleccionar los conflictos de esta página",
+  "pendingImports.conflict.selected": "{{count}} seleccionados",
+  "pendingImports.conflict.selectedConflicts":
+    "{{count}} son conflictos de carpetas",
+  "pendingImports.conflict.resolveSelected": "Resolver los seleccionados",
+  "move.operationType.FOLDER_CONSOLIDATION": "Consolidación de carpetas",
+  "move.operationType.FOLDER_KEEP_ONE": "Conservar una carpeta",
+  "settings.copyVerificationTitle": "Verificación de copia",
+  "settings.copyVerificationScope":
+    "Se aplica a las importaciones desde clientes de descarga y a los traslados de bibliotecas y raíces. Rápida es la opción predeterminada. Elige Completa al mover datos fuera de un disco que piensas borrar.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "No se pudo verificar el archivo multimedia, por lo que no puede reemplazar un archivo existente de la biblioteca.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -165,21 +688,406 @@ const es: LocaleDictionary = {
     "La estructura del archivo multimedia no es válida. Revisa el archivo de origen antes de importarlo.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "El archivo multimedia está cifrado y no se pudo verificar.",
+  "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
+    "Este archivo está marcado como defectuoso para el título, así que no se importó.",
+  "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
+    "No se pudieron comprobar los archivos defectuosos del título, así que la importación queda pendiente de revisión.",
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer no puede conectarse a la pasarela de metadatos porque el reloj del sistema tiene un desfase de más de 5 minutos. Sincronice el reloj del sistema y reinicie Scryer.",
+  "initialAuth.title": "Configurar el acceso a Scryer",
+  "initialAuth.description":
+    "Antes de continuar, elige si esta instancia requiere iniciar sesión.",
+  "initialAuth.choose": "¿Cómo debe accederse a Scryer?",
+  "initialAuth.passwordMode": "Requerir una contraseña de administrador",
+  "initialAuth.noAuthMode": "Continuar sin autenticación",
+  "initialAuth.environment":
+    "Tu entorno de inicio restringe el modo de autenticación disponible.",
+  "initialAuth.admin":
+    "Establece la contraseña de admin. Usa al menos {{minLength}} caracteres.",
+  "initialAuth.password": "Nueva contraseña",
+  "initialAuth.confirm": "Confirmar contraseña",
+  "initialAuth.mismatch": "Las contraseñas no coinciden.",
+  "initialAuth.acknowledge":
+    "Entiendo que cualquier persona que pueda llegar a esta instancia sin autenticación puede actuar como administrador. Las restricciones de red existentes siguen aplicándose.",
+  "initialAuth.networkHeading": "¿Quién puede llegar a Scryer?",
+  "initialAuth.networkLocal": "Solo este equipo",
+  "initialAuth.networkLocalBody": "Accesible en localhost.",
+  "initialAuth.networkOther": "Otros equipos pueden comunicarse con Scryer",
+  "initialAuth.networkOtherBody":
+    "Otros dispositivos de tu red pueden llegar a Scryer. Se aplica tras un reinicio.",
+  "initialAuth.networkContainer":
+    "El acceso de red lo deciden los puertos que publica tu contenedor.",
+  "initialAuth.networkEnvironment":
+    "Esta instalación fija la dirección de Scryer con SCRYER_BIND.",
+  "initialAuth.noAuthNetworkWarning":
+    "Sin autenticación, cualquier persona de tu red que pueda llegar a Scryer obtiene acceso completo de administrador, y el acceso sin autenticación desde otros equipos está obsoleto. Si otros equipos deben usar Scryer, elige «Requerir una contraseña de administrador».",
+  "initialAuth.restartTitle": "Reiniciar Scryer",
+  "initialAuth.restartBody":
+    "La configuración está guardada. Otros equipos podrán llegar a Scryer cuando se reinicie.",
+  "initialAuth.restartNow": "Reiniciar ahora",
+  "initialAuth.restartLater": "Reiniciar más tarde",
+  "initialAuth.restarting": "Reiniciando Scryer…",
+  "initialAuth.restartUnreachable":
+    "Scryer no ha respondido en 45 segundos. Revisa la salida del servidor y luego recarga esta página.",
+  "initialAuth.code": "Código de configuración",
+  "initialAuth.codeHelp":
+    "Encuentra el código de un solo uso en la consola del servidor o en la salida del contenedor o servicio. En escritorio, abre logs/console.log en la carpeta de datos de Scryer. Reiniciar Scryer reemplaza el código.",
+  "initialAuth.continue": "Guardar contraseña y continuar",
+  "initialAuth.continueWithout": "Confirmar sin autenticación y continuar",
+  "initialAuth.saving": "Guardando…",
+  "initialAuth.loadFailed":
+    "No se pudo cargar el estado de la configuración de autenticación. Reintenta para continuar.",
+  "initialAuth.retry": "Reintentar",
+  "initialAuth.saveFailed":
+    "No se pudo guardar la configuración de autenticación.",
+  "initialAuth.required":
+    "Completa la configuración de autenticación antes de continuar.",
+  "initialAuth.alreadyCompleted":
+    "La configuración de autenticación ya se completó. Actualiza para continuar.",
+  "initialAuth.replaceRequired":
+    "Inicia sesión con la contraseña temporal de administrador y reemplázala.",
+  "initialAuth.invalidCode":
+    "Introduce el código de configuración de la consola del servidor o, en escritorio, de logs/console.log en la carpeta de datos de Scryer.",
+  "initialAuth.rateLimited":
+    "Demasiados códigos de configuración incorrectos. Espera un minuto e inténtalo de nuevo.",
+  "initialAuth.modeConflict":
+    "Esta opción entra en conflicto con el entorno de inicio o con la contraseña proporcionada.",
+  "initialAuth.acknowledgeRequired":
+    "Confirma que quieres continuar sin autenticación.",
+  "initialAuth.sessionExpired":
+    "Esta sesión temporal ha caducado. Vuelve a iniciar sesión para continuar.",
+  "initialAuth.replacementTitle": "Elige una nueva contraseña",
+  "initialAuth.replacementDescription":
+    "El inicio de sesión usó una contraseña temporal de administrador. Reemplázala por otra contraseña que solo tú conozcas.",
+  "initialAuth.showPasswords": "Mostrar contraseñas",
+  "initialAuth.signOut": "Cerrar sesión",
+  "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED":
+    "No se pudo vincular la cuenta externa.",
+  "error.reason.CATALOG_TAG_INVALID": "La etiqueta del título no es válida.",
+  "error.reason.NETWORK_BIND_HOST_INVALID":
+    "Introduce una dirección IP, como 127.0.0.1 o 192.168.1.20, sin puerto.",
+  "error.reason.NETWORK_BIND_ENV_PINNED":
+    "SCRYER_BIND fija la dirección de Scryer en esta instalación, así que no se puede cambiar aquí.",
+  "error.reason.NETWORK_BIND_SAVE_AND_RESET":
+    "Elige una dirección o la predeterminada, no ambas.",
+  "error.reason.NETWORK_RESTART_NOT_REQUIRED":
+    "Scryer ya está usando esta configuración de red, así que no hace falta reiniciar.",
+  "error.reason.NETWORK_RESTART_UNAVAILABLE":
+    "Scryer no puede reiniciarse a sí mismo aquí. Reinícialo de la misma forma en que lo iniciaste.",
+  "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
+    "El catálogo de perfiles de retraso no es válido.",
+  "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
+    "La política de proxies de confianza no es válida.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
+    "El perfil de compartición no es válido.",
+  "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
+    "El descriptor del plugin no es compatible con este SDK.",
+  "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
+    "El descriptor del plugin solicita permisos de host no válidos.",
+  "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
+    "Las claves de API no se admiten en conexiones WebSocket.",
+  "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
+    "Se requiere la prueba del cliente web de Scryer para el acceso WebSocket sin autenticación.",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
+    "Un nombre de host permitido no es válido. Introduce hasta 64 nombres de host sin esquema, puerto ni ruta.",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
+    "Esta lista omite el nombre de host que usa esta página, así que guardarla dejaría esta página sin acceso. Añade primero ese nombre.",
+  "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
+    "Añade un proxy de confianza antes de confiar en las direcciones reenviadas solo desde proxies de confianza.",
+  "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
+    "Se llegó a Scryer mediante un nombre de host que no está en su lista de nombres de host permitidos.",
+  "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
+    "La URL del artefacto se resuelve a un destino privado o prohibido por otro motivo.",
+  "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
+    "No se pudo resolver el host del artefacto.",
+  "error.reason.INDEXER_CATEGORY_MISMATCH":
+    "La categoría del indexador no coincide con el tema del lanzamiento.",
+  "importHistory.skipReason.SCENE_SUBTITLE_PENDING":
+    "Los subtítulos de la scene aún se están preparando",
+  "importHistory.skipReason.ALREADY_IMPORTED": "Ya importado",
+  "importHistory.skipReason.DUPLICATE_FILE": "Archivo duplicado",
+  "importHistory.skipReason.POST_DOWNLOAD_RULE_BLOCKED":
+    "Bloqueado por una regla posterior a la descarga",
+  "importHistory.skipReason.POLICY_MISMATCH":
+    "No coincide con la política de importación",
+  "importHistory.skipReason.UNRESOLVED_IDENTITY":
+    "No se pudo determinar la identidad del título",
+  "importHistory.skipReason.UNPARSEABLE_EPISODE":
+    "No se pudo identificar el episodio",
+  "importHistory.skipReason.NO_VIDEO_FILES":
+    "No se encontraron archivos de vídeo",
+  "importHistory.skipReason.UNWANTED_EXECUTABLES":
+    "La descarga contiene ejecutables no deseados",
+  "importHistory.skipReason.DOWNLOAD_IN_PROGRESS":
+    "La descarga aún está en curso",
+  "importHistory.skipReason.SOURCE_CHANGED":
+    "El origen cambió después de la inspección",
+  "importHistory.skipReason.SOURCE_UNAVAILABLE":
+    "El origen no está disponible temporalmente",
+  "importHistory.skipReason.DISK_FULL": "Espacio en disco insuficiente",
+  "importHistory.skipReason.PERMISSION_DENIED": "Permiso denegado",
+  "importHistory.skipReason.PASSWORD_REQUIRED":
+    "Se requiere la contraseña del archivo comprimido",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_PLUGIN_REQUIRED":
+    "Se requiere un extractor de archivos comprimidos",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
+    "Se agotó el tiempo de extracción del archivo comprimido",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
+    "La extracción del archivo comprimido está bloqueada hasta que reintentes",
+  "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
+    "La carpeta del título requiere atención",
+  "error.reason.LIST_SOURCE_RATE_LIMITED":
+    "El proveedor de la lista pidió menos solicitudes.",
+  "error.reason.LIST_SOURCE_UNAVAILABLE":
+    "No se pudo contactar con el proveedor de la lista.",
+  "error.reason.LIST_SOURCE_FAILED":
+    "El proveedor no devolvió una lista legible.",
+  "error.fallback.accountSecurityVerificationFailed":
+    "Falló la verificación de seguridad de la cuenta.",
+  "error.fallback.connectedAppCouldNotBeRevoked":
+    "No se pudo revocar la aplicación conectada.",
+  "error.fallback.connectedAppsCouldNotBeLoaded":
+    "No se pudieron cargar las aplicaciones conectadas.",
+  "error.fallback.connectionFailed": "Falló la conexión",
+  "error.fallback.connectionSucceededButProwlarrDiscoveryCouldNotStart":
+    "La conexión se realizó, pero no se pudo iniciar el descubrimiento de Prowlarr",
+  "error.fallback.connectionTestFailed": "Falló la prueba de conexión",
+  "error.fallback.embyConnectTestFailed": "Falló la prueba de Emby Connect",
+  "error.fallback.failedToCompleteSetup":
+    "No se pudo completar la configuración",
+  "error.fallback.failedToCreateLibrary": "No se pudo crear la biblioteca",
+  "error.fallback.failedToFinalizeImport":
+    "No se pudo finalizar la importación",
+  "error.fallback.failedToLoadImportActivity":
+    "No se pudo cargar la actividad de importación.",
+  "error.fallback.failedToLoadImportProgress":
+    "No se pudo cargar el progreso de la importación",
+  "error.fallback.failedToLoadPreview": "No se pudo cargar la vista previa",
+  "error.fallback.failedToLoadProwlarrDiscoveryStatus":
+    "No se pudo cargar el estado del descubrimiento de Prowlarr",
+  "error.fallback.failedToLoadQueue": "No se pudo cargar la cola.",
+  "error.fallback.failedToLoadWarmupProgress":
+    "No se pudo cargar el progreso del precalentamiento",
+  "error.fallback.failedToRestartProwlarrDiscovery":
+    "No se pudo reiniciar el descubrimiento de Prowlarr",
+  "error.fallback.failedToSave": "No se pudo guardar",
+  "error.fallback.failedToUpdateFacetVisibility":
+    "No se pudo actualizar qué tipos de medios se muestran.",
+  "error.fallback.failedToUpdateSponsorPreference":
+    "No se pudo actualizar la preferencia de Sponsor.",
+  "error.fallback.importFailed": "Falló la importación",
+  "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
+    "El resultado de la creación es incierto. Recarga las aplicaciones OAuth antes de volver a intentarlo.",
+  "error.fallback.thisOAuthRequestHasAnInvalidClientOrRedirectURI":
+    "Esta solicitud OAuth tiene un cliente o un URI de redirección no válidos.",
+  "error.fallback.unableToAuthorizeThisIntegration":
+    "No se pudo autorizar esta integración.",
+  "error.fallback.unableToCancelImport": "No se pudo cancelar la importación.",
+  "error.fallback.unableToCreateAPIKey": "No se pudo crear la clave de API.",
+  "error.fallback.unableToDeleteOAuthApplication":
+    "No se pudo eliminar la aplicación OAuth.",
+  "error.fallback.unableToLoadAPIKeys":
+    "No se pudieron cargar las claves de API.",
+  "error.fallback.unableToLoadOAuthApplications":
+    "No se pudieron cargar las aplicaciones OAuth.",
+  "error.fallback.unableToRevokeAPIKey": "No se pudo revocar la clave de API.",
+  "error.fallback.unableToSaveOAuthApplication":
+    "No se pudo guardar la aplicación OAuth.",
+  "error.reason.ACQUISITION_ANOTHER_SEARCH_RUNNING":
+    "Hay otra búsqueda en curso. Espera a que termine o cancélala antes de iniciar esta búsqueda.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED":
+    "Se agotó el bucle de redirecciones del artefacto de descarga.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "El artefacto de descarga superó el límite de redirecciones.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LOOP":
+    "La redirección del artefacto de descarga entró en un bucle.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "Las redirecciones del artefacto de descarga deben usar URL HTTP(S) o magnet.",
+  "error.reason.ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE":
+    "La descarga de artefactos no es compatible: no hay ningún resolvedor de artefactos de indexador conectado.",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE":
+    "La búsqueda automática requiere un título.",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM":
+    "La búsqueda automática requiere un título y no puede seleccionar un elemento de Buscados.",
+  "error.reason.ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE":
+    "El límite de ancho de banda debe ser cero o mayor.",
+  "error.reason.ACQUISITION_CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID":
+    "El envío canónico de descargas requiere un id de descarga.",
+  "error.reason.ACQUISITION_CLIENT_ID_REQUIRED":
+    "Se requiere el id del cliente.",
+  "error.reason.ACQUISITION_CONNECTION_TEST_UNSUPPORTED":
+    "La prueba de conexión no es compatible con este tipo de cliente de descarga.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID":
+    "La ubicación de redirección del artefacto de descarga no era válida.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION":
+    "A la redirección del artefacto de descarga le faltaba una ubicación.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REQUIRED":
+    "El lanzamiento no tiene ningún artefacto de descarga que obtener.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED":
+    "Se resolvió la URL de descarga, pero el resultado no era un NZB, un URI magnet ni un archivo torrent.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID":
+    "La URL del artefacto de descarga no es válida.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID":
+    "El cliente de descarga no tiene una URL base válida.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "JSON de configuración del cliente de descarga no válido.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del cliente de descarga.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
     "SABnzbd necesita una clave de API o un nombre de usuario y una contraseña.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
+    "El cliente de descarga está desactivado.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
+    "No se puede calcular la URL base a partir de la configuración: se requiere el host.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND":
+    "No se encontró el elemento del cliente de descarga.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND":
+    "No se encontró el cliente de descarga.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_NOT_FOUND":
+    "No hay ningún cliente de descarga configurado para este tipo.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "Este tipo de cliente de descarga no es compatible.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "Falta el cliente de descarga o está desactivado.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UPDATE_EMPTY":
+    "Se debe proporcionar al menos un campo de configuración del cliente de descarga.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_CREDENTIALS_FORBIDDEN":
+    "La URL no debe incluir credenciales incrustadas.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_HOST_REQUIRED":
+    "La URL debe incluir un host.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_INVALID": "URL no válida.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_SCHEME_UNSUPPORTED":
+    "La URL debe usar http o https.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_ABSOLUTE":
+    "El descargador HTTP requiere una ruta absoluta para el directorio de descargas.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY":
+    "El directorio de descargas no es un directorio.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE":
+    "No se puede escribir en el directorio de descargas.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_REQUIRED":
+    "El descargador HTTP necesita un directorio de descargas.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE":
+    "No se puede acceder al directorio de descargas.",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_PAUSABLE":
+    "No se puede pausar una descarga.",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_RESUMABLE":
+    "No se puede reanudar una descarga.",
+  "error.reason.ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH":
+    "La URL de descarga a través del proxy no coincide con el origen de indexador asignado.",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_DISABLED":
+    "El proxy del cliente de descarga asignado está desactivado.",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_NOT_FOUND":
+    "No se encontró el proxy de descarga.",
+  "error.reason.ACQUISITION_DOWNLOAD_ROUTING_STALE":
+    "El cliente de descarga seleccionado ya no es apto. Actualiza el enrutamiento y reintenta.",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL":
+    "El origen de la descarga debe ser una URL de NZB.",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_REQUIRED":
+    "Se requiere una indicación de origen para poner una descarga en cola.",
+  "error.reason.ACQUISITION_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "No se encontró el envío de la descarga.",
+  "error.reason.ACQUISITION_EPISODE_VALUE_INVALID":
+    "Valor de episodio no válido.",
+  "error.reason.ACQUISITION_HTTP_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "Las redirecciones del artefacto de descarga deben usar URL HTTP(S).",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED":
+    "Esta descarga ya se envió al descargador HTTP.",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND":
+    "No se encontró la descarga HTTP.",
+  "error.reason.ACQUISITION_HTTP_QUEUE_NOT_WRITABLE":
+    "No se puede escribir en la cola del descargador HTTP.",
+  "error.reason.ACQUISITION_HTTP_QUEUE_UNREADABLE":
+    "No se puede inspeccionar la cola del descargador HTTP.",
+  "error.reason.ACQUISITION_HTTP_SETTING_OUT_OF_RANGE":
+    "Un ajuste del descargador HTTP está fuera de su rango permitido.",
+  "error.reason.ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED":
+    "Tipo de búsqueda por ID no compatible.",
+  "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
+    "Se requiere un origen de artefacto del indexador.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
     "La URL base del indexador no es válida.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
     "Para actualizar las capacidades del indexador se necesita su URL base.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
+    "La actualización de capacidades del indexador no recibió su proxy asignado; se rechaza enviarla directamente.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
     "Los ajustes del indexador no son válidos.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND":
+    "No se encontró la configuración del indexador.",
+  "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
+    "Cursor de errores del indexador no válido.",
+  "error.reason.ACQUISITION_INDEXER_MAPPING_CHANGED":
+    "La asignación del indexador cambió; actualiza el enrutamiento y reintenta.",
+  "error.reason.ACQUISITION_INDEXER_NOT_FOUND": "No se encontró el indexador.",
+  "error.reason.ACQUISITION_INDEXER_PROVIDER_UNSUPPORTED":
+    "Este proveedor de indexador no es compatible.",
+  "error.reason.ACQUISITION_INDEXER_PROXY_DISABLED":
+    "El proxy está desactivado para este indexador.",
+  "error.reason.ACQUISITION_INDEXER_PROXY_NOT_FOUND":
+    "No se encontró el proxy del indexador.",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_ITEM":
+    "El indexador resolvió un elemento distinto; se rechaza el envío.",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_PAGE":
+    "El indexador resolvió una página distinta; se rechaza el envío.",
+  "error.reason.ACQUISITION_INDEXER_ROUTING_UNAVAILABLE":
+    "El enrutamiento de indexadores no está disponible.",
+  "error.reason.ACQUISITION_INDEXER_SETTINGS_STALE":
+    "Los ajustes del indexador cambiaron durante la validación; recarga e inténtalo de nuevo.",
+  "error.reason.ACQUISITION_INDEXER_UPDATE_EMPTY":
+    "Se debe proporcionar al menos un campo de configuración del indexador.",
+  "error.reason.ACQUISITION_MAGNET_REQUIRES_TORRENT_PROTOCOL":
+    "Un magnet requiere el protocolo torrent.",
+  "error.reason.ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_ACCEPTED_RECEIPT_INTENT":
+    "El envío de búsquedas del ciclo de vida requiere una intención de recibo aceptada.",
+  "error.reason.ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID":
+    "El envío de búsquedas del ciclo de vida requiere un id de ejecución de tarea preasignado.",
+  "error.reason.ACQUISITION_MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "No se encontró el título coincidente.",
+  "error.reason.ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING":
+    "Los episodios coincidentes están en pausa o ya se están descargando. Reanuda la adquisición en pausa o espera a que termine la descarga.",
+  "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
+    "El enrutamiento no permite ningún cliente de descarga compatible y activado.",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "El ID de trabajo de NZBGet no es válido.",
+  "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
+    "El ajuste KeepHistory de NZBGet es 0, así que las descargas terminadas se eliminan antes de que Scryer pueda importarlas. Establece KeepHistory en al menos 1 en NZBGet.",
+  "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
+    "NZBGet no admite esta firma de solicitud.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "El ID de cola de NZBGet no es válido.",
+  "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
+    "Esta versión de NZBGet es demasiado antigua. Scryer necesita NZBGet 12.0 o posterior.",
+  "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
+    "El artefacto NZB resuelto supera el límite de tamaño.",
+  "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
+    "La carga de la descarga NZB es un archivo; solo se pueden preparar NZB sin comprimir o en gzip, zlib o zstd.",
+  "error.reason.ACQUISITION_NZB_DECOMPRESSION_FAILED":
+    "No se pudo descomprimir la carga NZB comprimida.",
+  "error.reason.ACQUISITION_NZB_PAYLOAD_NOT_XML":
+    "La carga de la descarga NZB no parecía XML.",
+  "error.reason.ACQUISITION_NZB_ROOT_INVALID":
+    "El elemento raíz de la carga de la descarga NZB debe ser <nzb>.",
+  "error.reason.ACQUISITION_NZB_TEXT_DECODE_FAILED":
+    "Falló la decodificación del texto XML del NZB.",
+  "error.reason.ACQUISITION_NZB_TRAILING_CONTENT":
+    "La carga de la descarga NZB contiene contenido fuera de su elemento raíz.",
+  "error.reason.ACQUISITION_NZB_XML_INVALID":
+    "La carga de la descarga NZB no era XML válido: final de archivo inesperado.",
+  "error.reason.ACQUISITION_OUTPUT_FILENAME_INVALID":
+    "El nombre de salida no es un nombre de archivo simple.",
+  "error.reason.ACQUISITION_PASSWORD_RETRY_INPUT_REQUIRED":
+    "Se requieren el ID de la tarea y la contraseña de reemplazo.",
+  "error.reason.ACQUISITION_PAUSED_CONTENT_COVERED_RELEASE":
+    "La adquisición está en pausa para el contenido que cubre este lanzamiento. Reanúdala antes de buscar.",
+  "error.reason.ACQUISITION_PAUSED_WHILE_SEARCH_WAITING":
+    "La adquisición se pausó mientras esta búsqueda esperaba. Reanúdala antes de buscar.",
+  "error.reason.ACQUISITION_PROWLARR_AUTH_FAILED":
+    "Prowlarr rechazó las credenciales configuradas.",
+  "error.reason.ACQUISITION_PROWLARR_CONFIG_INVALID":
+    "La configuración de Prowlarr no es válida.",
+  "error.reason.ACQUISITION_PROWLARR_PARENT_SEARCH_UNSUPPORTED":
+    "Las configuraciones principales de Prowlarr son solo de gestión; busca a través de los indexadores secundarios sincronizados.",
   "httpRelease.refusal.detailsUnavailable":
     "Los detalles de este lanzamiento ya no están disponibles. Busca de nuevo para descargarlo.",
   "httpRelease.refusal.live":
@@ -4158,6 +5066,22 @@ const es: LocaleDictionary = {
     "No se pudo gestionar el archivo de película compartido por un error inesperado.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Esto reemplazaría un archivo marcado como defectuoso para el título, así que queda pendiente de revisión.",
+  "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
+    "Este informe no es apto para la acción seleccionada.",
+  "error.reason.MEDIA_RECYCLE_FAILED": "No se pudo eliminar el archivo.",
+  "error.reason.MEDIA_DETAILS_TOO_LONG":
+    "Los detalles son demasiado largos. Usa como máximo 4096 caracteres.",
+  "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
+    "Describe el problema cuando el motivo es Otra cosa.",
+  "error.reason.MEDIA_REASON_UNKNOWN": "No se reconoce ese motivo de informe.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
+    "Este archivo tiene otros enlaces duros, así que eliminarlo no liberaría espacio. Márcalo como defectuoso en su lugar.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
+    "Este archivo tiene un enlace duro con su copia de descarga. Elimina ambos nombres o cancela.",
+  "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
+    "Eliminar un archivo reportado no es compatible con esta plataforma. Márcalo como defectuoso en su lugar.",
+  "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
+    "Este elemento es un archivo marcado como defectuoso para su título. Confirma para restaurarlo y quitarle la marca.",
 };
 
 export default es;
