@@ -2381,6 +2381,11 @@ impl AppUseCase {
         let Some(title_id) = context.manifest.title_id.as_deref() else {
             return Ok(None);
         };
+        // A recycled link holds no content of its own, and what it names is
+        // never read.
+        if context.manifest.link_target.is_some() {
+            return Ok(None);
+        }
         if !identities.contains_key(title_id) {
             let loaded = self
                 .services
@@ -2577,8 +2582,7 @@ impl AppUseCase {
                 let recycled_file =
                     crate::recycle_bin::recycled_payload_path(&entry_dir, &manifest).await?;
                 let payload_size =
-                    crate::recycle_bin::ensure_recycled_restore_source_is_regular(&recycled_file)
-                        .await?;
+                    crate::recycle_bin::ensure_recycled_restore_source(&recycled_file).await?;
 
                 return Ok(RestoreRecycledItemContext {
                     entry_dir,
@@ -2738,8 +2742,13 @@ impl AppUseCase {
                 .map(|value| value.to_string_lossy().into_owned())
                 .unwrap_or_default(),
             nfo_path: None,
-            size_bytes: (Disk::process().follow(restored_to).await.size())
-                .and_then(|len| i64::try_from(len).ok()),
+            // A restored link counts as no bytes; what it names is not read.
+            size_bytes: if manifest.link_target.is_some() {
+                Some(0)
+            } else {
+                (Disk::process().follow(restored_to).await.size())
+                    .and_then(|len| i64::try_from(len).ok())
+            },
             source_signature_scheme: None,
             source_signature_value: None,
         };
@@ -2972,6 +2981,7 @@ impl AppUseCase {
             media_row: incumbent
                 .as_ref()
                 .map(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file),
+            link_target: None,
         };
         let displaced = crate::recycle_bin::recycle_file_pending(
             &context.recycle_config,
