@@ -514,12 +514,8 @@ impl AppUseCase {
             .titles
             .get_by_id(&file.title_id)
             .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    "title not found",
-                )
-            })?;
+            // A file whose title is gone answers as a missing file does.
+            .ok_or_else(not_found)?;
         if !can_report_in_library(&authorization, &title.library_id) {
             return Err(not_found());
         }

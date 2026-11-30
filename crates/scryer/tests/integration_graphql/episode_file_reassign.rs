@@ -675,6 +675,35 @@ async fn reporting_a_file_never_tells_an_existing_file_from_a_missing_one() {
             expected
         );
     }
+
+    // A file whose title row is gone answers as a missing file does.
+    let mut conn = ctx.db.pool().acquire().await.expect("connection");
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *conn)
+        .await
+        .expect("suspend foreign keys");
+    sqlx::query("UPDATE media_files SET title_id = 'synthetic-gone-title' WHERE id = ?")
+        .bind(&file_id)
+        .execute(&mut *conn)
+        .await
+        .expect("orphan the file");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *conn)
+        .await
+        .expect("restore foreign keys");
+    drop(conn);
+    let manager = member(
+        &fixture.title.library_id,
+        &[LibraryPermission::View, LibraryPermission::ManageTitles],
+    );
+    assert_eq!(
+        reason(manager.clone(), file_id.clone()).await,
+        "MEDIA_FILE_NOT_FOUND"
+    );
+    assert_eq!(
+        reason(manager, "synthetic-missing-file".to_string()).await,
+        "MEDIA_FILE_NOT_FOUND"
+    );
 }
 
 /// A file marked bad stays the scope's file: the wanted pass does not count
