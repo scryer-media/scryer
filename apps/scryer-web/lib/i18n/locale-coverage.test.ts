@@ -6,6 +6,7 @@ import en from "./locales/en.ts";
 import es from "./locales/es.ts";
 import fr from "./locales/fr.ts";
 import it from "./locales/it.ts";
+import nl from "./locales/nl.ts";
 import pt_BR from "./locales/pt_BR.ts";
 import ru from "./locales/ru.ts";
 import zh_CN from "./locales/zh_CN.ts";
@@ -21,6 +22,7 @@ const COMPLETE_LOCALES: Record<string, LocaleDictionary> = {
   fr,
   it,
   pt_BR,
+  nl,
   ru,
   zh_CN,
   zh_HK,
