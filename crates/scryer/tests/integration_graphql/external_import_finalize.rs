@@ -567,10 +567,17 @@ fn finalize_input(session_id: &str, library_id: &str) -> Value {
     })
 }
 
-/// Poll the tracked apply session until it settles, mirroring the Summary step.
 async fn await_settled_apply(ctx: &TestContext, actor: &User, session_id: &str) -> Value {
-    let deadline = tokio::time::Instant::now() + crate::common::WAIT_UNTIL_TIMEOUT;
-    while tokio::time::Instant::now() < deadline {
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        let mut progress = ctx
+            .app
+            .subscribe_external_import_monitor_warmup_progress(actor, session_id)
+            .await
+            .unwrap();
+        progress
+            .wait_for(|state| state.status.is_terminal())
+            .await
+            .unwrap();
         let body = schema_exec(
             ctx,
             WARMUP_STATUS,
@@ -579,13 +586,10 @@ async fn await_settled_apply(ctx: &TestContext, actor: &User, session_id: &str) 
         )
         .await;
         assert_no_errors(&body);
-        let status = body["data"]["externalImportWarmupStatus"].clone();
-        match status["status"].as_str() {
-            Some("COMPLETED") | Some("FAILED") | Some("CANCELED") => return status,
-            _ => tokio::time::sleep(std::time::Duration::from_millis(25)).await,
-        }
-    }
-    panic!("apply session {session_id} never settled");
+        body["data"]["externalImportWarmupStatus"].clone()
+    })
+    .await
+    .expect("apply session should settle")
 }
 
 #[tokio::test]
