@@ -479,7 +479,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
             let rows = health
                 .migrations
                 .filter(|migrations| migrations.total > 0)
-                .map(|migrations| {
+                .map_or_default(|migrations| {
                     #[allow(
                         clippy::cast_precision_loss,
                         reason = "a migration count is far below the f64 integer range"
@@ -493,8 +493,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
                         state: "Updating".to_string(),
                         progress_percent: clamp_percent(percent),
                     }]
-                })
-                .unwrap_or_default();
+                });
             let message = rows.is_empty().then(|| "Updating the database".to_string());
             Some(PopoverContent {
                 status: Some("Starting".to_string()),

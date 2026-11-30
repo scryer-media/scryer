@@ -750,17 +750,15 @@ fn request_is_secure(headers: &HeaderMap) -> bool {
     headers
         .get("x-forwarded-proto")
         .and_then(|value| value.to_str().ok())
-        .map(|value| {
+        .map_or_default(|value| {
             value
                 .split(',')
                 .any(|proto| proto.trim().eq_ignore_ascii_case("https"))
         })
-        .unwrap_or(false)
         || headers
             .get("forwarded")
             .and_then(|value| value.to_str().ok())
-            .map(forwarded_header_has_https_proto)
-            .unwrap_or(false)
+            .map_or_default(forwarded_header_has_https_proto)
 }
 
 fn forwarded_header_has_https_proto(value: &str) -> bool {
@@ -796,8 +794,7 @@ fn is_authless_cookie_nonce(value: &str) -> bool {
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
+        .map_or_default(|duration| duration.as_secs())
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
@@ -930,8 +927,7 @@ impl WebSocketOriginPolicy {
         let origin = headers
             .get(header::ORIGIN)
             .and_then(|value| value.to_str().ok())
-            .map(str::trim)
-            .unwrap_or_default();
+            .map_or_default(str::trim);
         self.rejection_log.warning_due(origin, now)
     }
 

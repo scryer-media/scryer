@@ -78,8 +78,7 @@ const UPKEEP_INTERVAL: Duration = Duration::from_secs(15);
 /// Returns whether the Prometheus recorder should be installed, based on `SCRYER_METRICS`.
 pub fn metrics_enabled_from_env() -> bool {
     std::env::var(METRICS_ENV)
-        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-        .unwrap_or(false)
+        .map_or_default(|value| value == "1" || value.eq_ignore_ascii_case("true"))
 }
 
 /// Builds the configured Prometheus exporter builder.
@@ -202,7 +201,7 @@ pub fn record_build_info() {
 
     let start_time = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0.0, |since_epoch| since_epoch.as_secs_f64());
+        .map_or_default(|since_epoch| since_epoch.as_secs_f64());
     gauge!("scryer_process_start_time_seconds").set(start_time);
 }
 

@@ -588,7 +588,7 @@ impl HostFacts {
         );
         os.insert(
             "cpu_count".to_string(),
-            json!(std::thread::available_parallelism().map_or(0, |count| count.get())),
+            json!(std::thread::available_parallelism().map_or_default(|count| count.get())),
         );
         match os_release() {
             Some((name, version)) => {

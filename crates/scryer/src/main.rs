@@ -1417,8 +1417,7 @@ async fn bootstrap_application(
         .bootstrap_encryption()
         .await
         .map_err(|e| {
-            let credential_context = desktop_credential_namespace(&data_dir).map_or_else(
-                String::new,
+            let credential_context = desktop_credential_namespace(&data_dir).map_or_default(
                 |namespace| format!("; Windows Credential Manager namespace: {namespace}"),
             );
             format!(
