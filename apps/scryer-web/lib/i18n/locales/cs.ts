@@ -90,6 +90,8 @@ const cs: LocaleDictionary = {
   "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
     "Neplatná identita úlohy Weaver.",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Neplatné ID úlohy Weaver.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "Tento Weaver je pro torrenty příliš starý. Aktualizujte Weaver, abyste ho mohli používat pro torrenty.",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "Klíče API mohou používat jen uživatelé, kteří spravují systémová nastavení.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -1222,7 +1224,7 @@ const cs: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "Časový limit rozbalení archivu vypršel",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
-    "Rozbalení archivu selhalo při všech pokusech",
+    "Rozbalení archivu je zablokováno, dokud import nezopakujete",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Složka titulu vyžaduje pozornost",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -1508,6 +1510,8 @@ const cs: LocaleDictionary = {
     "Server opakovaně odmítal odkazy ke stažení souboru.",
   "httpRelease.refusal.linkUnavailable":
     "Pro soubor nebyl dostupný žádný odkaz ke stažení.",
+  "httpRelease.refusal.diskFull":
+    "Během stahování souboru došlo místo na disku.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox odmítl API token.",
   "error.reason.TORBOX_PLAN_RESTRICTED": "Tarif TorBox tuto funkci nezahrnuje.",
   "error.reason.TORBOX_ACTIVE_LIMIT":
@@ -2576,6 +2580,10 @@ const cs: LocaleDictionary = {
   "jobs.column.lastRun": "Poslední běh",
   "jobs.column.status": "Stav",
   "jobs.action.run": "Spustit",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "Tento plán už není platný, takže podle něj skript nebude spuštěn. Upravte skript a zvolte nový plán.",
+  "jobs.scheduleReason.unknown":
+    "Tento plán nelze vyhodnotit, takže podle něj skript nebude spuštěn.",
   "jobs.action.runNow": "Spustit nyní",
   "jobs.cancelSearchRequested":
     "Zrušení vyžádáno. Aktuální krok hledání se dokončí a pak se zbývající kroky zastaví.",
@@ -11019,6 +11027,8 @@ const cs: LocaleDictionary = {
     "Jednotka nebo svazek složky titulu chybí.",
   "error.missingDriveNamed":
     "Složka titulu {{titleFolder}} není dostupná: chybí jednotka nebo svazek {{missingDrive}}.",
+  "error.weaverVersionUnsupportedNamed":
+    "Torrenty vyžadují Weaver {{requiredVersion}} nebo novější; tento Weaver hlásí verzi {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
     "U odkazu vytvořeného v cíli se nepodařilo prokázat, že odpovídá zdroji, a nepodařilo se ho odstranit, takže stále existuje v {{leftBehindPath}}. Zdroj byl zachován; před dalším pokusem tuto cestu zkontrolujte.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -11196,7 +11206,7 @@ const cs: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Archivy stahování se rozbalují; import na ně čeká.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Složka pro rozbalení stahování obsahuje něco, co pro ni Scryer nevytvořil; obsah zůstane na místě.",
+    "Složka pro rozbalení stahování obsahuje něco, co pro ni Scryer nevytvořil; obsah zůstane na místě. Vyprázdněte ji a pak import zopakujte.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Dřívější rozbalení archivů stahování selhalo; další pokus ještě nenastal.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -11205,6 +11215,8 @@ const cs: LocaleDictionary = {
     "Rozbalování archivů stahování trvalo příliš dlouho; import to zkusí později znovu.",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "Archivy stahování se nepodařilo rozbalit při žádném pokusu; pro další pokus import zopakujte.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "Rozbalení archivů stahování bylo dříve zablokováno; pro další pokus import zopakujte.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Staženo, ale soubor nebyl lepší než ten, který už je v knihovně. Zablokováno na všech indexerech, aby se znovu nestahoval.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
@@ -11698,6 +11710,10 @@ const cs: LocaleDictionary = {
     "Tento čekající import nečeká na volbu číslování v knihovně.",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "Některé soubory nelze přesunout podle nového číslování, proto nebylo změněno.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "Rozložení epizod pro toto číslování se nepodařilo uložit, takže číslování i soubory zůstaly beze změny.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "Číslování bylo změněno, ale jeho rozložení epizod se nepodařilo uložit a předchozí číslování se nepodařilo obnovit. Žádné soubory nebyly přesunuty.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Jedna nebo více vybraných epizod nepatří k cílovému titulu.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -13792,7 +13808,7 @@ const cs: LocaleDictionary = {
     "{{names}} si ponechá svůj název a soubor zůstane na disku.",
   "deletePreview.linkedFilm.bothNames": "Odebrat oba názvy",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Smaže také filmový soubor u {{names}}; {{names}} zůstane v knihovně. Soubor zmizí z disku.",
+    "Odebere také soubor filmu u {{names}}, který zůstane v knihovně. Soubor zmizí z disku.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Smaže také soubor filmu u {{names}}. Oba tituly zůstanou.",
   "deletePreview.linkedFilm.otherTitleSummary":

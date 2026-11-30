@@ -73,6 +73,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
     "Weaver 工作身分无效。",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Weaver 工作 ID 无效。",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "此 Weaver 版本过旧，无法用于 Torrent。请更新 Weaver 以用于 Torrent。",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "API 密钥仅限可管理系统设置的用户使用。",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -539,6 +541,8 @@ const zh_CN: LocaleDictionary = {
     "作品文件夹所在的磁盘机或磁盘区不见了。",
   "error.missingDriveNamed":
     "无法访问作品文件夹 {{titleFolder}}：磁盘机或磁盘区 {{missingDrive}} 不见了。",
+  "error.weaverVersionUnsupportedNamed":
+    "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 报告的版本为 {{reportedVersion}}。",
   "error.unprovenLinkLeftBehindNamed":
     "在目的地创建的链接无法证明是来源文件，且无法移除，因此仍位于 {{leftBehindPath}}。来源已保留；再试之前请先检查该路径。",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -691,7 +695,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "正在解压缩下载的压缩包；导入会等待完成。",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "下载的解压缩文件夹中有非 Scryer 为其创建的内容；已保留原状。",
+    "下载的解压缩文件夹中有非 Scryer 为其创建的内容；已保留原状。请清空该文件夹，然后重试导入。",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "先前解压缩下载的压缩包失败；尚未到下一次尝试的时间。",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -700,6 +704,8 @@ const zh_CN: LocaleDictionary = {
     "解压缩下载的压缩包耗时过久；导入稍后会再试。",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "下载的压缩包每次解压缩都失败；请重试导入以再试一次。",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "下载的压缩包解压缩先前已被阻止；请重试导入以再试一次。",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "已下载，但文件并不比媒体库中现有的好。已在所有索引器上封锁，不会再次下载。",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
@@ -1409,6 +1415,10 @@ const zh_CN: LocaleDictionary = {
     "此待导入项目并未在等待媒体库编号选择。",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "部分文件无法移到新的编号，因此未变更编号。",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "无法保存此编号的剧集布局，因此编号和文件都保持原状。",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "编号已变更，但无法保存其剧集布局，也无法恢复之前的编号。未移动任何文件。",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "一或多个所选集数不属于目标作品。",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -3259,7 +3269,8 @@ const zh_CN: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_PLUGIN_REQUIRED":
     "需要解压缩工具",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT": "解压缩超时",
-  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED": "每次尝试解压缩都失败",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
+    "解压缩已被阻止，需重试才能继续",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "作品文件夹需要处理",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "列表提供方要求减少请求次数。",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "无法连接到列表提供方。",
@@ -3552,6 +3563,7 @@ const zh_CN: LocaleDictionary = {
     "此下载中有文件需要此下载器无法获取的链接。",
   "httpRelease.refusal.linkRefused": "服务器一再拒绝某个文件的下载链接。",
   "httpRelease.refusal.linkUnavailable": "某个文件始终没有可用的下载链接。",
+  "httpRelease.refusal.diskFull": "下载文件时磁盘空间不足。",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox 拒绝了 API 令牌。",
   "error.reason.TORBOX_PLAN_RESTRICTED": "TorBox 套餐不包含此功能。",
   "error.reason.TORBOX_ACTIVE_LIMIT": "TorBox 账户已达到活动下载数量上限。",
@@ -5141,6 +5153,9 @@ const zh_CN: LocaleDictionary = {
   "jobs.column.lastRun": "上次运行",
   "jobs.column.status": "状态",
   "jobs.action.run": "运行",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "此计划已不再有效，因此脚本不会按此计划运行。请编辑脚本以选择新的计划。",
+  "jobs.scheduleReason.unknown": "无法评估此计划，因此脚本不会按此计划运行。",
   "jobs.action.runNow": "立即运行",
   "jobs.cancelSearchRequested":
     "已请求取消。当前搜索步骤完成后，其余步骤将停止。",
@@ -5204,7 +5219,7 @@ const zh_CN: LocaleDictionary = {
     "{{names}} 保留其名称，文件仍保留在磁盘上。",
   "deletePreview.linkedFilm.bothNames": "移除两个名称",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "同时移除 {{names}} 的电影文件；{{names}} 会保留在媒体库中。文件将从磁盘移除。",
+    "同时移除 {{names}} 的电影文件，该项目会保留在媒体库中。文件将从磁盘移除。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "同时删除 {{names}} 的电影文件。两个标题都会保留。",
   "deletePreview.linkedFilm.otherTitleSummary":

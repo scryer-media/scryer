@@ -74,6 +74,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
     "Weaver 工作身分無效。",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Weaver 工作 ID 無效。",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "此 Weaver 版本過舊，無法用於 Torrent。請更新 Weaver 以用於 Torrent。",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "API 密鑰僅限可管理系統設定的用戶使用。",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -857,7 +859,8 @@ const zh_HK: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_PLUGIN_REQUIRED":
     "需要解壓縮工具",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT": "解壓縮逾時",
-  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED": "每次嘗試解壓縮都失敗",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
+    "解壓縮已封鎖，需重試才能繼續",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "作品資料夾需要處理",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "清單提供者要求減少請求次數。",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "無法連線到清單提供者。",
@@ -1104,6 +1107,7 @@ const zh_HK: LocaleDictionary = {
     "此下載中有檔案需要此下載器無法取得的連結。",
   "httpRelease.refusal.linkRefused": "伺服器一再拒絕某個檔案的下載連結。",
   "httpRelease.refusal.linkUnavailable": "某個檔案始終沒有可用的下載連結。",
+  "httpRelease.refusal.diskFull": "下載檔案時磁碟空間不足。",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox 拒絕了 API 權杖。",
   "error.reason.TORBOX_PLAN_RESTRICTED": "TorBox 方案不包含此功能。",
   "error.reason.TORBOX_ACTIVE_LIMIT": "TorBox 帳戶已達到進行中下載數量的上限。",
@@ -2201,6 +2205,9 @@ const zh_HK: LocaleDictionary = {
   "jobs.column.lastRun": "上次運行",
   "jobs.column.status": "狀態",
   "jobs.action.run": "運行",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "此排程已不再有效，因此指令碼不會依此排程執行。請編輯指令碼以選擇新的排程。",
+  "jobs.scheduleReason.unknown": "無法評估此排程，因此指令碼不會依此排程執行。",
   "jobs.action.runNow": "立即運行",
   "jobs.cancelSearchRequested":
     "已請求取消。當前搜尋步驟完成後，其餘步驟將停止。",
@@ -9759,6 +9766,8 @@ const zh_HK: LocaleDictionary = {
     "作品資料夾所在的磁碟機或磁碟區不見了。",
   "error.missingDriveNamed":
     "無法存取作品資料夾 {{titleFolder}}：磁碟機或磁碟區 {{missingDrive}} 不見了。",
+  "error.weaverVersionUnsupportedNamed":
+    "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 回報的版本為 {{reportedVersion}}。",
   "error.unprovenLinkLeftBehindNamed":
     "在目的地建立的連結無法證明是來源檔案，且無法移除，因此仍位於 {{leftBehindPath}}。來源已保留；再試之前請先檢查該路徑。",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -9913,7 +9922,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "正在解壓縮下載的壓縮檔；導入會等待完成。",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "下載的解壓縮資料夾中有非 Scryer 為其建立的內容；已保留原狀。",
+    "下載的解壓縮資料夾中有非 Scryer 為其建立的內容；已保留原狀。請清空該資料夾，然後重試導入。",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "先前解壓縮下載的壓縮檔失敗；尚未到下一次嘗試的時間。",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -9922,6 +9931,8 @@ const zh_HK: LocaleDictionary = {
     "解壓縮下載的壓縮檔耗時過久；導入稍後會再試。",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "下載的壓縮檔每次解壓縮都失敗；請重試導入以再試一次。",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "下載的壓縮檔解壓縮先前已被封鎖；請重試導入以再試一次。",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "已下載，但檔案並不比媒體庫中現有的好。已在所有索引器上封鎖，不會再次下載。",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
@@ -10633,6 +10644,10 @@ const zh_HK: LocaleDictionary = {
     "此待導入項目並未在等待媒體庫編號選擇。",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "部分檔案無法移到新的編號，因此未變更編號。",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "無法儲存此編號的劇集配置，因此編號與檔案都維持原狀。",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "編號已變更，但無法儲存其劇集配置，也無法還原先前的編號。未移動任何檔案。",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "一或多個所選集數不屬於目標作品。",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -12550,7 +12565,7 @@ const zh_HK: LocaleDictionary = {
     "{{names}} 會保留其名稱，檔案亦會留在磁碟上。",
   "deletePreview.linkedFilm.bothNames": "移除兩個名稱",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "同時移除 {{names}} 的電影檔案；{{names}} 會保留在媒體庫中。檔案會從磁碟移除。",
+    "同時移除 {{names}} 的電影檔案，該項目會保留在媒體庫中。檔案會從磁碟移除。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "同時刪除 {{names}} 的電影檔案。兩個項目都會保留。",
   "deletePreview.linkedFilm.otherTitleSummary":

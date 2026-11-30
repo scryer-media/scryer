@@ -94,6 +94,8 @@ const fr: LocaleDictionary = {
     "Identité de tâche Weaver non valide.",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID":
     "Identifiant de tâche Weaver non valide.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "Ce Weaver est trop ancien pour les torrents. Mettez Weaver à jour pour l'utiliser avec les torrents.",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "Les clés d'API sont réservées aux utilisateurs qui gèrent les paramètres système.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -610,6 +612,8 @@ const fr: LocaleDictionary = {
     "Le lecteur ou le volume du dossier du titre est absent.",
   "error.missingDriveNamed":
     "Le dossier du titre {{titleFolder}} est inaccessible : le lecteur ou le volume {{missingDrive}} est absent.",
+  "error.weaverVersionUnsupportedNamed":
+    "Les torrents nécessitent Weaver {{requiredVersion}} ou une version plus récente ; ce Weaver indique la version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Un lien créé à la destination n'a pas pu être prouvé comme étant la source et n'a pas pu être supprimé ; il se trouve donc toujours à {{leftBehindPath}}. La source a été conservée ; vérifiez ce chemin avant de réessayer.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -790,7 +794,7 @@ const fr: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Les archives du téléchargement sont en cours d'extraction ; l'importation les attend.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Le dossier d'extraction du téléchargement contient quelque chose que Scryer n'a pas créé pour lui ; il est laissé en place.",
+    "Le dossier d'extraction du téléchargement contient quelque chose que Scryer n'a pas créé pour lui ; il est laissé en place. Videz-le, puis relancez l'importation.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Une extraction précédente des archives du téléchargement a échoué ; la prochaine tentative n'est pas encore prévue.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -799,6 +803,8 @@ const fr: LocaleDictionary = {
     "L'extraction des archives du téléchargement a pris trop de temps ; l'importation réessaiera plus tard.",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "L'extraction des archives du téléchargement a échoué à chaque tentative ; relancez l'importation pour réessayer.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "L'extraction des archives du téléchargement a été bloquée précédemment ; relancez l'importation pour réessayer.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Téléchargé, mais le fichier n'était pas meilleur que celui déjà présent dans la bibliothèque. Bloqué sur tous les indexeurs pour ne pas être téléchargé de nouveau.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
@@ -1565,6 +1571,10 @@ const fr: LocaleDictionary = {
     "Cette importation en attente n'attend pas de choix de numérotation de bibliothèque.",
   "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
     "Certains fichiers ne peuvent pas être déplacés vers la nouvelle numérotation ; elle n'a donc pas été modifiée.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "La disposition des épisodes pour cette numérotation n'a pas pu être enregistrée ; la numérotation et les fichiers ont donc été laissés tels quels.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "La numérotation a été modifiée, mais sa disposition des épisodes n'a pas pu être enregistrée et la numérotation précédente n'a pas pu être rétablie. Aucun fichier n'a été déplacé.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Un ou plusieurs épisodes sélectionnés n'appartiennent pas au titre cible.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -3590,7 +3600,7 @@ const fr: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "L'extraction de l'archive a expiré",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
-    "L'extraction de l'archive a échoué à chaque tentative",
+    "L'extraction de l'archive est bloquée jusqu'à une nouvelle tentative",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Le dossier du titre nécessite votre attention",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -3938,6 +3948,8 @@ const fr: LocaleDictionary = {
     "Le serveur a refusé à plusieurs reprises les liens de téléchargement d'un fichier.",
   "httpRelease.refusal.linkUnavailable":
     "Aucun lien de téléchargement n'est devenu disponible pour un fichier.",
+  "httpRelease.refusal.diskFull":
+    "Le disque a manqué d'espace pendant le téléchargement d'un fichier.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox a refusé le jeton d'API.",
   "error.reason.TORBOX_PLAN_RESTRICTED":
     "L'abonnement TorBox n'inclut pas cette fonctionnalité.",
@@ -5465,6 +5477,10 @@ const fr: LocaleDictionary = {
   "jobs.column.lastRun": "Dernière exécution",
   "jobs.column.status": "État",
   "jobs.action.run": "Exécuter",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "Cette planification n'est plus valide ; le script ne s'exécutera donc pas selon elle. Modifiez le script pour choisir une nouvelle planification.",
+  "jobs.scheduleReason.unknown":
+    "Cette planification ne peut pas être évaluée ; le script ne s'exécutera donc pas selon elle.",
   "jobs.action.runNow": "Exécuter maintenant",
   "jobs.cancelSearchRequested":
     "Annulation demandée. L'étape de recherche en cours se terminera avant l'arrêt des suivantes.",
@@ -5533,7 +5549,7 @@ const fr: LocaleDictionary = {
     "{{names}} garde son nom, et le fichier reste sur le disque.",
   "deletePreview.linkedFilm.bothNames": "Retirer les deux noms",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Supprime aussi le fichier du film de {{names}} ; {{names}} reste dans la bibliothèque. Le fichier quitte le disque.",
+    "Retire aussi le fichier du film de {{names}}, qui reste dans la bibliothèque. Le fichier quitte le disque.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Supprime aussi le fichier de film de {{names}}. Les deux titres restent.",
   "deletePreview.linkedFilm.otherTitleSummary":
