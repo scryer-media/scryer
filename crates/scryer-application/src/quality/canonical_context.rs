@@ -1509,6 +1509,7 @@ mod grabbed_release_claim_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-08-29T14:00:00Z".to_string(),
             updated_at: "2026-08-29T14:42:00Z".to_string(),
         }

@@ -255,6 +255,7 @@ async fn failed_grab_retries_standby_candidate(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -492,6 +493,7 @@ async fn a_gone_standby_link_expires_and_grabs_the_next_row_in_the_same_walk() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -1550,6 +1552,7 @@ async fn acquisition_failure_fallback_skips_failed_submission_for_another_episod
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -1715,6 +1718,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2061,6 +2065,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2321,6 +2326,7 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2544,6 +2550,7 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2760,6 +2767,7 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -3268,6 +3276,7 @@ async fn parse_matched_observed_failed_download_does_not_blocklist_or_requeue() 
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -3467,6 +3476,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };
@@ -3779,6 +3789,7 @@ async fn episode_set_pack_failure_reopens_only_its_covered_wanted_items() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -3917,6 +3928,7 @@ async fn acquisition_cycle_reads_no_grabbed_scope_for_a_failed_item_without_a_su
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -4043,6 +4055,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: base.to_rfc3339(),
                 updated_at: (base + chrono::Duration::seconds(n)).to_rfc3339(),
             })
@@ -4176,6 +4189,7 @@ async fn acquisition_cycle_reads_no_submissions_when_no_client_item_failed() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -4357,6 +4371,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -4632,6 +4647,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -4874,6 +4890,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -5223,6 +5240,7 @@ async fn acquisition_cycle_submits_one_hundred_episode_fallbacks_after_empty_pac
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -5445,6 +5463,7 @@ async fn seed_series_scope_fixture(
                         landed_bar: None,
                         latest_release_decision: None,
                         mismatch_recovery_eligible: false,
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                         created_at: Utc::now().to_rfc3339(),
                         updated_at: Utc::now().to_rfc3339(),
                     })
@@ -6558,6 +6577,7 @@ async fn a_minimum_of_three_takes_the_season_pack_lane_at_three_due_episodes() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -6846,6 +6866,7 @@ async fn seed_recent_failed_season_pack_fixture_with_client(
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -7376,6 +7397,7 @@ async fn pruning_keeps_saved_results_only_for_open_scopes() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -8588,6 +8610,7 @@ async fn acquisition_cycle_skips_recently_failed_season_pack_from_submission_rel
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };
@@ -11413,6 +11436,7 @@ async fn standby_reacquisition_re_judges_the_swarm_before_grabbing() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -12141,6 +12165,7 @@ async fn acquisition_cycle_submits_paperman_media_request_candidate() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12282,6 +12307,7 @@ async fn acquisition_cycle_submits_bluey_episode_media_request_candidate() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12369,6 +12395,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12528,6 +12555,7 @@ async fn acquisition_cycle_skips_due_search_when_no_download_clients_are_enabled
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12595,6 +12623,7 @@ async fn acquisition_cycle_active_anime_scan_does_not_block_due_movie_search() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12782,6 +12811,7 @@ async fn acquisition_cycle_active_movie_scan_does_not_block_due_series_search() 
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12924,6 +12954,7 @@ async fn acquisition_cycle_active_series_scan_defers_due_series_search() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -13002,6 +13033,7 @@ async fn acquisition_cycle_retries_standby_candidate_during_unrelated_active_sca
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13149,6 +13181,7 @@ async fn acquisition_cycle_keeps_an_old_saved_result_for_an_in_flight_grab() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13279,6 +13312,7 @@ async fn trigger_title_mismatch_recovery_search_requeues_only_mismatch_only_item
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13303,6 +13337,7 @@ async fn trigger_title_mismatch_recovery_search_requeues_only_mismatch_only_item
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13453,6 +13488,7 @@ async fn trigger_title_mismatch_recovery_search_requeues_every_eligible_scope_pa
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: "2026-04-01T00:00:00Z".to_string(),
         updated_at: format!("2026-04-{:02}T00:00:00Z", 28 - (n * 27 / ELIGIBLE)),
     };
@@ -13573,6 +13609,7 @@ async fn acquisition_cycle_drops_saved_results_of_a_completed_scope() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13767,6 +13804,7 @@ fn rfc119_wanted_state(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -16416,6 +16454,7 @@ async fn a_parked_release_the_profile_now_blocks_is_not_grabbed() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -20086,6 +20125,7 @@ async fn seed_monitored_movie_for_cycle(
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -20796,6 +20836,7 @@ async fn seed_season_eight_scopes(app: &AppUseCase, title: &Title) -> Vec<String
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })

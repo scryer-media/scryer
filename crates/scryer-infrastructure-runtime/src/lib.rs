@@ -123,6 +123,7 @@ pub(crate) use scryer_infrastructure_library::media::{
     images::title_image_store::TitleImageStore,
     libraries::{
         location_operation_store::LocationOperationStore,
+        profile_slot_store::QualityProfileSlotStore,
         scan_unmatched_store::LibraryScanUnmatchedStore,
         state_store::{
             BlocklistStore, HousekeepingStore, LibraryProbeStore, PendingReleaseStore,

@@ -245,6 +245,273 @@ impl ProxyConfigRepository for NullProxyConfigRepository {
     }
 }
 
+/// No library adds a quality profile: every title keeps only its main one.
+#[derive(Default)]
+pub struct NullQualityProfileSlotRepository;
+
+#[async_trait]
+impl crate::ports::QualityProfileSlotRepository for NullQualityProfileSlotRepository {
+    async fn list_library_profile_slots(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        Ok(Vec::new())
+    }
+
+    async fn upsert_library_profile_slot(
+        &self,
+        _slot: &scryer_domain::LibraryProfileSlot,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "added quality profiles are not available".to_string(),
+        ))
+    }
+
+    async fn delete_library_profile_slot(
+        &self,
+        _library_id: &str,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn list_title_profile_slot_overrides(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>> {
+        Ok(Vec::new())
+    }
+
+    async fn upsert_title_profile_slot_override(
+        &self,
+        _choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "added quality profiles are not available".to_string(),
+        ))
+    }
+
+    async fn delete_title_profile_slot_override(
+        &self,
+        _title_id: &str,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>
+    {
+        Ok(title_ids
+            .iter()
+            .map(|title_id| {
+                (
+                    title_id.clone(),
+                    vec![scryer_domain::EffectiveProfileSlot::Main],
+                )
+            })
+            .collect())
+    }
+
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        Ok(Vec::new())
+    }
+
+    async fn retire_profile_slot_state(
+        &self,
+        _scope: &crate::ports::ProfileSlotRetireScope,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<crate::ports::ProfileSlotRetirement> {
+        Ok(crate::ports::ProfileSlotRetirement::default())
+    }
+}
+
+/// Test double: added quality profiles held in memory. Titles are placed in
+/// their library with [`Self::place_title`]; an unplaced title keeps only its
+/// main quality profile, as the store does for an unknown id.
+#[cfg(test)]
+#[derive(Default)]
+pub struct InMemoryQualityProfileSlotRepository {
+    state: std::sync::Mutex<InMemoryQualityProfileSlots>,
+}
+
+#[cfg(test)]
+#[derive(Default)]
+struct InMemoryQualityProfileSlots {
+    title_libraries: std::collections::HashMap<String, String>,
+    library_slots: Vec<scryer_domain::LibraryProfileSlot>,
+    overrides: Vec<scryer_domain::TitleProfileSlotOverride>,
+}
+
+#[cfg(test)]
+impl InMemoryQualityProfileSlotRepository {
+    pub fn place_title(&self, title_id: &str, library_id: &str) {
+        self.state
+            .lock()
+            .expect("profile slot test state")
+            .title_libraries
+            .insert(title_id.to_string(), library_id.to_string());
+    }
+}
+
+#[cfg(test)]
+#[async_trait]
+impl crate::ports::QualityProfileSlotRepository for InMemoryQualityProfileSlotRepository {
+    async fn list_library_profile_slots(
+        &self,
+        library_id: &str,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        let state = self.state.lock().expect("profile slot test state");
+        let mut slots = state
+            .library_slots
+            .iter()
+            .filter(|slot| slot.library_id == library_id)
+            .cloned()
+            .collect::<Vec<_>>();
+        slots.sort_by(|left, right| {
+            (left.position, &left.profile_slot).cmp(&(right.position, &right.profile_slot))
+        });
+        Ok(slots)
+    }
+
+    async fn upsert_library_profile_slot(
+        &self,
+        slot: &scryer_domain::LibraryProfileSlot,
+    ) -> AppResult<()> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        state.library_slots.retain(|existing| {
+            !(existing.library_id == slot.library_id && existing.profile_slot == slot.profile_slot)
+        });
+        state.library_slots.push(slot.clone());
+        Ok(())
+    }
+
+    async fn delete_library_profile_slot(
+        &self,
+        library_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        let before = state.library_slots.len();
+        state.library_slots.retain(|existing| {
+            !(existing.library_id == library_id && &existing.profile_slot == profile_slot)
+        });
+        let removed = state.library_slots.len() != before;
+        if removed {
+            let titles = state
+                .title_libraries
+                .iter()
+                .filter(|(_, library)| library.as_str() == library_id)
+                .map(|(title, _)| title.clone())
+                .collect::<std::collections::HashSet<_>>();
+            state.overrides.retain(|choice| {
+                !(titles.contains(&choice.title_id) && &choice.profile_slot == profile_slot)
+            });
+        }
+        Ok(removed)
+    }
+
+    async fn list_title_profile_slot_overrides(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>> {
+        let state = self.state.lock().expect("profile slot test state");
+        let mut overrides = state
+            .overrides
+            .iter()
+            .filter(|choice| choice.title_id == title_id)
+            .cloned()
+            .collect::<Vec<_>>();
+        overrides.sort_by(|left, right| left.profile_slot.cmp(&right.profile_slot));
+        Ok(overrides)
+    }
+
+    async fn upsert_title_profile_slot_override(
+        &self,
+        choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> AppResult<()> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        state.overrides.retain(|existing| {
+            !(existing.title_id == choice.title_id && existing.profile_slot == choice.profile_slot)
+        });
+        state.overrides.push(choice.clone());
+        Ok(())
+    }
+
+    async fn delete_title_profile_slot_override(
+        &self,
+        title_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        let before = state.overrides.len();
+        state.overrides.retain(|existing| {
+            !(existing.title_id == title_id && &existing.profile_slot == profile_slot)
+        });
+        Ok(state.overrides.len() != before)
+    }
+
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>
+    {
+        let state = self.state.lock().expect("profile slot test state");
+        Ok(title_ids
+            .iter()
+            .map(|title_id| {
+                let library_slots = state
+                    .title_libraries
+                    .get(title_id)
+                    .map(|library_id| {
+                        state
+                            .library_slots
+                            .iter()
+                            .filter(|slot| &slot.library_id == library_id)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                let overrides = state
+                    .overrides
+                    .iter()
+                    .filter(|choice| &choice.title_id == title_id)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                (
+                    title_id.clone(),
+                    scryer_domain::effective_profile_slots(&library_slots, &overrides),
+                )
+            })
+            .collect())
+    }
+
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        Ok(self
+            .state
+            .lock()
+            .expect("profile slot test state")
+            .library_slots
+            .clone())
+    }
+
+    /// Acquisition state lives in the other test doubles; retiring it is
+    /// exercised against the real store.
+    async fn retire_profile_slot_state(
+        &self,
+        _scope: &crate::ports::ProfileSlotRetireScope,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<crate::ports::ProfileSlotRetirement> {
+        Ok(crate::ports::ProfileSlotRetirement::default())
+    }
+}
+
 #[derive(Default)]
 pub struct NullScopeIndexerCoverageRepository;
 

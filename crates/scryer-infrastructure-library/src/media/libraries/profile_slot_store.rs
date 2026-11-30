@@ -4,9 +4,11 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot,
-    ProfileSlotPlacement, QualityProfileSlotRepository, TitleProfileSlotOverride,
-    effective_profile_slots,
+    ProfileSlotPlacement, ProfileSlotRetireScope, ProfileSlotRetirement,
+    QualityProfileSlotRepository, TitleProfileSlotOverride, effective_profile_slots,
 };
+
+use scryer_application::error_reasons::profile_slots as reasons;
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -32,11 +34,28 @@ impl QualityProfileSlotStore {
 
 fn require_added(profile_slot: &ProfileSlot) -> AppResult<()> {
     if profile_slot.is_main() {
-        return Err(AppError::Repository(
-            "the main quality profile is not stored as an added one".into(),
+        return Err(AppError::validation_refused(
+            reasons::MAIN_KEY_NOT_ADDED,
+            "The main quality profile is not stored as an added one.",
         ));
     }
     Ok(())
+}
+
+/// The table's one unique index besides its key holds each library to one
+/// key per quality profile; the driver's typed unique-violation kind is that
+/// index refusing a second one.
+fn classify_library_slot_write(error: AppError) -> AppError {
+    if matches!(
+        error.repository_kind(),
+        Some(scryer_application::RepositoryErrorKind::UniqueViolation)
+    ) {
+        return AppError::validation_refused(
+            reasons::DUPLICATE_PROFILE,
+            "The library already adds that quality profile.",
+        );
+    }
+    error
 }
 
 fn row_to_placement(row: &SqlRow) -> AppResult<ProfileSlotPlacement> {
@@ -125,7 +144,8 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
                 now,
             ],
         )
-        .await?;
+        .await
+        .map_err(classify_library_slot_write)?;
         Ok(())
     }
 
@@ -302,6 +322,94 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
                 (title_id.clone(), slots)
             })
             .collect())
+    }
+
+    async fn list_all_library_profile_slots(&self) -> AppResult<Vec<LibraryProfileSlot>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT library_id, profile_slot, quality_profile_id, position, placement
+               FROM library_quality_profile_slots
+              ORDER BY library_id, position, profile_slot",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(row_to_library_profile_slot)
+        .collect()
+    }
+
+    /// One transaction of three statements. Each is bounded to the scope's
+    /// titles and to rows written under `profile_slot`; coverage is matched on
+    /// the exact keys the scope's titles, episodes, seasons and linked films
+    /// take under that key, which is a primary-key lookup each.
+    async fn retire_profile_slot_state(
+        &self,
+        scope: &ProfileSlotRetireScope,
+        profile_slot: &ProfileSlot,
+    ) -> AppResult<ProfileSlotRetirement> {
+        require_added(profile_slot)?;
+        let (title_filter, scope_id) = match scope {
+            ProfileSlotRetireScope::Library(library_id) => {
+                ("t.library_id = {}", library_id.clone())
+            }
+            ProfileSlotRetireScope::Title(title_id) => ("t.id = {}", title_id.clone()),
+        };
+        let slot = profile_slot.as_str().to_string();
+        let wanted_sql = format!(
+            "DELETE FROM wanted_items
+              WHERE profile_slot = {{}}
+                AND title_id IN (SELECT t.id FROM titles t WHERE {title_filter})"
+        );
+        let pending_sql = format!(
+            "UPDATE pending_releases SET status = 'dismissed'
+              WHERE profile_slot = {{}}
+                AND status IN ('waiting', 'standby', 'needs_review')
+                AND title_id IN (SELECT t.id FROM titles t WHERE {title_filter})"
+        );
+        let suffix = format!("#{slot}");
+        let coverage_sql = format!(
+            "DELETE FROM scope_indexer_coverage
+              WHERE scope_key IN (
+                    SELECT 'title:' || t.id || {{}} FROM titles t WHERE {title_filter}
+                    UNION ALL
+                    SELECT 'episode:' || e.id || {{}}
+                      FROM episodes e JOIN titles t ON t.id = e.title_id
+                     WHERE {title_filter}
+                    UNION ALL
+                    SELECT 'collection:' || c.id || {{}}
+                      FROM collections c JOIN titles t ON t.id = c.title_id
+                     WHERE {title_filter}
+                    UNION ALL
+                    SELECT 'series_movie:' || l.id || {{}}
+                      FROM series_movie_links l JOIN titles t ON t.id = l.series_title_id
+                     WHERE {title_filter})"
+        );
+        SqlRuntime::run_in_transaction(&self.datastore, "retire_profile_slot_state", move |tx| {
+            let wanted_sql = wanted_sql.clone();
+            let pending_sql = pending_sql.clone();
+            let coverage_sql = coverage_sql.clone();
+            let slot = slot.clone();
+            let scope_id = scope_id.clone();
+            let suffix = suffix.clone();
+            Box::pin(async move {
+                let slot_and_scope = [SqlArg::Text(slot), SqlArg::Text(scope_id.clone())];
+                let wanted_items =
+                    SqlRuntime::execute(SqlExec::Tx(tx), &wanted_sql, &slot_and_scope).await?;
+                let pending_releases =
+                    SqlRuntime::execute(SqlExec::Tx(tx), &pending_sql, &slot_and_scope).await?;
+                let coverage_args = (0..4)
+                    .flat_map(|_| [SqlArg::Text(suffix.clone()), SqlArg::Text(scope_id.clone())])
+                    .collect::<Vec<_>>();
+                let coverage_rows =
+                    SqlRuntime::execute(SqlExec::Tx(tx), &coverage_sql, &coverage_args).await?;
+                Ok(ProfileSlotRetirement {
+                    wanted_items,
+                    pending_releases,
+                    coverage_rows,
+                })
+            })
+        })
+        .await
     }
 }
 

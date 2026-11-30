@@ -1986,6 +1986,9 @@ pub struct AcquisitionScopeState {
     pub landed_bar: Option<i32>,
     pub latest_release_decision: Option<ReleaseDecision>,
     pub mismatch_recovery_eligible: bool,
+    /// The quality profile this scope is wanted under; the main one for every
+    /// row written before titles could keep more than one.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub created_at: String,
     pub updated_at: String,
 }

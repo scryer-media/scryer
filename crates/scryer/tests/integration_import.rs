@@ -475,6 +475,7 @@ async fn seed_movie_wanted_item(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: chrono::Utc::now().to_rfc3339(),
         updated_at: chrono::Utc::now().to_rfc3339(),
     };
@@ -576,6 +577,7 @@ async fn seed_episode_wanted_item(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: chrono::Utc::now().to_rfc3339(),
         updated_at: chrono::Utc::now().to_rfc3339(),
     };

@@ -3589,6 +3589,7 @@ async fn commit_successful_grab_marks_covered_wanted_set_and_supersedes_pending_
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now.clone(),
     };
@@ -4721,6 +4722,7 @@ async fn series_movie_wanted_subject_uses_parent_owner_when_title_facet_is_missi
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -4963,6 +4965,7 @@ async fn convergence_test_title_and_subject(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -5521,6 +5524,7 @@ async fn coverage_reopen_policies_preserve_the_required_indexers() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -5635,6 +5639,7 @@ async fn background_acquisition_requeries_only_the_pruned_indexer() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -5887,6 +5892,7 @@ async fn covered_background_walk_reads_no_persona_or_acquisition_thresholds() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -6358,6 +6364,7 @@ async fn a_failed_grab_walks_the_saved_search_results_without_querying_an_indexe
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -6685,6 +6692,7 @@ async fn a_grab_saves_every_remaining_eligible_search_result() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -7343,6 +7351,7 @@ async fn wanted_item_subject_evidence_carries_the_anime_bridge_cour_names() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -8143,6 +8152,7 @@ impl AnidbSelectionFixture {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         }

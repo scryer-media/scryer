@@ -4370,6 +4370,7 @@ mod series_movie_link_completion_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         }

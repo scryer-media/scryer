@@ -2465,6 +2465,7 @@ async fn movie_wanted_status_after_scanning(names: &[&str]) -> AcquisitionScopeS
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         })
@@ -3454,6 +3455,7 @@ async fn track_series_movie_episode_wanted_row(
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         })

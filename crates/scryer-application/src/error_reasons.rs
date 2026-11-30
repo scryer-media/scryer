@@ -6928,3 +6928,56 @@ mod tests {
         }
     }
 }
+
+/// Why a library's added quality profile, or a title's choice for one, was
+/// refused.
+pub mod profile_slots {
+    /// The added quality profile is the library's main quality profile.
+    pub const SAME_AS_MAIN_PROFILE: &str = "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE";
+    /// The library already adds this quality profile under another key.
+    pub const DUPLICATE_PROFILE: &str = "PROFILE_SLOTS_DUPLICATE_PROFILE";
+    /// No quality profile has the given id.
+    pub const UNKNOWN_PROFILE: &str = "PROFILE_SLOTS_UNKNOWN_PROFILE";
+    /// Files under a second root folder are not available yet.
+    pub const SECOND_ROOT_UNAVAILABLE: &str = "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE";
+    /// The key is not one an added quality profile was given.
+    pub const INVALID_KEY: &str = "PROFILE_SLOTS_INVALID_KEY";
+    /// The library does not add a quality profile under this key.
+    pub const UNKNOWN_KEY: &str = "PROFILE_SLOTS_UNKNOWN_KEY";
+    /// The library was not found.
+    pub const LIBRARY_NOT_FOUND: &str = "PROFILE_SLOTS_LIBRARY_NOT_FOUND";
+    /// The title was not found.
+    pub const TITLE_NOT_FOUND: &str = "PROFILE_SLOTS_TITLE_NOT_FOUND";
+    /// The main quality profile's key was given where only an added
+    /// quality profile's key is stored.
+    pub const MAIN_KEY_NOT_ADDED: &str = "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED";
+    /// Every reason owned by added quality profiles.
+    pub const ALL: &[&str] = &[
+        SAME_AS_MAIN_PROFILE,
+        DUPLICATE_PROFILE,
+        UNKNOWN_PROFILE,
+        SECOND_ROOT_UNAVAILABLE,
+        INVALID_KEY,
+        UNKNOWN_KEY,
+        LIBRARY_NOT_FOUND,
+        TITLE_NOT_FOUND,
+        MAIN_KEY_NOT_ADDED,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL {
+                assert!(reason.starts_with("PROFILE_SLOTS_"));
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
+            }
+        }
+    }
+}

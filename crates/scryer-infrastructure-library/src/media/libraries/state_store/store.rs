@@ -21,7 +21,7 @@ use scryer_application::{
 };
 use scryer_domain::{
     BlocklistContentIdentity, BlocklistEntry, DomainEventType, ExternalSubtitleSourceKind, Id,
-    MediaIssue, MediaIssueExecutionStatus, MediaIssueStatus, SubtitleBlocklistEntry,
+    MediaIssue, MediaIssueExecutionStatus, MediaIssueStatus, ProfileSlot, SubtitleBlocklistEntry,
     SubtitleDownload,
 };
 use scryer_plugin_sdk::torrent::normalize_info_hash;
@@ -438,6 +438,7 @@ fn wanted_seed_row_to_item(row: &SqlRow) -> AppResult<AcquisitionScopeState> {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
         created_at: row.timestamp_text("created_at")?,
         updated_at: row.timestamp_text("updated_at")?,
     })
@@ -611,6 +612,7 @@ fn wanted_projected_row_to_item(
         landed_bar: None,
         latest_release_decision,
         mismatch_recovery_eligible: row.bool("mismatch_recovery_eligible")?,
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
         created_at: row.timestamp_text("created_at")?,
         updated_at: row.timestamp_text("updated_at")?,
     })
@@ -684,7 +686,7 @@ fn wanted_item_projection_sql(projection: WantedProjection) -> String {
             libraries.name AS library_name, libraries.slug AS library_slug,
             w.episode_id, w.collection_id, w.series_movie_link_id,
             e.season_number, e.episode_number, w.media_type,
-            w.last_search_at, w.status, w.grabbed_release,{}
+            w.last_search_at, w.status, w.grabbed_release, w.profile_slot,{}
             CASE WHEN {WANTED_MISMATCH_RECOVERY_ELIGIBLE_SQL} THEN TRUE ELSE FALSE END
                 AS mismatch_recovery_eligible,
             w.created_at, w.updated_at
@@ -775,9 +777,9 @@ fn wanted_upsert_sql(datastore: &StoreDatastore, item: &AcquisitionScopeState) -
     format!(
         "INSERT INTO wanted_items
          (id, title_id, episode_id, collection_id, series_movie_link_id, media_type,
-          last_search_at, status, grabbed_release,
+          last_search_at, status, grabbed_release, profile_slot,
           created_at, updated_at)
-         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
+         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
          ON CONFLICT{conflict_target} DO UPDATE SET
             status = CASE
                 WHEN wanted_items.status IN ('completed', 'paused') AND excluded.status = 'wanted'
@@ -803,6 +805,7 @@ fn wanted_upsert_args(
         datastore.opt_timestamp_text_arg(item.last_search_at.as_deref())?,
         SqlArg::Text(item.status.as_str().to_string()),
         SqlArg::OptText(item.grabbed_release.clone()),
+        SqlArg::Text(item.profile_slot.as_str().to_string()),
         datastore.timestamp_text_arg(&now)?,
         datastore.timestamp_text_arg(&now)?,
     ])
@@ -907,6 +910,18 @@ fn wanted_scope_predicate(
     prefix: &str,
     title_id: &str,
     scope: AcquisitionScopeKey<'_>,
+    profile_slot: &ProfileSlot,
+) -> (String, Vec<SqlArg>) {
+    let (mut predicate, mut args) = wanted_scope_key_predicate(prefix, title_id, scope);
+    predicate.push_str(&format!(" AND {prefix}profile_slot = {{}}"));
+    args.push(SqlArg::Text(profile_slot.as_str().to_string()));
+    (predicate, args)
+}
+
+fn wanted_scope_key_predicate(
+    prefix: &str,
+    title_id: &str,
+    scope: AcquisitionScopeKey<'_>,
 ) -> (String, Vec<SqlArg>) {
     let title_arg = SqlArg::Text(title_id.to_string());
     match scope {
@@ -940,10 +955,10 @@ async fn fetch_seed_target_tx(
     let columns =
         "SELECT id, title_id, episode_id, collection_id, series_movie_link_id, media_type,
                           last_search_at, status,
-                          grabbed_release, created_at, updated_at
+                          grabbed_release, profile_slot, created_at, updated_at
                      FROM wanted_items";
     let scope = AcquisitionScopeKey::of(item);
-    let (predicate, args) = wanted_scope_predicate("", &item.title_id, scope);
+    let (predicate, args) = wanted_scope_predicate("", &item.title_id, scope, &item.profile_slot);
     let sql = format!("{columns} WHERE {predicate}");
 
     SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &args)
@@ -1347,7 +1362,17 @@ impl AcquisitionScopeStateRepository for WantedStore {
         title_id: &str,
         scope: AcquisitionScopeKey<'_>,
     ) -> AppResult<Option<AcquisitionScopeState>> {
-        let (predicate, args) = wanted_scope_predicate("w.", title_id, scope);
+        self.get_acquisition_scope_state_for_scope_in_slot(title_id, scope, &ProfileSlot::main())
+            .await
+    }
+
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &ProfileSlot,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        let (predicate, args) = wanted_scope_predicate("w.", title_id, scope, profile_slot);
         let sql = format!("{} WHERE {predicate}", wanted_item_select_sql());
         SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
             .await?
@@ -1475,7 +1500,10 @@ impl AcquisitionScopeStateRepository for WantedStore {
         landed_import: bool,
     ) -> AppResult<bool> {
         let now = Utc::now().to_rfc3339();
-        let (predicate, key_args) = wanted_scope_predicate("", title_id, scope);
+        // An added quality profile's download still lands under the main
+        // one, so completion marks the main row.
+        let (predicate, key_args) =
+            wanted_scope_predicate("", title_id, scope, &ProfileSlot::main());
         let sql = format!(
             "UPDATE wanted_items
                 SET status = {{}},
@@ -1532,7 +1560,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
                             last_search_at = {{}},
                             grabbed_release = CASE WHEN {{}} THEN NULL ELSE grabbed_release END,
                             updated_at = {{}}
-                      WHERE title_id = {{}} AND episode_id IN ({})",
+                      WHERE title_id = {{}} AND profile_slot = '' AND episode_id IN ({})",
                     std::iter::repeat_n("{}", chunk.len())
                         .collect::<Vec<_>>()
                         .join(", ")

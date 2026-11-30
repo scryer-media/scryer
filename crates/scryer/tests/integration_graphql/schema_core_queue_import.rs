@@ -1529,6 +1529,7 @@ async fn graphql_traverses_core_graph_relationships() {
         landed_bar: Some(120),
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: "2026-03-20T00:00:00Z".to_string(),
         updated_at: "2026-03-20T00:00:00Z".to_string(),
     };
@@ -2043,6 +2044,7 @@ async fn graphql_wanted_latest_decision_explanation_follows_the_selection() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: "2026-03-20T00:00:00Z".to_string(),
         updated_at: "2026-03-20T00:00:00Z".to_string(),
     };

@@ -28,6 +28,7 @@ fn wanted_item_candidates_for_submission_scope(
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: String::new(),
                 updated_at: String::new(),
             },
@@ -105,6 +106,7 @@ fn wanted_item_candidates_for_submission_scope(
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: String::new(),
                 updated_at: String::new(),
             },
@@ -147,6 +149,7 @@ fn wanted_item_candidate_for_episode_id(
         grabbed_release: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: String::new(),
         updated_at: String::new(),
     }

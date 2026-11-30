@@ -689,31 +689,41 @@ impl AppUseCase {
         collection_id: Option<&str>,
         series_movie_link_id: Option<&str>,
     ) -> AppResult<Option<AcquisitionScopeState>> {
-        let repo = &self.services.workflow.acquisition_scope_states;
-        if episode_id.is_some() {
-            return repo
-                .get_acquisition_scope_state_for_title(title_id, episode_id)
-                .await;
-        }
-        if let Some(link_id) = series_movie_link_id {
-            return repo
-                .get_acquisition_scope_state_for_scope(
-                    title_id,
-                    AcquisitionScopeKey::SeriesMovieLink(link_id),
-                )
-                .await;
-        }
-        if let Some(collection_id) = collection_id {
-            // Episode rows carry their owning collection id too; the collection
-            // key only matches a row that is not an episode's.
-            return repo
-                .get_acquisition_scope_state_for_scope(
-                    title_id,
-                    AcquisitionScopeKey::Collection(collection_id),
-                )
-                .await;
-        }
-        repo.get_acquisition_scope_state_for_title(title_id, None)
+        self.find_wanted_state_for_scope_in_slot(
+            title_id,
+            episode_id,
+            collection_id,
+            series_movie_link_id,
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await
+    }
+
+    /// [`Self::find_wanted_state_for_scope`] under one of the title's quality
+    /// profiles.
+    pub(crate) async fn find_wanted_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        episode_id: Option<&str>,
+        collection_id: Option<&str>,
+        series_movie_link_id: Option<&str>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        // Episode rows carry their owning collection id too; the collection
+        // key only matches a row that is not an episode's.
+        let scope = if let Some(episode_id) = episode_id {
+            AcquisitionScopeKey::Episode(episode_id)
+        } else if let Some(link_id) = series_movie_link_id {
+            AcquisitionScopeKey::SeriesMovieLink(link_id)
+        } else if let Some(collection_id) = collection_id {
+            AcquisitionScopeKey::Collection(collection_id)
+        } else {
+            AcquisitionScopeKey::Title
+        };
+        self.services
+            .workflow
+            .acquisition_scope_states
+            .get_acquisition_scope_state_for_scope_in_slot(title_id, scope, profile_slot)
             .await
     }
 

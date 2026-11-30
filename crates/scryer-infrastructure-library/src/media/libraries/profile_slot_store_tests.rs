@@ -5,6 +5,8 @@ use super::*;
 
 use sqlx::sqlite::SqlitePoolOptions;
 
+use scryer_application::error_reasons::profile_slots as reasons;
+
 use crate::media::id_list_statements::lower_max_binds_for_tests;
 
 async fn test_store() -> (QualityProfileSlotStore, StoreDatastore) {
@@ -237,18 +239,37 @@ async fn added_profiles_are_kept_listed_and_removed_with_their_title_choices() {
         ]
     );
     // A library adds each quality profile once.
-    store
+    let duplicate = store
         .upsert_library_profile_slot(&library_slot("library-dual", "again", "profile-uhd", 4))
         .await
         .expect_err("the same quality profile under a second key is refused");
+    assert_eq!(
+        duplicate.validation_reason(),
+        Some(reasons::DUPLICATE_PROFILE)
+    );
     // The main quality profile is never stored.
-    store
+    let main_key = store
         .upsert_library_profile_slot(&LibraryProfileSlot {
             profile_slot: ProfileSlot::main(),
             ..library_slot("library-dual", "unused", "profile-main", 0)
         })
         .await
         .expect_err("the main key is refused");
+    assert_eq!(
+        main_key.validation_reason(),
+        Some(reasons::MAIN_KEY_NOT_ADDED)
+    );
+    let main_choice = store
+        .upsert_title_profile_slot_override(&TitleProfileSlotOverride {
+            profile_slot: ProfileSlot::main(),
+            ..title_choice("title-a", "unused", true, None)
+        })
+        .await
+        .expect_err("the main key is refused for a title");
+    assert_eq!(
+        main_choice.validation_reason(),
+        Some(reasons::MAIN_KEY_NOT_ADDED)
+    );
 
     store
         .upsert_title_profile_slot_override(&title_choice(

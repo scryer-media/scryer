@@ -70,6 +70,7 @@ mod media_requests;
 mod media_server_signals;
 mod metadata_search;
 mod multilingual_title_matching;
+mod profile_slots;
 mod queueing;
 mod recycle_bin_roots;
 mod recycle_purge_selection;

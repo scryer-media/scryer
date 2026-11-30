@@ -4778,6 +4778,7 @@ async fn graphql_wanted_items_reports_standby_count_for_the_scope_anchor() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.to_rfc3339(),
             updated_at: now.to_rfc3339(),
         })
@@ -4892,6 +4893,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-03-12T00:00:00Z".to_string(),
             updated_at: "2026-03-12T00:00:00Z".to_string(),
         })

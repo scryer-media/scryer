@@ -47,6 +47,7 @@ fn base_episode_wanted_item() -> AcquisitionScopeState {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -75,6 +76,7 @@ fn base_series_movie_wanted_item() -> AcquisitionScopeState {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }

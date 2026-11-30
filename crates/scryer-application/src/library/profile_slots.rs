@@ -1,0 +1,356 @@
+//! The quality profiles a library adds to its titles beside the main one, and
+//! each title's own choices for them.
+//!
+//! Every refusal carries a reason from
+//! [`crate::error_reasons::profile_slots`]. Removing an added quality profile,
+//! or switching it off for a title, retires what acquisition tracked under it
+//! and nothing else: the main quality profile's rows, other keys' rows, and
+//! every file stay as they are.
+
+use crate::app_usecase_discovery::QualityProfileLookup;
+use crate::error_reasons::profile_slots as reasons;
+use crate::ports::ProfileSlotRetireScope;
+use crate::{AppError, AppResult, AppUseCase};
+use scryer_domain::{
+    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
+    TitleProfileSlotOverride, User,
+};
+
+/// What an operator asks for when adding or changing a library's added
+/// quality profile.
+#[derive(Clone, Debug)]
+pub struct LibraryProfileSlotInput {
+    /// `None` adds a quality profile under a new, generated key; `Some`
+    /// names an existing key to change.
+    pub profile_slot: Option<String>,
+    pub quality_profile_id: String,
+    /// `None` places a new key after the library's others and keeps an
+    /// existing key where it is.
+    pub position: Option<i64>,
+    pub placement: ProfileSlotPlacement,
+}
+
+/// A title's own choice for one of its library's added quality profiles.
+#[derive(Clone, Debug)]
+pub struct TitleProfileSlotOverrideInput {
+    pub profile_slot: String,
+    pub enabled: bool,
+    pub quality_profile_id: Option<String>,
+}
+
+fn parse_added_key(key: &str) -> AppResult<ProfileSlot> {
+    ProfileSlot::parse_added(key.trim()).ok_or_else(|| {
+        AppError::validation_refused(
+            reasons::INVALID_KEY,
+            "That is not the key of an added quality profile.",
+        )
+    })
+}
+
+impl AppUseCase {
+    async fn profile_slot_library(&self, library_id: &str) -> AppResult<scryer_domain::Library> {
+        self.services
+            .catalog
+            .libraries
+            .get_by_id(library_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    reasons::LIBRARY_NOT_FOUND,
+                    format!("Library {library_id} was not found."),
+                )
+            })
+    }
+
+    async fn profile_slot_title(&self, title_id: &str) -> AppResult<scryer_domain::Title> {
+        self.services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    reasons::TITLE_NOT_FOUND,
+                    format!("Title {title_id} was not found."),
+                )
+            })
+    }
+
+    /// Refuses an id the quality profile catalog does not hold.
+    async fn require_known_quality_profile(&self, quality_profile_id: &str) -> AppResult<()> {
+        let catalog = self
+            .services
+            .config
+            .quality_profiles
+            .list_quality_profiles(crate::SETTINGS_SCOPE_SYSTEM, None)
+            .await?;
+        if crate::settings::runtime::quality_profile_by_id(&catalog, quality_profile_id)?.is_none()
+        {
+            return Err(AppError::validation_refused(
+                reasons::UNKNOWN_PROFILE,
+                format!("No quality profile has the id '{quality_profile_id}'."),
+            ));
+        }
+        Ok(())
+    }
+
+    /// The id of the main quality profile a library's titles resolve to
+    /// without a title tag, or `None` when none is configured.
+    async fn library_main_quality_profile_id(
+        &self,
+        library: &scryer_domain::Library,
+    ) -> AppResult<Option<String>> {
+        match self
+            .resolve_quality_profile_resolution(QualityProfileLookup {
+                title_tags: &[],
+                library_id: Some(library.id.as_str()),
+                imdb_id: None,
+                tvdb_id: None,
+                category_hint: Some(library.facet.as_str()),
+            })
+            .await
+        {
+            Ok(resolution) => Ok(Some(resolution.profile_id)),
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::error_reasons::catalog::NO_QUALITY_PROFILE_NOT_CONFIGURED) =>
+            {
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    pub async fn list_library_profile_slots(
+        &self,
+        actor: &User,
+        library_id: &str,
+    ) -> AppResult<Vec<LibraryProfileSlot>> {
+        let library = self.profile_slot_library(library_id).await?;
+        self.require_library_management_permission(actor, &library.id)
+            .await?;
+        self.services
+            .library
+            .quality_profile_slots
+            .list_library_profile_slots(&library.id)
+            .await
+    }
+
+    /// Add a quality profile to a library's titles, or change the one behind
+    /// an existing key.
+    pub async fn set_library_profile_slot(
+        &self,
+        actor: &User,
+        library_id: &str,
+        input: LibraryProfileSlotInput,
+    ) -> AppResult<LibraryProfileSlot> {
+        let library = self.profile_slot_library(library_id).await?;
+        self.require_library_management_permission(actor, &library.id)
+            .await?;
+        if input.placement == ProfileSlotPlacement::SecondRoot {
+            return Err(AppError::validation_refused(
+                reasons::SECOND_ROOT_UNAVAILABLE,
+                "Keeping an added quality profile's files under a second root folder is not available yet.",
+            ));
+        }
+        let quality_profile_id = input.quality_profile_id.trim().to_string();
+        self.require_known_quality_profile(&quality_profile_id)
+            .await?;
+        if self
+            .library_main_quality_profile_id(&library)
+            .await?
+            .is_some_and(|main| main == quality_profile_id)
+        {
+            return Err(AppError::validation_refused(
+                reasons::SAME_AS_MAIN_PROFILE,
+                "That quality profile is already the library's main quality profile.",
+            ));
+        }
+        let existing = self
+            .services
+            .library
+            .quality_profile_slots
+            .list_library_profile_slots(&library.id)
+            .await?;
+        // Keys are generated, never chosen: naming one changes the quality
+        // profile behind a key the library already adds.
+        let profile_slot = match input.profile_slot.as_deref() {
+            Some(key) => {
+                let key = parse_added_key(key)?;
+                if !existing.iter().any(|slot| slot.profile_slot == key) {
+                    return Err(AppError::validation_refused(
+                        reasons::UNKNOWN_KEY,
+                        "The library does not add a quality profile under that key.",
+                    ));
+                }
+                key
+            }
+            None => ProfileSlot::new_added(),
+        };
+        if existing.iter().any(|slot| {
+            slot.profile_slot != profile_slot && slot.quality_profile_id == quality_profile_id
+        }) {
+            return Err(AppError::validation_refused(
+                reasons::DUPLICATE_PROFILE,
+                "The library already adds that quality profile.",
+            ));
+        }
+        let current = existing
+            .iter()
+            .find(|slot| slot.profile_slot == profile_slot);
+        let position = input.position.unwrap_or_else(|| match current {
+            Some(slot) => slot.position,
+            None => existing
+                .iter()
+                .map(|slot| slot.position + 1)
+                .max()
+                .unwrap_or(0),
+        });
+        let slot = LibraryProfileSlot {
+            library_id: library.id.clone(),
+            profile_slot,
+            quality_profile_id,
+            position,
+            placement: input.placement,
+        };
+        self.services
+            .library
+            .quality_profile_slots
+            .upsert_library_profile_slot(&slot)
+            .await?;
+        Ok(slot)
+    }
+
+    /// Remove an added quality profile from a library. What acquisition
+    /// tracked under it for the library's titles is retired; files are not
+    /// touched.
+    pub async fn remove_library_profile_slot(
+        &self,
+        actor: &User,
+        library_id: &str,
+        profile_slot: &str,
+    ) -> AppResult<bool> {
+        let library = self.profile_slot_library(library_id).await?;
+        self.require_library_management_permission(actor, &library.id)
+            .await?;
+        let profile_slot = parse_added_key(profile_slot)?;
+        let slots = &self.services.library.quality_profile_slots;
+        slots
+            .retire_profile_slot_state(
+                &ProfileSlotRetireScope::Library(library.id.clone()),
+                &profile_slot,
+            )
+            .await?;
+        slots
+            .delete_library_profile_slot(&library.id, &profile_slot)
+            .await
+    }
+
+    pub async fn list_title_profile_slot_overrides(
+        &self,
+        actor: &User,
+        title_id: &str,
+    ) -> AppResult<Vec<TitleProfileSlotOverride>> {
+        let title = self.profile_slot_title(title_id).await?;
+        self.require_library_management_permission(actor, &title.library_id)
+            .await?;
+        self.services
+            .library
+            .quality_profile_slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await
+    }
+
+    /// Set a title's own choice for one of its library's added quality
+    /// profiles. Switching it off retires what acquisition tracked under it
+    /// for the title.
+    pub async fn set_title_profile_slot_override(
+        &self,
+        actor: &User,
+        title_id: &str,
+        input: TitleProfileSlotOverrideInput,
+    ) -> AppResult<TitleProfileSlotOverride> {
+        let title = self.profile_slot_title(title_id).await?;
+        self.require_library_management_permission(actor, &title.library_id)
+            .await?;
+        let profile_slot = parse_added_key(&input.profile_slot)?;
+        let slots = &self.services.library.quality_profile_slots;
+        let library_slots = slots.list_library_profile_slots(&title.library_id).await?;
+        if !library_slots
+            .iter()
+            .any(|slot| slot.profile_slot == profile_slot)
+        {
+            return Err(AppError::validation_refused(
+                reasons::UNKNOWN_KEY,
+                "The title's library does not add a quality profile under that key.",
+            ));
+        }
+        let quality_profile_id = input
+            .quality_profile_id
+            .map(|id| id.trim().to_string())
+            .filter(|id| !id.is_empty());
+        if let Some(quality_profile_id) = quality_profile_id.as_deref() {
+            self.require_known_quality_profile(quality_profile_id)
+                .await?;
+            let main = self.resolve_quality_profile_for_title(&title).await?;
+            if main.id == quality_profile_id {
+                return Err(AppError::validation_refused(
+                    reasons::SAME_AS_MAIN_PROFILE,
+                    "That quality profile is already the title's main quality profile.",
+                ));
+            }
+            let effective = slots
+                .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+                .await?
+                .remove(&title.id)
+                .unwrap_or_default();
+            if effective.iter().any(|slot| match slot {
+                EffectiveProfileSlot::Added {
+                    profile_slot: other,
+                    quality_profile_id: other_profile,
+                    ..
+                } => other != &profile_slot && other_profile == quality_profile_id,
+                EffectiveProfileSlot::Main => false,
+            }) {
+                return Err(AppError::validation_refused(
+                    reasons::DUPLICATE_PROFILE,
+                    "The title already keeps files under that quality profile.",
+                ));
+            }
+        }
+        let choice = TitleProfileSlotOverride {
+            title_id: title.id.clone(),
+            profile_slot: profile_slot.clone(),
+            enabled: input.enabled,
+            quality_profile_id,
+        };
+        if !choice.enabled {
+            slots
+                .retire_profile_slot_state(
+                    &ProfileSlotRetireScope::Title(title.id.clone()),
+                    &profile_slot,
+                )
+                .await?;
+        }
+        slots.upsert_title_profile_slot_override(&choice).await?;
+        Ok(choice)
+    }
+
+    /// Drop a title's own choice, so the library's stands again.
+    pub async fn remove_title_profile_slot_override(
+        &self,
+        actor: &User,
+        title_id: &str,
+        profile_slot: &str,
+    ) -> AppResult<bool> {
+        let title = self.profile_slot_title(title_id).await?;
+        self.require_library_management_permission(actor, &title.library_id)
+            .await?;
+        let profile_slot = parse_added_key(profile_slot)?;
+        self.services
+            .library
+            .quality_profile_slots
+            .delete_title_profile_slot_override(&title.id, &profile_slot)
+            .await
+    }
+}

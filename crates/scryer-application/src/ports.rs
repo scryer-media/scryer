@@ -6558,6 +6558,39 @@ pub trait QualityProfileSlotRepository: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>;
+
+    /// Every library's added quality profiles, for a pass that walks many
+    /// libraries at once.
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>>;
+
+    /// Retire what acquisition tracks under one added quality profile for a
+    /// library's titles or for one title: its wanted rows (with their release
+    /// decisions), its waiting pending releases, and its indexer coverage.
+    /// Nothing under the main quality profile or any other key is touched, and
+    /// no file is.
+    async fn retire_profile_slot_state(
+        &self,
+        scope: &ProfileSlotRetireScope,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<ProfileSlotRetirement>;
+}
+
+/// Whose state [`QualityProfileSlotRepository::retire_profile_slot_state`]
+/// retires.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProfileSlotRetireScope {
+    Library(String),
+    Title(String),
+}
+
+/// What retiring an added quality profile removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProfileSlotRetirement {
+    pub wanted_items: u64,
+    pub pending_releases: u64,
+    pub coverage_rows: u64,
 }
 
 #[async_trait]
@@ -10846,6 +10879,30 @@ pub trait MediaFileRepository: Send + Sync {
         self.list_missing_scope_candidates_for_title(title_id).await
     }
 
+    /// The missing scopes one quality profile key tracks. The main key reads
+    /// as [`Self::list_missing_scope_candidates_for_search`]; an added key
+    /// covers only titles whose library adds it, and a scope is missing when
+    /// no file under that key holds it. The caller drops titles that switch
+    /// the key off.
+    async fn list_missing_scope_candidates_for_slot(
+        &self,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        follow_linked_movies: bool,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
+        if profile_slot.is_main() {
+            self.list_missing_scope_candidates_for_search(
+                title_id,
+                respect_title_monitoring,
+                follow_linked_movies,
+            )
+            .await
+        } else {
+            Ok(MissingScopeCandidates::default())
+        }
+    }
+
     /// Episode progress per title. An episode counts as aired when its air
     /// date is on or before `aired_through`.
     async fn list_title_episode_progress_summaries(
@@ -11380,6 +11437,23 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         title_id: &str,
         scope: AcquisitionScopeKey<'_>,
     ) -> AppResult<Option<AcquisitionScopeState>>;
+
+    /// [`Self::get_acquisition_scope_state_for_scope`] under one of the
+    /// title's quality profiles; the plain read is the main profile's. A
+    /// double that keeps no added profiles finds none.
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        if profile_slot.is_main() {
+            self.get_acquisition_scope_state_for_scope(title_id, scope)
+                .await
+        } else {
+            Ok(None)
+        }
+    }
 
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()>;
 

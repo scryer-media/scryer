@@ -448,6 +448,7 @@ async fn queued_grab_claims_merge_same_release_episode_coverage() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: "2026-09-07T00:00:00Z".to_string(),
                 updated_at: "2026-09-07T00:00:00Z".to_string(),
             })
@@ -565,6 +566,7 @@ async fn a_ledger_claim_scores_with_the_listing_its_grab_froze() {
                     landed_bar: None,
                     latest_release_decision: None,
                     mismatch_recovery_eligible: false,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                     created_at: "2026-09-07T00:00:00Z".to_string(),
                     updated_at: "2026-09-07T00:00:00Z".to_string(),
                 })
@@ -16803,6 +16805,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed grabbed scope row");
@@ -19530,6 +19533,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed decoy title scope row");
@@ -19562,6 +19566,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed grabbed link scope row");
@@ -22287,6 +22292,7 @@ async fn missing_download_with_import_pending_reason(reason: Option<&str>) -> bo
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: grabbed_at.to_rfc3339(),
         updated_at: grabbed_at.to_rfc3339(),
     };
@@ -22421,6 +22427,7 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: grabbed_at.to_rfc3339(),
         updated_at: grabbed_at.to_rfc3339(),
     };

@@ -2257,6 +2257,26 @@ impl MediaFileRepository for MediaFileStore {
         respect_title_monitoring: bool,
         follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
+        self.list_missing_scope_candidates_for_slot(
+            title_id,
+            respect_title_monitoring,
+            follow_linked_movies,
+            &ProfileSlot::main(),
+        )
+        .await
+    }
+
+    /// The main quality profile's scopes are missing when no main file holds
+    /// them, so a title with no added profile reads exactly as before. An
+    /// added profile's scopes are read only for titles whose library adds it,
+    /// and are missing when no file under that key holds them.
+    async fn list_missing_scope_candidates_for_slot(
+        &self,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        follow_linked_movies: bool,
+        profile_slot: &ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
         let dialect = dialect_for_datastore(&self.datastore);
         let title_monitoring = if respect_title_monitoring || title_id.is_none() {
             bool_column_is_true(dialect, "t.monitored")
@@ -2273,10 +2293,30 @@ impl MediaFileRepository for MediaFileStore {
         } else {
             ""
         };
-        let args: Vec<SqlArg> = title_id
+        let mut args: Vec<SqlArg> = title_id
             .into_iter()
             .map(|id| SqlArg::Text(id.to_string()))
             .collect();
+        // Placed after the title filter, so the bound values follow it: the
+        // library check, then the file's key.
+        let (title_filter, file_slot) = if profile_slot.is_main() {
+            (title_filter.to_string(), "''")
+        } else {
+            args.push(SqlArg::Text(profile_slot.as_str().to_string()));
+            args.push(SqlArg::Text(profile_slot.as_str().to_string()));
+            (
+                format!(
+                    "{title_filter}
+                AND EXISTS (
+                    SELECT 1 FROM library_quality_profile_slots ls
+                     WHERE ls.library_id = t.library_id AND ls.profile_slot = {{}}
+                )"
+                ),
+                "{}",
+            )
+        };
+        let title_filter = title_filter.as_str();
+        let live_file = format!("{live_file} AND mf.profile_slot = {file_slot}");
 
         let episode_sql =
             missing_scope_episode_sql(dialect, &title_monitoring, title_filter, &live_file);
