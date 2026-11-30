@@ -5,20 +5,40 @@ const pt_BR: LocaleDictionary = {
     "Esta versão do Prowlarr não é compatível. Atualize o Prowlarr para a 2.0 ou posterior.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
     "Não foi possível encontrar este item procurado. Atualize a página.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "A disponibilidade mínima deve ser announced, in_cinemas ou released.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "O SMG não retornou metadados para este filme.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Este lançamento não está mais nos resultados da pesquisa. Pesquise novamente.",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "O escopo e a chave da configuração são obrigatórios para excluir uma substituição de configuração.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "Esta chave de configuração existe em mais de uma categoria.",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "O escopo e a chave da configuração são obrigatórios para ler uma configuração.",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "O escopo e a chave da configuração são obrigatórios para atualizar uma configuração.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "Os mapeamentos de caminho remoto salvos não são válidos.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Não há instalação deste plugin em andamento.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Os resultados da verificação de importação do Sonarr ou Radarr não estão mais disponíveis. Inicie a verificação novamente.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Um mapeamento de importação manual pode apontar para um episódio ou para um filme vinculado, não para ambos.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Um mapeamento de importação manual deve apontar para um episódio ou para um filme vinculado.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
     "Os dados de limpeza do NZBGet deste download não estão mais disponíveis.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Os resultados da verificação de importação do Prowlarr não estão mais disponíveis. Inicie a verificação novamente.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "As configurações do indexador devem ser um objeto JSON.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "O plugin do indexador declara mais de um campo de URL de conexão.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "Cada entrada de indexador filho gerenciado precisa de uma chave filha.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "A URL base do proxy não é válida. Informe uma URL completa com um esquema compatível, um host e uma porta.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
@@ -47,11 +67,29 @@ const pt_BR: LocaleDictionary = {
     "A imagem do título é maior que o tamanho máximo permitido.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Nenhum plugin de notificação instalado oferece suporte a este tipo de canal.",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "O parâmetro code_challenge deve ser um valor S256 base64url válido.",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "O parâmetro code_challenge_method deve ser S256.",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "O parâmetro code_verifier deve ter de 43 a 128 caracteres não reservados conforme a RFC 7636.",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "O parâmetro redirect_uri não deve conter um fragmento.",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "Este redirect_uri não é permitido para este cliente OAuth.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "O catalog_version de um redirecionamento do catálogo de plugins deve ser maior que zero.",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
+    "As configurações do cliente de download não são válidas.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Este plugin não está disponível no catálogo de plugins.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Este plugin não está mais instalado.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Este plugin não está instalado.",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "As configurações do provedor de legendas devem ser um objeto JSON.",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "Desativar a regra original exige uma regra da qual copiar.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
     "Este arquivo de mídia não foi encontrado no título.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato salvo não existe mais.",
@@ -65,6 +103,8 @@ const pt_BR: LocaleDictionary = {
     "Este release já está na fila de downloads.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Outra busca ou ação de fila está em andamento neste título. Tente novamente quando terminar.",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "Altere sua própria senha no seu perfil, não no gerenciamento de usuários.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
     "Este cliente de download usa um proxy que não existe mais. Escolha outro proxy para ele.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
@@ -114,6 +154,12 @@ const pt_BR: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "O Scryer não consegue se conectar ao gateway de metadados porque o relógio do sistema está com uma diferença de mais de 5 minutos. Sincronize o relógio do sistema e reinicie o Scryer.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "A URL base do indexador não é válida.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "Atualizar os recursos do indexador exige a URL base dele.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
+    "As configurações do indexador não são válidas.",
   "httpRelease.refusal.detailsUnavailable":
     "Os detalhes deste lançamento não estão mais disponíveis. Pesquise novamente para baixá-lo.",
   "httpRelease.refusal.live":
@@ -1456,8 +1502,28 @@ const pt_BR: LocaleDictionary = {
     "A chave de backups automáticos não pode ser apagada enquanto os backups automáticos estiverem ativados. Desative primeiro os backups automáticos.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Este tipo de mídia não tem biblioteca padrão.",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "A disponibilidade padrão de filmes deve ser announced, in_cinemas ou released.",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "Cada entrada de roteamento de clientes de download deve indicar um cliente de download.",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "Cada entrada de roteamento de indexadores deve indicar um indexador.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "“Monitorar especiais e OVAs” só está disponível para bibliotecas de anime.",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Escolha uma persona quando esta configuração não herdar do global.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "“Gravar .plexmatch ao importar” só está disponível para séries e animes.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "“Gravar .plexmatch ao importar” só está disponível para bibliotecas de séries e animes.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED":
+    "É necessário um perfil de qualidade.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Escolha um perfil de qualidade quando esta configuração não herdar do global.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "Nenhum plugin de legendas instalado oferece suporte a este tipo de provedor.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "As configurações do provedor de legendas devem ser um objeto JSON válido.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
     "Este provedor de legendas não está configurado.",
   "lists.refusal.routeAudioLanguageUnknown":

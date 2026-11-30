@@ -5,20 +5,40 @@ const nl: LocaleDictionary = {
     "Deze Prowlarr-versie wordt niet ondersteund. Werk Prowlarr bij naar 2.0 of nieuwer.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
     "Dit gezochte item is niet gevonden. Vernieuw de pagina.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "De minimale beschikbaarheid moet announced, in_cinemas of released zijn.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG heeft geen metadata voor deze film teruggegeven.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "Deze release staat niet meer in de zoekresultaten. Zoek opnieuw.",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "Een bereik en sleutel van de instelling zijn nodig om een instellingsoverschrijving te verwijderen.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "Deze instellingssleutel bestaat in meer dan één categorie.",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "Een bereik en sleutel van de instelling zijn nodig om een instelling te lezen.",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "Een bereik en sleutel van de instelling zijn nodig om een instelling bij te werken.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "De opgeslagen externe koppelingen van mappen zijn ongeldig.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "Er loopt geen installatie van deze plug-in.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "De resultaten van de Sonarr- of Radarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Een handmatige importkoppeling kan naar een aflevering of naar een gekoppelde film wijzen, niet naar beide.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Een handmatige importkoppeling moet naar een aflevering of een gekoppelde film wijzen.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
     "De NZBGet-opruimgegevens voor deze download zijn niet meer beschikbaar.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "De resultaten van de Prowlarr-importcontrole zijn niet meer beschikbaar. Start de controle opnieuw.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "De indexerinstellingen moeten een JSON-object zijn.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "De indexerplug-in declareert meer dan één veld voor de verbindings-URL.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "Elke beheerde onderliggende indexervermelding heeft een onderliggende sleutel nodig.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "De basis-URL van de proxy is ongeldig. Voer een volledige URL in met een ondersteund schema, een host en een poort.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
@@ -47,12 +67,30 @@ const nl: LocaleDictionary = {
     "De titelafbeelding is groter dan de toegestane maximale grootte.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "Geen enkele geïnstalleerde meldingsplug-in ondersteunt dit kanaaltype.",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "De parameter code_challenge moet een geldige S256-waarde in base64url zijn.",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "De parameter code_challenge_method moet S256 zijn.",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "De parameter code_verifier moet uit 43 tot 128 niet-gereserveerde tekens volgens RFC 7636 bestaan.",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "De parameter redirect_uri mag geen fragment bevatten.",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "Deze redirect_uri is niet toegestaan voor deze OAuth-client.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "De catalog_version van een doorverwijzing in de plug-incatalogus moet groter dan nul zijn.",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
+    "De instellingen van de downloadclient zijn ongeldig.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Deze plug-in is niet beschikbaar in de plug-incatalogus.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Deze plug-in is niet meer geïnstalleerd.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "Deze plug-in is niet geïnstalleerd.",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "De instellingen van de ondertitelaanbieder moeten een JSON-object zijn.",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "Voor het uitschakelen van de oorspronkelijke regel is een regel nodig om van te kopiëren.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
     "Dit mediabestand is niet gevonden bij de titel.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -67,6 +105,8 @@ const nl: LocaleDictionary = {
     "Deze release staat al in de downloadwachtrij.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Er loopt al een andere zoekopdracht of wachtrijactie voor deze titel. Probeer het opnieuw zodra die klaar is.",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "Wijzig je eigen wachtwoord in je profiel, niet in het gebruikersbeheer.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
     "Deze downloadclient gebruikt een proxy die niet meer bestaat. Kies een andere proxy.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
@@ -101,6 +141,12 @@ const nl: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer kan geen verbinding maken met de metadatagateway omdat uw systeemklok meer dan 5 minuten afwijkt. Synchroniseer uw systeemklok en start Scryer opnieuw.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "De basis-URL van de indexer is ongeldig.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "Voor het vernieuwen van de mogelijkheden van de indexer is de basis-URL nodig.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
+    "De indexerinstellingen zijn ongeldig.",
   "httpRelease.refusal.detailsUnavailable":
     "De details van deze release zijn niet meer beschikbaar. Zoek opnieuw om hem op te halen.",
   "httpRelease.refusal.live":
@@ -1835,8 +1881,28 @@ const nl: LocaleDictionary = {
     "De sleutel voor automatische back-ups kan niet worden gewist zolang automatische back-ups aanstaan. Zet automatische back-ups eerst uit.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Dit mediatype heeft geen standaardbibliotheek.",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "De standaardbeschikbaarheid van films moet announced, in_cinemas of released zijn.",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "Elke routeringsvermelding voor downloadclients moet een downloadclient noemen.",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "Elke routeringsvermelding voor indexers moet een indexer noemen.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "‘Specials & OVA's monitoren’ is alleen beschikbaar voor animebibliotheken.",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Kies een persona als deze instelling niet van globaal overerft.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "‘.plexmatch schrijven bij import’ is alleen beschikbaar voor series en anime.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "‘.plexmatch schrijven bij import’ is alleen beschikbaar voor serie- en animebibliotheken.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED":
+    "Een kwaliteitsprofiel is vereist.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Kies een kwaliteitsprofiel als deze instelling niet van globaal overerft.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "Geen enkele geïnstalleerde ondertitelplug-in ondersteunt dit aanbiedertype.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "De instellingen van de ondertitelaanbieder moeten een geldig JSON-object zijn.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
     "Deze ondertitelaanbieder is niet ingesteld.",
   "lists.refusal.routeAudioLanguageUnknown":

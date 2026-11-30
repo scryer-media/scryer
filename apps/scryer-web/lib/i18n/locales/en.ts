@@ -445,13 +445,13 @@ const en: LocaleDictionary = {
   "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
     "An indexer artifact source is required.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
-    "Indexer caps base_url is invalid.",
+    "The indexer base URL is not valid.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
-    "Indexer caps refresh requires a base_url.",
+    "Refreshing the indexer's capabilities needs its base URL.",
   "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
     "Caps refresh for indexer was not given its assigned proxy; refusing to send it directly.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
-    "Indexer config_json is invalid.",
+    "The indexer settings are not valid.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND":
     "The indexer config could not be found.",
   "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
@@ -738,7 +738,7 @@ const en: LocaleDictionary = {
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
-    "Minimum availability must be announced, in_cinemas, or released.",
+    "Minimum availability must be one of announced, in_cinemas or released.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
     "Minimum availability is only valid for movie titles.",
   "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
@@ -868,13 +868,13 @@ const en: LocaleDictionary = {
   "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
     "Rule set is not owned by the requested pack.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
-    "Scope and key_name are required to delete a setting override.",
+    "A setting scope and key are required to delete a setting override.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "This setting key exists in more than one category.",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
-    "Scope and key_name are required to read a setting.",
+    "A setting scope and key are required to read a setting.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
-    "Scope and key_name are required to update a setting.",
+    "A setting scope and key are required to update a setting.",
   "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY":
     "Setting value cannot be empty.",
   "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
@@ -974,7 +974,7 @@ const en: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Invalid download client config JSON.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
-    "Remote_path_mappings must be a string.",
+    "The saved remote path mappings are not valid.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
     "A remote path mapping line repeats a remote path that is already mapped.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
@@ -1492,9 +1492,9 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
     "Manual import file is not accessible.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Manual import mapping cannot include both episode_id and series_movie_link_id.",
+    "A manual import mapping can target an episode or a linked movie, not both.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Manual import mapping requires episode_id or series_movie_link_id.",
+    "A manual import mapping must target an episode or a linked movie.",
   "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
     "Manual import path is not accessible.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
@@ -1689,7 +1689,7 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID":
     "The indexer configuration is invalid.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
-    "Indexer config_json must be a JSON object.",
+    "The indexer settings must be a JSON object.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND":
     "Indexer config was not found.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
@@ -1710,7 +1710,7 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
     "Indexer name cannot be empty.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
-    "Indexer provider declares multiple connection_url config fields.",
+    "The indexer plugin declares more than one connection URL field.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
     "The indexer provider does not declare a supported protocol family.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
@@ -1736,7 +1736,7 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
     "The managed child plan lists the same child key more than once.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
-    "Managed child plan entries require child_key.",
+    "Every managed child indexer entry needs a child key.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
     "A managed child requires a name.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
@@ -2930,11 +2930,11 @@ const en: LocaleDictionary = {
   "error.reason.OAUTH_CLIENT_NOT_FOUND": "Oauth client was not found.",
   "error.reason.OAUTH_CLIENT_UNKNOWN": "Unknown OAuth client.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
-    "Code_challenge must be a valid S256 base64url value.",
+    "The code_challenge must be a valid S256 base64url value.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
-    "Code_challenge_method must be S256.",
+    "The code_challenge_method must be S256.",
   "error.reason.OAUTH_CODE_VERIFIER_INVALID":
-    "Code_verifier must be 43-128 RFC7636 unreserved characters.",
+    "The code_verifier must be 43 to 128 RFC 7636 unreserved characters.",
   "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
     "Custom OAuth redirect URIs must be absolute HTTPS URLs without credentials.",
   "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
@@ -2947,10 +2947,10 @@ const en: LocaleDictionary = {
   "error.reason.OAUTH_REDIRECT_URIS_INVALID":
     "OAuth redirect URIs must be unique.",
   "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
-    "Redirect_uri must not contain a fragment.",
+    "The redirect_uri must not contain a fragment.",
   "error.reason.OAUTH_REDIRECT_URI_INVALID": "Invalid OAuth redirect URI.",
   "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
-    "Redirect_uri is not allowed for this OAuth client.",
+    "The redirect_uri is not allowed for this OAuth client.",
   "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
     "At least one OAuth redirect URI is required.",
   "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
@@ -2998,7 +2998,7 @@ const en: LocaleDictionary = {
   "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
     "Plugin catalog redirect did not contain any artifacts.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
-    "Plugin catalog redirect catalog_version must be greater than zero.",
+    "A plugin catalog redirect's catalog_version must be greater than zero.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
     "Plugin catalog redirect did not yield a usable catalog.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
@@ -3018,7 +3018,7 @@ const en: LocaleDictionary = {
   "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
     "Plugin changed while its runtime was being prepared.",
   "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
-    "Invalid client config_json.",
+    "The download client settings are not valid.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
     "A community catalog source's approved tier must be verified_community.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
@@ -3214,7 +3214,7 @@ const en: LocaleDictionary = {
   "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
     "The plugin's signer repository does not match its source repository.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
-    "Subtitle provider config_json must be a JSON object.",
+    "The subtitle provider settings must be a JSON object.",
   "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
     "The subtitle provider is missing a required host binding.",
   "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
@@ -3342,7 +3342,7 @@ const en: LocaleDictionary = {
   "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
     "Copying a tracked rule requires disabling its source.",
   "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
-    "Copy_disables_source requires a copy source rule set.",
+    "Turning off the original rule needs a rule to copy from.",
   "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
     "Enabled templates must be unique members of the selected pack.",
   "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
@@ -3812,7 +3812,7 @@ const en: LocaleDictionary = {
   "error.reason.SECURITY_USER_ALREADY_EXISTS": "This user already exists.",
   "error.reason.SECURITY_USER_NOT_FOUND": "User was not found.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
-    "Use change_own_password to update your own password.",
+    "Change your own password from your profile, not from user management.",
   "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID": "Invalid v2 password hash.",
   "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
     "Verified external identity connection did not match the requested connection.",
@@ -3888,7 +3888,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "This media type has no default library.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
-    "Default movie availability must be announced, in_cinemas, or released.",
+    "Default movie availability must be one of announced, in_cinemas or released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Delay profile id is required.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
@@ -3896,7 +3896,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
     "Delay profile was not found.",
   "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
-    "Download client routing entry requires client_id.",
+    "Each download client routing entry must name a download client.",
   "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
     "Each trusted certificate entry must contain exactly one X.509 certificate.",
   "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY":
@@ -3914,7 +3914,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "Image cache maximum size must be at least 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
-    "Indexer routing entry requires indexer_id.",
+    "Each indexer routing entry must name an indexer.",
   "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
     "Language must be a language code of at most 16 letters, digits or hyphens.",
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
@@ -3927,7 +3927,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
     "Metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
-    "Monitor_specials is only valid for anime libraries.",
+    "Monitor Specials & OVAs is only available for anime libraries.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Movies table settings cannot include the episodes column.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -3945,14 +3945,14 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "The permissions group is invalid: its numeric group id is out of range.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Persona is required when inherit_global is false.",
+    "Choose a persona when this setting does not inherit from global.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
-    "Plexmatch_write_on_import is only valid for series and anime.",
+    "Write .plexmatch on Import is only available for series and anime.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
-    "Plexmatch_write_on_import is only valid for series and anime libraries.",
-  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "Profile_id is required.",
+    "Write .plexmatch on Import is only available for series and anime libraries.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "A quality profile is required.",
   "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Profile_id is required when inherit_global is false.",
+    "Choose a quality profile when this setting does not inherit from global.",
   "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
     "Two quality profile ids differ only by letter case.",
   "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
@@ -4050,7 +4050,7 @@ const en: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "At least one subtitle provider config field must be provided.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
-    "Subtitle provider config_json must be a JSON object.",
+    "The subtitle provider settings must be a valid JSON object.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
     "Subtitle provider config name must not be empty.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":

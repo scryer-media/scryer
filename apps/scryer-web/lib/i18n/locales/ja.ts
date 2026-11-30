@@ -5,20 +5,40 @@ const ja: LocaleDictionary = {
     "この Prowlarr のバージョンはサポートされていません。Prowlarr を 2.0 以降に更新してください。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
     "この未取得アイテムが見つかりません。ページを再読み込みしてください。",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "最低利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG はこの映画のメタデータを返しませんでした。",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "このリリースは検索結果にもうありません。もう一度検索してください。",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "設定の上書きを削除するには、設定のスコープとキーが必要です。",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "この設定キーは複数のカテゴリーに存在します。",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "設定を読み取るには、設定のスコープとキーが必要です。",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "設定を更新するには、設定のスコープとキーが必要です。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "保存されているリモートパスマッピングが無効です。",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "このプラグインのインストールは実行されていません。",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Sonarr または Radarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "手動インポートの割り当て先は、エピソードかリンクされた映画のどちらか一方だけです。",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "手動インポートの割り当て先には、エピソードかリンクされた映画を指定する必要があります。",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
     "このダウンロードの NZBGet クリーンアップ情報は利用できなくなりました。",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Prowlarr のインポート確認結果は利用できなくなりました。確認をもう一度開始してください。",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "インデクサーの設定は JSON オブジェクトである必要があります。",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "インデクサープラグインが接続 URL フィールドを複数宣言しています。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "管理対象の子インデクサーの各エントリには子キーが必要です。",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "プロキシのベース URL が無効です。対応するスキーム、ホスト、ポートを含む完全な URL を入力してください。",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
@@ -47,12 +67,30 @@ const ja: LocaleDictionary = {
     "タイトル画像が許可されている最大サイズを超えています。",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "この種類のチャネルに対応する通知プラグインがインストールされていません。",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "code_challenge は有効な S256 の base64url 値である必要があります。",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "code_challenge_method は S256 である必要があります。",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "code_verifier は RFC 7636 の非予約文字 43〜128 文字である必要があります。",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "redirect_uri にフラグメントを含めることはできません。",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "この redirect_uri はこの OAuth クライアントでは許可されていません。",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "プラグインカタログのリダイレクトの catalog_version は 0 より大きくする必要があります。",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
+    "ダウンロードクライアントの設定が無効です。",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "このプラグインはプラグインカタログにありません。",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "このプラグインはもうインストールされていません。",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "このプラグインはインストールされていません。",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "字幕プロバイダーの設定は JSON オブジェクトである必要があります。",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "元のルールをオフにするには、コピー元のルールが必要です。",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
     "このメディアファイルはタイトルに見つかりません。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
@@ -66,6 +104,8 @@ const ja: LocaleDictionary = {
     "このリリースはすでにダウンロードキューにあります。",
   "error.reason.STANDBY_TITLE_BUSY":
     "このタイトルで別の検索またはキュー操作が実行中です。完了後に再試行してください。",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "自分のパスワードはユーザー管理ではなくプロフィールから変更してください。",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
     "このダウンロードクライアントは存在しないプロキシを使用しています。別のプロキシを選択してください。",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
@@ -116,6 +156,12 @@ const ja: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "システム時計が5分以上ずれているため、Scryerはメタデータゲートウェイに接続できません。システム時計を同期してScryerを再起動してください。",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "インデクサーのベース URL が無効です。",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "インデクサーの機能を更新するにはベース URL が必要です。",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
+    "インデクサーの設定が無効です。",
   "httpRelease.refusal.detailsUnavailable":
     "このリリースの詳細は利用できなくなりました。もう一度検索して取得してください。",
   "httpRelease.refusal.live":
@@ -1410,8 +1456,27 @@ const ja: LocaleDictionary = {
     "自動バックアップがオンの間は自動バックアップキーを消去できません。先に自動バックアップをオフにしてください。",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "このメディアタイプには既定のライブラリがありません。",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "映画の既定の利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "ダウンロードクライアントの各ルーティングエントリには、ダウンロードクライアントを指定する必要があります。",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "インデクサーの各ルーティングエントリには、インデクサーを指定する必要があります。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "「特別編・OVAのモニタリング」はアニメライブラリでのみ使用できます。",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "この設定がグローバルから継承しない場合は、ペルソナを選択してください。",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "「インポート時に.plexmatchを書き込み」はシリーズとアニメでのみ使用できます。",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "「インポート時に.plexmatchを書き込み」はシリーズとアニメのライブラリでのみ使用できます。",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "品質プロファイルが必要です。",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "この設定がグローバルから継承しない場合は、品質プロファイルを選択してください。",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "この種類のプロバイダーに対応する字幕プラグインがインストールされていません。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "字幕プロバイダーの設定は有効な JSON オブジェクトである必要があります。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
     "この字幕プロバイダーは設定されていません。",
   "lists.refusal.routeAudioLanguageUnknown":

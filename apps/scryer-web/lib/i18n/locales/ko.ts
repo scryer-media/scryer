@@ -5,20 +5,40 @@ const ko: LocaleDictionary = {
     "이 Prowlarr 버전은 지원되지 않습니다. Prowlarr를 2.0 이상으로 업그레이드하세요.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
     "이 원하는 항목을 찾을 수 없습니다. 페이지를 새로 고치세요.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "최소 가용성은 announced, in_cinemas, released 중 하나여야 합니다.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
     "SMG가 이 영화의 메타데이터를 반환하지 않았습니다.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
     "이 릴리스는 더 이상 검색 결과에 없습니다. 다시 검색하세요.",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "설정 재정의를 삭제하려면 설정 범위와 키가 필요합니다.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "이 설정 키는 둘 이상의 범주에 있습니다.",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "설정을 읽으려면 설정 범위와 키가 필요합니다.",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "설정을 업데이트하려면 설정 범위와 키가 필요합니다.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "저장된 원격 경로 매핑이 올바르지 않습니다.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
     "이 플러그인은 진행 중인 설치가 없습니다.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
     "Sonarr 또는 Radarr 가져오기 확인 결과를 더 이상 사용할 수 없습니다. 확인을 다시 시작하세요.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "수동 가져오기 매핑은 에피소드나 연결된 영화 중 하나만 대상으로 할 수 있습니다.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "수동 가져오기 매핑은 에피소드나 연결된 영화를 대상으로 해야 합니다.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
     "이 다운로드의 NZBGet 정리 정보를 더 이상 사용할 수 없습니다.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
     "Prowlarr 가져오기 확인 결과를 더 이상 사용할 수 없습니다. 확인을 다시 시작하세요.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "인덱서 설정은 JSON 객체여야 합니다.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "인덱서 플러그인이 연결 URL 필드를 둘 이상 선언합니다.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "관리되는 각 하위 인덱서 항목에는 하위 키가 필요합니다.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
     "프록시 기본 URL이 올바르지 않습니다. 지원되는 스킴, 호스트, 포트를 포함한 전체 URL을 입력하세요.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
@@ -47,12 +67,30 @@ const ko: LocaleDictionary = {
     "타이틀 이미지가 허용된 최대 크기보다 큽니다.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
     "이 채널 유형을 지원하는 알림 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "code_challenge는 올바른 S256 base64url 값이어야 합니다.",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "code_challenge_method는 S256이어야 합니다.",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "code_verifier는 RFC 7636 비예약 문자 43~128자여야 합니다.",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "redirect_uri에는 프래그먼트를 포함할 수 없습니다.",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "이 redirect_uri는 이 OAuth 클라이언트에 허용되지 않습니다.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "플러그인 카탈로그 리디렉션의 catalog_version은 0보다 커야 합니다.",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
+    "다운로드 클라이언트 설정이 올바르지 않습니다.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "이 플러그인은 플러그인 카탈로그에 없습니다.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "이 플러그인은 더 이상 설치되어 있지 않습니다.",
   "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
     "이 플러그인은 설치되어 있지 않습니다.",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "자막 제공자 설정은 JSON 객체여야 합니다.",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "원래 규칙을 끄려면 복사할 원본 규칙이 필요합니다.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
     "이 미디어 파일을 타이틀에서 찾을 수 없습니다.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -67,6 +105,8 @@ const ko: LocaleDictionary = {
     "이 릴리스는 이미 다운로드 대기열에 있습니다.",
   "error.reason.STANDBY_TITLE_BUSY":
     "이 타이틀에 대해 다른 검색 또는 대기열 작업이 실행 중입니다. 완료된 뒤 다시 시도하세요.",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "자신의 비밀번호는 사용자 관리가 아니라 프로필에서 변경하세요.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
     "이 다운로드 클라이언트는 더 이상 존재하지 않는 프록시를 사용합니다. 다른 프록시를 선택하세요.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
@@ -116,6 +156,12 @@ const ko: LocaleDictionary = {
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "시스템 시계가 5분 이상 차이 나서 Scryer가 메타데이터 게이트웨이에 연결할 수 없습니다. 시스템 시계를 동기화한 후 Scryer를 다시 시작하세요.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "인덱서 기본 URL이 올바르지 않습니다.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "인덱서 기능을 새로 고치려면 기본 URL이 필요합니다.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
+    "인덱서 설정이 올바르지 않습니다.",
   "httpRelease.refusal.detailsUnavailable":
     "이 릴리스의 세부 정보를 더 이상 사용할 수 없습니다. 다시 검색해서 가져오세요.",
   "httpRelease.refusal.live":
@@ -1391,8 +1437,27 @@ const ko: LocaleDictionary = {
     "자동 백업이 켜져 있는 동안에는 자동 백업 키를 지울 수 없습니다. 먼저 자동 백업을 끄세요.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "이 미디어 유형에는 기본 라이브러리가 없습니다.",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "영화 기본 가용성은 announced, in_cinemas, released 중 하나여야 합니다.",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "각 다운로드 클라이언트 라우팅 항목에는 다운로드 클라이언트를 지정해야 합니다.",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "각 인덱서 라우팅 항목에는 인덱서를 지정해야 합니다.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "‘특별편 및 OVA 모니터링’은 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "이 설정이 글로벌에서 상속하지 않을 때는 페르소나를 선택하세요.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "‘가져오기 시 .plexmatch 작성’은 시리즈와 애니메이션에서만 사용할 수 있습니다.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "‘가져오기 시 .plexmatch 작성’은 시리즈 및 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "품질 프로필이 필요합니다.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "이 설정이 글로벌에서 상속하지 않을 때는 품질 프로필을 선택하세요.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
     "이 제공자 유형을 지원하는 자막 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "자막 제공자 설정은 올바른 JSON 객체여야 합니다.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
     "이 자막 제공자는 설정되어 있지 않습니다.",
   "lists.refusal.routeAudioLanguageUnknown":

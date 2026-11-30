@@ -219,7 +219,7 @@ const cs: LocaleDictionary = {
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Jazyk metadat musí být jeden z eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
-    "Minimální dostupnost musí být announced, in_cinemas nebo released.",
+    "Minimální dostupnost musí být jedna z hodnot announced, in_cinemas nebo released.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
     "Minimální dostupnost platí jen pro filmové tituly.",
   "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
@@ -947,7 +947,7 @@ const cs: LocaleDictionary = {
   "error.reason.SECURITY_USER_ALREADY_EXISTS": "Tento uživatel už existuje.",
   "error.reason.SECURITY_USER_NOT_FOUND": "Uživatel nebyl nalezen.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
-    "K aktualizaci vlastního hesla použijte change_own_password.",
+    "Vlastní heslo změňte ve svém profilu, ne ve správě uživatelů.",
   "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID": "Neplatný hash hesla v2.",
   "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
     "Připojení ověřené externí identity neodpovídá požadovanému připojení.",
@@ -1386,13 +1386,13 @@ const cs: LocaleDictionary = {
   "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
     "Je vyžadován zdroj artefaktu indexeru.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
-    "Hodnota base_url pro schopnosti indexeru je neplatná.",
+    "Základní URL indexeru není platná.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
-    "Obnovení schopností indexeru vyžaduje base_url.",
+    "Obnovení možností indexeru vyžaduje jeho základní URL.",
   "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
     "Obnovení schopností indexeru nedostalo přiřazenou proxy; přímé odeslání bylo odmítnuto.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
-    "Hodnota config_json indexeru je neplatná.",
+    "Nastavení indexeru nejsou platná.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND":
     "Konfiguraci indexeru se nepodařilo najít.",
   "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
@@ -3902,7 +3902,7 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Tento typ médií nemá výchozí knihovnu.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
-    "Výchozí dostupnost filmu musí být announced, in_cinemas nebo released.",
+    "Výchozí dostupnost filmů musí být jedna z hodnot announced, in_cinemas nebo released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID profilu zpoždění je povinné.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
@@ -3910,7 +3910,7 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
     "Profil zpoždění nebyl nalezen.",
   "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
-    "Položka směrování klienta pro stahování vyžaduje client_id.",
+    "Každá položka směrování klientů pro stahování musí určovat klienta pro stahování.",
   "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
     "Každá položka důvěryhodného certifikátu musí obsahovat právě jeden certifikát X.509.",
   "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY":
@@ -3928,7 +3928,7 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "Maximální velikost mezipaměti obrázků musí být alespoň 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
-    "Položka směrování indexeru vyžaduje indexer_id.",
+    "Každá položka směrování indexerů musí určovat indexer.",
   "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
     "Jazyk musí být kód jazyka o nejvýše 16 písmenech, číslicích nebo spojovnících.",
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
@@ -3941,7 +3941,7 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
     "Jazyk metadat musí být jeden z: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
-    "monitor_specials platí jen pro knihovny anime.",
+    "Volba Sledovat speciály a OVA je dostupná jen pro knihovny anime.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Nastavení tabulky filmů nemůže obsahovat sloupec epizod.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -3959,14 +3959,14 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "Skupina oprávnění je neplatná: její číselné ID skupiny je mimo rozsah.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Persona je povinná, pokud je inherit_global false.",
+    "Pokud toto nastavení nedědí z globálního, vyberte personu.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
-    "plexmatch_write_on_import platí jen pro seriály a anime.",
+    "Volba Zapsat .plexmatch při importu je dostupná jen pro seriály a anime.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
-    "plexmatch_write_on_import platí jen pro knihovny seriálů a anime.",
-  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "profile_id je povinné.",
+    "Volba Zapsat .plexmatch při importu je dostupná jen pro knihovny seriálů a anime.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "Je vyžadován profil kvality.",
   "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "profile_id je povinné, pokud je inherit_global false.",
+    "Pokud toto nastavení nedědí z globálního, vyberte profil kvality.",
   "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
     "Dvě ID profilů kvality se liší jen velikostí písmen.",
   "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
@@ -4063,7 +4063,7 @@ const cs: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "Je nutné zadat alespoň jedno pole konfigurace poskytovatele titulků.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
-    "config_json poskytovatele titulků musí být objekt JSON.",
+    "Nastavení poskytovatele titulků musí být platný objekt JSON.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
     "Název konfigurace poskytovatele titulků nesmí být prázdný.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
@@ -8877,7 +8877,7 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
     "Kopírování sledovaného pravidla vyžaduje vypnutí jeho zdroje.",
   "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
-    "copy_disables_source vyžaduje zdrojovou sadu pravidel pro kopii.",
+    "Vypnutí původního pravidla vyžaduje pravidlo, ze kterého se kopíruje.",
   "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
     "Zapnuté šablony musí být jedinečnými členy vybraného balíčku.",
   "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
@@ -10776,13 +10776,13 @@ const cs: LocaleDictionary = {
   "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
     "Sada pravidel nepatří požadovanému balíčku.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
-    "Ke smazání přepsání nastavení jsou povinné scope a key_name.",
+    "K odstranění přepsání nastavení je potřeba rozsah a klíč nastavení.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "Tento klíč nastavení existuje ve více než jedné kategorii.",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
-    "Ke čtení nastavení jsou povinné scope a key_name.",
+    "Ke čtení nastavení je potřeba rozsah a klíč nastavení.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
-    "Ke změně nastavení jsou povinné scope a key_name.",
+    "K aktualizaci nastavení je potřeba rozsah a klíč nastavení.",
   "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY":
     "Hodnota nastavení nesmí být prázdná.",
   "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
@@ -10882,7 +10882,7 @@ const cs: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Neplatný konfigurační JSON klienta pro stahování.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
-    "Remote_path_mappings musí být řetězec.",
+    "Uložená mapování vzdálených cest nejsou platná.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
     "Řádek mapování vzdálené cesty opakuje vzdálenou cestu, která už je namapována.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
@@ -11403,9 +11403,9 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
     "Soubor ručního importu není přístupný.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Mapování ručního importu nemůže obsahovat zároveň episode_id a series_movie_link_id.",
+    "Mapování ručního importu může cílit na epizodu, nebo na propojený film, ne na obojí.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Mapování ručního importu vyžaduje episode_id nebo series_movie_link_id.",
+    "Mapování ručního importu musí cílit na epizodu, nebo na propojený film.",
   "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
     "Cesta ručního importu není přístupná.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
@@ -11601,7 +11601,7 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID":
     "Konfigurace indexeru je neplatná.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
-    "Hodnota config_json indexeru musí být objekt JSON.",
+    "Nastavení indexeru musí být objekt JSON.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND":
     "Konfigurace indexeru nebyla nalezena.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
@@ -11622,7 +11622,7 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
     "Název indexeru nesmí být prázdný.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
-    "Poskytovatel indexeru deklaruje více konfiguračních polí connection_url.",
+    "Plugin indexeru deklaruje více než jedno pole URL připojení.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
     "Poskytovatel indexeru nedeklaruje podporovanou rodinu protokolů.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
@@ -11648,7 +11648,7 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
     "Plán spravovaných podřízených indexerů uvádí stejný podřízený klíč vícekrát.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
-    "Položky plánu spravovaných podřízených indexerů vyžadují child_key.",
+    "Každá položka spravovaného podřízeného indexeru potřebuje podřízený klíč.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
     "Spravovaný podřízený indexer vyžaduje název.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
@@ -12567,11 +12567,11 @@ const cs: LocaleDictionary = {
   "error.reason.OAUTH_CLIENT_NOT_FOUND": "Klient OAuth nebyl nalezen.",
   "error.reason.OAUTH_CLIENT_UNKNOWN": "Neznámý klient OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
-    "code_challenge musí být platná hodnota S256 v kódování base64url.",
+    "Parametr code_challenge musí být platná hodnota S256 v base64url.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
-    "code_challenge_method musí být S256.",
+    "Parametr code_challenge_method musí být S256.",
   "error.reason.OAUTH_CODE_VERIFIER_INVALID":
-    "code_verifier musí mít 43–128 nerezervovaných znaků podle RFC7636.",
+    "Parametr code_verifier musí mít 43 až 128 nerezervovaných znaků podle RFC 7636.",
   "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
     "Vlastní URI přesměrování OAuth musí být absolutní adresy HTTPS bez přihlašovacích údajů.",
   "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
@@ -12584,10 +12584,10 @@ const cs: LocaleDictionary = {
   "error.reason.OAUTH_REDIRECT_URIS_INVALID":
     "URI přesměrování OAuth musí být jedinečné.",
   "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
-    "redirect_uri nesmí obsahovat fragment.",
+    "Parametr redirect_uri nesmí obsahovat fragment.",
   "error.reason.OAUTH_REDIRECT_URI_INVALID": "Neplatné URI přesměrování OAuth.",
   "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
-    "redirect_uri není pro tohoto klienta OAuth povoleno.",
+    "Tento redirect_uri není pro tohoto klienta OAuth povolen.",
   "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
     "Je nutné alespoň jedno URI přesměrování OAuth.",
   "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
@@ -12636,7 +12636,7 @@ const cs: LocaleDictionary = {
   "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
     "Přesměrování katalogu pluginů neobsahovalo žádné artefakty.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
-    "catalog_version v přesměrování katalogu pluginů musí být větší než nula.",
+    "Hodnota catalog_version v přesměrování katalogu pluginů musí být větší než nula.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
     "Přesměrování katalogu pluginů nevedlo k použitelnému katalogu.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
@@ -12655,7 +12655,7 @@ const cs: LocaleDictionary = {
   "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
     "Plugin se změnil během přípravy jeho běhového prostředí.",
   "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
-    "Neplatný config_json klienta.",
+    "Nastavení klienta pro stahování nejsou platná.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
     "Schválená úroveň komunitního zdroje katalogu musí být verified_community.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
@@ -12851,7 +12851,7 @@ const cs: LocaleDictionary = {
   "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
     "Repozitář podepisujícího pluginu neodpovídá jeho zdrojovému repozitáři.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
-    "config_json poskytovatele titulků musí být objekt JSON.",
+    "Nastavení poskytovatele titulků musí být objekt JSON.",
   "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
     "Poskytovateli titulků chybí povinná vazba na hostitele.",
   "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":

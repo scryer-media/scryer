@@ -7012,13 +7012,13 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
     "Требуется источник артефакта индексатора.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
-    "Недопустимый base_url для описания возможностей индексатора.",
+    "Базовый URL индексатора недействителен.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
-    "Для обновления возможностей индексатора требуется base_url.",
+    "Для обновления возможностей индексатора нужен его базовый URL.",
   "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
     "Для обновления возможностей индексатора не передан назначенный ему прокси; отправка запроса напрямую запрещена.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
-    "Недопустимый config_json индексатора.",
+    "Настройки индексатора недействительны.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND":
     "Не удалось найти конфигурацию индексатора.",
   "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
@@ -7303,7 +7303,7 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Язык метаданных должен быть одним из следующих: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
-    "Минимальная доступность должна иметь значение announced, in_cinemas или released.",
+    "Минимальная доступность должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
     "Минимальная доступность применима только к тайтлам фильмов.",
   "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
@@ -7438,13 +7438,13 @@ const ru: LocaleDictionary = {
   "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
     "Набор правил не принадлежит запрошенному пакету.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
-    "Для удаления переопределения настройки требуются область действия и key_name.",
+    "Для удаления переопределения настройки нужны область и ключ настройки.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "Этот ключ настройки есть более чем в одной категории.",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
-    "Для чтения настройки требуются область действия и key_name.",
+    "Для чтения настройки нужны её область и ключ.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
-    "Для обновления настройки требуются область действия и key_name.",
+    "Для изменения настройки нужны её область и ключ.",
   "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY":
     "Значение настройки не может быть пустым.",
   "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
@@ -7547,7 +7547,7 @@ const ru: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Недопустимый JSON конфигурации клиента загрузки.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
-    "Remote_path_mappings должен быть строкой.",
+    "Сохранённые сопоставления удалённых путей недействительны.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
     "Строка сопоставления удалённых путей повторяет уже сопоставленный удалённый путь.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
@@ -8070,9 +8070,9 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
     "Файл ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Сопоставление ручного импорта не может одновременно содержать episode_id и series_movie_link_id.",
+    "Сопоставление ручного импорта может указывать на эпизод или на связанный фильм, но не на оба сразу.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Для сопоставления ручного импорта требуется episode_id или series_movie_link_id.",
+    "Сопоставление ручного импорта должно указывать на эпизод или связанный фильм.",
   "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
     "Путь ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
@@ -8270,7 +8270,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID":
     "Недопустимые настройки индексатора.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
-    "Поле config_json индексатора должно быть объектом JSON.",
+    "Настройки индексатора должны быть объектом JSON.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND":
     "Настройки индексатора не найдены.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
@@ -8290,7 +8290,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
     "Имя индексатора не может быть пустым.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
-    "Провайдер индексатора объявляет несколько полей настроек connection_url.",
+    "Плагин индексатора объявляет больше одного поля URL подключения.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
     "Поставщик индексатора не объявляет поддерживаемое семейство протоколов.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
@@ -8316,7 +8316,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
     "В плане управляемых дочерних индексаторов один и тот же ключ указан несколько раз.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
-    "Для элементов плана управляемых дочерних индексаторов требуется child_key.",
+    "Каждой записи управляемого дочернего индексатора нужен дочерний ключ.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
     "Управляемому дочернему индексатору требуется имя.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
@@ -9523,11 +9523,11 @@ const ru: LocaleDictionary = {
   "error.reason.OAUTH_CLIENT_NOT_FOUND": "Клиент OAuth не найден.",
   "error.reason.OAUTH_CLIENT_UNKNOWN": "Неизвестный клиент OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
-    "Code_challenge должен быть допустимым значением S256 base64url.",
+    "Параметр code_challenge должен быть допустимым значением S256 в base64url.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
-    "Code_challenge_method должен иметь значение S256.",
+    "Параметр code_challenge_method должен быть S256.",
   "error.reason.OAUTH_CODE_VERIFIER_INVALID":
-    "Code_verifier должен содержать 43-128 незарезервированных символов RFC7636.",
+    "Параметр code_verifier должен содержать от 43 до 128 незарезервированных символов RFC 7636.",
   "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
     "Пользовательские URI перенаправления OAuth должны быть абсолютными HTTPS URL без учётных данных.",
   "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
@@ -9540,11 +9540,11 @@ const ru: LocaleDictionary = {
   "error.reason.OAUTH_REDIRECT_URIS_INVALID":
     "URI перенаправления OAuth должны быть уникальными.",
   "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
-    "Redirect_uri не должен содержать фрагмент.",
+    "Параметр redirect_uri не должен содержать фрагмент.",
   "error.reason.OAUTH_REDIRECT_URI_INVALID":
     "Недопустимый URI перенаправления OAuth.",
   "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
-    "Redirect_uri не разрешён для этого клиента OAuth.",
+    "Этот redirect_uri не разрешён для данного клиента OAuth.",
   "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
     "Необходимо указать хотя бы один URI перенаправления OAuth.",
   "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
@@ -9594,7 +9594,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
     "Перенаправление каталога плагинов не содержит артефактов.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
-    "Значение catalog_version перенаправления каталога плагинов должно быть больше нуля.",
+    "Значение catalog_version в перенаправлении каталога плагинов должно быть больше нуля.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
     "Перенаправление каталога плагинов не привело к получению пригодного каталога.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
@@ -9614,7 +9614,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
     "Плагин изменился во время подготовки его среды выполнения.",
   "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
-    "Недопустимый config_json клиента.",
+    "Настройки клиента загрузки недействительны.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
     "Одобренный уровень источника каталога сообщества должен быть verified_community.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
@@ -9811,7 +9811,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
     "Репозиторий подписи плагина не совпадает с его исходным репозиторием.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
-    "Значение config_json провайдера субтитров должно быть объектом JSON.",
+    "Настройки провайдера субтитров должны быть объектом JSON.",
   "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
     "У провайдера субтитров отсутствует обязательная привязка к хосту.",
   "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
@@ -9943,7 +9943,7 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
     "Для копирования отслеживаемого правила необходимо отключить его источник.",
   "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
-    "Copy_disables_source требует указать исходный набор правил для копирования.",
+    "Чтобы отключить исходное правило, нужно правило, из которого делается копия.",
   "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
     "Включённые шаблоны должны быть уникальными элементами выбранного пакета.",
   "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
@@ -10411,7 +10411,7 @@ const ru: LocaleDictionary = {
     "Этот пользователь уже существует.",
   "error.reason.SECURITY_USER_NOT_FOUND": "Пользователь не найден.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
-    "Чтобы изменить собственный пароль, используйте change_own_password.",
+    "Меняйте свой пароль в профиле, а не в управлении пользователями.",
   "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID":
     "Недопустимый хеш пароля v2.",
   "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
@@ -10487,7 +10487,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Для этого типа медиа нет библиотеки по умолчанию.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
-    "Доступность фильмов по умолчанию должна иметь значение announced, in_cinemas или released.",
+    "Доступность фильмов по умолчанию должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Необходим идентификатор профиля задержки.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
@@ -10495,7 +10495,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
     "Профиль задержки не найден.",
   "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
-    "Для записи маршрутизации клиента загрузки необходим client_id.",
+    "В каждой записи маршрутизации клиентов загрузки должен быть указан клиент загрузки.",
   "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
     "Каждая запись доверенного сертификата должна содержать ровно один сертификат X.509.",
   "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY":
@@ -10513,7 +10513,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "Максимальный размер кеша изображений должен составлять не менее 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
-    "Для записи маршрутизации индексатора необходим indexer_id.",
+    "В каждой записи маршрутизации индексаторов должен быть указан индексатор.",
   "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
     "Язык должен быть кодом языка длиной не более 16 букв, цифр или дефисов.",
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
@@ -10526,7 +10526,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
     "Язык метаданных должен иметь одно из значений: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
-    "Monitor_specials допустим только для библиотек аниме.",
+    "Параметр «Отслеживать спецвыпуски и OVA» доступен только для библиотек аниме.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Настройки таблицы фильмов не могут включать столбец эпизодов.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -10544,14 +10544,14 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "Некорректная группа для прав доступа: числовой идентификатор группы вне допустимого диапазона.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Необходимо указать Persona, если inherit_global имеет значение false.",
+    "Выберите персону, если эта настройка не наследует глобальную.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
-    "Plexmatch_write_on_import допустим только для сериалов и аниме.",
+    "Параметр «Создавать .plexmatch при импорте» доступен только для сериалов и аниме.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
-    "Plexmatch_write_on_import допустим только для библиотек сериалов и аниме.",
-  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "Необходимо указать Profile_id.",
+    "Параметр «Создавать .plexmatch при импорте» доступен только для библиотек сериалов и аниме.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "Требуется профиль качества.",
   "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Необходимо указать Profile_id, если inherit_global имеет значение false.",
+    "Выберите профиль качества, если эта настройка не наследует глобальную.",
   "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
     "Два идентификатора профилей качества отличаются только регистром букв.",
   "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
@@ -10649,7 +10649,7 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "Необходимо указать хотя бы одно поле конфигурации провайдера субтитров.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
-    "config_json провайдера субтитров должен быть объектом JSON.",
+    "Настройки провайдера субтитров должны быть допустимым объектом JSON.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
     "Имя конфигурации провайдера субтитров не должно быть пустым.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":

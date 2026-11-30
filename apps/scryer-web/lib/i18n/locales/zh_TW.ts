@@ -194,7 +194,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 之一。",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
-    "最低可用性必須是 announced、in_cinemas 或 released。",
+    "最低可用性必須是 announced、in_cinemas 或 released 之一。",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
     "最低可用性只適用於電影作品。",
   "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
@@ -615,7 +615,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SECURITY_USER_ALREADY_EXISTS": "此使用者已存在。",
   "error.reason.SECURITY_USER_NOT_FOUND": "找不到使用者。",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
-    "請使用 change_own_password 更新您自己的密碼。",
+    "請在個人資料中變更自己的密碼，而不是在使用者管理中。",
   "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID": "無效的 v2 密碼雜湊。",
   "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
     "已驗證的外部身分連線與要求的連線不符。",
@@ -1000,13 +1000,12 @@ const zh_TW: LocaleDictionary = {
   "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
     "需要索引器成品來源。",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
-    "索引器功能的 base_url 無效。",
+    "索引器基礎 URL 無效。",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
-    "重新整理索引器功能需要 base_url。",
+    "重新整理索引器功能需要其基礎 URL。",
   "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
     "重新整理索引器功能時未取得其指派的 Proxy；拒絕直接傳送。",
-  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
-    "索引器的 config_json 無效。",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID": "索引器設定無效。",
   "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND": "找不到索引器設定。",
   "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
     "索引器錯誤游標無效。",
@@ -3408,13 +3407,13 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "此媒體類型沒有預設媒體庫。",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
-    "預設電影可用性必須是 announced、in_cinemas 或 released。",
+    "預設電影可用性必須是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延遲設定檔 ID 為必填。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某個延遲設定檔指定了不明的媒體庫。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延遲設定檔。",
   "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
-    "下載用戶端路由項目需要 client_id。",
+    "每個下載用戶端路由項目都必須指定下載用戶端。",
   "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
     "每個受信任的憑證項目都必須恰好包含一個 X.509 憑證。",
   "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY": "無法建立備份目錄。",
@@ -3431,7 +3430,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "圖片快取大小上限至少必須為 1 MiB。",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
-    "索引器路由項目需要 indexer_id。",
+    "每個索引器路由項目都必須指定索引器。",
   "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
     "語言必須是最多 16 個字母、數字或連字號組成的語言代碼。",
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
@@ -3443,7 +3442,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
     "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 其中之一。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
-    "monitor_specials 僅適用於動漫媒體庫。",
+    "「監控特別篇和 OVA」僅適用於動畫媒體庫。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "電影表格設定不能包含集數欄。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -3461,14 +3460,14 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "權限群組無效：其數字群組 ID 超出範圍。",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "inherit_global 為 false 時，Persona 為必填。",
+    "此設定不從全域繼承時，請選擇人物誌。",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
-    "plexmatch_write_on_import 僅適用於影集與動漫。",
+    "「匯入時寫入 .plexmatch」僅適用於影集與動畫。",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
-    "plexmatch_write_on_import 僅適用於影集與動漫媒體庫。",
-  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "profile_id 為必填。",
+    "「匯入時寫入 .plexmatch」僅適用於影集與動畫媒體庫。",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "必須指定品質設定檔。",
   "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "inherit_global 為 false 時，profile_id 為必填。",
+    "此設定不從全域繼承時，請選擇品質設定檔。",
   "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
     "有兩個品質設定檔 ID 只有大小寫不同。",
   "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
@@ -3557,7 +3556,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "必須提供至少一個字幕提供者設定欄位。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
-    "字幕提供者的 config_json 必須是 JSON 物件。",
+    "字幕提供者設定必須是有效的 JSON 物件。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
     "字幕提供者設定名稱不得為空。",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
@@ -8080,7 +8079,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
     "複製追蹤中的規則需要停用其來源。",
   "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
-    "copy_disables_source 需要複製來源規則集。",
+    "要關閉原始規則，必須有要複製的來源規則。",
   "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
     "已啟用的範本必須是所選套件中不重複的成員。",
   "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
@@ -9543,13 +9542,13 @@ const zh_TW: LocaleDictionary = {
   "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
     "規則集不屬於所要求的規則包。",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
-    "刪除設定覆寫需要 scope 與 key_name。",
+    "刪除設定覆寫需要設定範圍與鍵。",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
     "此設定鍵存在於多個類別中。",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
-    "讀取設定需要 scope 與 key_name。",
+    "讀取設定需要設定範圍與鍵。",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
-    "更新設定需要 scope 與 key_name。",
+    "更新設定需要設定範圍與鍵。",
   "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY": "設定值不得為空。",
   "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
     "找不到字幕提供者設定。",
@@ -9643,7 +9642,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "下載用戶端設定 JSON 無效。",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
-    "remote_path_mappings 必須是字串。",
+    "已儲存的遠端路徑對應無效。",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
     "某行遠端路徑對應重複了已對應的遠端路徑。",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
@@ -10127,9 +10126,9 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
     "無法存取手動匯入檔案。",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "手動匯入對應不能同時包含 episode_id 與 series_movie_link_id。",
+    "手動匯入對應只能指向一集或一部連結的電影，不能同時指向兩者。",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "手動匯入對應需要 episode_id 或 series_movie_link_id。",
+    "手動匯入對應必須指向一集或一部連結的電影。",
   "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
     "無法存取手動匯入路徑。",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
@@ -10313,7 +10312,7 @@ const zh_TW: LocaleDictionary = {
     "索引器設定 ID 為必填。",
   "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID": "索引器設定無效。",
   "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
-    "索引器 config_json 必須是 JSON 物件。",
+    "索引器設定必須是 JSON 物件。",
   "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND": "找不到索引器設定。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
     "索引器連線測試未傳回有效的 Newznab caps 文件。",
@@ -10332,7 +10331,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_ID_REQUIRED": "索引器 ID 為必填。",
   "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED": "索引器名稱不能為空。",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
-    "索引器提供者宣告了多個 connection_url 設定欄位。",
+    "索引器外掛宣告了多個連線 URL 欄位。",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
     "索引器提供者未宣告支援的協定類別。",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
@@ -10356,7 +10355,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
     "受管理的下層計畫多次列出同一個下層鍵。",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
-    "受管理的下層計畫項目需要 child_key。",
+    "每個受管理的子索引器項目都需要子鍵。",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
     "受管理的下層項目需要名稱。",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
@@ -11421,7 +11420,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
     "code_challenge_method 必須是 S256。",
   "error.reason.OAUTH_CODE_VERIFIER_INVALID":
-    "code_verifier 必須是 43 到 128 個 RFC7636 非保留字元。",
+    "code_verifier 必須是 43 到 128 個 RFC 7636 非保留字元。",
   "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
     "自訂 OAuth 重新導向 URI 必須是不含認證資訊的絕對 HTTPS URL。",
   "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
@@ -11435,7 +11434,7 @@ const zh_TW: LocaleDictionary = {
     "redirect_uri 不得包含片段。",
   "error.reason.OAUTH_REDIRECT_URI_INVALID": "無效的 OAuth 重新導向 URI。",
   "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
-    "此 OAuth 用戶端不允許此 redirect_uri。",
+    "此 OAuth 用戶端不允許這個 redirect_uri。",
   "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
     "至少需要一個 OAuth 重新導向 URI。",
   "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
@@ -11499,8 +11498,7 @@ const zh_TW: LocaleDictionary = {
     "外掛目錄版本必須大於零。",
   "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
     "外掛在準備其執行環境時已變更。",
-  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
-    "無效的用戶端 config_json。",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID": "下載用戶端設定無效。",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
     "社群目錄來源的核准層級必須是 verified_community。",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
@@ -11685,7 +11683,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
     "外掛的簽署者儲存庫與其原始碼儲存庫不符。",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
-    "字幕提供者的 config_json 必須是 JSON 物件。",
+    "字幕提供者設定必須是 JSON 物件。",
   "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
     "字幕提供者缺少必要的主機綁定。",
   "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
