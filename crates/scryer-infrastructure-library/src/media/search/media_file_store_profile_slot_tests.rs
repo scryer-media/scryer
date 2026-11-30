@@ -58,7 +58,7 @@ fn episode(number: u32) -> String {
 }
 
 fn uhd() -> ProfileSlot {
-    ProfileSlot::added("uhd").expect("valid key")
+    ProfileSlot::parse_added("q00000000000000a1").expect("generated form")
 }
 
 fn path_of(name: &str) -> String {
@@ -419,6 +419,6 @@ async fn scanned_and_claimed_files_keep_their_quality_profile() {
             .into_iter()
             .map(|(id, _, profile_slot)| (id, profile_slot))
             .collect::<Vec<_>>(),
-        vec![(scanned_id, "uhd".to_string())]
+        vec![(scanned_id, uhd().as_str().to_string())]
     );
 }

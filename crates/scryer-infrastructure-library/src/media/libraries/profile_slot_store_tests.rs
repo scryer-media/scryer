@@ -62,8 +62,15 @@ async fn insert_title(datastore: &StoreDatastore, id: &str, library_id: &str) {
     .await;
 }
 
-fn key(value: &str) -> ProfileSlot {
-    ProfileSlot::added(value).expect("valid key")
+/// A fixed key in the generated form, one per test name, in name order.
+fn key(name: &str) -> ProfileSlot {
+    // Hex of the name keeps the names' order among the keys.
+    let hex = name
+        .bytes()
+        .take(8)
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    ProfileSlot::parse_added(&format!("q{hex:0<16}")).expect("generated form")
 }
 
 fn library_slot(library_id: &str, slot: &str, profile: &str, position: i64) -> LibraryProfileSlot {
