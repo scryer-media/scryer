@@ -6501,6 +6501,9 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "此規則在一次執行中最多處理的作品數。會刪除檔案或作品的規則必須設定此上限。",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "不限制",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "在海報上顯示刪除日期",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "此規則將刪除的作品、季和集，其海報會顯示刪除日期。只有會刪除內容且已啟用的規則才會顯示。這不會改變規則的行為。",
   "settings.lifecycleRuleLoadRefused": "此規則以目前儲存的形式無法執行。",
   "settings.lifecycleSequenceStepMonitor": "監控",
   "settings.lifecycleSequenceStepFetchSubtitles": "取得字幕",

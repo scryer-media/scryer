@@ -2582,6 +2582,11 @@ input CreateLifecycleRuleSetInput {
 	limit otherwise.
 	"""
 	maxTitlesPerRun: Int
+	"""
+	Whether posters show the date the rule will delete a title, season
+	or episode. Omitted means off.
+	"""
+	showDeletionDateOnPosters: Boolean
 }
 
 """
@@ -5603,6 +5608,11 @@ enum DomainEventTypeValue {
 	A lifecycle rule applied its actions and sent its own message.
 	"""
 	LIFECYCLE_RULE_NOTIFIED
+	"""
+	The dates lifecycle rules will delete titles, seasons or episodes on
+	may have moved, for posters that show them.
+	"""
+	LIFECYCLE_DELETION_DATES_CHANGED
 }
 
 """
@@ -13357,6 +13367,11 @@ type LifecycleRuleSet {
 	for the next run. Null means no limit.
 	"""
 	maxTitlesPerRun: Int
+	"""
+	Whether posters show the date this rule will delete a title, season
+	or episode. Display only; it never changes what the rule does.
+	"""
+	showDeletionDateOnPosters: Boolean!
 	"""
 	UTC time of the next scheduled run. Null while the rule is disabled,
 	when its schedule is manual, or before the scheduler has loaded it.
@@ -23083,6 +23098,21 @@ type MutationRoot {
 		Required when enabling a rule that can delete files.
 		"""
 		confirmation: LifecycleRuleArmingConfirmationInput
+	): LifecycleRuleSet!
+	"""
+	Show or hide the date this rule will delete a title, season or episode
+	on its poster. It changes only what posters show, never what the rule
+	does, so it leaves the rule's state alone and shipped rules accept it.
+	"""
+	setLifecycleRuleShowDeletionDateOnPosters(
+		"""
+		Rule-set ID.
+		"""
+		ruleSetId: ID!,
+		"""
+		Whether posters show the rule's deletion date.
+		"""
+		show: Boolean!
 	): LifecycleRuleSet!
 	"""
 	Fire one rule now instead of waiting for its next scheduled fire: it is

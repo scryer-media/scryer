@@ -12341,6 +12341,29 @@ pub trait LifecycleRuleSetRepository: Send + Sync {
         ))
     }
 
+    /// Turns posters showing the rule's deletion dates on or off. Returns
+    /// whether the stored value changed; a missing row changes nothing. The
+    /// state is untouched.
+    async fn set_rule_set_show_deletion_date_on_posters(
+        &self,
+        _id: &str,
+        _show: bool,
+        _updated_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "lifecycle rule poster dates are not configured".into(),
+        ))
+    }
+
+    /// Whether any rule's candidates count on posters: it shows deletion
+    /// dates, is enabled, and its deletion is confirmed for the revision in
+    /// force.
+    async fn any_rule_set_shows_deletion_dates(&self) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "lifecycle rule poster dates are not configured".into(),
+        ))
+    }
+
     /// Atomically write a rule's state, clear the edited-since-enabled flag,
     /// and set its deletion confirmation in the same statement.
     ///
@@ -12575,6 +12598,40 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         stale_before: DateTime<Utc>,
         updated_at: DateTime<Utc>,
     ) -> AppResult<bool>;
+
+    /// For each subject of `title_ids`, the earliest `due_at` of the
+    /// candidates that will delete it, from rule sets that show deletion
+    /// dates on posters. One row per subject, in no particular order; any
+    /// number of ids is accepted.
+    ///
+    /// A candidate counts only while it is observing, pending action, due or
+    /// executing, is neither held nor in conflict, belongs to the revision in
+    /// force of an enabled rule set whose deletion was confirmed for that
+    /// revision, decided to delete files or the title, and no exclusion
+    /// covers its subject.
+    async fn list_poster_deletion_dates(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
+}
+
+/// One subject's earliest deletion date, as
+/// [`LifecycleCandidateRepository::list_poster_deletion_dates`] returns it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LifecyclePosterDeletionDateRow {
+    pub title_id: String,
+    /// `title`, `season` or `episode`.
+    pub subject_kind: String,
+    /// The title, collection or episode id, according to `subject_kind`.
+    pub subject_id: String,
+    /// The season's stored collection index; `None` for other subjects or
+    /// a season no longer in the catalog.
+    pub season_index: Option<String>,
+    pub due_at: DateTime<Utc>,
 }
 
 /// Append-only record of action-handler attempts.

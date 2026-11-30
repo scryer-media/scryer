@@ -7417,6 +7417,9 @@ const ru: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Наибольшее число тайтлов, с которыми правило работает за один запуск. Правилу, удаляющему файлы или тайтлы, этот лимит обязателен.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Без ограничения",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "Показывать дату удаления на постерах",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "На постерах тайтлов, сезонов и эпизодов, которые удалит это правило, показывается дата удаления. Дату показывает только включённое правило, которое удаляет. На работу правила это не влияет.",
   "settings.lifecycleRuleLoadRefused":
     "Это правило нельзя запустить в сохранённом виде.",
   "settings.lifecycleSequenceStepMonitor": "Включить отслеживание",
