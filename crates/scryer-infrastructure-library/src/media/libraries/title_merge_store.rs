@@ -59,7 +59,9 @@ const LIVE_TRACKED_STATES: &str = "'downloading', 'import_pending', 'importing',
 
 /// Direct source-title rows that retire with the source, counted once for the
 /// preview's single "source records dropped" figure. Media files and history
-/// are not here: they are the two things the merge carries.
+/// are not here: they are the two things the merge carries. Nor are the
+/// blocklist and media issues: they carry with the files they mark (see
+/// [`carry_blocklist_and_media_issues`]).
 ///
 /// `download_submissions` is not here either. The source title's downloads
 /// are handed to the destination after this transaction commits, by the
@@ -71,7 +73,6 @@ const DROPPED_TITLE_TABLES: &[(&str, &str)] = &[
     ("download_import_artifacts", "title_id"),
     ("subtitle_downloads", "title_id"),
     ("workflow_operations", "title_id"),
-    ("blocklist", "title_id"),
     ("release_download_attempts", "title_id"),
     ("post_processing_script_runs", "title_id"),
     ("media_requests", "created_title_id"),
@@ -260,6 +261,7 @@ impl TitleMergeRepository for TitleMergeStore {
                     };
                     repoint_media_files(tx, &plan, &map, &mut outcome).await?;
                     carry_history(tx, &map, &mut outcome).await?;
+                    carry_blocklist_and_media_issues(tx, &map, &mut outcome).await?;
                     // Move protection and its history before retiring the source.
                     // Producer identity, state and lease deadlines remain intact.
                     SqlRuntime::execute(
@@ -964,6 +966,234 @@ async fn carry_history(
         )
         .await?;
     record(outcome, "history:domain_events_stream", rows);
+    Ok(())
+}
+
+/// Whether blocklist row `d` holds an identity of blocklist row `s` that one
+/// of the blocklist's unique indexes keeps to one row per title: the info
+/// hash, the indexer and release name of a row without one, or the content
+/// identity. Plain `=` matches those indexes, which treat NULLs as distinct.
+fn blocklist_identity_match(s: &str, d: &str) -> String {
+    format!(
+        "(({s}.info_hash IS NOT NULL AND {d}.info_hash = {s}.info_hash)
+          OR ({s}.info_hash IS NULL AND {s}.release_name IS NOT NULL
+              AND {d}.info_hash IS NULL AND {d}.release_name IS NOT NULL
+              AND {d}.indexer_id = {s}.indexer_id
+              AND {d}.normalized_release_name = {s}.normalized_release_name)
+          OR ({s}.content_sample_blake3 IS NOT NULL
+              AND {d}.content_sample_blake3 = {s}.content_sample_blake3
+              AND {d}.content_scheme = {s}.content_scheme
+              AND {d}.content_size_bytes = {s}.content_size_bytes
+              AND {d}.content_sample_bytes = {s}.content_sample_bytes))"
+    )
+}
+
+/// Carry the source title's blocklist and media issues to the destination,
+/// so a merge keeps bad-file marks, the import content gate and the reports
+/// behind them. Runs before the source title retires: `blocklist` cascades
+/// from `titles`, and the bad-file marks on `media_files` and `media_issues`
+/// are `ON DELETE SET NULL`.
+///
+/// A source row holding an identity the destination already holds cannot
+/// move without breaking a unique index. Its partner is the destination row
+/// with the lowest id among those it collides with: marks and reports point
+/// there, the partner's import gate turns on when the source row's was on
+/// (never off), the partner takes the source row's content identity when it
+/// has none and no destination row holds it, and the source row is dropped.
+/// Every other source row moves as it is.
+async fn carry_blocklist_and_media_issues(
+    tx: &mut SqlTx<'_>,
+    map: &MergeIdentityMap,
+    outcome: &mut MergeOutcome,
+) -> AppResult<()> {
+    let source = || SqlArg::Text(map.source_title_id.clone());
+    let destination = || SqlArg::Text(map.destination_title_id.clone());
+    let colliding = format!(
+        "SELECT s.id FROM blocklist s
+          WHERE s.title_id = {{}}
+            AND EXISTS (SELECT 1 FROM blocklist d WHERE d.title_id = {{}} AND {})",
+        blocklist_identity_match("s", "d")
+    );
+    let partner_of_referenced = |column: &str| {
+        format!(
+            "SELECT MIN(pd.id) FROM blocklist s
+               JOIN blocklist pd ON pd.title_id = {{}} AND {}
+              WHERE s.id = {column}",
+            blocklist_identity_match("s", "pd")
+        )
+    };
+
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE media_files
+                    SET bad_file_blocklist_id = ({})
+                  WHERE bad_file_blocklist_id IN ({colliding})",
+                partner_of_referenced("media_files.bad_file_blocklist_id")
+            ),
+            &[destination(), source(), destination()],
+        )
+        .await?;
+    record(outcome, "blocklist:media_files_marks", rows);
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE media_issues
+                    SET blocklist_id = ({})
+                  WHERE blocklist_id IN ({colliding})",
+                partner_of_referenced("media_issues.blocklist_id")
+            ),
+            &[destination(), source(), destination()],
+        )
+        .await?;
+    record(outcome, "blocklist:media_issues_links", rows);
+
+    // `blocklist.id` below is the row being updated: every inner read of the
+    // table is aliased.
+    let is_partner_of_s = format!(
+        "blocklist.id = (SELECT MIN(pd.id) FROM blocklist pd
+                          WHERE pd.title_id = {{}} AND {})",
+        blocklist_identity_match("s", "pd")
+    );
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE blocklist SET content_blocks_imports = {{}}
+                  WHERE title_id = {{}} AND content_blocks_imports = {{}}
+                    AND EXISTS (SELECT 1 FROM blocklist s
+                                 WHERE s.title_id = {{}} AND s.content_blocks_imports = {{}}
+                                   AND {is_partner_of_s})"
+            ),
+            &[
+                SqlArg::Bool(true),
+                destination(),
+                SqlArg::Bool(false),
+                source(),
+                SqlArg::Bool(true),
+                destination(),
+            ],
+        )
+        .await?;
+    record(outcome, "blocklist:import_gates", rows);
+
+    // The source row whose content identity the partner takes.
+    let identity_donor = format!(
+        "(SELECT MIN(s.id) FROM blocklist s
+           WHERE s.title_id = {{}} AND s.content_sample_blake3 IS NOT NULL
+             AND {is_partner_of_s}
+             AND NOT EXISTS (SELECT 1 FROM blocklist hd
+                              WHERE hd.title_id = {{}}
+                                AND hd.content_sample_blake3 = s.content_sample_blake3
+                                AND hd.content_scheme = s.content_scheme
+                                AND hd.content_size_bytes = s.content_size_bytes
+                                AND hd.content_sample_bytes = s.content_sample_bytes))"
+    );
+    let donor_column = |column: &str| {
+        format!("(SELECT c.{column} FROM blocklist c WHERE c.id = {identity_donor})")
+    };
+    let donor_args = || [source(), destination(), destination()];
+    let mut args = Vec::new();
+    for _ in 0..4 {
+        args.extend(donor_args());
+    }
+    args.push(destination());
+    args.extend(donor_args());
+    let rows = tx
+        .execute(
+            &format!(
+                "UPDATE blocklist
+                    SET content_scheme = {},
+                        content_size_bytes = {},
+                        content_sample_bytes = {},
+                        content_sample_blake3 = {}
+                  WHERE title_id = {{}} AND content_sample_blake3 IS NULL
+                    AND {identity_donor} IS NOT NULL",
+                donor_column("content_scheme"),
+                donor_column("content_size_bytes"),
+                donor_column("content_sample_bytes"),
+                donor_column("content_sample_blake3"),
+            ),
+            &args,
+        )
+        .await?;
+    record(outcome, "blocklist:content_identities", rows);
+
+    let rows = tx
+        .execute(
+            &format!(
+                "DELETE FROM blocklist
+                  WHERE title_id = {{}}
+                    AND EXISTS (SELECT 1 FROM blocklist d WHERE d.title_id = {{}} AND {})",
+                blocklist_identity_match("blocklist", "d")
+            ),
+            &[source(), destination()],
+        )
+        .await?;
+    record(outcome, "blocklist:collapsed", rows);
+    let rows = tx
+        .execute(
+            "UPDATE blocklist SET title_id = {} WHERE title_id = {}",
+            &[destination(), source()],
+        )
+        .await?;
+    record(outcome, "blocklist:blocklist", rows);
+
+    // The source's reports: their episode and film-link ids move through the
+    // merge's maps, and only a report whose ids changed is rewritten.
+    let issues = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT id, affected_episode_ids_json, affected_series_movie_link_ids_json
+           FROM media_issues WHERE title_id = {}",
+        &[source()],
+    )
+    .await?;
+    let remap = |json: &str, ids: &std::collections::BTreeMap<String, String>| {
+        let Ok(mut values) = serde_json::from_str::<Vec<String>>(json) else {
+            return None;
+        };
+        let mut changed = false;
+        for value in &mut values {
+            if let Some(destination) = ids.get(value.as_str()) {
+                *value = destination.clone();
+                changed = true;
+            }
+        }
+        changed.then(|| serde_json::to_string(&values).unwrap_or_else(|_| json.to_string()))
+    };
+    let mut rewritten = 0u64;
+    for issue in &issues {
+        let episodes = issue.text("affected_episode_ids_json")?;
+        let links = issue.text("affected_series_movie_link_ids_json")?;
+        let new_episodes = remap(&episodes, &map.episodes);
+        let new_links = remap(&links, &map.series_movie_links);
+        if new_episodes.is_none() && new_links.is_none() {
+            continue;
+        }
+        rewritten += tx
+            .execute(
+                "UPDATE media_issues
+                    SET affected_episode_ids_json = {}, affected_series_movie_link_ids_json = {}
+                  WHERE id = {}",
+                &[
+                    SqlArg::Text(new_episodes.unwrap_or(episodes)),
+                    SqlArg::Text(new_links.unwrap_or(links)),
+                    SqlArg::Text(issue.text("id")?),
+                ],
+            )
+            .await?;
+    }
+    record(outcome, "media_issues:affected_ids", rewritten);
+    let rows = tx
+        .execute(
+            "UPDATE media_issues
+                SET title_id = {},
+                    library_id = COALESCE((SELECT library_id FROM titles WHERE id = {}),
+                                          library_id)
+              WHERE title_id = {}",
+            &[destination(), destination(), source()],
+        )
+        .await?;
+    record(outcome, "media_issues:media_issues", rows);
     Ok(())
 }
 
