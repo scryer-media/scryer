@@ -14169,16 +14169,9 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
         std::fs::write(&unavailable_file, b"synthetic media")
             .expect("create unhydratable title media");
 
-        let scanner = Arc::new(MutableLibraryScanner::default());
-        scanner
-            .set_library_files(build_test_library_files(&[
-                pack.as_path(),
-                unavailable_file.as_path(),
-            ]))
-            .await;
         let (mut app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
             Arc::new(StoredSettingsRepo::default()),
-            scanner,
+            Arc::new(NestedDiscoveryScanner),
             Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
             Arc::new(EmptySearchMetadataGateway),
         );
@@ -14410,11 +14403,12 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
             .list_media_files_for_title(&title.id)
             .await
             .expect("catalogued files");
-        let pack_rows = rows
-            .iter()
-            .filter(|row| stored_path_to_path_buf(&row.file_path) == pack)
-            .collect::<Vec<_>>();
-        let linked = pack_rows
+        assert_eq!(rows.len(), 2);
+        assert!(
+            rows.iter()
+                .all(|row| stored_path_to_path_buf(&row.file_path) == pack)
+        );
+        let linked = rows
             .iter()
             .filter_map(|row| row.episode_id.as_deref())
             .collect::<HashSet<_>>();
@@ -14422,7 +14416,7 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
             linked,
             HashSet::from([episode_ids[0].as_str(), episode_ids[1].as_str()])
         );
-        assert!(pack_rows.iter().all(|row| {
+        assert!(rows.iter().all(|row| {
             row.release_group.as_deref() == Some("BeaconGroup") && row.arr_file_evidence.is_some()
         }));
     }
