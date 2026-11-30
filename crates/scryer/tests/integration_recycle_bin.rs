@@ -347,6 +347,7 @@ async fn seed_recycled_file_in_bin(
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -1904,6 +1905,7 @@ async fn restoring_conflict_scans_title_and_tracks_restored_file_as_additional()
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2062,6 +2064,7 @@ async fn restoring_recreates_row_with_snapshotted_score_and_emits_one_restore_ev
                 release_listing_json: Some(r#"{"votes":{"up":3}}"#.to_string()),
                 ..Default::default()
             }),
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2202,6 +2205,7 @@ async fn failed_restore_job_keeps_recycle_entry_available() {
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2281,6 +2285,7 @@ async fn restoring_out_of_root_manifest_is_refused_and_entry_remains() {
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2350,6 +2355,7 @@ async fn restoring_root_equal_manifest_is_refused_and_entry_remains() {
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2451,6 +2457,7 @@ async fn disabled_recycle_bin_paths_are_inert_and_direct_delete_new_files() {
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2944,6 +2951,7 @@ fn removal_manifest(source: &Path) -> RecycleManifest {
         replacement_path: None,
         episode_ids: None,
         media_row: None,
+        link_target: None,
     }
 }
 
@@ -3218,6 +3226,7 @@ async fn laid_out_recycle_entry(name: &str) -> LaidOutRecycleEntry {
             replacement_path: None,
             episode_ids: Some(vec![episode.id.clone()]),
             media_row: None,
+            link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )

@@ -47,6 +47,7 @@ use crate::lifecycle_rules::facts::{
     LifecycleLibraryRef, LifecycleTitleClaims, LifecycleTitlePeople, LifecycleTitleWatch,
     build_subject_input, build_subject_input_with_completed_retention_episodes,
 };
+use crate::lifecycle_rules::poster_dates::LifecycleDeletionDateChanges;
 use crate::lifecycle_rules::safety::LifecycleActivityCheck;
 use crate::lifecycle_rules::sequence_execution::SequenceCandidateExecutionContext;
 use crate::lifecycle_rules::sequence_history::lifecycle_sequence_history_steps;
@@ -747,6 +748,10 @@ impl AppUseCase {
         if schedule_changed {
             self.reload_lifecycle_rule_schedule().await;
         }
+        // Only an enabled rule with its deletion armed shows dates.
+        let shows = detail.rule_set.show_deletion_date_on_posters;
+        self.announce_lifecycle_rule_deletion_dates_changed(actor, shows, shows)
+            .await;
         Ok(detail)
     }
 
@@ -1116,6 +1121,9 @@ impl AppUseCase {
         };
 
         let libraries = self.lifecycle_library_refs().await?;
+        // A facet turned off for the instance is frozen: nothing is done to
+        // its titles. Read once per pass.
+        let disabled_facets = self.disabled_facets().await?;
         let now = Utc::now();
         let mut high_risk_failures = 0usize;
 
@@ -1227,7 +1235,7 @@ impl AppUseCase {
         // before any of them acts, so both sides hold rather than the later one
         // silently undoing the earlier one.
         let tag_conflicts = self
-            .lifecycle_tag_patch_conflicts(&eligible_rules, now)
+            .lifecycle_tag_patch_conflicts(&eligible_rules, &disabled_facets, now)
             .await;
         // Which way each eligible rule can turn monitoring, from its
         // declared heads alone.
@@ -1301,8 +1309,11 @@ impl AppUseCase {
             // rule, only once something is due, and only when another
             // eligible rule declares the opposite.
             let mut monitoring_acts: Option<Option<MonitoringActsByTitle>> = None;
+            // Announced once the rule's walk ends, however it ends.
+            let mut date_changes = LifecycleDeletionDateChanges::default();
+            let mut walk_error = None;
             'walk: loop {
-                let due = self
+                let due = match self
                     .services
                     .customization
                     .lifecycle_evaluation
@@ -1311,10 +1322,19 @@ impl AppUseCase {
                         now,
                         stale_before,
                         held_after_evaluation,
+                        // Left due and untouched until its facet is turned on.
+                        &disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )
-                    .await?;
+                    .await
+                {
+                    Ok(due) => due,
+                    Err(error) => {
+                        walk_error = Some(error);
+                        break;
+                    }
+                };
                 let Some(last) = due.last() else {
                     break;
                 };
@@ -1349,6 +1369,9 @@ impl AppUseCase {
                     }
                     report.candidates_considered += 1;
                     let candidate_title_id = candidate.title_id.clone();
+                    let candidate_library_id = candidate.library_id.clone();
+                    // Cleared by the branches that leave the row as it was.
+                    let mut wrote = true;
                     let mut sequence_budget = Some({
                         LifecycleSequencePassBudget::new(
                             usize::MAX,
@@ -1380,6 +1403,7 @@ impl AppUseCase {
                                 && candidate.state_reason == code
                             {
                                 // Already held for it; nothing is written.
+                                wrote = false;
                                 Ok(CandidateOutcome::Held)
                             } else {
                                 self.hold_unbuilt_lifecycle_candidate(&candidate, code)
@@ -1407,6 +1431,7 @@ impl AppUseCase {
                                 .await
                             {
                                 // Already held for it; nothing is written.
+                                wrote = false;
                                 Ok(CandidateOutcome::Held)
                             } else {
                                 self.execute_one_lifecycle_sequence_candidate(
@@ -1429,6 +1454,7 @@ impl AppUseCase {
                                 && candidate.state_reason == reason =>
                         {
                             // Already held for it; nothing is written.
+                            wrote = false;
                             Ok(CandidateOutcome::Held)
                         }
                         Err(reason) => {
@@ -1443,6 +1469,11 @@ impl AppUseCase {
                         if let Some(budget) = sequence_budget.as_mut() {
                             budget.record_failed_dispatch();
                         }
+                    }
+                    // A lost lease means another writer moved the row, and
+                    // that writer says so itself.
+                    if wrote && !matches!(outcome, Ok(CandidateOutcome::LeaseLost)) {
+                        date_changes.record(&candidate_library_id, &candidate_title_id);
                     }
                     if let Some(budget) = sequence_budget.as_ref() {
                         // A title counts once however many of its steps ran,
@@ -1473,6 +1504,11 @@ impl AppUseCase {
                 if last_page {
                     break;
                 }
+            }
+            self.announce_lifecycle_deletion_date_changes(&detail, date_changes)
+                .await;
+            if let Some(error) = walk_error {
+                return Err(error);
             }
         }
 
@@ -1506,6 +1542,7 @@ impl AppUseCase {
     async fn lifecycle_tag_patch_conflicts(
         &self,
         eligible_rules: &[(LifecycleRuleSetDetail, EligibleRuleAction, bool)],
+        disabled_facets: &[scryer_domain::MediaFacet],
         now: chrono::DateTime<Utc>,
     ) -> Option<HashSet<String>> {
         let mut added: HashMap<String, HashSet<String>> = HashMap::new();
@@ -1531,6 +1568,8 @@ impl AppUseCase {
                         // waiting for its rule's next evaluation still means
                         // to patch, so the other side must not act around it.
                         None,
+                        // A frozen facet's candidate patches nothing this pass.
+                        disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )

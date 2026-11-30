@@ -390,6 +390,7 @@ impl AppUseCase {
             current_revision_number: 1,
             schedule,
             max_titles_per_run: draft.max_titles_per_run,
+            show_deletion_date_on_posters: false,
             created_at: now,
             updated_at: now,
         };
@@ -595,6 +596,10 @@ impl AppUseCase {
             .integrations
             .lifecycle_progress_rules
             .invalidate();
+        // Candidates of the earlier revision no longer promise a date.
+        let shows = rule_set.show_deletion_date_on_posters;
+        self.announce_lifecycle_rule_deletion_dates_changed(actor, shows, shows)
+            .await;
         Ok(LifecycleRuleSetDetail {
             action_refusal: action_refusal_for(&rule_set, &prepared.declared),
             rule_set,
@@ -724,6 +729,41 @@ impl AppUseCase {
         rule_set.updated_at = now;
         if rescheduled || renamed {
             self.reload_lifecycle_rule_schedule().await;
+        }
+        if scope_changed {
+            // A disarmed rule deletes nothing until it is enabled again.
+            let shows = rule_set.show_deletion_date_on_posters;
+            self.announce_lifecycle_rule_deletion_dates_changed(actor, shows, shows)
+                .await;
+        }
+        Ok(rule_set)
+    }
+
+    /// Turn a rule's deletion date on posters on or off. It changes only what
+    /// is shown, never what the rule does, so a shipped rule takes it too and
+    /// the rule's state is left alone.
+    pub async fn set_lifecycle_rule_show_deletion_date_on_posters(
+        &self,
+        actor: &User,
+        rule_set_id: &str,
+        show: bool,
+    ) -> AppResult<LifecycleRuleSet> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        let mut rule_set = self.require_lifecycle_rule_set(rule_set_id).await?;
+        let now = Utc::now();
+        let changed = self
+            .services
+            .customization
+            .lifecycle_rule_sets
+            .set_rule_set_show_deletion_date_on_posters(&rule_set.id, show, now)
+            .await?;
+        // Unchanged means the store already held `show`.
+        rule_set.show_deletion_date_on_posters = show;
+        if changed {
+            rule_set.updated_at = now;
+            self.announce_lifecycle_rule_deletion_dates_changed(actor, !show, show)
+                .await;
         }
         Ok(rule_set)
     }
@@ -857,6 +897,7 @@ impl AppUseCase {
             current_revision_number: 1,
             schedule: scryer_domain::default_lifecycle_rule_schedule(),
             max_titles_per_run: Some(scryer_domain::SYSTEM_LIFECYCLE_RULE_MAX_TITLES_PER_RUN),
+            show_deletion_date_on_posters: false,
             created_at: now,
             updated_at: now,
         };

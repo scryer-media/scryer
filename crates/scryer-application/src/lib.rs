@@ -218,9 +218,10 @@ pub(crate) use events::activity;
 pub(crate) use events::domain_events;
 pub(crate) use events::event_views;
 pub use import::archive_extraction::{
-    ARCHIVE_EXTRACTION_DIR_NAME, ArchiveExtractionRecord, ArchiveExtractionRepository,
-    ArchiveExtractionState, ArchiveScratchSummary, InMemoryArchiveExtractionRepository,
-    UnsettledArchiveExtraction, sweep_archive_workspaces_at_startup,
+    ARCHIVE_EXTRACTION_DIR_NAME, ArchiveExtractionFailureKind, ArchiveExtractionRecord,
+    ArchiveExtractionRepository, ArchiveExtractionState, ArchiveScratchSummary,
+    InMemoryArchiveExtractionRepository, UnsettledArchiveExtraction,
+    sweep_archive_workspaces_at_startup,
 };
 pub(crate) use import::archive_extractor;
 pub use import::archive_extractor::initialize_archive_workspace_ownership;
@@ -767,8 +768,8 @@ pub use ports::{
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
     LifecycleCandidateMatch, LifecycleCandidateQuery, LifecycleCandidateRepository,
     LifecycleClaimRepository, LifecycleDueCursor, LifecycleEvaluationRepository,
-    LifecycleEvaluationRunRepository, LifecycleExclusionRepository, LifecycleRuleScheduleAnchor,
-    LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
+    LifecycleEvaluationRunRepository, LifecycleExclusionRepository, LifecyclePosterDeletionDateRow,
+    LifecycleRuleScheduleAnchor, LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
     LifecycleSequenceCompletionRepository, LifecycleStepAct, LocationOperationProgress,
     LocationOperationRepository, LocationOwnershipClaim, LocationOwnershipOutcome,
     LogicalBackupExporter, MEDIA_REQUEST_TITLE_IDENTITY_MAX_IDS, MediaAnalyzer,

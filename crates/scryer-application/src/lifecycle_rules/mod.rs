@@ -28,6 +28,7 @@ pub(crate) mod list_facts;
 pub(crate) mod live_reach;
 pub mod maintainerr;
 pub(crate) mod playback_watch;
+pub mod poster_dates;
 pub mod safety;
 pub(crate) mod scoped_deletion;
 pub(crate) mod sequence_execution;

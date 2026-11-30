@@ -7999,6 +7999,9 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Nejvyšší počet titulů, na které toto pravidlo v jednom běhu zasáhne. Pravidlo, které maže soubory nebo tituly, tento limit potřebuje.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Bez limitu",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "Zobrazit datum smazání na plakátech",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "Plakáty titulů, sérií a epizod, které toto pravidlo smaže, zobrazí datum smazání. Datum zobrazí jen zapnuté pravidlo, které maže. Na tom, co pravidlo dělá, se nic nemění.",
   "settings.lifecycleRuleLoadRefused":
     "Toto pravidlo nelze v uložené podobě spustit.",
   "settings.lifecycleSequenceStepMonitor": "Sledovat",
@@ -8265,7 +8268,7 @@ const cs: LocaleDictionary = {
     "{{names}} si ponechá svůj název a soubor zůstane na disku.",
   "deletePreview.linkedFilm.bothNames": "Odebrat oba názvy",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Smaže také {{names}} i s jeho soubory. Soubor zmizí z disku.",
+    "Smaže také filmový soubor u {{names}}; {{names}} zůstane v knihovně. Soubor zmizí z disku.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Smaže také soubor filmu u {{names}}. Oba tituly zůstanou.",
   "deletePreview.linkedFilm.otherTitleSummary":

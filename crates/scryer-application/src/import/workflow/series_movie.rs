@@ -962,32 +962,41 @@ async fn try_match_titleless_archive_from_inner_video(
                     crate::import::archive_extraction::begin_keyless_reextraction(
                         app, completed,
                     )?;
-                    mark_import_extracting(app, import_id).await?;
-                    let destination =
-                        archive_extraction_destination_for_title(app, import_id, None, &title)
-                            .await?;
-                    ({
-                        let _archive_extraction_permit = app
-                            .runtime
-                            .imports
-                            .execution_coordinator
-                            .acquire_archive_extraction()
-                            .await;
-                        crate::archive_extractor::extract_archives_if_needed(
-                            dest_dir,
-                            is_sample,
-                            Some(destination),
-                            &passwords,
-                            archive_provider.clone(),
-                        )
-                        .await?
-                    })
-                    .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED, format!(
-                            "archive matched title '{}' but could not be re-extracted under the matched title destination",
-                            title.name
-                        ))
-                    })?
+                    let reextracted = async {
+                        mark_import_extracting(app, import_id).await?;
+                        let destination =
+                            archive_extraction_destination_for_title(app, import_id, None, &title)
+                                .await?;
+                        ({
+                            let _archive_extraction_permit = app
+                                .runtime
+                                .imports
+                                .execution_coordinator
+                                .acquire_archive_extraction()
+                                .await;
+                            crate::archive_extractor::extract_archives_if_needed(
+                                dest_dir,
+                                is_sample,
+                                Some(destination),
+                                &passwords,
+                                archive_provider.clone(),
+                            )
+                            .await?
+                        })
+                        .ok_or_else(|| {
+                            AppError::validation_refused(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED, format!(
+                                "archive matched title '{}' but could not be re-extracted under the matched title destination",
+                                title.name
+                            ))
+                        })
+                    }
+                    .await;
+                    crate::import::archive_extraction::finish_keyless_reextraction(
+                        app,
+                        completed,
+                        &reextracted,
+                    );
+                    reextracted?
                 }
             };
             workspace_reference.retain();
@@ -2403,7 +2412,7 @@ async fn import_movie_download(
                 )
                 .await;
             }
-            if origin == crate::import_decide::ImportOrigin::OperatorQueued {
+            if origin.is_operator_grab() {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,
@@ -3430,7 +3439,7 @@ async fn import_series_movie_download(
                 )
                 .await;
             }
-            if origin == crate::import_decide::ImportOrigin::OperatorQueued {
+            if origin.is_operator_grab() {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,

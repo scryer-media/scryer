@@ -2582,6 +2582,11 @@ input CreateLifecycleRuleSetInput {
 	limit otherwise.
 	"""
 	maxTitlesPerRun: Int
+	"""
+	Whether posters show the date the rule will delete a title, season
+	or episode. Omitted means off.
+	"""
+	showDeletionDateOnPosters: Boolean
 }
 
 """
@@ -4184,11 +4189,11 @@ type DeleteTitlesPreviewPayload {
 	"""
 	linkedFilmTitleIds: [ID!]!
 	"""
-	The other titles a `BOTH_NAMES` delete also removes. `BOTH_NAMES` is offered only when every one is visible.
+	The other titles whose film file a `BOTH_NAMES` delete also removes; the other titles stay. `BOTH_NAMES` is offered only when every one is visible.
 	"""
 	linkedFilmOthers: [LinkedFilmOtherTitlePreviewPayload!]!
 	"""
-	Whether a `BOTH_NAMES` delete, counting the other titles' files, needs typed confirmation.
+	Whether a `BOTH_NAMES` delete, counting the other titles' film files, needs typed confirmation.
 	"""
 	bothNamesRequiresTypedConfirmation: Boolean!
 }
@@ -5607,6 +5612,11 @@ enum DomainEventTypeValue {
 	A lifecycle rule applied its actions and sent its own message.
 	"""
 	LIFECYCLE_RULE_NOTIFIED
+	"""
+	The dates lifecycle rules will delete titles, seasons or episodes on
+	may have moved, for posters that show them.
+	"""
+	LIFECYCLE_DELETION_DATES_CHANGED
 }
 
 """
@@ -11293,6 +11303,12 @@ type JobScheduleInfoPayload {
 	started.
 	"""
 	lastIdleCheckAt: DateTime
+	"""
+	Reason code when the stored schedule cannot be evaluated, so the job
+	never runs on its schedule: `SCRIPTS_SCHEDULE_INVALID`. Null for a
+	healthy schedule.
+	"""
+	errorReason: String
 }
 
 """
@@ -13356,6 +13372,11 @@ type LifecycleRuleSet {
 	"""
 	maxTitlesPerRun: Int
 	"""
+	Whether posters show the date this rule will delete a title, season
+	or episode. Display only; it never changes what the rule does.
+	"""
+	showDeletionDateOnPosters: Boolean!
+	"""
 	UTC time of the next scheduled run. Null while the rule is disabled,
 	when its schedule is manual, or before the scheduler has loaded it.
 	"""
@@ -13606,7 +13627,7 @@ enum LinkedFilmChoiceValue {
 	"""
 	THIS_NAME_ONLY
 	"""
-	Remove the other title's name too: the other title for a title delete, its film file for a file delete.
+	Remove the other title's name too: the other title's film file goes and the other title stays.
 	"""
 	BOTH_NAMES
 }
@@ -13616,7 +13637,7 @@ The other side a both-names delete also removes, with its confirmed preview fing
 """
 input LinkedFilmOtherInput {
 	"""
-	The other title for a title delete, or the other film file for a file delete.
+	The other title for a title delete (its film file is removed), or the other film file for a file delete.
 	"""
 	id: ID!
 	"""
@@ -13642,7 +13663,7 @@ type LinkedFilmOtherPreviewPayload {
 	"""
 	otherVisible: Boolean!
 	"""
-	The other title's film file, for a file delete, or null when the actor cannot manage it.
+	The other title's film file that `BOTH_NAMES` removes, or null when the actor cannot manage the other title or it holds no single film file.
 	"""
 	fileId: ID
 	"""
@@ -13656,7 +13677,7 @@ type LinkedFilmOtherPreviewPayload {
 }
 
 """
-One other title a multi-title `BOTH_NAMES` delete also removes.
+One other title whose film file a multi-title `BOTH_NAMES` delete also removes. The title stays.
 """
 type LinkedFilmOtherTitlePreviewPayload {
 	"""
@@ -13668,19 +13689,19 @@ type LinkedFilmOtherTitlePreviewPayload {
 	"""
 	titleName: String
 	"""
-	Whether the actor can delete the other title. When false only `THIS_NAME_ONLY` is offered.
+	Whether the actor can remove the other title's film file. When false only `THIS_NAME_ONLY` is offered.
 	"""
 	otherVisible: Boolean!
 	"""
-	Files the other title's delete removes, or null when hidden or its preview failed.
+	Files removing the other title's film file takes from disk, or null when hidden, when it holds more than one film file, or when its preview failed.
 	"""
 	fileCount: Int
 	"""
-	Bytes of the other title's media files, or null when hidden.
+	Bytes of the other title's film file, or null when hidden or when it holds more than one film file.
 	"""
 	sizeBytes: Int
 	"""
-	Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other title cannot be removed.
+	Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
 	"""
 	previewFingerprint: String
 }
@@ -22395,7 +22416,12 @@ type MutationRoot {
 	move is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Both leave
 	the numbering unchanged. Otherwise the numbering is saved first and the
 	rename applied after it, so an error from the rename itself leaves the
-	new numbering saved. A title without files is saved with no rename.
+	new numbering saved. When the new numbering's episode layout cannot be
+	written, the previous numbering is put back, no file moves, and the call
+	is refused with `LIBRARY_LAYOUT_NOT_WRITTEN`. When putting it back fails
+	too, the new numbering stays saved without its layout, no file moves, and
+	the call is refused with `LIBRARY_NUMBERING_RESTORE_FAILED`. A title
+	without files is saved with no rename.
 	"""
 	switchLibraryNumbering(
 		"""
@@ -23085,6 +23111,21 @@ type MutationRoot {
 		Required when enabling a rule that can delete files.
 		"""
 		confirmation: LifecycleRuleArmingConfirmationInput
+	): LifecycleRuleSet!
+	"""
+	Show or hide the date this rule will delete a title, season or episode
+	on its poster. It changes only what posters show, never what the rule
+	does, so it leaves the rule's state alone and shipped rules accept it.
+	"""
+	setLifecycleRuleShowDeletionDateOnPosters(
+		"""
+		Rule-set ID.
+		"""
+		ruleSetId: ID!,
+		"""
+		Whether posters show the rule's deletion date.
+		"""
+		show: Boolean!
 	): LifecycleRuleSet!
 	"""
 	Fire one rule now instead of waiting for its next scheduled fire: it is

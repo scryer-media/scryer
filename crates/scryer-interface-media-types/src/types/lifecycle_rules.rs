@@ -181,6 +181,9 @@ pub struct LifecycleRuleSet {
     /// The most titles the rule acts on in one run. Due titles beyond it wait
     /// for the next run. Null means no limit.
     pub max_titles_per_run: Option<i32>,
+    /// Whether posters show the date this rule will delete a title, season
+    /// or episode. Display only; it never changes what the rule does.
+    pub show_deletion_date_on_posters: bool,
     /// UTC time of the next scheduled run. Null while the rule is disabled,
     /// when its schedule is manual, or before the scheduler has loaded it.
     pub next_run_at: Option<DateTime<Utc>>,
@@ -743,6 +746,9 @@ pub struct CreateLifecycleRuleSetInput {
     /// Required when the rule deletes files or titles; omitted means no
     /// limit otherwise.
     pub max_titles_per_run: Option<i32>,
+    /// Whether posters show the date the rule will delete a title, season
+    /// or episode. Omitted means off.
+    pub show_deletion_date_on_posters: Option<bool>,
 }
 
 /// Replaces the matcher of an existing rule set, appending a revision.

@@ -4886,7 +4886,7 @@ const nl: LocaleDictionary = {
     "{{names}} houdt zijn naam en het bestand blijft op de schijf.",
   "deletePreview.linkedFilm.bothNames": "Beide namen verwijderen",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Verwijdert ook {{names}} met de bestanden. Het bestand verdwijnt van de schijf.",
+    "Verwijdert ook het filmbestand van {{names}}; {{names}} blijft in de bibliotheek. Het bestand verdwijnt van de schijf.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Verwijdert ook het filmbestand van {{names}}. Beide titels blijven.",
   "deletePreview.linkedFilm.otherTitleSummary":

@@ -2852,6 +2852,15 @@ export const setLifecycleRuleStateMutation = `mutation SetLifecycleRuleState($ru
   }
 }`;
 
+/// Turns a rule's deletion date on posters on or off. Display only: the
+/// rule's state and what it does are unchanged, and shipped rules accept it.
+export const setLifecycleRuleShowDeletionDateOnPostersMutation = `mutation SetLifecycleRuleShowDeletionDateOnPosters($ruleSetId: ID!, $show: Boolean!) {
+  setLifecycleRuleShowDeletionDateOnPosters(ruleSetId: $ruleSetId, show: $show) {
+    id
+    showDeletionDateOnPosters
+  }
+}`;
+
 export const setLifecycleInstanceGatesMutation = `mutation SetLifecycleInstanceGates($input: SetLifecycleInstanceGatesInput!) {
   setLifecycleInstanceGates(input: $input) {
     enabled

@@ -1013,10 +1013,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `movePlexCollectionProvider`, their posters `setPlexCollectionPoster`,
     // and custom logos `uploadPlexCollectionLogo`: 310->322. Each
     // media-server connection's push switch adds `setPosterPushConnection`:
-    // 322->323.
+    // 322->323. Lifecycle deletion dates on posters add
+    // `setLifecycleRuleShowDeletionDateOnPosters`: 323->324.
     assert!(mutation_field_names.contains(&"setPosterPushConnection"));
+    assert!(mutation_field_names.contains(&"setLifecycleRuleShowDeletionDateOnPosters"));
     assert_eq!(
-        mutation_field_count, 323,
+        mutation_field_count, 324,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

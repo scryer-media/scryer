@@ -44,6 +44,7 @@ use crate::lifecycle_rules::facts::{
     build_subject_input_with_episode_watch, narrow_subject_parts, nest_subject_input,
     unknown_reason, watch_signal_sweep_is_fresh,
 };
+use crate::lifecycle_rules::poster_dates::LifecycleDeletionDateChanges;
 use crate::lifecycle_rules::service::LifecycleRuleSetDetail;
 use crate::lifecycle_rules::storage::{
     LifecycleStorageCapacityMemo, LifecycleStorageRead, LifecycleStorageRoots,
@@ -349,6 +350,12 @@ pub struct LifecycleEvaluationReport {
     pub candidates_superseded: i64,
     pub candidates_excluded: i64,
     pub candidates_held: i64,
+    /// Subjects whose evaluation or write failed. Each was skipped on its
+    /// own; the rules they belong to still count as evaluated.
+    pub subject_errors: i64,
+    /// The titles those failed subjects belong to.
+    #[serde(skip)]
+    pub failed_title_ids: HashSet<String>,
     /// Lease bookkeeping (spec 0003 FR-041). Both counts are produced before
     /// the evaluation gate is even read, because a lease's clock is not an
     /// opinion the operator armed: it runs whether or not any rule is allowed
@@ -359,8 +366,11 @@ pub struct LifecycleEvaluationReport {
 
 /// Per-rule tallies, kept separate from the report so one rule's failure cannot
 /// corrupt another rule's counts.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct RuleCounts {
+    /// The titles whose candidates this pass wrote in a way that can move a
+    /// poster's deletion date.
+    changes: LifecycleDeletionDateChanges,
     evaluated: i64,
     matched: i64,
     no_match: i64,
@@ -371,6 +381,18 @@ struct RuleCounts {
     superseded: i64,
     excluded: i64,
     held: i64,
+    /// Titles with a subject counted in `errors`.
+    failed_titles: HashSet<String>,
+}
+
+impl RuleCounts {
+    /// A hold takes the date off the poster only the first time; holding an
+    /// already held candidate changes nothing shown.
+    fn record_hold(&mut self, title: &Title, candidate: &LifecycleCandidate) {
+        if candidate.held_since.is_none() {
+            self.changes.record(&title.library_id, &title.id);
+        }
+    }
 }
 
 // ── Gates ───────────────────────────────────────────────────────────────────
@@ -553,9 +575,10 @@ impl AppUseCase {
                     format!("title {title_id} not found"),
                 )
             })?;
-        if let Some(rule_set_id) = rule_set_id.as_deref() {
-            self.require_lifecycle_rule_set(rule_set_id).await?;
-        }
+        let rule_set = match rule_set_id.as_deref() {
+            Some(rule_set_id) => Some(self.require_lifecycle_rule_set(rule_set_id).await?),
+            None => None,
+        };
 
         let subject = self
             .lifecycle_resolve_subject(subject_kind.as_storage_str(), subject_id, &title, &[])
@@ -575,6 +598,12 @@ impl AppUseCase {
             .lifecycle_evaluation
             .create_exclusion(&exclusion)
             .await?;
+        // Posters stop counting an excluded subject at once, before the next
+        // evaluation moves its candidate.
+        if self.lifecycle_exclusion_moves_posters(rule_set).await {
+            self.announce_lifecycle_exclusion_changed(actor, &title.library_id, &title.id)
+                .await;
+        }
 
         Ok(LifecycleExclusionView {
             subject_label: subject.label,
@@ -587,7 +616,8 @@ impl AppUseCase {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
 
-        self.services
+        let exclusion = self
+            .services
             .customization
             .lifecycle_evaluation
             .get_exclusion(id)
@@ -603,7 +633,63 @@ impl AppUseCase {
             .lifecycle_evaluation
             .delete_exclusion(id)
             .await?;
+        self.announce_removed_lifecycle_exclusion(actor, &exclusion)
+            .await;
         Ok(id.to_string())
+    }
+
+    /// A removed exclusion puts a still-live candidate's date back on its
+    /// poster. The removal is already stored, so nothing here fails it.
+    async fn announce_removed_lifecycle_exclusion(
+        &self,
+        actor: &User,
+        exclusion: &LifecycleRuleExclusion,
+    ) {
+        let rule_set = match exclusion.rule_set_id.as_deref() {
+            Some(rule_set_id) => match self.require_lifecycle_rule_set(rule_set_id).await {
+                Ok(rule_set) => Some(rule_set),
+                // A rule that is gone shows nothing.
+                Err(_) => return,
+            },
+            None => None,
+        };
+        if !self.lifecycle_exclusion_moves_posters(rule_set).await {
+            return;
+        }
+        match self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&exclusion.title_id)
+            .await
+        {
+            Ok(Some(title)) => {
+                self.announce_lifecycle_exclusion_changed(actor, &title.library_id, &title.id)
+                    .await;
+            }
+            // A title that is gone has no poster.
+            Ok(None) => {}
+            Err(error) => warn!(
+                error = %error,
+                "could not read the title of a removed lifecycle exclusion"
+            ),
+        }
+    }
+
+    /// Whether an exclusion for `rule_set` (every rule when `None`) can
+    /// change a poster: some rule it covers has candidates posters count.
+    async fn lifecycle_exclusion_moves_posters(&self, rule_set: Option<LifecycleRuleSet>) -> bool {
+        match rule_set {
+            Some(rule_set) => rule_set.shows_deletion_dates(),
+            None => self
+                .services
+                .customization
+                .lifecycle_rule_sets
+                .any_rule_set_shows_deletion_dates()
+                .await
+                // Saying so once too often is harmless; missing it is not.
+                .unwrap_or(true),
+        }
     }
 }
 
@@ -1048,6 +1134,8 @@ impl AppUseCase {
                     report.candidates_superseded += counts.superseded;
                     report.candidates_excluded += counts.excluded;
                     report.candidates_held += counts.held;
+                    report.subject_errors += counts.errors;
+                    report.failed_title_ids.extend(counts.failed_titles);
                 }
                 Err(error) => {
                     report.rules_failed += 1;
@@ -1102,6 +1190,8 @@ impl AppUseCase {
         report.candidates_superseded = counts.superseded;
         report.candidates_excluded = counts.excluded;
         report.candidates_held = counts.held;
+        report.subject_errors = counts.errors;
+        report.failed_title_ids = counts.failed_titles;
         Ok(report)
     }
 
@@ -1159,9 +1249,22 @@ impl AppUseCase {
             .start_evaluation_run(&run)
             .await?;
 
+        let mut counts = RuleCounts::default();
         let outcome = self
-            .reconcile_lifecycle_rule(&detail, evaluation_time, libraries, batch_cache, scope)
+            .reconcile_lifecycle_rule(
+                &detail,
+                evaluation_time,
+                libraries,
+                batch_cache,
+                scope,
+                &mut counts,
+            )
             .await;
+        // What was written before a failure is stored all the same, so it is
+        // announced either way.
+        self.announce_lifecycle_deletion_date_changes(&detail, std::mem::take(&mut counts.changes))
+            .await;
+        let outcome = outcome.map(|()| counts);
 
         let finished_at = Utc::now();
         run.finished_at = Some(finished_at);
@@ -1212,7 +1315,8 @@ impl AppUseCase {
         libraries: &HashMap<String, LifecycleLibraryRef>,
         batch_cache: &mut LifecycleEvaluationBatchCache,
         scope: LifecycleEvaluationScope<'_>,
-    ) -> AppResult<RuleCounts> {
+        counts: &mut RuleCounts,
+    ) -> AppResult<()> {
         let rule_set = &detail.rule_set;
         let engine = LifecycleRulesEngine::build(&[LifecyclePolicy {
             id: rule_set.id.clone(),
@@ -1258,7 +1362,6 @@ impl AppUseCase {
             !probes_presence || inventory.presence_probed()
         };
 
-        let mut counts = RuleCounts::default();
         // The levels the rule acts at, read off the heads it defines. A rule
         // with title heads alone never loads a season or an episode.
         let levels = detail.declared_actions.levels();
@@ -1276,6 +1379,10 @@ impl AppUseCase {
             super::cross_level::cross_level_conflict_possible(&detail.declared_actions);
         // Read once per rule pass for every candidate's started delete.
         let mut started_reads = super::action_execution::StartedDeleteReads::default();
+        // A facet turned off for the instance is frozen: its titles are not
+        // evaluated and its candidates are left as they are. Read once per
+        // rule pass.
+        let disabled_facets = self.disabled_facets().await?;
         let mut after_id = None;
         // A targeted run walks only its titles in the rule's libraries.
         let mut targeted = match scope {
@@ -1292,7 +1399,7 @@ impl AppUseCase {
             ),
         };
         loop {
-            let selected = match targeted.as_mut() {
+            let mut selected = match targeted.as_mut() {
                 Some(titles) => {
                     let take = titles.len().min(LIFECYCLE_EVALUATION_TITLE_CHUNK);
                     titles.drain(..take).collect::<Vec<_>>()
@@ -1305,6 +1412,7 @@ impl AppUseCase {
                         .list_page_after_id_in_libraries(
                             after_id.clone(),
                             &rule_set.library_ids,
+                            &disabled_facets,
                             LIFECYCLE_EVALUATION_TITLE_CHUNK,
                         )
                         .await?
@@ -1314,6 +1422,12 @@ impl AppUseCase {
                 break;
             }
             after_id = selected.last().map(|title| title.id.clone());
+            if !disabled_facets.is_empty() {
+                selected.retain(|title| !disabled_facets.contains(&title.facet));
+                if selected.is_empty() {
+                    continue;
+                }
+            }
             let chunk = selected.as_slice();
             let files_by_title = self.lifecycle_files_for_titles(chunk).await?;
             let series_movies_by_title = self.lifecycle_series_movies_for_titles(chunk).await?;
@@ -1581,7 +1695,7 @@ impl AppUseCase {
                             evaluation_time,
                             &mut batch_cache.storage,
                             &mut started_reads,
-                            &mut counts,
+                            counts,
                             &mut incomplete,
                             &mut page_matches,
                         )
@@ -1603,6 +1717,7 @@ impl AppUseCase {
                             // row.
                             incomplete = true;
                             counts.errors += 1;
+                            counts.failed_titles.insert(title.id.clone());
                             warn!(
                                 rule_set_id = rule_set.id.as_str(),
                                 title_id = title.id.as_str(),
@@ -1624,6 +1739,7 @@ impl AppUseCase {
                 }
                 *incomplete = true;
                 counts.errors += 1;
+                counts.failed_titles.insert(title.id.clone());
                 warn!(
                     rule_set_id = rule_set.id.as_str(),
                     title_id = title.id.as_str(),
@@ -1641,10 +1757,17 @@ impl AppUseCase {
                 }
                 if cross_level
                     && let Err(error) = self
-                        .mark_cross_level_conflicts(&decisions, !incomplete, evaluation_time)
+                        .mark_cross_level_conflicts(
+                            &decisions,
+                            !incomplete,
+                            evaluation_time,
+                            title,
+                            &mut counts.changes,
+                        )
                         .await
                 {
                     counts.errors += 1;
+                    counts.failed_titles.insert(title.id.clone());
                     warn!(
                         rule_set_id = rule_set.id.as_str(),
                         title_id = title.id.as_str(),
@@ -1660,13 +1783,14 @@ impl AppUseCase {
             self.cancel_out_of_scope_lifecycle_candidates(
                 &rule_set.id,
                 &in_scope,
+                &disabled_facets,
                 evaluation_time,
-                &mut counts,
+                counts,
             )
             .await?;
         }
 
-        Ok(counts)
+        Ok(())
     }
 
     /// The live candidates of the rule for a chunk's subjects, one read per
@@ -1739,6 +1863,8 @@ impl AppUseCase {
         decisions: &[LifecycleSubjectDecision],
         may_clear: bool,
         evaluation_time: DateTime<Utc>,
+        title: &Title,
+        date_changes: &mut LifecycleDeletionDateChanges,
     ) -> AppResult<()> {
         let changes: Vec<(String, Option<scryer_domain::LifecycleActionsConflict>)> =
             super::cross_level::cross_level_markers(decisions)
@@ -1757,8 +1883,11 @@ impl AppUseCase {
             .customization
             .lifecycle_evaluation
             .set_candidate_actions_conflicts(&changes, EVALUATOR_WRITABLE_STATES, evaluation_time)
-            .await
-            .map(|_| ())
+            .await?;
+        // A conflicting candidate is held, so its date leaves the poster or
+        // returns to it.
+        date_changes.record(&title.library_id, &title.id);
+        Ok(())
     }
 
     /// Close the rule's live candidates whose subject is no longer in its
@@ -1782,6 +1911,7 @@ impl AppUseCase {
         &self,
         rule_set_id: &str,
         in_scope: &HashSet<String>,
+        disabled_facets: &[scryer_domain::MediaFacet],
         evaluation_time: DateTime<Utc>,
         counts: &mut RuleCounts,
     ) -> AppResult<()> {
@@ -1798,6 +1928,14 @@ impl AppUseCase {
             if in_scope.contains(&candidate.subject_id) {
                 continue;
             }
+            // Not walked because its facet is turned off, not because it left
+            // the rule's scope: it keeps its state and clocks.
+            if disabled_facets
+                .iter()
+                .any(|facet| facet.as_str() == candidate.facet)
+            {
+                continue;
+            }
             if candidates
                 .transition_candidate_state(
                     &candidate.id,
@@ -1809,6 +1947,9 @@ impl AppUseCase {
                 .await?
             {
                 counts.canceled += 1;
+                counts
+                    .changes
+                    .record(&candidate.library_id, &candidate.title_id);
             }
         }
         Ok(())
@@ -1963,6 +2104,7 @@ impl AppUseCase {
                     .await?
                 {
                     counts.excluded += 1;
+                    counts.changes.record(&title.library_id, &title.id);
                 } else {
                     *incomplete = true;
                 }
@@ -1988,6 +2130,7 @@ impl AppUseCase {
                 .await?
             {
                 counts.superseded += 1;
+                counts.changes.record(&title.library_id, &title.id);
             } else {
                 *incomplete = true;
             }
@@ -2021,11 +2164,13 @@ impl AppUseCase {
                         "could not read a started lifecycle delete; holding its candidate"
                     );
                     counts.errors += 1;
+                    counts.failed_titles.insert(title.id.clone());
                     *incomplete = true;
                     candidates
                         .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
                         .await?;
                     counts.held += 1;
+                    counts.record_hold(title, candidate);
                     return Ok(stored_decision(candidate, true));
                 }
             },
@@ -2101,6 +2246,7 @@ impl AppUseCase {
                 candidates
                     .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
                     .await?;
+                counts.record_hold(title, candidate);
                 return Ok(stored_decision(candidate, true));
             }
             evaluator.evaluate(&input)
@@ -2116,12 +2262,14 @@ impl AppUseCase {
             // No record means the rule errored for this subject. An error is
             // never rendered as a no-match, so it holds exactly like unknown.
             counts.errors += 1;
+            counts.failed_titles.insert(title.id.clone());
             *incomplete = true;
             if let Some(candidate) = active {
                 candidates
                     .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
                     .await?;
                 counts.held += 1;
+                counts.record_hold(title, &candidate);
                 return Ok(stored_decision(&candidate, true));
             }
             return Ok(None);
@@ -2160,6 +2308,7 @@ impl AppUseCase {
                             .await?
                         {
                             counts.superseded += 1;
+                            counts.changes.record(&title.library_id, &title.id);
                             if !newly_destructive {
                                 carried_clock =
                                     Some((candidate.first_matched_at, candidate.due_at));
@@ -2199,6 +2348,11 @@ impl AppUseCase {
                             && candidate.held_since.is_none()
                             && candidate.reason_codes == decision.reason_codes;
                         if !unchanged {
+                            // A match lifts a hold, which puts the date back
+                            // on the poster.
+                            if candidate.held_since.is_some() {
+                                counts.changes.record(&title.library_id, &title.id);
+                            }
                             matches.push(crate::LifecycleCandidateMatch {
                                 id: candidate.id.clone(),
                                 last_matched_at: evaluation_time,
@@ -2304,6 +2458,7 @@ impl AppUseCase {
                         };
                         candidates.create_candidate(&created).await?;
                         counts.created += 1;
+                        counts.changes.record(&title.library_id, &title.id);
                         return Ok(tracked_decision(
                             track,
                             subject,
@@ -2340,6 +2495,7 @@ impl AppUseCase {
                         .await?
                     {
                         counts.canceled += 1;
+                        counts.changes.record(&title.library_id, &title.id);
                     } else {
                         *incomplete = true;
                     }
@@ -2353,6 +2509,7 @@ impl AppUseCase {
                         .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
                         .await?;
                     counts.held += 1;
+                    counts.record_hold(title, &candidate);
                     return Ok(stored_decision(&candidate, true));
                 }
             }

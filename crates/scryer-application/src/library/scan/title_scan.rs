@@ -584,40 +584,21 @@ async fn normalize_movie_file_roles_after_scan(
     }
 }
 
-/// What an episode's election may draw on when no file is Primary for it.
-struct EpisodeElectionGate<'a> {
-    /// Files the automatic-promotion allow-list accepts as ordinary episode
-    /// files. Empty when the title's rows or series movie links could not be
-    /// read, which promotes nothing.
-    ordinary_file_ids: &'a HashSet<String>,
-    /// Files that had at least one stored episode link before this scan. A
-    /// file without one has never been through an episode election: either
-    /// this scan inserted it, or an earlier scan stored it before it could be
-    /// linked (a series movie with no linked episode yet, or a failed link
-    /// write). Electing among such files is a first election, not a
-    /// promotion. A file that lost an election always has a stored link, and
-    /// relinking it is no evidence either way: a new link row starts
-    /// Additional.
-    previously_linked_file_ids: &'a HashSet<String>,
-    /// Whether a file with no Primary role at all may be promoted (one-off
-    /// title scans only).
-    allow_additional_promotion: bool,
-}
-
-impl EpisodeElectionGate<'_> {
-    /// Whether the scan may make `file_id` Primary for an episode that has no
-    /// Primary: an ordinary episode file, or a file never linked to an
-    /// episode before this scan.
-    fn may_elect(&self, file_id: &str) -> bool {
-        self.ordinary_file_ids.contains(file_id)
-            || !self.previously_linked_file_ids.contains(file_id)
-    }
-}
-
+/// The file the scan keeps or makes Primary for `episode_id`.
+///
+/// Several Primaries resolve to the best of them. When the episode has no
+/// Primary, only a first election may fill it: a file with title role Primary
+/// that had no stored episode link before this scan
+/// (`previously_linked_file_ids`). Such a file has never been through an
+/// episode election: either this scan inserted it, or an earlier scan stored
+/// it before it could be linked (a series movie with no linked episode yet,
+/// or a failed link write). A file that already had a link and is Additional
+/// for the episode is never made Primary by a scan; only the operator does
+/// that.
 fn select_primary_episodic_media_file(
     files: &[&crate::EpisodeScopedMediaFile],
     episode_id: &str,
-    gate: &EpisodeElectionGate<'_>,
+    previously_linked_file_ids: &HashSet<String>,
 ) -> Option<String> {
     let association_primary_files = files
         .iter()
@@ -635,30 +616,19 @@ fn select_primary_episodic_media_file(
     let mut ranked = if association_primary_files.is_empty() {
         // A file that lost an earlier election keeps its title role Primary
         // and is only Additional for the episode, so the title role alone
-        // never qualifies it: a series movie's episode keeps that file
-        // Additional until the operator picks.
-        let title_primary_files = files
+        // never qualifies it.
+        let first_election_files = files
             .iter()
             .copied()
-            .filter(|file| file.title_role.is_primary() && gate.may_elect(&file.media_file.id))
+            .filter(|file| {
+                file.title_role.is_primary()
+                    && !previously_linked_file_ids.contains(&file.media_file.id)
+            })
             .collect::<Vec<_>>();
-        if title_primary_files.is_empty() {
-            if !gate.allow_additional_promotion {
-                return None;
-            }
-            // Only an ordinary episode file may be promoted out of Additional.
-            let promotable = files
-                .iter()
-                .copied()
-                .filter(|file| gate.ordinary_file_ids.contains(&file.media_file.id))
-                .collect::<Vec<_>>();
-            if promotable.is_empty() {
-                return None;
-            }
-            promotable
-        } else {
-            title_primary_files
+        if first_election_files.is_empty() {
+            return None;
         }
+        first_election_files
     } else {
         association_primary_files
     };
@@ -675,50 +645,11 @@ fn select_primary_episodic_media_file(
     Some(ranked[0].media_file.id.clone())
 }
 
-/// The title's files that automatic promotion may make Primary: ordinary
-/// episode files only. A failed read promotes nothing.
-async fn promotable_episode_file_ids(app: &AppUseCase, title: &Title) -> HashSet<String> {
-    let title_rows = match app
-        .services
-        .library
-        .media_files
-        .list_media_files_for_title(&title.id)
-        .await
-    {
-        Ok(rows) => rows,
-        Err(error) => {
-            warn!(
-                error = %error,
-                title_id = %title.id,
-                "skipping scan promotion: could not read the title's media files"
-            );
-            return HashSet::new();
-        }
-    };
-    let series_movie_episode_ids = app.series_movie_linked_episode_ids(&title.id).await;
-    title_rows
-        .iter()
-        .map(|row| row.id.as_str())
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .filter(|file_id| {
-            crate::catalog::workflow::ordinary_episode_file_rows(
-                &title_rows,
-                series_movie_episode_ids.as_ref(),
-                file_id,
-            )
-            .is_some()
-        })
-        .map(str::to_string)
-        .collect()
-}
-
 async fn normalize_episodic_file_roles_after_scan(
     app: &AppUseCase,
     title: &Title,
     episode_ids: &HashSet<String>,
     previously_linked_file_ids: &HashSet<String>,
-    allow_existing_additional_role_promotion: bool,
 ) -> bool {
     if episode_ids.is_empty() {
         return false;
@@ -748,11 +679,6 @@ async fn normalize_episodic_file_roles_after_scan(
         return false;
     }
 
-    // The automatic-promotion allow-list, read once and only when an episode
-    // without a Primary has a file that was linked to an episode before this
-    // scan.
-    let mut ordinary_file_ids: Option<HashSet<String>> = None;
-
     let mut title_updated = false;
     for episode_id in episode_ids {
         let candidates = scoped_files
@@ -763,27 +689,11 @@ async fn normalize_episodic_file_roles_after_scan(
             continue;
         }
 
-        let has_episode_primary = candidates.iter().any(|file| {
-            file.primary_episode_ids
-                .iter()
-                .any(|primary_episode_id| primary_episode_id == &episode_id)
-        });
-        let has_previously_linked_file = candidates
-            .iter()
-            .any(|file| previously_linked_file_ids.contains(&file.media_file.id));
-        if !has_episode_primary && has_previously_linked_file && ordinary_file_ids.is_none() {
-            ordinary_file_ids = Some(promotable_episode_file_ids(app, title).await);
-        }
-        let no_ordinary_files = HashSet::new();
-        let gate = EpisodeElectionGate {
-            ordinary_file_ids: ordinary_file_ids.as_ref().unwrap_or(&no_ordinary_files),
+        let Some(selected_primary_id) = select_primary_episodic_media_file(
+            &candidates,
+            &episode_id,
             previously_linked_file_ids,
-            allow_additional_promotion: allow_existing_additional_role_promotion,
-        };
-
-        let Some(selected_primary_id) =
-            select_primary_episodic_media_file(&candidates, &episode_id, &gate)
-        else {
+        ) else {
             continue;
         };
         let additional_file_ids = candidates
@@ -3777,7 +3687,6 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
-                let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
                 for stale_path in remaining_existing_paths {
                     let Some(record) = existing_records_by_path.get(&stale_path).cloned() else {
                         continue;
@@ -3790,8 +3699,6 @@ impl AppUseCase {
                         continue;
                     }
                     let db_started = Instant::now();
-                    self.record_primary_promotion_candidate(&mut promotions, &title.id, &record.id)
-                        .await;
                     let delete_result = self
                         .delete_media_file_record_with_dependents(&record.id)
                         .await;
@@ -3812,21 +3719,6 @@ impl AppUseCase {
                         ));
                     }
                 }
-                let promoted_episode_ids = self
-                    .finish_primary_promotion_batch(&actor_event, promotions)
-                    .await;
-                // An episode whose Additional file just became its Primary
-                // still has a file: its coverage stays as it is.
-                let promoted_scope_keys = promoted_episode_ids
-                    .into_iter()
-                    .filter_map(|episode_id| {
-                        crate::acquisition::convergence::convergence_scope_key(
-                            &SubmissionScope::Episode { episode_id },
-                            &title.id,
-                        )
-                    })
-                    .collect::<std::collections::HashSet<_>>();
-                lost_scope_keys.retain(|scope_key| !promoted_scope_keys.contains(scope_key));
                 lost_scope_keys.sort_unstable();
                 lost_scope_keys.dedup();
                 reopen_lost_file_coverage(self, &title.id, lost_scope_keys).await;
@@ -3889,7 +3781,6 @@ impl AppUseCase {
                 &title,
                 &role_normalization_episode_ids,
                 &previously_linked_file_ids,
-                mode.allows_existing_additional_role_promotion(),
             )
             .await
             {
