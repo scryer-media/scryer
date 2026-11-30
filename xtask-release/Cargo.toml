@@ -37,3 +37,8 @@ xtask-support = { path = "../xtask-support" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+# Interim: Cargo 1.100 reports unused dependencies here; whether to remove them
+# is decided separately.
+[lints.cargo]
+unused_dependencies = "allow"
