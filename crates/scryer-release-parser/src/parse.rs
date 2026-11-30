@@ -642,7 +642,7 @@ fn has_unresolved_pack_scope(
         .filter(|(index, _)| !protected_title_token(candidate, *index))
         .map(|(index, token)| (index, token.normalized.as_str()))
         .collect::<Vec<_>>();
-    let complete_pack = visible.windows(2).any(|pair| {
+    let complete_pack = visible.array_windows::<2>().any(|pair| {
         pair[1].0 == pair[0].0 + 1
             && pair[0].1 == "COMPLETE"
             && matches!(
@@ -650,7 +650,7 @@ fn has_unresolved_pack_scope(
                 "BATCH" | "COLLECTION" | "PACK" | "SERIES" | "SEASONS"
             )
     });
-    let counted_seasons = visible.windows(2).any(|pair| {
+    let counted_seasons = visible.array_windows::<2>().any(|pair| {
         pair[1].0 == pair[0].0 + 1
             && pair[0]
                 .1
@@ -5444,7 +5444,9 @@ fn parenthetical_title_split(tokens: &[Token], indices: &[usize]) -> Option<usiz
         || alternate.iter().any(|index| {
             tokens[*index].group_id != Some(group) || tokens[*index].bracket_depth != 1
         })
-        || !alternate.windows(2).all(|pair| pair[1] == pair[0] + 1)
+        || !alternate
+            .array_windows::<2>()
+            .all(|pair| pair[1] == pair[0] + 1)
         || tokens
             .iter()
             .enumerate()
