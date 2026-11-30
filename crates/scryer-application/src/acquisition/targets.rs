@@ -130,7 +130,7 @@ pub struct AcquisitionTarget {
     pub hot_by_air_date: bool,
     /// Whether a primary file already occupies this scope.
     ///
-    /// The two derivations differ by exactly this: `derive_missing_targets`
+    /// The two derivations differ by exactly this: `derive_missing_targets_with_transitions`
     /// yields scopes with nothing on disk, `derive_cutoff_targets` yields scopes
     /// that have a file but sit below cutoff. Recording it here replaces reading
     /// `wanted_items.current_score.is_some()` as a proxy for "something landed",
@@ -753,6 +753,7 @@ impl AppUseCase {
                 None,
                 true,
                 &mut TargetTransitions::default(),
+                true,
             )
             .await;
         crate::acquisition::walk_metrics::record_derivation(
@@ -819,19 +820,22 @@ impl AppUseCase {
                 title_id,
                 respect_title_monitoring,
                 transitions,
+                false,
             )
             .await?
             .targets)
     }
 
     /// [`Self::derive_missing_targets_with_transitions`], also returning the
-    /// movies held behind their availability gate.
+    /// movies held behind their availability gate when `collect_held` is set.
+    /// The walk leaves it unset and builds none.
     async fn derive_missing_scopes_with_transitions(
         &self,
         now: &DateTime<Utc>,
         title_id: Option<&str>,
         respect_title_monitoring: bool,
         transitions: &mut TargetTransitions,
+        collect_held: bool,
     ) -> AppResult<MissingScopes> {
         let movie_availability = self.movie_availability_policies().await?;
         // Read once per derivation: while the Movie facet is off, its titles
@@ -950,8 +954,9 @@ impl AppUseCase {
                     now,
                 );
                 // Still wanted, so the Wanted view lists it with why it waits.
-                if let Some(scope_key) =
-                    convergence_scope_key(&SubmissionScope::Title, &title.title_id)
+                if collect_held
+                    && let Some(scope_key) =
+                        convergence_scope_key(&SubmissionScope::Title, &title.title_id)
                 {
                     held_movies.push(HeldMovie {
                         scope_key,
