@@ -309,6 +309,7 @@ fn sample_values_resolve_through_the_same_vocabulary_as_titles() {
         series_status: None,
         video_codec: None,
         source: None,
+        lifecycle_days_left: None,
     };
     let from_sample = OverlayFields::from_sample(&sample).expect("valid sample");
     let from_title = OverlayFields::aggregate(&[OverlayMediaFacts {
@@ -350,6 +351,10 @@ fn unknown_sample_tokens_and_oversized_editions_are_rejected() {
         },
         OverlaySampleValues {
             edition: Some("x".repeat(MAX_SAMPLE_EDITION_CHARS + 1)),
+            ..OverlaySampleValues::default()
+        },
+        OverlaySampleValues {
+            lifecycle_days_left: Some(MAX_COUNTDOWN_DAYS + 1),
             ..OverlaySampleValues::default()
         },
     ] {
@@ -648,4 +653,92 @@ fn plex_maintenance_hours_hold_work_back_until_they_end() {
     assert_eq!(maintenance_remaining(window(23, 2), at(12, 0)), None);
     // Equal hours mean no window.
     assert_eq!(maintenance_remaining(window(4, 4), at(4, 0)), None);
+}
+
+#[test]
+fn the_countdown_moves_the_input_hash_only_when_the_local_day_changes() {
+    use chrono::{DateTime, Utc};
+    use chrono_tz::America::Denver;
+
+    let at = |value: &str| {
+        DateTime::parse_from_rfc3339(value)
+            .unwrap()
+            .with_timezone(&Utc)
+    };
+    // 08:00 on Tuesday 10 March 2026 in Denver.
+    let due = at("2026-03-10T15:00:00Z");
+    let version = template_version("<svg/>");
+    let hash_at = |now: &str| {
+        let fields = OverlayFields::aggregate(&[hd_sdr_ac3()])
+            .with_countdown(Some(OverlayCountdown::until_in(&Denver, due, at(now))));
+        input_hash("abc", &version, &fields)
+    };
+
+    // 07:00 and 22:00 MST on Saturday 7 March: the same day.
+    assert_eq!(
+        hash_at("2026-03-07T14:00:00Z"),
+        hash_at("2026-03-08T05:00:00Z")
+    );
+    // 01:00 MST on Sunday 8 March: a day later.
+    assert_ne!(
+        hash_at("2026-03-08T05:00:00Z"),
+        hash_at("2026-03-08T08:00:00Z")
+    );
+    // And no countdown at all differs from any countdown.
+    assert_ne!(
+        hash_at("2026-03-07T14:00:00Z"),
+        input_hash("abc", &version, &OverlayFields::aggregate(&[hd_sdr_ac3()]))
+    );
+}
+
+#[test]
+fn countdown_fields_count_whole_local_days() {
+    use chrono::{DateTime, Utc};
+    use chrono_tz::America::Denver;
+
+    let at = |value: &str| {
+        DateTime::parse_from_rfc3339(value)
+            .unwrap()
+            .with_timezone(&Utc)
+    };
+    let due = at("2026-03-10T15:00:00Z");
+    let values = |now: &str| {
+        OverlayFields::default()
+            .with_countdown(Some(OverlayCountdown::until_in(&Denver, due, at(now))))
+            .template_values()
+    };
+    let three = values("2026-03-07T14:00:00Z");
+    assert_eq!(three["lifecycle_days_left"], "3");
+    assert_eq!(three["lifecycle_days_text"], "Leaving in 3 days");
+    assert_eq!(three["lifecycle_date"], "2026-03-10");
+    assert_eq!(
+        values("2026-03-09T15:00:00Z")["lifecycle_days_text"],
+        "Leaving tomorrow"
+    );
+    assert_eq!(
+        values("2026-03-10T20:00:00Z")["lifecycle_days_text"],
+        "Leaving today"
+    );
+    // Past due still reads today until the rule acts.
+    assert_eq!(values("2026-03-12T20:00:00Z")["lifecycle_days_left"], "0");
+
+    let none = OverlayFields::default().template_values();
+    for field in [
+        "lifecycle_days_left",
+        "lifecycle_days_text",
+        "lifecycle_date",
+    ] {
+        assert_eq!(none[field], "", "{field} is empty without a date");
+    }
+}
+
+#[test]
+fn countdown_conditions_accept_only_values_a_title_can_have() {
+    assert!(is_possible_condition_value("lifecycle_days_left", "0"));
+    assert!(is_possible_condition_value("lifecycle_days_left", "9999"));
+    assert!(!is_possible_condition_value("lifecycle_days_left", "10000"));
+    assert!(!is_possible_condition_value("lifecycle_days_left", "01"));
+    assert!(!is_possible_condition_value("lifecycle_days_left", "-1"));
+    assert!(is_possible_condition_value("lifecycle_date", "2026-03-10"));
+    assert!(!is_possible_condition_value("lifecycle_date", "10/03/2026"));
 }

@@ -1,7 +1,9 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
-use super::fields::OverlayMediaFacts;
+use std::collections::HashMap;
+
+use super::fields::{OverlayCountdown, OverlayFields, OverlayMediaFacts};
 use super::push_format::{PushImageFormat, PushShape};
 use crate::AppResult;
 
@@ -88,9 +90,27 @@ pub struct PosterOverlayInputs {
     pub tvdb_id: Option<String>,
     pub imdb_id: Option<String>,
     pub files: Vec<OverlayMediaFacts>,
+    /// The countdown to the date a lifecycle rule will delete the title.
+    /// Not read by the repository: a pass fills it from
+    /// [`PosterOverlayDeletionDates`] for the whole page at once.
+    pub countdown: Option<OverlayCountdown>,
 }
 
 impl PosterOverlayInputs {
+    /// The badge fields for the title's own poster.
+    pub fn fields(&self) -> OverlayFields {
+        self.fields_for(&self.files)
+    }
+
+    /// The badge fields drawn from `files`, with the title's own fields: a
+    /// movie version's poster shows that version's files.
+    pub fn fields_for(&self, files: &[OverlayMediaFacts]) -> OverlayFields {
+        OverlayFields::aggregate(files)
+            .with_title(self.facet.as_deref(), self.content_status.as_deref())
+            .with_ratings(&self.ratings)
+            .with_countdown(self.countdown)
+    }
+
     /// Identity of the upstream artwork: a change here means new artwork.
     pub fn source_identity(&self) -> Option<String> {
         let url = self.poster_source_url.as_deref()?;
@@ -227,6 +247,18 @@ pub struct PlexCollectionMember {
     pub last_error: Option<String>,
 }
 
+/// The dates lifecycle rules will delete titles on, for countdown badges.
+#[async_trait]
+pub trait PosterOverlayDeletionDates: Send + Sync {
+    /// The earliest date a rule will delete each of `title_ids` as a whole,
+    /// for the titles that have one. Season and episode dates are not
+    /// title dates.
+    async fn title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, DateTime<Utc>>>;
+}
+
 #[async_trait]
 pub trait PosterOverlayRepository: Send + Sync {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings>;
@@ -263,6 +295,17 @@ pub trait PosterOverlayRepository: Send + Sync {
         limit: usize,
         excluded_facets: &[String],
     ) -> AppResult<Vec<String>>;
+    /// Titles of one overlay-enabled library, leaving out titles of
+    /// `excluded_facets`, as `(name key, id)` keyset-paged in the library's
+    /// name order: pass the last pair back as `after`. Nothing when the
+    /// library does not have overlays enabled.
+    async fn list_enabled_library_title_ids(
+        &self,
+        library_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
     /// Overlay state rows, keyset-paged by title id.
     async fn list_states(
         &self,

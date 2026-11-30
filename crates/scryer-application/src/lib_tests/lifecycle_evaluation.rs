@@ -101,6 +101,8 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     /// What the poster-date read answers, as the store would have computed
     /// it; its SQL is covered against a real database.
     pub(super) poster_dates: std::sync::Mutex<Vec<crate::LifecyclePosterDeletionDateRow>>,
+    /// How many times the poster dates were read.
+    pub(super) poster_date_reads: std::sync::atomic::AtomicUsize,
     /// What the poster-date libraries read answers.
     pub(super) poster_date_libraries: std::sync::Mutex<Vec<String>>,
     /// How many times the poster-date libraries were read.
@@ -671,6 +673,8 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<crate::LifecyclePosterDeletionDateRow>> {
+        self.poster_date_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self
             .poster_dates
             .lock()
@@ -3717,4 +3721,67 @@ async fn the_rollover_announces_only_libraries_with_dates() {
     fixture.app.announce_lifecycle_badge_rollover().await;
     assert_eq!(reads(), reads_before);
     assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+}
+
+#[tokio::test]
+async fn overlay_passes_read_title_dates_only_while_a_rule_shows_them() {
+    use std::sync::atomic::Ordering;
+
+    let fixture = evaluation_app();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T15:00:00Z"),
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-08T15:00:00Z"),
+        // Seasons and episodes badge their own posters, not the title's.
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-05T15:00:00Z",
+        ),
+        poster_date_row(
+            "title-2",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-04T15:00:00Z",
+        ),
+    ];
+    let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
+
+    // No rule shows dates: the pass has no source of dates at all.
+    let pass = fixture.app.overlay_pass().await.expect("overlay pass");
+    assert!(pass.deletion_dates.is_none());
+
+    fixture.deleting_rule(true).await;
+    let pass = fixture.app.overlay_pass().await.expect("overlay pass");
+    let dates = pass
+        .deletion_dates
+        .expect("dates are read while a rule shows them");
+    let due = dates
+        .title_deletion_dates(&["title-1".to_string(), "title-2".to_string()])
+        .await
+        .expect("dates");
+    assert_eq!(reads(), 1, "one read for every title asked about");
+    assert_eq!(
+        due,
+        HashMap::from([(
+            "title-1".to_string(),
+            DateTime::parse_from_rfc3339("2026-03-08T15:00:00Z")
+                .unwrap()
+                .with_timezone(&Utc)
+        )]),
+        "the earliest title-level date only"
+    );
+
+    // Lifecycle off: no badges, and no reads.
+    super::lifecycle_rules::store_lifecycle_gates(&fixture.app, LifecycleGates::default()).await;
+    let pass = fixture.app.overlay_pass().await.expect("overlay pass");
+    assert!(pass.deletion_dates.is_none());
+    assert_eq!(reads(), 1);
 }

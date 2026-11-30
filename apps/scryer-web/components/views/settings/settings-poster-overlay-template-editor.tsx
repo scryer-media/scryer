@@ -712,6 +712,9 @@ function RatingsFields({ ratings, busy, id, onChange }: RatingsFieldsProps) {
   );
 }
 
+/** Countdowns the preview offers; a title can be any number of days out. */
+const SAMPLE_COUNTDOWN_DAYS = [0, 1, 3, 7, 30] as const;
+
 /** Radix Select forbids an empty value, so "no field" needs a token. */
 const NO_FIELD_VALUE = "__always__";
 
@@ -721,6 +724,7 @@ type ConditionOption = { value: string; label: string };
 function conditionOptions(
   field: ConditionField,
   sampleOptions: PosterOverlaySampleOptions,
+  countdownOptions: ConditionOption[],
 ): ConditionOption[] | null {
   const labelled = (options: { token: string; label: string }[]) =>
     options.map((option) => ({
@@ -745,6 +749,11 @@ function conditionOptions(
       return labelled(sampleOptions.videoCodec);
     case "source":
       return labelled(sampleOptions.source);
+    case "lifecycle_days_left":
+      return countdownOptions.map((option) => ({
+        value: option.value,
+        label: `${option.label} (${option.value})`,
+      }));
     default:
       return null;
   }
@@ -824,11 +833,18 @@ function BadgeConditionFields({
         return t("settings.posterOverlays.badgeKindCodec");
       case "source":
         return t("settings.posterOverlays.badgeKindSource");
+      case "lifecycle_days_left":
+        return t("settings.posterOverlays.badgeKindCountdown");
       default:
         return t("settings.posterOverlays.badgeKindEdition");
     }
   };
-  const options = condition.field ? conditionOptions(condition.field, sampleOptions) : null;
+  const options = condition.field
+    ? conditionOptions(condition.field, sampleOptions, [
+        { value: "0", label: t("settings.posterOverlays.countdownToday") },
+        { value: "1", label: t("settings.posterOverlays.countdownTomorrow") },
+      ])
+    : null;
   const summarise = (values: string[], empty: string) =>
     values.length === 0
       ? empty
@@ -1329,6 +1345,21 @@ function PreviewPanel({
               label: option.label,
             }))}
             onChange={setSampleField("source")}
+          />
+          <SampleSelect
+            id="settings-poster-overlays-sample-countdown"
+            label={t("settings.posterOverlays.badgeKindCountdown")}
+            value={sample.lifecycleDaysLeft}
+            options={SAMPLE_COUNTDOWN_DAYS.map((days) => ({
+              value: String(days),
+              label:
+                days === 0
+                  ? t("settings.posterOverlays.countdownToday")
+                  : days === 1
+                    ? t("settings.posterOverlays.countdownTomorrow")
+                    : t("settings.posterOverlays.countdownInDays", { count: days }),
+            }))}
+            onChange={setSampleField("lifecycleDaysLeft")}
           />
         </div>
         <div className="space-y-1.5">

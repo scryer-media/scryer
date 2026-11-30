@@ -30,6 +30,7 @@ const EMPTY_SAMPLE: PosterOverlaySample = {
   seriesStatus: "",
   videoCodec: "",
   source: "",
+  lifecycleDaysLeft: "",
 };
 
 type SettingsPosterOverlaysContainerProps = {
@@ -99,6 +100,7 @@ export function SettingsPosterOverlaysContainer({
             sampleOptions.source.find((option) => option.token === "bluray")?.token ??
             sampleOptions.source[0]?.token ??
             "",
+          lifecycleDaysLeft: "",
         },
     );
   }, [defaultEdition, sampleOptions]);

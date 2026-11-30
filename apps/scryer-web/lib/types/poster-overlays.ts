@@ -90,6 +90,8 @@ export type PosterOverlaySample = {
   seriesStatus: string;
   videoCodec: string;
   source: string;
+  /** Days until a lifecycle rule deletes the title, as digits; empty for none. */
+  lifecycleDaysLeft: string;
 };
 
 /** The kind of library the preview poster comes from. */

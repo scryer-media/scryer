@@ -11,7 +11,8 @@ use scryer_application::overlays::{
 };
 
 use super::render::{
-    description_exif, encode_image, encode_push, normalize_collection_logo, pixel_identity,
+    COUNTDOWN_TEMPLATE, description_exif, encode_image, encode_push, normalize_collection_logo,
+    pixel_identity,
 };
 use super::*;
 use crate::media::images::processor::{HttpTitleImageProcessor, resize_rgba_linear_box};
@@ -173,9 +174,13 @@ fn noisy(width: u32, height: u32) -> image::RgbaImage {
 }
 
 #[test]
-fn webp_and_jpeg_copies_carry_the_marker() {
+fn webp_png_and_jpeg_copies_carry_the_marker() {
     let image = noisy(40, 60);
-    for format in [PushImageFormat::WebpLossless, PushImageFormat::Jpeg] {
+    for format in [
+        PushImageFormat::WebpLossless,
+        PushImageFormat::Png,
+        PushImageFormat::Jpeg,
+    ] {
         let plain = encode_image(&image, format, None).unwrap();
         assert!(!has_marker(&plain), "{format:?}");
         let marked = encode_image(&image, format, Some("abc123")).unwrap();
@@ -198,6 +203,16 @@ fn webp_copies_are_lossless() {
 }
 
 #[test]
+fn png_copies_are_lossless_and_keep_alpha() {
+    let mut image = noisy(64, 96);
+    image.put_pixel(3, 5, image::Rgba([10, 20, 30, 40]));
+    let png = encode_image(&image, PushImageFormat::Png, Some("h")).unwrap();
+    assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
+    let decoded = image::load_from_memory(&png).unwrap().to_rgba8();
+    assert_eq!(decoded, image, "every pixel survives");
+}
+
+#[test]
 fn add_marker_keeps_the_format() {
     let jpeg = poster(ImageFormat::Jpeg, 40, 60);
     let marked = add_marker(jpeg, "abc123").expect("add marker");
@@ -208,6 +223,11 @@ fn add_marker_keeps_the_format() {
     let marked = add_marker(webp, "def456").expect("add marker");
     assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::WebP);
     assert_eq!(marker_input_hash(&marked).as_deref(), Some("def456"));
+
+    let png = poster(ImageFormat::Png, 20, 30);
+    let marked = add_marker(png, "ghi789").expect("add marker");
+    assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::Png);
+    assert_eq!(marker_input_hash(&marked).as_deref(), Some("ghi789"));
 }
 
 #[test]
@@ -305,13 +325,35 @@ fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
 
     // A ceiling nothing fits: two steps, then a coded refusal.
     let error = encode_push(
-        source,
+        source.clone(),
         PushShape::Portrait,
         PushImageFormat::WebpLossless,
         None,
         16,
     )
     .unwrap_err();
+    assert_eq!(
+        error.validation_reason(),
+        Some(reasons::PUSH_IMAGE_TOO_LARGE)
+    );
+
+    // PNG is held to the same ceiling and steps.
+    let full = encode_image(&source, PushImageFormat::Png, None).unwrap();
+    let shrunk = encode_push(
+        source.clone(),
+        PushShape::Portrait,
+        PushImageFormat::Png,
+        None,
+        full.len() - 1,
+    )
+    .unwrap();
+    assert_eq!(image::guess_format(&shrunk).unwrap(), ImageFormat::Png);
+    assert_eq!(
+        image::load_from_memory(&shrunk).unwrap().to_rgba8(),
+        resize_rgba_linear_box(&source, 300, 450).unwrap()
+    );
+    let error =
+        encode_push(source, PushShape::Portrait, PushImageFormat::Png, None, 16).unwrap_err();
     assert_eq!(
         error.validation_reason(),
         Some(reasons::PUSH_IMAGE_TOO_LARGE)
@@ -347,6 +389,58 @@ fn compose_draws_badges_at_the_source_size() {
         source.get_pixel(60, 40),
         "badge drawn"
     );
+}
+
+fn countdown_values(days: &str) -> BTreeMap<&'static str, String> {
+    let mut values = sample_fields();
+    values.insert("lifecycle_days_left", days.to_string());
+    values.insert("lifecycle_days_text", format!("Leaving in {days} days"));
+    values.insert("lifecycle_date", "2026-03-10".to_string());
+    values
+}
+
+#[test]
+fn the_countdown_layer_satisfies_the_contract() {
+    template::validate(COUNTDOWN_TEMPLATE).expect("countdown template validates");
+    assert!(template::uses_lifecycle_fields(COUNTDOWN_TEMPLATE));
+    assert!(!template::uses_lifecycle_fields(BUILTIN_TEMPLATE));
+    // A comment naming a field places nothing.
+    assert!(!template::uses_lifecycle_fields(&template(
+        "<!-- {{lifecycle_days_left}} --><rect width=\"1\" height=\"1\"/>"
+    )));
+    assert!(template::uses_lifecycle_fields(&template(
+        "<text>{{lifecycle_days_text}}</text>"
+    )));
+    assert!(template::uses_lifecycle_fields(&template(
+        "<rect data-scryer-if=\"lifecycle_date\" width=\"1\" height=\"1\"/>"
+    )));
+}
+
+#[test]
+fn the_default_countdown_draws_over_a_template_that_places_none() {
+    let original = poster(ImageFormat::Png, 500, 750);
+    let renderer = OverlayRenderer::new();
+    let undated = renderer
+        .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
+        .unwrap();
+    let dated = renderer
+        .compose(&original, BUILTIN_TEMPLATE, &countdown_values("3"))
+        .unwrap();
+    // The band spans the poster's width in its lower third.
+    let (x, y) = (20, 1050 * 750 / 1500);
+    assert_ne!(dated.get_pixel(x, y), undated.get_pixel(x, y), "band drawn");
+    // Away from the band the poster is as before.
+    assert_eq!(dated.get_pixel(x, 300), undated.get_pixel(x, 300));
+
+    // A template that shows the countdown its own way gets no second one.
+    let own = template(
+        "<text data-scryer-if=\"lifecycle_days_left\" x=\"1\" y=\"10\" font-size=\"8\">{{lifecycle_days_text}}</text>",
+    );
+    let own_dated = renderer
+        .compose(&original, &own, &countdown_values("3"))
+        .unwrap();
+    let own_undated = renderer.compose(&original, &own, &sample_fields()).unwrap();
+    assert_eq!(own_dated.get_pixel(x, y), own_undated.get_pixel(x, y));
 }
 
 #[test]
@@ -457,6 +551,7 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
     let engine = engine(dir.path());
     for format in [
         PushImageFormat::WebpLossless,
+        PushImageFormat::Png,
         PushImageFormat::Jpeg,
         PushImageFormat::Avif,
     ] {

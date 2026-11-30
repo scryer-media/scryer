@@ -26623,6 +26623,11 @@ input PreviewPosterOverlayTemplateInput {
 	"""
 	source: String
 	"""
+	Days until a lifecycle rule deletes the title, from 0 (today) up to
+	9999. No countdown when null.
+	"""
+	lifecycleDaysLeft: Int
+	"""
 	Draw on a poster from this kind of library: `movie`, `series` or
 	`anime`. Any library when null.
 	"""

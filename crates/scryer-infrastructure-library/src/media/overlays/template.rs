@@ -278,6 +278,33 @@ pub fn preprocess_measured(
     String::from_utf8(writer.into_inner()).map_err(|_| invalid("output is not UTF-8"))
 }
 
+/// Whether a template places any lifecycle field itself, in a condition or
+/// a placeholder. Comments do not count. A template that does is trusted to
+/// show the countdown its own way.
+pub fn uses_lifecycle_fields(svg: &str) -> bool {
+    let mut reader = Reader::from_str(svg);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Eof) | Err(_) => return false,
+            Ok(Event::Start(start) | Event::Empty(start)) => {
+                if start
+                    .attributes()
+                    .flatten()
+                    .any(|attribute| names_lifecycle_field(&attribute.value))
+                {
+                    return true;
+                }
+            }
+            Ok(Event::Text(text)) if names_lifecycle_field(&text) => return true,
+            Ok(_) => {}
+        }
+    }
+}
+
+fn names_lifecycle_field(text: &str) -> bool {
+    text.contains("lifecycle_")
+}
+
 /// Check a template against the contract using empty values, so every
 /// condition and placeholder is parsed at least once.
 pub fn validate(svg: &str) -> AppResult<()> {

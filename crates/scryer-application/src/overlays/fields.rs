@@ -8,8 +8,11 @@
 
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
+
 use crate::TitleExternalRating;
 use crate::helpers::{HashDomain, blake3_identity_hex, blake3_identity_hex_of_bytes};
+use crate::lifecycle_rules::poster_badges::lifecycle_badge_days_left_in;
 
 /// Probe and parse facts for one media file, as stored on `media_files`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -766,6 +769,46 @@ pub struct OverlayFields {
     pub source: Option<OverlaySource>,
     /// Displayed score per rating source the title has.
     pub ratings: BTreeMap<OverlayRatingSource, String>,
+    /// The countdown to the date a lifecycle rule will delete the title.
+    pub countdown: Option<OverlayCountdown>,
+}
+
+/// Most days a countdown counts. A date further out shows this many, so a
+/// stray far-future date cannot make a badge unreadably long.
+pub const MAX_COUNTDOWN_DAYS: u32 = 9_999;
+
+/// Whole local calendar days until the earliest date a lifecycle rule will
+/// delete a title, and that date in the host's local time zone, which is
+/// where lifecycle badges count days.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OverlayCountdown {
+    pub date: NaiveDate,
+    /// 0 on the day itself, and for a date already past.
+    pub days_left: u32,
+}
+
+impl OverlayCountdown {
+    /// The countdown to `due_at` as of `now`, counted in local time.
+    pub fn until(due_at: DateTime<Utc>, now: DateTime<Utc>) -> Self {
+        Self::until_in(&Local, due_at, now)
+    }
+
+    /// [`Self::until`] in `tz`.
+    pub fn until_in<Tz: TimeZone>(tz: &Tz, due_at: DateTime<Utc>, now: DateTime<Utc>) -> Self {
+        Self {
+            date: due_at.with_timezone(tz).date_naive(),
+            days_left: lifecycle_badge_days_left_in(tz, due_at, now).min(MAX_COUNTDOWN_DAYS),
+        }
+    }
+
+    /// `Leaving today`, `Leaving tomorrow` or `Leaving in 3 days`.
+    pub fn text(self) -> String {
+        match self.days_left {
+            0 => "Leaving today".to_string(),
+            1 => "Leaving tomorrow".to_string(),
+            days => format!("Leaving in {days} days"),
+        }
+    }
 }
 
 impl OverlayFields {
@@ -845,7 +888,14 @@ impl OverlayFields {
             video_codec,
             source,
             ratings: BTreeMap::new(),
+            countdown: None,
         }
+    }
+
+    /// Add the lifecycle deletion countdown, when the title has one.
+    pub fn with_countdown(mut self, countdown: Option<OverlayCountdown>) -> Self {
+        self.countdown = countdown;
+        self
     }
 
     /// Add the title-level fields that do not come from its files.
@@ -918,6 +968,19 @@ impl OverlayFields {
                 self.ratings.get(&source).cloned().unwrap_or_default(),
             );
         }
+        let countdown = self.countdown;
+        values.insert(
+            "lifecycle_days_left",
+            countdown.map_or_else(String::new, |c| c.days_left.to_string()),
+        );
+        values.insert(
+            "lifecycle_days_text",
+            countdown.map_or_else(String::new, OverlayCountdown::text),
+        );
+        values.insert(
+            "lifecycle_date",
+            countdown.map_or_else(String::new, |c| c.date.format("%Y-%m-%d").to_string()),
+        );
         values
     }
 
@@ -942,6 +1005,7 @@ impl OverlayFields {
             && self.video_codec.is_none()
             && self.source.is_none()
             && self.ratings.is_empty()
+            && self.countdown.is_none()
     }
 }
 
@@ -1014,6 +1078,10 @@ pub fn is_possible_condition_value(field: &str, value: &str) -> bool {
                 })
         }
         "edition" => !value.is_empty() && edition_token(value) == value,
+        "lifecycle_days_left" => value
+            .parse::<u32>()
+            .is_ok_and(|days| days <= MAX_COUNTDOWN_DAYS && days.to_string() == value),
+        "lifecycle_date" => NaiveDate::parse_from_str(value, "%Y-%m-%d").is_ok(),
         _ => true,
     }
 }
@@ -1033,6 +1101,9 @@ pub struct OverlaySampleValues {
     pub series_status: Option<String>,
     pub video_codec: Option<String>,
     pub source: Option<String>,
+    /// Days until a lifecycle rule deletes the title; the date is that many
+    /// days from today.
+    pub lifecycle_days_left: Option<u32>,
 }
 
 impl OverlayFields {
@@ -1106,6 +1177,23 @@ impl OverlayFields {
             )?,
             source: parse(&sample.source, "source", OverlaySource::from_token)?,
             ratings: BTreeMap::new(),
+            countdown: sample
+                .lifecycle_days_left
+                .map(|days| {
+                    if days > MAX_COUNTDOWN_DAYS {
+                        return Err(format!(
+                            "lifecycle_days_left must be at most {MAX_COUNTDOWN_DAYS}"
+                        ));
+                    }
+                    let today = Local::now().date_naive();
+                    Ok(OverlayCountdown {
+                        date: today
+                            .checked_add_days(Days::new(u64::from(days)))
+                            .unwrap_or(today),
+                        days_left: days,
+                    })
+                })
+                .transpose()?,
         })
     }
 }
@@ -1185,6 +1273,9 @@ pub const TEMPLATE_FIELDS: &[&str] = &[
     "edition_label",
     "hdr",
     "hdr_label",
+    "lifecycle_date",
+    "lifecycle_days_left",
+    "lifecycle_days_text",
     "rating_imdb",
     "rating_letterboxd",
     "rating_mdblist",

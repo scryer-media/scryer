@@ -11,6 +11,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use image::codecs::jpeg::JpegEncoder;
+use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
@@ -30,6 +31,8 @@ use crate::media::images::processor::{
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
 pub const EMBEDDED_FONT_FAMILY: &str = "Inter";
 pub static BUILTIN_TEMPLATE: &str = include_str!("../../../assets/overlays/default.svg");
+/// The lifecycle countdown drawn over templates that do not place one.
+pub static COUNTDOWN_TEMPLATE: &str = include_str!("../../../assets/overlays/countdown.svg");
 
 /// Written as the EXIF image description of every pushed copy. Its presence
 /// is how an overlaid poster is recognised and never treated as an original,
@@ -227,7 +230,8 @@ fn resized(image: RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
 }
 
 /// Encode `image` as `format`, with the marker when given. WebP is always
-/// lossless (VP8L) and keeps alpha; JPEG drops it.
+/// lossless (VP8L); PNG is lossless at the encoder's high compression with
+/// adaptive filtering. Both keep alpha; JPEG drops it.
 pub(crate) fn encode_image(
     image: &RgbaImage,
     format: PushImageFormat,
@@ -262,6 +266,21 @@ pub(crate) fn encode_image(
                 )
                 .map_err(failed)?;
         }
+        PushImageFormat::Png => {
+            let mut encoder =
+                PngEncoder::new_with_quality(&mut out, CompressionType::Best, PngFilter::Adaptive);
+            if let Some(exif) = exif {
+                encoder.set_exif_metadata(exif).map_err(unsupported)?;
+            }
+            encoder
+                .write_image(
+                    image.as_raw(),
+                    image.width(),
+                    image.height(),
+                    ExtendedColorType::Rgba8,
+                )
+                .map_err(failed)?;
+        }
         PushImageFormat::Jpeg => {
             let rgb = DynamicImage::ImageRgba8(image.clone()).to_rgb8();
             let mut encoder = JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY);
@@ -282,8 +301,26 @@ pub(crate) fn encode_image(
 }
 
 impl OverlayRenderer {
-    /// Draw a template onto `base` in place.
+    /// Draw a template onto `base` in place, then the built-in countdown
+    /// when the title has a deletion date and the template shows none of
+    /// the lifecycle fields itself.
     fn draw(
+        &self,
+        base: &mut RgbaImage,
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<()> {
+        self.draw_layer(base, template_svg, values)?;
+        let dated = values
+            .get("lifecycle_days_left")
+            .is_some_and(|days| !days.is_empty());
+        if dated && !template::uses_lifecycle_fields(template_svg) {
+            self.draw_layer(base, COUNTDOWN_TEMPLATE, values)?;
+        }
+        Ok(())
+    }
+
+    fn draw_layer(
         &self,
         base: &mut RgbaImage,
         template_svg: &str,
@@ -574,6 +611,7 @@ fn marker_text(bytes: &[u8]) -> Option<Vec<u8>> {
 pub fn add_marker(bytes: Vec<u8>, input_hash: &str) -> AppResult<Vec<u8>> {
     let format = match image::guess_format(&bytes) {
         Ok(image::ImageFormat::WebP) => PushImageFormat::WebpLossless,
+        Ok(image::ImageFormat::Png) => PushImageFormat::Png,
         Ok(image::ImageFormat::Avif) => PushImageFormat::Avif,
         _ => PushImageFormat::Jpeg,
     };

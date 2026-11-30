@@ -755,6 +755,7 @@ export const CONDITION_FIELDS = [
   "series_status",
   "video_codec",
   "source",
+  "lifecycle_days_left",
 ] as const;
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
 
