@@ -3,11 +3,12 @@ import test from "node:test";
 import cs from "./locales/cs.ts";
 import en from "./locales/en.ts";
 import ru from "./locales/ru.ts";
+import zh_HK from "./locales/zh_HK.ts";
 import zh_TW from "./locales/zh_TW.ts";
 import type { LocaleDictionary } from "./types.ts";
 
 /** Locales translated in full. Each must keep covering every English key. */
-const COMPLETE_LOCALES: Record<string, LocaleDictionary> = { cs, ru, zh_TW };
+const COMPLETE_LOCALES: Record<string, LocaleDictionary> = { cs, ru, zh_HK, zh_TW };
 
 const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
 
