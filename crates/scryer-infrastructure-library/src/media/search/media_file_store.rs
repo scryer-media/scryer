@@ -70,23 +70,34 @@ macro_rules! hash_column_kept_while_unchanged {
     };
 }
 
-const INSERT_MEDIA_FILE_SQL: &str = concat!(
-    "INSERT INTO media_files
+macro_rules! insert_media_file_values {
+    () => {
+        "INSERT INTO media_files
      (id, title_id, file_path, size_bytes, announced_size_bytes, role, quality_id, scan_status, created_at,
       source_signature_scheme, source_signature_value,
       scene_name, release_group, source_type, resolution,
       video_codec_parsed, audio_codec_parsed, audio_channels_parsed,
       acquisition_score, scoring_log,
       indexer_source, grabbed_release_title, grabbed_at,
-      edition, original_file_path, release_hash, release_listing_json)
+      edition, original_file_path, release_hash, release_listing_json, arr_file_evidence)
      VALUES ({}, {}, {}, {}, {}, {}, {}, 'imported', {},
              {}, {},
              {}, {}, {}, {},
              {}, {}, {},
              {}, {},
              {}, {}, {},
-             {}, {}, {}, {})
-     ON CONFLICT(file_path) DO UPDATE SET
+             {}, {}, {}, {}, {})"
+    };
+}
+
+const INSERT_MEDIA_FILE_IF_MISSING_SQL: &str = concat!(
+    insert_media_file_values!(),
+    " ON CONFLICT(file_path) DO NOTHING RETURNING id",
+);
+
+const INSERT_MEDIA_FILE_SQL: &str = concat!(
+    insert_media_file_values!(),
+    " ON CONFLICT(file_path) DO UPDATE SET
         title_id = excluded.title_id,
         size_bytes = excluded.size_bytes,
         announced_size_bytes = excluded.announced_size_bytes,
@@ -110,7 +121,8 @@ const INSERT_MEDIA_FILE_SQL: &str = concat!(
         edition = excluded.edition,
         original_file_path = COALESCE(excluded.original_file_path, media_files.original_file_path),
         release_hash = excluded.release_hash,
-        release_listing_json = excluded.release_listing_json,",
+        release_listing_json = excluded.release_listing_json,
+        arr_file_evidence = excluded.arr_file_evidence,",
     hash_column_kept_while_unchanged!("full_blake3"),
     ",",
     hash_column_kept_while_unchanged!("move_crc"),
@@ -214,6 +226,13 @@ fn media_file_insert_args(
         SqlArg::OptText(input.original_file_path.clone()),
         SqlArg::OptText(input.release_hash.clone()),
         SqlArg::OptText(input.release_listing_json.clone()),
+        SqlArg::OptText(
+            input
+                .arr_file_evidence
+                .as_deref()
+                .map(canonical_json_text)
+                .transpose()?,
+        ),
     ])
 }
 
@@ -1270,6 +1289,171 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn insert_scanned_media_file_if_missing(
+        &self,
+        input: &InsertMediaFileInput,
+        verified_episode_ids: &[String],
+    ) -> AppResult<Option<String>> {
+        let id = Id::new().0;
+        let args = media_file_insert_args(&self.datastore, input, &id)?;
+        let title_id = input.title_id.clone();
+        let mut episode_ids = verified_episode_ids.to_vec();
+        episode_ids.sort_unstable();
+        episode_ids.dedup();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "insert_scanned_media_file_if_missing",
+            move |tx| {
+                let args = args.clone();
+                let title_id = title_id.clone();
+                let episode_ids = episode_ids.clone();
+                Box::pin(async move {
+                    let Some(row) = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        INSERT_MEDIA_FILE_IF_MISSING_SQL,
+                        &args,
+                    )
+                    .await?
+                    else {
+                        return Ok(None);
+                    };
+                    let file_id = row.text("id")?;
+                    for episode_batch in episode_ids.chunks(256) {
+                        let mut args = vec![
+                            SqlArg::Text(file_id.clone()),
+                            SqlArg::Text(title_id.clone()),
+                        ];
+                        args.extend(episode_batch.iter().cloned().map(SqlArg::Text));
+                        let placeholders = vec!["{}"; episode_batch.len()].join(", ");
+                        let linked = SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "INSERT INTO file_episode_map (file_id, episode_id)
+                                 SELECT {{}}, id FROM episodes
+                                 WHERE title_id = {{}} AND id IN ({placeholders})"
+                            ),
+                            &args,
+                        )
+                        .await?;
+                        if linked != episode_batch.len() as u64 {
+                            return Err(AppError::Repository(
+                                "verified scan episodes changed before the file could be linked"
+                                    .into(),
+                            ));
+                        }
+                    }
+                    Ok(Some(file_id))
+                })
+            },
+        )
+        .await
+    }
+
+    async fn attach_arr_evidence_to_scanned_media_files(
+        &self,
+        title_id: &str,
+        files: &[(String, InsertMediaFileInput)],
+    ) -> AppResult<Vec<String>> {
+        #[derive(serde::Serialize)]
+        struct Adoption<'a> {
+            file_id: &'a str,
+            file_path: &'a str,
+            size_bytes: i64,
+            scene_name: Option<&'a str>,
+            release_group: Option<&'a str>,
+            edition: Option<&'a str>,
+            source_type: Option<&'a str>,
+            quality_label: Option<&'a str>,
+            resolution: Option<&'a str>,
+            evidence: &'a scryer_application::ArrFileEvidence,
+        }
+        let rows: Vec<_> = files
+            .iter()
+            .filter_map(|(id, input)| {
+                Some(Adoption {
+                    file_id: id,
+                    file_path: &input.file_path,
+                    size_bytes: input.size_bytes,
+                    scene_name: input.scene_name.as_deref(),
+                    release_group: input.release_group.as_deref(),
+                    edition: input.edition.as_deref(),
+                    source_type: input.source_type.as_deref(),
+                    quality_label: input.quality_label.as_deref(),
+                    resolution: input.resolution.as_deref(),
+                    evidence: input.arr_file_evidence.as_deref()?,
+                })
+            })
+            .collect();
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let (incoming, release_only, full_evidence) = match dialect_for_datastore(&self.datastore) {
+            SqlDialect::Sqlite => (
+                "SELECT json_extract(value, '$.file_id') AS file_id,
+                        json_extract(value, '$.file_path') AS file_path,
+                        json_extract(value, '$.size_bytes') AS size_bytes,
+                        json_extract(value, '$.scene_name') AS scene_name,
+                        json_extract(value, '$.release_group') AS release_group,
+                        json_extract(value, '$.edition') AS edition,
+                        json_extract(value, '$.source_type') AS source_type,
+                        json_extract(value, '$.quality_label') AS quality_label,
+                        json_extract(value, '$.resolution') AS resolution,
+                        json_extract(value, '$.evidence') AS evidence
+                 FROM json_each({})",
+                "json_remove(incoming.evidence, '$.media', '$.atmos')",
+                "incoming.evidence",
+            ),
+            SqlDialect::Postgres => (
+                "SELECT * FROM jsonb_to_recordset(CAST({} AS jsonb)) AS entry(
+                    file_id TEXT, file_path TEXT, size_bytes BIGINT, scene_name TEXT,
+                    release_group TEXT, edition TEXT, source_type TEXT, quality_label TEXT,
+                    resolution TEXT, evidence JSONB)",
+                "(incoming.evidence - 'media' - 'atmos')::text",
+                "incoming.evidence::text",
+            ),
+        };
+        let query = format!(
+            "WITH incoming AS ({incoming})
+             UPDATE media_files AS media SET
+               scene_name = COALESCE(NULLIF(media.scene_name, ''), incoming.scene_name, media.scene_name),
+               release_group = COALESCE(NULLIF(media.release_group, ''), incoming.release_group, media.release_group),
+               edition = COALESCE(NULLIF(media.edition, ''), incoming.edition, media.edition),
+               source_type = COALESCE(NULLIF(media.source_type, ''), incoming.source_type, media.source_type),
+               quality_id = COALESCE(NULLIF(media.quality_id, ''), incoming.quality_label, media.quality_id),
+               resolution = COALESCE(NULLIF(media.resolution, ''), incoming.resolution, media.resolution),
+               arr_file_evidence = CASE
+                   WHEN media.scan_status = 'scanned' OR media.analysis_revision > 0 THEN {release_only}
+                   ELSE {full_evidence}
+               END
+             FROM incoming
+             WHERE media.id = incoming.file_id AND media.title_id = {{}}
+               AND media.file_path = incoming.file_path AND media.size_bytes = incoming.size_bytes
+               AND media.grabbed_release_title IS NULL AND media.indexer_source IS NULL
+               AND media.arr_file_evidence IS NULL
+             RETURNING id"
+        );
+        let args = [
+            SqlArg::Text(canonical_json_text(&rows)?),
+            SqlArg::Text(title_id.to_string()),
+        ];
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "attach_arr_evidence_to_scanned_media_files",
+            move |tx| {
+                let (query, args) = (query.clone(), args.clone());
+                Box::pin(async move {
+                    SqlRuntime::fetch_all(SqlExec::Tx(tx), &query, &args)
+                        .await?
+                        .iter()
+                        .map(|row| row.text("id"))
+                        .collect()
+                })
+            },
+        )
+        .await
+    }
+
     async fn claim_import_destination(
         &self,
         input: &InsertMediaFileInput,
@@ -2307,7 +2491,8 @@ impl MediaFileRepository for MediaFileStore {
         file_id: &str,
         analysis: MediaFileAnalysis,
     ) -> AppResult<()> {
-        let update = media_analysis_update(file_id, analysis)?;
+        let update =
+            media_analysis_update(file_id, analysis, dialect_for_datastore(&self.datastore))?;
         SqlRuntime::run_in_transaction(&self.datastore, "update_media_file_analysis", move |tx| {
             let update = update.clone();
             Box::pin(async move { apply_media_analysis_update_tx(tx, &update).await })
@@ -2352,8 +2537,8 @@ impl MediaFileRepository for MediaFileStore {
                 Ok(ids.into_iter().collect::<Vec<_>>())
             })
             .transpose()?;
-        let update = media_analysis_update(&expected.id, analysis)?;
         let dialect = dialect_for_datastore(&self.datastore);
+        let update = media_analysis_update(&expected.id, analysis, dialect)?;
         let query = format!(
             "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
             media_file_select_columns(dialect, "NULL", "mf.role"),
@@ -3714,6 +3899,7 @@ async fn apply_media_analysis_update_tx(
 fn media_analysis_update(
     file_id: &str,
     analysis: MediaFileAnalysis,
+    dialect: SqlDialect,
 ) -> AppResult<MediaAnalysisUpdate> {
     let analysis_args = vec![
         SqlArg::Text(file_id.to_string()),
@@ -3722,38 +3908,50 @@ fn media_analysis_update(
         )?)?)),
     ];
     let labels = analysis.derived_labels();
+    let (arr_release_evidence, arr_video_codec) = match dialect {
+        SqlDialect::Sqlite => (
+            "json_remove(arr_file_evidence, '$.media', '$.atmos')",
+            "json_extract(arr_file_evidence, '$.media.video_codec')",
+        ),
+        SqlDialect::Postgres => (
+            "(arr_file_evidence::jsonb - 'media' - 'atmos')::text",
+            "arr_file_evidence::jsonb -> 'media' ->> 'video_codec'",
+        ),
+    };
     Ok(MediaAnalysisUpdate {
         analysis_args,
-        sql: "UPDATE media_files SET
-                resolution = COALESCE({}, resolution),
-                video_codec_parsed = COALESCE({}, video_codec_parsed),
-                audio_codec_parsed = {},
-                audio_channels_parsed = {},
-                video_codec = {},
-                video_width = {},
-                video_height = {},
-                video_bitrate_kbps = {},
-                video_bit_depth = {},
-                video_hdr_format = {},
-                video_frame_rate = {},
-                video_profile = {},
-                audio_codec = {},
-                audio_profile = {},
-                audio_channels = {},
-                audio_bitrate_kbps = {},
-                duration_seconds = {},
-                num_chapters = {},
-                container_format = {},
-                analysis_revision = {},
-                analysis_attempt_revision = {},
-                analysis_attempted_at = {},
+        sql: format!(
+            "UPDATE media_files SET
+                resolution = COALESCE({{}}, resolution),
+                video_codec_parsed = COALESCE({{}}, video_codec_parsed, {arr_video_codec}),
+                arr_file_evidence = {arr_release_evidence},
+                audio_codec_parsed = {{}},
+                audio_channels_parsed = {{}},
+                video_codec = {{}},
+                video_width = {{}},
+                video_height = {{}},
+                video_bitrate_kbps = {{}},
+                video_bit_depth = {{}},
+                video_hdr_format = {{}},
+                video_frame_rate = {{}},
+                video_profile = {{}},
+                audio_codec = {{}},
+                audio_profile = {{}},
+                audio_channels = {{}},
+                audio_bitrate_kbps = {{}},
+                duration_seconds = {{}},
+                num_chapters = {{}},
+                container_format = {{}},
+                analysis_revision = {{}},
+                analysis_attempt_revision = {{}},
+                analysis_attempted_at = {{}},
                 analysis_attempt_status = 'succeeded',
                 analysis_attempt_json = NULL,
                 analysis_attempt_source = NULL,
-                has_multiaudio = {},
+                has_multiaudio = {{}},
                 scan_status = 'scanned'
-             WHERE id = {}"
-            .to_string(),
+             WHERE id = {{}}"
+        ),
         args: vec![
             SqlArg::OptText(labels.resolution),
             SqlArg::OptText(labels.video_codec.as_ref().map(ToString::to_string)),
@@ -3810,7 +4008,8 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.video_codec_parsed, mf.audio_codec_parsed, mf.audio_channels_parsed,
             mf.acquisition_score, mf.scoring_log,
             mf.indexer_source, mf.grabbed_release_title, mf.grabbed_at,
-            mf.edition, mf.original_file_path, mf.release_hash, mf.release_listing_json",
+            mf.edition, mf.original_file_path, mf.release_hash, mf.release_listing_json,
+            mf.arr_file_evidence",
     )
 }
 
@@ -4013,7 +4212,8 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
         subtitle_codecs,
         subtitle_streams,
         ..title_media_file_columns(row, analysis_attempt)?
-    })
+    }
+    .with_arr_media_fallback())
 }
 
 /// What a file's stored analysis contributes to a decoded media file row.
@@ -4236,7 +4436,8 @@ impl MediaFileRowDecoder {
             subtitle_codecs: analysis.subtitle_codecs.clone(),
             subtitle_streams: analysis.subtitle_streams.clone(),
             ..title_media_file_columns(row, analysis_attempt)?
-        })
+        }
+        .with_arr_media_fallback())
     }
 }
 
@@ -4303,6 +4504,12 @@ fn title_media_file_columns(
         original_file_path: row.opt_text("original_file_path")?,
         release_hash: row.opt_text("release_hash")?,
         release_listing_json: row.opt_text("release_listing_json")?,
+        arr_file_evidence: row
+            .opt_text("arr_file_evidence")?
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(repo_err)?,
         ..Default::default()
     })
 }
@@ -4965,6 +5172,387 @@ mod tests {
 
     fn media_file_store(services: &SqliteServices) -> MediaFileStore {
         MediaFileStore::new(services.datastore())
+    }
+
+    #[tokio::test]
+    async fn arr_file_evidence_round_trips_and_yields_to_local_analysis() {
+        use scryer_application::{
+            ArrFileEvidence, ArrFileOrigin, ArrFileReleaseType, ReleaseSource, VideoCodec,
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("arr.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("arr-owner");
+        let other_title = make_test_series_title("other-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+        title_store(&services)
+            .create(other_title.clone())
+            .await
+            .unwrap();
+
+        let input = InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/data/series/example.mkv".into(),
+            size_bytes: 8_000,
+            ..Default::default()
+        }
+        .with_arr_file_evidence(ArrFileEvidence {
+            origin: ArrFileOrigin::Sonarr,
+            scene_name: Some("Example.S01E01".into()),
+            grabbed_release_title: Some("Example.S01E01.BluRay.DV.Atmos-GRP".into()),
+            release_group: Some("GRP".into()),
+            quality: Some("2160p".into()),
+            source: Some(ReleaseSource::BluRay),
+            is_remux: Some(true),
+            release_type: Some(ArrFileReleaseType::SingleEpisode),
+            atmos: Some(true),
+            media: MediaFileAnalysis {
+                video_codec: Some(VideoCodec::H265),
+                video_width: Some(3840),
+                video_height: Some(2160),
+                video_hdr_format: Some("Dolby Vision + HDR10".into()),
+                dovi_profile: Some(8),
+                audio_languages: vec!["eng".into()],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let id = store
+            .insert_scanned_media_file_if_missing(&input, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            store
+                .insert_scanned_media_file_if_missing(
+                    &InsertMediaFileInput {
+                        title_id: other_title.id,
+                        ..input
+                    },
+                    &[],
+                )
+                .await
+                .unwrap(),
+            None
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let initial = files.first().unwrap();
+        assert_eq!(initial.id, id);
+        assert_eq!(initial.scene_name.as_deref(), Some("Example.S01E01"));
+        assert_eq!(initial.source_type.as_deref(), Some("Remux"));
+        assert_eq!(initial.resolution.as_deref(), Some("2160p"));
+        assert_eq!(initial.dovi_profile, Some(8));
+        assert_eq!(initial.audio_languages, ["eng"]);
+
+        assert!(
+            store
+                .record_media_analysis_attempt(initial, &MediaFileAnalysis::default())
+                .await
+                .unwrap()
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        assert_eq!(files[0].dovi_profile, Some(8));
+        assert_eq!(files[0].audio_languages, ["eng"]);
+
+        assert!(
+            store
+                .update_media_file_analysis_if_unchanged(&files[0], MediaFileAnalysis::default())
+                .await
+                .unwrap()
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let empty_probe = files.first().unwrap();
+        assert_eq!(empty_probe.resolution.as_deref(), Some("2160p"));
+        assert_eq!(empty_probe.video_codec_parsed, Some(VideoCodec::H265));
+        assert_eq!(empty_probe.video_codec, None);
+        assert_eq!(empty_probe.dovi_profile, None);
+        assert!(empty_probe.audio_languages.is_empty());
+        assert!(
+            empty_probe
+                .arr_file_evidence
+                .as_ref()
+                .unwrap()
+                .atmos
+                .is_none()
+        );
+
+        assert!(
+            store
+                .update_media_file_analysis_if_unchanged(
+                    &files[0],
+                    MediaFileAnalysis {
+                        video_codec: Some(VideoCodec::H264),
+                        video_width: Some(1920),
+                        video_height: Some(1080),
+                        ..Default::default()
+                    }
+                )
+                .await
+                .unwrap()
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let local = files.first().unwrap();
+        assert_eq!(local.scene_name, initial.scene_name);
+        assert_eq!(local.grabbed_release_title, initial.grabbed_release_title);
+        assert_eq!(local.quality_label.as_deref(), Some("2160p"));
+        assert_eq!(local.resolution.as_deref(), Some("1080p"));
+        assert_eq!(local.video_codec, Some(VideoCodec::H264));
+        assert_eq!(local.dovi_profile, None);
+        assert!(local.audio_languages.is_empty());
+        let arr = local.arr_file_evidence.as_deref().unwrap();
+        assert_eq!(arr.release_type, Some(ArrFileReleaseType::SingleEpisode));
+        assert_eq!(arr.atmos, None);
+        assert_eq!(arr.media.video_width, None);
+    }
+
+    #[tokio::test]
+    async fn arr_evidence_batch_only_fills_eligible_existing_scanned_files() {
+        use scryer_application::{ArrFileEvidence, ReleaseSource, VideoCodec};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("arr-existing.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("arr-existing-title");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let evidence = ArrFileEvidence {
+            scene_name: Some("Keel.2024.2160p.BluRay.REMUX-HarborCut".into()),
+            release_group: Some("HarborCut".into()),
+            edition: Some("Extended".into()),
+            quality: Some("2160p".into()),
+            source: Some(ReleaseSource::BluRay),
+            is_remux: Some(true),
+            atmos: Some(true),
+            media: MediaFileAnalysis {
+                video_codec: Some(VideoCodec::H265),
+                video_width: Some(3840),
+                video_height: Some(2160),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut candidates = Vec::new();
+        for name in ["offline", "probed", "grabbed", "indexed", "changed"] {
+            let input = InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: format!("/data/series/{name}.mkv"),
+                size_bytes: 4_000,
+                role: MediaFileRole::Additional,
+                scene_name: Some("Original local label".into()),
+                release_group: Some(String::new()),
+                grabbed_release_title: (name == "grabbed").then(|| "Local.Grab-GRP".into()),
+                indexer_source: (name == "indexed").then(|| "Synthetic Indexer".into()),
+                ..Default::default()
+            };
+            let id = store.insert_media_file(&input).await.unwrap();
+            if name == "probed" {
+                store
+                    .update_media_file_analysis(
+                        &id,
+                        MediaFileAnalysis {
+                            video_width: Some(1920),
+                            video_height: Some(1080),
+                            ..Default::default()
+                        },
+                    )
+                    .await
+                    .unwrap();
+            }
+            candidates.push((
+                id,
+                InsertMediaFileInput {
+                    size_bytes: if name == "changed" { 4_001 } else { 4_000 },
+                    ..input
+                }
+                .with_arr_file_evidence(evidence.clone()),
+            ));
+        }
+
+        let mut updated = store
+            .attach_arr_evidence_to_scanned_media_files(&title.id, &candidates)
+            .await
+            .unwrap();
+        updated.sort();
+        let mut expected = [candidates[0].0.clone(), candidates[1].0.clone()];
+        expected.sort();
+        assert_eq!(updated, expected);
+        assert!(
+            store
+                .attach_arr_evidence_to_scanned_media_files(&title.id, &candidates)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        let mut files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let offline = files
+            .iter()
+            .find(|file| file.id == candidates[0].0)
+            .unwrap();
+        assert_eq!(offline.role, MediaFileRole::Additional);
+        assert_eq!(offline.scene_name.as_deref(), Some("Original local label"));
+        assert_eq!(offline.release_group.as_deref(), Some("HarborCut"));
+        assert_eq!(offline.edition.as_deref(), Some("Extended"));
+        assert_eq!(offline.source_type.as_deref(), Some("Remux"));
+        assert_eq!(offline.resolution.as_deref(), Some("2160p"));
+        let offline_evidence = offline.arr_file_evidence.as_ref().unwrap();
+        assert_eq!(offline_evidence.atmos, Some(true));
+        assert_eq!(offline_evidence.media.video_width, Some(3840));
+
+        let probed = files
+            .iter()
+            .find(|file| file.id == candidates[1].0)
+            .unwrap();
+        assert_eq!(probed.resolution.as_deref(), Some("1080p"));
+        let probed_evidence = probed.arr_file_evidence.as_ref().unwrap();
+        assert_eq!(probed_evidence.atmos, None);
+        assert_eq!(probed_evidence.media.video_width, None);
+        assert!(
+            files
+                .iter()
+                .filter(|file| !updated.contains(&file.id))
+                .all(|file| file.arr_file_evidence.is_none())
+        );
+
+        store
+            .update_media_file_analysis(&candidates[0].0, MediaFileAnalysis::default())
+            .await
+            .unwrap();
+        files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let offline = files
+            .iter()
+            .find(|file| file.id == candidates[0].0)
+            .unwrap();
+        assert_eq!(offline.video_codec_parsed, Some(VideoCodec::H265));
+        assert_eq!(offline.video_codec, None);
+    }
+
+    #[tokio::test]
+    async fn arr_pack_insert_rolls_back_failed_links_and_retries_as_a_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("arr-pack.db").to_string_lossy())
+            .await
+            .unwrap();
+        let title = make_test_series_title("pack-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let shows = show_store(&services);
+        let episode_ids = vec![
+            "pack-episode-one".to_string(),
+            "pack-episode-two".to_string(),
+        ];
+        for id in &episode_ids {
+            ShowRepository::create_episode(
+                &shows,
+                Episode {
+                    layout: None,
+                    id: id.clone(),
+                    title_id: title.id.clone(),
+                    collection_id: None,
+                    episode_type: scryer_domain::EpisodeType::Standard,
+                    episode_number: None,
+                    season_number: Some("1".into()),
+                    episode_label: None,
+                    title: None,
+                    air_date: None,
+                    duration_seconds: None,
+                    has_multi_audio: false,
+                    has_subtitle: false,
+                    is_filler: false,
+                    is_recap: false,
+                    absolute_number: None,
+                    contiguous_absolute_number: None,
+                    overview: None,
+                    tvdb_id: None,
+                    tmdb_id: None,
+                    image_url: None,
+                    monitored: true,
+                    created_at: Utc::now(),
+                },
+            )
+            .await
+            .unwrap();
+        }
+        let input = InsertMediaFileInput {
+            title_id: title.id,
+            file_path: "/synthetic/episode-pack.mkv".into(),
+            ..Default::default()
+        }
+        .with_arr_file_evidence(scryer_application::ArrFileEvidence {
+            release_group: Some("PackGroup".into()),
+            ..Default::default()
+        });
+        let files = media_file_store(&services);
+        sqlx::query(
+            "CREATE TRIGGER reject_pack_link BEFORE INSERT ON file_episode_map
+             WHEN NEW.episode_id = 'pack-episode-two'
+             BEGIN SELECT RAISE(ABORT, 'injected link failure'); END",
+        )
+        .execute(services.pool())
+        .await
+        .unwrap();
+        assert!(
+            files
+                .insert_scanned_media_file_if_missing(&input, &episode_ids)
+                .await
+                .is_err()
+        );
+        assert!(
+            files
+                .get_media_file_by_path(&input.file_path)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM file_episode_map")
+                .fetch_one(services.pool())
+                .await
+                .unwrap(),
+            0
+        );
+        sqlx::query("DROP TRIGGER reject_pack_link")
+            .execute(services.pool())
+            .await
+            .unwrap();
+
+        let id = files
+            .insert_scanned_media_file_if_missing(&input, &episode_ids)
+            .await
+            .unwrap()
+            .unwrap();
+        let conflicting_input = InsertMediaFileInput {
+            release_group: Some("DifferentGroup".into()),
+            ..input.clone()
+        };
+        assert_eq!(
+            files
+                .insert_scanned_media_file_if_missing(
+                    &conflicting_input,
+                    &["missing-episode".into()]
+                )
+                .await
+                .unwrap(),
+            None
+        );
+        let links = sqlx::query_scalar::<_, String>(
+            "SELECT episode_id FROM file_episode_map WHERE file_id = ? ORDER BY episode_id",
+        )
+        .bind(&id)
+        .fetch_all(services.pool())
+        .await
+        .unwrap();
+        assert_eq!(links, episode_ids);
+        let file = files
+            .get_media_file_by_path(&input.file_path)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(file.id, id);
+        assert_eq!(file.release_group.as_deref(), Some("PackGroup"));
     }
 
     #[tokio::test]

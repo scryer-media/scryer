@@ -21,10 +21,10 @@ use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 use scryer_application::{
     AcquisitionScopeStateRepository, AppResult, AppServices, AppUseCase, AuthenticatedTokenClaims,
-    BlocklistRepository, ExternalIdentityVerifier, FacetRegistry, HousekeepingRepository,
-    IndexerArtifactResolver, IndexerPluginProvider, JwtAuthConfig, MediaFileRepository,
-    MovieFacetHandler, OAuthAuthorizationSource, PendingReleaseRepository, SeriesFacetHandler,
-    SubtitleDownloadRepository,
+    BlocklistRepository, ExternalIdentityVerifier, ExternalImportMonitorSnapshotRepository,
+    FacetRegistry, HousekeepingRepository, IndexerArtifactResolver, IndexerPluginProvider,
+    JwtAuthConfig, MediaFileRepository, MovieFacetHandler, OAuthAuthorizationSource,
+    PendingReleaseRepository, SeriesFacetHandler, SubtitleDownloadRepository,
 };
 use scryer_infrastructure_acquisition::{
     delay_profile_store::DelayProfileStore,
@@ -948,6 +948,13 @@ pub fn disabled_auth_runtime_handle() -> AuthRuntimeStateHandle {
     })
 }
 
+type WrapImportSnapshotStore = Box<
+    dyn FnOnce(
+            Arc<dyn ExternalImportMonitorSnapshotRepository>,
+        ) -> Arc<dyn ExternalImportMonitorSnapshotRepository>
+        + Send,
+>;
+
 impl TestContext {
     pub async fn new() -> Self {
         Self::new_with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
@@ -968,6 +975,18 @@ impl TestContext {
         .await
     }
 
+    #[allow(dead_code)]
+    pub async fn new_with_import_snapshot_store(wrap: WrapImportSnapshotStore) -> Self {
+        Self::new_with_database(
+            Arc::new(HttpExternalIdentityVerifier::new()),
+            None,
+            ":memory:",
+            false,
+            Some(wrap),
+        )
+        .await
+    }
+
     /// A context whose watch-signal sweep reads media servers over HTTP, the
     /// way an installed instance does. The default context reads none, so a
     /// sweep never reaches a server a test did not stand up for it.
@@ -978,6 +997,7 @@ impl TestContext {
             None,
             ":memory:",
             true,
+            None,
         )
         .await
     }
@@ -992,6 +1012,7 @@ impl TestContext {
             None,
             database_path,
             false,
+            None,
         )
         .await
     }
@@ -1005,6 +1026,7 @@ impl TestContext {
             indexer_provider,
             ":memory:",
             false,
+            None,
         )
         .await
     }
@@ -1016,6 +1038,7 @@ impl TestContext {
         indexer_provider: Option<Arc<dyn IndexerPluginProvider>>,
         database: &str,
         http_media_server_signals: bool,
+        wrap_import_snapshot_store: Option<WrapImportSnapshotStore>,
     ) -> Self {
         disable_platform_keystore_for_tests();
         initialize_wasm_runtime_for_tests();
@@ -1172,8 +1195,13 @@ impl TestContext {
         let download_submission_store = Arc::new(DownloadSubmissionStore::new(datastore.clone()));
         let download_registry_store = Arc::new(DownloadRegistryStore::new(datastore.clone()));
         let import_store = Arc::new(ImportStore::new(datastore.clone()));
-        let external_import_monitor_store =
+        let external_import_monitor_store: Arc<dyn ExternalImportMonitorSnapshotRepository> =
             Arc::new(ExternalImportMonitorStore::new(datastore.clone()));
+        let external_import_monitor_store = if let Some(wrap) = wrap_import_snapshot_store {
+            wrap(external_import_monitor_store)
+        } else {
+            external_import_monitor_store
+        };
         let external_import_setup_secret_draft_store = Arc::new(
             ExternalImportSetupSecretDraftStore::new(datastore.clone(), db.encryption_key_state()),
         );

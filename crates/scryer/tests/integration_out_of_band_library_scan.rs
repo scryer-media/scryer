@@ -596,6 +596,7 @@ async fn full_rescan_preserves_existing_match_for_loose_series_file() {
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         })
         .await
         .expect("insert media file");
@@ -990,6 +991,7 @@ async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title()
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         })
         .await
         .expect("insert movie media file");
@@ -1199,6 +1201,7 @@ async fn seed_tracked_series_file(
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         })
         .await
         .expect("insert media file");

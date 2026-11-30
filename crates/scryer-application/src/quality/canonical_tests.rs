@@ -709,6 +709,7 @@ fn media_row_as_import_would_write(
         original_file_path: None,
         release_hash: None,
         release_listing_json: None,
+        arr_file_evidence: None,
     }
 }
 
@@ -733,6 +734,312 @@ fn legacy_media_rows_reconstruct_numbered_revision_from_retained_names() {
     );
     row.grabbed_release_title = Some("Movie.2024.1080p.WEB-DL.REPACK4.H.264-GROUP".into());
     assert_eq!(score_media_file(&row, &context).revision, 4);
+}
+
+#[test]
+fn arr_file_evidence_matches_the_candidate_bar() {
+    use crate::admission::{
+        AdmissionPolicy, AdmissionScope, AdmissionSubject, CandidateFacts, Incumbent,
+        evaluate_admission,
+    };
+
+    let profile = movie_profile();
+    let engine = scryer_rules::UserRulesEngine::build(&[scryer_rules::UserPolicy {
+        id: "group_preference".into(),
+        name: "Preferred release group".into(),
+        rego_source: scryer_rules::rewrite_package_declaration(
+            r#"score_entry["group_preference"] := 100 if { lower(input.release.release_group) == "opaljetfixture" }"#,
+            "group_preference",
+        ),
+        origin: scryer_rules::PolicyOrigin::User,
+        applied_facets: vec!["movie".into()],
+    }])
+    .expect("the standalone release-group rule should compile");
+    let mut context = ctx(&profile, &[]);
+    context.rules = Some(&engine);
+    let size = 90 * GIB;
+    let candidate = score_release(
+        &ReleaseEvidence::announced(
+            parse_release_metadata(
+                "Portmere.2024.2160p.BluRay.REMUX.DV.HDR10.TrueHD.Atmos.REPACK2-OpalJetFixture",
+            ),
+            Some(size),
+        ),
+        &context,
+    );
+    let file = crate::TitleMediaFile {
+        id: "file-1".into(),
+        file_path: "/movies/Portmere (2024).mkv".into(),
+        size_bytes: size,
+        quality_label: Some("2160p".into()),
+        scene_name: Some("Portmere.2024".into()),
+        release_group: Some("OpalJetFixture".into()),
+        scan_status: "scanned".into(),
+        video_width: Some(3840),
+        video_height: Some(2160),
+        video_hdr_format: Some("Dolby Vision + HDR10".into()),
+        dovi_profile: Some(7),
+        dovi_bl_compat_id: Some(6),
+        audio_codec: Some("truehd".into()),
+        audio_profile: Some("Dolby TrueHD + Dolby Atmos".into()),
+        audio_streams: vec![crate::AudioStreamDetail {
+            codec: Some("truehd".into()),
+            profile: Some("Dolby TrueHD + Dolby Atmos".into()),
+            channels: None,
+            language: None,
+            name: None,
+            bitrate_kbps: None,
+        }],
+        arr_file_evidence: Some(Box::new(crate::ArrFileEvidence {
+            source: Some(crate::release_parser::ReleaseSource::BluRay),
+            is_remux: Some(true),
+            revision: Some(crate::ArrReleaseRevision {
+                version: 2,
+                reported_version: Some(3),
+                real: None,
+                is_proper: false,
+                is_repack: true,
+            }),
+            ..Default::default()
+        })),
+        ..Default::default()
+    };
+
+    let incumbent = score_media_file(&file, &context);
+    for decision in [
+        &candidate.announced_decision,
+        incumbent.analyzed_decision.as_ref().unwrap(),
+    ] {
+        assert!(
+            decision
+                .scoring_log
+                .iter()
+                .any(|entry| entry.code == "group_preference" && entry.delta == 100)
+        );
+    }
+    assert_eq!(
+        incumbent.total, candidate.release_score,
+        "incumbent {incumbent:?}, candidate {candidate:?}"
+    );
+    assert_eq!(incumbent.revision, candidate.revision);
+    assert_eq!(incumbent.parsed_quality, candidate.parsed_quality);
+    let tier = crate::quality_profile::quality_tier_index(
+        &profile.criteria,
+        incumbent.parsed_quality.as_deref(),
+    );
+    let subject = AdmissionSubject::new(
+        AdmissionScope::Title,
+        [(
+            Incumbent {
+                tier_index: tier,
+                revision: incumbent.revision,
+                file_id: file.id,
+                file_path: file.file_path,
+                release_group: file.release_group,
+                score: incumbent.total,
+                language: Default::default(),
+                covers: Vec::new(),
+                created_at: file.created_at,
+            },
+            true,
+        )],
+    );
+    let decision = evaluate_admission(
+        &subject,
+        CandidateFacts::new(tier, candidate.revision, candidate.release_score),
+        &AdmissionPolicy {
+            allow_upgrades: true,
+            min_delta: 1,
+            cutoff_score: None,
+            manual_override: false,
+            applies_to_queue: false,
+        },
+    );
+    assert!(!decision.is_admitted());
+}
+
+#[test]
+fn arr_file_evidence_prefers_the_rich_original_basename_to_an_opaque_scene_name() {
+    let original = "Portmere.2024.EXTENDED.2160p.BluRay.REMUX.REPACK2-OpalJetFixture";
+    let input = crate::InsertMediaFileInput {
+        file_path: "/movies/Portmere (2024).mkv".into(),
+        size_bytes: 90 * GIB,
+        scene_name: Some("Portmere (2024)".into()),
+        ..Default::default()
+    }
+    .with_arr_file_evidence(crate::ArrFileEvidence {
+        scene_name: Some("rj9gntmq".into()),
+        original_file_name: Some(format!("{original}.mkv")),
+        ..Default::default()
+    });
+    assert_eq!(input.release_group.as_deref(), Some("OpalJetFixture"));
+    assert_eq!(input.edition.as_deref(), Some("Extended"));
+    assert_eq!(input.source_type.as_deref(), Some("Remux"));
+    assert_eq!(input.quality_label.as_deref(), Some("2160p"));
+    assert_eq!(input.scene_name.as_deref(), Some("rj9gntmq"));
+    assert!(input.grabbed_release_title.is_none());
+
+    let row = crate::TitleMediaFile {
+        file_path: input.file_path,
+        size_bytes: input.size_bytes,
+        scene_name: input.scene_name,
+        quality_label: input.quality_label,
+        release_group: input.release_group,
+        edition: input.edition,
+        arr_file_evidence: input.arr_file_evidence,
+        ..Default::default()
+    };
+    let parsed = announced_parse_from_media_file(&row);
+    assert_eq!(parsed.raw_title, original);
+    assert_eq!(parsed.release_group.as_deref(), Some("OpalJetFixture"));
+    assert_eq!(parsed.edition.as_deref(), Some("Extended"));
+    assert_eq!(
+        parsed.source,
+        Some(crate::release_parser::ReleaseSource::BluRay)
+    );
+    assert!(parsed.is_remux && parsed.is_repack);
+    assert_eq!(
+        score_media_file(&row, &ctx(&movie_profile(), &[])).revision,
+        2
+    );
+}
+
+#[test]
+fn arr_file_evidence_preserves_a_named_anime_revision_over_the_default_version() {
+    let input = crate::InsertMediaFileInput {
+        scene_name: Some("Portmere - S02E04".into()),
+        ..Default::default()
+    }
+    .with_arr_file_evidence(crate::ArrFileEvidence {
+        original_file_name: Some("Portmere.S02E04v2.1080p.WEB-DL-GRP.mkv".into()),
+        revision: Some(crate::ArrReleaseRevision {
+            reported_version: Some(1),
+            real: Some(0),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let row = crate::TitleMediaFile {
+        scene_name: input.scene_name,
+        arr_file_evidence: input.arr_file_evidence,
+        ..Default::default()
+    };
+    let parsed = announced_parse_from_media_file(&row);
+    assert_eq!(parsed.anime_version, Some(2));
+    assert!(parsed.is_proper_upload);
+    assert!(!parsed.is_repack);
+    assert_eq!(parsed.revision, 1);
+    let revision = row.arr_file_evidence.unwrap().revision.unwrap();
+    assert_eq!(revision.reported_version, Some(1));
+    assert_eq!(revision.real, Some(0));
+    assert_eq!(revision.version, 0);
+    assert!(!revision.is_proper && !revision.is_repack);
+}
+
+#[test]
+fn arr_file_evidence_and_native_rescore_keep_both_atmos_and_its_base_codec() {
+    use crate::release_parser::AudioCodec;
+
+    let parsed = parse_release_metadata("Portmere.2024.2160p.BluRay.AAC-GRP");
+    for (codec, profile, expected) in [
+        ("truehd", "Dolby TrueHD + Dolby Atmos", AudioCodec::TrueHd),
+        ("eac3", "Dolby Digital Plus + Dolby Atmos", AudioCodec::Eac3),
+    ] {
+        let analysis = MediaFileAnalysis {
+            audio_streams: vec![crate::AudioStreamDetail {
+                codec: Some(codec.into()),
+                profile: Some(profile.into()),
+                channels: Some(8),
+                language: None,
+                name: None,
+                bitrate_kbps: None,
+            }],
+            ..Default::default()
+        };
+        let native_file = crate::TitleMediaFile {
+            scene_name: Some(parsed.raw_title.clone()),
+            audio_streams: analysis.audio_streams.clone(),
+            ..Default::default()
+        };
+        let before = announced_parse_from_media_file(&native_file);
+        assert_eq!(before.audio, Some(AudioCodec::Aac));
+        let (native, _) = crate::post_download_gate::rescore_parsed_from_analysis(
+            &before,
+            Some(&analyzed_facts_from_media_file(&native_file).analysis),
+        );
+        assert_eq!(native.audio, Some(expected));
+        assert!(native.is_atmos);
+
+        let file = crate::TitleMediaFile {
+            scene_name: Some(parsed.raw_title.clone()),
+            arr_file_evidence: Some(Box::new(crate::ArrFileEvidence {
+                media: analysis,
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let arr = announced_parse_from_media_file(&file);
+        assert_eq!(arr.audio, Some(expected));
+        assert!(arr.is_atmos);
+    }
+}
+
+#[test]
+fn arr_file_evidence_uses_local_probe_even_when_facts_are_absent() {
+    let unprobed = crate::TitleMediaFile {
+        scene_name: Some("Portmere.2024.2160p.BluRay.DV.TrueHD.Atmos-GRP".into()),
+        quality_label: Some("2160p".into()),
+        resolution: Some("2160p".into()),
+        video_codec_parsed: Some(VideoCodec::H265),
+        arr_file_evidence: Some(Box::new(crate::ArrFileEvidence {
+            source: Some(crate::release_parser::ReleaseSource::BluRay),
+            is_remux: Some(true),
+            atmos: Some(true),
+            media: MediaFileAnalysis {
+                video_width: Some(3840),
+                video_height: Some(2160),
+                video_hdr_format: Some("DV HDR10+".into()),
+                audio_languages: vec!["eng".into()],
+                ..Default::default()
+            },
+            ..Default::default()
+        })),
+        ..Default::default()
+    };
+    let arr = announced_parse_from_media_file(&unprobed);
+    assert!(arr.is_atmos && arr.is_dolby_vision && arr.is_hdr10plus && arr.has_hdr_fallback);
+    assert_eq!(arr.languages_audio, ["eng"]);
+
+    let probed = crate::TitleMediaFile {
+        scan_status: "scanned".into(),
+        ..unprobed
+    };
+    let parsed = announced_parse_from_media_file(&probed);
+    assert_eq!(parsed.quality.as_deref(), Some("2160p"));
+    assert_eq!(parsed.video_codec, Some(VideoCodec::H265));
+    assert!(!parsed.is_atmos && !parsed.is_dolby_vision && !parsed.has_hdr_fallback);
+    assert!(parsed.languages_audio.is_empty());
+
+    let measured = crate::TitleMediaFile {
+        video_width: Some(1920),
+        video_height: Some(1080),
+        video_codec: Some(VideoCodec::H264),
+        audio_codec: Some("AAC".into()),
+        ..probed
+    };
+    let parsed = announced_parse_from_media_file(&measured);
+    assert_eq!(parsed.quality.as_deref(), Some("1080p"));
+    assert_eq!(parsed.video_codec, Some(VideoCodec::H264));
+    assert_eq!(parsed.audio, Some(crate::release_parser::AudioCodec::Aac));
+    assert!(!parsed.is_atmos && !parsed.is_dolby_vision && !parsed.has_hdr_fallback);
+    assert!(parsed.languages_audio.is_empty());
+    assert_eq!(parsed.source, arr.source);
+    assert!(parsed.is_remux);
+    let rule_file = analyzed_facts_from_media_file(&measured)
+        .rule_file_doc
+        .unwrap();
+    assert_eq!(rule_file.dovi_profile, None);
+    assert!(rule_file.audio_languages.is_empty());
 }
 
 /// **The round-trip invariant.** Re-deriving an incumbent's bar from its row

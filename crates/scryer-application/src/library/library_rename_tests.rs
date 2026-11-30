@@ -1388,6 +1388,7 @@ fn test_media_file(path: &str) -> TitleMediaFile {
         original_file_path: None,
         release_hash: None,
         release_listing_json: None,
+        arr_file_evidence: None,
     }
 }
 

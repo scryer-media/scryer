@@ -1062,7 +1062,24 @@ fn size_claim_mismatch(announced: Option<i64>, actual: i64) -> bool {
 /// at import, so an incumbent bar derived without them would sit below the score
 /// its own file was written with, and every candidate would look like an upgrade.
 pub(crate) fn analyzed_facts_from_media_file(file: &crate::TitleMediaFile) -> AnalyzedFacts {
-    let analysis = MediaFileAnalysis {
+    let analysis = match (&file.arr_file_evidence, file.has_published_local_analysis()) {
+        (Some(evidence), false) => evidence.media.clone(),
+        _ => local_media_analysis(file),
+    };
+    let rule_file_doc = crate::user_rule_input::file_doc_from_analysis(&analysis);
+
+    AnalyzedFacts {
+        analysis,
+        // The analyzed pass sets the bar (`total` collapses to it), so it must
+        // score the same size the import scored: the announced size inside
+        // the overhead band, the real size otherwise.
+        actual_size_bytes: size_basis_bytes(file.size_bytes, file.announced_size_bytes),
+        rule_file_doc: Some(rule_file_doc),
+    }
+}
+
+fn local_media_analysis(file: &crate::TitleMediaFile) -> MediaFileAnalysis {
+    MediaFileAnalysis {
         details: file.analysis_details.clone(),
         video_codec: file.video_codec,
         video_width: file.video_width,
@@ -1087,16 +1104,6 @@ pub(crate) fn analyzed_facts_from_media_file(file: &crate::TitleMediaFile) -> An
         duration_seconds: file.duration_seconds,
         num_chapters: file.num_chapters,
         container_format: file.container_format.clone(),
-    };
-    let rule_file_doc = crate::user_rule_input::file_doc_from_analysis(&analysis);
-
-    AnalyzedFacts {
-        analysis,
-        // The analyzed pass sets the bar (`total` collapses to it), so it must
-        // score the same size the import scored: the announced size inside
-        // the overhead band, the real size otherwise.
-        actual_size_bytes: size_basis_bytes(file.size_bytes, file.announced_size_bytes),
-        rule_file_doc: Some(rule_file_doc),
     }
 }
 
@@ -1108,18 +1115,30 @@ pub(crate) fn analyzed_facts_from_media_file(file: &crate::TitleMediaFile) -> An
 pub(crate) fn announced_parse_from_media_file(
     file: &crate::TitleMediaFile,
 ) -> ParsedReleaseMetadata {
+    parse_stored_release(file, None)
+}
+
+fn parse_stored_release(
+    file: &crate::TitleMediaFile,
+    analysis: Option<&MediaFileAnalysis>,
+) -> ParsedReleaseMetadata {
     let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
     let fallback = path
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or_default();
-    let raw_title = file
+    let arr = file.arr_file_evidence.as_deref();
+    let mut parsed = file
         .grabbed_release_title
         .as_deref()
-        .or(file.scene_name.as_deref())
-        .unwrap_or(fallback);
-
-    let mut parsed = crate::release_parser::parse_release_metadata(raw_title);
+        .or_else(|| arr?.grabbed_release_title.as_deref())
+        .map(crate::release_parser::parse_release_metadata)
+        .or_else(|| arr?.preferred_member_release())
+        .unwrap_or_else(|| {
+            crate::release_parser::parse_release_metadata(
+                file.scene_name.as_deref().unwrap_or(fallback),
+            )
+        });
 
     if let Some(quality) = file
         .quality_label
@@ -1136,7 +1155,7 @@ pub(crate) fn announced_parse_from_media_file(
         .audio_codec_parsed
         .as_deref()
         .or(file.audio_codec.as_deref())
-        .and_then(crate::release_parser::AudioCodec::parse)
+        .and_then(crate::media::release_labels::parse_analysis_audio_codec)
     {
         parsed.audio = Some(codec);
     }
@@ -1163,7 +1182,147 @@ pub(crate) fn announced_parse_from_media_file(
         parsed.edition = Some(edition.clone());
     }
 
+    if let Some(arr) = arr {
+        if let Some(source) = arr.source {
+            parsed.source = Some(source);
+            parsed.is_bd_disk = source == crate::release_parser::ReleaseSource::BrDisk;
+        }
+        if let Some(remux) = arr.is_remux {
+            parsed.is_remux = remux;
+        }
+        // Arr's original version does not override an explicit anime version
+        // in the file name. The parser has its own scoring rank for that tag.
+        if let Some(revision) = arr.revision
+            && !(revision.version == 0 && parsed.anime_version.is_some_and(|version| version > 1))
+        {
+            parsed.revision = revision.version;
+            // The release parser includes REPACK in its proper-upload flag.
+            parsed.is_proper_upload = revision.is_proper || revision.is_repack;
+            parsed.is_repack = revision.is_repack;
+        }
+        if file.has_published_local_analysis() {
+            // Remux, source, identity and revision describe the release.
+            // The probe owns technical facts. Keep the stored resolution and
+            // video codec labels when it could not measure those fields.
+            parsed.quality = crate::types::stored_quality_label(
+                file.resolution.as_deref(),
+                file.quality_label.as_deref(),
+            )
+            .map(str::to_owned);
+            parsed.video_codec = file.video_codec_parsed;
+            parsed.video_encoding = None;
+            parsed.audio = None;
+            parsed.audio_codecs.clear();
+            parsed.audio_channels = None;
+            parsed.languages_audio.clear();
+            parsed.languages_subtitles.clear();
+            parsed.is_dual_audio = false;
+            parsed.is_multi_audio = false;
+            parsed.is_atmos = false;
+            parsed.is_dolby_vision = false;
+            parsed.detected_hdr = false;
+            parsed.has_hdr_fallback = false;
+            parsed.is_hdr10plus = false;
+            parsed.is_hlg = false;
+            parsed.is_10bit = false;
+            parsed.fps = None;
+            match analysis {
+                Some(analysis) => apply_arr_media_parse(&mut parsed, analysis, None),
+                None => apply_arr_media_parse(&mut parsed, &local_media_analysis(file), None),
+            }
+        } else {
+            apply_arr_media_parse(&mut parsed, &arr.media, arr.atmos);
+        }
+    }
+
     parsed
+}
+
+fn apply_arr_media_parse(
+    parsed: &mut ParsedReleaseMetadata,
+    media: &MediaFileAnalysis,
+    reported_atmos: Option<bool>,
+) {
+    let labels = media.derived_labels();
+    if let Some(quality) = labels.resolution {
+        parsed.quality = Some(quality);
+    }
+    if let Some(codec) = labels.video_codec {
+        parsed.video_codec = Some(codec);
+    }
+    if let Some(depth) = media.video_bit_depth {
+        parsed.is_10bit = depth >= 10;
+    }
+    if let Some(fps) = media
+        .video_frame_rate
+        .as_deref()
+        .and_then(|rate| rate.parse().ok())
+    {
+        parsed.fps = Some(fps);
+    }
+    if media.video_hdr_format.is_some() || media.dovi_profile.is_some() {
+        let hdr = media
+            .video_hdr_format
+            .as_deref()
+            .unwrap_or_default()
+            .to_ascii_uppercase();
+        parsed.is_dolby_vision = hdr.split_whitespace().any(|word| word == "DV")
+            || hdr.contains("DOLBY VISION")
+            || media.dovi_profile.is_some();
+        parsed.is_hdr10plus = hdr.contains("HDR10+") || hdr.contains("HDR10PLUS");
+        parsed.is_hlg = hdr.contains("HLG") || media.dovi_bl_compat_id == Some(4);
+        parsed.has_hdr_fallback =
+            hdr.contains("HDR10") || matches!(media.dovi_bl_compat_id, Some(1 | 6));
+        parsed.detected_hdr = hdr.contains("HDR") || parsed.is_hlg || parsed.has_hdr_fallback;
+    }
+    if let Some(codec) = labels
+        .audio_codec
+        .as_deref()
+        .and_then(crate::media::release_labels::parse_analysis_audio_codec)
+    {
+        parsed.audio = Some(codec);
+    }
+    if let Some(channels) = labels.audio_channels {
+        parsed.audio_channels = Some(channels);
+    }
+    if !media.audio_streams.is_empty() {
+        parsed.audio_codecs = media
+            .audio_streams
+            .iter()
+            .filter_map(|track| {
+                scryer_media_types::normalize_audio_codec_for_release(
+                    track.codec.as_deref(),
+                    track.profile.as_deref(),
+                )
+                .as_deref()
+                .and_then(crate::media::release_labels::parse_analysis_audio_codec)
+            })
+            .collect();
+        parsed.is_dual_audio = media.audio_streams.len() > 1;
+        parsed.is_multi_audio = media.has_multiaudio || parsed.is_dual_audio;
+    } else if media.has_multiaudio {
+        parsed.is_multi_audio = true;
+    }
+    if let Some(atmos) = reported_atmos.or_else(|| {
+        labels
+            .audio_codec
+            .as_deref()
+            .map(|codec| codec.contains("Atmos"))
+    }) {
+        parsed.is_atmos = atmos;
+    }
+    if !media.audio_streams.is_empty() || !media.audio_languages.is_empty() {
+        parsed.languages_audio = crate::media::language_preference::file_audio_languages(
+            &media.audio_streams,
+            &media.audio_languages,
+            &[],
+        );
+    }
+    if !media.subtitle_streams.is_empty() || !media.subtitle_languages.is_empty() {
+        parsed
+            .languages_subtitles
+            .clone_from(&media.subtitle_languages);
+    }
 }
 
 pub(crate) fn audio_channels_label(channels: i32) -> String {
@@ -1233,11 +1392,12 @@ pub(crate) fn size_basis_bytes(landed: i64, announced: Option<i64>) -> i64 {
 /// instant, so the bar never moves with the clock. A row without a snapshot
 /// scores with every listing fact unknown, exactly as before.
 pub(crate) fn evidence_from_media_file(file: &crate::TitleMediaFile) -> ReleaseEvidence {
+    let analyzed = analyzed_facts_from_media_file(file);
     ReleaseEvidence::announced(
-        announced_parse_from_media_file(file),
+        parse_stored_release(file, Some(&analyzed.analysis)),
         Some(size_basis_bytes(file.size_bytes, file.announced_size_bytes)),
     )
-    .with_analysis(analyzed_facts_from_media_file(file))
+    .with_analysis(analyzed)
     .with_listing(ListingFacts::grabbed_from_json(
         file.release_listing_json.as_deref(),
     ))

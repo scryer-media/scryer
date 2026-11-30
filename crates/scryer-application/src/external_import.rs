@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::RwLock;
 
+mod files;
+pub use files::ArrSourceFile;
+
 pub const EXTERNAL_IMPORT_HOST_RPS_LANE: &str = "external_import";
 pub const EXTERNAL_IMPORT_HOST_RPS_PROFILE: HostRpsProfile = HostRpsProfile::limited(200.0, 200);
 
@@ -102,6 +105,8 @@ pub struct ArrMovie {
     pub root_folder_path: String,
     pub path: Option<String>,
     pub file_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_evidence: Option<ArrSourceFile>,
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
     pub monitored: bool,
@@ -158,6 +163,8 @@ pub struct ArrEpisode {
     pub season_number: i32,
     pub episode_number: i32,
     pub file_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_evidence: Option<ArrSourceFile>,
     pub monitored: bool,
 }
 
@@ -856,6 +863,7 @@ impl ExternalArrClient {
                     id,
                     root_folder_path,
                     file_path: arr_nested_file_path(item.get("movieFile"), path.as_deref()),
+                    file_evidence: files::embedded_file(item, id, ExternalArrApiBucket::RadarrV6),
                     path,
                     tmdb_id: value_str_or_number(item.get("tmdbId")),
                     imdb_id: item
@@ -992,6 +1000,11 @@ impl ExternalArrClient {
                     season_number,
                     episode_number,
                     file_path: arr_nested_file_path(item.get("episodeFile"), series_path),
+                    file_evidence: files::embedded_file(
+                        item,
+                        series_id,
+                        ExternalArrApiBucket::SonarrV4,
+                    ),
                     monitored: item
                         .get("monitored")
                         .and_then(Value::as_bool)

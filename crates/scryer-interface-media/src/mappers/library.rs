@@ -482,6 +482,9 @@ pub fn from_library_scan_summary(summary: LibraryScanSummary) -> LibraryScanSumm
         imported: summary.imported as i32,
         skipped: summary.skipped as i32,
         unmatched: summary.unmatched as i32,
+        arr_files_direct: summary.arr_files_direct as i32,
+        arr_files_from_history: summary.arr_files_from_history as i32,
+        arr_files_conflicted: summary.arr_files_conflicted as i32,
     }
 }
 

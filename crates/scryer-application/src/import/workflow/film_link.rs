@@ -366,6 +366,7 @@ pub(crate) fn linked_row_input(
         original_file_path: source.original_file_path.clone(),
         release_hash: source.release_hash.clone(),
         release_listing_json: source.release_listing_json.clone(),
+        arr_file_evidence: source.arr_file_evidence.clone(),
     }
 }
 

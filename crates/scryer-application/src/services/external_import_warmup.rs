@@ -130,6 +130,9 @@ pub struct ExternalImportArrSourceWarmupResult {
     pub metadata_providers: Vec<crate::external_import::ArrMetadataProvider>,
     pub quality_profiles: Vec<crate::external_import::ArrQualityProfile>,
     pub signal_warnings: Vec<String>,
+    pub file_evidence_direct: i32,
+    pub file_evidence_from_history: i32,
+    pub file_evidence_partial: bool,
     pub download_clients: Vec<crate::external_import::ArrDownloadClient>,
     pub indexers: Vec<crate::external_import::ArrIndexer>,
 }

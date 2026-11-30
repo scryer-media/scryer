@@ -64,7 +64,7 @@ jq -n --arg a "$SONARR_SESSION" --arg b "$RADARR_SESSION" --arg p "$PROWLARR_SES
     prowlarrWarmupSessionId: (if $p == "" then null else $p end)}}' > p.json
 poll "$O/ExternalImportPreviewStatus.graphql" p.json \
   '[.data.previewExternalImport.arrSources[].status] | length > 0 and all(IN("COMPLETED","FAILED","CANCELED"))' 5 > pstatus.json
-jq -c '.data.previewExternalImport | {prowlarrConnected, sources: [.arrSources[] | {kind, status, error}]}' pstatus.json
+jq -c '.data.previewExternalImport | {prowlarrConnected, sources: [.arrSources[] | {kind, status, error, fileEvidenceDirect, fileEvidenceFromHistory, fileEvidencePartial}]}' pstatus.json
 gql "$O/ExternalImportPreviewRoots.graphql" p.json > roots.json
 jq -c '[.data.previewExternalImport.rootFolders[] | [.kind, .arrRootPath]]' roots.json
 ```
@@ -217,4 +217,13 @@ jq -c '.data.libraryScanSession | {status, summary}' sdone.json
 
 `external-import-monitor-apply` is a fixed name, not the finalize session. It
 tells the scan to apply arr's monitored states and the scan hints finalize
-staged.
+staged. Files qualify when their mapped path, size and title identity match. For an existing
+file without a grabbed release name, indexer source or prior Arr evidence, the
+scan fills empty release fields and preserves its role and episode links.
+The scan skips and counts conflicts, continues with other titles, and applies
+monitored state. It ignores an unfinished snapshot and leaves it in place.
+Scryer's scan uses measured media details. If it cannot determine resolution or
+video codec, it keeps the stored label for that field. The
+release name, group, source classification and revision remain available for upgrade
+decisions. The scan summary reports direct matches, matches supplemented by linked
+download history and files whose evidence conflicted.

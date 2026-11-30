@@ -520,4 +520,7 @@ export type LibraryScanSummary = {
   imported: number;
   skipped: number;
   unmatched: number;
+  arrFilesDirect?: number;
+  arrFilesFromHistory?: number;
+  arrFilesConflicted?: number;
 };

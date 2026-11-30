@@ -63,6 +63,8 @@ pub use download_identity::{
     accepted_download_submission_identity, download_id_from_info_hash,
     download_submission_identity_is_empty, normalize_torrent_info_hash, observed_download_identity,
 };
+#[path = "import/arr_file_snapshot.rs"]
+pub mod arr_file_snapshot;
 pub mod error_reasons;
 pub mod escalation_backoff;
 mod events;
@@ -444,7 +446,8 @@ pub use catalog::workflow::{
 };
 pub use contracts::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeStatesQuery,
-    AcquisitionScopeStatusTally, ActivityWindowCounts, AudioStreamDetail, BlocklistMatch,
+    AcquisitionScopeStatusTally, ActivityWindowCounts, ArrFileEvidence, ArrFileOrigin,
+    ArrFileReleaseType, ArrReleaseRevision, AudioStreamDetail, BlocklistMatch,
     CanonicalDownloadIdentityDisposition, ClaimedMediaFile, ClientJobLocator, CollectionUpdate,
     ConfirmMediaIssue, DashboardActivityStats, DeleteExecutionConfirmation,
     DownloadClientAddRequest, DownloadClientBindingRecord, DownloadClientConfigUpdate,

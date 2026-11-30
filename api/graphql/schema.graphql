@@ -7318,6 +7318,18 @@ type ExternalImportArrSourcePayload {
 	Connection or warmup error, or null on success.
 	"""
 	error: String
+	"""
+	Files with evidence from the current Arr file record.
+	"""
+	fileEvidenceDirect: Int!
+	"""
+	Files supplemented with evidence from linked Arr history.
+	"""
+	fileEvidenceFromHistory: Int!
+	"""
+	Whether any file-detail or history request was incomplete.
+	"""
+	fileEvidencePartial: Boolean!
 }
 
 """
@@ -11833,6 +11845,18 @@ type LibraryScanSummaryPayload {
 	Number left unmatched.
 	"""
 	unmatched: Int!
+	"""
+	New files enriched from the current Arr file record.
+	"""
+	arrFilesDirect: Int!
+	"""
+	New files enriched with linked Arr history.
+	"""
+	arrFilesFromHistory: Int!
+	"""
+	Files whose Arr evidence was skipped because it conflicted.
+	"""
+	arrFilesConflicted: Int!
 }
 
 """

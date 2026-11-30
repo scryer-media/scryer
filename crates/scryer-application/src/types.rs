@@ -580,6 +580,7 @@ fn library_scan_hints_examined_by<R>(work: impl FnOnce() -> R) -> (R, u64) {
 #[derive(Clone, Debug, Default)]
 pub struct LibraryScanHintSet {
     inner: Arc<LibraryScanHintIndex>,
+    pub(crate) arr_files: Option<Arc<crate::arr_file_snapshot::ArrFileSnapshot>>,
 }
 
 impl PartialEq for LibraryScanHintSet {
@@ -1049,9 +1050,58 @@ pub struct TitleMediaFile {
     /// `None` for rows written before the column existed, scanned files, and
     /// adopted downloads.
     pub release_listing_json: Option<String>,
+    /// Supplemental release and media facts reported by Arr for this file.
+    pub arr_file_evidence: Option<Box<crate::ArrFileEvidence>>,
 }
 
 impl TitleMediaFile {
+    pub(crate) fn has_published_local_analysis(&self) -> bool {
+        self.analysis_details.revision > 0 || self.scan_status == "scanned"
+    }
+
+    /// Project imported MediaInfo into the file summary while local analysis
+    /// is pending. The probe's status and detailed report are independent.
+    #[must_use]
+    pub fn with_arr_media_fallback(mut self) -> Self {
+        if self.has_published_local_analysis() {
+            return self;
+        }
+        let Some(evidence) = &self.arr_file_evidence else {
+            return self;
+        };
+        let media = &evidence.media;
+        let labels = media.derived_labels();
+        self.resolution = labels.resolution.or(self.resolution);
+        self.video_codec_parsed = labels.video_codec.or(self.video_codec_parsed);
+        self.audio_codec_parsed = labels.audio_codec.or(self.audio_codec_parsed);
+        self.audio_channels_parsed = labels.audio_channels.or(self.audio_channels_parsed);
+        self.video_codec = media.video_codec;
+        self.video_width = media.video_width;
+        self.video_height = media.video_height;
+        self.video_bitrate_kbps = media.video_bitrate_kbps;
+        self.video_bit_depth = media.video_bit_depth;
+        self.video_hdr_format = media.video_hdr_format.clone();
+        self.dovi_profile = media.dovi_profile;
+        self.dovi_bl_compat_id = media.dovi_bl_compat_id;
+        self.video_frame_rate = media.video_frame_rate.clone();
+        self.video_profile = media.video_profile.clone();
+        self.audio_codec = media.audio_codec.clone();
+        self.audio_profile = media.audio_profile.clone();
+        self.audio_channels = media.audio_channels;
+        self.audio_bitrate_kbps = media.audio_bitrate_kbps;
+        self.audio_languages.clone_from(&media.audio_languages);
+        self.audio_streams.clone_from(&media.audio_streams);
+        self.subtitle_languages
+            .clone_from(&media.subtitle_languages);
+        self.subtitle_codecs.clone_from(&media.subtitle_codecs);
+        self.subtitle_streams.clone_from(&media.subtitle_streams);
+        self.has_multiaudio = media.has_multiaudio;
+        self.duration_seconds = media.duration_seconds;
+        self.num_chapters = media.num_chapters;
+        self.container_format = media.container_format.clone();
+        self
+    }
+
     /// The view of this file an actor without privileged library access may
     /// see: the file name without its directory, and none of the acquisition
     /// provenance (release names, indexer, scoring, grab time, original path).
@@ -1068,6 +1118,7 @@ impl TitleMediaFile {
         self.acquisition_score = None;
         self.release_hash = None;
         self.release_listing_json = None;
+        self.arr_file_evidence = None;
         self.grabbed_at = None;
         self
     }

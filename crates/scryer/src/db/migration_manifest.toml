@@ -4594,3 +4594,20 @@ kind = "sql"
 file = "postgres/migrations/0373_discovery_title_origin_language.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 374
+description = "matched Arr file evidence"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0374_arr_file_evidence.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0374_arr_file_evidence.sql"
+engine = "postgres"
+scope = "all"

@@ -1579,6 +1579,7 @@ impl AppUseCase {
                 series_movie_link_id: None,
                 snapshot,
                 record: PlannedTitleScanRecord::New,
+                arr_file: None,
                 // The episodes were picked by hand. Recording the source path
                 // marks the row as placed on purpose, the way every import
                 // does, so a later scan never replaces these links with the
@@ -1593,7 +1594,7 @@ impl AppUseCase {
             &mut external_subtitle_cache,
             &mut episode_completions,
         )
-        .await;
+        .await?;
         episode_completions.complete(self, &title.id).await;
 
         if !library_scan_summary_has_pending_import_success(&summary) {

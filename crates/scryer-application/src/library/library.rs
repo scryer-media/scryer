@@ -404,10 +404,11 @@ impl TitleScanProgressDelta {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct TitleScanFinalizeOutcome {
     progress: TitleScanProgressDelta,
     title_updated: bool,
+    file_id: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -1984,7 +1985,35 @@ impl AppUseCase {
         let cancel_token = self
             .library_scan_cancellation_token(&request.session_id)
             .await;
-        let should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full;
+        let mut should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full;
+        let mut scan_hints = request.scan_hints.clone();
+        let arr_files = if should_apply_import_monitor_snapshot {
+            match self
+                .load_pending_arr_file_snapshot(
+                    &request.library_id,
+                    &request.facet,
+                    cancel_token.as_ref(),
+                )
+                .await
+            {
+                Ok(arr_files) => arr_files,
+                Err(error) => {
+                    warn!(library_id = %request.library_id, %error, "skipping unreadable Arr import snapshot");
+                    should_apply_import_monitor_snapshot = false;
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let arr_run_id = arr_files
+            .as_ref()
+            .map(|snapshot| snapshot.run_id().to_owned());
+        if let Some(arr_files) = arr_files {
+            scan_hints
+                .get_or_insert_with(LibraryScanHintSet::new)
+                .arr_files = Some(arr_files);
+        }
         let summary = self
             .execute_started_library_scan_session(
                 &request.actor,
@@ -1994,7 +2023,7 @@ impl AppUseCase {
                 &request.session_id,
                 request.mode.clone(),
                 cancel_token.clone(),
-                request.scan_hints.clone(),
+                scan_hints,
             )
             .await?;
         if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -2004,8 +2033,8 @@ impl AppUseCase {
         } else {
             if should_apply_import_monitor_snapshot {
                 let warning_message = match self
-                    .apply_pending_external_import_monitor_snapshot_for_library(
-                        &request.facet, &request.library_id,
+                    .consume_external_import_monitor_snapshot_after_scan(
+                        &request.facet, &request.library_id, arr_run_id.as_deref(),
                     ).await {
                     Ok(report) if report.has_failures() => Some(format!(
                         "Imported monitoring state had failures ({} entries failed, {} chunks unprocessed{}). Failed or interrupted items will not be retried.",

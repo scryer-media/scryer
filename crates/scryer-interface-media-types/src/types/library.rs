@@ -508,6 +508,12 @@ pub struct LibraryScanSummaryPayload {
     pub skipped: i32,
     /// Number left unmatched.
     pub unmatched: i32,
+    /// New files enriched from the current Arr file record.
+    pub arr_files_direct: i32,
+    /// New files enriched with linked Arr history.
+    pub arr_files_from_history: i32,
+    /// Files whose Arr evidence was skipped because it conflicted.
+    pub arr_files_conflicted: i32,
 }
 
 #[derive(SimpleObject, Clone)]
