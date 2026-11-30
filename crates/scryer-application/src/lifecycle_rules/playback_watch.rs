@@ -76,9 +76,9 @@ impl LifecycleProgressRuleCache {
 
 /// The (rule, title) evaluations the watcher owes: added when someone's live
 /// reach in a title moves further, settled only once that rule's evaluation
-/// of that title succeeded. A rule already running, a failed evaluation or a
-/// failed title read leaves them for the next tick. Dropped when the rule no
-/// longer reads progress, when nobody has live reach in the title any more,
+/// of that title succeeded. A rule already running, a failed evaluation, a
+/// failed subject of that title or a failed title read leaves them for the
+/// next tick. Dropped when the rule no longer reads progress, when nobody has live reach in the title any more,
 /// or when the title's facet is turned off.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LifecyclePlaybackPending {
@@ -320,9 +320,14 @@ impl AppUseCase {
             {
                 Ok(report) => {
                     tick.rules_evaluated += report.rules_evaluated;
+                    // A title with a failed subject stays owed; the rest
+                    // of the rule's titles are settled.
                     pending.settle(
                         rule_set_id,
-                        rule_titles.iter().map(|title| title.id.as_str()),
+                        rule_titles
+                            .iter()
+                            .map(|title| title.id.as_str())
+                            .filter(|id| !report.failed_title_ids.contains(*id)),
                     );
                 }
                 Err(error) => {

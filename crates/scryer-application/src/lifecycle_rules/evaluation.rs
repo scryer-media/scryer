@@ -349,6 +349,12 @@ pub struct LifecycleEvaluationReport {
     pub candidates_superseded: i64,
     pub candidates_excluded: i64,
     pub candidates_held: i64,
+    /// Subjects whose evaluation or write failed. Each was skipped on its
+    /// own; the rules they belong to still count as evaluated.
+    pub subject_errors: i64,
+    /// The titles those failed subjects belong to.
+    #[serde(skip)]
+    pub failed_title_ids: HashSet<String>,
     /// Lease bookkeeping (spec 0003 FR-041). Both counts are produced before
     /// the evaluation gate is even read, because a lease's clock is not an
     /// opinion the operator armed: it runs whether or not any rule is allowed
@@ -359,7 +365,7 @@ pub struct LifecycleEvaluationReport {
 
 /// Per-rule tallies, kept separate from the report so one rule's failure cannot
 /// corrupt another rule's counts.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct RuleCounts {
     evaluated: i64,
     matched: i64,
@@ -371,6 +377,8 @@ struct RuleCounts {
     superseded: i64,
     excluded: i64,
     held: i64,
+    /// Titles with a subject counted in `errors`.
+    failed_titles: HashSet<String>,
 }
 
 // ── Gates ───────────────────────────────────────────────────────────────────
@@ -1048,6 +1056,8 @@ impl AppUseCase {
                     report.candidates_superseded += counts.superseded;
                     report.candidates_excluded += counts.excluded;
                     report.candidates_held += counts.held;
+                    report.subject_errors += counts.errors;
+                    report.failed_title_ids.extend(counts.failed_titles);
                 }
                 Err(error) => {
                     report.rules_failed += 1;
@@ -1102,6 +1112,8 @@ impl AppUseCase {
         report.candidates_superseded = counts.superseded;
         report.candidates_excluded = counts.excluded;
         report.candidates_held = counts.held;
+        report.subject_errors = counts.errors;
+        report.failed_title_ids = counts.failed_titles;
         Ok(report)
     }
 
@@ -1613,6 +1625,7 @@ impl AppUseCase {
                             // row.
                             incomplete = true;
                             counts.errors += 1;
+                            counts.failed_titles.insert(title.id.clone());
                             warn!(
                                 rule_set_id = rule_set.id.as_str(),
                                 title_id = title.id.as_str(),
@@ -1634,6 +1647,7 @@ impl AppUseCase {
                 }
                 *incomplete = true;
                 counts.errors += 1;
+                counts.failed_titles.insert(title.id.clone());
                 warn!(
                     rule_set_id = rule_set.id.as_str(),
                     title_id = title.id.as_str(),
@@ -1655,6 +1669,7 @@ impl AppUseCase {
                         .await
                 {
                     counts.errors += 1;
+                    counts.failed_titles.insert(title.id.clone());
                     warn!(
                         rule_set_id = rule_set.id.as_str(),
                         title_id = title.id.as_str(),
@@ -2041,6 +2056,7 @@ impl AppUseCase {
                         "could not read a started lifecycle delete; holding its candidate"
                     );
                     counts.errors += 1;
+                    counts.failed_titles.insert(title.id.clone());
                     *incomplete = true;
                     candidates
                         .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
@@ -2136,6 +2152,7 @@ impl AppUseCase {
             // No record means the rule errored for this subject. An error is
             // never rendered as a no-match, so it holds exactly like unknown.
             counts.errors += 1;
+            counts.failed_titles.insert(title.id.clone());
             *incomplete = true;
             if let Some(candidate) = active {
                 candidates
