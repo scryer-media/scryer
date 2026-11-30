@@ -211,7 +211,7 @@ impl ApplyFileChunks {
     fn next_index(&self, library_id: &str) -> i32 {
         self.libraries
             .get(library_id)
-            .map_or(0, |(_, index)| *index)
+            .map_or_default(|(_, index)| *index)
     }
 
     async fn mark_ready(
@@ -2297,12 +2297,10 @@ impl ExternalImportMutations {
         source_order.sort_by(|left, right| {
             let left_source = source_results
                 .get(left)
-                .map(|source| source.source_key.as_str())
-                .unwrap_or_default();
+                .map_or_default(|source| source.source_key.as_str());
             let right_source = source_results
                 .get(right)
-                .map(|source| source.source_key.as_str())
-                .unwrap_or_default();
+                .map_or_default(|source| source.source_key.as_str());
             left_source.cmp(right_source).then_with(|| left.cmp(right))
         });
         let source_roots = source_results
