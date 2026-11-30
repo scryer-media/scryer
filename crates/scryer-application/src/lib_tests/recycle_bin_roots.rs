@@ -2616,6 +2616,7 @@ fn separate_copy_receipt(
 /// Run the reported file's own step of a confirmed recycle: reserve its
 /// entry, save the receipt and move it, allowing `linked_copy` as its other
 /// name.
+#[cfg(unix)]
 async fn recycle_reported_name(
     app: &AppUseCase,
     issue: &scryer_domain::MediaIssue,
@@ -2654,6 +2655,7 @@ fn separate(version: &str) -> crate::media_issues::ConfirmedDownloadCopy<'_> {
     }
 }
 
+#[cfg(unix)]
 fn linked(version: &str) -> crate::media_issues::ConfirmedDownloadCopy<'_> {
     crate::media_issues::ConfirmedDownloadCopy {
         version,
