@@ -3326,11 +3326,9 @@ mod tests {
         }
         // No cap on how many hosts a definition names.
         assert_eq!(
-            validate_network_endpoints(&endpoint_response(
-                (0..500)
-                    .map(|n| format!("https://api{n}.example"))
-                    .collect()
-            ))
+            validate_network_endpoints(&endpoint_response(Vec::from_fn(500, |n| format!(
+                "https://api{n}.example"
+            ))))
             .unwrap()
             .len(),
             500
