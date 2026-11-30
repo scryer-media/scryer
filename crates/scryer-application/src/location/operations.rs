@@ -149,15 +149,13 @@ pub(super) fn source_folder_refusal(
         .as_deref()
         .map(str::trim)
         .filter(|path| !path.is_empty())?;
-    let library_roots = library
-        .map(|library| {
-            library
-                .roots
-                .iter()
-                .map(|root| root.path.clone())
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+    let library_roots = library.map_or_default(|library| {
+        library
+            .roots
+            .iter()
+            .map(|root| root.path.clone())
+            .collect::<Vec<_>>()
+    });
     // A library with no roots of its own falls back to the facet defaults
     // elsewhere; here the folder only has to be inside some configured root.
     let library_roots = if library_roots.is_empty() {
@@ -1715,8 +1713,8 @@ impl AppUseCase {
             run.progress_json = serde_json::to_string(&serde_json::json!({
                 "status": status.as_str(),
                 "phase": "completed",
-                "titlesTotal": counters.map(|counters| counters.titles_total).unwrap_or_default(),
-                "titlesProcessed": counters.map(|counters| counters.titles_processed).unwrap_or_default(),
+                "titlesTotal": counters.map_or_default(|counters| counters.titles_total),
+                "titlesProcessed": counters.map_or_default(|counters| counters.titles_processed),
             }))
             .ok();
         }
@@ -2351,8 +2349,7 @@ impl AppUseCase {
             let media_files = media_files_by_title.entry(title.id.clone()).or_default();
             let library_name = libraries
                 .get(&title.library_id)
-                .map(|library| library.name.clone())
-                .unwrap_or_default();
+                .map_or_default(|library| library.name.clone());
             let owner = owners.get(&title.id).cloned();
 
             let mut fact = TitleClassificationFacts::new(

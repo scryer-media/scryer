@@ -443,7 +443,7 @@ impl RuleImportConnection {
         }
         match self.source {
             RuleImportSource::Sonarr | RuleImportSource::Radarr => {
-                let key = self.api_key.as_deref().map(str::trim).unwrap_or_default();
+                let key = self.api_key.as_deref().map_or_default(str::trim);
                 if key.is_empty() {
                     return Err(AppError::validation_refused(
                         refusal::API_KEY_REQUIRED,

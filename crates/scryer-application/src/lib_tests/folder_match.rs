@@ -132,8 +132,7 @@ impl FolderScopedLibraryScanner {
             .lock()
             .await
             .as_ref()
-            .map(|(_, remaining)| *remaining)
-            .unwrap_or_default()
+            .map_or_default(|(_, remaining)| *remaining)
     }
 
     async fn fail_if_armed(&self, root: &str) -> AppResult<()> {

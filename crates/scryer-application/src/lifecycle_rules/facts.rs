@@ -2132,9 +2132,9 @@ struct UserProgress<'a> {
 impl UserProgress<'_> {
     /// Played episodes of `season` that have aired.
     fn watched_aired_in(&self, season: i64, aired: &HashSet<&str>) -> i64 {
-        self.watched.get(&season).map_or(0, |ids| {
-            ids.iter().filter(|id| aired.contains(*id)).count() as i64
-        })
+        self.watched
+            .get(&season)
+            .map_or_default(|ids| ids.iter().filter(|id| aired.contains(*id)).count() as i64)
     }
 
     fn furthest_in(&self, season: i64, places: &HashMap<&str, EpisodePlace>) -> Option<i64> {

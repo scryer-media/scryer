@@ -1468,8 +1468,7 @@ impl AppUseCase {
             .policies
             .get(&actor.id)
             .await?
-            .map(|policy| policy.policy)
-            .unwrap_or_default())
+            .map_or_default(|policy| policy.policy))
     }
 
     /// Every member's list policy, with how many list requests they made in

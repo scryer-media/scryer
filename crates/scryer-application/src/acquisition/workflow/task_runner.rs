@@ -2865,10 +2865,9 @@ async fn commit_season_pack_proposal(
                             .shows
                             .list_episodes_for_collection(collection_id)
                             .await
-                            .map(|episodes| {
+                            .map_or_default(|episodes| {
                                 episodes.into_iter().map(|episode| episode.id).collect()
-                            })
-                            .unwrap_or_default(),
+                            }),
                         SubmissionScope::Title
                         | SubmissionScope::SeriesMovie { .. }
                         | SubmissionScope::Orphan => Vec::new(),
@@ -2892,8 +2891,7 @@ async fn commit_season_pack_proposal(
                         "score": best_pack
                             .quality_profile_decision
                             .as_ref()
-                            .map(|decision| decision.preference_score)
-                            .unwrap_or(0),
+                            .map_or_default(|decision| decision.preference_score),
                         "grabbed_at": now.to_rfc3339(),
                     "download_id": grab.download_id,
                         "season_pack": true,
@@ -2936,8 +2934,7 @@ async fn commit_season_pack_proposal(
                     let pack_score = best_pack
                         .quality_profile_decision
                         .as_ref()
-                        .map(|d| d.preference_score)
-                        .unwrap_or(0);
+                        .map_or_default(|d| d.preference_score);
                     let mut grab_meta = HashMap::new();
                     grab_meta.insert("title_name".to_string(), serde_json::json!(title.name));
                     grab_meta.insert(
@@ -4796,8 +4793,7 @@ async fn process_single_target(
     // results, not used in place of them: substituting converged the scope on a
     // query it never ran.
     let season_extras = search_season
-        .map(|season| cycle.season_candidates(&(title.id.clone(), season)))
-        .unwrap_or_default()
+        .map_or_default(|season| cycle.season_candidates(&(title.id.clone(), season)))
         .into_iter()
         .filter(|candidate| {
             candidate
@@ -5039,8 +5035,7 @@ async fn process_single_target(
         let candidate_score = candidate
             .quality_profile_decision
             .as_ref()
-            .map(|decision| decision.preference_score)
-            .unwrap_or_default();
+            .map_or_default(|decision| decision.preference_score);
         let shared = candidate_carries_auto_decision(
             candidate,
             ReleaseAutoDecisionCode::AmbiguousIdentity,
@@ -5143,8 +5138,7 @@ async fn process_single_target(
         let candidate_score = candidate
             .quality_profile_decision
             .as_ref()
-            .map(|d| d.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|d| d.preference_score);
 
         if !matches!(
             decision_code,
@@ -5694,8 +5688,7 @@ async fn commit_scope_grab(
         let candidate_score = candidate
             .quality_profile_decision
             .as_ref()
-            .map(|decision| decision.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|decision| decision.preference_score);
 
         // An indexer whose monthly limit already refused a grab this cycle
         // is passed over without spending one of the attempts. So is one

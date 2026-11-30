@@ -778,7 +778,10 @@ impl AppUseCase {
                     .map(|view| {
                         view.indexer_id.capacity()
                             + view.name.capacity()
-                            + view.failure_reason.as_ref().map_or(0, String::capacity)
+                            + view
+                                .failure_reason
+                                .as_ref()
+                                .map_or_default(String::capacity)
                     })
                     .sum::<usize>();
             Some(
@@ -879,7 +882,7 @@ impl AppUseCase {
                 ..
             } => (
                 Some(title_for_search.id.clone()),
-                subject.queries.first().map(String::as_str).unwrap_or(""),
+                subject.queries.first().map_or_default(String::as_str),
                 subject.category.as_str(),
             ),
             InteractiveReleaseSearchSubject::Query { query, .. } => (None, query.as_str(), "raw"),

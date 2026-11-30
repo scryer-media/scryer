@@ -454,8 +454,7 @@ fn plan_items(
     preview
         .plan
         .section(kind)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US5.1 ────────────────────────────────────────────────────────────────────

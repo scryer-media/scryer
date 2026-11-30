@@ -87,7 +87,7 @@ impl crate::AppUseCase {
                 manifest
             }
         };
-        let files = manifest.get(title_id).map(Vec::as_slice).unwrap_or(&[]);
+        let files = manifest.get(title_id).map_or_default(Vec::as_slice);
         let offset = usize::try_from(offset.max(0)).unwrap_or(usize::MAX);
         let page: Vec<_> = files.iter().skip(offset).take(50).collect();
         let sources: Vec<_> = page.iter().map(|file| file.source_path.clone()).collect();

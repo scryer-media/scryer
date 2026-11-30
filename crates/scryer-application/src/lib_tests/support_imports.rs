@@ -138,9 +138,7 @@ impl FileImporter for CopyingFileImporter {
                 scryer_domain::ImportStrategy::Move
             }
         };
-        let size_bytes = std::fs::metadata(dest)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let size_bytes = std::fs::metadata(dest).map_or_default(|metadata| metadata.len());
 
         Ok(scryer_domain::ImportFileResult {
             strategy,
@@ -202,9 +200,7 @@ impl FileImporter for ProgressReportingFileImporter {
         progress: Option<crate::ImportFileTransferProgressSender>,
         _permissions: &crate::ImportFilePermissions,
     ) -> AppResult<scryer_domain::ImportFileResult> {
-        let total_bytes = std::fs::metadata(source)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let total_bytes = std::fs::metadata(source).map_or_default(|metadata| metadata.len());
         if let Some(progress) = progress.as_ref() {
             for (phase, bytes) in [
                 (scryer_domain::ImportTransferPhase::Copying, 0),

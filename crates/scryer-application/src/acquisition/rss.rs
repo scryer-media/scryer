@@ -646,7 +646,7 @@ fn merge_rss_indexer_routing<'a>(
             if entry.is_some_and(|entry| !entry.enabled) {
                 continue;
             }
-            let priority = entry.map_or(0, |entry| entry.priority);
+            let priority = entry.map_or_default(|entry| entry.priority);
             target.priority = if target.enabled {
                 target.priority.min(priority)
             } else {
@@ -2233,8 +2233,7 @@ impl AppUseCase {
             let has_episodes = self
                 .facet_registry
                 .get(&title.facet)
-                .map(|h| h.has_episodes())
-                .unwrap_or(false);
+                .map_or_default(|h| h.has_episodes());
 
             // D18: one submission read per title, shared by every scope this
             // pass touches.
@@ -3585,8 +3584,8 @@ impl AppUseCase {
             let decision = candidate.quality_profile_decision.as_ref();
             let facts = crate::admission::CandidateFacts::new(
                 decision.and_then(|decision| decision.tier_index),
-                parsed.map_or(0, crate::acquisition::scoring::revision_rank),
-                decision.map_or(0, |decision| decision.preference_score),
+                parsed.map_or_default(crate::acquisition::scoring::revision_rank),
+                decision.map_or_default(|decision| decision.preference_score),
             )
             .with_profile_policy(
                 parsed.and_then(|parsed| parsed.release_group.as_deref()),
@@ -3625,8 +3624,7 @@ impl AppUseCase {
             let is_allowed = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.allowed)
-                .unwrap_or(false);
+                .map_or_default(|d| d.allowed);
             if is_allowed && dl_snapshot.is_active(&candidate.title) {
                 continue;
             }
@@ -3805,8 +3803,7 @@ impl AppUseCase {
             let candidate_score = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.preference_score)
-                .unwrap_or(0);
+                .map_or_default(|d| d.preference_score);
             if let Some(outcome) = report.external_outcome.as_mut() {
                 outcome.reasons = vec![decision_code.summary().to_owned()];
             }
@@ -4030,8 +4027,7 @@ impl AppUseCase {
         let candidate_score = best
             .quality_profile_decision
             .as_ref()
-            .map(|d| d.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|d| d.preference_score);
 
         let canonical_source = best.canonical_download_source();
         let source_hint = canonical_source.as_ref().map(|(source, _)| source.clone());
@@ -4121,8 +4117,9 @@ impl AppUseCase {
                 .shows
                 .list_episodes_for_collection(collection_id)
                 .await
-                .map(|episodes| episodes.into_iter().map(|episode| episode.id).collect())
-                .unwrap_or_default(),
+                .map_or_default(|episodes| {
+                    episodes.into_iter().map(|episode| episode.id).collect()
+                }),
             SubmissionScope::Title
             | SubmissionScope::SeriesMovie { .. }
             | SubmissionScope::Orphan => Vec::new(),
@@ -4301,7 +4298,7 @@ impl AppUseCase {
                 let winner_revision = best
                     .parsed_release_metadata
                     .as_ref()
-                    .map_or(0, crate::acquisition::scoring::revision_rank);
+                    .map_or_default(crate::acquisition::scoring::revision_rank);
                 let winner_pending = pending_scopes
                     .iter()
                     .find(|(pending, scope)| {
@@ -4339,7 +4336,7 @@ impl AppUseCase {
                         let pending_revision = pending_candidate
                             .parsed_release_metadata
                             .as_ref()
-                            .map_or(0, crate::acquisition::scoring::revision_rank);
+                            .map_or_default(crate::acquisition::scoring::revision_rank);
                         let lower_or_equal = match (winner_tier, pending_tier) {
                             (Some(winner), Some(pending)) => {
                                 winner < pending

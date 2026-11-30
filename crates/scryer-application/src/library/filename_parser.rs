@@ -579,8 +579,7 @@ fn build_library_query_evidence(
     let root = library_root.map(Path::to_path_buf);
     let stem = path
         .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|stem| stem.to_string_lossy().into_owned());
     let file_walk = library_title_walk(stem.as_str());
     let parsed = allow_release_fallback
         .then(|| normalize_release_title_signal(crate::parse_release_metadata(stem.as_str())));
@@ -589,14 +588,13 @@ fn build_library_query_evidence(
     let parsed_queries = parsed
         .as_ref()
         .filter(|_| parsed_has_usable_title_signal)
-        .map(|parsed| {
+        .map_or_default(|parsed| {
             if parsed.normalized_title_variants.is_empty() {
                 vec![parsed.normalized_title.clone()]
             } else {
                 parsed.normalized_title_variants.clone()
             }
-        })
-        .unwrap_or_default();
+        });
 
     let mut queries = Vec::new();
     let mut seen_normalized = HashSet::new();

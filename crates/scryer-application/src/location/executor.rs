@@ -1334,9 +1334,7 @@ impl<'a> LocationOperationRunner<'a> {
                         "verification of {} failed ({}){}",
                         file.destination_path.display(),
                         outcome.as_str(),
-                        detail
-                            .map(|detail| format!(": {detail}"))
-                            .unwrap_or_default()
+                        detail.map_or_default(|detail| format!(": {detail}"))
                     ),
                 ));
             }
@@ -2131,10 +2129,7 @@ impl RunProgress {
     }
 
     fn in_flight_bytes(&self) -> i64 {
-        self.in_flight
-            .as_ref()
-            .map(|(_, bytes)| *bytes)
-            .unwrap_or(0)
+        self.in_flight.as_ref().map_or_default(|(_, bytes)| *bytes)
     }
 
     fn files_done(&self, title_id: &str) -> i64 {

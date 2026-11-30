@@ -561,12 +561,7 @@ impl NameRule {
     /// `None` for a title with no name or no year, which matches nothing.
     fn for_title(title: &Title) -> Option<Self> {
         let tokens = build_title_folder_tokens(title, title.year);
-        let token = |name: &str| {
-            tokens
-                .get(name)
-                .map(|value| value.trim())
-                .unwrap_or_default()
-        };
+        let token = |name: &str| tokens.get(name).map_or_default(|value| value.trim());
         let ids = title
             .external_ids
             .iter()

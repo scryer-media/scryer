@@ -30,7 +30,7 @@ pub(crate) fn category_contains(allowed: &str, candidate: &str) -> bool {
 
 impl RawSearchResultScope {
     pub(super) fn heap_bytes(&self) -> usize {
-        self.categories.as_ref().map_or(0, |values| {
+        self.categories.as_ref().map_or_default(|values| {
             values.capacity() * std::mem::size_of::<String>()
                 + values.iter().map(String::capacity).sum::<usize>()
         })

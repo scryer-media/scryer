@@ -117,8 +117,8 @@ pub(super) struct FlagModifiers {
 
 impl FlagModifiers {
     fn render(self) -> String {
-        let enable = self.enable.map(FlagSwitches::render).unwrap_or_default();
-        let disable = self.disable.map(FlagSwitches::render).unwrap_or_default();
+        let enable = self.enable.map_or_default(FlagSwitches::render);
+        let disable = self.disable.map_or_default(FlagSwitches::render);
         if disable.is_empty() {
             enable
         } else {
@@ -1277,23 +1277,19 @@ fn named_callout(m: &[char]) -> ParseResult<Token> {
             "Named callout tag with empty value not allowed \"{raw}\""
         ));
     }
-    let args: Vec<CalloutArg> = parts
-        .args
-        .as_deref()
-        .map(|args| {
-            args.split(',')
-                .filter(|arg| !arg.is_empty())
-                .map(|arg| {
-                    let digits = arg.strip_prefix(['+', '-']).unwrap_or(arg);
-                    if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
-                        CalloutArg::Number(arg.parse::<f64>().unwrap_or(f64::NAN))
-                    } else {
-                        CalloutArg::Text(arg.to_string())
-                    }
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let args: Vec<CalloutArg> = parts.args.as_deref().map_or_default(|args| {
+        args.split(',')
+            .filter(|arg| !arg.is_empty())
+            .map(|arg| {
+                let digits = arg.strip_prefix(['+', '-']).unwrap_or(arg);
+                if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+                    CalloutArg::Number(arg.parse::<f64>().unwrap_or(f64::NAN))
+                } else {
+                    CalloutArg::Text(arg.to_string())
+                }
+            })
+            .collect()
+    });
     let list = args
         .iter()
         .map(CalloutArg::display)
@@ -2025,7 +2021,7 @@ fn gen_node(node: &Node, in_class: bool, parent: Parent) -> String {
             let prefix = if *atomic {
                 ">".to_string()
             } else {
-                format!("{}:", flags.map(FlagModifiers::render).unwrap_or_default())
+                format!("{}:", flags.map_or_default(FlagModifiers::render))
             };
             format!("(?{prefix}{})", gen_alternatives(body, in_class))
         }
@@ -2043,12 +2039,10 @@ fn gen_node(node: &Node, in_class: bool, parent: Parent) -> String {
             let tag = tag
                 .as_deref()
                 .filter(|tag| !tag.is_empty())
-                .map(|tag| format!("[{tag}]"))
-                .unwrap_or_default();
+                .map_or_default(|tag| format!("[{tag}]"));
             let args = args
                 .as_ref()
-                .map(|args| format!("{{{}}}", args.join(",")))
-                .unwrap_or_default();
+                .map_or_default(|args| format!("{{{}}}", args.join(",")));
             format!("(*{}{tag}{args})", kind.to_uppercase())
         }
         Node::Quantifier {

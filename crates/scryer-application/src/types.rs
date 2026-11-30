@@ -2695,7 +2695,7 @@ impl IndexerSearchResult {
                     .sum(),
             }
         }
-        let optional = |value: &Option<String>| value.as_ref().map_or(0, String::len);
+        let optional = |value: &Option<String>| value.as_ref().map_or_default(String::len);
         let extra = self
             .extra
             .iter()
@@ -2718,8 +2718,14 @@ impl IndexerSearchResult {
                 .map(|attribute| {
                     attribute.name.capacity()
                         + attribute.value.capacity()
-                        + attribute.namespace.as_ref().map_or(0, String::capacity)
-                        + attribute.namespace_uri.as_ref().map_or(0, String::capacity)
+                        + attribute
+                            .namespace
+                            .as_ref()
+                            .map_or_default(String::capacity)
+                        + attribute
+                            .namespace_uri
+                            .as_ref()
+                            .map_or_default(String::capacity)
                 })
                 .sum::<usize>()
             + extra

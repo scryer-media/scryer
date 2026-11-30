@@ -3110,8 +3110,7 @@ fn watchlist_section_titles(composition: &DiscoveryWatchlistComposition) -> Vec<
     composition
         .section
         .as_ref()
-        .map(affinity_section_titles)
-        .unwrap_or_default()
+        .map_or_default(affinity_section_titles)
 }
 
 fn claimed(keys: &[&str]) -> HashSet<String> {

@@ -53,7 +53,7 @@ impl FetchLimits {
 /// for its other fields. Used only to bound what a fetch collects.
 fn item_text_bytes(item: &ListPluginItem) -> usize {
     const FIXED_FIELDS: usize = 64;
-    let optional = |value: &Option<String>| value.as_deref().map_or(0, str::len);
+    let optional = |value: &Option<String>| value.as_deref().map_or_default(str::len);
     FIXED_FIELDS
         + item.item_key.len()
         + optional(&item.title)
@@ -69,7 +69,7 @@ fn item_text_bytes(item: &ListPluginItem) -> usize {
         + item
             .provider_rating
             .as_ref()
-            .map_or(0, |rating| rating.scale.len())
+            .map_or_default(|rating| rating.scale.len())
 }
 
 /// Why a fetch or resolve did not produce a usable list.

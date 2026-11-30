@@ -56,7 +56,7 @@ impl SubmissionProjection {
                 &self.source_hint,
             ]
             .into_iter()
-            .map(|s| s.as_ref().map_or(0, String::capacity))
+            .map(|s| s.as_ref().map_or_default(String::capacity))
             .sum::<usize>()
     }
 }
@@ -86,7 +86,7 @@ impl CacheKey {
             Self::Submission(k) | Self::Goals(k) | Self::Fallback(_, k) => k,
         };
         std::mem::size_of::<Self>()
-            + locator.client_id.as_ref().map_or(0, String::capacity)
+            + locator.client_id.as_ref().map_or_default(String::capacity)
             + locator.client_type.capacity()
             + locator.item_id.capacity()
     }
@@ -105,8 +105,10 @@ impl CacheValue {
             + match self {
                 Self::Submission(Some(s)) => s.bytes(),
                 Self::Goals(Some(g)) => {
-                    g.seeding_profile_id.as_ref().map_or(0, String::capacity)
-                        + g.info_hash.as_ref().map_or(0, String::capacity)
+                    g.seeding_profile_id
+                        .as_ref()
+                        .map_or_default(String::capacity)
+                        + g.info_hash.as_ref().map_or_default(String::capacity)
                 }
                 _ => 0,
             }

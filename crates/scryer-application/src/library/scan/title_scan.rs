@@ -525,10 +525,9 @@ async fn normalize_movie_file_roles_after_scan(
         ranked.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
         ranked
             .first()
-            .map(|ranked| ranked.file_id.clone())
             // `primary_files` is non-empty above, so this is unreachable; a
             // rejection beats a panic on a bulk scan pass.
-            .unwrap_or_default()
+            .map_or_default(|ranked| ranked.file_id.clone())
     } else {
         // Exactly one primary: `should_rank_primary` covers the empty and the
         // multiple cases above.
@@ -1867,7 +1866,7 @@ async fn hydrate_enumerate_and_walk_title_work(
             .arr_files
             .as_ref()
             .zip(work.discovered_files())
-            .map_or(0, |(snapshot, files)| snapshot.matching_path_count(files));
+            .map_or_default(|(snapshot, files)| snapshot.matching_path_count(files));
         return (known_file_count, conflicts, Err(error));
     }
 

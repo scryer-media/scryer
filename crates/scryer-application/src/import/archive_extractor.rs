@@ -693,8 +693,7 @@ fn archive_set_digest(
         .map(|(path, archive_type, size)| {
             (
                 path.strip_prefix(dir)
-                    .map(crate::stored_paths::path_to_stored_string)
-                    .unwrap_or_default(),
+                    .map_or_default(crate::stored_paths::path_to_stored_string),
                 archive_type.as_str(),
                 *size,
             )

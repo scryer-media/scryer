@@ -1593,8 +1593,7 @@ async fn proven_copy(
     let _ = crate::fs_safety::remove_file_safely_if_exists(destination).await;
     let detail = verified
         .detail
-        .map(|detail| format!(": {detail}"))
-        .unwrap_or_default();
+        .map_or_default(|detail| format!(": {detail}"));
     Err(AppError::Repository(format!(
         "copy verification failed for {} -> {}{detail}",
         source.display(),
@@ -2031,8 +2030,7 @@ async fn proven_replacement(
         let _ = crate::fs_safety::remove_file_safely_if_exists(&staged).await;
         let detail = verified
             .detail
-            .map(|detail| format!(": {detail}"))
-            .unwrap_or_default();
+            .map_or_default(|detail| format!(": {detail}"));
         return Err(AppError::Repository(format!(
             "copy verification failed for {} -> {}{detail}",
             source.display(),
@@ -2830,8 +2828,7 @@ pub async fn list_entries(
             let entry_id = entry
                 .entry_dir
                 .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
+                .map_or_default(|n| n.to_string_lossy().to_string());
             RecycleEntry {
                 entry_id,
                 manifest: entry.manifest,
@@ -3425,8 +3422,7 @@ async fn copy_entry_tree(
         if !verified.permits_source_removal() || verified.depth.fell_back {
             let detail = verified
                 .detail
-                .map(|detail| format!(": {detail}"))
-                .unwrap_or_default();
+                .map_or_default(|detail| format!(": {detail}"));
             return Err(format!(
                 "verification failed: {} was not proven to match the entry's copy{detail}",
                 target.display()

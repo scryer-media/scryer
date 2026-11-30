@@ -2050,7 +2050,7 @@ impl AppUseCase {
                                 plan.execution
                                     .conflict
                                     .as_ref()
-                                    .map_or(0, |conflict| conflict.files.len())
+                                    .map_or_default(|conflict| conflict.files.len())
                             })
                             .sum::<usize>()
                             > MAX_FILES

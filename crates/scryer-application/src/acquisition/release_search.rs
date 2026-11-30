@@ -1838,14 +1838,13 @@ fn explanation_value(
 ) -> serde_json::Value {
     let quality = candidate.quality_profile_decision.as_ref();
     let scoring_log = quality
-        .map(|decision| {
+        .map_or_default(|decision| {
             decision
                 .scoring_log
                 .iter()
                 .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     let parsed = candidate.parsed_release_metadata.as_ref().map(|parsed| {
         serde_json::json!({
             "raw_title": parsed.raw_title.as_str(),
@@ -1937,7 +1936,7 @@ fn candidate_revision(candidate: &IndexerSearchResult) -> i32 {
     candidate
         .parsed_release_metadata
         .as_ref()
-        .map_or(0, crate::acquisition::scoring::revision_rank)
+        .map_or_default(crate::acquisition::scoring::revision_rank)
 }
 
 /// Honor-mode exception for a later revision of a matching known group in the
@@ -2139,8 +2138,7 @@ pub(crate) fn automatic_candidate_delay_decision(
     let candidate_score = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.preference_score)
-        .unwrap_or(0);
+        .map_or_default(|decision| decision.preference_score);
     let candidate_facts = crate::admission::CandidateFacts::new(
         crate::quality_profile::quality_tier_index(
             &profile.criteria,
@@ -2367,7 +2365,7 @@ fn candidate_language(candidate: &IndexerSearchResult) -> crate::AudioLanguageRa
     candidate
         .quality_profile_decision
         .as_ref()
-        .map_or_else(Default::default, |decision| decision.language)
+        .map_or_default(|decision| decision.language)
 }
 
 #[cfg(test)]
@@ -2562,8 +2560,7 @@ fn evaluate_auto_candidate_recording(
     let is_allowed = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.allowed)
-        .unwrap_or(false);
+        .map_or_default(|decision| decision.allowed);
     if !is_allowed {
         return ReleaseAutoDecisionCode::QualityBlocked;
     }
@@ -2571,8 +2568,7 @@ fn evaluate_auto_candidate_recording(
     let candidate_score = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.preference_score)
-        .unwrap_or(0);
+        .map_or_default(|decision| decision.preference_score);
     // Built before the cutoff gate because that gate needs the candidate's tier
     // and revision, not just the scope's state.
     let candidate_facts = crate::admission::CandidateFacts::new(
@@ -3346,7 +3342,7 @@ impl AppUseCase {
                 let parsed = candidate.parsed_release_metadata.as_ref();
                 let facts = crate::admission::CandidateFacts::new(
                     decision.tier_index,
-                    parsed.map_or(0, crate::acquisition::scoring::revision_rank),
+                    parsed.map_or_default(crate::acquisition::scoring::revision_rank),
                     decision.preference_score,
                 )
                 .with_profile_policy(

@@ -619,12 +619,9 @@ fn scryer_goal_is_met(
         Some(observed) => observed >= goal_seconds,
         // No seed-time counter on this client. Wall clock since the payload
         // finished is the same fallback Sonarr uses for rTorrent.
-        None => observation
-            .completed_at
-            .map(|completed_at| {
-                now.signed_duration_since(completed_at).num_seconds() >= goal_seconds
-            })
-            .unwrap_or(false),
+        None => observation.completed_at.map_or_default(|completed_at| {
+            now.signed_duration_since(completed_at).num_seconds() >= goal_seconds
+        }),
     }
 }
 

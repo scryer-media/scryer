@@ -658,9 +658,7 @@ impl BoundaryEvidence {
             crate::library_filename_parser::library_title_walk_with_id_conflicts(name);
         Self {
             conflict,
-            ids: walk
-                .map(|walk| [walk.imdb_id, walk.tmdb_id, walk.tvdb_id])
-                .unwrap_or_default(),
+            ids: walk.map_or_default(|walk| [walk.imdb_id, walk.tmdb_id, walk.tvdb_id]),
             ..Default::default()
         }
     }
@@ -2186,13 +2184,11 @@ pub(crate) fn is_movie_feature_media_candidate(folder: &Path, path: &Path) -> bo
 }
 
 pub(crate) fn is_sample_video_candidate(path: &Path) -> bool {
-    path.file_stem()
-        .map(|stem| {
-            stem.to_string_lossy()
-                .to_ascii_lowercase()
-                .contains("sample")
-        })
-        .unwrap_or(false)
+    path.file_stem().map_or_default(|stem| {
+        stem.to_string_lossy()
+            .to_ascii_lowercase()
+            .contains("sample")
+    })
 }
 
 fn is_allowed_video_path(path: &Path) -> bool {
@@ -2418,8 +2414,7 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
             let marker = probe_marker(followed);
             let name = child_path
                 .file_name()
-                .map(|value| value.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|value| value.to_string_lossy().into_owned());
             markers.push(format!("{name}|{kind}|{marker}"));
         }
         markers.sort();

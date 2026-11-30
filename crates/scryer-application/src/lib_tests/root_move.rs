@@ -529,8 +529,7 @@ fn move_items(
     preview
         .plan
         .section(PlanItemKind::Move)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US2.1 ────────────────────────────────────────────────────────────────────

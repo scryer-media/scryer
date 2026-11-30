@@ -1289,7 +1289,7 @@ async fn evaluate_import_analysis(
         .details
         .disc
         .as_ref()
-        .map(|disc| {
+        .map_or_default(|disc| {
             disc.selection
                 .episode_mappings
                 .iter()
@@ -1301,8 +1301,7 @@ async fn evaluate_import_analysis(
                 })
                 .map(|item| crate::media::disc_analysis::for_title(&accepted_analysis, item))
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     if scoring_analyses.is_empty() {
         scoring_analyses.push(accepted_analysis.clone());
     }
@@ -2862,7 +2861,7 @@ mod tests {
     ) -> ImportedFileGateDecision {
         let parsed = crate::parse_release_metadata(release);
         let profile = crate::QualityProfile::default();
-        let size = std::fs::metadata(path).map_or(0, |metadata| metadata.len() as i64);
+        let size = std::fs::metadata(path).map_or_default(|metadata| metadata.len() as i64);
         tokio::time::timeout(
             crate::test_wait::TEST_WAIT_DEADLINE,
             probe_and_validate_with_disc_selection(

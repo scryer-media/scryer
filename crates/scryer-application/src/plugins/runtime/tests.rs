@@ -263,8 +263,7 @@ mod catalog_artifact_selection_tests {
             .map(parse_digest_string)
             .transpose()
             .unwrap()
-            .map(|(algorithm, digest)| (Some(algorithm), Some(digest)))
-            .unwrap_or((None, None));
+            .map_or_default(|(algorithm, digest)| (Some(algorithm), Some(digest)));
         PluginInstallation {
             id: "install-1".to_string(),
             plugin_id: "alpha".to_string(),

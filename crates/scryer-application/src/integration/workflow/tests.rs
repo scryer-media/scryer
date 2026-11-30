@@ -1487,8 +1487,7 @@ mod tests {
 
     fn automatic_import_record(id: &str, reason_code: Option<&str>) -> ImportRecord {
         let reason = reason_code
-            .map(|code| format!(r#","reason_code":"{code}""#))
-            .unwrap_or_default();
+            .map_or_default(|code| format!(r#","reason_code":"{code}""#));
         let mut record = manual_import_record(
             id,
             ImportStatus::Failed,

@@ -902,7 +902,7 @@ impl Drop for ScanOwnershipContext {
                 owner_unheld_reads = held.unheld_reads,
                 owner_indexed_claims = held.indexed_claims,
                 owner_indexed_visits = held.indexed_visits,
-                held_owners = held.list.as_ref().map_or(0, |list| list.owners.len()),
+                held_owners = held.list.as_ref().map_or_default(|list| list.owners.len()),
                 "scan ownership evidence summary"
             );
         }

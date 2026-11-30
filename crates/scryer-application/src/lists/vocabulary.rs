@@ -290,8 +290,7 @@ impl AppUseCase {
             facets,
             snapshot
                 .as_ref()
-                .map(|snapshot| snapshot.entries.as_slice())
-                .unwrap_or_default(),
+                .map_or_default(|snapshot| snapshot.entries.as_slice()),
         ))
     }
 

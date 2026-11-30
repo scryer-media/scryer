@@ -1280,8 +1280,9 @@ fn subjects_from_episode_inventory(
                 collection: Some(collection.clone()),
                 episodes: episodes_by_collection
                     .get(collection.id.as_str())
-                    .map(|episodes| episodes.iter().map(|&episode| episode.clone()).collect())
-                    .unwrap_or_default(),
+                    .map_or_default(|episodes| {
+                        episodes.iter().map(|&episode| episode.clone()).collect()
+                    }),
                 files: vec![],
                 episode_file_count: 0,
                 episode_file_count_unresolved: false,
@@ -1316,8 +1317,7 @@ fn subjects_from_episode_inventory(
                     episode
                         .title
                         .as_ref()
-                        .map(|name| format!(" · {name}"))
-                        .unwrap_or_default()
+                        .map_or_default(|name| format!(" · {name}"))
                 ),
             });
         }

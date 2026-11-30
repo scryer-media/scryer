@@ -142,9 +142,7 @@ impl RootMoveCatalog for FakeCatalog {
         let mut state = self.state.lock().expect("lock");
         // One write string, facet included, so a test can assert that the facet
         // conversion landed in the same call as the library and root (FR-057).
-        let facet = converted_facet
-            .map(|facet| format!("+facet:{}", facet.as_str()))
-            .unwrap_or_default();
+        let facet = converted_facet.map_or_default(|facet| format!("+facet:{}", facet.as_str()));
         let dropped = if drop_tag_prefixes.is_empty() {
             String::new()
         } else {

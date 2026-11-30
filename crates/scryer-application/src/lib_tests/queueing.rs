@@ -4995,8 +4995,7 @@ async fn scope_is_converged(
         &c.routed_indexer_ids,
     )
     .await
-    .map(|u| u.is_empty())
-    .unwrap_or(false)
+    .map_or_default(|u| u.is_empty())
 }
 
 #[tokio::test]

@@ -239,7 +239,7 @@ fn request_heap(request: &RawTextSearchRequest) -> usize {
             .page
             .as_ref()
             .and_then(|page| page.cursor.as_ref())
-            .map_or(0, String::capacity)
+            .map_or_default(String::capacity)
 }
 
 fn state_bytes(state: &State) -> usize {
@@ -255,7 +255,7 @@ fn state_bytes(state: &State) -> usize {
                 source.source.id.capacity()
                     + request_heap(&source.source.request)
                     + source.source.result_scope.heap_bytes()
-                    + source.cursor.as_ref().map_or(0, String::capacity)
+                    + source.cursor.as_ref().map_or_default(String::capacity)
                     + table_storage::<String, ()>(source.visited.capacity())
                     + source.visited.iter().map(String::capacity).sum::<usize>()
                     + table_storage::<String, ()>(source.page_fingerprints.capacity())
@@ -268,7 +268,7 @@ fn state_bytes(state: &State) -> usize {
                         .page
                         .as_ref()
                         .and_then(|page| page.next_cursor.as_ref())
-                        .map_or(0, String::capacity)
+                        .map_or_default(String::capacity)
             })
             .sum::<usize>()
 }
@@ -1026,7 +1026,7 @@ impl RawSearchGeneration {
                                 .page
                                 .as_ref()
                                 .and_then(|page| page.next_cursor.as_ref())
-                                .map_or(0, String::len)
+                                .map_or_default(String::len)
                     })
                     .sum::<usize>(),
             self.registry.as_ref(),
@@ -1061,7 +1061,7 @@ impl RawSearchGeneration {
                             .page
                             .as_ref()
                             .and_then(|page| page.next_cursor.as_ref())
-                            .map_or(0, String::capacity)
+                            .map_or_default(String::capacity)
                 })
                 .sum::<usize>();
         if !self.resize_reclaiming(&mut charge, bytes).await {

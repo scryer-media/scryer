@@ -940,8 +940,7 @@ fn completed_download_release_observation_key(completed: &CompletedDownload) -> 
         completed
             .category
             .as_deref()
-            .map(normalize_observed_identity_field)
-            .unwrap_or_default(),
+            .map_or_default(normalize_observed_identity_field),
         completed.size_bytes
     )
 }

@@ -612,14 +612,13 @@ pub(crate) async fn title_folder_is_outside_its_library(
             .libraries
             .get_by_id(&title.library_id)
             .await?
-            .map(|library| {
+            .map_or_default(|library| {
                 library
                     .roots
                     .into_iter()
                     .map(|root| root.path)
                     .collect::<Vec<_>>()
             })
-            .unwrap_or_default()
     };
     Ok(folder_is_outside_roots(
         folder_path,

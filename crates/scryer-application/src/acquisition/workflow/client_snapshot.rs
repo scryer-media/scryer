@@ -979,8 +979,7 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         // (which gets sanitized differently by each client).
         let submissions = submissions_by_title
             .get(&item.title_id)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+            .map_or_default(Vec::as_slice);
 
         let episode_collection_id = if item.episode_id.is_some()
             && submissions
@@ -989,8 +988,7 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         {
             let episodes = episodes_by_title
                 .get(&item.title_id)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+                .map_or_default(Vec::as_slice);
             item.episode_id.as_ref().and_then(|episode_id| {
                 episodes
                     .iter()
@@ -2776,8 +2774,7 @@ fn standby_row(
     let candidate_score = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.preference_score)
-        .unwrap_or(0);
+        .map_or_default(|decision| decision.preference_score);
     let scoring_log_json = candidate
         .quality_profile_decision
         .as_ref()

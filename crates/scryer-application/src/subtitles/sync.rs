@@ -511,9 +511,7 @@ fn targeted_audio_codec(
         "eac3" => Some(SubtitleSyncAudioCodec::Eac3),
         "truehd" | "mlp" => Some(SubtitleSyncAudioCodec::TrueHd),
         "dts" => {
-            if profile
-                .map(|profile| profile.to_ascii_lowercase().contains("dts-hd ma"))
-                .unwrap_or(false)
+            if profile.map_or_default(|profile| profile.to_ascii_lowercase().contains("dts-hd ma"))
             {
                 Some(SubtitleSyncAudioCodec::DtsHdMaCore)
             } else {

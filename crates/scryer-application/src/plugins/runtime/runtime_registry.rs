@@ -322,7 +322,7 @@ impl AppUseCase {
                     default_base_url: self
                         .default_base_url_for_plugin(&plugin_type, &entry.provider_type),
                     is_installed: inst.is_some(),
-                    is_enabled: inst.map(|i| i.is_enabled).unwrap_or(false),
+                    is_enabled: inst.map_or_default(|i| i.is_enabled),
                     installed_version: inst.map(|i| i.version.clone()),
                     update_available,
                     install_in_progress: install_in_progress_ids.contains(&entry.id),
@@ -391,7 +391,7 @@ impl AppUseCase {
                     &resolved.catalog_entry.provider_type,
                 ),
                 is_installed: inst.is_some(),
-                is_enabled: inst.map(|i| i.is_enabled).unwrap_or(false),
+                is_enabled: inst.map_or_default(|i| i.is_enabled),
                 installed_version: inst.map(|i| i.version.clone()),
                 update_available,
                 install_in_progress: install_in_progress_ids.contains(&resolved.catalog_entry.id),

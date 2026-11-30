@@ -239,20 +239,18 @@ impl MetadataGateway for NestedDiscoveryGateway {
                     query.tvdb_id.as_deref() == Some(id.to_string().as_str())
                         || query.query.eq_ignore_ascii_case(name)
                 });
-                let items = result
-                    .map(|(id, name)| {
-                        vec![MetadataSearchItem {
-                            tvdb_id: id.to_string(),
-                            name: (*name).into(),
-                            year: Some(2024),
-                            auto_match_safe: true,
-                            auto_match_signals: vec!["identity".into()],
-                            smg_id: None,
-                            primary_source: None,
-                            external_ids: vec![],
-                        }]
-                    })
-                    .unwrap_or_default();
+                let items = result.map_or_default(|(id, name)| {
+                    vec![MetadataSearchItem {
+                        tvdb_id: id.to_string(),
+                        name: (*name).into(),
+                        year: Some(2024),
+                        auto_match_safe: true,
+                        auto_match_signals: vec!["identity".into()],
+                        smg_id: None,
+                        primary_source: None,
+                        external_ids: vec![],
+                    }]
+                });
                 (query, items)
             })
             .collect())
@@ -9788,8 +9786,7 @@ fn pending_import_title_request(
         monitored: true,
         tags: vec!["should-be-cleared".to_string()],
         external_ids: tvdb_id
-            .map(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())])
-            .unwrap_or_default(),
+            .map_or_default(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())]),
         root_folder_id: Some("should-be-cleared".to_string()),
         min_availability: Some("should-be-cleared".to_string()),
         poster_url: None,

@@ -593,8 +593,7 @@ fn items_of(
     preview
         .plan
         .section(kind)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US6.1 ────────────────────────────────────────────────────────────────────

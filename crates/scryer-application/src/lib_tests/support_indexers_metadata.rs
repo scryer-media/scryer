@@ -508,8 +508,7 @@ impl IndexerClient for TrackingIndexerClient {
         Ok(containment
             .facet_hold_until
             .filter(|until| *until > now)
-            .map(|until| indexer_ids.iter().map(|id| (id.clone(), until)).collect())
-            .unwrap_or_default())
+            .map_or_default(|until| indexer_ids.iter().map(|id| (id.clone(), until)).collect()))
     }
 }
 
@@ -1034,16 +1033,12 @@ impl IndexerClient for MultiReleaseIndexerClient {
                     password_hint: None,
                     parsed_release_metadata: Some(crate::parse_release_metadata(release_title)),
                     quality_profile_decision: None,
-                    extra: self
-                        .info_hash_hint
-                        .as_ref()
-                        .map(|hash| {
-                            std::collections::HashMap::from([(
-                                "info_hash".to_string(),
-                                serde_json::Value::String(hash.clone()),
-                            )])
-                        })
-                        .unwrap_or_default(),
+                    extra: self.info_hash_hint.as_ref().map_or_default(|hash| {
+                        std::collections::HashMap::from([(
+                            "info_hash".to_string(),
+                            serde_json::Value::String(hash.clone()),
+                        )])
+                    }),
                     response_attributes: Default::default(),
                     guid: Some(format!("guid-multi-release-{index}")),
                     info_url: Some(format!("https://example.invalid/info/{index}")),

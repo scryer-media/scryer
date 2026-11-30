@@ -157,8 +157,7 @@ pub fn check_not_sample(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
     let filename = ctx
         .source_path
         .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|s| s.to_string_lossy().into_owned())
         .to_ascii_lowercase();
 
     if filename.contains("sample") {
@@ -172,8 +171,7 @@ pub fn check_not_sample(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
     if let Some(parent) = ctx.source_path.parent() {
         let dir_name = parent
             .file_name()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default()
+            .map_or_default(|s| s.to_string_lossy().into_owned())
             .to_ascii_lowercase();
         if dir_name == "sample" || dir_name == "samples" {
             return ImportVerdict::Reject {
@@ -283,8 +281,7 @@ fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(
             use std::os::unix::fs::MetadataExt;
             std::fs::metadata(stat_path)
                 .ok()
-                .map(|metadata| format!("device:{}", metadata.dev()))
-                .unwrap_or_default()
+                .map_or_default(|metadata| format!("device:{}", metadata.dev()))
         };
         #[cfg(not(unix))]
         let volume = String::new();
