@@ -586,6 +586,7 @@ fn restore_recovery_error(error: std::io::Error) -> std::io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn staged_fixture(data: &Path) {
         std::fs::create_dir_all(pending_restore_dir(data)).unwrap();
@@ -713,25 +714,25 @@ mod tests {
     #[test]
     fn parse_backup_download_authorization_requires_bearer_token() {
         let missing = parse_backup_download_authorization(&HeaderMap::new(), None).unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             missing,
             AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ));
+        );
 
         let mut headers = HeaderMap::new();
         headers.insert(header::AUTHORIZATION, HeaderValue::from_static("Bearer "));
         let blank = parse_backup_download_authorization(&headers, None).unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             blank,
             AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ));
+        );
 
         headers.insert(header::AUTHORIZATION, HeaderValue::from_static("Basic abc"));
         let wrong_scheme = parse_backup_download_authorization(&headers, None).unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             wrong_scheme,
             AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ));
+        );
     }
 
     #[test]
@@ -757,10 +758,10 @@ mod tests {
 
         let error = parse_backup_download_authorization(&headers, Some("ticket=abc.def"))
             .expect_err("query tickets should be rejected");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ));
+        );
     }
 
     #[tokio::test]

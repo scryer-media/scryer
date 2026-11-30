@@ -4189,6 +4189,7 @@ mod tests {
         validate_authless_runtime_config, validate_unauthenticated_public_access_allowlist_config,
     };
     use chrono::Utc;
+    use std::assert_matches;
     use std::ffi::OsString;
     use std::io;
     use std::path::PathBuf;
@@ -5474,10 +5475,10 @@ mod tests {
             }
         );
         let localhost = url::Url::parse("http://localhost:8080").unwrap();
-        assert!(matches!(
+        assert_matches!(
             select_webauthn_relying_party(None, None, Some(&localhost)),
             Selection::PublicUrl { rp_id, .. } if rp_id == "localhost"
-        ));
+        );
         // No URL and no variables, or a URL that cannot carry a passkey
         // (insecure domain or IP literal), leaves passkeys disabled.
         assert_eq!(

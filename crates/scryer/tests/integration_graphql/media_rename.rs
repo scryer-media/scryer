@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn flatten_rename_records_the_planned_title_folder() {
@@ -2719,12 +2720,10 @@ async fn apply_media_rename_refuses_two_titles_planned_into_one_folder() {
         .apply_rename_for_facet(&actor, MediaFacet::Movie, &preview.fingerprint)
         .await
         .expect_err("a plan sharing one folder between titles is refused");
-    assert!(
-        matches!(
-            error,
-            scryer_application::AppError::Validation(_)
-                | scryer_application::AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        scryer_application::AppError::Validation(_)
+            | scryer_application::AppError::ValidationRefused { .. },
         "unexpected error: {error}"
     );
 
@@ -2891,12 +2890,10 @@ async fn assert_move_beside_an_untouched_titles_record_is_refused(
         }
     };
     let error = applied.expect_err("a move into another title's folder is refused");
-    assert!(
-        matches!(
-            error,
-            scryer_application::AppError::Validation(_)
-                | scryer_application::AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        scryer_application::AppError::Validation(_)
+            | scryer_application::AppError::ValidationRefused { .. },
         "unexpected error: {error}"
     );
 

@@ -12,6 +12,7 @@
 
 mod common;
 
+use std::assert_matches;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -244,8 +245,9 @@ fn served_count(served: &Mutex<Vec<ServedPage>>) -> usize {
 /// A background pass that stopped with pages left: not coverage, and still
 /// moving rather than contained.
 fn assert_resumable(outcome: IndexerSearchOutcome, what: &str) {
-    assert!(
-        matches!(outcome, IndexerSearchOutcome::Partial { .. }),
+    assert_matches!(
+        outcome,
+        IndexerSearchOutcome::Partial { .. },
         "{what}: a pass that stopped with pages left is partial, got {outcome:?}"
     );
     assert!(

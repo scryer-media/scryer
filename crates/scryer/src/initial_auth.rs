@@ -299,6 +299,7 @@ mod tests {
     use super::*;
     use crate::middleware::{self, integration_test_common::TestContext};
     use scryer_application::UserRepository;
+    use std::assert_matches;
     use tower::ServiceExt;
 
     #[test]
@@ -1532,10 +1533,10 @@ mod tests {
             refusal::MODE_CONFLICT,
             "{refused}"
         );
-        assert!(matches!(
+        assert_matches!(
             context.app.initial_authentication_state().await.unwrap(),
             Some(SetupState::PasswordReplacement { .. })
-        ));
+        );
         context
             .auth_runtime
             .apply_saved_security_settings(true, false);

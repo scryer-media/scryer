@@ -4,6 +4,7 @@ use scryer_application::location::conflicts::{
     refusal,
 };
 use scryer_application::{LibraryScanUnmatchedItemRepository, UpdateRecycleBinSettings};
+use std::assert_matches;
 
 struct ConflictFixture {
     ctx: TestContext,
@@ -1595,11 +1596,9 @@ async fn conflict_keep_one_identical_collision_always_retains_the_resolved_prima
 async fn retry_cleanup(fixture: &ConflictFixture, operation_id: &str) {
     use scryer_application::location::model::LocationOperationState;
     let state = retry_cleanup_state(fixture, operation_id).await;
-    assert!(
-        matches!(
-            state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{state:?}"
     );
 }
@@ -2374,11 +2373,9 @@ async fn conflict_retry_resumes_a_keep_one_that_failed_part_way() {
     .await
     .unwrap()
     .unwrap();
-    assert!(
-        matches!(
-            outcome.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{outcome:?}"
     );
     let files = fixture
@@ -2585,11 +2582,9 @@ async fn a_completed_operation_keeps_its_plan_and_its_per_title_file_page() {
         .await
         .unwrap()
         .expect("the operation row stays");
-    assert!(
-        matches!(
-            operation.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        operation.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{operation:?}"
     );
     assert!(operation.source_library_id.is_some());
@@ -2605,8 +2600,9 @@ async fn a_completed_operation_keeps_its_plan_and_its_per_title_file_page() {
         .await
         .expect("a completed operation authorizes");
     let decision = app.resume_location_operation(&operation_id).await.unwrap();
-    assert!(
-        matches!(decision, LocationResumeDecision::NotResumable(_)),
+    assert_matches!(
+        decision,
+        LocationResumeDecision::NotResumable(_),
         "{decision:?}"
     );
 

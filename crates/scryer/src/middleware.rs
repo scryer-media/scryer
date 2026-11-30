@@ -4321,6 +4321,7 @@ pub(crate) mod integration_test_common;
 mod tests {
     use super::integration_test_common as common;
     use super::*;
+    use std::assert_matches;
 
     use axum::Router;
     use axum::body::to_bytes;
@@ -4620,10 +4621,10 @@ mod tests {
             actor.user.authorization.actor_capabilities,
             ActorCapabilityMask::NONE
         );
-        assert!(matches!(
+        assert_matches!(
             context.app.totp_enrollment_start(&actor.user).await,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
 
         context
             .settings_store

@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::assert_matches;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -1145,13 +1146,11 @@ async fn recycle_bin_retention_saves_with_an_invalid_stored_path_sent_back() {
     assert!(saved.validation_error.is_some());
 
     let inside_nested = nested_root.join("bin").to_string_lossy().into_owned();
-    assert!(
-        matches!(
-            ctx.app
-                .update_recycle_bin_settings(&config_actor, bin_settings(Some(&inside_nested), 21))
-                .await,
-            Err(AppError::Validation(_) | AppError::ValidationRefused { .. })
-        ),
+    assert_matches!(
+        ctx.app
+            .update_recycle_bin_settings(&config_actor, bin_settings(Some(&inside_nested), 21))
+            .await,
+        Err(AppError::Validation(_) | AppError::ValidationRefused { .. }),
         "a changed path is still validated"
     );
 }

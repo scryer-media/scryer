@@ -473,6 +473,7 @@ mod tests {
     };
     use crate::rate_limit::ScryerRateLimiter;
     use axum::{body::to_bytes, http::Request};
+    use std::assert_matches;
     use tower::ServiceExt;
 
     fn input(flags: u32, imdb_id: Value) -> PushInput {
@@ -650,11 +651,11 @@ mod tests {
             let mut restricted = admin.clone();
             restricted.authorization = scryer_domain::UserAuthorization { loaded: true, ..Default::default() };
             let release = || input(0, Value::Null).into_release(Flavor::Radarr).unwrap();
-            assert!(matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. })));
+            assert_matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. }));
             restricted.authorization.libraries.insert(primary.into(), scryer_domain::LibraryPermissionMask::from_permissions([scryer_domain::LibraryPermission::View]));
-            assert!(matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. })));
+            assert_matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. }));
             restricted.authorization.libraries.insert(primary.into(), scryer_domain::LibraryPermissionMask::from_permissions([scryer_domain::LibraryPermission::View, scryer_domain::LibraryPermission::ManageTitles]));
-            assert!(matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(secondary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. })));
+            assert_matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(secondary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. }));
             let outcome = context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await.unwrap();
             assert_eq!(outcome.status, ExternalReleaseStatus::Rejected);
             assert!(outcome.title_id.is_none());
