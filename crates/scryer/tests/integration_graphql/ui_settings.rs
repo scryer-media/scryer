@@ -560,7 +560,7 @@ async fn graphql_catalog_graph_view_mode_is_saved_and_read_back() {
     assert_no_errors(&read);
     assert_eq!(
         read["data"]["myUiSettings"]["catalogViews"],
-        json!([{ "deviceClass": "DESKTOP", "facet": "SERIES", "viewMode": "GRAPH" }])
+        json!([{ "deviceClass": "DESKTOP", "facet": "SERIES", "viewMode": "GRAPH", "sort": null }])
     );
 }
 
