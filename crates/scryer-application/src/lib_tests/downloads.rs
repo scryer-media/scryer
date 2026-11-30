@@ -6608,6 +6608,119 @@ async fn automatic_episode_upgrade_marks_import_completed_as_upgrade() {
     );
 }
 
+/// An episode file that is a symbolic link into a mount is a pointer. An
+/// upgrade over it removes the link alone: the payload it names is not the
+/// library's to recycle or delete.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_linked_incumbent_removes_only_the_link() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            library_dir: _library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+
+    let initial_source = tempfile::tempdir().expect("initial source tempdir");
+    write_pack_video(
+        initial_source.path(),
+        "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv",
+    );
+    let initial = series_pack_completed_download(
+        "linked-upgrade-initial",
+        &title.id,
+        "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+        initial_source.path(),
+    );
+    {
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        let initial_result =
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run");
+        assert_eq!(
+            initial_result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{initial_result:?}"
+        );
+    }
+    let events = import_completed_events_for_title(&app, &title.id).await;
+    let link = PathBuf::from(&events[0].media_updates[0].path);
+
+    // The library file becomes a link to a payload held somewhere else.
+    let mount = tempfile::tempdir().expect("mount tempdir");
+    let payload = mount.path().join("payload.mkv");
+    std::fs::rename(&link, &payload).expect("move the payload into the mount");
+    std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
+    let payload_len = std::fs::metadata(&payload).expect("payload").len();
+
+    let upgrade_source = tempfile::tempdir().expect("upgrade source tempdir");
+    write_pack_video(
+        upgrade_source.path(),
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+    );
+    let upgrade = series_pack_completed_download(
+        "linked-upgrade-better",
+        &title.id,
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+        upgrade_source.path(),
+    );
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &upgrade)
+            .await
+            .expect("upgrade completed import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the old link is removed"
+    );
+    assert_eq!(
+        std::fs::metadata(&payload).expect("payload kept").len(),
+        payload_len,
+        "the payload the link named is untouched"
+    );
+    assert_no_upgrade_guard_names(link.parent().expect("season folder"));
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert!(
+        !files
+            .iter()
+            .any(|file| Path::new(&file.file_path) == link.as_path()),
+        "the old row is gone: {files:?}"
+    );
+}
+
+/// No set-aside upgrade name is left in `folder`.
+#[cfg(unix)]
+fn assert_no_upgrade_guard_names(folder: &Path) {
+    let leftovers: Vec<_> = std::fs::read_dir(folder)
+        .expect("read folder")
+        .map(|entry| entry.expect("entry").file_name())
+        .filter(|name| name.to_string_lossy().starts_with(".scry-u"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
 /// The bytes already in the library arriving again never replace themselves.
 /// Admission accepts a tie, so without this a download whose files stay in the
 /// client's folder recycles its own library copy on every retried pass.
@@ -17308,6 +17421,60 @@ async fn a_movie_upgrade_finds_its_incumbent_at_another_path() {
     );
     assert_eq!(completed.dest_path.as_deref(), result.dest_path.as_deref());
     assert!(completed.episode_ids.is_empty());
+}
+
+/// A movie incumbent that is a symbolic link into a mount is a pointer. The
+/// upgrade removes the link alone and leaves the payload it names, and a
+/// neighbour in the folder, exactly as they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_linked_incumbent_removes_only_the_link() {
+    let release_title = "Linked Incumbent Movie.2026.1080p.WEB-DL-GRP";
+    let fixture = disposition_fixture("Linked Incumbent Movie", release_title).await;
+    let incumbent_name = "linked.incumbent.720p.mp4";
+    let incumbent_id = seed_primary_movie_file(&fixture, incumbent_name, "720p").await;
+    let link = fixture.title_folder.join(incumbent_name);
+    let neighbour = fixture.title_folder.join("unrelated.neighbour.txt");
+    std::fs::write(&neighbour, b"unrelated neighbour").expect("write neighbour");
+
+    // The library file becomes a link to a payload held somewhere else.
+    let mount = tempfile::tempdir().expect("mount tempdir");
+    let payload = mount.path().join("payload.mp4");
+    std::fs::rename(&link, &payload).expect("move the payload into the mount");
+    std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
+    let payload_len = std::fs::metadata(&payload).expect("payload").len();
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    let primaries = primary_movie_files(&fixture).await;
+    assert_eq!(primaries.len(), 1, "{primaries:?}");
+    assert_ne!(primaries[0].id, incumbent_id);
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the old link is removed"
+    );
+    assert_eq!(
+        std::fs::metadata(&payload).expect("payload kept").len(),
+        payload_len,
+        "the payload the link named is untouched"
+    );
+    assert_eq!(
+        std::fs::read(&neighbour).expect("neighbour kept"),
+        b"unrelated neighbour"
+    );
+    assert_no_upgrade_guard_names(&fixture.title_folder);
 }
 
 /// A manual movie upgrade sends exactly one `import_completed`, the canonical

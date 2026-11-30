@@ -1078,6 +1078,24 @@ async fn cleanup_superseded_episode_incumbents(
             .await
             {
                 Ok(result) => recycle_result = result,
+                // A link inside the media roots has no payload of its own to
+                // recycle: the link alone is removed, never what it names.
+                Err(error)
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::library::SYMLINK_REFUSED) =>
+                {
+                    if let Err(error) =
+                        crate::upgrade::remove_superseded_library_link(&old_path).await
+                    {
+                        tracing::warn!(
+                            error = %error,
+                            path = %old_path.display(),
+                            file_id = %incumbent.media_file.id,
+                            "failed to remove superseded episode incumbent link; keeping its database record"
+                        );
+                        continue;
+                    }
+                }
                 Err(error) => {
                     // Physical cleanup failed or was refused for safety. The file is
                     // still on disk, so keep its database record rather than orphaning
