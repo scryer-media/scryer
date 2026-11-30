@@ -1948,8 +1948,7 @@ fn builtin_cache_complete(cache_dir: &Path, builtins: &[PathBuf]) -> bool {
         && builtins.iter().all(|built_wasm| {
             built_wasm
                 .file_name()
-                .map(|file_name| cache_dir.join(file_name).is_file())
-                .unwrap_or(false)
+                .map_or_default(|file_name| cache_dir.join(file_name).is_file())
         })
 }
 
@@ -1976,8 +1975,7 @@ fn builtin_cache_matches_catalog_wasm_blake3(
             fs::read(cache_dir.join(&file_name))
                 .ok()
                 .and_then(|bytes| zstd::decode_all(bytes.as_slice()).ok())
-                .map(|wasm_bytes| blake3_hex(&wasm_bytes).eq_ignore_ascii_case(expected))
-                .unwrap_or(false)
+                .map_or_default(|wasm_bytes| blake3_hex(&wasm_bytes).eq_ignore_ascii_case(expected))
         })
 }
 
