@@ -17,6 +17,10 @@ jobs:
     name: validate
     runs-on: ubuntu-26.04
     timeout-minutes: 50
+    env:
+      # The oldest Rust the published SDK supports. Plugin authors build with
+      # it, so the SDK must not use anything stabilised after this release.
+      SDK_RUST_FLOOR: "1.97.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -27,6 +31,14 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
           save-if: true
+
+      - name: Check SDK on its supported Rust floor
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$SDK_RUST_FLOOR" --profile minimal --target wasm32-wasip2
+          cargo "+$SDK_RUST_FLOOR" check --locked -p scryer-plugin-sdk --all-targets
+          # The SDK's tests are host-only, so the plugin target checks the library.
+          cargo "+$SDK_RUST_FLOOR" check --locked -p scryer-plugin-sdk --target wasm32-wasip2
 
       - name: Verify SDK tag and metadata
         run: |
