@@ -1,0 +1,1038 @@
+//! Plex poster reads and uploads for poster overlays.
+//!
+//! Finds the selected server the way the catalog scan does: by asking
+//! plex.tv for the address of the connection's server (preferring HTTPS),
+//! cached for ten minutes. A connection without a selected server falls back
+//! to its `base_url`. The stored token is sent as a header, so it never
+//! appears in a URL or an error.
+//! Read an item, read its selected poster, upload a poster, lock or unlock
+//! the poster field, and add an item to or take it out of named collections.
+//! Nothing here deletes anything on the server.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use async_trait::async_trait;
+use reqwest::StatusCode;
+use scryer_application::overlays::{
+    PlexCollectionRef, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
+    PosterOverlayPlexClient,
+};
+use scryer_application::{AppError, AppResult};
+use scryer_domain::MediaServerConnection;
+use scryer_outbound_http::generic_reqwest_client;
+use serde_json::Value;
+use url::Url;
+
+use crate::external_identity::{PLEX_BASE_URL, media_server_url, plex_server_url};
+
+/// How long a server address found through plex.tv is reused.
+const SERVER_URL_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+
+pub struct HttpPlexPosterClient {
+    client: reqwest::Client,
+    plex_base_url: Url,
+    /// Server address per machine id, with when it was looked up.
+    servers: Mutex<HashMap<String, (Instant, Url)>>,
+}
+
+impl HttpPlexPosterClient {
+    pub fn new() -> Self {
+        Self::with_plex_base_url(Url::parse(PLEX_BASE_URL).expect("valid Plex base URL"))
+    }
+
+    fn with_plex_base_url(plex_base_url: Url) -> Self {
+        Self {
+            client: generic_reqwest_client(),
+            plex_base_url,
+            servers: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// The selected server's address: looked up on plex.tv by machine id,
+    /// or the connection's `base_url` when no server is selected.
+    async fn server(&self, connection: &MediaServerConnection) -> AppResult<Url> {
+        let Some(machine_id) = connection
+            .machine_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+        else {
+            return media_server_url(&connection.base_url).map_err(|_| {
+                AppError::Validation("the Plex connection has an invalid server URL".into())
+            });
+        };
+        if let Ok(servers) = self.servers.lock()
+            && let Some((at, url)) = servers.get(machine_id)
+            && at.elapsed() < SERVER_URL_CACHE_TTL
+        {
+            return Ok(url.clone());
+        }
+        let resources = self
+            .plex_base_url
+            .join("api/resources?includeHttps=1")
+            .map_err(|_| AppError::Repository("invalid Plex resources URL".into()))?;
+        let response = self
+            .client
+            .get(resources)
+            .header("Accept", "application/xml")
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("server lookup", error))?;
+        if !response.status().is_success() {
+            return Err(bad_status("server lookup", response.status()));
+        }
+        let xml = response
+            .text()
+            .await
+            .map_err(|error| request_failed("server lookup", error))?;
+        let url = plex_server_url(&xml, machine_id)?
+            .ok_or_else(|| {
+                AppError::Repository("the selected Plex server has no reachable address".into())
+            })
+            .and_then(|uri| media_server_url(&uri))?;
+        if let Ok(mut servers) = self.servers.lock() {
+            servers.insert(machine_id.to_string(), (Instant::now(), url.clone()));
+        }
+        Ok(url)
+    }
+
+    /// `path` resolved against the selected server, keeping any base path.
+    async fn server_url(&self, connection: &MediaServerConnection, path: &str) -> AppResult<Url> {
+        self.server(connection)
+            .await?
+            .join(path.trim_start_matches('/'))
+            .map_err(|_| AppError::Validation("invalid Plex request path".into()))
+    }
+}
+
+impl Default for HttpPlexPosterClient {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn token(connection: &MediaServerConnection) -> AppResult<&str> {
+    connection
+        .api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .ok_or_else(|| AppError::Validation("the Plex connection has no stored token".into()))
+}
+
+fn request_failed(action: &str, error: reqwest::Error) -> AppError {
+    let reason = if error.is_timeout() {
+        "timed out"
+    } else if error.is_connect() {
+        "could not connect"
+    } else {
+        "request failed"
+    };
+    AppError::Repository(format!("Plex {action}: {reason}"))
+}
+
+fn bad_status(action: &str, status: StatusCode) -> AppError {
+    AppError::Repository(format!(
+        "Plex {action} failed with status {}",
+        status.as_u16()
+    ))
+}
+
+fn json_string(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(text) if !text.is_empty() => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
+}
+
+#[async_trait]
+impl PosterOverlayPlexClient for HttpPlexPosterClient {
+    async fn item(
+        &self,
+        connection: &MediaServerConnection,
+        rating_key: &str,
+    ) -> AppResult<Option<PlexPosterItem>> {
+        let url = self
+            .server_url(connection, &format!("library/metadata/{rating_key}"))
+            .await?;
+        let response = self
+            .client
+            .get(url)
+            .header("Accept", "application/json")
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("item read", error))?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            return Err(bad_status("item read", response.status()));
+        }
+        let body = response
+            .json::<Value>()
+            .await
+            .map_err(|_| AppError::Repository("Plex item read returned unreadable JSON".into()))?;
+        let Some(metadata) = body
+            .get("MediaContainer")
+            .and_then(|container| container.get("Metadata"))
+            .and_then(Value::as_array)
+            .and_then(|items| items.first())
+        else {
+            return Ok(None);
+        };
+        let item_type = json_string(metadata.get("type")).unwrap_or_default();
+        let section_id = json_string(metadata.get("librarySectionID")).unwrap_or_default();
+        Ok(Some(PlexPosterItem {
+            rating_key: json_string(metadata.get("ratingKey"))
+                .unwrap_or_else(|| rating_key.to_string()),
+            item_type,
+            section_id,
+            thumb: json_string(metadata.get("thumb")),
+        }))
+    }
+
+    async fn find_movie_versions(
+        &self,
+        connection: &MediaServerConnection,
+        title: &str,
+        tmdb_id: &str,
+    ) -> AppResult<Vec<PlexMovieVersion>> {
+        // Plex filters only on its own plex:// guid, so search by title and
+        // confirm each hit by the TMDB id among its external ids.
+        let mut url = self.server_url(connection, "library/all").await?;
+        url.query_pairs_mut()
+            .append_pair("type", "1")
+            .append_pair("title", title)
+            .append_pair("includeGuids", "1");
+        let response = self
+            .client
+            .get(url)
+            .header("Accept", "application/json")
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("version search", error))?;
+        if !response.status().is_success() {
+            return Err(bad_status("version search", response.status()));
+        }
+        let body = response.json::<Value>().await.map_err(|_| {
+            AppError::Repository("Plex version search returned unreadable JSON".into())
+        })?;
+        let wanted = format!("tmdb://{}", tmdb_id.trim());
+        let items = body
+            .get("MediaContainer")
+            .and_then(|container| container.get("Metadata"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        Ok(items
+            .iter()
+            .filter(|item| json_string(item.get("type")).as_deref() == Some("movie"))
+            .filter(|item| {
+                item.get("Guid")
+                    .and_then(Value::as_array)
+                    .is_some_and(|guids| {
+                        guids
+                            .iter()
+                            .any(|guid| json_string(guid.get("id")).as_deref() == Some(&wanted))
+                    })
+            })
+            .filter_map(|item| {
+                let rating_key = json_string(item.get("ratingKey"))?;
+                let files = item
+                    .get("Media")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|media| {
+                        media
+                            .get("Part")
+                            .and_then(Value::as_array)
+                            .cloned()
+                            .unwrap_or_default()
+                    })
+                    .filter_map(|part| json_string(part.get("file")))
+                    .collect();
+                Some(PlexMovieVersion {
+                    item: PlexPosterItem {
+                        rating_key,
+                        item_type: "movie".into(),
+                        section_id: json_string(item.get("librarySectionID")).unwrap_or_default(),
+                        thumb: json_string(item.get("thumb")),
+                    },
+                    edition_title: json_string(item.get("editionTitle")),
+                    files,
+                })
+            })
+            .collect())
+    }
+
+    async fn current_poster(
+        &self,
+        connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+    ) -> AppResult<Option<Vec<u8>>> {
+        let Some(thumb) = item.thumb.as_deref() else {
+            return Ok(None);
+        };
+        // Only the server's own image paths are followed.
+        if !thumb.starts_with("/library/") {
+            return Ok(None);
+        }
+        let response = self
+            .client
+            .get(self.server_url(connection, thumb).await?)
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("poster read", error))?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            return Err(bad_status("poster read", response.status()));
+        }
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|error| request_failed("poster read", error))?;
+        Ok(Some(bytes.to_vec()))
+    }
+
+    async fn upload_poster(
+        &self,
+        connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+        jpeg: Vec<u8>,
+    ) -> AppResult<()> {
+        let url = self
+            .server_url(
+                connection,
+                &format!("library/metadata/{}/posters", item.rating_key),
+            )
+            .await?;
+        let response = self
+            .client
+            .post(url)
+            .header("X-Plex-Token", token(connection)?)
+            .header("Content-Type", "image/jpeg")
+            .body(jpeg)
+            .send()
+            .await
+            .map_err(|error| request_failed("poster upload", error))?;
+        if !response.status().is_success() {
+            return Err(bad_status("poster upload", response.status()));
+        }
+        Ok(())
+    }
+
+    async fn maintenance_window(
+        &self,
+        connection: &MediaServerConnection,
+    ) -> AppResult<Option<PlexMaintenanceWindow>> {
+        let response = self
+            .client
+            .get(self.server_url(connection, ":/prefs").await?)
+            .header("Accept", "application/json")
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("settings read", error))?;
+        if !response.status().is_success() {
+            return Err(bad_status("settings read", response.status()));
+        }
+        let body = response.json::<Value>().await.map_err(|_| {
+            AppError::Repository("Plex settings read returned unreadable JSON".into())
+        })?;
+        let settings = body
+            .get("MediaContainer")
+            .and_then(|container| container.get("Setting"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let hour = |id: &str| -> Option<u32> {
+            settings
+                .iter()
+                .find(|setting| setting.get("id").and_then(Value::as_str) == Some(id))
+                .and_then(|setting| json_string(setting.get("value")))
+                .and_then(|value| value.trim().parse::<u32>().ok())
+                .filter(|hour| *hour < 24)
+        };
+        Ok(match (hour("ButlerStartHour"), hour("ButlerEndHour")) {
+            (Some(start_hour), Some(end_hour)) => Some(PlexMaintenanceWindow {
+                start_hour,
+                end_hour,
+            }),
+            _ => None,
+        })
+    }
+
+    async fn set_poster_locked(
+        &self,
+        connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+        locked: bool,
+    ) -> AppResult<()> {
+        let item_type = match item.item_type.as_str() {
+            "movie" => "1",
+            "show" => "2",
+            "collection" => "18",
+            other => {
+                return Err(AppError::Validation(format!(
+                    "Plex items of type \"{other}\" have no lockable poster here"
+                )));
+            }
+        };
+        if item.section_id.is_empty() {
+            return Err(AppError::Validation(
+                "the Plex item has no library section".into(),
+            ));
+        }
+        let mut url = self
+            .server_url(
+                connection,
+                &format!("library/sections/{}/all", item.section_id),
+            )
+            .await?;
+        url.query_pairs_mut()
+            .append_pair("type", item_type)
+            .append_pair("id", &item.rating_key)
+            .append_pair("thumb.locked", if locked { "1" } else { "0" });
+        let response = self
+            .client
+            .put(url)
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("poster lock", error))?;
+        if !response.status().is_success() {
+            return Err(bad_status("poster lock", response.status()));
+        }
+        Ok(())
+    }
+
+    async fn add_item_collections(
+        &self,
+        connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+        names: &[String],
+    ) -> AppResult<()> {
+        if names.is_empty() {
+            return Ok(());
+        }
+        let mut url = self.item_edit_url(connection, item).await?;
+        {
+            let mut query = url.query_pairs_mut();
+            for (index, name) in names.iter().enumerate() {
+                query.append_pair(&format!("collection[{index}].tag.tag"), name);
+            }
+            query.append_pair("collection.locked", "1");
+        }
+        self.send_edit(connection, url, "collection update").await
+    }
+
+    async fn remove_item_collections(
+        &self,
+        connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+        names: &[String],
+    ) -> AppResult<()> {
+        if names.is_empty() {
+            return Ok(());
+        }
+        // Plex splits a removal on commas, so a name holding one would also
+        // take the item out of other collections.
+        if names.iter().any(|name| name.contains(',')) {
+            return Err(AppError::Validation(
+                "a collection name with a comma cannot be removed safely".into(),
+            ));
+        }
+        let mut url = self.item_edit_url(connection, item).await?;
+        url.query_pairs_mut()
+            .append_pair("collection[].tag.tag-", &names.join(","))
+            .append_pair("collection.locked", "1");
+        self.send_edit(connection, url, "collection update").await
+    }
+
+    async fn find_collections(
+        &self,
+        connection: &MediaServerConnection,
+        name: &str,
+    ) -> AppResult<Vec<PlexCollectionRef>> {
+        let sections = self
+            .get_json(
+                connection,
+                self.server_url(connection, "library/sections").await?,
+                "section list",
+            )
+            .await?;
+        let section_ids = sections
+            .get("MediaContainer")
+            .and_then(|container| container.get("Directory"))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|section| {
+                matches!(
+                    section.get("type").and_then(Value::as_str),
+                    Some("movie" | "show")
+                )
+            })
+            .filter_map(|section| json_string(section.get("key")))
+            .collect::<Vec<_>>();
+        let mut found = Vec::new();
+        for section_id in section_ids {
+            let mut url = self
+                .server_url(
+                    connection,
+                    &format!("library/sections/{section_id}/collections"),
+                )
+                .await?;
+            url.query_pairs_mut().append_pair("title", name);
+            let body = self.get_json(connection, url, "collection search").await?;
+            let matches = body
+                .get("MediaContainer")
+                .and_then(|container| container.get("Metadata"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                // Plex's title filter matches parts of titles too.
+                .filter(|collection| collection.get("title").and_then(Value::as_str) == Some(name))
+                .filter_map(|collection| json_string(collection.get("ratingKey")));
+            for rating_key in matches {
+                found.push(PlexCollectionRef {
+                    section_id: section_id.clone(),
+                    rating_key,
+                });
+            }
+        }
+        Ok(found)
+    }
+
+    async fn set_collection_sort_title(
+        &self,
+        connection: &MediaServerConnection,
+        collection: &PlexCollectionRef,
+        sort_title: &str,
+    ) -> AppResult<()> {
+        let mut url = self
+            .server_url(
+                connection,
+                &format!("library/sections/{}/all", collection.section_id),
+            )
+            .await?;
+        url.query_pairs_mut()
+            .append_pair("type", "18")
+            .append_pair("id", &collection.rating_key)
+            .append_pair("titleSort.value", sort_title)
+            .append_pair("titleSort.locked", "1");
+        self.send_edit(connection, url, "collection sort title")
+            .await
+    }
+}
+
+impl HttpPlexPosterClient {
+    /// The section edit URL for one movie or show, with its type and id.
+    async fn item_edit_url(
+        &self,
+        connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+    ) -> AppResult<Url> {
+        let item_type = match item.item_type.as_str() {
+            "movie" => "1",
+            "show" => "2",
+            other => {
+                return Err(AppError::Validation(format!(
+                    "Plex items of type \"{other}\" cannot be edited here"
+                )));
+            }
+        };
+        if item.section_id.is_empty() {
+            return Err(AppError::Validation(
+                "the Plex item has no library section".into(),
+            ));
+        }
+        let mut url = self
+            .server_url(
+                connection,
+                &format!("library/sections/{}/all", item.section_id),
+            )
+            .await?;
+        url.query_pairs_mut()
+            .append_pair("type", item_type)
+            .append_pair("id", &item.rating_key);
+        Ok(url)
+    }
+
+    async fn get_json(
+        &self,
+        connection: &MediaServerConnection,
+        url: Url,
+        action: &str,
+    ) -> AppResult<Value> {
+        let response = self
+            .client
+            .get(url)
+            .header("Accept", "application/json")
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed(action, error))?;
+        if !response.status().is_success() {
+            return Err(bad_status(action, response.status()));
+        }
+        response
+            .json::<Value>()
+            .await
+            .map_err(|_| AppError::Repository(format!("Plex {action} returned unreadable JSON")))
+    }
+
+    async fn send_edit(
+        &self,
+        connection: &MediaServerConnection,
+        url: Url,
+        action: &str,
+    ) -> AppResult<()> {
+        let response = self
+            .client
+            .put(url)
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed(action, error))?;
+        if !response.status().is_success() {
+            return Err(bad_status(action, response.status()));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::Utc;
+    use scryer_domain::{AppPermissionMask, MediaServerProvider};
+    use serde_json::json;
+    use wiremock::matchers::{body_bytes, header, method, path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+
+    fn connection(base_url: &str) -> MediaServerConnection {
+        MediaServerConnection {
+            id: "plex-1".into(),
+            provider: MediaServerProvider::Plex,
+            display_name: "Plex".into(),
+            base_url: base_url.into(),
+            external_url: None,
+            enabled: true,
+            login_enabled: false,
+            linking_enabled: false,
+            auto_add_enabled: false,
+            default_app_permissions: AppPermissionMask::default(),
+            default_library_grants: Vec::new(),
+            // No selected server: requests go to `base_url`.
+            machine_id: None,
+            api_key: Some("plex-token".into()),
+            emby_server_id: None,
+            emby_connect_enabled: false,
+            path_mappings: Vec::new(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    fn movie() -> PlexPosterItem {
+        PlexPosterItem {
+            rating_key: "42".into(),
+            item_type: "movie".into(),
+            section_id: "3".into(),
+            thumb: Some("/library/metadata/42/thumb/1700".into()),
+        }
+    }
+
+    #[tokio::test]
+    async fn reads_an_item_with_its_section_and_poster() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/42"))
+            .and(header("x-plex-token", "plex-token"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"Metadata": [{
+                    "ratingKey": "42", "type": "movie", "librarySectionID": 3,
+                    "thumb": "/library/metadata/42/thumb/1700"
+                }]}
+            })))
+            .mount(&server)
+            .await;
+        let item = HttpPlexPosterClient::new()
+            .item(&connection(&server.uri()), "42")
+            .await
+            .unwrap();
+        assert_eq!(item, Some(movie()));
+    }
+
+    #[tokio::test]
+    async fn a_missing_item_is_none_and_other_failures_are_errors() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/404"))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/401"))
+            .respond_with(ResponseTemplate::new(401))
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        assert_eq!(client.item(&connection, "404").await.unwrap(), None);
+        let error = client.item(&connection, "401").await.unwrap_err();
+        assert!(error.to_string().contains("401"), "{error}");
+        assert!(
+            !error.to_string().contains("plex-token"),
+            "errors never carry the token"
+        );
+    }
+
+    #[tokio::test]
+    async fn uploads_the_poster_then_locks_and_unlocks_it() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/library/metadata/42/posters"))
+            .and(header("x-plex-token", "plex-token"))
+            .and(header("content-type", "image/jpeg"))
+            .and(body_bytes(vec![1, 2, 3]))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        for locked in ["1", "0"] {
+            Mock::given(method("PUT"))
+                .and(path("/library/sections/3/all"))
+                .and(query_param("type", "1"))
+                .and(query_param("id", "42"))
+                .and(query_param("thumb.locked", locked))
+                .respond_with(ResponseTemplate::new(200))
+                .expect(1)
+                .mount(&server)
+                .await;
+        }
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        client
+            .upload_poster(&connection, &movie(), vec![1, 2, 3])
+            .await
+            .unwrap();
+        client
+            .set_poster_locked(&connection, &movie(), true)
+            .await
+            .unwrap();
+        client
+            .set_poster_locked(&connection, &movie(), false)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn reads_the_selected_poster_only_from_server_paths() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/42/thumb/1700"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![9, 9]))
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        assert_eq!(
+            client.current_poster(&connection, &movie()).await.unwrap(),
+            Some(vec![9, 9])
+        );
+        let elsewhere = PlexPosterItem {
+            thumb: Some("https://example.com/poster.jpg".into()),
+            ..movie()
+        };
+        assert_eq!(
+            client
+                .current_poster(&connection, &elsewhere)
+                .await
+                .unwrap(),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn reads_the_maintenance_hours_from_the_server_settings() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/:/prefs"))
+            .and(header("x-plex-token", "plex-token"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"Setting": [
+                    {"id": "FriendlyName", "value": "Plex"},
+                    {"id": "ButlerStartHour", "value": 3},
+                    {"id": "ButlerEndHour", "value": "5"}
+                ]}
+            })))
+            .mount(&server)
+            .await;
+        assert_eq!(
+            HttpPlexPosterClient::new()
+                .maintenance_window(&connection(&server.uri()))
+                .await
+                .unwrap(),
+            Some(PlexMaintenanceWindow {
+                start_hour: 3,
+                end_hour: 5
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn a_selected_server_is_found_through_plex_tv_not_base_url() {
+        let plex_tv = MockServer::start().await;
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/resources"))
+            .and(header("x-plex-token", "plex-token"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(format!(
+                r#"<MediaContainer><Device clientIdentifier="machine" provides="server"><Connection uri="{}"/></Device></MediaContainer>"#,
+                server.uri()
+            )))
+            .expect(1)
+            .mount(&plex_tv)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/42"))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(2)
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::with_plex_base_url(Url::parse(&plex_tv.uri()).unwrap());
+        // The stored base URL is unreachable; only the plex.tv address works.
+        let connection = MediaServerConnection {
+            machine_id: Some("machine".into()),
+            ..connection("http://127.0.0.1:9")
+        };
+        assert_eq!(client.item(&connection, "42").await.unwrap(), None);
+        // The address is reused rather than looked up again.
+        assert_eq!(client.item(&connection, "42").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn finds_each_version_of_a_movie_by_title_and_tmdb_id() {
+        let server = MockServer::start().await;
+        let item = |key: &str, edition: &str, tmdb: &str, file: &str| {
+            json!({
+                "ratingKey": key, "type": "movie", "librarySectionID": 1,
+                "editionTitle": edition, "thumb": format!("/library/metadata/{key}/thumb/1"),
+                "Guid": [{"id": "imdb://tt0090605"}, {"id": format!("tmdb://{tmdb}")}],
+                "Media": [{"Part": [{"file": file}]}]
+            })
+        };
+        Mock::given(method("GET"))
+            .and(path("/library/all"))
+            .and(query_param("type", "1"))
+            .and(query_param("title", "Aliens"))
+            .and(query_param("includeGuids", "1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"Metadata": [
+                    item("23485", "Special Edition", "679",
+                         "/mnt/media/Movies/Aliens (1986)/Aliens - {edition-Special Edition} (1986).mp4"),
+                    item("23486", "Theatrical Cut", "679",
+                         "/mnt/media/Movies/Aliens (1986)/Aliens 1986 - {edition-Theatrical Cut}.mp4"),
+                    // Same words in the title, a different movie.
+                    item("23421", "Theatrical", "440",
+                         "/mnt/media/Movies/Aliens vs Predator - Requiem (2007)/AVPR.mkv")
+                ]}
+            })))
+            .mount(&server)
+            .await;
+        let versions = HttpPlexPosterClient::new()
+            .find_movie_versions(&connection(&server.uri()), "Aliens", "679")
+            .await
+            .unwrap();
+        assert_eq!(
+            versions
+                .iter()
+                .map(|version| (
+                    version.item.rating_key.as_str(),
+                    version.edition_title.as_deref(),
+                    version.item.section_id.as_str()
+                ))
+                .collect::<Vec<_>>(),
+            vec![
+                ("23485", Some("Special Edition"), "1"),
+                ("23486", Some("Theatrical Cut"), "1")
+            ]
+        );
+        assert!(versions[0].files[0].ends_with("{edition-Special Edition} (1986).mp4"));
+    }
+
+    #[tokio::test]
+    async fn adds_and_removes_named_collections_on_an_item() {
+        let server = MockServer::start().await;
+        Mock::given(method("PUT"))
+            .and(path("/library/sections/3/all"))
+            .and(header("x-plex-token", "plex-token"))
+            .and(query_param("type", "1"))
+            .and(query_param("id", "42"))
+            .and(query_param("collection[0].tag.tag", "IMDB Top 250 Movies"))
+            .and(query_param("collection[1].tag.tag", "Oscar Winners"))
+            .and(query_param("collection.locked", "1"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/library/sections/3/all"))
+            .and(query_param("id", "42"))
+            .and(query_param("collection[].tag.tag-", "Old Name"))
+            .and(query_param("collection.locked", "1"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        client
+            .add_item_collections(
+                &connection,
+                &movie(),
+                &["IMDB Top 250 Movies".into(), "Oscar Winners".into()],
+            )
+            .await
+            .unwrap();
+        client
+            .remove_item_collections(&connection, &movie(), &["Old Name".into()])
+            .await
+            .unwrap();
+        let error = client
+            .remove_item_collections(&connection, &movie(), &["A, B".into()])
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("comma"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn finds_collections_by_exact_title_and_sets_their_sort_title() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/library/sections"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"Directory": [
+                    {"key": "1", "type": "movie"},
+                    {"key": "2", "type": "show"},
+                    {"key": "3", "type": "artist"}
+                ]}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/library/sections/1/collections"))
+            .and(query_param("title", "IMDB Top 250 Movies"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"Metadata": [
+                    {"ratingKey": "900", "title": "IMDB Top 250 Movies"},
+                    {"ratingKey": "901", "title": "IMDB Top 250 Movies (Kometa)"}
+                ]}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/library/sections/2/collections"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"size": 0}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/library/sections/1/all"))
+            .and(query_param("type", "18"))
+            .and(query_param("id", "900"))
+            .and(query_param("titleSort.value", "!1010_IMDB Top 250 Movies"))
+            .and(query_param("titleSort.locked", "1"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        let found = client
+            .find_collections(&connection, "IMDB Top 250 Movies")
+            .await
+            .unwrap();
+        assert_eq!(
+            found,
+            vec![PlexCollectionRef {
+                section_id: "1".into(),
+                rating_key: "900".into(),
+            }]
+        );
+        client
+            .set_collection_sort_title(&connection, &found[0], "!1010_IMDB Top 250 Movies")
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn uploads_and_locks_a_collection_poster() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/library/metadata/900/posters"))
+            .and(body_bytes(vec![9, 9]))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/library/sections/1/all"))
+            .and(query_param("type", "18"))
+            .and(query_param("id", "900"))
+            .and(query_param("thumb.locked", "1"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let collection = PlexPosterItem {
+            rating_key: "900".into(),
+            item_type: "collection".into(),
+            section_id: "1".into(),
+            thumb: None,
+        };
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        client
+            .upload_poster(&connection, &collection, vec![9, 9])
+            .await
+            .unwrap();
+        client
+            .set_poster_locked(&connection, &collection, true)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_server_under_a_base_path_keeps_it() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/plex/library/metadata/42"))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let connection = connection(&format!("{}/plex", server.uri()));
+        assert_eq!(
+            HttpPlexPosterClient::new()
+                .item(&connection, "42")
+                .await
+                .unwrap(),
+            None
+        );
+    }
+}

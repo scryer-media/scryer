@@ -24099,6 +24099,129 @@ type MutationRoot {
 		"""
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
+	"""
+	Turn overlays on or off for a library and choose its template.
+	Enabling starts a render pass; disabling serves originals at once.
+	"""
+	setPosterOverlayLibrary(
+		"""
+		The library, whether overlays are on, and its template.
+		"""
+		input: SetPosterOverlayLibraryInput!
+	): Boolean!
+	"""
+	Change render parallelism, the safety-net reconcile interval and
+	whether posters are pushed to Plex.
+	"""
+	updatePosterOverlaySettings(
+		"""
+		The complete new settings.
+		"""
+		input: UpdatePosterOverlaySettingsInput!
+	): PosterOverlaySettings!
+	"""
+	Create a template, or replace one when `id` is given. Posters using
+	it are rebuilt.
+	"""
+	savePosterOverlayTemplate(
+		"""
+		The template to create or replace.
+		"""
+		input: SavePosterOverlayTemplateInput!
+	): PosterOverlayTemplate!
+	"""
+	Delete a template. Libraries using it fall back to the built-in one.
+	"""
+	deletePosterOverlayTemplate(
+		"""
+		The template to delete.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Start a pass over every enabled library. Posters whose inputs are
+	unchanged are skipped.
+	"""
+	rebuildPosterOverlays: Boolean!
+	"""
+	Disable overlays in every library and serve every original poster
+	again. Returns how many posters were reverted.
+	"""
+	revertAllPosterOverlays: Int!
+	"""
+	Mirror a public list into Plex as a collection named after it, or
+	stop. Stopping takes the list's items back out of the collection.
+	Requires list management permission.
+	"""
+	setPlexCollectionList(
+		"""
+		The public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Whether the list is mirrored into Plex.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Move a mirrored list one place up or down inside its provider's block
+	of Plex sort numbers. Requires list management permission.
+	"""
+	movePlexCollectionList(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Up towards the provider's first number, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Move a provider's whole block of collections one block up or down,
+	trading places with the provider there. Requires list management
+	permission.
+	"""
+	movePlexCollectionProvider(
+		"""
+		The list provider, such as `imdb`.
+		"""
+		provider: String!,
+		"""
+		Up towards `!1000_`, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Choose a mirrored list's collection poster, then sync it to Plex.
+	Requires list management permission.
+	"""
+	setPlexCollectionPoster(
+		"""
+		The poster design.
+		"""
+		input: PlexCollectionPosterInput!
+	): Boolean!
+	"""
+	Upload a PNG, JPEG or WebP image (at most 2 MB) as a mirrored list's
+	collection poster logo, replacing any earlier one, then sync. Choose
+	it with `logoSource: "custom"`. Requires list management permission.
+	"""
+	uploadPlexCollectionLogo(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		The image, base64-encoded.
+		"""
+		imageBase64: String!
+	): Boolean!
+	"""
+	Sync every mirrored list into its Plex collection now. Requires list
+	management permission.
+	"""
+	syncPlexCollections: Boolean!
 }
 
 """
@@ -25238,6 +25361,130 @@ type PendingReleasesPayload {
 }
 
 """
+A public list and its Plex collection, which carries the list's name.
+"""
+type PlexCollectionList {
+	"""
+	The list subscription.
+	"""
+	subscriptionId: ID!
+	"""
+	The list's name, used as the collection's name in Plex.
+	"""
+	name: String!
+	"""
+	Whether the list is mirrored into Plex.
+	"""
+	enabled: Boolean!
+	"""
+	Titles on the list that are in the library.
+	"""
+	titles: Int!
+	"""
+	Plex items currently in the collection.
+	"""
+	pushedItems: Int!
+	"""
+	Plex items whose last collection change failed.
+	"""
+	failedItems: Int!
+	"""
+	One of those failures, if any.
+	"""
+	lastError: String
+	"""
+	The list's provider, whose block of sort numbers it sits in.
+	"""
+	provider: String!
+	"""
+	The provider's block: 1 sorts as `!1000_`, 9 as `!9000_`.
+	"""
+	slot: Int
+	"""
+	Place inside the provider's block, from 0, while mirrored.
+	"""
+	position: Int
+	"""
+	The sort title Plex sorts the collection by, while mirrored.
+	"""
+	sortTitle: String
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	posterEnabled: Boolean!
+	"""
+	The poster's colour as `#rrggbb`: the chosen one, else the provider's.
+	"""
+	posterBackground: String!
+	"""
+	The poster's shortened label; null shows the list's name.
+	"""
+	posterText: String
+	"""
+	Whether the provider's logo is drawn.
+	"""
+	posterLogo: Boolean!
+	"""
+	Whether Scryer has a logo for the provider.
+	"""
+	posterLogoAvailable: Boolean!
+	"""
+	Which logo is drawn: `provider`, `custom` (the uploaded image) or
+	`none`.
+	"""
+	posterLogoSource: String!
+	"""
+	Whether an image has been uploaded for the list.
+	"""
+	posterCustomLogo: Boolean!
+}
+
+"""
+A collection poster design. `enabled` is ignored by the preview.
+"""
+input PlexCollectionPosterInput {
+	"""
+	The mirrored public list.
+	"""
+	subscriptionId: ID!
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	enabled: Boolean!
+	"""
+	`#rrggbb`; null or empty uses the provider's colour.
+	"""
+	background: String
+	"""
+	A shorter label; null or empty shows the list's name.
+	"""
+	text: String
+	"""
+	Whether the provider's logo is drawn; ignored when `logoSource` is
+	given.
+	"""
+	showLogo: Boolean!
+	"""
+	`provider`, `custom` (the uploaded image) or `none`.
+	"""
+	logoSource: String
+}
+
+"""
+A collection poster drawn for the editor.
+"""
+type PlexCollectionPosterPreview {
+	"""
+	`data:image/jpeg;base64,...`; null when the design was rejected.
+	"""
+	image: String
+	"""
+	Why the design was rejected; null on success.
+	"""
+	error: String
+}
+
+"""
 A media server discovered through Plex.
 """
 type PlexServerDiscoveryPayload {
@@ -25882,6 +26129,313 @@ type PostProcessingScriptRunPayload {
 }
 
 """
+Progress across overlay-enabled libraries.
+"""
+type PosterOverlayCounts {
+	"""
+	Titles in libraries with overlays enabled.
+	"""
+	enabledTitles: Int!
+	"""
+	Of those, titles with a rendered poster.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose last render failed.
+	"""
+	failed: Int!
+	"""
+	Of those, titles with no poster artwork to draw on yet.
+	"""
+	noArtwork: Int!
+	"""
+	Titles whose current overlay is the poster on a Plex server.
+	"""
+	plexPushed: Int!
+	"""
+	Titles whose last push to a Plex server failed.
+	"""
+	plexFailed: Int!
+	"""
+	Titles whose poster was changed in Plex after a push and left alone.
+	"""
+	plexChanged: Int!
+	"""
+	Titles whose current overlay is their poster in Silo.
+	"""
+	siloPushed: Int!
+	"""
+	Titles whose last push to Silo failed.
+	"""
+	siloFailed: Int!
+	"""
+	Titles whose poster was changed in Silo after a push and left alone.
+	"""
+	siloChanged: Int!
+	"""
+	Rendered titles with media files but no Silo push record: Silo has
+	no item under any of their IDs, or no pass has pushed them yet.
+	Titles with nothing downloaded are not counted.
+	"""
+	siloMissing: Int!
+}
+
+"""
+Whether a library's posters carry overlays, and with which template.
+"""
+type PosterOverlayLibrary {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	The library's display name.
+	"""
+	libraryName: String!
+	"""
+	The library's media facet: `movie`, `series` or `anime`.
+	"""
+	facet: String!
+	"""
+	Whether posters in this library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Null when the library uses the built-in template.
+	"""
+	templateId: ID
+}
+
+"""
+Everything the poster overlay settings page shows.
+"""
+type PosterOverlayOverview {
+	"""
+	Render settings shared by every library.
+	"""
+	settings: PosterOverlaySettings!
+	"""
+	Overlay enablement and template for every library.
+	"""
+	libraries: [PosterOverlayLibrary!]!
+	"""
+	Custom templates, by name.
+	"""
+	templates: [PosterOverlayTemplate!]!
+	"""
+	Render progress across enabled libraries.
+	"""
+	counts: PosterOverlayCounts!
+	"""
+	The built-in template, a working example of the format.
+	"""
+	builtinTemplate: String!
+	"""
+	Highest `data-scryer-version` this server accepts.
+	"""
+	templateSpecVersion: Int!
+	"""
+	Every field a template may reference.
+	"""
+	templateFields: [String!]!
+	"""
+	Values the template preview can be set to.
+	"""
+	sampleOptions: PosterOverlaySampleOptions!
+	"""
+	The library-wide pass in progress or queued.
+	"""
+	pass: PosterOverlayPass!
+}
+
+"""
+A library-wide overlay pass, such as a requested rebuild.
+"""
+type PosterOverlayPass {
+	"""
+	A pass was requested and has not started yet.
+	"""
+	queued: Boolean!
+	"""
+	A pass is running now.
+	"""
+	running: Boolean!
+	"""
+	Titles the running pass covers.
+	"""
+	total: Int!
+	"""
+	Of those, titles checked so far.
+	"""
+	processed: Int!
+	"""
+	Of those, titles re-rendered so far; unchanged titles are skipped.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose render failed.
+	"""
+	failed: Int!
+}
+
+"""
+One value of a badge field: the token conditions match and the label
+placeholders show.
+"""
+type PosterOverlaySampleOption {
+	"""
+	The value conditions such as `data-scryer-if="hdr=dv"` match.
+	"""
+	token: String!
+	"""
+	The text the matching `_label` placeholder shows.
+	"""
+	label: String!
+}
+
+"""
+Every value each badge field can take, best first.
+"""
+type PosterOverlaySampleOptions {
+	"""
+	Values of `resolution` and `resolution_label`.
+	"""
+	resolutions: [PosterOverlaySampleOption!]!
+	"""
+	Values of `hdr` and `hdr_label`.
+	"""
+	hdr: [PosterOverlaySampleOption!]!
+	"""
+	Values of `audio_codec` and `audio_label`.
+	"""
+	audio: [PosterOverlaySampleOption!]!
+	"""
+	Common values of `audio_channels`.
+	"""
+	audioChannels: [String!]!
+	"""
+	Values of `series_status` and `series_status_label`.
+	"""
+	seriesStatus: [PosterOverlaySampleOption!]!
+	"""
+	Values of `video_codec` and `video_codec_label`.
+	"""
+	videoCodec: [PosterOverlaySampleOption!]!
+	"""
+	Values of `source` and `source_label`.
+	"""
+	source: [PosterOverlaySampleOption!]!
+}
+
+"""
+Render settings shared by every library.
+"""
+type PosterOverlaySettings {
+	"""
+	Posters rendered at once; also bounds memory during library-wide
+	rebuilds.
+	"""
+	parallelism: Int!
+	"""
+	Seconds between safety-net passes that pick up missed changes and new
+	upstream artwork.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Whether rendered posters are uploaded to the Plex items their titles
+	are matched to.
+	"""
+	plexPushEnabled: Boolean!
+	"""
+	Whether rendered posters are uploaded to Silo as each title's artwork.
+	"""
+	siloPushEnabled: Boolean!
+	"""
+	Silo's native API address, or a Jellyfin server's address. The API
+	key comes from the Jellyfin connection whose host matches it.
+	"""
+	siloApiUrl: String
+	"""
+	The API that address speaks: `silo` or `jellyfin`.
+	"""
+	siloServerKind: String!
+}
+
+"""
+A custom overlay template. The format is specified in
+`docs/poster-overlays.md`.
+"""
+type PosterOverlayTemplate {
+	"""
+	The template's identifier.
+	"""
+	id: ID!
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG.
+	"""
+	svg: String!
+	"""
+	blake3 of the SVG; posters rebuild when it changes.
+	"""
+	contentHash: String!
+	"""
+	When the template was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When the template was last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A rendered template preview, or why it could not be rendered.
+"""
+type PosterOverlayTemplatePreview {
+	"""
+	`data:image/jpeg;base64,...`; null when the template or sample was
+	rejected.
+	"""
+	image: String
+	"""
+	True when drawn on a poster from the library rather than a neutral
+	placeholder.
+	"""
+	libraryPoster: Boolean!
+	"""
+	The title whose poster the preview is drawn on; pass it back as
+	`posterTitleId` to keep the same poster while editing.
+	"""
+	posterTitleId: ID
+	"""
+	That title's name.
+	"""
+	posterTitleName: String
+	"""
+	Why the template or sample was rejected; null on success.
+	"""
+	error: String
+}
+
+"""
+Result of checking a template without saving it.
+"""
+type PosterOverlayTemplateValidation {
+	"""
+	Whether the template can be saved.
+	"""
+	valid: Boolean!
+	"""
+	Why the template was rejected; null when valid.
+	"""
+	error: String
+}
+
+"""
 Backup filename to prepare for download.
 """
 input PrepareBackupDownloadInput {
@@ -25951,6 +26505,59 @@ input PreviewLifecycleRuleInput {
 	and is clamped to the preview cap.
 	"""
 	limit: Int
+}
+
+"""
+A draft template and the sample values to preview it with. Empty or
+absent values leave that field unset, as for a title without the data.
+"""
+input PreviewPosterOverlayTemplateInput {
+	"""
+	The draft template SVG.
+	"""
+	svg: String!
+	"""
+	A resolution token from `sampleOptions.resolutions`.
+	"""
+	resolution: String
+	"""
+	An HDR token from `sampleOptions.hdr`.
+	"""
+	hdr: String
+	"""
+	An audio token from `sampleOptions.audio`.
+	"""
+	audio: String
+	"""
+	A layout from `sampleOptions.audioChannels`.
+	"""
+	audioChannels: String
+	"""
+	Free text, as an edition would appear on a release.
+	"""
+	edition: String
+	"""
+	A status token from `sampleOptions.seriesStatus`.
+	"""
+	seriesStatus: String
+	"""
+	A codec token from `sampleOptions.videoCodec`.
+	"""
+	videoCodec: String
+	"""
+	A source token from `sampleOptions.source`.
+	"""
+	source: String
+	"""
+	Draw on a poster from this kind of library: `movie`, `series` or
+	`anime`. Any library when null.
+	"""
+	posterFacet: String
+	"""
+	Keep drawing on this title's poster (from a previous preview's
+	`posterTitleId`); a random one is picked when null.
+	"""
+	posterTitleId: ID
 }
 
 """
@@ -28904,6 +29511,51 @@ type QueryRoot {
 	management permission.
 	"""
 	listMemberPolicies: [MemberListPolicyPayload!]!
+	"""
+	Overlay settings, libraries, templates and progress. Requires
+	catalog or library settings access.
+	"""
+	posterOverlays: PosterOverlayOverview!
+	"""
+	The library-wide overlay pass in progress or queued. Cheap enough to
+	poll while a rebuild runs. Requires catalog or library settings
+	access.
+	"""
+	posterOverlayPass: PosterOverlayPass!
+	"""
+	Public lists and whether each is mirrored into Plex as a collection.
+	Requires list management permission.
+	"""
+	plexCollectionLists: [PlexCollectionList!]!
+	"""
+	Draw a collection poster design without saving or pushing it.
+	Requires list management permission.
+	"""
+	previewPlexCollectionPoster(
+		"""
+		The design to draw.
+		"""
+		input: PlexCollectionPosterInput!
+	): PlexCollectionPosterPreview!
+	"""
+	Check a template against the format without saving it.
+	"""
+	validatePosterOverlayTemplate(
+		"""
+		The template SVG to check.
+		"""
+		svg: String!
+	): PosterOverlayTemplateValidation!
+	"""
+	Render a draft template with sample values for the editor. Nothing
+	is saved. Requires catalog settings management.
+	"""
+	previewPosterOverlayTemplate(
+		"""
+		The draft template and the sample values to show.
+		"""
+		input: PreviewPosterOverlayTemplateInput!
+	): PosterOverlayTemplatePreview!
 }
 
 """
@@ -31773,6 +32425,24 @@ type SaveExternalImportSetupSecretDraftPayload {
 }
 
 """
+A custom template to create or replace.
+"""
+input SavePosterOverlayTemplateInput {
+	"""
+	Null creates a new template.
+	"""
+	id: ID
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG; it must pass validation.
+	"""
+	svg: String!
+}
+
+"""
 Complete quality-profile and scoring-persona settings replacement.
 """
 input SaveQualityProfileSettingsInput {
@@ -32868,6 +33538,24 @@ input SetMyUiSettingsInput {
 	Optional complete table-column setting list; null preserves the saved columns and an empty list clears them.
 	"""
 	tableColumns: [UiTableColumnSettingInput!]
+}
+
+"""
+Overlay enablement and template for one library.
+"""
+input SetPosterOverlayLibraryInput {
+	"""
+	The library to change.
+	"""
+	libraryId: ID!
+	"""
+	Whether posters in the library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Null selects the built-in template.
+	"""
+	templateId: ID
 }
 
 """
@@ -37905,6 +38593,39 @@ input UpdatePostProcessingScriptInput {
 	Replacement startup-run setting, or null to leave unchanged.
 	"""
 	runOnStartup: Boolean
+}
+
+"""
+New render settings, shared by every library.
+"""
+input UpdatePosterOverlaySettingsInput {
+	"""
+	Posters rendered at once.
+	"""
+	parallelism: Int!
+	"""
+	Seconds between safety-net passes.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Upload rendered posters to matched Plex items; null keeps the
+	current setting.
+	"""
+	plexPushEnabled: Boolean
+	"""
+	Upload rendered posters to Silo; null keeps the current setting.
+	"""
+	siloPushEnabled: Boolean
+	"""
+	Silo's native API address, such as `http://silo:8090`; null keeps the
+	current address and an empty string clears it.
+	"""
+	siloApiUrl: String
+	"""
+	The API that address speaks, `silo` or `jellyfin`; null keeps the
+	current one.
+	"""
+	siloServerKind: String
 }
 
 """

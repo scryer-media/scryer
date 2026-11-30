@@ -3638,6 +3638,54 @@ export const createFolderMutation = `mutation CreateFolder($parentPath: String!,
   }
 }`;
 
+export const setPosterOverlayLibraryMutation = `mutation SetPosterOverlayLibrary($input: SetPosterOverlayLibraryInput!) {
+  setPosterOverlayLibrary(input: $input)
+}`;
+
+export const updatePosterOverlaySettingsMutation = `mutation UpdatePosterOverlaySettings($input: UpdatePosterOverlaySettingsInput!) {
+  updatePosterOverlaySettings(input: $input) { parallelism reconcileIntervalSeconds plexPushEnabled siloPushEnabled siloApiUrl siloServerKind }
+}`;
+
+export const savePosterOverlayTemplateMutation = `mutation SavePosterOverlayTemplate($input: SavePosterOverlayTemplateInput!) {
+  savePosterOverlayTemplate(input: $input) { id name }
+}`;
+
+export const deletePosterOverlayTemplateMutation = `mutation DeletePosterOverlayTemplate($id: ID!) {
+  deletePosterOverlayTemplate(id: $id)
+}`;
+
+export const setPlexCollectionListMutation = `mutation SetPlexCollectionList($subscriptionId: ID!, $enabled: Boolean!) {
+  setPlexCollectionList(subscriptionId: $subscriptionId, enabled: $enabled)
+}`;
+
+export const movePlexCollectionListMutation = `mutation MovePlexCollectionList($subscriptionId: ID!, $up: Boolean!) {
+  movePlexCollectionList(subscriptionId: $subscriptionId, up: $up)
+}`;
+
+export const movePlexCollectionProviderMutation = `mutation MovePlexCollectionProvider($provider: String!, $up: Boolean!) {
+  movePlexCollectionProvider(provider: $provider, up: $up)
+}`;
+
+export const setPlexCollectionPosterMutation = `mutation SetPlexCollectionPoster($input: PlexCollectionPosterInput!) {
+  setPlexCollectionPoster(input: $input)
+}`;
+
+export const uploadPlexCollectionLogoMutation = `mutation UploadPlexCollectionLogo($subscriptionId: ID!, $imageBase64: String!) {
+  uploadPlexCollectionLogo(subscriptionId: $subscriptionId, imageBase64: $imageBase64)
+}`;
+
+export const syncPlexCollectionsMutation = `mutation SyncPlexCollections {
+  syncPlexCollections
+}`;
+
+export const rebuildPosterOverlaysMutation = `mutation RebuildPosterOverlays {
+  rebuildPosterOverlays
+}`;
+
+export const revertAllPosterOverlaysMutation = `mutation RevertAllPosterOverlays {
+  revertAllPosterOverlays
+}`;
+
 export const setLibraryFullHashBackfillMutation = `mutation SetLibraryFullHashBackfill($input: SetLibraryFullHashBackfillInput!) {
   setLibraryFullHashBackfill(input: $input) {
     id

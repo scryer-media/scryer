@@ -43,7 +43,10 @@ export type SettingsSection =
   | "listProviderApps"
   | "notifications"
   | "post-processing"
-  | "subtitles";
+  | "subtitles"
+  | "posterOverlays"
+  | "posterOverlayCollections"
+  | "posterOverlaySync";
 
 /// Panes of the Rules page. Scoring, lifecycle and request rules are three
 /// kinds of the same subject, so they share one sidebar entry and are listed

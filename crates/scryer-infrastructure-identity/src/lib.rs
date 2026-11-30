@@ -2,11 +2,15 @@ mod catalog_paging;
 mod emby;
 pub mod external_identity;
 mod jellyfin;
+pub mod jellyfin_posters;
 /// Lifecycle safety: live playback observation.
 pub mod media_server_playback;
+/// Poster overlay uploads to Plex.
+pub mod media_server_posters;
 /// Provider adapters for media-server watch signals (RFC 137 §7.3, WP-M).
 pub mod media_server_signals;
 pub mod oauth;
+pub mod silo_posters;
 pub mod users;
 
 pub use scryer_infrastructure_crypto::EncryptionKey;
