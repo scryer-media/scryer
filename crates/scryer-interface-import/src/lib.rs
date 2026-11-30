@@ -4373,21 +4373,21 @@ mod tests {
                     monitored_episode_count: None,
                 },
             };
-            let episodes = (0..episodes_per_series)
-                .map(|episode_index| ArrEpisode {
-                    id: (index * episodes_per_series + episode_index) as i64,
-                    series_id: index as i64,
-                    tvdb_id: Some((9_000_000 + index * episodes_per_series + episode_index).to_string()),
-                    season_number: 1,
-                    episode_number: episode_index as i32 + 1,
-                    file_path: Some(format!(
-                        "/arr-data/series/Synthetic Show {index:06}/Season 01/Synthetic.Show.{index:06}.S01E{:02}.mkv",
-                        episode_index + 1
-                    )),
-                    file_evidence: None,
-                    monitored: true,
-                })
-                .collect::<Vec<_>>();
+            let episodes = Vec::from_fn(episodes_per_series, |episode_index| ArrEpisode {
+                id: (index * episodes_per_series + episode_index) as i64,
+                series_id: index as i64,
+                tvdb_id: Some(
+                    (9_000_000 + index * episodes_per_series + episode_index).to_string(),
+                ),
+                season_number: 1,
+                episode_number: episode_index as i32 + 1,
+                file_path: Some(format!(
+                    "/arr-data/series/Synthetic Show {index:06}/Season 01/Synthetic.Show.{index:06}.S01E{:02}.mkv",
+                    episode_index + 1
+                )),
+                file_evidence: None,
+                monitored: true,
+            });
 
             push_sonarr_scan_hints_for_mapping(&mut scan_hints, &facet, &series, &episodes);
             let series_id = series.id;
