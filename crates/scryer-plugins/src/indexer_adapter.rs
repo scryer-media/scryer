@@ -163,7 +163,7 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
         let url = url::Url::parse(&origin).map_err(|_| endpoint_resolution_error())?;
         let authority = origin
             .split_once("://")
-            .map(|(_, value)| value.strip_suffix('/').unwrap_or(value));
+            .map(|(_, value)| value.trim_suffix('/'));
         if !matches!(url.scheme(), "http" | "https")
             || !url.username().is_empty()
             || url.password().is_some()
