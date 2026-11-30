@@ -3416,7 +3416,8 @@ impl AppUseCase {
                     }
                 }
                 matching_elapsed = matching_elapsed.saturating_add(matching_started.elapsed());
-                let arr_match = match (existing, arr_files.remove(&file.path)) {
+                let matched = arr_files.remove(&file.path).filter(|_| !is_disc_image);
+                let arr_match = match (existing, matched) {
                     (Some(existing), Some(matched)) => {
                         arr_adoptions.consider(
                             &title,
@@ -3429,7 +3430,7 @@ impl AppUseCase {
                     }
                     (_, matched) => matched,
                 };
-                let (arr_file, arr_targets) = if !is_disc_image && let Some(arr_match) = arr_match {
+                let (arr_file, arr_targets) = if let Some(arr_match) = arr_match {
                     let verified = arr_match
                         .verified(&title, snapshot.size_bytes)
                         .ok()

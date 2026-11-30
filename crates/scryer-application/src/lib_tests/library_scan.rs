@@ -13210,6 +13210,108 @@ async fn title_rescan_leaves_disc_images_on_their_stored_links() {
 }
 
 #[tokio::test]
+async fn arr_snapshot_scan_skips_backfill_on_an_existing_episodic_disc_image() {
+    use crate::arr_file_snapshot::{
+        ARR_FILE_SNAPSHOT_READY_CHUNK, ArrSnapshotFile, ArrSnapshotFileOwner, ArrSnapshotLine,
+        arr_snapshot_path_key,
+    };
+
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E02 - Tide 2.iso", None).await;
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+    fixture
+        .app
+        .services
+        .workflow
+        .external_import_monitor_snapshots = snapshots.clone();
+    let titles = &fixture.app.services.catalog.titles;
+    titles
+        .replace_match_state(
+            &fixture.title_id,
+            vec![ExternalId::new("tvdb", "900001")],
+            vec![],
+        )
+        .await
+        .expect("record series identity");
+    titles
+        .update_title_hydrated_metadata(
+            &fixture.title_id,
+            crate::TitleMetadataUpdate {
+                metadata_language: Some(fixture.app.metadata_language().await),
+                metadata_fetched_at: Some(Utc::now().to_rfc3339()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("mark metadata current");
+
+    let disc = ArrSnapshotFile {
+        run_id: "finalized-disc-run".into(),
+        path: arr_snapshot_path_key(fixture.episode_path.to_str().expect("disc path"))
+            .expect("normalized disc path"),
+        size_bytes: Some(256),
+        owner: ArrSnapshotFileOwner::Series {
+            tvdb_id: "900001".into(),
+            episodes: Vec::new(),
+        },
+        history_enriched: false,
+        facts: crate::ArrFileEvidence {
+            release_group: Some("HarborGroup".into()),
+            ..Default::default()
+        },
+    };
+    let facet = MediaFacet::Series;
+    let library_id = scryer_domain::default_library_id_for_facet(&facet);
+    let snapshot_id = crate::external_import_monitor_apply_session_id_for_library(&library_id);
+    for (chunk_index, line) in [
+        (0, ArrSnapshotLine::ArrFile(&disc)),
+        (
+            ARR_FILE_SNAPSHOT_READY_CHUNK,
+            ArrSnapshotLine::ArrFilesReady(&disc.run_id),
+        ),
+    ] {
+        snapshots
+            .append_external_import_monitor_snapshot_chunk(&ExternalImportMonitorSnapshotChunk {
+                session_id: snapshot_id.clone(),
+                facet: facet.clone(),
+                entry_kind: ExternalImportMonitorSnapshotEntryKind::Series,
+                chunk_index,
+                payload_ndjson: serde_json::to_string(&line).expect("snapshot line"),
+                created_at: Utc::now().to_rfc3339(),
+            })
+            .await
+            .expect("stage disc evidence");
+    }
+    let scan = fixture
+        .app
+        .trigger_library_scan_by_id(&fixture.user, &library_id)
+        .await
+        .expect("accept scan");
+    let completed = wait_for_projected_library_scan_session_matching(
+        &fixture.app,
+        &scan.session_id,
+        |session| {
+            matches!(
+                session.status,
+                LibraryScanStatus::Completed | LibraryScanStatus::Warning
+            )
+        },
+    )
+    .await;
+    let summary = completed.summary.expect("scan summary");
+    assert_eq!(summary.arr_files_direct, 0);
+    assert_eq!(summary.arr_files_conflicted, 0);
+    assert!(snapshots.chunks.lock().await.is_empty());
+    assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
+    let row = fixture
+        .media_files
+        .get_media_file_by_id(fixture.file_id())
+        .await
+        .expect("read disc")
+        .expect("disc");
+    assert!(row.arr_file_evidence.is_none());
+}
+
+#[tokio::test]
 async fn title_rescan_leaves_series_movie_files_on_their_stored_links() {
     let fixture = episode_relink_fixture("Relink Harbor - S01E02 - Tide 2.mkv", None).await;
     fixture
@@ -13970,7 +14072,7 @@ async fn arr_snapshot_scan_skips_unavailable_file_records() {
 }
 
 #[tokio::test]
-async fn arr_snapshot_scan_consumes_ready_snapshot_when_index_read_fails() {
+async fn arr_snapshot_scan_retains_ready_snapshot_until_index_reads_recover() {
     scan_arr_movie_fixture(ArrMovieScanFixture::IndexFailure).await;
 }
 
@@ -13993,7 +14095,10 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
     let folder = directory.path().join("Harbor Signal (2024)");
     std::fs::create_dir(&folder).expect("create movie folder");
     let file = folder.join("Harbor Signal.mkv");
-    std::fs::write(&file, b"synthetic media").expect("create movie");
+    let index_failure = matches!(fixture, ArrMovieScanFixture::IndexFailure);
+    if !index_failure {
+        std::fs::write(&file, b"synthetic media").expect("create movie");
+    }
     let (mut app, user, _) = bootstrap_movie_scan_app(
         directory.path(),
         build_test_library_files(&[file.as_path()]),
@@ -14114,6 +14219,7 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
     let summary = completed.summary.expect("scan summary");
     let expected_chunks = match fixture {
         ArrMovieScanFixture::Unfinished => 1,
+        ArrMovieScanFixture::IndexFailure => 2,
         _ => 0,
     };
     assert_eq!(summary.arr_files_direct, 0);
@@ -14131,6 +14237,8 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
     if matches!(fixture, ArrMovieScanFixture::InsertFailure) {
         assert!(rows.is_empty());
         assert_eq!(summary.skipped, 1);
+    } else if index_failure {
+        assert!(rows.is_empty());
     } else {
         let [row] = rows.as_slice() else {
             panic!("expected one catalogued movie file")
@@ -14147,6 +14255,47 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
         .expect("read movie")
         .expect("movie");
     assert_eq!(movie.monitored, expected_chunks != 0);
+    if index_failure {
+        std::fs::write(&file, b"synthetic media").expect("create movie before retry");
+        let retry = app
+            .trigger_library_scan_by_id(&user, &library_id)
+            .await
+            .expect("accept retry");
+        let completed =
+            wait_for_projected_library_scan_session_matching(&app, &retry.session_id, |session| {
+                matches!(
+                    session.status,
+                    LibraryScanStatus::Completed | LibraryScanStatus::Warning
+                )
+            })
+            .await;
+        assert_eq!(
+            completed
+                .summary
+                .expect("recovered scan summary")
+                .arr_files_direct,
+            1
+        );
+        assert!(snapshots.chunks.lock().await.is_empty());
+        let rows = files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("catalogued movie");
+        let [row] = rows.as_slice() else {
+            panic!("expected one catalogued movie file")
+        };
+        assert!(row.arr_file_evidence.is_some());
+        assert!(
+            !app.services
+                .catalog
+                .titles
+                .get_by_id(&title.id)
+                .await
+                .expect("read movie")
+                .expect("movie")
+                .monitored
+        );
+    }
 }
 
 #[tokio::test]

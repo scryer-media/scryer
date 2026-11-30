@@ -454,7 +454,7 @@ impl AppUseCase {
             if cancel.is_some_and(CancellationToken::is_cancelled) {
                 return Ok(None);
             }
-            let chunks = match repo
+            let chunks = repo
                 .list_external_import_monitor_snapshot_chunk_batch(
                     &session_id,
                     facet.clone(),
@@ -462,18 +462,10 @@ impl AppUseCase {
                     after,
                     CHUNK_READ_BATCH,
                 )
-                .await
-            {
-                Ok(chunks) => chunks,
-                Err(error) => {
-                    tracing::warn!(library_id, facet = facet.as_str(), %error,
-                        "could not finish reading the Arr file snapshot index");
-                    break;
-                }
-            };
+                .await?;
             let complete = chunks.len() < CHUNK_READ_BATCH as usize;
             after = chunks.last().map(|chunk| chunk.chunk_index);
-            let indexed = match tokio::task::spawn_blocking({
+            let indexed = tokio::task::spawn_blocking({
                 let run_id = run_id.clone();
                 move || {
                     let mut indexed = Vec::new();
@@ -484,14 +476,9 @@ impl AppUseCase {
                 }
             })
             .await
-            {
-                Ok(indexed) => indexed,
-                Err(error) => {
-                    tracing::warn!(library_id, facet = facet.as_str(), %error,
-                        "could not finish building the Arr file snapshot index");
-                    break;
-                }
-            };
+            .map_err(|error| {
+                AppError::Repository(format!("could not build Arr file snapshot index: {error}"))
+            })?;
             for (path, offset) in indexed {
                 offsets
                     .entry(path)
