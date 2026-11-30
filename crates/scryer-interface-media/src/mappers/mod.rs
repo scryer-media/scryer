@@ -270,10 +270,9 @@ mod tests {
                 value: 3
             }))
         ));
-        assert!(matches!(
-            field("ratio").value,
-            Some(ProviderConfigFieldValue::Float(FloatConfigValuePayload { value })) if value == 1.5
-        ));
+        assert!(
+            matches!(field("ratio").value, Some(ProviderConfigFieldValue::Float(FloatConfigValuePayload { value })) if value == 1.5)
+        );
         let metadata = field("metadata");
         assert!(metadata.value.is_none());
     }
@@ -340,15 +339,13 @@ mod tests {
             &[config_field("host", "Host", ConfigFieldType::String)],
             None,
         );
-        assert!(matches!(
-            value_of(&loaded, "host"),
-            Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid"
-        ));
+        assert!(
+            matches!(value_of(&loaded, "host"), Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid")
+        );
         let native = super::from_download_client_config_with_fields(client("nzbget"), &[], None);
-        assert!(matches!(
-            value_of(&native, "host"),
-            Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid"
-        ));
+        assert!(
+            matches!(value_of(&native, "host"), Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid")
+        );
     }
 
     #[test]
