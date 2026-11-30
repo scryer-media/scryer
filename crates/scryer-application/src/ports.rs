@@ -11077,6 +11077,25 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(paths)
     }
 
+    /// `(file id, stored path)` of each live file of the title whose size is
+    /// `size_bytes`, each file once: the files
+    /// [`Self::list_media_files_for_title`] lists with that size. SQL stores
+    /// read only the two columns; the default reads the title's files.
+    async fn list_title_media_file_paths_of_size(
+        &self,
+        title_id: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut seen = std::collections::HashSet::new();
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| file.size_bytes == size_bytes && seen.insert(file.id.clone()))
+            .map(|file| (file.id, file.file_path))
+            .collect())
+    }
+
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>>;
 
     /// Batch-load media files by path, pairing each hit with the path that was

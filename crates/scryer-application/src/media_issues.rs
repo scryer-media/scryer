@@ -870,25 +870,26 @@ impl AppUseCase {
         if !issue.reason.applies_title_wide() {
             return Ok(vec![reported.id.clone()]);
         }
+        let mut matched = vec![reported.id.clone()];
+        let Ok(size_bytes) = i64::try_from(issue.content.size_bytes) else {
+            return Ok(matched);
+        };
         let files = self
             .services
             .library
             .media_files
-            .list_media_files_for_title(&issue.title_id)
+            .list_title_media_file_paths_of_size(&issue.title_id, size_bytes)
             .await?;
-        let mut matched = vec![reported.id.clone()];
-        for file in files {
-            if file.id == reported.id
-                || u64::try_from(file.size_bytes).ok() != Some(issue.content.size_bytes)
-            {
+        for (file_id, file_path) in files {
+            if file_id == reported.id {
                 continue;
             }
-            let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
+            let path = crate::stored_paths::stored_path_to_path_buf(&file_path);
             let Ok(proof) = crate::fs_integrity::import_content_proof_async(&path).await else {
                 continue;
             };
             if content_matches_proof(&issue.content, &proof) {
-                matched.push(file.id);
+                matched.push(file_id);
             }
         }
         Ok(matched)
