@@ -1419,6 +1419,7 @@ pub fn mfa_verification_from_ctx(ctx: &Context<'_>) -> MfaVerification {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn example_auth_runtime() -> AuthRuntimeStateHandle {
         AuthRuntimeStateHandle::new(AuthRuntimeStateSnapshot {
@@ -1599,8 +1600,8 @@ mod tests {
             assert_eq!(graphql_error_code(&gql), Some(code));
             assert_eq!(graphql_error_extension_string(&gql, "reason"), Some(reason));
             if reason == "LIFECYCLE_ARM_COUNT_MISMATCH" {
-                assert!(
-                    matches!(gql.extensions.as_ref().and_then(|e| e.get("currentCount")), Some(async_graphql::Value::Number(value)) if value.as_i64() == Some(17))
+                assert_matches!(
+                    gql.extensions.as_ref().and_then(|e| e.get("currentCount")), Some(async_graphql::Value::Number(value)) if value.as_i64() == Some(17)
                 );
             }
         }
