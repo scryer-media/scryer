@@ -11,6 +11,11 @@ pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
 pub use lists::*;
+mod profile_slot;
+pub use profile_slot::{
+    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
+    TitleProfileSlotOverride, effective_profile_slots,
+};
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
 mod title_sort;

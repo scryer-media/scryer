@@ -6502,6 +6502,62 @@ pub trait ScopeIndexerCoverageRepository: Send + Sync {
     ) -> AppResult<Vec<ScopeCoverageRow>>;
 }
 
+/// The quality profiles a library adds to its titles, and each title's own
+/// choices for them. The main quality profile is never stored here.
+#[async_trait]
+pub trait QualityProfileSlotRepository: Send + Sync {
+    /// The library's added quality profiles in `(position, profile_slot)`
+    /// order.
+    async fn list_library_profile_slots(
+        &self,
+        library_id: &str,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>>;
+
+    /// Add an added quality profile to its library, or change the quality
+    /// profile, position or placement behind its key.
+    async fn upsert_library_profile_slot(
+        &self,
+        slot: &scryer_domain::LibraryProfileSlot,
+    ) -> AppResult<()>;
+
+    /// Remove an added quality profile from its library, with every title's
+    /// choice for it. Files kept under it are not touched. `false` when the
+    /// library had no such key.
+    async fn delete_library_profile_slot(
+        &self,
+        library_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool>;
+
+    /// The title's own choices, in `profile_slot` order.
+    async fn list_title_profile_slot_overrides(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>>;
+
+    async fn upsert_title_profile_slot_override(
+        &self,
+        choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> AppResult<()>;
+
+    /// Drop the title's own choice, so the library's stands again. `false`
+    /// when there was none.
+    async fn delete_title_profile_slot_override(
+        &self,
+        title_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool>;
+
+    /// Each title's quality profiles in order, as
+    /// [`scryer_domain::effective_profile_slots`] folds them. Every requested
+    /// id has an entry; a title whose library adds none, or that does not
+    /// exist, has only the main quality profile.
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>;
+}
+
 #[async_trait]
 pub trait DownloadClientConfigRepository: Send + Sync {
     async fn list(&self, client_type: Option<String>) -> AppResult<Vec<DownloadClientConfig>>;

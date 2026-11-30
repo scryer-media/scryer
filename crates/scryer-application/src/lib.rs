@@ -380,6 +380,11 @@ use tokio::sync::{Mutex, OnceCell, RwLock, Semaphore, broadcast};
 
 pub type AppResult<T> = Result<T, AppError>;
 
+pub use scryer_domain::{
+    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
+    TitleProfileSlotOverride, effective_profile_slots,
+};
+
 use crate::quality_profile::resolve_profile_id_for_title;
 pub use acquisition::delay_profile::{
     DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, PreferredProtocol, is_usenet_source,
@@ -1618,6 +1623,7 @@ pub(crate) mod lib_tests;
 #[cfg(test)]
 pub(crate) mod test_wait;
 
+pub use ports::QualityProfileSlotRepository;
 pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
