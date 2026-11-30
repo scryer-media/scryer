@@ -125,6 +125,10 @@ const ru: LocaleDictionary = {
     "Название удалено, но некоторые записи корзины не удалось очистить.",
   "titleDelete.refusal.retry":
     "Очистка каталога не удалась. Получите новый предварительный просмотр перед повтором.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Корзина была включена или выключена. Снова откройте предпросмотр и подтвердите.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Корзина выключена, поэтому ничего не удалено. Снова откройте предпросмотр.",
   "settings.downloadClientHttpDownloadDir": "Папка загрузок",
   "settings.downloadClientHttpDownloadDirHelp":
     "Куда записываются готовые файлы и их части (путь, как его видит Scryer). Очередь этого загрузчика хранится во вложенной папке .scryer-http.",
@@ -3447,6 +3451,9 @@ const ru: LocaleDictionary = {
   "mediaFile.subtitles": "Субтитры",
   "mediaFile.subtitleCount": "{{count}} субтитров",
   "mediaFile.delete": "Удалить файл",
+  "mediaFile.deletePermanently": "Удалить навсегда",
+  "mediaFile.deleteRecycleHint":
+    "При удалении файл перемещается в корзину, откуда его можно восстановить. Файлы .nfo и субтитров остаются на месте.",
   "mediaFile.markBad": "Пометить как плохое",
   "mediaFile.markBadFile": "Пометить файл {{file}}",
   "mediaFile.numberedVersion": "Версия {{number}}",

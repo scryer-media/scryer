@@ -4527,6 +4527,10 @@ const en: LocaleDictionary = {
     "The title was deleted, but some recycle entries could not be purged.",
   "titleDelete.refusal.retry":
     "Catalog cleanup failed. Get a fresh preview before retrying.",
+  "titleDelete.refusal.recycleBinChanged":
+    "The recycle bin was turned on or off. Preview again and confirm.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "The recycle bin is turned off, so nothing was deleted. Preview again.",
   "settings.downloadClientHttpDownloadDir": "Download folder",
   "settings.downloadClientHttpDownloadDirHelp":
     "Where finished files and their partials are written, as seen by Scryer. Scryer keeps this downloader's queue in a .scryer-http folder inside it.",
@@ -8555,6 +8559,9 @@ const en: LocaleDictionary = {
     "Some ranges or warnings were omitted because the report limit was reached.",
   "mediaFile.subtitleCount": "{{count}} Subs",
   "mediaFile.delete": "Delete file",
+  "mediaFile.deletePermanently": "Delete permanently",
+  "mediaFile.deleteRecycleHint":
+    "Delete moves the file to the recycle bin, where it can be restored. Its .nfo and subtitle files stay in place.",
   "mediaFile.markBad": "Mark bad",
   "mediaFile.markBadFile": "Mark bad: {{file}}",
   "mediaFile.numberedVersion": "File version {{number}}",

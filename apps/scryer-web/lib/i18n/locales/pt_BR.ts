@@ -94,6 +94,10 @@ const pt_BR: LocaleDictionary = {
     "O título foi excluído, mas algumas entradas da lixeira não puderam ser removidas.",
   "titleDelete.refusal.retry":
     "A limpeza do catálogo falhou. Obtenha uma nova prévia antes de tentar novamente.",
+  "titleDelete.refusal.recycleBinChanged":
+    "A lixeira foi ativada ou desativada. Veja a prévia novamente e confirme.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "A lixeira está desativada, então nada foi excluído. Veja a prévia novamente.",
   "settings.downloadClientHttpDownloadDir": "Pasta de downloads",
   "settings.downloadClientHttpDownloadDirHelp":
     "Onde os arquivos concluídos e suas partes são gravados, como o Scryer vê o caminho. O Scryer mantém a fila deste downloader em uma pasta .scryer-http dentro dela.",
@@ -2066,6 +2070,9 @@ const pt_BR: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} Áudio",
   "mediaFile.subtitleCount": "{{count}} Legendas",
   "mediaFile.delete": "Excluir arquivo",
+  "mediaFile.deletePermanently": "Excluir permanentemente",
+  "mediaFile.deleteRecycleHint":
+    "Excluir move o arquivo para a lixeira, de onde ele pode ser restaurado. Os arquivos .nfo e de legendas permanecem no lugar.",
   "subtitle.search": "Pesquisar legendas",
   "subtitle.searching": "Pesquisando...",
   "subtitle.download": "Baixar",

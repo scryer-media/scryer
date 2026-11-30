@@ -106,6 +106,10 @@ const cs: LocaleDictionary = {
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
     "Vyčištění katalogu selhalo. Před dalším pokusem vytvořte nový náhled.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Koš byl zapnut nebo vypnut. Znovu zobrazte náhled a potvrďte.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Koš je vypnutý, proto nebylo nic smazáno. Znovu zobrazte náhled.",
   "settings.downloadClientHttpDownloadDir": "Složka pro stahování",
   "settings.downloadClientHttpDownloadDirHelp":
     "Kam se zapisují dokončené soubory a jejich rozpracované části, jak je vidí Scryer. Scryer si frontu tohoto downloaderu ukládá ve složce .scryer-http uvnitř této složky.",
@@ -3656,6 +3660,9 @@ const cs: LocaleDictionary = {
     "Některé rozsahy nebo upozornění byly vynechány, protože byl dosažen limit hlášení.",
   "mediaFile.subtitleCount": "Titulky: {{count}}",
   "mediaFile.delete": "Smazat soubor",
+  "mediaFile.deletePermanently": "Smazat trvale",
+  "mediaFile.deleteRecycleHint":
+    "Smazání přesune soubor do koše, odkud jej lze obnovit. Jeho soubor .nfo a titulky zůstanou na místě.",
   "subtitle.search": "Hledat titulky",
   "subtitle.searching": "Hledání…",
   "subtitle.download": "Stáhnout",

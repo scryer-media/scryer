@@ -82,6 +82,10 @@ const zh_CN: LocaleDictionary = {
     "下载密码重试正在等待核对。如果客户端已不再有该任务，请移除此下载。",
   "titleDelete.refusal.recycle": "标题已删除，但部分回收站条目无法清除。",
   "titleDelete.refusal.retry": "目录清理失败。请获取新的预览后再重试。",
+  "titleDelete.refusal.recycleBinChanged":
+    "回收站已被开启或关闭。请重新预览并确认。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "回收站已关闭，因此未删除任何内容。请重新预览。",
   "settings.downloadClientHttpDownloadDir": "下载文件夹",
   "settings.downloadClientHttpDownloadDirHelp":
     "完成的文件及其部分文件的写入位置（Scryer 看到的路径）。此下载器的队列保存在其中的 .scryer-http 文件夹里。",
@@ -1857,6 +1861,9 @@ const zh_CN: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} 个音频",
   "mediaFile.subtitleCount": "{{count}} 个字幕",
   "mediaFile.delete": "删除文件",
+  "mediaFile.deletePermanently": "永久删除",
+  "mediaFile.deleteRecycleHint":
+    "删除会将文件移到回收站，可从回收站恢复。其 .nfo 和字幕文件保留在原处。",
   "subtitle.search": "搜索字幕",
   "subtitle.searching": "搜索中...",
   "subtitle.download": "下载",

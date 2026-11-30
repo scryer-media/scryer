@@ -85,6 +85,17 @@ pub(crate) enum MediaFileDiskDeletion {
     Keep,
     /// Delete from disk after validating this file's own preview fingerprint.
     DeleteConfirmed(DeleteExecutionConfirmation),
+    /// Remove from disk the way a single-file delete confirmation chose,
+    /// after validating this file's own preview fingerprint (the manifest
+    /// part, without the bin state) and that the recycle bin still allows
+    /// `disposal`.
+    DisposeConfirmed {
+        confirmation: DeleteExecutionConfirmation,
+        disposal: crate::MediaFileDisposal,
+        /// The bin state the preview recorded; `None` for a paired film
+        /// file whose own preview did not record one.
+        previewed_recycle_bin: Option<bool>,
+    },
     DeleteByPolicy {
         plan: crate::library::user_delete::PolicyMediaFileDeletePlan,
         authorization: crate::PolicyDeleteAuthorization,
@@ -1619,6 +1630,35 @@ impl AppUseCase {
             delete_confirmation,
             linked,
             None,
+            None,
+        )
+        .await
+    }
+
+    /// Start the delete of one media file from disk confirmed against
+    /// [`Self::preview_delete_single_media_file`], whose fingerprint records
+    /// the recycle bin state. `disposal` chooses between a permanent delete
+    /// and a move into the recycle bin; a bin turned on or off since the
+    /// preview, or a recycle while it is off, is refused before the job
+    /// starts and again when it runs. With
+    /// [`crate::LinkedFilmChoice::BothNames`] the other title's film file is
+    /// disposed of the same way.
+    pub async fn start_dispose_media_file_job(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_confirmation: DeleteExecutionConfirmation,
+        linked: Option<crate::LinkedFilmDelete>,
+        disposal: crate::MediaFileDisposal,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_media_file_deletion_job(
+            actor,
+            file_id,
+            true,
+            Some(delete_confirmation),
+            linked,
+            None,
+            Some(disposal),
         )
         .await
     }
@@ -1641,10 +1681,12 @@ impl AppUseCase {
             delete_confirmation,
             None,
             recycle_issue,
+            None,
         )
         .await
     }
 
+    #[allow(clippy::too_many_arguments)] // Each entry point fixes a different subset.
     async fn start_media_file_deletion_job(
         &self,
         actor: &User,
@@ -1653,6 +1695,7 @@ impl AppUseCase {
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
         recycle_issue: Option<scryer_domain::MediaIssue>,
+        disposal: Option<crate::MediaFileDisposal>,
     ) -> AppResult<DeleteMediaFileJobAccepted> {
         let guard_key = format!("media-file:{file_id}");
         let deletion_guard = self
@@ -1684,6 +1727,7 @@ impl AppUseCase {
                 delete_from_disk,
                 delete_confirmation.as_ref(),
                 linked.as_ref(),
+                disposal,
             )
             .await?
         };
@@ -1746,6 +1790,7 @@ impl AppUseCase {
                 delete_confirmation,
                 linked,
                 recycle_issue,
+                disposal,
                 deletion_guard,
             )
             .await;
@@ -1761,6 +1806,7 @@ impl AppUseCase {
         delete_from_disk: bool,
         delete_confirmation: Option<&DeleteExecutionConfirmation>,
         linked: Option<&crate::LinkedFilmDelete>,
+        disposal: Option<crate::MediaFileDisposal>,
     ) -> AppResult<String> {
         let media_file = self
             .services
@@ -1798,14 +1844,36 @@ impl AppUseCase {
             typed_confirmation,
         }) = delete_confirmation.filter(|_| delete_from_disk)
         {
-            self.validate_delete_media_file(
-                file_id,
-                preview_fingerprint,
-                typed_confirmation.as_deref(),
-            )
-            .await?;
-            self.linked_film_file_to_delete(actor, &media_file, linked, typed_confirmation.clone())
+            match disposal {
+                None => {
+                    self.validate_delete_media_file(
+                        file_id,
+                        preview_fingerprint,
+                        typed_confirmation.as_deref(),
+                    )
+                    .await?;
+                }
+                Some(disposal) => {
+                    let (manifest_fingerprint, previewed_recycle_bin) =
+                        crate::library::user_delete::split_recycle_bin_state(preview_fingerprint)?;
+                    self.validate_dispose_media_file(
+                        file_id,
+                        manifest_fingerprint,
+                        typed_confirmation.as_deref(),
+                        disposal,
+                        Some(previewed_recycle_bin),
+                    )
+                    .await?;
+                }
+            }
+            let other = self
+                .linked_film_file_to_delete(actor, &media_file, linked, typed_confirmation.clone())
                 .await?;
+            if disposal == Some(crate::MediaFileDisposal::Recycle)
+                && let Some((other, _, _)) = other.as_ref()
+            {
+                self.ensure_paired_film_file_recyclable(other).await?;
+            }
         } else if delete_from_disk {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk"));
         }
@@ -1824,18 +1892,20 @@ impl AppUseCase {
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
         recycle_issue: Option<scryer_domain::MediaIssue>,
+        disposal: Option<crate::MediaFileDisposal>,
         _deletion_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
         let result = if let Some(issue) = recycle_issue {
             self.run_media_issue_recycle(&actor, &issue, delete_confirmation.as_ref())
                 .await
         } else {
-            self.delete_media_file_with_linked_film(
+            self.delete_media_file_disposing(
                 &actor,
                 &file_id,
                 delete_from_disk,
                 delete_confirmation,
                 linked,
+                disposal,
             )
             .await
         };
@@ -1959,6 +2029,42 @@ impl AppUseCase {
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
     ) -> AppResult<()> {
+        self.delete_media_file_disposing(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            linked,
+            None,
+        )
+        .await
+    }
+
+    /// Refuse to recycle a paired film file whose library root has its
+    /// recycle bin turned off.
+    async fn ensure_paired_film_file_recyclable(&self, other: &TitleMediaFile) -> AppResult<()> {
+        let enabled = self.media_file_recycle_bin_enabled(other).await?;
+        crate::library::user_delete::ensure_disposal_allowed(
+            None,
+            enabled,
+            crate::MediaFileDisposal::Recycle,
+        )
+    }
+
+    /// [`Self::delete_media_file_with_linked_film`]. With `disposal`, the
+    /// confirmation is the single-file preview's, its fingerprint records the
+    /// recycle bin state, and `disposal` chooses how the file (and, for
+    /// [`crate::LinkedFilmChoice::BothNames`], the other title's film file)
+    /// leaves the disk.
+    async fn delete_media_file_disposing(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+        disposal: Option<crate::MediaFileDisposal>,
+    ) -> AppResult<()> {
         let media_file = self
             .services
             .library
@@ -1990,14 +2096,32 @@ impl AppUseCase {
         )
         .await?;
         let disk_deletion = if delete_from_disk {
-            MediaFileDiskDeletion::DeleteConfirmed(delete_confirmation.ok_or_else(|| {
+            let confirmation = delete_confirmation.ok_or_else(|| {
                 AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
-            })?)
+            })?;
+            match disposal {
+                None => MediaFileDiskDeletion::DeleteConfirmed(confirmation),
+                Some(disposal) => {
+                    let (manifest_fingerprint, previewed_recycle_bin) =
+                        crate::library::user_delete::split_recycle_bin_state(
+                            &confirmation.preview_fingerprint,
+                        )?;
+                    MediaFileDiskDeletion::DisposeConfirmed {
+                        confirmation: DeleteExecutionConfirmation {
+                            preview_fingerprint: manifest_fingerprint.to_string(),
+                            typed_confirmation: confirmation.typed_confirmation,
+                        },
+                        disposal,
+                        previewed_recycle_bin: Some(previewed_recycle_bin),
+                    }
+                }
+            }
         } else {
             MediaFileDiskDeletion::Keep
         };
         let other_name = match &disk_deletion {
-            MediaFileDiskDeletion::DeleteConfirmed(confirmation) => {
+            MediaFileDiskDeletion::DeleteConfirmed(confirmation)
+            | MediaFileDiskDeletion::DisposeConfirmed { confirmation, .. } => {
                 self.linked_film_file_to_delete(
                     actor,
                     &media_file,
@@ -2008,6 +2132,12 @@ impl AppUseCase {
             }
             _ => None,
         };
+        let recycle = disposal == Some(crate::MediaFileDisposal::Recycle);
+        // The other name is checked before this one moves, so a bin that is
+        // off for the other title's root refuses with nothing removed.
+        if recycle && let Some((other, _, _)) = other_name.as_ref() {
+            self.ensure_paired_film_file_recyclable(other).await?;
+        }
         // An Additional file left behind stays Additional: only the operator
         // makes a file Primary.
         self.delete_media_file_authorized(actor, media_file, disk_deletion)
@@ -2017,12 +2147,19 @@ impl AppUseCase {
         // title, and a broken one stays broken.
         if let Some((other, confirmation, record)) = other_name {
             let other_title_id = other.title_id.clone();
-            self.delete_media_file_authorized(
-                actor,
-                other,
-                MediaFileDiskDeletion::DeleteConfirmed(confirmation),
-            )
-            .await
+            // A recycle recycles the other name too; nothing is deleted for
+            // good. Its own preview recorded no bin state.
+            let other_deletion = if recycle {
+                MediaFileDiskDeletion::DisposeConfirmed {
+                    confirmation,
+                    disposal: crate::MediaFileDisposal::Recycle,
+                    previewed_recycle_bin: None,
+                }
+            } else {
+                MediaFileDiskDeletion::DeleteConfirmed(confirmation)
+            };
+            self.delete_media_file_authorized(actor, other, other_deletion)
+                .await
             .map_err(|error| {
                 crate::import_workflow::film_link::second_delete_failed(&other_title_id, error)
             })?;
@@ -2097,6 +2234,24 @@ impl AppUseCase {
                     file_id,
                     &preview_fingerprint,
                     typed_confirmation.as_deref(),
+                )
+                .await?;
+            }
+            MediaFileDiskDeletion::DisposeConfirmed {
+                confirmation:
+                    DeleteExecutionConfirmation {
+                        preview_fingerprint,
+                        typed_confirmation,
+                    },
+                disposal,
+                previewed_recycle_bin,
+            } => {
+                self.execute_dispose_media_file(
+                    &media_file,
+                    &preview_fingerprint,
+                    typed_confirmation.as_deref(),
+                    disposal,
+                    previewed_recycle_bin,
                 )
                 .await?;
             }

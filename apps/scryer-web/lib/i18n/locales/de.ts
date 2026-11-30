@@ -95,6 +95,10 @@ const de: LocaleDictionary = {
     "Der Titel wurde gelöscht, aber einige Papierkorbeinträge konnten nicht entfernt werden.",
   "titleDelete.refusal.retry":
     "Katalogbereinigung fehlgeschlagen. Vor dem erneuten Versuch eine neue Vorschau laden.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Der Papierkorb wurde ein- oder ausgeschaltet. Vorschau erneut anzeigen und bestätigen.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Der Papierkorb ist ausgeschaltet, daher wurde nichts gelöscht. Vorschau erneut anzeigen.",
   "settings.downloadClientHttpDownloadDir": "Download-Ordner",
   "settings.downloadClientHttpDownloadDirHelp":
     "Hier werden fertige Dateien und Teildownloads abgelegt, so wie Scryer den Pfad sieht. Scryer führt die Warteschlange dieses Downloaders im Unterordner .scryer-http.",
@@ -2065,6 +2069,9 @@ const de: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} Audio",
   "mediaFile.subtitleCount": "{{count}} Untertitel",
   "mediaFile.delete": "Datei löschen",
+  "mediaFile.deletePermanently": "Endgültig löschen",
+  "mediaFile.deleteRecycleHint":
+    "Löschen verschiebt die Datei in den Papierkorb, aus dem sie wiederhergestellt werden kann. Ihre .nfo- und Untertiteldateien bleiben erhalten.",
   "subtitle.search": "Untertitel suchen",
   "subtitle.searching": "Suche…",
   "subtitle.download": "Herunterladen",

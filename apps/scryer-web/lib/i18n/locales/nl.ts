@@ -82,6 +82,10 @@ const nl: LocaleDictionary = {
     "De titel is verwijderd, maar sommige prullenbakitems konden niet worden gewist.",
   "titleDelete.refusal.retry":
     "Het opschonen van de catalogus is mislukt. Bekijk een nieuw voorbeeld voordat je opnieuw probeert.",
+  "titleDelete.refusal.recycleBinChanged":
+    "De prullenbak is in- of uitgeschakeld. Bekijk het voorbeeld opnieuw en bevestig.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "De prullenbak is uitgeschakeld, dus er is niets verwijderd. Bekijk het voorbeeld opnieuw.",
   "settings.downloadClientHttpDownloadDir": "Downloadmap",
   "settings.downloadClientHttpDownloadDirHelp":
     "Waar voltooide bestanden en hun deelbestanden worden geschreven, zoals Scryer het pad ziet. Scryer bewaart de wachtrij van deze downloader in een map .scryer-http daarbinnen.",
@@ -2996,6 +3000,9 @@ const nl: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.subtitleCount": "{{count}} subs",
   "mediaFile.delete": "Bestand verwijderen",
+  "mediaFile.deletePermanently": "Definitief verwijderen",
+  "mediaFile.deleteRecycleHint":
+    "Verwijderen verplaatst het bestand naar de prullenbak, waaruit het kan worden hersteld. De .nfo- en ondertitelbestanden blijven staan.",
   "subtitle.search": "Ondertitels zoeken",
   "subtitle.searching": "Zoeken…",
   "subtitle.download": "Downloaden",

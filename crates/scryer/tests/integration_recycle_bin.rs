@@ -3488,3 +3488,447 @@ async fn replace_at_a_layout_destination_that_fails_after_recycling_puts_the_inc
     );
     assert!(!fixture.original_path.exists());
 }
+
+/// A movie title with one tracked file and its `.nfo`, plus an untracked
+/// sibling in the same folder and a second title's file, none of which a
+/// single-file delete may touch.
+struct SingleFileDeleteFixture {
+    _root: tempfile::TempDir,
+    root: std::path::PathBuf,
+    library: Library,
+    manager: User,
+    file_id: String,
+    file_path: std::path::PathBuf,
+    nfo_path: std::path::PathBuf,
+    sibling_path: std::path::PathBuf,
+    other_title_path: std::path::PathBuf,
+}
+
+async fn single_file_delete_fixture(ctx: &TestContext, name: &str) -> SingleFileDeleteFixture {
+    seed_recycle_bin_setting_definition(ctx).await;
+    let root_dir = tempfile::tempdir().expect("library root");
+    let root = root_dir.path().to_path_buf();
+    let title_dir = root.join("Quiet Harbour (2031)");
+    let other_dir = root.join("Paper Lantern (2029)");
+    std::fs::create_dir(&title_dir).expect("create title folder");
+    std::fs::create_dir(&other_dir).expect("create other title folder");
+    let library = seed_library(ctx, name, &root).await;
+    let title_id = format!("title-{name}");
+    let other_title_id = format!("title-{name}-other");
+    seed_title_with_folder_path(
+        ctx,
+        &title_id,
+        &library,
+        Some(title_dir.to_string_lossy().to_string()),
+    )
+    .await;
+    seed_title_with_folder_path(
+        ctx,
+        &other_title_id,
+        &library,
+        Some(other_dir.to_string_lossy().to_string()),
+    )
+    .await;
+
+    let file_path = title_dir.join("Quiet.Harbour.2031.1080p.WEB-DL.mkv");
+    let nfo_path = title_dir.join("Quiet.Harbour.2031.1080p.WEB-DL.nfo");
+    let sibling_path = title_dir.join("Quiet.Harbour.2031.Extras.mkv");
+    let other_title_path = other_dir.join("Paper.Lantern.2029.720p.WEB-DL.mkv");
+    std::fs::write(&file_path, b"quiet harbour media").expect("write media file");
+    std::fs::write(&nfo_path, b"<movie/>").expect("write nfo");
+    std::fs::write(&sibling_path, b"sibling").expect("write sibling");
+    std::fs::write(&other_title_path, b"paper lantern media").expect("write other title file");
+    let file_id = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title_id.clone(),
+            file_path: file_path.to_string_lossy().to_string(),
+            size_bytes: 19,
+            role: MediaFileRole::Primary,
+            quality_label: Some("1080p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("insert media file");
+    ctx.media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: other_title_id,
+            file_path: other_title_path.to_string_lossy().to_string(),
+            size_bytes: 19,
+            role: MediaFileRole::Primary,
+            quality_label: Some("720p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("insert other title media file");
+    let manager = persisted_manage_titles_actor(
+        ctx,
+        &format!("{name}-manager"),
+        std::slice::from_ref(&library.id),
+    )
+    .await;
+    SingleFileDeleteFixture {
+        _root: root_dir,
+        root,
+        library,
+        manager,
+        file_id,
+        file_path,
+        nfo_path,
+        sibling_path,
+        other_title_path,
+    }
+}
+
+impl SingleFileDeleteFixture {
+    async fn confirmation(
+        &self,
+        ctx: &TestContext,
+    ) -> scryer_application::DeleteExecutionConfirmation {
+        let preview = ctx
+            .app
+            .preview_delete_single_media_file(&self.manager, &self.file_id, None)
+            .await
+            .expect("preview single file delete");
+        scryer_application::DeleteExecutionConfirmation {
+            preview_fingerprint: preview.fingerprint,
+            typed_confirmation: None,
+        }
+    }
+
+    async fn dispose(
+        &self,
+        ctx: &TestContext,
+        confirmation: scryer_application::DeleteExecutionConfirmation,
+        disposal: scryer_application::MediaFileDisposal,
+    ) -> Result<scryer_application::JobRun, AppError> {
+        let accepted = ctx
+            .app
+            .start_dispose_media_file_job(
+                &self.manager,
+                &self.file_id,
+                confirmation,
+                None,
+                disposal,
+            )
+            .await?;
+        Ok(wait_for_terminal_job(
+            ctx,
+            &self.manager,
+            JobKey::MediaFileDeletion,
+            &accepted.job_run.id,
+        )
+        .await)
+    }
+
+    async fn row_exists(&self, ctx: &TestContext) -> bool {
+        ctx.media_files
+            .get_media_file_by_id(&self.file_id)
+            .await
+            .expect("load media row")
+            .is_some()
+    }
+
+    fn assert_neighbours_untouched(&self) {
+        assert_untouched_file(&self.sibling_path, b"sibling");
+        assert_untouched_file(&self.other_title_path, b"paper lantern media");
+    }
+}
+
+fn assert_untouched_file(path: &Path, content: &[u8]) {
+    assert_eq!(
+        std::fs::read(path).unwrap_or_else(|error| panic!("{} kept: {error}", path.display())),
+        content,
+        "{} is unchanged",
+        path.display()
+    );
+}
+
+/// Every symbolic link under `dir`, found without following any.
+fn symlinks_under(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&next) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let kind = entry.file_type().expect("entry type");
+            if kind.is_symlink() {
+                found.push(entry.path());
+            } else if kind.is_dir() {
+                pending.push(entry.path());
+            }
+        }
+    }
+    found
+}
+
+#[tokio::test]
+async fn single_file_recycle_moves_only_the_media_file_and_restore_brings_it_back() {
+    let ctx = TestContext::new().await;
+    let fixture = single_file_delete_fixture(&ctx, "recycle-one").await;
+    let preview = ctx
+        .app
+        .preview_delete_single_media_file(&fixture.manager, &fixture.file_id, None)
+        .await
+        .expect("preview");
+    assert_eq!(preview.recycle_bin_enabled, Some(true));
+
+    let run = fixture
+        .dispose(
+            &ctx,
+            scryer_application::DeleteExecutionConfirmation {
+                preview_fingerprint: preview.fingerprint,
+                typed_confirmation: None,
+            },
+            scryer_application::MediaFileDisposal::Recycle,
+        )
+        .await
+        .expect("recycle accepted");
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert!(
+        !fixture.file_path.exists(),
+        "the media file left the library"
+    );
+    assert!(!fixture.row_exists(&ctx).await, "the media row is removed");
+    assert_untouched_file(&fixture.nfo_path, b"<movie/>");
+    fixture.assert_neighbours_untouched();
+
+    let items = ctx
+        .app
+        .list_recycled_items(&fixture.manager, None)
+        .await
+        .expect("list recycled items");
+    assert_eq!(items.len(), 1, "one bin entry: {items:?}");
+    assert_eq!(
+        items[0].original_path,
+        fixture.file_path.to_string_lossy().to_string()
+    );
+    assert_eq!(items[0].reason, "file_deleted");
+    assert_eq!(items[0].library_id, fixture.library.id);
+
+    let accepted = ctx
+        .app
+        .start_restore_recycled_item_job(&fixture.manager, &items[0].id, false)
+        .await
+        .expect("start restore");
+    let restored = wait_for_terminal_job(
+        &ctx,
+        &fixture.manager,
+        JobKey::RecycleBinRestore,
+        &accepted.job_run.id,
+    )
+    .await;
+    assert_eq!(restored.status, JobRunStatus::Completed, "{restored:?}");
+    assert_untouched_file(&fixture.file_path, b"quiet harbour media");
+    assert!(
+        ctx.media_files
+            .get_media_file_by_path(&fixture.file_path.to_string_lossy())
+            .await
+            .expect("load restored row")
+            .is_some(),
+        "restore tracks the file again"
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn single_file_recycle_moves_a_library_link_as_a_link_without_reading_its_target() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let ctx = TestContext::new().await;
+    let fixture = single_file_delete_fixture(&ctx, "recycle-link").await;
+    // The delete preview resolves a link to its target and keeps the target
+    // inside the title's folder, so the stored bytes live in a subfolder.
+    let store = fixture
+        .file_path
+        .parent()
+        .expect("title folder")
+        .join("store");
+    std::fs::create_dir(&store).expect("create store folder");
+    let target = store.join("Quiet.Harbour.2031.source.mkv");
+    std::fs::write(&target, b"bytes stored elsewhere").expect("write link target");
+    std::fs::remove_file(&fixture.file_path).expect("replace the file with a link");
+    std::os::unix::fs::symlink(&target, &fixture.file_path).expect("create library link");
+    // A recycle that read the target would fail on it.
+    std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o000))
+        .expect("make target unreadable");
+
+    let confirmation = fixture.confirmation(&ctx).await;
+    let run = fixture
+        .dispose(
+            &ctx,
+            confirmation,
+            scryer_application::MediaFileDisposal::Recycle,
+        )
+        .await
+        .expect("recycle accepted");
+    std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644))
+        .expect("make target readable again");
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+
+    assert!(
+        std::fs::symlink_metadata(&fixture.file_path).is_err(),
+        "the link left the library"
+    );
+    assert_untouched_file(&target, b"bytes stored elsewhere");
+    let links = symlinks_under(&fixture.root.join(".scryer-recycle"));
+    assert_eq!(links.len(), 1, "the bin holds the link: {links:?}");
+    assert_eq!(std::fs::read_link(&links[0]).expect("read link"), target);
+    assert_untouched_file(&fixture.nfo_path, b"<movie/>");
+    fixture.assert_neighbours_untouched();
+}
+
+#[tokio::test]
+async fn single_file_permanent_delete_removes_the_file_and_its_nfo_with_the_bin_on() {
+    let ctx = TestContext::new().await;
+    let fixture = single_file_delete_fixture(&ctx, "permanent-one").await;
+    let confirmation = fixture.confirmation(&ctx).await;
+    let run = fixture
+        .dispose(
+            &ctx,
+            confirmation,
+            scryer_application::MediaFileDisposal::Permanent,
+        )
+        .await
+        .expect("permanent delete accepted");
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert!(!fixture.file_path.exists());
+    assert!(!fixture.nfo_path.exists(), "the .nfo goes as it always has");
+    assert!(!fixture.row_exists(&ctx).await);
+    fixture.assert_neighbours_untouched();
+    assert!(
+        ctx.app
+            .list_recycled_items(&fixture.manager, None)
+            .await
+            .expect("list recycled items")
+            .is_empty(),
+        "a permanent delete puts nothing in the bin"
+    );
+}
+
+#[tokio::test]
+async fn single_file_recycle_with_the_bin_off_is_refused_and_changes_nothing() {
+    let ctx = TestContext::new().await;
+    let fixture = single_file_delete_fixture(&ctx, "recycle-off").await;
+    ctx.app
+        .update_recycle_bin_settings(&config_actor(), disabled_settings())
+        .await
+        .expect("turn the bin off");
+    let preview = ctx
+        .app
+        .preview_delete_single_media_file(&fixture.manager, &fixture.file_id, None)
+        .await
+        .expect("preview");
+    assert_eq!(preview.recycle_bin_enabled, Some(false));
+
+    let error = fixture
+        .dispose(
+            &ctx,
+            scryer_application::DeleteExecutionConfirmation {
+                preview_fingerprint: preview.fingerprint,
+                typed_confirmation: None,
+            },
+            scryer_application::MediaFileDisposal::Recycle,
+        )
+        .await
+        .expect_err("a recycle with the bin off is refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some("DELETE_RECYCLE_BIN_DISABLED")
+    );
+    assert_untouched_file(&fixture.file_path, b"quiet harbour media");
+    assert_untouched_file(&fixture.nfo_path, b"<movie/>");
+    assert!(fixture.row_exists(&ctx).await);
+    fixture.assert_neighbours_untouched();
+}
+
+#[tokio::test]
+async fn single_file_delete_is_refused_when_the_bin_changed_after_the_preview() {
+    let ctx = TestContext::new().await;
+    let fixture = single_file_delete_fixture(&ctx, "bin-toggled").await;
+    let confirmation = fixture.confirmation(&ctx).await;
+    ctx.app
+        .update_recycle_bin_settings(&config_actor(), disabled_settings())
+        .await
+        .expect("turn the bin off");
+
+    for disposal in [
+        scryer_application::MediaFileDisposal::Recycle,
+        scryer_application::MediaFileDisposal::Permanent,
+    ] {
+        let error = fixture
+            .dispose(&ctx, confirmation.clone(), disposal)
+            .await
+            .expect_err("a confirmation made with the bin on is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some("DELETE_RECYCLE_BIN_CHANGED"),
+            "{disposal:?}"
+        );
+    }
+    assert_untouched_file(&fixture.file_path, b"quiet harbour media");
+    assert_untouched_file(&fixture.nfo_path, b"<movie/>");
+    assert!(fixture.row_exists(&ctx).await);
+    fixture.assert_neighbours_untouched();
+}
+
+#[tokio::test]
+async fn graphql_delete_without_a_disposal_is_permanent() {
+    let ctx = TestContext::new().await;
+    let fixture = single_file_delete_fixture(&ctx, "graphql-omitted").await;
+    let preview = gql(
+        &ctx,
+        r#"query($id: ID!) {
+            deleteMediaFilePreview(fileId: $id) { fingerprint recycleBinEnabled }
+        }"#,
+        json!({ "id": fixture.file_id }),
+    )
+    .await;
+    assert_no_errors(&preview);
+    assert_eq!(
+        preview["data"]["deleteMediaFilePreview"]["recycleBinEnabled"],
+        json!(true)
+    );
+    let fingerprint = preview["data"]["deleteMediaFilePreview"]["fingerprint"]
+        .as_str()
+        .expect("fingerprint")
+        .to_string();
+
+    let body = gql(
+        &ctx,
+        r#"mutation($input: DeleteMediaFileInput!) {
+            deleteMediaFile(input: $input) { jobRun { id } }
+        }"#,
+        json!({ "input": {
+            "fileId": fixture.file_id,
+            "deleteFromDisk": true,
+            "previewFingerprint": fingerprint,
+        } }),
+    )
+    .await;
+    assert_no_errors(&body);
+    let run_id = body["data"]["deleteMediaFile"]["jobRun"]["id"]
+        .as_str()
+        .expect("job id")
+        .to_string();
+    let admin = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default admin");
+    let run = wait_for_terminal_job(&ctx, &admin, JobKey::MediaFileDeletion, &run_id).await;
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert!(!fixture.file_path.exists());
+    assert!(!fixture.nfo_path.exists());
+    fixture.assert_neighbours_untouched();
+    assert!(
+        ctx.app
+            .list_recycled_items(&fixture.manager, None)
+            .await
+            .expect("list recycled items")
+            .is_empty(),
+        "an omitted disposal puts nothing in the bin"
+    );
+}

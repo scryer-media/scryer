@@ -1039,6 +1039,7 @@ impl AppUseCase {
                 // in the library and is refused above; the recycle never
                 // reaches the other title.
                 linked_film: None,
+                recycle_bin_enabled: None,
             },
             hard_link_reason: linked
                 .then_some(crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY),

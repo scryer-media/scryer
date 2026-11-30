@@ -660,6 +660,8 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
     "error.reason.DATASTORE_URL_SCHEME_UNSUPPORTED",
   DELETE_PATH_OUTSIDE_ROOTS: "titleDelete.refusal.outsideRoots",
   DELETE_PREVIEW_STALE: "titleDelete.refusal.preview",
+  DELETE_RECYCLE_BIN_CHANGED: "titleDelete.refusal.recycleBinChanged",
+  DELETE_RECYCLE_BIN_DISABLED: "titleDelete.refusal.recycleBinDisabled",
   DELETE_ROOT_UNAVAILABLE: "titleDelete.refusal.unavailable",
   DELETE_TYPED_CONFIRMATION_REQUIRED: "titleDelete.refusal.confirmation",
   DISCOVERY_CONTEXT_CHANGE_TYPE_UNSUPPORTED:

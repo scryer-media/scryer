@@ -98,6 +98,10 @@ const it: LocaleDictionary = {
     "Il titolo è stato eliminato, ma alcune voci del cestino non sono state rimosse.",
   "titleDelete.refusal.retry":
     "Pulizia del catalogo non riuscita. Ottieni una nuova anteprima prima di riprovare.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Il cestino è stato attivato o disattivato. Visualizza di nuovo l'anteprima e conferma.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Il cestino è disattivato, quindi non è stato eliminato nulla. Visualizza di nuovo l'anteprima.",
   "settings.downloadClientHttpDownloadDir": "Cartella di download",
   "settings.downloadClientHttpDownloadDirHelp":
     "Dove vengono scritti i file completati e le loro parti, come Scryer vede il percorso. Scryer conserva la coda di questo downloader in una cartella .scryer-http al suo interno.",
@@ -2074,6 +2078,9 @@ const it: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.subtitleCount": "{{count}} sottotitoli",
   "mediaFile.delete": "Elimina file",
+  "mediaFile.deletePermanently": "Elimina definitivamente",
+  "mediaFile.deleteRecycleHint":
+    "Elimina sposta il file nel cestino, da cui può essere ripristinato. I suoi file .nfo e dei sottotitoli restano al loro posto.",
   "subtitle.search": "Cerca sottotitoli",
   "subtitle.searching": "Ricerca…",
   "subtitle.download": "Scaricamento",

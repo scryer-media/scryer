@@ -5,6 +5,7 @@ import {
   episodeIdsCoveredByEpisodeFileDelete,
   linkedFilmBothNamesAllowed,
   linkedFilmDeleteInput,
+  mediaFileDisposalChoices,
   type LinkedFilmPreview,
 } from "./delete-preview.ts";
 
@@ -93,4 +94,26 @@ test("both names is not offered when the other title is out of reach", () => {
     }),
     false,
   );
+});
+
+test("with the recycle bin on, a file delete recycles by default and can delete permanently", () => {
+  assert.deepEqual(mediaFileDisposalChoices({ recycleBinEnabled: true }), {
+    primary: "RECYCLE",
+    secondary: "PERMANENT",
+  });
+});
+
+test("with the recycle bin off or unknown, a file delete stays a single permanent delete", () => {
+  for (const preview of [
+    { recycleBinEnabled: false },
+    { recycleBinEnabled: null },
+    {},
+    null,
+    undefined,
+  ]) {
+    assert.deepEqual(mediaFileDisposalChoices(preview), {
+      primary: "PERMANENT",
+      secondary: null,
+    });
+  }
 });

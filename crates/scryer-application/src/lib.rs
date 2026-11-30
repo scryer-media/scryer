@@ -656,7 +656,7 @@ pub use jobs::definitions::{
 };
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
-    PolicyDeleteAuthorization,
+    MediaFileDisposal, PolicyDeleteAuthorization,
 };
 pub use library_scan::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
