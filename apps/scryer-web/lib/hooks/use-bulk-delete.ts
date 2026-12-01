@@ -16,7 +16,10 @@ import type {
   LinkedFilmChoice,
   LinkedFilmOtherTitlePreview,
 } from "@/lib/types/delete-preview";
-import { linkedFilmOthersRemovable } from "@/lib/types/delete-preview";
+import {
+  linkedFilmOthersInput,
+  linkedFilmOthersRemovable,
+} from "@/lib/types/delete-preview";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
 import {
   exclusionInputFromTitle,
@@ -339,18 +342,8 @@ export function useBulkDelete({
                   linkedFilmChoice: bulkLinkedFilmChoice,
                   ...(bulkLinkedFilmChoice === "BOTH_NAMES"
                     ? {
-                        linkedFilmOthers: bulkLinkedFilmOthers.flatMap(
-                          (other) =>
-                            other.titleId && other.previewFingerprint
-                              ? [
-                                  {
-                                    id: other.titleId,
-                                    previewFingerprint:
-                                      other.previewFingerprint,
-                                  },
-                                ]
-                              : [],
-                        ),
+                        linkedFilmOthers:
+                          linkedFilmOthersInput(bulkLinkedFilmOthers),
                       }
                     : {}),
                 }

@@ -104,6 +104,7 @@ pub fn from_delete_titles_preview(
                 file_count: other.file_count,
                 size_bytes: other.size_bytes,
                 preview_fingerprint: other.preview_fingerprint,
+                file_id: other.file_id.map(Into::into),
             })
             .collect(),
         both_names_requires_typed_confirmation: preview.both_names_requires_typed_confirmation,
