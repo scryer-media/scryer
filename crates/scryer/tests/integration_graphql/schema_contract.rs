@@ -1725,9 +1725,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Per-connection poster push adds PosterPushTarget: public types
     // 1115->1116, OBJECT 605->606.
     assert!(public_type_names.contains(&"PosterPushTarget"));
+    // Countdown badges on season and episode images add PosterItemKind and
+    // PosterItemBadgeCounts: public types 1116->1118.
+    assert!(public_type_names.contains(&"PosterItemKind"));
+    assert!(public_type_names.contains(&"PosterItemBadgeCounts"));
     assert_eq!(
         public_types.len(),
-        1116,
+        1118,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1747,8 +1751,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
-    // OBJECT 592->593.
-    assert_eq!(kind_count("OBJECT"), 606);
+    // OBJECT 592->593. Season and episode countdown badges add
+    // PosterItemBadgeCounts: 606->607.
+    assert_eq!(kind_count("OBJECT"), 607);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1763,7 +1768,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
     // ENUM 223->229.
     // Library numbering adds LibraryNumberingValue: ENUM 229->230.
-    assert_eq!(kind_count("ENUM"), 230);
+    // Season and episode countdown badges add PosterItemKind: 230->231.
+    assert_eq!(kind_count("ENUM"), 231);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

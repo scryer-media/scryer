@@ -4143,7 +4143,7 @@ async fn poster_dated_titles_page_by_rule_and_title() {
         in_library("c-3", "rule-1", "title-a", "season", "library-a"),
         in_library("c-4", "rule-1", "title-c", "title", "library-b"),
         in_library("c-5", "rule-2", "title-a", "title", "library-a"),
-        // Its rule does not show dates.
+        // Its rule's deletion is not confirmed.
         in_library("c-6", "rule-hidden", "title-d", "title", "library-a"),
     ] {
         store
@@ -4196,6 +4196,119 @@ async fn poster_dated_titles_page_by_rule_and_title() {
     assert_eq!(
         page(None, vec!["library-a".to_string()], None, 10).await,
         pairs(&[("rule-1", "title-c")])
+    );
+
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn poster_dated_title_pages_walk_every_counted_pair_once_in_order() {
+    let (services, db) = temp_services("scryer_lifecycle_poster_dated_walk").await;
+    let store = evaluation_store(&services);
+    let rules = ["rule-1", "rule-2", "rule-3"];
+    for rule in rules {
+        seed_poster_rule(&services, rule, true, true).await;
+    }
+    seed_poster_rule(&services, "rule-unconfirmed", false, true).await;
+    seed_poster_rule(&services, "rule-dry-run", true, false).await;
+    let libraries = ["library-a", "library-b", "library-c"];
+
+    // Every combination of rule, state, action and hold, spread over
+    // titles and libraries, written in an order unrelated to the walk's.
+    let mut expected = std::collections::BTreeSet::new();
+    let mut n = 0usize;
+    for title in (0..40).rev() {
+        for rule in rules.iter().chain(&["rule-unconfirmed", "rule-dry-run"]) {
+            n += 1;
+            let state = match n % 5 {
+                0 => LifecycleCandidateState::Succeeded,
+                1 => LifecycleCandidateState::PendingAction,
+                2 => LifecycleCandidateState::Due,
+                3 => LifecycleCandidateState::Failed,
+                _ => LifecycleCandidateState::Observing,
+            };
+            let actions = match n % 3 {
+                0 => DecidedActions::default(),
+                1 => deletes_title(),
+                _ => deletes_files(),
+            };
+            let deletes = n % 3 != 0;
+            let held = n % 7 == 0;
+            let title_id = format!("title-{title:03}");
+            let library = libraries[(title + n) % libraries.len()];
+            let mut row = poster_candidate(
+                &format!("c-{n}"),
+                rule,
+                &title_id,
+                "title",
+                &format!("c-{n}"),
+                3,
+                actions,
+            );
+            let counted_state = !matches!(
+                state,
+                LifecycleCandidateState::Succeeded | LifecycleCandidateState::Failed
+            );
+            row.state = state;
+            row.library_id = library.to_string();
+            if held {
+                row.held_since = Some(Utc::now());
+            }
+            store
+                .create_candidate(&row)
+                .await
+                .expect("candidate inserts");
+            if rules.contains(rule) && counted_state && deletes && !held {
+                expected.insert((library, rule.to_string(), title_id));
+            }
+        }
+    }
+
+    let walk = |library: Option<&'static str>, skip: Vec<String>| {
+        let store = &store;
+        async move {
+            let mut out = Vec::new();
+            let mut after: Option<(String, String)> = None;
+            loop {
+                let page = store
+                    .list_poster_dated_title_ids(
+                        library,
+                        &skip,
+                        after.as_ref().map(|(r, t)| (r.as_str(), t.as_str())),
+                        7,
+                    )
+                    .await
+                    .expect("read dated titles");
+                let Some(last) = page.last().cloned() else {
+                    break;
+                };
+                out.extend(page);
+                after = Some(last);
+            }
+            out
+        }
+    };
+    let want = |keep: &dyn Fn(&str) -> bool| {
+        let mut pairs: Vec<(String, String)> = expected
+            .iter()
+            .filter(|(library, _, _)| keep(library))
+            .map(|(_, rule, title)| (rule.clone(), title.clone()))
+            .collect();
+        pairs.sort();
+        pairs.dedup();
+        pairs
+    };
+
+    let all = walk(None, Vec::new()).await;
+    assert!(all.len() > 20, "the seed dates enough pairs to page");
+    assert_eq!(all, want(&|_| true));
+    assert_eq!(
+        walk(Some("library-b"), Vec::new()).await,
+        want(&|library| library == "library-b")
+    );
+    assert_eq!(
+        walk(None, vec!["library-a".to_string(), "library-c".to_string()]).await,
+        want(&|library| library == "library-b")
     );
 
     let _ = std::fs::remove_file(db);
