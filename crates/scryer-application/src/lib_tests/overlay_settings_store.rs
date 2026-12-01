@@ -251,4 +251,8 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
     fn builtin_template(&self) -> &'static str {
         unimplemented!("no poster is rendered")
     }
+
+    fn countdown_template(&self) -> &'static str {
+        unimplemented!("no poster is rendered")
+    }
 }

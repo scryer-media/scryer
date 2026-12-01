@@ -142,11 +142,13 @@ fn state_from_row(row: &SqlRow) -> AppResult<PosterOverlayState> {
         fields_json: row.opt_text("fields_json")?,
         rendered_at: row.opt_timestamp("rendered_at")?,
         last_error: row.opt_text("last_error")?,
+        countdown_only: row.bool("countdown_only")?,
     })
 }
 
 const STATE_COLUMNS: &str = "title_id, original_path, original_hash, source_identity, input_hash,
-                    output_hash, template_version, fields_json, rendered_at, last_error";
+                    output_hash, template_version, fields_json, rendered_at, last_error,
+                    countdown_only";
 
 fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
     Ok(PosterPushState {
@@ -589,12 +591,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
               WHERE s.title_id > {}
                 AND s.output_hash IS NOT NULL
                 AND (pol.enabled IS NULL OR pol.enabled = {})
+                AND s.countdown_only = {}
                 AND t.poster_local_path = '/images/titles/' || s.title_id
                         || '/poster/w250?v=' || substr(s.output_hash, 1, 16)
               ORDER BY s.title_id
               LIMIT {}",
             &[
                 SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+                SqlArg::Bool(false),
                 SqlArg::Bool(false),
                 SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
             ],
@@ -603,6 +607,44 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .iter()
         .map(|row| Ok((row.text("title_id")?, row.text("output_hash")?)))
         .collect()
+    }
+
+    async fn list_countdown_only_title_ids(
+        &self,
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        // Walks idx_poster_overlay_state_countdown_only (countdown_only,
+        // title_id); the library check is a primary-key lookup per row.
+        let (join, filter) = if library_id.is_some() {
+            (
+                " JOIN titles t ON t.id = s.title_id",
+                " AND t.library_id = {}",
+            )
+        } else {
+            ("", "")
+        };
+        let sql = format!(
+            "SELECT s.title_id
+               FROM poster_overlay_state s{join}
+              WHERE s.countdown_only = {{}} AND s.title_id > {{}}{filter}
+              ORDER BY s.title_id
+              LIMIT {{}}"
+        );
+        let mut args = vec![
+            SqlArg::Bool(true),
+            SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+        ];
+        if let Some(library_id) = library_id {
+            args.push(SqlArg::Text(library_id.to_string()));
+        }
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
     }
 
     async fn preview_posters(
@@ -686,8 +728,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     "INSERT INTO poster_overlay_state
                         (title_id, original_path, original_hash, source_identity, input_hash,
                          output_hash, template_version, fields_json, rendered_at, last_error,
-                         updated_at)
-                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                         countdown_only, updated_at)
+                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
                       WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
                      ON CONFLICT (title_id) DO UPDATE SET
                         original_path = excluded.original_path,
@@ -699,6 +741,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         fields_json = excluded.fields_json,
                         rendered_at = excluded.rendered_at,
                         last_error = excluded.last_error,
+                        countdown_only = excluded.countdown_only,
                         updated_at = excluded.updated_at"
                         .to_string(),
                     vec![
@@ -712,6 +755,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         SqlArg::OptText(state.fields_json.clone()),
                         SqlArg::OptTimestamp(state.rendered_at),
                         SqlArg::OptText(state.last_error.clone()),
+                        SqlArg::Bool(state.countdown_only),
                         SqlArg::Timestamp(now),
                         SqlArg::Text(state.title_id.clone()),
                     ],
@@ -1009,8 +1053,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
                              AND p.provider_item_id > {{}}))
                     AND (t.id IS NULL
                          OR pc.enabled IS NULL OR pc.enabled = {{}}
-                         OR pol.enabled IS NULL OR pol.enabled = {{}}
-                         OR s.output_hash IS NULL)
+                         OR s.output_hash IS NULL
+                         OR ((pol.enabled IS NULL OR pol.enabled = {{}})
+                             AND s.countdown_only = {{}}))
                   ORDER BY p.connection_id, p.title_id, p.provider_item_id
                   LIMIT {{}}"
             ),
@@ -1021,6 +1066,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 SqlArg::Text(after_connection.to_string()),
                 SqlArg::Text(after_title.to_string()),
                 SqlArg::Text(after_item.to_string()),
+                SqlArg::Bool(false),
                 SqlArg::Bool(false),
                 SqlArg::Bool(false),
                 SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
@@ -1131,24 +1177,36 @@ impl PosterOverlayRepository for PosterOverlayStore {
 
     async fn list_item_state_title_ids(
         &self,
+        library_id: Option<&str>,
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>> {
-        SqlRuntime::fetch_all(
-            self.read(),
-            "SELECT DISTINCT title_id FROM poster_overlay_item_state
-              WHERE title_id > {}
-              ORDER BY title_id
-              LIMIT {}",
-            &[
-                SqlArg::Text(after_title_id.unwrap_or_default().to_string()),
-                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
-            ],
-        )
-        .await?
-        .iter()
-        .map(|row| row.text("title_id"))
-        .collect()
+        // Walks idx_poster_overlay_item_state_title; the library check is a
+        // primary-key lookup per row.
+        let (join, filter) = if library_id.is_some() {
+            (
+                " JOIN titles t ON t.id = i.title_id",
+                " AND t.library_id = {}",
+            )
+        } else {
+            ("", "")
+        };
+        let sql = format!(
+            "SELECT DISTINCT i.title_id FROM poster_overlay_item_state i{join}
+              WHERE i.title_id > {{}}{filter}
+              ORDER BY i.title_id
+              LIMIT {{}}"
+        );
+        let mut args = vec![SqlArg::Text(after_title_id.unwrap_or_default().to_string())];
+        if let Some(library_id) = library_id {
+            args.push(SqlArg::Text(library_id.to_string()));
+        }
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
     }
 
     async fn list_item_states_for_connection(
@@ -1232,9 +1290,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
             "SELECT s.output_hash
                FROM poster_overlay_state s
                JOIN titles t ON t.id = s.title_id
-               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
-              WHERE s.title_id = {} AND pol.enabled = {} AND s.output_hash IS NOT NULL",
-            &[SqlArg::Text(title_id.to_string()), SqlArg::Bool(true)],
+               LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE s.title_id = {} AND s.output_hash IS NOT NULL
+                AND (pol.enabled = {} OR s.countdown_only = {})",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Bool(true),
+                SqlArg::Bool(true),
+            ],
         )
         .await?
         .map(|row| row.text("output_hash"))

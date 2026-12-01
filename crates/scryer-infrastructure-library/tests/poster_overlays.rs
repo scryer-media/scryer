@@ -372,11 +372,14 @@ async fn render_then_rebuild_only_when_inputs_change(
     );
 }
 
-/// Deletion dates by title, recording every read.
+/// Deletion dates by title, recording every read. A dated title is in
+/// [`LIBRARY`] unless `libraries` says otherwise, and dated by one rule.
 #[derive(Default)]
 struct ScriptedDates {
     dates: Mutex<HashMap<String, DateTime<Utc>>>,
+    libraries: Mutex<HashMap<String, String>>,
     reads: Mutex<Vec<Vec<String>>>,
+    walks: AtomicUsize,
 }
 
 #[async_trait]
@@ -390,6 +393,35 @@ impl PosterOverlayDeletionDates for ScriptedDates {
         Ok(title_ids
             .iter()
             .filter_map(|id| dates.get(id).map(|due| (id.clone(), *due)))
+            .collect())
+    }
+
+    async fn dated_title_ids(
+        &self,
+        library_id: Option<&str>,
+        skip_libraries: &[String],
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        self.walks.fetch_add(1, Ordering::SeqCst);
+        let libraries = self.libraries.lock().unwrap();
+        let library_of = |id: &str| libraries.get(id).map_or(LIBRARY, String::as_str);
+        let after = after.map(|(_, id)| id.to_string());
+        let mut ids = self
+            .dates
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|id| after.as_deref().is_none_or(|after| id.as_str() > after))
+            .filter(|id| library_id.is_none_or(|library| library_of(id) == library))
+            .filter(|id| !skip_libraries.iter().any(|skip| skip == library_of(id)))
+            .cloned()
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids.truncate(limit);
+        Ok(ids
+            .into_iter()
+            .map(|id| ("rule-1".to_string(), id))
             .collect())
     }
 }
@@ -2613,6 +2645,271 @@ async fn deleting_a_connection_puts_its_posters_back_first() {
     .await;
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
     assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+}
+
+/// Noon today in the local zone, so N days on is N calendar days on.
+fn local_noon() -> DateTime<Utc> {
+    chrono::Local::now()
+        .date_naive()
+        .and_hms_opt(12, 0, 0)
+        .unwrap()
+        .and_local_timezone(chrono::Local)
+        .earliest()
+        .unwrap()
+        .with_timezone(&Utc)
+}
+
+fn dated_pass(dates: &Arc<ScriptedDates>, now: DateTime<Utc>) -> OverlayPass {
+    OverlayPass {
+        deletion_dates: Some(dates.clone()),
+        now: Some(now),
+        ..OverlayPass::default()
+    }
+}
+
+#[tokio::test]
+async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
+    use scryer_application::overlays::{PosterOverlayEngine, template_version};
+
+    let (f, server) = jellyfin_kept_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    let kept = f.kept(JELLYFIN_CONNECTION, JELLYFIN_ITEM);
+    let poster_path = || {
+        text(
+            &f.datastore,
+            "SELECT poster_local_path AS value FROM titles",
+        )
+    };
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let pass = dated_pass(&dates, now);
+
+    // Dated: the countdown and nothing else, in Scryer and on the server.
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push.pushed),
+        (1, 1),
+        "{summary:?}"
+    );
+    let state = f.store.get_state(TITLE).await.unwrap().unwrap();
+    assert!(state.countdown_only);
+    let countdown_svg = OverlayEngine::new(
+        tempfile::tempdir().unwrap().path(),
+        Arc::new(ScriptedFetch::default()),
+    )
+    .unwrap()
+    .countdown_template();
+    assert_eq!(
+        state.template_version.as_deref(),
+        Some(template_version(countdown_svg).as_str())
+    );
+    let fields = state.fields_json.clone().unwrap();
+    assert!(fields.contains("\"lifecycle_days_left\":\"3\""), "{fields}");
+    assert!(!fields.contains("1080p"), "no quality badge: {fields}");
+    let output = state.output_hash.clone().unwrap();
+    let served = f
+        .overlays
+        .image(TITLE, "w250")
+        .await
+        .unwrap()
+        .expect("served");
+    assert_eq!(served.etag, format!("overlay:{output}"));
+    assert_eq!(
+        poster_path().await.as_deref(),
+        Some(format!("/images/titles/{TITLE}/poster/w250?v={}", &output[..16]).as_str())
+    );
+    assert!(has_marker(&server.snapshot().0));
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+
+    // Unchanged: no render and no upload.
+    let uploads = server.snapshot().1;
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!((summary.rendered, summary.unchanged), (0, 1), "{summary:?}");
+    assert_eq!(server.snapshot().1, uploads);
+
+    // The date goes: Scryer serves the stored poster again and the server
+    // gets back the poster it showed before the first push.
+    dates.dates.lock().unwrap().clear();
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(summary.push.restored, 1, "{summary:?}");
+    assert!(
+        !f.store
+            .get_state(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .countdown_only
+    );
+    assert!(f.overlays.image(TITLE, "w250").await.unwrap().is_none());
+    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    assert_eq!(server.snapshot().0, servers_own());
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // Idle afterwards: nothing to do and no call.
+    let uploads = server.snapshot().1;
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push),
+        (0, Default::default()),
+        "{summary:?}"
+    );
+    assert_eq!(server.snapshot().1, uploads);
+}
+
+#[tokio::test]
+async fn overlays_off_without_dates_does_nothing() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    let dates = Arc::new(ScriptedDates::default());
+    let pass = dated_pass(&dates, local_noon());
+
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(summary, Default::default());
+    assert!(
+        dates.walks.load(Ordering::SeqCst) > 0,
+        "the dated titles were asked for"
+    );
+    assert!(
+        dates.reads.lock().unwrap().is_empty(),
+        "no page, so no date read"
+    );
+    assert!(
+        f.store.get_state(TITLE).await.unwrap().is_none(),
+        "no state written"
+    );
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+    assert_eq!(server.snapshot(), (servers_own(), 0), "no upload");
+    assert!(
+        !f.dir
+            .path()
+            .join("overlays")
+            .join("output")
+            .join(TITLE)
+            .exists()
+    );
+}
+
+#[tokio::test]
+async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    // A second library, with overlays on, and a title with a poster in it.
+    let now_ts = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+         VALUES ('library-2', 'movie', 'Overlay Fixture Two', 'overlay-fixture-two', {}, {})",
+        vec![SqlArg::Timestamp(now_ts), SqlArg::Timestamp(now_ts)],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+         VALUES ('title-2', 'Second', 'movie', {}, 'library-2', 'root-1')",
+        vec![SqlArg::Timestamp(now_ts)],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_images (id, title_id, provider, kind, source_url, source_etag,
+                                   source_format, source_width, source_height, created_at, updated_at)
+         VALUES ('image-2', 'title-2', 'tmdb', 'poster', 'https://image.tmdb.org/t/p/w500/b.jpg', 'etag-1',
+                 'jpeg', 500, 750, {}, {})",
+        vec![SqlArg::Timestamp(now_ts), SqlArg::Timestamp(now_ts)],
+    )
+    .await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
+    );
+    store
+        .set_library_config("library-2", true, None)
+        .await
+        .unwrap();
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .libraries
+        .lock()
+        .unwrap()
+        .insert("title-2".into(), "library-2".into());
+    for title in [TITLE, "title-2"] {
+        dates
+            .dates
+            .lock()
+            .unwrap()
+            .insert(title.into(), now + Duration::days(3));
+    }
+    let shown = dated_pass(&dates, now);
+
+    let summary = overlays.reconcile_in(&shown).await.unwrap();
+    assert_eq!(summary.rendered, 2, "{summary:?}");
+    let off = store.get_state(TITLE).await.unwrap().unwrap();
+    let on = store.get_state("title-2").await.unwrap().unwrap();
+    assert!(off.countdown_only && !on.countdown_only);
+    assert!(
+        on.fields_json
+            .unwrap()
+            .contains("\"lifecycle_days_left\":\"3\"")
+    );
+
+    // No rule shows dates any more: the overlays-off title is back to its
+    // stored poster; the overlays-on title keeps its overlay without the
+    // countdown.
+    let summary = overlays
+        .reconcile_in(&OverlayPass::default())
+        .await
+        .unwrap();
+    assert_eq!(summary.rendered, 1, "{summary:?}");
+    assert!(
+        !store
+            .get_state(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .countdown_only
+    );
+    assert!(overlays.image(TITLE, "w250").await.unwrap().is_none());
+    assert_eq!(
+        text(
+            &datastore,
+            "SELECT poster_local_path AS value FROM titles WHERE id = 'title-1'"
+        )
+        .await
+        .as_deref(),
+        Some(ORIGINAL_POSTER_PATH)
+    );
+    let on = store.get_state("title-2").await.unwrap().unwrap();
+    assert!(
+        !on.fields_json
+            .unwrap()
+            .contains("lifecycle_days_left\":\"3")
+    );
+    let served = overlays
+        .image("title-2", "w250")
+        .await
+        .unwrap()
+        .expect("served");
+    assert_eq!(served.etag, format!("overlay:{}", on.output_hash.unwrap()));
 }
 
 #[tokio::test]

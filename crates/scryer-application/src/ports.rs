@@ -12630,6 +12630,23 @@ pub trait LifecycleCandidateRepository: Send + Sync {
             "lifecycle poster deletion dates are not configured".into(),
         ))
     }
+
+    /// The titles with a subject [`Self::list_poster_deletion_dates`] would
+    /// date, as `(rule set id, title id)` keyset-paged in that order: pass
+    /// the last pair back as `after`. A title dated by two rule sets comes
+    /// once for each. Only titles of `library_id` when given, and never
+    /// titles of `skip_libraries`.
+    async fn list_poster_dated_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _skip_libraries: &[String],
+        _after: Option<(&str, &str)>,
+        _limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
 }
 
 /// One subject's earliest deletion date, as

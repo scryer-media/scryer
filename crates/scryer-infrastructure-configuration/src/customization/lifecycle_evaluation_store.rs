@@ -1004,6 +1004,59 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             .map(|row| row.text("library_id"))
             .collect()
     }
+
+    async fn list_poster_dated_title_ids(
+        &self,
+        library_id: Option<&str>,
+        skip_libraries: &[String],
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        let (counted, counted_args) = poster_counted_candidates_predicate(&self.datastore);
+        let library_filter = if library_id.is_some() {
+            " AND c.library_id = {}"
+        } else {
+            ""
+        };
+        let skip_filter = if skip_libraries.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND c.library_id NOT IN ({})",
+                id_placeholders(skip_libraries.len())
+            )
+        };
+        // Driven from the few rule sets that show dates, in id order; each
+        // one's candidates are read in title order through the (rule set,
+        // title) index, starting after the last pair, so a page reads only
+        // its own rows.
+        let sql = format!(
+            "SELECT c.rule_set_id, c.title_id
+               FROM lifecycle_rule_sets rs
+               JOIN lifecycle_candidates c ON c.rule_set_id = rs.id
+              WHERE (c.rule_set_id, c.title_id) > ({{}}, {{}})
+                AND {counted}{library_filter}{skip_filter}
+              GROUP BY c.rule_set_id, c.title_id
+              ORDER BY c.rule_set_id, c.title_id
+              LIMIT {{}}"
+        );
+        let (after_rule, after_title) = after.unwrap_or(("", ""));
+        let mut args = vec![
+            SqlArg::Text(after_rule.to_string()),
+            SqlArg::Text(after_title.to_string()),
+        ];
+        args.extend(counted_args);
+        if let Some(library_id) = library_id {
+            args.push(SqlArg::Text(library_id.to_string()));
+        }
+        args.extend(skip_libraries.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| Ok((row.text("rule_set_id")?, row.text("title_id")?)))
+            .collect()
+    }
 }
 
 /// The conditions under which a candidate `c` of rule set `rs` puts a date

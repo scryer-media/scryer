@@ -42,7 +42,9 @@ use scryer_application::overlays::{
 };
 use scryer_application::{AppError, AppResult};
 
-use super::render::{self, BUILTIN_TEMPLATE, OverlayRenderer, normalize_collection_logo};
+use super::render::{
+    self, BUILTIN_TEMPLATE, COUNTDOWN_TEMPLATE, OverlayRenderer, normalize_collection_logo,
+};
 use crate::media::images::processor::HttpTitleImageProcessor;
 
 const MAX_TITLE_ID_LEN: usize = 128;
@@ -549,5 +551,9 @@ impl PosterOverlayEngine for OverlayEngine {
 
     fn builtin_template(&self) -> &'static str {
         BUILTIN_TEMPLATE
+    }
+
+    fn countdown_template(&self) -> &'static str {
+        COUNTDOWN_TEMPLATE
     }
 }

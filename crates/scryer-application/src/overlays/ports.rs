@@ -73,6 +73,10 @@ pub struct PosterOverlayState {
     pub fields_json: Option<String>,
     pub rendered_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
+    /// The output is the deletion countdown alone, drawn because a lifecycle
+    /// rule dates the title while its library has overlays off. Such an
+    /// output is served and pushed like any overlay until the date goes.
+    pub countdown_only: bool,
 }
 
 /// Everything the pipeline reads about one title, in one round trip.
@@ -111,8 +115,13 @@ impl PosterOverlayInputs {
     }
 
     /// The badge fields drawn from `files`, with the title's own fields: a
-    /// movie version's poster shows that version's files.
+    /// movie version's poster shows that version's files. A title whose
+    /// library has overlays off shows its deletion countdown and nothing
+    /// else, so nothing but the countdown changes what is drawn.
     pub fn fields_for(&self, files: &[OverlayMediaFacts]) -> OverlayFields {
+        if !self.overlay_enabled {
+            return OverlayFields::default().with_countdown(self.countdown);
+        }
         OverlayFields::aggregate(files)
             .with_title(self.facet.as_deref(), self.content_status.as_deref())
             .with_ratings(&self.ratings)
@@ -330,6 +339,18 @@ pub trait PosterOverlayDeletionDates: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, DateTime<Utc>>>;
+
+    /// The titles with any dated subject (the title, a season or an
+    /// episode), as `(rule set id, title id)` keyset-paged in that order. A
+    /// title dated by two rules comes once for each. Only titles of
+    /// `library_id` when given, and never titles of `skip_libraries`.
+    async fn dated_title_ids(
+        &self,
+        library_id: Option<&str>,
+        skip_libraries: &[String],
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>>;
 }
 
 #[async_trait]
@@ -385,14 +406,24 @@ pub trait PosterOverlayRepository: Send + Sync {
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<PosterOverlayState>>;
-    /// Titles whose library no longer has overlays while their presented
-    /// poster URL still points at their overlay, as `(title id, output
-    /// hash)`, keyset-paged by title id.
+    /// Titles whose library no longer has overlays, and whose render is not
+    /// the countdown alone, while their presented poster URL still points at
+    /// their overlay, as `(title id, output hash)`, keyset-paged by title id.
     async fn list_titles_to_unpresent(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<(String, String)>>;
+    /// Titles whose output is the deletion countdown alone, keyset-paged by
+    /// id, of `library_id` alone when given.
+    async fn list_countdown_only_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
 
     /// Titles with a stored original that can stand behind a template
     /// preview: `title_id` alone when given and usable, otherwise up to
@@ -446,8 +477,9 @@ pub trait PosterOverlayRepository: Send + Sync {
         deleted: &[(String, String, String)],
     ) -> AppResult<()>;
     /// Push records whose poster should be the original again: the
-    /// connection's push switch is off, or the title's library no longer has
-    /// overlays or the title has no render. Keyset-paged by
+    /// connection's push switch is off, the title is gone or has no render,
+    /// or its library no longer has overlays and its render is not the
+    /// countdown alone. Keyset-paged by
     /// `(connection_id, title_id, provider_item_id)`.
     async fn list_inactive_push_states(
         &self,
@@ -465,8 +497,9 @@ pub trait PosterOverlayRepository: Send + Sync {
         Ok(Vec::new())
     }
 
-    /// The output hash to serve for a title, only when its library has
-    /// overlays enabled and a render exists.
+    /// The output hash to serve for a title, only when a render exists and
+    /// its library has overlays enabled or the render is the countdown
+    /// alone.
     async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>>;
 
     /// Point each title's presented poster URL, given as `(title id,
@@ -492,9 +525,11 @@ pub trait PosterOverlayRepository: Send + Sync {
     ) -> AppResult<()> {
         Err(item_badges_unsupported())
     }
-    /// Titles with season or episode badge records, keyset-paged by id.
+    /// Titles with season or episode badge records, keyset-paged by id, of
+    /// `library_id` alone when given.
     async fn list_item_state_title_ids(
         &self,
+        _library_id: Option<&str>,
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -1080,6 +1115,9 @@ pub trait PosterOverlayEngine: Send + Sync {
     }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
+    /// The built-in deletion countdown on its own, drawn over a title poster
+    /// whose library has overlays off.
+    fn countdown_template(&self) -> &'static str;
 }
 
 /// A countdown badge to draw over a season or episode image.
