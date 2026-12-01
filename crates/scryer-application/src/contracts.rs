@@ -1753,6 +1753,15 @@ impl MediaFileProfileMove {
     }
 }
 
+/// What undoing a move to another quality profile put back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MediaFileProfileRestore {
+    /// The file, or one of its episode links, came back additional rather
+    /// than primary: the quality profile it left gained a primary file for
+    /// that scope while it was away.
+    pub returned_as_additional: bool,
+}
+
 /// What a request to move one file to another quality profile did. Every
 /// variant but `Moved` wrote nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -26,6 +26,9 @@ pub enum ManualImportVerdict {
 pub struct ManualImportVerdictRequest {
     pub candidate_id: String,
     pub episode_ids: Vec<String>,
+    /// The quality profile key the file would be imported under; `None`
+    /// takes the download's own, as the import does.
+    pub profile_slot: Option<scryer_domain::ProfileSlot>,
 }
 
 /// The best file already holding a mapped scope.
@@ -181,26 +184,43 @@ pub async fn manual_import_verdicts(
             .collect());
     }
 
-    // A profile that does not resolve blocks the import itself, which says
-    // why; the preview just has nothing to estimate against.
-    let profile = match resolve_import_quality_profile(app, &title, &scryer_domain::ProfileSlot::main()).await {
-        Ok(profile) => profile,
-        Err(
-            AppError::Validation(_)
-            | AppError::ValidationRefused { .. }
-            | AppError::ValidationRefusedWithCount { .. },
-        ) => {
-            return Ok(requests
-                .into_iter()
-                .zip(spans)
-                .map(|(request, span)| ManualImportVerdictRow::unknown(request.candidate_id, span))
-                .collect());
+    // Each mapping is judged under the quality profile it would be imported
+    // under, against that profile's files only. A profile that does not
+    // resolve blocks the import itself, which says why; the preview just has
+    // nothing to estimate against for its mappings.
+    let profile_slots = requests
+        .iter()
+        .map(|request| {
+            request
+                .profile_slot
+                .clone()
+                .unwrap_or_else(|| release_evidence.profile_slot().clone())
+        })
+        .collect::<Vec<_>>();
+    let mut contexts: HashMap<scryer_domain::ProfileSlot, Option<_>> = HashMap::new();
+    for (profile_slot, _) in profile_slots
+        .iter()
+        .zip(&estimable)
+        .filter(|(_, estimable)| **estimable)
+    {
+        if contexts.contains_key(profile_slot) {
+            continue;
         }
-        Err(error) => return Err(error),
-    };
-    let context = app
-        .resolve_canonical_scoring_context(&title, &profile)
-        .await;
+        let context = match resolve_import_quality_profile(app, &title, profile_slot).await {
+            Ok(profile) => Some(
+                app.resolve_canonical_scoring_context(&title, &profile)
+                    .await
+                    .for_profile_slot(profile_slot.clone()),
+            ),
+            Err(
+                AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
+            ) => None,
+            Err(error) => return Err(error),
+        };
+        contexts.insert(profile_slot.clone(), context);
+    }
     reads
         .prime_live_media_files_for_episode_sets(app, &scored_spans)
         .await?;
@@ -208,10 +228,11 @@ pub async fn manual_import_verdicts(
 
     let mut rows = Vec::with_capacity(requests.len());
     for (index, (request, span)) in requests.into_iter().zip(spans).enumerate() {
-        if !estimable[index] {
+        let context = contexts.get(&profile_slots[index]).and_then(Option::as_ref);
+        let (true, Some(context)) = (estimable[index], context) else {
             rows.push(ManualImportVerdictRow::unknown(request.candidate_id, span));
             continue;
-        }
+        };
         let candidate = candidates[request.candidate_id.as_str()];
         let size_bytes = candidate.size_bytes.unwrap_or_default();
         let parsed = build_augmented_episode_import_metadata_for_title(
@@ -226,7 +247,7 @@ pub async fn manual_import_verdicts(
             context.default_runtime_minutes(),
         );
         let facts = crate::quality::canonical_context::score_announced_candidate(
-            &parsed, size_bytes, size_basis, &context,
+            &parsed, size_bytes, size_basis, context,
         );
         let scope = if span.len() == 1 {
             crate::SubmissionScope::Episode {
@@ -241,7 +262,7 @@ pub async fn manual_import_verdicts(
             .admission_subject_for_scope_with_reads(
                 &title,
                 &scope,
-                &context,
+                context,
                 size_basis.total_runtime_minutes,
                 crate::quality::canonical_context::SubjectIntent::Import,
                 &reads,

@@ -424,6 +424,9 @@ pub const RENAME_CROSS_ROOT_REFUSED: &str = "cross_root_rename_refused";
 pub const RENAME_FOLDER_RECORD_FAILED: &str = "folder_record_failed";
 /// A sidecar (external subtitle, `.nfo`) following its media file.
 pub const RENAME_COMPANION_MOVE: &str = "rename_companion_move";
+/// The title holds a file under an added quality profile, and the names of
+/// its quality profiles could not be read, so its files keep their names.
+pub const RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE: &str = "quality_profile_names_unavailable";
 /// Applied media-file paths recorded per write transaction.
 const RENAME_PATH_WRITE_CHUNK: usize = 500;
 const GENERATED_COMPONENT_MAX_BYTES: usize = 240;
@@ -3289,7 +3292,15 @@ impl AppUseCase {
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
         let mut layout_checks = Vec::new();
-        let mut quality_profile_names = self.rename_quality_profile_names(titles).await?;
+        // A failed read costs only the titles that hold an added quality
+        // profile's file; the rest plan as they always have.
+        let mut quality_profile_names = match self.rename_quality_profile_names(titles).await {
+            Ok(names) => Some(names),
+            Err(error) => {
+                tracing::warn!(%error, "quality profile names for a rename could not be read");
+                None
+            }
+        };
         for title in titles {
             let effective_language = effective_languages
                 .get(&title.id)
@@ -3303,7 +3314,9 @@ impl AppUseCase {
                     &mut planning,
                     &mut layout_checks,
                     proposed_layouts,
-                    quality_profile_names.remove(&title.id).unwrap_or_default(),
+                    quality_profile_names
+                        .as_mut()
+                        .map(|names| names.remove(&title.id).unwrap_or_default()),
                 )
                 .await?;
             // A movie whose folder move would strand an Additional is blocked
@@ -3541,7 +3554,7 @@ impl AppUseCase {
         planning: &mut RenamePlanningState,
         layout_checks: &mut Vec<RenameLayoutCheck>,
         proposed_layouts: Option<&ProposedEpisodeLayouts>,
-        quality_profile_names: RenameQualityProfileNames,
+        quality_profile_names: Option<RenameQualityProfileNames>,
     ) -> AppResult<(Vec<RenamePlanItem>, Option<RenamePlanTitleFolder>)> {
         let mut title = title.clone();
         if title
@@ -3566,6 +3579,39 @@ impl AppUseCase {
             .media_files
             .list_media_files_for_title(&title.id)
             .await?;
+        // `None` when the names could not be read: a title holding an added
+        // quality profile's file keeps every name rather than renaming that
+        // file to the main profile's name.
+        let quality_profile_names = match quality_profile_names {
+            Some(names) => names,
+            None if all_media_files
+                .iter()
+                .all(|file| file.profile_slot.is_main()) =>
+            {
+                RenameQualityProfileNames::new()
+            }
+            None => {
+                let mut items = rename_items_outside_library_roots(
+                    &all_media_files
+                        .into_iter()
+                        .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+                        .collect::<Vec<_>>(),
+                );
+                for item in &mut items {
+                    item.reason_code = RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE.into();
+                }
+                return Ok((items, None));
+            }
+        };
+        // A file kept under a quality profile the title no longer has keeps
+        // its name: rendering it would give it the main profile's name.
+        let all_media_files = all_media_files
+            .into_iter()
+            .filter(|file| {
+                file.profile_slot.is_main()
+                    || quality_profile_names.contains_key(&file.profile_slot)
+            })
+            .collect::<Vec<_>>();
         let media_files = all_media_files
             .iter()
             .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
@@ -4006,9 +4052,16 @@ impl AppUseCase {
             .iter()
             .filter(|file| file.role.is_primary())
             .any(|file| moving_paths.contains(file.file_path.as_str()));
+        // An added quality profile's Primary that does not move, such as one
+        // kept under a key the title no longer has, stays behind like an
+        // Additional.
+        let stays = |file: &TitleMediaFile| {
+            !file.role.is_primary()
+                || (!file.profile_slot.is_main() && !moving_paths.contains(file.file_path.as_str()))
+        };
         Ok(moves_primary
             && files.iter().any(|file| {
-                !file.role.is_primary()
+                stays(file)
                     && !crate::title_folder_rules::path_is_strictly_within(
                         &file.file_path,
                         &planned.folder_path,
@@ -4977,6 +5030,35 @@ pub(crate) fn rename_template_names_quality_profile(template: &str) -> bool {
     named.get()
 }
 
+/// Whether the `quality_profile` token, or an optional group it guards,
+/// starts directly after a `.`. An added quality profile's file would then be
+/// named `<main file's stem>.<profile name>`, which subtitle and companion
+/// matching read as the main file's own `.<suffix>` sibling.
+pub(crate) fn rename_template_quality_profile_follows_dot(template: &str) -> bool {
+    let chars: Vec<char> = template.trim().chars().collect();
+    let mut cursor = 0usize;
+    while cursor < chars.len() {
+        if chars[cursor] != '{' {
+            cursor += 1;
+            continue;
+        }
+        if chars.get(cursor + 1) == Some(&'{') {
+            cursor += 2;
+            continue;
+        }
+        let name_start = cursor + 1 + usize::from(chars.get(cursor + 1) == Some(&'?'));
+        let name: String = chars[name_start.min(chars.len())..]
+            .iter()
+            .take_while(|ch| ch.is_ascii_alphanumeric() || **ch == '_' || **ch == ' ')
+            .collect();
+        if name.trim() == QUALITY_PROFILE_RENAME_TOKEN && cursor > 0 && chars[cursor - 1] == '.' {
+            return true;
+        }
+        cursor += 1;
+    }
+    false
+}
+
 fn validate_rename_template_with_token_checker(
     template: &str,
     is_supported_token: impl Fn(&str) -> bool,
@@ -5858,8 +5940,9 @@ pub(crate) fn quality_profile_rename_token(
 }
 
 /// The `quality_profile` token of a file a rename plans: the name of the
-/// title's quality profile the file is kept for, empty for the main one and
-/// for a key the title no longer has.
+/// title's quality profile the file is kept for, empty for the main one. A
+/// file under a key the title no longer has is left out of the plan before
+/// it gets here.
 fn rename_quality_profile_token(
     profile_slot: &scryer_domain::ProfileSlot,
     names: &RenameQualityProfileNames,

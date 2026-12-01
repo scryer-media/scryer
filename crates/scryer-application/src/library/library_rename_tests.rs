@@ -2528,3 +2528,100 @@ fn a_template_names_the_quality_profile_directly_or_as_a_guard() {
         "{title} - {{quality_profile}}.{ext}"
     ));
 }
+
+/// Whether either file's stem reads as the other's `<stem>.` sibling, the
+/// way subtitle attribution and rename companion matching read them.
+fn stems_read_as_siblings(first: &str, second: &str) -> bool {
+    let stem = |name: &str| {
+        Path::new(name)
+            .file_stem()
+            .expect("a file stem")
+            .to_string_lossy()
+            .into_owned()
+    };
+    let (first, second) = (stem(first), stem(second));
+    second.starts_with(&format!("{first}.")) || first.starts_with(&format!("{second}."))
+}
+
+#[test]
+fn an_accepted_template_keeps_each_quality_profiles_file_stem_apart() {
+    let refused = "{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}";
+    let accepted = "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+    let added = scryer_domain::ProfileSlot::new_added();
+    let main = scryer_domain::ProfileSlot::main();
+    let render = |template: &str, profile_slot: &scryer_domain::ProfileSlot, name: &str| {
+        let mut t = tokens(&[
+            ("title", "Movie"),
+            ("year", "2024"),
+            ("quality", "1080p"),
+            ("ext", "mkv"),
+        ]);
+        t.insert(
+            QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+            quality_profile_rename_token(profile_slot, name),
+        );
+        render_rename_template(template, &t)
+    };
+
+    // The refused form names the added file as the main file's sibling.
+    assert!(rename_template_quality_profile_follows_dot(refused));
+    assert_eq!(render(refused, &main, "4K"), "Movie (2024) - 1080p.mkv");
+    assert_eq!(render(refused, &added, "4K"), "Movie (2024) - 1080p.4K.mkv");
+    assert!(stems_read_as_siblings(
+        &render(refused, &main, "4K"),
+        &render(refused, &added, "4K")
+    ));
+
+    assert!(!rename_template_quality_profile_follows_dot(accepted));
+    for name in ["4K", "Ultra.HD"] {
+        let main_file = render(accepted, &main, name);
+        let added_file = render(accepted, &added, name);
+        assert_eq!(main_file, "Movie (2024) - 1080p.mkv");
+        assert!(
+            !stems_read_as_siblings(&main_file, &added_file),
+            "{main_file} / {added_file}"
+        );
+
+        // The fixed series-movie name carries ` - <profile name>`.
+        let series_movie = |profile_name| {
+            crate::import::workflow::series_movie_import_filename_for_profile(
+                "Movie Series",
+                Some("S00E01"),
+                "Movie",
+                profile_name,
+                "mkv",
+            )
+        };
+        let (main_file, added_file) = (series_movie(None), series_movie(Some(name)));
+        assert_ne!(main_file, added_file);
+        assert!(
+            !stems_read_as_siblings(&main_file, &added_file),
+            "{main_file} / {added_file}"
+        );
+    }
+}
+
+#[test]
+fn the_quality_profile_directly_after_a_dot_is_detected() {
+    for template in [
+        "{title} - {quality}.{quality_profile}.{ext}",
+        "{title} - {quality}.{?quality_profile:{quality_profile}}.{ext}",
+        "{title} - {quality}{?quality_profile:.{quality_profile}}.{ext}",
+    ] {
+        assert!(
+            rename_template_quality_profile_follows_dot(template),
+            "{template}"
+        );
+    }
+    for template in [
+        "{title} - {quality}{?quality_profile: - {quality_profile}}.{ext}",
+        "{title}.{quality} - {quality_profile}.{ext}",
+        "{title} - {quality} {quality_profile}.{ext}",
+        "{title} - {quality}.{{quality_profile}}.{ext}",
+    ] {
+        assert!(
+            !rename_template_quality_profile_follows_dot(template),
+            "{template}"
+        );
+    }
+}

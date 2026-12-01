@@ -591,6 +591,20 @@ impl MediaFileRepository for FailingMediaFileRepo {
         self.inner.restore_file_episode_links(reassignment).await
     }
 
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -924,6 +938,20 @@ impl MediaFileRepository for CountingMediaFileRepo {
         reassignment: &scryer_application::EpisodeFileReassignment,
     ) -> AppResult<()> {
         self.inner.restore_file_episode_links(reassignment).await
+    }
+
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
     }
 
     async fn link_file_to_series_movie(

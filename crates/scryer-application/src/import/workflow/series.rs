@@ -1012,7 +1012,7 @@ async fn episode_ids_for_collection(
         }
     }
 }
-async fn cleanup_superseded_episode_incumbents(
+pub(crate) async fn cleanup_superseded_episode_incumbents(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     superseded: &[crate::EpisodeScopedMediaFile],

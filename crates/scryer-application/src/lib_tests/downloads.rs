@@ -6913,6 +6913,119 @@ async fn a_double_episode_upgrade_recycles_a_superseded_linked_incumbent_as_a_li
     }
 }
 
+/// An upgrade's superseded list that also names a file another quality
+/// profile keeps cleans up only its own profile's file: the other file, its
+/// row and its link stay, and nothing of it reaches the recycle bin.
+#[cfg(unix)]
+#[tokio::test]
+async fn superseded_cleanup_leaves_another_quality_profiles_file_alone() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            episode,
+            library_dir: _library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    let release = "Fail.Closed.Pack.S01E01.720p.WEB-DL";
+    let source = tempfile::tempdir().expect("source tempdir");
+    write_pack_video(source.path(), &format!("{release}.mkv"));
+    let initial =
+        series_pack_completed_download("superseded-mixed-main", &title.id, release, source.path());
+    let result = {
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        crate::import::import::import_completed_download(&app, &user, &initial)
+            .await
+            .expect("initial import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    let media_files = &app.services.library.media_files;
+    let main_file = media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files")
+        .into_iter()
+        .next()
+        .expect("the main file lands");
+    let main_path = PathBuf::from(&main_file.file_path);
+
+    // A file another quality profile keeps for the same episode, beside it.
+    let added = scryer_domain::ProfileSlot::parse_added("q00000000000000a1").expect("generated");
+    let added_path = main_path.with_file_name("Fail Closed Pack - S01E01 - Synthetic 4K.mkv");
+    std::fs::write(&added_path, b"added profile payload").expect("write the added file");
+    let added_id = media_files
+        .insert_media_file(&crate::InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: added_path.to_string_lossy().into_owned(),
+            size_bytes: 21,
+            profile_slot: added,
+            ..Default::default()
+        })
+        .await
+        .expect("catalogue the added file");
+    media_files
+        .link_file_to_episode(&added_id, &episode.id)
+        .await
+        .expect("link the added file");
+
+    let superseded = media_files
+        .list_live_media_files_for_episode_ids(&title.id, std::slice::from_ref(&episode.id))
+        .await
+        .expect("episode files");
+    assert_eq!(superseded.len(), 2, "{superseded:?}");
+    crate::import::workflow::cleanup_superseded_episode_incumbents(
+        &app,
+        &title,
+        &superseded,
+        "synthetic-replacement",
+        Path::new("/synthetic/replacement.mkv"),
+        &scryer_domain::ProfileSlot::main(),
+    )
+    .await;
+
+    let files = media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert!(
+        files
+            .iter()
+            .any(|file| file.id == added_id && file.episode_id.as_deref() == Some(&episode.id)),
+        "the added file's row and link stay: {files:?}"
+    );
+    assert!(
+        !files.iter().any(|file| file.id == main_file.id),
+        "main's superseded row goes: {files:?}"
+    );
+    assert_eq!(
+        std::fs::read(&added_path).expect("the added file stays"),
+        b"added profile payload"
+    );
+    assert!(
+        std::fs::symlink_metadata(&main_path).is_err(),
+        "main's superseded file leaves the library"
+    );
+    let bin = recycle_bin_beside(&main_path).expect("main's file was recycled");
+    let added_name = added_path.file_name().expect("file name");
+    let recycled_added = std::fs::read_dir(&bin)
+        .expect("read bin")
+        .map(|entry| entry.expect("bin entry").path().join(added_name))
+        .filter(|path| std::fs::symlink_metadata(path).is_ok())
+        .collect::<Vec<_>>();
+    assert!(recycled_added.is_empty(), "{recycled_added:?}");
+}
+
 /// No set-aside upgrade name is left in `folder`.
 #[cfg(unix)]
 fn assert_no_upgrade_guard_names(folder: &Path) {

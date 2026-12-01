@@ -213,11 +213,8 @@ impl TitleMergeRepository for TitleMergeStore {
                 .filter(|file| file.role == MergedMediaRole::Primary)
                 .map(|file| file.profile_slot)
                 .collect(),
-            destination_profile_slots: load_title_profile_slots(
-                &self.datastore,
-                destination_title_id,
-            )
-            .await?,
+            destination_profile_slots: load_title_profile_slots(exec(), destination_title_id)
+                .await?,
             source_media_file_names: load_media_file_names(exec(), source_title_id).await?,
             source_file_link_ids: load_file_link_ids(exec(), source_title_id).await?,
             history_episode_ids,
@@ -440,23 +437,15 @@ async fn load_file_episode_rows(
         .collect()
 }
 
-/// Media files that hang off the title itself rather than off an episode: a
-/// movie's file, or a title-level extra. `media_files.role` is the whole story
-/// for those, because `file_episode_map` says nothing about them.
 /// The added quality profiles the title acquires for, from its library's
 /// list and its own choices. Main is always implied and never listed.
 async fn load_title_profile_slots(
-    datastore: &StoreDatastore,
+    exec: SqlExec<'_, '_>,
     title_id: &str,
 ) -> AppResult<BTreeSet<scryer_domain::ProfileSlot>> {
-    use scryer_application::QualityProfileSlotRepository;
-    let title_ids = [title_id.to_string()];
     Ok(
-        super::profile_slot_store::QualityProfileSlotStore::new(datastore.clone())
-            .effective_profile_slots_for_titles(&title_ids)
+        super::profile_slot_store::load_effective_profile_slots_for_title(exec, title_id)
             .await?
-            .remove(title_id)
-            .unwrap_or_default()
             .into_iter()
             .map(|slot| slot.profile_slot())
             .filter(|profile_slot| !profile_slot.is_main())
@@ -464,6 +453,9 @@ async fn load_title_profile_slots(
     )
 }
 
+/// Media files that hang off the title itself rather than off an episode: a
+/// movie's file, or a title-level extra. `media_files.role` is the whole story
+/// for those, because `file_episode_map` says nothing about them.
 async fn load_title_slot_files(
     exec: SqlExec<'_, '_>,
     title_id: &str,

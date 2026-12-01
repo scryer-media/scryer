@@ -63,16 +63,27 @@ impl AppUseCase {
 
     /// Refuse a facet's file name template that could not tell an added
     /// quality profile's files from the main profile's, while a library of
-    /// that facet keeps them in the same folder. Reads nothing while no
+    /// that facet keeps them in the same folder, and any template that puts
+    /// the quality profile directly after a dot. Reads nothing while no
     /// library adds a quality profile.
     pub(crate) async fn ensure_rename_template_names_quality_profile(
         &self,
         template: &str,
         facet: &scryer_domain::MediaFacet,
     ) -> AppResult<()> {
-        if crate::library::rename::rename_template_names_quality_profile(template)
-            || self.added_profile_keys().await?.is_empty()
-        {
+        if crate::library::rename::rename_template_names_quality_profile(template) {
+            if crate::library::rename::rename_template_quality_profile_follows_dot(template) {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
+                    "The file name template must not put {quality_profile} directly after a \
+                     dot: the added quality profile's file would read as a subtitle or \
+                     companion of the main profile's file. Separate it with a space or a \
+                     dash instead.",
+                ));
+            }
+            return Ok(());
+        }
+        if self.added_profile_keys().await?.is_empty() {
             return Ok(());
         }
         let same_folder_libraries = self
@@ -109,6 +120,27 @@ impl AppUseCase {
             )),
             None => Ok(()),
         }
+    }
+
+    /// Refuse keeping an added quality profile's files in the main profile's
+    /// folder while the facet's file name template cannot tell the two
+    /// apart, so such a library never exists with an unsuitable template.
+    async fn ensure_same_folder_template_names_quality_profile(
+        &self,
+        facet: &scryer_domain::MediaFacet,
+    ) -> AppResult<()> {
+        let template = self.resolve_rename_template(facet).await?;
+        if crate::library::rename::rename_template_names_quality_profile(&template)
+            && !crate::library::rename::rename_template_quality_profile_follows_dot(&template)
+        {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+            "An added quality profile's files are kept in the same folder as the main \
+             profile's, so the file name template must include {quality_profile}, not \
+             directly after a dot. Change the template first.",
+        ))
     }
 
     async fn profile_slot_title(&self, title_id: &str) -> AppResult<scryer_domain::Title> {
@@ -247,6 +279,12 @@ impl AppUseCase {
         let current = existing
             .iter()
             .find(|slot| slot.profile_slot == profile_slot);
+        if input.placement == ProfileSlotPlacement::SameFolder
+            && current.is_none_or(|slot| slot.placement != ProfileSlotPlacement::SameFolder)
+        {
+            self.ensure_same_folder_template_names_quality_profile(&library.facet)
+                .await?;
+        }
         let position = input.position.unwrap_or_else(|| match current {
             Some(slot) => slot.position,
             None => existing
@@ -328,14 +366,18 @@ impl AppUseCase {
         let profile_slot = parse_added_key(&input.profile_slot)?;
         let slots = &self.services.library.quality_profile_slots;
         let library_slots = slots.list_library_profile_slots(&title.library_id).await?;
-        if !library_slots
+        let Some(library_slot) = library_slots
             .iter()
-            .any(|slot| slot.profile_slot == profile_slot)
-        {
+            .find(|slot| slot.profile_slot == profile_slot)
+        else {
             return Err(AppError::validation_refused(
                 reasons::UNKNOWN_KEY,
                 "The title's library does not add a quality profile under that key.",
             ));
+        };
+        if input.enabled && library_slot.placement == ProfileSlotPlacement::SameFolder {
+            self.ensure_same_folder_template_names_quality_profile(&title.facet)
+                .await?;
         }
         let quality_profile_id = input
             .quality_profile_id

@@ -387,9 +387,13 @@ pub mod library {
     /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED: &str =
         "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED";
+    /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
+    pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
+        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+        TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
         SCAN_ALREADY_RUNNING,
         ROOT_DUPLICATED,
         ROOT_ALREADY_ASSIGNED,
@@ -6982,8 +6986,13 @@ pub mod profile_slots {
     /// An upgrade's replacement file is kept for another quality profile
     /// than the file it would replace.
     pub const REPLACEMENT_OTHER_PROFILE: &str = "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE";
+    /// The facet's file name template cannot tell an added quality profile's
+    /// files from the main profile's in the same folder.
+    pub const SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE: &str =
+        "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE";
     /// Every reason owned by added quality profiles.
     pub const ALL: &[&str] = &[
+        SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
         SAME_AS_MAIN_PROFILE,
         DUPLICATE_PROFILE,
         UNKNOWN_PROFILE,

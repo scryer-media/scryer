@@ -1057,15 +1057,18 @@ impl AppUseCase {
             let mut holds = self
                 .other_profile_pending_holds(membership, context, &states, reads)
                 .await?;
+            let pending_keys = holds
+                .iter()
+                .map(|held| held.release_key)
+                .collect::<std::collections::HashSet<_>>();
+            let file_holds = reads
+                .other_profile_file_holds(self, &context.profile_slot)
+                .await?;
             holds.extend(
-                other_profile_file_holds(&reads.media_files(self).await?, context)
-                    .into_iter()
-                    .filter(|held| {
-                        !holds
-                            .iter()
-                            .any(|existing| existing.release_key == held.release_key)
-                    })
-                    .collect::<Vec<_>>(),
+                file_holds
+                    .iter()
+                    .filter(|held| !pending_keys.contains(&held.release_key))
+                    .cloned(),
             );
             holds
         } else {
@@ -2158,12 +2161,13 @@ score_entry["seen_subtotal"] := 1 if {
 /// by its scene name when that differs.
 pub(crate) fn other_profile_file_holds(
     files: &[crate::TitleMediaFile],
-    context: &ResolvedScoringContext,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> Vec<crate::admission::QueuedRelease> {
     let mut holds: Vec<crate::admission::QueuedRelease> = Vec::new();
+    let mut held_keys = std::collections::HashSet::new();
     for file in files
         .iter()
-        .filter(|file| file.profile_slot != context.profile_slot)
+        .filter(|file| &file.profile_slot != profile_slot)
     {
         for name in [
             file.grabbed_release_title.as_deref(),
@@ -2174,10 +2178,13 @@ pub(crate) fn other_profile_file_holds(
         .map(str::trim)
         .filter(|name| !name.is_empty())
         {
-            let release_key = crate::admission::release_key(name);
-            if release_key.is_none() || holds.iter().any(|held| held.release_key == release_key) {
+            let Some(key) = crate::admission::release_key(name) else {
+                continue;
+            };
+            if !held_keys.insert(key) {
                 continue;
             }
+            let release_key = Some(key);
             holds.push(crate::admission::QueuedRelease {
                 held_for_profile: Some(file.profile_slot.clone()),
                 missing_history: false,

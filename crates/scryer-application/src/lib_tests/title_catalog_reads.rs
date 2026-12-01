@@ -327,6 +327,7 @@ fn verdict_request(candidate: usize, episode_ids: &[&str]) -> crate::ManualImpor
     crate::ManualImportVerdictRequest {
         candidate_id: format!("candidate-{candidate}"),
         episode_ids: episode_ids.iter().map(|id| id.to_string()).collect(),
+        profile_slot: None,
     }
 }
 
@@ -405,6 +406,55 @@ async fn manual_import_verdicts_compare_each_mapping_with_what_its_episodes_hold
     );
 }
 
+/// A mapping is judged under the quality profile it would be imported under:
+/// main's file is no incumbent of an added profile, and a key the title does
+/// not have gives no estimate.
+#[tokio::test]
+async fn manual_import_verdicts_judge_each_mapping_under_its_own_quality_profile() {
+    use crate::ports::QualityProfileSlotRepository;
+
+    let series = seed_series().await;
+    let e1 = series.episode_ids[0].as_str();
+    series.seed_primary_file("2160p", &[e1]).await;
+    let name = "Read.Budget.Series.S01E01.1080p.WEB-DL.H.264-GRP";
+    let (app, selection_id) =
+        seed_verdict_selection(&series, &[(name, Some(1_500_000_000))], true).await;
+    let slots = Arc::new(crate::null_repositories::InMemoryQualityProfileSlotRepository::default());
+    slots.place_title(&series.title.id, &series.title.library_id);
+    let added = scryer_domain::ProfileSlot::parse_added("q00000000000000a1").expect("generated");
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: series.title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: crate::builtin_4k_profile().id,
+            position: 0,
+            placement: scryer_domain::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("add the profile");
+    let app =
+        app.with_test_overrides(|builder| builder.with_quality_profile_slot_store(slots.clone()));
+    let unknown = scryer_domain::ProfileSlot::parse_added("q00000000000000b2").expect("generated");
+    let request =
+        |profile_slot: Option<scryer_domain::ProfileSlot>| crate::ManualImportVerdictRequest {
+            profile_slot,
+            ..verdict_request(0, &[e1])
+        };
+
+    let rows = crate::manual_import_verdicts(
+        &app,
+        &series.user,
+        &selection_id,
+        vec![request(None), request(Some(added)), request(Some(unknown))],
+    )
+    .await
+    .expect("verdicts");
+
+    use crate::ManualImportVerdict::*;
+    let verdicts = rows.iter().map(|row| row.verdict).collect::<Vec<_>>();
+    assert_eq!(verdicts, vec![Some(Downgrade), Some(NoCurrentFile), None]);
+}
+
 #[tokio::test]
 async fn manual_import_verdicts_refuse_an_oversized_request_and_another_members_selection() {
     let series = seed_series().await;
@@ -437,6 +487,7 @@ async fn manual_import_verdicts_refuse_an_oversized_request_and_another_members_
         episode_ids: (0..=crate::MANUAL_IMPORT_VERDICT_MAX_EPISODES_PER_ROW)
             .map(|index| format!("episode-{index}"))
             .collect(),
+        profile_slot: None,
     }];
     for requests in [too_many_rows, too_many_episodes] {
         let error = crate::manual_import_verdicts(&app, &series.user, &selection_id, requests)

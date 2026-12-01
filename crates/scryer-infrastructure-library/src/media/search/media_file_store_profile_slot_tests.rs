@@ -460,3 +460,104 @@ async fn an_upgrade_never_replaces_a_file_of_another_quality_profile() {
     assert_eq!(title_roles(&services, SERIES).await, files_before);
     assert_eq!(paths().await, paths_before);
 }
+
+async fn move_to(
+    store: &MediaFileStore,
+    title_id: &str,
+    file_id: &str,
+    from: &ProfileSlot,
+    to: &ProfileSlot,
+) -> scryer_application::MediaFileProfileMove {
+    match store
+        .move_media_file_profile_slot(&scryer_application::MediaFileProfileMoveRequest {
+            file_id: file_id.to_string(),
+            title_id: title_id.to_string(),
+            from_profile_slot: from.clone(),
+            to_profile_slot: to.clone(),
+        })
+        .await
+        .expect("move")
+    {
+        scryer_application::MediaFileProfileMoveOutcome::Moved(moved) => moved,
+        stale => panic!("the move went stale: {stale:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_restored_movie_file_comes_back_additional_beside_a_new_primary() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_file(&store, MOVIE, "movie-main-a", &main).await;
+    store
+        .set_media_file_roles_for_title(MOVIE, &main_a, &[])
+        .await
+        .expect("main takes its primary");
+
+    // Nothing changed while the file was away: it comes back as it was.
+    let moved = move_to(&store, MOVIE, &main_a, &main, &uhd()).await;
+    let restore = store
+        .restore_media_file_profile_slot(&moved)
+        .await
+        .expect("restore");
+    assert!(!restore.returned_as_additional);
+    assert_eq!(
+        title_roles(&services, MOVIE).await,
+        vec![row(&main_a, "primary", &main)]
+    );
+
+    // Main gains a primary while the file is away; the file comes back
+    // additional and the newcomer keeps its role.
+    let moved = move_to(&store, MOVIE, &main_a, &main, &uhd()).await;
+    let main_b = add_file(&store, MOVIE, "movie-main-b", &main).await;
+    store
+        .set_media_file_roles_for_title(MOVIE, &main_b, &[])
+        .await
+        .expect("main takes a new primary");
+    let restore = store
+        .restore_media_file_profile_slot(&moved)
+        .await
+        .expect("restore");
+    assert!(restore.returned_as_additional);
+    assert_eq!(
+        title_roles(&services, MOVIE).await,
+        sorted(vec![
+            row(&main_a, "additional", &main),
+            row(&main_b, "primary", &main),
+        ])
+    );
+}
+
+#[tokio::test]
+async fn a_restored_episode_file_comes_back_additional_only_where_main_gained_a_primary() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let episodes = [episode(1), episode(2)];
+    let main_a = add_episode_file(&store, "main-a", &main, &[1, 2]).await;
+    store
+        .set_primary_media_file_for_episodes(SERIES, &episodes, &main_a)
+        .await
+        .expect("main takes its primary");
+
+    let moved = move_to(&store, SERIES, &main_a, &main, &uhd()).await;
+    let main_b = add_episode_file(&store, "main-b", &main, &[1]).await;
+    store
+        .set_media_file_roles_for_episode(SERIES, &episode(1), &main_b, &[])
+        .await
+        .expect("main takes a new primary for episode 1");
+    let restore = store
+        .restore_media_file_profile_slot(&moved)
+        .await
+        .expect("restore");
+    assert!(restore.returned_as_additional);
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        sorted(vec![
+            row(&main_a, "additional", &main),
+            row(&main_b, "primary", &main),
+        ])
+    );
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        vec![row(&main_a, "primary", &main)]
+    );
+}

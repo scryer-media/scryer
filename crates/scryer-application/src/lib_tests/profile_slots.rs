@@ -1,14 +1,40 @@
 use super::*;
 use crate::error_reasons::profile_slots as reasons;
 use crate::null_repositories::InMemoryQualityProfileSlotRepository;
+use crate::ports::QualityProfileSlotRepository;
 use crate::{LibraryProfileSlotInput, TitleProfileSlotOverrideInput};
 use scryer_domain::{ProfileSlot, ProfileSlotPlacement};
 
 async fn profile_slot_app() -> (AppUseCase, User, Arc<InMemoryQualityProfileSlotRepository>) {
+    let (app, user, slots, _) =
+        profile_slot_app_with_movie_template(Some(PROFILE_NAMING_MOVIE_TEMPLATE)).await;
+    (app, user, slots)
+}
+
+/// [`profile_slot_app`] with `movie_template` as the stored movie file name
+/// template (`None` keeps the default), and the settings store.
+async fn profile_slot_app_with_movie_template(
+    movie_template: Option<&str>,
+) -> (
+    AppUseCase,
+    User,
+    Arc<InMemoryQualityProfileSlotRepository>,
+    Arc<StoredSettingsRepo>,
+) {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
         .set_value(SETTINGS_SCOPE_SYSTEM, QUALITY_PROFILE_ID_KEY, r#""p720""#)
         .await;
+    if let Some(template) = movie_template {
+        settings
+            .set_scoped_value(
+                SETTINGS_SCOPE_SYSTEM,
+                RENAME_TEMPLATE_KEY,
+                MediaFacet::Movie.as_str(),
+                &format!("{template:?}"),
+            )
+            .await;
+    }
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
     quality_profiles
         .set_profiles(vec![
@@ -18,14 +44,14 @@ async fn profile_slot_app() -> (AppUseCase, User, Arc<InMemoryQualityProfileSlot
         ])
         .await;
     let (app, user, _) = bootstrap_with_cutoff_projection_state(
-        settings,
+        settings.clone(),
         quality_profiles,
         Arc::new(MockMediaFileRepo::default()),
     );
     let slots = Arc::new(InMemoryQualityProfileSlotRepository::default());
     let app =
         app.with_test_overrides(|builder| builder.with_quality_profile_slot_store(slots.clone()));
-    (app, user, slots)
+    (app, user, slots, settings)
 }
 
 fn movie_library_id() -> String {
@@ -305,4 +331,149 @@ async fn a_quality_profile_an_added_profile_uses_cannot_be_deleted() {
     app.delete_quality_profile(&user, "p1080")
         .await
         .expect("an unused quality profile is deleted");
+}
+
+/// A library cannot keep an added quality profile's files beside the main
+/// profile's while the facet's file name template cannot tell them apart.
+#[tokio::test]
+async fn a_same_folder_quality_profile_needs_a_template_that_names_it() {
+    let after_dot = "{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}";
+    for template in [None, Some(after_dot)] {
+        let (app, user, slots, _) = profile_slot_app_with_movie_template(template).await;
+        assert_eq!(
+            refusal(
+                app.set_library_profile_slot(&user, &movie_library_id(), slot_input(None, "p1080"))
+                    .await
+                    .unwrap_err()
+            ),
+            reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+            "{template:?}"
+        );
+        assert!(
+            slots
+                .list_library_profile_slots(&movie_library_id())
+                .await
+                .unwrap()
+                .is_empty(),
+            "{template:?}"
+        );
+    }
+}
+
+/// A title cannot switch on a same-folder added quality profile while the
+/// facet's file name template cannot tell it from the main profile's; it can
+/// still switch one off.
+#[tokio::test]
+async fn a_title_cannot_switch_on_a_same_folder_quality_profile_without_the_token() {
+    let (app, user, slots, _) = profile_slot_app_with_movie_template(None).await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Synthetic Film".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    slots.place_title(&title.id, &title.library_id);
+    // Stored as a library whose template was changed by other means would hold it.
+    let added = ProfileSlot::new_added();
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "p1080".into(),
+            position: 0,
+            placement: ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .unwrap();
+    let choice = |enabled| TitleProfileSlotOverrideInput {
+        profile_slot: added.as_str().into(),
+        enabled,
+        quality_profile_id: None,
+    };
+
+    assert_eq!(
+        refusal(
+            app.set_title_profile_slot_override(&user, &title.id, choice(true))
+                .await
+                .unwrap_err()
+        ),
+        reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE
+    );
+    assert!(
+        slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    app.set_title_profile_slot_override(&user, &title.id, choice(false))
+        .await
+        .expect("switching it off is always allowed");
+}
+
+/// A refused file name template leaves every setting of the save as it was,
+/// and the stored template can always be saved again unchanged.
+#[tokio::test]
+async fn a_refused_template_saves_nothing_and_the_stored_one_saves_again() {
+    let (app, user, _, settings) =
+        profile_slot_app_with_movie_template(Some(PROFILE_NAMING_MOVIE_TEMPLATE)).await;
+    app.set_library_profile_slot(&user, &movie_library_id(), slot_input(None, "p1080"))
+        .await
+        .expect("add profile");
+    let save = |rename_template: &str| UpdateMediaSettings {
+        folder_template: Some("{title} [{year}]".into()),
+        rename_enabled: Some(false),
+        rename_template: Some(rename_template.into()),
+        ..empty_update_media_settings()
+    };
+
+    for (template, reason) in [
+        (
+            "{title} ({year}) - {quality}.{ext}",
+            crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+        ),
+        (
+            "{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}",
+            crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
+        ),
+    ] {
+        settings.reset_write_log();
+        assert_eq!(
+            refusal(
+                app.update_media_settings(&user, MediaFacet::Movie, save(template))
+                    .await
+                    .unwrap_err()
+            ),
+            reason,
+            "{template}"
+        );
+        assert!(settings.write_log().is_empty(), "{template}");
+    }
+
+    // A template stored before the rule could apply is saved again as it is,
+    // so the facet's other settings stay savable.
+    let bare = "{title} ({year}) - {quality}.{ext}";
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            RENAME_TEMPLATE_KEY,
+            MediaFacet::Movie.as_str(),
+            &format!("{bare:?}"),
+        )
+        .await;
+    settings.reset_write_log();
+    app.update_media_settings(&user, MediaFacet::Movie, save(bare))
+        .await
+        .expect("the stored template saves again");
+    assert!(
+        settings
+            .write_log()
+            .contains(&FOLDER_TEMPLATE_KEY.to_string())
+    );
 }

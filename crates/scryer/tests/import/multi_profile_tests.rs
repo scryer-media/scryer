@@ -3,38 +3,50 @@
 //! must leave the other profile's rows, files and wanted state as they were.
 
 use super::*;
-use scryer_application::{AcquisitionScopeKey, AcquisitionScopeStatus, LibraryProfileSlotInput};
+use scryer_application::{
+    AcquisitionScopeKey, AcquisitionScopeStatus, LibraryProfileSlotInput,
+    QualityProfileSlotRepository,
+};
 use scryer_domain::{ProfileSlot, ProfileSlotPlacement};
 use scryer_infrastructure_library::media::libraries::profile_slot_store::QualityProfileSlotStore;
 
 /// [`app_with_real_imports`] with the stored quality profile keys, and the
 /// builtin "4K" profile added to `library_id` beside its main "1080p" one.
+///
+/// The key is stored directly rather than through `set_library_profile_slot`,
+/// which refuses it under the default file name template: these tests run
+/// under that template, which does not name the quality profile, and imports
+/// must stay safe under it, as after a restore brings back an older template.
 async fn app_with_added_profile(
     ctx: &TestContext,
     library_id: &str,
 ) -> (scryer_application::AppUseCase, ProfileSlot) {
-    let app = app_with_real_imports(ctx)
-        .await
-        .with_test_overrides(|builder| {
-            builder.with_quality_profile_slot_store(Arc::new(QualityProfileSlotStore::new(
-                ctx.db.datastore(),
-            )))
-        });
-    let user = ctx.app.find_or_create_default_user().await.unwrap();
-    let slot = app
-        .set_library_profile_slot(
-            &user,
-            library_id,
-            LibraryProfileSlotInput {
-                profile_slot: None,
-                quality_profile_id: "4k".into(),
-                position: None,
-                placement: ProfileSlotPlacement::SameFolder,
-            },
-        )
+    let store = Arc::new(QualityProfileSlotStore::new(ctx.db.datastore()));
+    app_with_added_profile_in(ctx, library_id, store).await
+}
+
+/// [`app_with_added_profile`] over `store`.
+async fn app_with_added_profile_in(
+    ctx: &TestContext,
+    library_id: &str,
+    store: Arc<dyn QualityProfileSlotRepository>,
+) -> (scryer_application::AppUseCase, ProfileSlot) {
+    let app = app_with_real_imports(ctx).await.with_test_overrides({
+        let store = store.clone();
+        |builder| builder.with_quality_profile_slot_store(store)
+    });
+    let profile_slot = ProfileSlot::new_added();
+    store
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: library_id.to_string(),
+            profile_slot: profile_slot.clone(),
+            quality_profile_id: "4k".into(),
+            position: 0,
+            placement: ProfileSlotPlacement::SameFolder,
+        })
         .await
         .expect("add the 4K quality profile to the library");
-    (app, slot.profile_slot)
+    (app, profile_slot)
 }
 
 fn movie_library_id() -> String {
@@ -2238,6 +2250,294 @@ async fn a_rename_names_each_quality_profiles_movie_file_apart() {
     assert_ne!(main_name, added_name);
 }
 
+/// A file kept under a quality profile the title no longer has keeps its
+/// name: a rename leaves it out rather than give it the main profile's name.
+#[tokio::test]
+async fn a_rename_leaves_a_file_under_a_removed_quality_profile_alone() {
+    let ctx = TestContext::new().await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let dest_root = tempfile::tempdir().expect("dest tempdir");
+    let title = add_movie_title(
+        &ctx,
+        "title-profile-removed-rename",
+        "Rename Movie",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let (app, added) = app_with_added_profile(&ctx, &movie_library_id()).await;
+    update_rename_settings(&ctx, &app, MediaFacet::Movie, Some(false), None)
+        .await
+        .expect("turn renaming off");
+    let main = import_profile_movie(
+        &ctx,
+        &app,
+        &user,
+        &title,
+        "dl-removed-main",
+        "Rename.Movie.2024.1080p.WEB-DL.H264-GRP",
+        &ProfileSlot::main(),
+    )
+    .await;
+    let added_import = import_profile_movie(
+        &ctx,
+        &app,
+        &user,
+        &title,
+        "dl-removed-added",
+        "Rename.Movie.2024.1080p.BluRay.x264-GRP",
+        &added,
+    )
+    .await;
+    assert!(
+        app.remove_library_profile_slot(&user, &movie_library_id(), added.as_str())
+            .await
+            .expect("remove the added profile")
+    );
+    update_rename_settings(
+        &ctx,
+        &app,
+        MediaFacet::Movie,
+        Some(true),
+        Some(PROFILE_MOVIE_TEMPLATE),
+    )
+    .await
+    .expect("save a template naming the quality profile");
+
+    let plan = app
+        .preview_rename_for_title(&user, &title.id, MediaFacet::Movie)
+        .await
+        .expect("preview the rename");
+    let files = title_files(&ctx, &title).await;
+    let main_row = file_at(&files, Path::new(main.dest_path.as_deref().unwrap()));
+    let added_row = file_at(
+        &files,
+        Path::new(added_import.dest_path.as_deref().unwrap()),
+    );
+    assert_eq!(added_row.profile_slot, added, "the file keeps its key");
+    assert!(
+        plan.items
+            .iter()
+            .all(|item| item.media_file_id.as_deref() != Some(added_row.id.as_str())),
+        "{:#?}",
+        plan.items
+    );
+    assert!(
+        plan.items
+            .iter()
+            .any(|item| item.media_file_id.as_deref() == Some(main_row.id.as_str())),
+        "{:#?}",
+        plan.items
+    );
+}
+
+/// A slot store whose read of titles' quality profiles fails once `fail` is
+/// set; everything else goes to `inner`.
+struct UnreadableTitleProfiles {
+    inner: QualityProfileSlotStore,
+    fail: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait::async_trait]
+impl QualityProfileSlotRepository for UnreadableTitleProfiles {
+    async fn list_library_profile_slots(
+        &self,
+        library_id: &str,
+    ) -> scryer_application::AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        self.inner.list_library_profile_slots(library_id).await
+    }
+
+    async fn upsert_library_profile_slot(
+        &self,
+        slot: &scryer_domain::LibraryProfileSlot,
+    ) -> scryer_application::AppResult<()> {
+        self.inner.upsert_library_profile_slot(slot).await
+    }
+
+    async fn delete_library_profile_slot(
+        &self,
+        library_id: &str,
+        profile_slot: &ProfileSlot,
+    ) -> scryer_application::AppResult<bool> {
+        self.inner
+            .delete_library_profile_slot(library_id, profile_slot)
+            .await
+    }
+
+    async fn list_title_profile_slot_overrides(
+        &self,
+        title_id: &str,
+    ) -> scryer_application::AppResult<Vec<scryer_domain::TitleProfileSlotOverride>> {
+        self.inner.list_title_profile_slot_overrides(title_id).await
+    }
+
+    async fn upsert_title_profile_slot_override(
+        &self,
+        choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> scryer_application::AppResult<()> {
+        self.inner.upsert_title_profile_slot_override(choice).await
+    }
+
+    async fn delete_title_profile_slot_override(
+        &self,
+        title_id: &str,
+        profile_slot: &ProfileSlot,
+    ) -> scryer_application::AppResult<bool> {
+        self.inner
+            .delete_title_profile_slot_override(title_id, profile_slot)
+            .await
+    }
+
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> scryer_application::AppResult<
+        std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>,
+    > {
+        if self.fail.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(scryer_application::AppError::Repository(
+                "title quality profiles unavailable".into(),
+            ));
+        }
+        self.inner
+            .effective_profile_slots_for_titles(title_ids)
+            .await
+    }
+
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> scryer_application::AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        self.inner.list_all_library_profile_slots().await
+    }
+
+    async fn retire_profile_slot_state(
+        &self,
+        scope: &scryer_application::ProfileSlotRetireScope,
+        profile_slot: &ProfileSlot,
+    ) -> scryer_application::AppResult<scryer_application::ProfileSlotRetirement> {
+        self.inner
+            .retire_profile_slot_state(scope, profile_slot)
+            .await
+    }
+
+    async fn quality_profile_slot_references(
+        &self,
+    ) -> scryer_application::AppResult<Vec<scryer_application::QualityProfileSlotReference>> {
+        self.inner.quality_profile_slot_references().await
+    }
+}
+
+/// When the titles' quality profiles cannot be read, a rename holds only the
+/// titles that keep an added quality profile's file; a title with only main
+/// files is planned as before, and no added file is given main's name.
+#[tokio::test]
+async fn an_unreadable_quality_profile_read_holds_only_titles_with_added_files() {
+    let ctx = TestContext::new().await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let dest_root = tempfile::tempdir().expect("dest tempdir");
+    let two_profiles = add_movie_title(
+        &ctx,
+        "title-profile-unreadable-two",
+        "Rename Movie",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let main_only = add_movie_title(
+        &ctx,
+        "title-profile-unreadable-main",
+        "Other Movie",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let store = Arc::new(UnreadableTitleProfiles {
+        inner: QualityProfileSlotStore::new(ctx.db.datastore()),
+        fail: std::sync::atomic::AtomicBool::new(false),
+    });
+    let (app, added) = app_with_added_profile_in(&ctx, &movie_library_id(), store.clone()).await;
+    update_rename_settings(&ctx, &app, MediaFacet::Movie, Some(false), None)
+        .await
+        .expect("turn renaming off");
+    let main = import_profile_movie(
+        &ctx,
+        &app,
+        &user,
+        &two_profiles,
+        "dl-unreadable-main",
+        "Rename.Movie.2024.1080p.WEB-DL.H264-GRP",
+        &ProfileSlot::main(),
+    )
+    .await;
+    let added_import = import_profile_movie(
+        &ctx,
+        &app,
+        &user,
+        &two_profiles,
+        "dl-unreadable-added",
+        "Rename.Movie.2024.1080p.BluRay.x264-GRP",
+        &added,
+    )
+    .await;
+    let other = import_profile_movie(
+        &ctx,
+        &app,
+        &user,
+        &main_only,
+        "dl-unreadable-other",
+        "Other.Movie.2024.1080p.WEB-DL.H264-GRP",
+        &ProfileSlot::main(),
+    )
+    .await;
+    update_rename_settings(
+        &ctx,
+        &app,
+        MediaFacet::Movie,
+        Some(true),
+        Some(PROFILE_MOVIE_TEMPLATE),
+    )
+    .await
+    .expect("save a template naming the quality profile");
+    store.fail.store(true, std::sync::atomic::Ordering::SeqCst);
+
+    let plans = app
+        .preview_rename_for_titles(
+            &user,
+            &[two_profiles.id.clone(), main_only.id.clone()],
+            MediaFacet::Movie,
+        )
+        .await
+        .expect("the batch still plans");
+    let items = plans
+        .iter()
+        .flat_map(|plan| plan.items.iter())
+        .collect::<Vec<_>>();
+    let item_for = |path: &str, files: &[scryer_application::TitleMediaFile]| {
+        let file = file_at(files, Path::new(path));
+        items
+            .iter()
+            .copied()
+            .find(|item| item.media_file_id.as_deref() == Some(file.id.as_str()))
+            .unwrap_or_else(|| panic!("an item for {path}: {items:#?}"))
+            .clone()
+    };
+    let held_files = title_files(&ctx, &two_profiles).await;
+    for path in [&main.dest_path, &added_import.dest_path] {
+        let item = item_for(path.as_deref().unwrap(), &held_files);
+        assert_eq!(
+            item.reason_code,
+            scryer_application::RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+            "{item:#?}"
+        );
+        assert!(item.proposed_path.is_none(), "{item:#?}");
+    }
+    let other_files = title_files(&ctx, &main_only).await;
+    let item = item_for(other.dest_path.as_deref().unwrap(), &other_files);
+    assert_ne!(
+        item.reason_code,
+        scryer_application::RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+        "{item:#?}"
+    );
+    assert!(item.proposed_path.is_some(), "{item:#?}");
+}
+
 /// While a library keeps an added quality profile's files in the main
 /// profile's folder, its facet's template has to tell them apart.
 #[tokio::test]
@@ -2250,7 +2550,7 @@ async fn a_template_without_the_quality_profile_token_is_refused_while_a_library
         &app,
         MediaFacet::Movie,
         None,
-        Some("{title} ({year}) - {quality}.{ext}"),
+        Some("{title} ({year}) [{quality}].{ext}"),
     )
     .await
     .expect_err("a template that cannot tell the profiles apart");
@@ -2280,6 +2580,67 @@ async fn a_template_without_the_quality_profile_token_is_refused_while_a_library
     )
     .await
     .expect("a series template");
+}
+
+/// A library adds a same-folder quality profile only once the facet's
+/// template names it, and never directly after a dot.
+#[tokio::test]
+async fn adding_a_same_folder_quality_profile_waits_for_a_template_that_names_it() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_imports(&ctx)
+        .await
+        .with_test_overrides(|builder| {
+            builder.with_quality_profile_slot_store(Arc::new(QualityProfileSlotStore::new(
+                ctx.db.datastore(),
+            )))
+        });
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let library_id = movie_library_id();
+    let add = || {
+        app.set_library_profile_slot(
+            &user,
+            &library_id,
+            LibraryProfileSlotInput {
+                profile_slot: None,
+                quality_profile_id: "4k".into(),
+                position: None,
+                placement: ProfileSlotPlacement::SameFolder,
+            },
+        )
+    };
+
+    let error = add()
+        .await
+        .expect_err("the default template does not name it");
+    assert_eq!(
+        error.validation_reason(),
+        Some(
+            scryer_application::error_reasons::profile_slots::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE
+        )
+    );
+    let error = update_rename_settings(
+        &ctx,
+        &app,
+        MediaFacet::Movie,
+        None,
+        Some("{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}"),
+    )
+    .await
+    .expect_err("the quality profile directly after a dot");
+    assert_eq!(
+        error.validation_reason(),
+        Some(scryer_application::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT)
+    );
+    update_rename_settings(
+        &ctx,
+        &app,
+        MediaFacet::Movie,
+        None,
+        Some(PROFILE_MOVIE_TEMPLATE),
+    )
+    .await
+    .expect("a template naming the quality profile");
+    add().await.expect("add the 4K quality profile");
 }
 
 // ---------------------------------------------------------------------------
@@ -2690,4 +3051,94 @@ async fn a_move_to_the_same_or_a_missing_quality_profile_is_refused() {
         assert_eq!(error.validation_reason(), Some(reason), "{error:?}");
     }
     assert_kept(&ctx, &app, &title, &file_id, &kept).await;
+}
+
+/// Whether `profile_slot` derives the show's first episode as missing.
+async fn episode_missing(show: &TwoProfileShow, profile_slot: &ProfileSlot) -> bool {
+    show.ctx
+        .media_files
+        .list_missing_scope_candidates_for_slot(Some(&show.title.id), true, false, profile_slot)
+        .await
+        .expect("missing scopes")
+        .episodes
+        .iter()
+        .any(|candidate| candidate.episode_id == show.episode_1.id)
+}
+
+/// Moving main's primary episode file away leaves main missing that episode,
+/// and completes the destination's row for it without recording an import
+/// there: its in-flight grab stays and no landed bar is written.
+#[tokio::test]
+async fn a_moved_primary_leaves_its_profile_missing_and_completes_the_destination_unlanded() {
+    let show = two_profile_show("title-profile-move-missing").await;
+    let ctx = &show.ctx;
+    disable_rename(ctx, MediaFacet::Series).await;
+    let main_e01 = seed_profile_file(
+        ctx,
+        &show.title,
+        &show_folder(&show).join("Main E01.mkv"),
+        1080,
+        scryer_application::MediaFileRole::Primary,
+        &ProfileSlot::main(),
+        Some(&show.episode_1),
+    )
+    .await;
+    seed_profile_scope(
+        ctx,
+        &show.title,
+        Some(&show.episode_1),
+        None,
+        AcquisitionScopeStatus::Completed,
+        &ProfileSlot::main(),
+    )
+    .await;
+    let grab =
+        serde_json::json!({"title": "Two.Key.Show.S01E01.2160p.WEB-DL", "score": 120}).to_string();
+    let added_row = seed_profile_scope(
+        ctx,
+        &show.title,
+        Some(&show.episode_1),
+        None,
+        AcquisitionScopeStatus::Wanted,
+        &show.added,
+    )
+    .await;
+    ctx.library_state
+        .update_acquisition_scope_status(
+            &added_row.id,
+            AcquisitionScopeStatus::Grabbed.as_str(),
+            None,
+            Some(&grab),
+        )
+        .await
+        .expect("record the added profile's grab");
+    assert!(!episode_missing(&show, &ProfileSlot::main()).await);
+    assert!(episode_missing(&show, &show.added).await);
+
+    let moved = show
+        .app
+        .move_media_file_to_quality_profile(&show.user, &main_e01, show.added.clone())
+        .await
+        .expect("move main's primary episode file");
+    assert!(moved.left_primary && moved.arrived_as_primary, "{moved:#?}");
+
+    assert!(
+        episode_missing(&show, &ProfileSlot::main()).await,
+        "main has no file for the episode now"
+    );
+    assert!(!episode_missing(&show, &show.added).await);
+    let row = ctx
+        .library_state
+        .get_acquisition_scope_state_for_scope_in_slot(
+            &show.title.id,
+            AcquisitionScopeKey::Episode(&show.episode_1.id),
+            &show.added,
+        )
+        .await
+        .expect("read the added profile's row")
+        .expect("the added profile's row exists");
+    assert_eq!(row.status, AcquisitionScopeStatus::Completed);
+    assert_eq!(row.grabbed_release.as_deref(), Some(grab.as_str()));
+    assert!(row.landed_bar.is_none(), "{row:#?}");
+    assert_nothing_recycled(ctx, &show.app).await;
 }

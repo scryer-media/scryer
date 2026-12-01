@@ -4,7 +4,8 @@
 //! The file's quality profile and roles change in one store transaction, then
 //! the file is renamed on disk to the name it renders under its new profile,
 //! through the library renamer. If the rename cannot happen, the rows go back
-//! exactly as they were. Nothing is deleted, replaced, promoted or demoted:
+//! as they were, except that the file comes back additional where the profile
+//! it left gained a primary file meanwhile. Nothing is deleted, replaced, promoted or demoted:
 //! the file arrives primary only where its new profile has no primary file,
 //! and the profile it leaves keeps whatever else it holds.
 
@@ -13,7 +14,7 @@ use crate::library_rename::{RENAME_NOT_PLANNED, ReassignedFileRename};
 use crate::media_file_profile_move_refusal as refusal;
 use crate::{
     MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
-    MoveMediaFileProfileResult, RefusalFact,
+    MediaFileProfileRestore, MoveMediaFileProfileResult, RefusalFact,
 };
 use scryer_domain::{EffectiveProfileSlot, ProfileSlot, ProfileSlotPlacement};
 
@@ -210,8 +211,15 @@ impl AppUseCase {
                 file_path,
             } => (previous_path, file_path),
             refused_or_failed => {
-                self.restore_media_file_profile_move(&moved).await?;
-                return Err(profile_move_rename_refusal(refused_or_failed, file_facts()));
+                let restore = self.restore_media_file_profile_move(&moved).await?;
+                let mut facts = file_facts();
+                if restore.returned_as_additional {
+                    facts.push(RefusalFact::new(
+                        refusal::RETURNED_AS_ADDITIONAL_FACT,
+                        "true",
+                    ));
+                }
+                return Err(profile_move_rename_refusal(refused_or_failed, facts));
             }
         };
 
@@ -254,22 +262,36 @@ impl AppUseCase {
     /// Put the rows back after the rename could not place the file. A
     /// failure here leaves the file under a profile whose name it does not
     /// carry, so it is logged loudly and surfaced as the request's error.
-    async fn restore_media_file_profile_move(&self, moved: &MediaFileProfileMove) -> AppResult<()> {
-        if let Err(error) = self
+    async fn restore_media_file_profile_move(
+        &self,
+        moved: &MediaFileProfileMove,
+    ) -> AppResult<MediaFileProfileRestore> {
+        match self
             .services
             .library
             .media_files
             .restore_media_file_profile_slot(moved)
             .await
         {
-            tracing::error!(
-                file_id = %moved.file_id,
-                error = %error,
-                "could not restore the quality profile of a file whose move rename failed"
-            );
-            return Err(error);
+            Ok(restore) => {
+                if restore.returned_as_additional {
+                    tracing::warn!(
+                        file_id = %moved.file_id,
+                        profile_slot = %moved.from_profile_slot,
+                        "a file whose move rename failed came back additional: its quality profile gained a primary file meanwhile"
+                    );
+                }
+                Ok(restore)
+            }
+            Err(error) => {
+                tracing::error!(
+                    file_id = %moved.file_id,
+                    error = %error,
+                    "could not restore the quality profile of a file whose move rename failed"
+                );
+                Err(error)
+            }
         }
-        Ok(())
     }
 
     /// The new profile's scopes the file now serves as primary are covered:

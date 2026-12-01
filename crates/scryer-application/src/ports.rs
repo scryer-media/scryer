@@ -10711,11 +10711,13 @@ pub trait MediaFileRepository: Send + Sync {
 
     /// Undo [`Self::move_media_file_profile_slot`]: the file and its episode
     /// links go back to the quality profile and roles they had, in one
-    /// transaction.
+    /// transaction. Where that profile gained a primary file for the same
+    /// scope meanwhile, the file comes back additional and the result says so;
+    /// no other file's role changes.
     async fn restore_media_file_profile_slot(
         &self,
         _moved: &MediaFileProfileMove,
-    ) -> AppResult<()> {
+    ) -> AppResult<MediaFileProfileRestore> {
         Err(AppError::Repository(
             "moving a media file to another quality profile is unavailable".into(),
         ))

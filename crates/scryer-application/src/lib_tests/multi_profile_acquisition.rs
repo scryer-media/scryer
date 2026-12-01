@@ -61,6 +61,18 @@ async fn multi_profile_fixture_with_profiles(
             &format!("{main_profile_id:?}"),
         )
         .await;
+    if with_added_profile {
+        // A same-folder added profile can only be switched on under a
+        // template that names it.
+        settings
+            .set_scoped_value(
+                SETTINGS_SCOPE_SYSTEM,
+                RENAME_TEMPLATE_KEY,
+                MediaFacet::Movie.as_str(),
+                &format!("{PROFILE_NAMING_MOVIE_TEMPLATE:?}"),
+            )
+            .await;
+    }
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
     quality_profiles.set_profiles(profiles).await;
     let indexer = FixedReleaseIndexerClient::new(RELEASE)
@@ -600,9 +612,11 @@ async fn the_pending_holds_of_other_profiles_are_read_once_per_title_per_pass() 
 
 struct SeriesPackFixture {
     app: AppUseCase,
+    title: Title,
     added: ProfileSlot,
     episode_ids: Vec<String>,
     submissions: Arc<TrackingDownloadSubmissionRepo>,
+    media_files: Arc<MockMediaFileRepo>,
 }
 
 /// A four-episode series whose indexer offers `pack` for its season. Main
@@ -628,7 +642,7 @@ async fn series_pack_fixture(
         Arc::new(TrackingIndexerClient::default().with_season_pack_titles([pack.to_string()]));
     let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let (app, user, _, _) = bootstrap_acquisition_tracking_with_profiles(
+    let (app, user, _, repos) = bootstrap_acquisition_tracking_with_profiles(
         Arc::new(StubDownloadClient::default().with_unique_job_ids()),
         submissions.clone(),
         Arc::new(TrackingPendingReleaseRepo::default()),
@@ -741,9 +755,11 @@ async fn series_pack_fixture(
     }
     SeriesPackFixture {
         app,
+        title,
         added,
         episode_ids,
         submissions,
+        media_files: repos.media_files,
     }
 }
 
@@ -1229,4 +1245,306 @@ async fn a_title_choice_for_an_added_profile_re_derives_its_targets() {
         crate::acquisition::target_cache::TargetCacheRead::Patched
     );
     assert!(added_cutoff(&targets), "{targets:?}");
+}
+
+/// The file holds as they were first built: a linear search of the holds so
+/// far for every name. Kept as the reference the set-based build must match.
+fn reference_other_profile_file_holds(
+    files: &[TitleMediaFile],
+    profile_slot: &ProfileSlot,
+) -> Vec<(Option<ProfileSlot>, Option<u64>, String)> {
+    let mut holds: Vec<(Option<ProfileSlot>, Option<u64>, String)> = Vec::new();
+    for file in files
+        .iter()
+        .filter(|file| &file.profile_slot != profile_slot)
+    {
+        for name in [
+            file.grabbed_release_title.as_deref(),
+            file.scene_name.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        {
+            let release_key = crate::admission::release_key(name);
+            if release_key.is_none() || holds.iter().any(|held| held.1 == release_key) {
+                continue;
+            }
+            holds.push((
+                Some(file.profile_slot.clone()),
+                release_key,
+                name.to_string(),
+            ));
+        }
+    }
+    holds
+}
+
+fn named_file(id: &str, profile_slot: ProfileSlot, grabbed: &str, scene: &str) -> TitleMediaFile {
+    TitleMediaFile {
+        id: id.to_string(),
+        title_id: "title-holds".to_string(),
+        file_path: format!("/synthetic/{id}.mkv"),
+        profile_slot,
+        grabbed_release_title: Some(grabbed.to_string()),
+        scene_name: Some(scene.to_string()),
+        ..TitleMediaFile::default()
+    }
+}
+
+/// The set-based build of other profiles' file holds gives the same holds,
+/// in the same order, as the linear build it replaced.
+#[test]
+fn other_profile_file_holds_match_the_linear_build() {
+    let added = ProfileSlot::parse_added("q00000000000000a1").expect("generated form");
+    let third = ProfileSlot::parse_added("q00000000000000b2").expect("generated form");
+    let files = vec![
+        named_file(
+            "main-1",
+            ProfileSlot::main(),
+            "Synthetic.Harbor.2024.1080p.WEB-DL-GRP",
+            "Synthetic.Harbor.2024.1080p.WEB-DL-GRP",
+        ),
+        named_file(
+            "added-1",
+            added.clone(),
+            "Synthetic.Harbor.2024.2160p.WEB-DL-GRP",
+            "  ",
+        ),
+        named_file(
+            "main-2",
+            ProfileSlot::main(),
+            "synthetic harbor 2024 1080p web-dl-grp",
+            "Synthetic.Harbor.2024.1080p.BluRay-OTHER",
+        ),
+        named_file(
+            "third-1",
+            third.clone(),
+            "Synthetic.Harbor.2024.2160p.WEB-DL-GRP",
+            "Synthetic.Harbor.2024.720p.HDTV-GRP",
+        ),
+    ];
+    for profile_slot in [ProfileSlot::main(), added, third] {
+        let built =
+            crate::quality::canonical_context::other_profile_file_holds(&files, &profile_slot)
+                .into_iter()
+                .map(|held| (held.held_for_profile, held.release_key, held.title))
+                .collect::<Vec<_>>();
+        assert_eq!(
+            built,
+            reference_other_profile_file_holds(&files, &profile_slot),
+            "{profile_slot:?}"
+        );
+        assert!(!built.is_empty(), "{profile_slot:?}");
+    }
+}
+
+/// A title with main alone builds no file holds; a title with an added
+/// profile builds them once per quality profile per operation, however many
+/// scopes ask.
+#[tokio::test]
+async fn other_profile_file_holds_are_built_once_per_profile_per_operation() {
+    for with_added_profile in [false, true] {
+        let fixture = multi_profile_fixture(with_added_profile).await;
+        seed_profile_file(&fixture, "file-main", "720p", ProfileSlot::main()).await;
+        if let Some(added) = fixture.added.clone() {
+            seed_profile_file(&fixture, "file-added", "1080p", added).await;
+        }
+        let profile = fixture
+            .app
+            .resolve_quality_profile_for_title(&fixture.title)
+            .await
+            .expect("main profile");
+        let context = fixture
+            .app
+            .resolve_canonical_scoring_context(&fixture.title, &profile)
+            .await;
+        let membership = fixture
+            .app
+            .scope_membership_for(&fixture.title, &SubmissionScope::Title)
+            .await;
+        let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&fixture.title.id);
+        for _ in 0..3 {
+            fixture
+                .app
+                .grabbed_release_claims_for_scope_with_reads(
+                    &fixture.title,
+                    &membership.view(),
+                    &context,
+                    &[],
+                    &[],
+                    true,
+                    &reads,
+                )
+                .await
+                .expect("claims");
+        }
+        assert_eq!(
+            reads
+                .other_profile_file_hold_builds
+                .load(std::sync::atomic::Ordering::SeqCst),
+            usize::from(with_added_profile),
+            "with an added profile: {with_added_profile}"
+        );
+    }
+}
+
+/// A page of landed bars reads the titles' quality profiles once, however
+/// many titles on it hold an added profile's file; a page of main scopes
+/// reads none.
+#[tokio::test]
+async fn landed_bars_read_added_profiles_once_per_page() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let second = fixture
+        .app
+        .add_title(
+            &fixture.user,
+            NewTitle {
+                name: "Synthetic Profile Lantern".into(),
+                sort_title: Some("Synthetic Profile Lantern".into()),
+                slug: Some("synthetic-profile-lantern".into()),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2024),
+                content_status: Some("Released".to_string()),
+                min_availability: Some("announced".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create second title");
+    fixture.slots.place_title(&second.id, &second.library_id);
+    seed_profile_file(&fixture, "file-main", "720p", ProfileSlot::main()).await;
+    seed_profile_file(&fixture, "file-added", "1080p", added.clone()).await;
+    {
+        let mut files = fixture.media_files.store.lock().await;
+        for (id, quality, profile_slot) in [
+            ("second-main", "720p", ProfileSlot::main()),
+            ("second-added", "1080p", added.clone()),
+        ] {
+            files.push(TitleMediaFile {
+                id: id.to_string(),
+                title_id: second.id.clone(),
+                file_path: format!("/synthetic/{id}/Synthetic.Profile.Lantern.2024.{quality}.mkv"),
+                size_bytes: 1_024,
+                role: MediaFileRole::Primary,
+                profile_slot,
+                scan_status: "scanned".to_string(),
+                quality_label: Some(quality.to_string()),
+                resolution: Some(quality.to_string()),
+                ..TitleMediaFile::default()
+            });
+        }
+    }
+    let scope =
+        |title_id: &str, profile_slot: ProfileSlot| crate::acquisition_workflow::LandedBarScope {
+            title_id: title_id.to_string(),
+            episode_id: None,
+            collection_id: None,
+            series_movie_link_id: None,
+            profile_slot,
+        };
+    let reads = || {
+        fixture
+            .slots
+            .effective_reads
+            .load(std::sync::atomic::Ordering::SeqCst)
+    };
+
+    let before = reads();
+    let bars = fixture
+        .app
+        .landed_bars_for_scopes(&[
+            scope(&fixture.title.id, ProfileSlot::main()),
+            scope(&fixture.title.id, added.clone()),
+            scope(&second.id, ProfileSlot::main()),
+            scope(&second.id, added.clone()),
+        ])
+        .await;
+    assert_eq!(reads() - before, 1, "one read for the page");
+    assert!(bars.iter().all(Option::is_some), "{bars:?}");
+
+    let before = reads();
+    let bars = fixture
+        .app
+        .landed_bars_for_scopes(&[
+            scope(&fixture.title.id, ProfileSlot::main()),
+            scope(&second.id, ProfileSlot::main()),
+        ])
+        .await;
+    assert_eq!(reads() - before, 0, "main scopes read no added profiles");
+    assert!(bars.iter().all(Option::is_some), "{bars:?}");
+}
+
+/// Each quality profile is a cutoff target for an episode by its own episode
+/// file and its own profile.
+#[tokio::test]
+async fn each_quality_profile_is_an_episode_cutoff_target_by_its_own_files() {
+    let SeriesPackFixture {
+        app,
+        title,
+        added,
+        episode_ids,
+        media_files,
+        ..
+    } = series_pack_fixture("Synthetic.Profile.Reef.S01.1080p.WEB-DL-PACK", &[1], &[1]).await;
+    let episode_id = episode_ids[0].clone();
+    let seed = |files: &mut Vec<TitleMediaFile>, quality: &str, profile_slot: ProfileSlot| {
+        let id = format!("episode-file-{quality}-{}", profile_slot.as_str());
+        files.push(TitleMediaFile {
+            id: id.clone(),
+            title_id: title.id.clone(),
+            episode_id: Some(episode_id.clone()),
+            file_path: format!("/synthetic/{id}/Synthetic.Profile.Reef.S01E01.{quality}.mkv"),
+            size_bytes: 1_024,
+            role: MediaFileRole::Primary,
+            profile_slot,
+            scan_status: "scanned".to_string(),
+            quality_label: Some(quality.to_string()),
+            resolution: Some(quality.to_string()),
+            ..TitleMediaFile::default()
+        });
+    };
+    let scope_key = |profile_slot: &ProfileSlot| {
+        let scope = SubmissionScope::Episode {
+            episode_id: episode_id.clone(),
+        };
+        profile_slot.scope_key(
+            &crate::acquisition::convergence::convergence_scope_key(&scope, &title.id)
+                .expect("episode scope key"),
+        )
+    };
+    let targets = || async {
+        app.derive_cutoff_quality_targets_for_search(&Utc::now(), Some(&title.id), true)
+            .await
+            .expect("cutoff targets")
+    };
+
+    // Main (cutoff 720p) and the added profile (cutoff 1080p) both hold a
+    // 720p file: only the added profile is below its cutoff.
+    {
+        let mut files = media_files.store.lock().await;
+        seed(&mut files, "720p", ProfileSlot::main());
+        seed(&mut files, "720p", added.clone());
+    }
+    let found = targets().await;
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].profile_slot, added);
+    assert_eq!(found[0].episode_id.as_deref(), Some(episode_id.as_str()));
+    assert_eq!(found[0].scope_key, scope_key(&added));
+
+    // Main's 480p file is below its cutoff; the added profile's 1080p file
+    // does not lift it.
+    {
+        let mut files = media_files.store.lock().await;
+        files.clear();
+        seed(&mut files, "480p", ProfileSlot::main());
+        seed(&mut files, "1080p", added.clone());
+    }
+    let found = targets().await;
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].profile_slot.is_main());
+    assert_eq!(found[0].scope_key, scope_key(&ProfileSlot::main()));
 }

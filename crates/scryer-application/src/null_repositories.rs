@@ -343,6 +343,8 @@ impl crate::ports::QualityProfileSlotRepository for NullQualityProfileSlotReposi
 #[derive(Default)]
 pub struct InMemoryQualityProfileSlotRepository {
     state: std::sync::Mutex<InMemoryQualityProfileSlots>,
+    /// Every `effective_profile_slots_for_titles` call.
+    pub effective_reads: std::sync::atomic::AtomicUsize,
 }
 
 #[cfg(test)]
@@ -466,6 +468,8 @@ impl crate::ports::QualityProfileSlotRepository for InMemoryQualityProfileSlotRe
         title_ids: &[String],
     ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>
     {
+        self.effective_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let state = self.state.lock().expect("profile slot test state");
         Ok(title_ids
             .iter()

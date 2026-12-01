@@ -342,22 +342,7 @@ impl AppUseCase {
         slots: &[scryer_domain::EffectiveProfileSlot],
         profile_slot: &scryer_domain::ProfileSlot,
     ) -> AppResult<QualityProfile> {
-        let profile_id = slots
-            .iter()
-            .find_map(|slot| match slot {
-                scryer_domain::EffectiveProfileSlot::Added {
-                    profile_slot: key,
-                    quality_profile_id,
-                    ..
-                } if key == profile_slot => Some(quality_profile_id.clone()),
-                _ => None,
-            })
-            .ok_or_else(|| {
-                crate::AppError::validation_refused(
-                    crate::error_reasons::profile_slots::UNKNOWN_KEY,
-                    "This title no longer has that added quality profile.",
-                )
-            })?;
+        let profile_id = added_quality_profile_id(slots, profile_slot)?;
         self.quality_profile_by_catalog_id(&profile_id).await
     }
 
@@ -403,14 +388,7 @@ impl AppUseCase {
         profile_id: &str,
     ) -> AppResult<QualityProfile> {
         let catalog = self.load_quality_profiles().await?;
-        crate::settings::runtime::quality_profile_by_id(&catalog, profile_id)?
-            .cloned()
-            .ok_or_else(|| {
-                crate::AppError::validation_refused(
-                    crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG,
-                    format!("quality profile '{profile_id}' of an added quality profile is missing from the catalog"),
-                )
-            })
+        quality_profile_in_catalog(&catalog, profile_id)
     }
 
     /// [`Self::resolve_upgrade_context_for_scope`] under one of the title's
@@ -579,4 +557,57 @@ mod tests {
         let title = make_title(MediaFacet::Series);
         assert_eq!(upgrade_context_category(&title, Some("  ")), "series");
     }
+}
+
+/// The id of the quality profile that fills `profile_slot` among a title's
+/// effective quality profiles. A key the title no longer has is refused.
+fn added_quality_profile_id(
+    slots: &[scryer_domain::EffectiveProfileSlot],
+    profile_slot: &scryer_domain::ProfileSlot,
+) -> AppResult<String> {
+    slots
+        .iter()
+        .find_map(|slot| match slot {
+            scryer_domain::EffectiveProfileSlot::Added {
+                profile_slot: key,
+                quality_profile_id,
+                ..
+            } if key == profile_slot => Some(quality_profile_id.clone()),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            crate::AppError::validation_refused(
+                crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                "This title no longer has that added quality profile.",
+            )
+        })
+}
+
+/// One quality profile of a catalog already read, refused with the same code
+/// as a configured profile that went missing.
+fn quality_profile_in_catalog(
+    catalog: &[QualityProfile],
+    profile_id: &str,
+) -> AppResult<QualityProfile> {
+    crate::settings::runtime::quality_profile_by_id(catalog, profile_id)?
+        .cloned()
+        .ok_or_else(|| {
+            crate::AppError::validation_refused(
+                crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG,
+                format!(
+                    "quality profile '{profile_id}' of an added quality profile is missing from the catalog"
+                ),
+            )
+        })
+}
+
+/// [`AppUseCase::added_quality_profile_from_slots`] against a catalog the
+/// caller already read, for a pass that resolves many titles' added quality
+/// profiles at once.
+pub(crate) fn added_quality_profile_in_catalog(
+    slots: &[scryer_domain::EffectiveProfileSlot],
+    profile_slot: &scryer_domain::ProfileSlot,
+    catalog: &[QualityProfile],
+) -> AppResult<QualityProfile> {
+    quality_profile_in_catalog(catalog, &added_quality_profile_id(slots, profile_slot)?)
 }

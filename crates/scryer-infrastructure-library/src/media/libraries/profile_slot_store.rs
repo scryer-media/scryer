@@ -393,58 +393,20 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
             max_binds,
             TITLES_PER_STATEMENT.min(max_binds),
         );
-        let mut slots_by_title: HashMap<
-            String,
-            (Vec<LibraryProfileSlot>, Vec<TitleProfileSlotOverride>),
-        > = HashMap::new();
+        let mut slots_by_title = SlotRowsByTitle::new();
         for chunk in statement_ids.chunks(per_statement) {
             if chunk.is_empty() {
                 continue;
             }
-            let placeholders = vec!["{}"; chunk.len()].join(", ");
-            let rows = SqlRuntime::fetch_all(
-                self.datastore.read_exec(),
-                &format!(
-                    "SELECT t.id AS title_id, ls.library_id, ls.profile_slot,
-                            ls.quality_profile_id, ls.position, ls.placement,
-                            ts.enabled AS title_enabled,
-                            ts.quality_profile_id AS title_quality_profile_id
-                       FROM titles t
-                       JOIN library_quality_profile_slots ls ON ls.library_id = t.library_id
-                       LEFT JOIN title_quality_profile_slots ts
-                              ON ts.title_id = t.id AND ts.profile_slot = ls.profile_slot
-                      WHERE t.id IN ({placeholders})"
-                ),
-                &chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>(),
-            )
-            .await?;
-            for row in &rows {
-                let title_id = row.text("title_id")?;
-                let library_slot = row_to_library_profile_slot(row)?;
-                let title_choice = match row.opt_bool("title_enabled")? {
-                    Some(enabled) => Some(TitleProfileSlotOverride {
-                        title_id: title_id.clone(),
-                        profile_slot: library_slot.profile_slot.clone(),
-                        enabled,
-                        quality_profile_id: row.opt_text("title_quality_profile_id")?,
-                    }),
-                    None => None,
-                };
-                let (library_slots, title_choices) = slots_by_title.entry(title_id).or_default();
-                library_slots.push(library_slot);
-                title_choices.extend(title_choice);
-            }
+            fetch_title_slot_rows(self.datastore.read_exec(), chunk, &mut slots_by_title).await?;
         }
         Ok(title_ids
             .iter()
             .map(|title_id| {
-                let slots = match slots_by_title.get(title_id) {
-                    Some((library_slots, title_choices)) => {
-                        effective_profile_slots(library_slots, title_choices)
-                    }
-                    None => vec![EffectiveProfileSlot::Main],
-                };
-                (title_id.clone(), slots)
+                (
+                    title_id.clone(),
+                    effective_slots_from_rows(&slots_by_title, title_id),
+                )
             })
             .collect())
     }
@@ -501,6 +463,78 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
         })
         .collect()
     }
+}
+
+/// Each title's library quality profiles and its own choices, as read.
+type SlotRowsByTitle = HashMap<String, (Vec<LibraryProfileSlot>, Vec<TitleProfileSlotOverride>)>;
+
+/// One statement of the effective quality profile read, for `title_ids`.
+async fn fetch_title_slot_rows(
+    exec: SqlExec<'_, '_>,
+    title_ids: &[String],
+    slots_by_title: &mut SlotRowsByTitle,
+) -> AppResult<()> {
+    let placeholders = vec!["{}"; title_ids.len()].join(", ");
+    let rows = SqlRuntime::fetch_all(
+        exec,
+        &format!(
+            "SELECT t.id AS title_id, ls.library_id, ls.profile_slot,
+                    ls.quality_profile_id, ls.position, ls.placement,
+                    ts.enabled AS title_enabled,
+                    ts.quality_profile_id AS title_quality_profile_id
+               FROM titles t
+               JOIN library_quality_profile_slots ls ON ls.library_id = t.library_id
+               LEFT JOIN title_quality_profile_slots ts
+                      ON ts.title_id = t.id AND ts.profile_slot = ls.profile_slot
+              WHERE t.id IN ({placeholders})"
+        ),
+        &title_ids
+            .iter()
+            .cloned()
+            .map(SqlArg::Text)
+            .collect::<Vec<_>>(),
+    )
+    .await?;
+    for row in &rows {
+        let title_id = row.text("title_id")?;
+        let library_slot = row_to_library_profile_slot(row)?;
+        let title_choice = match row.opt_bool("title_enabled")? {
+            Some(enabled) => Some(TitleProfileSlotOverride {
+                title_id: title_id.clone(),
+                profile_slot: library_slot.profile_slot.clone(),
+                enabled,
+                quality_profile_id: row.opt_text("title_quality_profile_id")?,
+            }),
+            None => None,
+        };
+        let (library_slots, title_choices) = slots_by_title.entry(title_id).or_default();
+        library_slots.push(library_slot);
+        title_choices.extend(title_choice);
+    }
+    Ok(())
+}
+
+fn effective_slots_from_rows(
+    slots_by_title: &SlotRowsByTitle,
+    title_id: &str,
+) -> Vec<EffectiveProfileSlot> {
+    match slots_by_title.get(title_id) {
+        Some((library_slots, title_choices)) => {
+            effective_profile_slots(library_slots, title_choices)
+        }
+        None => vec![EffectiveProfileSlot::Main],
+    }
+}
+
+/// One title's effective quality profiles, read through `exec`, for a caller
+/// that holds its own executor.
+pub(crate) async fn load_effective_profile_slots_for_title(
+    exec: SqlExec<'_, '_>,
+    title_id: &str,
+) -> AppResult<Vec<EffectiveProfileSlot>> {
+    let mut slots_by_title = SlotRowsByTitle::new();
+    fetch_title_slot_rows(exec, &[title_id.to_string()], &mut slots_by_title).await?;
+    Ok(effective_slots_from_rows(&slots_by_title, title_id))
 }
 
 #[cfg(test)]

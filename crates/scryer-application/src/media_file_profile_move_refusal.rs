@@ -48,8 +48,16 @@ pub const MEDIA_FILE_ID_FACT: &str = "mediaFileId";
 pub const PROFILE_SLOT_FACT: &str = "profileSlot";
 /// The renamer's own reason code for a plan it would not make.
 pub const RENAME_REASON_FACT: &str = "renameReason";
+/// Present, as `"true"`, when a refused move put the file back as an
+/// additional file: its quality profile gained a primary file meanwhile.
+pub const RETURNED_AS_ADDITIONAL_FACT: &str = "returnedAsAdditional";
 
-pub const ALL_FACTS: &[&str] = &[MEDIA_FILE_ID_FACT, PROFILE_SLOT_FACT, RENAME_REASON_FACT];
+pub const ALL_FACTS: &[&str] = &[
+    MEDIA_FILE_ID_FACT,
+    PROFILE_SLOT_FACT,
+    RENAME_REASON_FACT,
+    RETURNED_AS_ADDITIONAL_FACT,
+];
 
 #[cfg(test)]
 mod tests {

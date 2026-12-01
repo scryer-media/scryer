@@ -3527,6 +3527,7 @@ impl JobAndDownloadQueries {
                 .map(|file| scryer_application::ManualImportVerdictRequest {
                     candidate_id: file.candidate_id.to_string(),
                     episode_ids: file.episode_ids.into_iter().map(String::from).collect(),
+                    profile_slot: None,
                 })
                 .collect(),
         )

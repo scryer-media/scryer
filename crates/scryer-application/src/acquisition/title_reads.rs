@@ -42,6 +42,12 @@ pub(crate) struct TitleCatalogReads {
     /// profiles place, and extended by every release this operation parks
     /// so a later scope of the same operation sees it.
     pending_releases: tokio::sync::Mutex<Option<Vec<crate::PendingRelease>>>,
+    /// The releases the title keeps as files under its other quality
+    /// profiles, as holds, built once per quality profile asking.
+    other_profile_file_holds:
+        Mutex<HashMap<scryer_domain::ProfileSlot, Arc<Vec<crate::admission::QueuedRelease>>>>,
+    #[cfg(test)]
+    pub(crate) other_profile_file_hold_builds: std::sync::atomic::AtomicUsize,
 }
 
 impl TitleCatalogReads {
@@ -61,6 +67,9 @@ impl TitleCatalogReads {
             scoped_media_files: Mutex::new(HashMap::new()),
             effective_profile_slots: OnceCell::new(),
             pending_releases: tokio::sync::Mutex::new(None),
+            other_profile_file_holds: Mutex::new(HashMap::new()),
+            #[cfg(test)]
+            other_profile_file_hold_builds: Default::default(),
         }
     }
 
@@ -220,6 +229,39 @@ impl TitleCatalogReads {
             })
             .await
             .cloned()
+    }
+
+    /// [`crate::quality::canonical_context::other_profile_file_holds`] for
+    /// `profile_slot`, built from the memoized files once per quality
+    /// profile for the length of the operation.
+    pub(crate) async fn other_profile_file_holds(
+        &self,
+        app: &AppUseCase,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Arc<Vec<crate::admission::QueuedRelease>>> {
+        if let Some(holds) = self
+            .other_profile_file_holds
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(profile_slot)
+        {
+            return Ok(holds.clone());
+        }
+        let files = self.media_files(app).await?;
+        let holds = Arc::new(crate::quality::canonical_context::other_profile_file_holds(
+            &files,
+            profile_slot,
+        ));
+        #[cfg(test)]
+        self.other_profile_file_hold_builds
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .other_profile_file_holds
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(profile_slot.clone())
+            .or_insert(holds)
+            .clone())
     }
 
     pub(crate) async fn episodes_for_collection(

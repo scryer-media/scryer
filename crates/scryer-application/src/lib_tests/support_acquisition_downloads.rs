@@ -571,6 +571,38 @@ impl TrackingAcquisitionScopeStateRepo {
             .insert(title_id.to_string(), facet);
     }
 
+    /// Like the SQL store's keyed completion: every row of `profile_slot`
+    /// that `matches` is completed in one write, with the in-flight grab
+    /// cleared only when `landed_import`. Returns how many rows it completed.
+    async fn complete_rows_in_slot(
+        &self,
+        title_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+        matches: impl Fn(&AcquisitionScopeState) -> bool,
+    ) -> usize {
+        let _writer = self.writer_transaction().await;
+        let mut store = self.store.lock().await;
+        let now = Utc::now().to_rfc3339();
+        let mut completed = Vec::new();
+        for item in store.iter_mut().filter(|item| {
+            item.title_id == title_id && item.profile_slot == *profile_slot && matches(item)
+        }) {
+            item.status = AcquisitionScopeStatus::Completed;
+            item.last_search_at = last_search_at.map(str::to_string);
+            if landed_import {
+                item.grabbed_release = None;
+            }
+            item.updated_at = now.clone();
+            completed.push(item.id.clone());
+        }
+        drop(store);
+        let count = completed.len();
+        self.status_update_calls.lock().await.extend(completed);
+        count
+    }
+
     pub(super) async fn status_update_call_count_for(&self, id: &str) -> usize {
         self.status_update_calls
             .lock()
@@ -704,6 +736,68 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
                     && scope.matches(item)
             })
             .cloned())
+    }
+
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scope_for_key(title_id, scope, last_search_at, landed_import)
+                .await;
+        }
+        let completed = self
+            .complete_rows_in_slot(
+                title_id,
+                profile_slot,
+                last_search_at,
+                landed_import,
+                |item| scope.matches(item),
+            )
+            .await;
+        Ok(completed > 0)
+    }
+
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scopes_for_episodes(
+                    title_id,
+                    episode_ids,
+                    last_search_at,
+                    landed_import,
+                )
+                .await;
+        }
+        let episode_ids = episode_ids
+            .iter()
+            .map(String::as_str)
+            .collect::<std::collections::HashSet<_>>();
+        self.complete_rows_in_slot(
+            title_id,
+            profile_slot,
+            last_search_at,
+            landed_import,
+            |item| {
+                item.episode_id
+                    .as_deref()
+                    .is_some_and(|episode_id| episode_ids.contains(episode_id))
+            },
+        )
+        .await;
+        Ok(())
     }
 
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()> {

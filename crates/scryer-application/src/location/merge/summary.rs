@@ -64,11 +64,11 @@ pub struct MergeQualityProfileBlock {
 }
 
 impl MergeQualityProfileBlock {
-    fn summary_line(&self) -> String {
-        let file = self.file_name.as_ref().map_or_else(
-            || format!("file {}", self.file_id),
-            |name| format!("\"{name}\""),
-        );
+    pub(crate) fn summary_line(&self) -> String {
+        let file = self
+            .file_name
+            .as_ref()
+            .map_or_else(|| "A file".to_string(), |name| format!("\"{name}\""));
         format!("{file} is kept for a quality profile the destination title does not have")
     }
 }

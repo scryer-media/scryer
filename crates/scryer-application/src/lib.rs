@@ -470,8 +470,8 @@ pub use contracts::{
     IndexerValidationResult, InsertMediaFileInput, ManagedIndexerChildPlan,
     ManagedIndexerRoutingScope, MediaAnalysisOutcome, MediaFileAnalysis,
     MediaFileCatalogDisposition, MediaFileProfileMove, MediaFileProfileMoveOutcome,
-    MediaFileProfileMoveRequest, MediaFileRole, MediaIssueRecycleIntent, NewBlocklistEntry,
-    NewMediaIssue, NewProxyConfig, NewSeedingProfile, NotificationScopeIdUpdate,
+    MediaFileProfileMoveRequest, MediaFileProfileRestore, MediaFileRole, MediaIssueRecycleIntent,
+    NewBlocklistEntry, NewMediaIssue, NewProxyConfig, NewSeedingProfile, NotificationScopeIdUpdate,
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
     PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigUpdate,
     ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult, QueuedManualImport,
@@ -526,10 +526,11 @@ pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
     LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
-    RENAME_COLLISION_WITH_OTHER_EPISODE, RenameApplyItemResult, RenameApplyResult,
-    RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy, RenamePlan,
-    RenamePlanItem, RenamePlanTitleFolder, RenameWriteAction, build_rename_plan_fingerprint,
-    render_rename_template, sanitize_filesystem_component,
+    RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+    RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
+    RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
+    RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
+    sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
     effective_title_folder_path, normalize_season_folder_template_or_default,

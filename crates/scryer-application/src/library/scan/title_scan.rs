@@ -429,7 +429,7 @@ async fn normalize_movie_file_roles_after_scan(
     app: &AppUseCase,
     title: &Title,
     movie_scope: &MovieScanScope,
-    newly_imported_file_count: usize,
+    newly_imported_paths: &HashSet<String>,
 ) -> bool {
     let mut media_files = match app
         .services
@@ -470,6 +470,10 @@ async fn normalize_movie_file_roles_after_scan(
     }
     let mut title_updated = false;
     for (profile_slot, files) in groups {
+        let newly_imported_file_count = files
+            .iter()
+            .filter(|file| newly_imported_paths.contains(&file.file_path))
+            .count();
         title_updated |= normalize_movie_file_roles_in_profile(
             app,
             title,
@@ -2706,10 +2710,14 @@ impl AppUseCase {
             .unwrap_or_default();
 
         let mut arr_adoptions = ScannedArrAdoptions::default();
+        // The files this walk catalogued, so each quality profile's election
+        // can tell whether all of its files are new.
+        let mut newly_imported_paths = HashSet::new();
         for file in &discovered_files {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
             }
+            let imported_before = summary.imported;
             finalize_movie_scan_file(
                 self,
                 &title,
@@ -2723,6 +2731,9 @@ impl AppUseCase {
                 &mut arr_adoptions,
             )
             .await?;
+            if summary.imported > imported_before {
+                newly_imported_paths.insert(file.path.clone());
+            }
             if let Some(coordinator) = session_coordinator.as_ref() {
                 coordinator.mark_file_completed(1).await;
             }
@@ -2735,9 +2746,13 @@ impl AppUseCase {
             let (_, arr_updated) = arr_adoptions.apply(self, &title, &mut summary).await;
             let cleanup_updated =
                 cleanup_missing_movie_title_records(self, &title, &cleanup, &movie_scope).await;
-            let roles_updated =
-                normalize_movie_file_roles_after_scan(self, &title, &movie_scope, summary.imported)
-                    .await;
+            let roles_updated = normalize_movie_file_roles_after_scan(
+                self,
+                &title,
+                &movie_scope,
+                &newly_imported_paths,
+            )
+            .await;
             if cleanup_updated || roles_updated || arr_updated {
                 self.emit_title_updated_activity(None, &title).await;
             }
