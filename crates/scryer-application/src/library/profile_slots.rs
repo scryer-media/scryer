@@ -9,7 +9,6 @@
 
 use crate::app_usecase_discovery::QualityProfileLookup;
 use crate::error_reasons::profile_slots as reasons;
-use crate::ports::ProfileSlotRetireScope;
 use crate::{AppError, AppResult, AppUseCase};
 use scryer_domain::{
     EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
@@ -236,14 +235,12 @@ impl AppUseCase {
         self.require_library_management_permission(actor, &library.id)
             .await?;
         let profile_slot = parse_added_key(profile_slot)?;
-        let slots = &self.services.library.quality_profile_slots;
-        slots
-            .retire_profile_slot_state(
-                &ProfileSlotRetireScope::Library(library.id.clone()),
-                &profile_slot,
-            )
-            .await?;
-        let removed = slots
+        // The store retires the key's acquisition state in the same
+        // transaction that removes the key.
+        let removed = self
+            .services
+            .library
+            .quality_profile_slots
             .delete_library_profile_slot(&library.id, &profile_slot)
             .await;
         self.runtime.acquisition.added_profile_keys.invalidate();
@@ -329,14 +326,8 @@ impl AppUseCase {
             enabled: input.enabled,
             quality_profile_id,
         };
-        if !choice.enabled {
-            slots
-                .retire_profile_slot_state(
-                    &ProfileSlotRetireScope::Title(title.id.clone()),
-                    &profile_slot,
-                )
-                .await?;
-        }
+        // Switching the key off retires its acquisition state for the title
+        // in the same transaction that stores the choice.
         slots.upsert_title_profile_slot_override(&choice).await?;
         Ok(choice)
     }

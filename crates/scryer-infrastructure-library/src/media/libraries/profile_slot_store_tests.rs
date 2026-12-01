@@ -516,11 +516,11 @@ async fn texts(datastore: &StoreDatastore, sql: &str) -> Vec<String> {
         .collect()
 }
 
-#[tokio::test]
-async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
-    let (store, datastore) = test_store().await;
-    insert_library(&datastore, "library-retire").await;
-    insert_title(&datastore, "title-retire", "library-retire").await;
+/// One wanted row, one waiting pending release and one coverage row for
+/// `title-retire` under main, under `dropped` and under `kept`.
+async fn seed_retire_fixture(datastore: &StoreDatastore) -> (ProfileSlot, ProfileSlot) {
+    insert_library(datastore, "library-retire").await;
+    insert_title(datastore, "title-retire", "library-retire").await;
     let dropped = key("dropped");
     let kept = key("kept");
     for (id, slot) in [
@@ -529,7 +529,7 @@ async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
         ("wanted-kept", kept.as_str()),
     ] {
         run(
-            &datastore,
+            datastore,
             "INSERT INTO wanted_items (id, title_id, media_type, status, created_at, updated_at,
                                        profile_slot)
              VALUES ({}, 'title-retire', 'movie', 'wanted', '2026-01-01T00:00:00Z',
@@ -538,7 +538,7 @@ async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
         )
         .await;
         run(
-            &datastore,
+            datastore,
             "INSERT INTO pending_releases (id, wanted_item_id, title_id, release_title,
                                            release_score, added_at, delay_until, status,
                                            release_identity, profile_slot)
@@ -554,7 +554,7 @@ async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
         .await;
         let scope_key = ProfileSlot::from_stored(slot.to_string()).scope_key("title:title-retire");
         run(
-            &datastore,
+            datastore,
             "INSERT INTO scope_indexer_coverage (scope_key, facet, indexer_id, fingerprint,
                                                  searched_at)
              VALUES ({}, 'movie', 'indexer-a', 'fp', '2026-01-01T00:00:00Z')",
@@ -562,6 +562,49 @@ async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
         )
         .await;
     }
+
+    (dropped, kept)
+}
+
+/// What `seed_retire_fixture` leaves once `dropped` is retired.
+async fn assert_only_dropped_retired(datastore: &StoreDatastore, kept: &ProfileSlot) {
+    assert_eq!(
+        texts(
+            datastore,
+            "SELECT id AS value FROM wanted_items ORDER BY id"
+        )
+        .await,
+        vec!["wanted-kept".to_string(), "wanted-main".to_string()]
+    );
+    assert_eq!(
+        texts(
+            datastore,
+            "SELECT id || ':' || status AS value FROM pending_releases ORDER BY id"
+        )
+        .await,
+        vec![
+            "pending-wanted-dropped:dismissed".to_string(),
+            "pending-wanted-kept:waiting".to_string(),
+            "pending-wanted-main:waiting".to_string(),
+        ]
+    );
+    assert_eq!(
+        texts(
+            datastore,
+            "SELECT scope_key AS value FROM scope_indexer_coverage ORDER BY scope_key"
+        )
+        .await,
+        vec![
+            "title:title-retire".to_string(),
+            kept.scope_key("title:title-retire"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
+    let (store, datastore) = test_store().await;
+    let (dropped, kept) = seed_retire_fixture(&datastore).await;
 
     let retired = store
         .retire_profile_slot_state(
@@ -579,35 +622,48 @@ async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
         ),
         (1, 1, 1)
     );
-    assert_eq!(
-        texts(
-            &datastore,
-            "SELECT id AS value FROM wanted_items ORDER BY id"
-        )
-        .await,
-        vec!["wanted-kept".to_string(), "wanted-main".to_string()]
-    );
-    assert_eq!(
-        texts(
-            &datastore,
-            "SELECT id || ':' || status AS value FROM pending_releases ORDER BY id"
-        )
-        .await,
-        vec![
-            "pending-wanted-dropped:dismissed".to_string(),
-            "pending-wanted-kept:waiting".to_string(),
-            "pending-wanted-main:waiting".to_string(),
-        ]
-    );
-    assert_eq!(
-        texts(
-            &datastore,
-            "SELECT scope_key AS value FROM scope_indexer_coverage ORDER BY scope_key"
-        )
-        .await,
-        vec![
-            "title:title-retire".to_string(),
-            kept.scope_key("title:title-retire"),
-        ]
-    );
+    assert_only_dropped_retired(&datastore, &kept).await;
+}
+
+#[tokio::test]
+async fn removing_an_added_profile_retires_its_state_with_it() {
+    let (store, datastore) = test_store().await;
+    let (_, kept) = seed_retire_fixture(&datastore).await;
+    for slot in ["dropped", "kept"] {
+        store
+            .upsert_library_profile_slot(&library_slot("library-retire", slot, slot, 0))
+            .await
+            .expect("add the key");
+    }
+
+    let removed = store
+        .delete_library_profile_slot("library-retire", &key("dropped"))
+        .await
+        .expect("remove the key");
+
+    assert!(removed);
+    assert_only_dropped_retired(&datastore, &kept).await;
+}
+
+#[tokio::test]
+async fn switching_a_title_key_off_retires_its_state_and_switching_it_on_keeps_it() {
+    let (store, datastore) = test_store().await;
+    let (_, kept) = seed_retire_fixture(&datastore).await;
+    for slot in ["dropped", "kept"] {
+        store
+            .upsert_library_profile_slot(&library_slot("library-retire", slot, slot, 0))
+            .await
+            .expect("add the key");
+    }
+
+    store
+        .upsert_title_profile_slot_override(&title_choice("title-retire", "kept", true, None))
+        .await
+        .expect("keep the key on");
+    store
+        .upsert_title_profile_slot_override(&title_choice("title-retire", "dropped", false, None))
+        .await
+        .expect("switch the key off");
+
+    assert_only_dropped_retired(&datastore, &kept).await;
 }

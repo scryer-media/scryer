@@ -2008,9 +2008,20 @@ struct TitleWalkSession {
 #[derive(Default)]
 struct SharedScopeSearch {
     raw_results: Vec<IndexerSearchResult>,
+    /// Indexers a profile of the scope already asked in this walk, whether
+    /// they answered or not: none is asked twice.
     searched_indexer_ids: HashSet<String>,
+    /// Indexers that answered completely; only these count as covered.
     complete_indexer_ids: HashSet<String>,
     unsupported_indexer_ids: HashSet<String>,
+    /// What each asked indexer's answer was missing, kept so a profile
+    /// answered from the shared search reports the same as the one that ran
+    /// it.
+    unroutable_by_indexer: HashMap<String, crate::catalog::release_search::UnroutableReleaseCounts>,
+    quota_exhausted_by_indexer: HashMap<String, usize>,
+    incomplete_indexer_reasons:
+        HashMap<String, crate::catalog::release_search::IncompleteIndexerReason>,
+    sent_indexer_ids: HashSet<String>,
     search_session_id: Option<String>,
     finalized: bool,
 }
@@ -4989,6 +5000,27 @@ async fn process_single_target(
             shared
                 .unsupported_indexer_ids
                 .extend(outcome.unsupported_indexer_ids.iter().cloned());
+            shared.unroutable_by_indexer.extend(
+                outcome
+                    .unroutable_by_indexer
+                    .iter()
+                    .map(|(id, counts)| (id.clone(), counts.clone())),
+            );
+            shared.quota_exhausted_by_indexer.extend(
+                outcome
+                    .quota_exhausted_by_indexer
+                    .iter()
+                    .map(|(id, count)| (id.clone(), *count)),
+            );
+            shared.incomplete_indexer_reasons.extend(
+                outcome
+                    .incomplete_indexer_reasons
+                    .iter()
+                    .map(|(id, reason)| (id.clone(), reason.clone())),
+            );
+            shared
+                .sent_indexer_ids
+                .extend(outcome.searched_indexer_ids.iter().cloned());
             shared.search_session_id = Some(outcome.search_session_id.clone());
         }
         if reuses_shared {
@@ -5012,6 +5044,22 @@ async fn process_single_target(
             };
             let complete_indexer_ids = in_scope(&shared.complete_indexer_ids);
             let unsupported_indexer_ids = in_scope(&shared.unsupported_indexer_ids);
+            fn in_scope_map<V: Clone>(
+                map: &HashMap<String, V>,
+                keep: impl Fn(&String) -> bool,
+            ) -> HashMap<String, V> {
+                map.iter()
+                    .filter(|(indexer_id, _)| keep(indexer_id))
+                    .map(|(indexer_id, value)| (indexer_id.clone(), value.clone()))
+                    .collect()
+            }
+            let keep = |indexer_id: &String| uncovered.contains(indexer_id);
+            let unroutable_by_indexer = in_scope_map(&shared.unroutable_by_indexer, keep);
+            let quota_exhausted_by_indexer = in_scope_map(&shared.quota_exhausted_by_indexer, keep);
+            let incomplete_indexer_reasons = in_scope_map(&shared.incomplete_indexer_reasons, keep);
+            let searched_indexer_ids = in_scope(&shared.sent_indexer_ids)
+                .into_iter()
+                .collect::<HashSet<_>>();
             let search_session_id = shared.search_session_id.clone().unwrap_or_default();
             let results = match app
                 .score_shared_scope_results(
@@ -5036,12 +5084,12 @@ async fn process_single_target(
             };
             search_outcome = Some(crate::catalog::release_search::ScoredSearchOutcome {
                 results,
-                unroutable_by_indexer: HashMap::new(),
-                quota_exhausted_by_indexer: HashMap::new(),
+                unroutable_by_indexer,
+                quota_exhausted_by_indexer,
                 complete_indexer_ids,
                 unsupported_indexer_ids,
-                incomplete_indexer_reasons: HashMap::new(),
-                searched_indexer_ids: HashSet::new(),
+                incomplete_indexer_reasons,
+                searched_indexer_ids,
                 search_session_id,
             });
         }

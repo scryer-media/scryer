@@ -12,7 +12,7 @@ use scryer_application::{
 use scryer_application::error_reasons::profile_slots as reasons;
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 /// Most title ids one resolver statement binds once a list is too long for a
 /// single statement.
@@ -100,6 +100,97 @@ async fn execute_write(
     .await
 }
 
+/// The statements that retire what acquisition tracks under one added key for
+/// a scope's titles. Each is bounded to the scope's titles and to rows written
+/// under the key; coverage is matched on the exact keys the scope's titles,
+/// episodes, seasons and linked films take under it, a primary-key lookup
+/// each.
+#[derive(Clone)]
+struct RetireStatements {
+    wanted_sql: String,
+    pending_sql: String,
+    coverage_sql: String,
+    slot: String,
+    scope_id: String,
+    suffix: String,
+}
+
+impl RetireStatements {
+    fn new(scope: &ProfileSlotRetireScope, profile_slot: &ProfileSlot) -> AppResult<Self> {
+        require_added(profile_slot)?;
+        let (title_filter, scope_id) = match scope {
+            ProfileSlotRetireScope::Library(library_id) => {
+                ("t.library_id = {}", library_id.clone())
+            }
+            ProfileSlotRetireScope::Title(title_id) => ("t.id = {}", title_id.clone()),
+        };
+        let slot = profile_slot.as_str().to_string();
+        let wanted_sql = format!(
+            "DELETE FROM wanted_items
+              WHERE profile_slot = {{}}
+                AND title_id IN (SELECT t.id FROM titles t WHERE {title_filter})"
+        );
+        let pending_sql = format!(
+            "UPDATE pending_releases SET status = 'dismissed'
+              WHERE profile_slot = {{}}
+                AND status IN ('waiting', 'standby', 'needs_review')
+                AND title_id IN (SELECT t.id FROM titles t WHERE {title_filter})"
+        );
+        let suffix = format!("#{slot}");
+        let coverage_sql = format!(
+            "DELETE FROM scope_indexer_coverage
+              WHERE scope_key IN (
+                    SELECT 'title:' || t.id || {{}} FROM titles t WHERE {title_filter}
+                    UNION ALL
+                    SELECT 'episode:' || e.id || {{}}
+                      FROM episodes e JOIN titles t ON t.id = e.title_id
+                     WHERE {title_filter}
+                    UNION ALL
+                    SELECT 'collection:' || c.id || {{}}
+                      FROM collections c JOIN titles t ON t.id = c.title_id
+                     WHERE {title_filter}
+                    UNION ALL
+                    SELECT 'series_movie:' || l.id || {{}}
+                      FROM series_movie_links l JOIN titles t ON t.id = l.series_title_id
+                     WHERE {title_filter})"
+        );
+        Ok(Self {
+            wanted_sql,
+            pending_sql,
+            coverage_sql,
+            slot,
+            scope_id,
+            suffix,
+        })
+    }
+
+    async fn run(&self, tx: &mut SqlTx<'_>) -> AppResult<ProfileSlotRetirement> {
+        let slot_and_scope = [
+            SqlArg::Text(self.slot.clone()),
+            SqlArg::Text(self.scope_id.clone()),
+        ];
+        let wanted_items =
+            SqlRuntime::execute(SqlExec::Tx(tx), &self.wanted_sql, &slot_and_scope).await?;
+        let pending_releases =
+            SqlRuntime::execute(SqlExec::Tx(tx), &self.pending_sql, &slot_and_scope).await?;
+        let coverage_args = (0..4)
+            .flat_map(|_| {
+                [
+                    SqlArg::Text(self.suffix.clone()),
+                    SqlArg::Text(self.scope_id.clone()),
+                ]
+            })
+            .collect::<Vec<_>>();
+        let coverage_rows =
+            SqlRuntime::execute(SqlExec::Tx(tx), &self.coverage_sql, &coverage_args).await?;
+        Ok(ProfileSlotRetirement {
+            wanted_items,
+            pending_releases,
+            coverage_rows,
+        })
+    }
+}
+
 #[async_trait]
 impl QualityProfileSlotRepository for QualityProfileSlotStore {
     async fn list_library_profile_slots(
@@ -155,12 +246,21 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
         library_id: &str,
         profile_slot: &ProfileSlot,
     ) -> AppResult<bool> {
+        let retire = RetireStatements::new(
+            &ProfileSlotRetireScope::Library(library_id.to_string()),
+            profile_slot,
+        )?;
         let library_id = library_id.to_string();
         let profile_slot = profile_slot.as_str().to_string();
         SqlRuntime::run_in_transaction(&self.datastore, "delete_library_profile_slot", move |tx| {
             let library_id = library_id.clone();
             let profile_slot = profile_slot.clone();
+            let retire = retire.clone();
             Box::pin(async move {
+                // What acquisition tracked under the key goes in the same
+                // transaction, so no pass sees the key gone with its rows
+                // still standing, or the rows gone with the key still added.
+                retire.run(tx).await?;
                 // The titles' choices for the key go with it, so a key the
                 // library adds again later starts from the library's choice.
                 SqlRuntime::execute(
@@ -210,28 +310,52 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
         choice: &TitleProfileSlotOverride,
     ) -> AppResult<()> {
         require_added(&choice.profile_slot)?;
+        // Switching the key off retires what acquisition tracked under it
+        // for the title in the same transaction as the choice.
+        let retire = if choice.enabled {
+            None
+        } else {
+            Some(RetireStatements::new(
+                &ProfileSlotRetireScope::Title(choice.title_id.clone()),
+                &choice.profile_slot,
+            )?)
+        };
         let now = self.now_arg()?;
-        execute_write(
+        let args = vec![
+            SqlArg::Text(choice.title_id.clone()),
+            SqlArg::Text(choice.profile_slot.as_str().to_string()),
+            SqlArg::Bool(choice.enabled),
+            SqlArg::OptText(choice.quality_profile_id.clone()),
+            now.clone(),
+            now,
+        ];
+        SqlRuntime::run_in_transaction(
             &self.datastore,
             "upsert_title_profile_slot_override",
-            "INSERT INTO title_quality_profile_slots
-             (title_id, profile_slot, enabled, quality_profile_id, created_at, updated_at)
-             VALUES ({}, {}, {}, {}, {}, {})
-             ON CONFLICT(title_id, profile_slot) DO UPDATE SET
-                enabled = excluded.enabled,
-                quality_profile_id = excluded.quality_profile_id,
-                updated_at = excluded.updated_at",
-            vec![
-                SqlArg::Text(choice.title_id.clone()),
-                SqlArg::Text(choice.profile_slot.as_str().to_string()),
-                SqlArg::Bool(choice.enabled),
-                SqlArg::OptText(choice.quality_profile_id.clone()),
-                now.clone(),
-                now,
-            ],
+            move |tx| {
+                let retire = retire.clone();
+                let args = args.clone();
+                Box::pin(async move {
+                    if let Some(retire) = retire.as_ref() {
+                        retire.run(tx).await?;
+                    }
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "INSERT INTO title_quality_profile_slots
+                         (title_id, profile_slot, enabled, quality_profile_id, created_at, updated_at)
+                         VALUES ({}, {}, {}, {}, {}, {})
+                         ON CONFLICT(title_id, profile_slot) DO UPDATE SET
+                            enabled = excluded.enabled,
+                            quality_profile_id = excluded.quality_profile_id,
+                            updated_at = excluded.updated_at",
+                        &args,
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
         )
-        .await?;
-        Ok(())
+        .await
     }
 
     async fn delete_title_profile_slot_override(
@@ -339,76 +463,16 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
         .collect()
     }
 
-    /// One transaction of three statements. Each is bounded to the scope's
-    /// titles and to rows written under `profile_slot`; coverage is matched on
-    /// the exact keys the scope's titles, episodes, seasons and linked films
-    /// take under that key, which is a primary-key lookup each.
+    /// One transaction of three statements; see [`RetireStatements`].
     async fn retire_profile_slot_state(
         &self,
         scope: &ProfileSlotRetireScope,
         profile_slot: &ProfileSlot,
     ) -> AppResult<ProfileSlotRetirement> {
-        require_added(profile_slot)?;
-        let (title_filter, scope_id) = match scope {
-            ProfileSlotRetireScope::Library(library_id) => {
-                ("t.library_id = {}", library_id.clone())
-            }
-            ProfileSlotRetireScope::Title(title_id) => ("t.id = {}", title_id.clone()),
-        };
-        let slot = profile_slot.as_str().to_string();
-        let wanted_sql = format!(
-            "DELETE FROM wanted_items
-              WHERE profile_slot = {{}}
-                AND title_id IN (SELECT t.id FROM titles t WHERE {title_filter})"
-        );
-        let pending_sql = format!(
-            "UPDATE pending_releases SET status = 'dismissed'
-              WHERE profile_slot = {{}}
-                AND status IN ('waiting', 'standby', 'needs_review')
-                AND title_id IN (SELECT t.id FROM titles t WHERE {title_filter})"
-        );
-        let suffix = format!("#{slot}");
-        let coverage_sql = format!(
-            "DELETE FROM scope_indexer_coverage
-              WHERE scope_key IN (
-                    SELECT 'title:' || t.id || {{}} FROM titles t WHERE {title_filter}
-                    UNION ALL
-                    SELECT 'episode:' || e.id || {{}}
-                      FROM episodes e JOIN titles t ON t.id = e.title_id
-                     WHERE {title_filter}
-                    UNION ALL
-                    SELECT 'collection:' || c.id || {{}}
-                      FROM collections c JOIN titles t ON t.id = c.title_id
-                     WHERE {title_filter}
-                    UNION ALL
-                    SELECT 'series_movie:' || l.id || {{}}
-                      FROM series_movie_links l JOIN titles t ON t.id = l.series_title_id
-                     WHERE {title_filter})"
-        );
+        let retire = RetireStatements::new(scope, profile_slot)?;
         SqlRuntime::run_in_transaction(&self.datastore, "retire_profile_slot_state", move |tx| {
-            let wanted_sql = wanted_sql.clone();
-            let pending_sql = pending_sql.clone();
-            let coverage_sql = coverage_sql.clone();
-            let slot = slot.clone();
-            let scope_id = scope_id.clone();
-            let suffix = suffix.clone();
-            Box::pin(async move {
-                let slot_and_scope = [SqlArg::Text(slot), SqlArg::Text(scope_id.clone())];
-                let wanted_items =
-                    SqlRuntime::execute(SqlExec::Tx(tx), &wanted_sql, &slot_and_scope).await?;
-                let pending_releases =
-                    SqlRuntime::execute(SqlExec::Tx(tx), &pending_sql, &slot_and_scope).await?;
-                let coverage_args = (0..4)
-                    .flat_map(|_| [SqlArg::Text(suffix.clone()), SqlArg::Text(scope_id.clone())])
-                    .collect::<Vec<_>>();
-                let coverage_rows =
-                    SqlRuntime::execute(SqlExec::Tx(tx), &coverage_sql, &coverage_args).await?;
-                Ok(ProfileSlotRetirement {
-                    wanted_items,
-                    pending_releases,
-                    coverage_rows,
-                })
-            })
+            let retire = retire.clone();
+            Box::pin(async move { retire.run(tx).await })
         })
         .await
     }

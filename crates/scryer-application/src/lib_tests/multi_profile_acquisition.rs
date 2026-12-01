@@ -20,6 +20,7 @@ struct MultiProfileFixture {
     user: User,
     media_files: Arc<MockMediaFileRepo>,
     pending: Arc<TrackingPendingReleaseRepo>,
+    slots: Arc<InMemoryQualityProfileSlotRepository>,
 }
 
 /// A movie under the main profile `p720`, and when `with_added_profile`, the
@@ -47,6 +48,7 @@ async fn multi_profile_fixture_with_main(
         .set_profiles(vec![
             cutoff_projection_test_profile("p720", "720P"),
             cutoff_projection_test_profile("p1080", "1080P"),
+            cutoff_projection_test_profile("p720-swap", "720P"),
         ])
         .await;
     let indexer = FixedReleaseIndexerClient::new(RELEASE)
@@ -123,6 +125,7 @@ async fn multi_profile_fixture_with_main(
         user,
         media_files: repos.media_files,
         pending,
+        slots,
     }
 }
 
@@ -558,14 +561,12 @@ async fn a_release_kept_as_a_file_of_main_is_not_grabbed_again_for_an_added_prof
     assert_eq!(added_row.status, AcquisitionScopeStatus::Wanted);
     let decisions = fixture.wanted.release_decisions.lock().await.clone();
     assert!(
-        decisions
-            .iter()
-            .any(|decision| {
-                decision.wanted_item_id == added_row.id
+        decisions.iter().any(|decision| {
+            decision.wanted_item_id == added_row.id
             && decision.decision_code
                 == crate::acquisition_release_search::ReleaseAutoDecisionCode::HeldForOtherProfile
                     .as_str()
-            }),
+        }),
         "the added profile's decision says the release is held: {decisions:?}"
     );
 }
@@ -932,4 +933,97 @@ async fn an_rss_failure_for_main_still_lets_the_added_profile_judge_the_feed() {
             .any(|submission| submission.profile_slot.is_main()),
         "{submissions:?}"
     );
+}
+
+/// A key the title no longer keeps is never searched, even while a row
+/// written under it is still stored.
+#[tokio::test]
+async fn a_row_left_under_a_key_the_title_switched_off_is_not_searched() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    // The test double stores the choice without retiring the row, the state
+    // a pass racing the switch can leave behind.
+    fixture
+        .slots
+        .upsert_title_profile_slot_override(&crate::TitleProfileSlotOverride {
+            title_id: fixture.title.id.clone(),
+            profile_slot: added.clone(),
+            enabled: false,
+            quality_profile_id: None,
+        })
+        .await
+        .expect("switch the key off");
+    {
+        let mut rows = fixture.wanted.store.lock().await;
+        let main = rows
+            .iter_mut()
+            .find(|row| row.profile_slot.is_main())
+            .expect("main row");
+        main.status = AcquisitionScopeStatus::Completed;
+    }
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert!(submissions.is_empty(), "{submissions:?}");
+    assert!(
+        fixture.indexer.requested_indexer_id_sets().await.is_empty(),
+        "no search ran for the switched-off key"
+    );
+    let rows = fixture.wanted.store.lock().await.clone();
+    let orphan = row_for(&rows, &added);
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    assert!(
+        !decisions
+            .iter()
+            .any(|decision| decision.wanted_item_id == orphan.id),
+        "{decisions:?}"
+    );
+}
+
+/// Swapping the quality profile behind an added key changes that key's search
+/// fingerprint, so coverage gathered under the old profile does not hold the
+/// new one back; main's fingerprint is untouched.
+#[tokio::test]
+async fn swapping_the_profile_behind_an_added_key_reopens_only_that_key_coverage() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let rows = fixture.wanted.store.lock().await.clone();
+    let fingerprint = |profile_slot: ProfileSlot| {
+        let app = fixture.app.clone();
+        let title = fixture.title.clone();
+        let row = row_for(&rows, &profile_slot).clone();
+        async move {
+            let search_title = app
+                .release_search_title_for_wanted_item(&title, &row, None, None)
+                .await;
+            let subject = app
+                .resolve_release_search_subject_for_wanted_item(&title, &search_title, &row, None)
+                .await
+                .expect("subject resolves");
+            assert_eq!(subject.profile_slot, profile_slot);
+            app.resolve_scope_convergence(&title, &subject)
+                .await
+                .expect("routed convergence coordinates")
+                .fingerprint
+        }
+    };
+    let main_before = fingerprint(ProfileSlot::main()).await;
+    let added_before = fingerprint(added.clone()).await;
+    assert_ne!(main_before, added_before);
+
+    fixture
+        .slots
+        .upsert_library_profile_slot(&LibraryProfileSlot {
+            library_id: fixture.title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "p720-swap".to_string(),
+            position: 0,
+            placement: ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("swap the profile behind the key");
+
+    assert_eq!(fingerprint(ProfileSlot::main()).await, main_before);
+    assert_ne!(fingerprint(added).await, added_before);
 }

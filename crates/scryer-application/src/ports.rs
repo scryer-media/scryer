@@ -6523,8 +6523,10 @@ pub trait QualityProfileSlotRepository: Send + Sync {
     ) -> AppResult<()>;
 
     /// Remove an added quality profile from its library, with every title's
-    /// choice for it. Files kept under it are not touched. `false` when the
-    /// library had no such key.
+    /// choice for it and, in the same transaction, what acquisition tracked
+    /// under it for the library's titles (as
+    /// [`Self::retire_profile_slot_state`]). Files kept under it are not
+    /// touched. `false` when the library had no such key.
     async fn delete_library_profile_slot(
         &self,
         library_id: &str,
@@ -6537,6 +6539,9 @@ pub trait QualityProfileSlotRepository: Send + Sync {
         title_id: &str,
     ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>>;
 
+    /// Store a title's own choice for a key. A choice that switches the key
+    /// off retires what acquisition tracked under it for the title (as
+    /// [`Self::retire_profile_slot_state`]) in the same transaction.
     async fn upsert_title_profile_slot_override(
         &self,
         choice: &scryer_domain::TitleProfileSlotOverride,
