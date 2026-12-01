@@ -4645,3 +4645,20 @@ kind = "sql"
 file = "postgres/migrations/0376_arr_compat_ids.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 377
+description = "arr compatibility history indexes"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0377_arr_compat_history_indexes.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0377_arr_compat_history_indexes.sql"
+engine = "postgres"
+scope = "all"

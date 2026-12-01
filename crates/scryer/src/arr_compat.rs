@@ -20,6 +20,7 @@ use crate::middleware::{AuthState, map_app_error, resolve_actor};
 
 mod commands;
 mod deletes;
+mod history;
 mod repair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +47,8 @@ pub(crate) fn router(auth: AuthState) -> Router {
             .route("/api/v3/rootfolder", get(repair::root_folders))
             .route("/api/v3/rootFolder", get(repair::root_folders))
             .route("/api/v3/command", get(commands::list).post(commands::start))
-            .route("/api/v3/command/{id}", get(commands::get_one));
+            .route("/api/v3/command/{id}", get(commands::get_one))
+            .route("/api/v3/history", get(history::list));
         let router = match flavor {
             Flavor::Sonarr => router
                 .route("/api/v3/series", get(titles))

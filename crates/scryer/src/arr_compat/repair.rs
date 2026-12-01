@@ -77,7 +77,7 @@ pub(super) fn path_id(path: &LibraryPath) -> Option<i64> {
 }
 
 /// The query parameters by name; a repeated name keeps its first value.
-fn query_params(query: Option<&str>) -> HashMap<String, String> {
+pub(super) fn query_params(query: Option<&str>) -> HashMap<String, String> {
     let mut params = HashMap::new();
     for (name, value) in url::form_urlencoded::parse(query.unwrap_or("").as_bytes()) {
         params
@@ -89,7 +89,10 @@ fn query_params(query: Option<&str>) -> HashMap<String, String> {
 
 /// An optional integer query parameter. `Err` carries the 400 for a value
 /// that is present but not an integer.
-fn query_int(params: &HashMap<String, String>, name: &str) -> Result<Option<i64>, Response> {
+pub(super) fn query_int(
+    params: &HashMap<String, String>,
+    name: &str,
+) -> Result<Option<i64>, Response> {
     match params.get(name) {
         None => Ok(None),
         Some(raw) if raw.trim().is_empty() => Ok(None),
@@ -104,7 +107,7 @@ fn query_int(params: &HashMap<String, String>, name: &str) -> Result<Option<i64>
 /// Every integer an id list parameter carries, repeated (`?ids=1&ids=2`),
 /// comma-separated (`?ids=1,2`) or both. `Err` carries the 400 for a value
 /// that is not an integer or for a list longer than `max`.
-fn query_ids(query: Option<&str>, name: &str, max: usize) -> Result<Vec<i64>, Response> {
+pub(super) fn query_ids(query: Option<&str>, name: &str, max: usize) -> Result<Vec<i64>, Response> {
     let mut ids = Vec::new();
     for (key, value) in url::form_urlencoded::parse(query.unwrap_or("").as_bytes()) {
         if key != name {

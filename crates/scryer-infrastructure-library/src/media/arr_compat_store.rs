@@ -15,7 +15,8 @@ use async_trait::async_trait;
 use scryer_application::AppResult;
 use scryer_application::arr_compat::{
     ArrCommandRecord, ArrCommandRunRow, ArrCompatEpisodeLink, ArrCompatEpisodeRow,
-    ArrCompatFileRow, ArrCompatRepository, ArrEpisodeLinkScope, ArrIdKind,
+    ArrCompatFileRow, ArrCompatRepository, ArrEpisodeLinkScope, ArrHistoryQuery, ArrHistoryRows,
+    ArrIdKind,
 };
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -105,6 +106,19 @@ pub(crate) const ORPHANED_COMMAND_PREDICATE: &str = "NOT EXISTS (
 /// `arr_compat_commands`.
 pub(crate) const ORPHANED_COMMAND_RUN_PREDICATE: &str = "NOT EXISTS (
     SELECT 1 FROM arr_compat_commands c WHERE c.id = arr_compat_command_runs.command_id)";
+
+/// Selects the ids of grabs and failed downloads whose submission is gone.
+/// The `(kind, scryer_id)` unique key serves the walk by kind, and each
+/// probe goes through the primary key of `download_submissions`.
+pub(crate) const ORPHANED_SUBMISSION_HISTORY_ID_PREDICATE: &str =
+    "kind IN ('history_grab', 'history_failed') AND NOT EXISTS (
+    SELECT 1 FROM download_submissions s WHERE s.id = arr_compat_ids.scryer_id)";
+
+/// Selects the ids of imports whose import artifact is gone, the same way
+/// through the primary key of `download_import_artifacts`.
+pub(crate) const ORPHANED_IMPORT_HISTORY_ID_PREDICATE: &str =
+    "kind = 'history_import' AND NOT EXISTS (
+    SELECT 1 FROM download_import_artifacts a WHERE a.id = arr_compat_ids.scryer_id)";
 
 /// Ids per statement for a split list: [`ID_CHUNK`], or fewer when the
 /// engine's bind limit leaves less room beside `other_binds`.
@@ -453,6 +467,10 @@ impl ArrCompatRepository for ArrCompatStore {
                 })
             })
             .collect()
+    }
+
+    async fn history_page(&self, query: &ArrHistoryQuery) -> AppResult<ArrHistoryRows> {
+        crate::media::arr_compat_history::history_page(&self.datastore, query).await
     }
 }
 

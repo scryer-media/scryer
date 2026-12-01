@@ -1,3 +1,4 @@
+pub(crate) mod arr_compat_history;
 pub mod arr_compat_store;
 pub mod canonical_tags;
 pub(crate) mod episode_air;

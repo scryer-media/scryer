@@ -7,10 +7,12 @@
 -- highest row is removed. One sequence serves every kind, so an id names at
 -- most one record of any kind.
 --
--- Retention: rows are kept forever. A row is a few dozen bytes, there is at
--- most one per record ever served, and keeping it means an id a client still
--- holds for a deleted record keeps resolving to that record (and so to a
--- 404), never to another one.
+-- Retention: rows are kept forever, except history ids (kinds history_grab,
+-- history_failed and history_import), which are pruned with their source
+-- rows. A row is a few dozen bytes, there is at most one per record ever
+-- served, and keeping it means an id a client still holds for a deleted
+-- record keeps resolving to that record (and so to a 404), never to another
+-- one. AUTOINCREMENT keeps a pruned history id from being issued again.
 CREATE TABLE IF NOT EXISTS arr_compat_ids (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     kind TEXT NOT NULL,

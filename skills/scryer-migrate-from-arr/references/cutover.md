@@ -60,7 +60,7 @@ Auth: Scryer API key in `X-Api-Key`. Only these exist, all read-only except
 
 - both: `api/v3/system/status`, `api/v3/release/push`, `api/v3/tag`,
   `api/v3/rootfolder` (also `rootFolder`), `api/v3/command`,
-  `api/v3/command/{id}`
+  `api/v3/command/{id}`, `api/v3/history`
 - Sonarr: `api/v3/series`, `api/v3/series/{id}`,
   `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}` (also
   `episodeFile`; `DELETE` too), `api/v3/episode/{id}`,
@@ -75,6 +75,14 @@ search as Search on that episode or movie, and the key needs Manage Titles on
 its library. `GET api/v3/command` lists only commands still searching. Any
 other command, including `RefreshMonitoredDownloads`, `RescanSeries` and
 `RescanMovie`, answers 400 with `errorCode` `ARR_COMPAT_COMMAND_UNSUPPORTED`.
+
+History: grabs (`eventType` 1), imports (3) and failed downloads (4), newest
+first, paged by `page` and `pageSize` (default 10, at most 1,000). Filters:
+`downloadId` (the download client's job id; only downloads Scryer grabbed),
+`eventType`, Sonarr `episodeId`, Radarr `movieIds`. Other event types return
+an empty page; other parameters are ignored. An import's `data` carries
+`fileId`, `droppedPath` and `importedPath` (the file's current path). Imports
+older than history retention are gone.
 
 File deletes: remove only that media file, into the recycle bin when the bin
 of its root is on, outright when off. Its `.nfo`, subtitles and other files

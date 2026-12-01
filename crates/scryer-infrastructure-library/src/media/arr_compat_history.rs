@@ -1,0 +1,313 @@
+//! History reads of the Sonarr/Radarr compatibility API.
+//!
+//! A page is one statement: one branch per event type and shape, each read
+//! newest first and cut to the rows the page can reach, merged and paged in
+//! SQL. Its total is one statement of per-branch counts; with no filter that
+//! count reads every row of the event type. Every branch seeks or walks an
+//! index:
+//!
+//! - by `downloadId`: grabs and failures through
+//!   `idx_download_submissions_client_item_id`; imports through that index to
+//!   the submission, then `idx_download_import_artifacts_canonical_download`;
+//! - by episode: grabs and failures of one episode through
+//!   `idx_download_submissions_title_request_signature` on the series (a
+//!   single-episode grab records its episode on the submission), and of
+//!   several episodes through
+//!   `idx_download_submission_episode_links_episode_download`; imports
+//!   through `idx_download_import_artifacts_episode`;
+//! - by movie: grabs and failures through
+//!   `idx_download_submissions_title_request_signature`, imports through
+//!   `idx_download_import_artifacts_title`;
+//! - with no filter: grabs walk `idx_download_submissions_submitted_at`,
+//!   failures `idx_download_submissions_tracked_state_at`, and imports
+//!   `idx_download_import_artifacts_retention`, newest first.
+//!
+//! The filtered shapes sort the rows of one download, episode, series or
+//! movie after the seek; those are few. The library and facet scope is
+//! checked per row through the titles primary key, and every other join is
+//! by primary key.
+
+use scryer_application::AppResult;
+use scryer_application::arr_compat::{
+    ArrHistoryEvent, ArrHistoryQuery, ArrHistoryRow, ArrHistoryRows,
+};
+
+use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
+
+/// The columns every branch emits, in order.
+const COLUMNS: &str = "event_kind, source_id, download_id, episode_id, title_id, source_title,
+    event_at, file_id, dropped_path, imported_path";
+
+/// One branch of the page: a select without its order, and its binds.
+struct Branch {
+    from_where: String,
+    select: String,
+    args: Vec<SqlArg>,
+}
+
+/// How a grab or failure branch finds the submissions of one episode.
+#[derive(Clone, Copy)]
+enum EpisodeShape {
+    /// A grab of one episode records it on the submission.
+    Single,
+    /// A grab of several episodes records them in the episode links.
+    Several,
+}
+
+fn placeholders(count: usize) -> String {
+    std::iter::repeat_n("{}", count)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn texts(values: &[String]) -> impl Iterator<Item = SqlArg> + '_ {
+    values.iter().cloned().map(SqlArg::Text)
+}
+
+/// The scope check on the title aliased `t`, with its binds appended.
+///
+/// It is a check on each row the branch's own index finds, never a seek: a
+/// library holds every title it serves, so reading history through the
+/// titles of a library would walk all of that library's history. The `|| ''`
+/// keeps the planner from seeking titles by library or facet.
+fn scope_clause(query: &ArrHistoryQuery, args: &mut Vec<SqlArg>) -> String {
+    args.extend(texts(&query.library_ids));
+    args.extend(texts(&query.facets));
+    format!(
+        "t.library_id || '' IN ({}) AND t.facet || '' IN ({})",
+        placeholders(query.library_ids.len()),
+        placeholders(query.facets.len())
+    )
+}
+
+/// A grab (`failed` false) or failure branch.
+fn submission_branch(
+    query: &ArrHistoryQuery,
+    failed: bool,
+    episode_shape: Option<EpisodeShape>,
+) -> Branch {
+    let mut args = Vec::new();
+    // The origin is a check on each submission found, never where the read
+    // starts: every grab has a download row, so walking downloads would walk
+    // them all.
+    let mut clauses = vec![
+        "EXISTS (SELECT 1 FROM downloads d
+                  WHERE d.id = s.id AND d.origin = 'scryer_submission')"
+            .to_owned(),
+        "s.download_client_item_id IS NOT NULL".to_owned(),
+    ];
+    if failed {
+        // `|| ''` keeps SQLite on the date index; on the state alone it
+        // would read every submission and sort them.
+        clauses.push("s.tracked_state || '' = 'failed'".to_owned());
+        clauses.push("s.tracked_state_at IS NOT NULL".to_owned());
+    }
+    clauses.push(scope_clause(query, &mut args));
+    if let Some(download_id) = &query.filter.download_id {
+        clauses.push("s.download_client_item_id = {}".to_owned());
+        args.push(SqlArg::Text(download_id.clone()));
+    }
+    if let (Some(episode), Some(shape)) = (&query.filter.episode, episode_shape) {
+        match shape {
+            EpisodeShape::Single => {
+                clauses.push("s.title_id = {} AND s.episode_id = {}".to_owned());
+                args.push(SqlArg::Text(episode.title_id.clone()));
+                args.push(SqlArg::Text(episode.episode_id.clone()));
+            }
+            EpisodeShape::Several => {
+                clauses.push(
+                    "s.id IN (SELECT l.download_id FROM download_submission_episode_links l
+                               WHERE l.episode_id = {})"
+                        .to_owned(),
+                );
+                args.push(SqlArg::Text(episode.episode_id.clone()));
+            }
+        }
+    }
+    if let Some(title_ids) = &query.filter.title_ids {
+        clauses.push(format!("s.title_id IN ({})", placeholders(title_ids.len())));
+        args.extend(texts(title_ids));
+    }
+    let (kind, date) = if failed {
+        ("failed", "s.tracked_state_at")
+    } else {
+        ("grab", "s.submitted_at")
+    };
+    Branch {
+        from_where: format!(
+            "FROM download_submissions s
+             JOIN titles t ON t.id = s.title_id
+            WHERE {}",
+            clauses.join(" AND ")
+        ),
+        select: format!(
+            "SELECT '{kind}' AS event_kind, s.id AS source_id,
+                    s.download_client_item_id AS download_id, s.episode_id AS episode_id,
+                    s.title_id AS title_id, s.source_title AS source_title,
+                    {date} AS event_at, CAST(NULL AS TEXT) AS file_id,
+                    CAST(NULL AS TEXT) AS dropped_path, CAST(NULL AS TEXT) AS imported_path"
+        ),
+        args,
+    }
+}
+
+fn import_branch(query: &ArrHistoryQuery) -> Branch {
+    let mut args = Vec::new();
+    // `|| ''`: as for failures, a check on each artifact found, so SQLite
+    // keeps to the branch's own index.
+    let mut clauses = vec!["a.result || '' = 'imported'".to_owned()];
+    clauses.push(scope_clause(query, &mut args));
+    if let Some(download_id) = &query.filter.download_id {
+        // Only downloads Scryer submitted are found by the client's job id.
+        clauses.push(
+            "a.canonical_download_id IN (
+                 SELECT s2.id FROM download_submissions s2
+                   JOIN downloads d2 ON d2.id = s2.id
+                  WHERE s2.download_client_item_id = {}
+                    AND d2.origin = 'scryer_submission')"
+                .to_owned(),
+        );
+        args.push(SqlArg::Text(download_id.clone()));
+    }
+    if let Some(episode) = &query.filter.episode {
+        clauses.push("a.episode_id = {}".to_owned());
+        args.push(SqlArg::Text(episode.episode_id.clone()));
+    }
+    if let Some(title_ids) = &query.filter.title_ids {
+        clauses.push(format!("a.title_id IN ({})", placeholders(title_ids.len())));
+        args.extend(texts(title_ids));
+    }
+    Branch {
+        from_where: format!(
+            "FROM download_import_artifacts a
+             JOIN titles t ON t.id = a.title_id
+             LEFT JOIN download_submissions s ON s.id = a.canonical_download_id
+             LEFT JOIN media_files mf ON mf.id = a.imported_media_file_id
+            WHERE {}",
+            clauses.join(" AND ")
+        ),
+        // `importedPath` is the file's current path, which a rename or move
+        // after the import changes.
+        select: "SELECT 'import' AS event_kind, a.id AS source_id,
+                        a.source_ref AS download_id, a.episode_id AS episode_id,
+                        a.title_id AS title_id,
+                        COALESCE(s.source_title, a.normalized_file_name) AS source_title,
+                        a.created_at AS event_at, a.imported_media_file_id AS file_id,
+                        a.relative_path AS dropped_path, mf.file_path AS imported_path"
+            .to_owned(),
+        args,
+    }
+}
+
+fn branches(query: &ArrHistoryQuery) -> Vec<Branch> {
+    let mut branches = Vec::new();
+    for event in &query.events {
+        match event {
+            ArrHistoryEvent::Grabbed | ArrHistoryEvent::DownloadFailed => {
+                let failed = *event == ArrHistoryEvent::DownloadFailed;
+                if query.filter.episode.is_some() {
+                    for shape in [EpisodeShape::Single, EpisodeShape::Several] {
+                        branches.push(submission_branch(query, failed, Some(shape)));
+                    }
+                } else {
+                    branches.push(submission_branch(query, failed, None));
+                }
+            }
+            ArrHistoryEvent::DownloadFolderImported => branches.push(import_branch(query)),
+        }
+    }
+    branches
+}
+
+/// The page statement and its binds.
+pub(crate) fn page_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
+    let reach = query.offset.saturating_add(query.limit);
+    let mut args = Vec::new();
+    let mut parts = Vec::new();
+    for (index, branch) in branches(query).into_iter().enumerate() {
+        parts.push(format!(
+            "SELECT * FROM ({} {} ORDER BY event_at DESC, source_id DESC LIMIT {{}}) b{index}",
+            branch.select, branch.from_where
+        ));
+        args.extend(branch.args);
+        args.push(SqlArg::I64(reach));
+    }
+    args.push(SqlArg::I64(query.limit));
+    args.push(SqlArg::I64(query.offset));
+    (
+        format!(
+            "SELECT {COLUMNS} FROM ({}) h
+              ORDER BY event_at DESC, event_kind DESC, source_id DESC
+              LIMIT {{}} OFFSET {{}}",
+            parts.join(" UNION ALL ")
+        ),
+        args,
+    )
+}
+
+/// The total statement and its binds.
+pub(crate) fn total_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
+    let mut args = Vec::new();
+    let counts: Vec<String> = branches(query)
+        .into_iter()
+        .map(|branch| {
+            args.extend(branch.args);
+            format!("(SELECT COUNT(*) {})", branch.from_where)
+        })
+        .collect();
+    (format!("SELECT {} AS total", counts.join(" + ")), args)
+}
+
+fn event_of(kind: &str) -> AppResult<ArrHistoryEvent> {
+    match kind {
+        "grab" => Ok(ArrHistoryEvent::Grabbed),
+        "failed" => Ok(ArrHistoryEvent::DownloadFailed),
+        "import" => Ok(ArrHistoryEvent::DownloadFolderImported),
+        other => Err(scryer_application::AppError::Repository(format!(
+            "unknown Arr history row kind {other}"
+        ))),
+    }
+}
+
+fn history_row(row: &SqlRow) -> AppResult<ArrHistoryRow> {
+    Ok(ArrHistoryRow {
+        event: event_of(&row.text("event_kind")?)?,
+        source_id: row.text("source_id")?,
+        download_id: row.opt_text("download_id")?,
+        episode_id: row.opt_text("episode_id")?,
+        title_id: row.text("title_id")?,
+        source_title: row.opt_text("source_title")?,
+        date: row.timestamp_text("event_at")?,
+        file_id: row.opt_text("file_id")?,
+        dropped_path: row.opt_text("dropped_path")?,
+        imported_path: row.opt_text("imported_path")?,
+    })
+}
+
+pub(crate) async fn history_page(
+    datastore: &StoreDatastore,
+    query: &ArrHistoryQuery,
+) -> AppResult<ArrHistoryRows> {
+    if query.events.is_empty() || query.library_ids.is_empty() || query.facets.is_empty() {
+        return Ok(ArrHistoryRows::default());
+    }
+    let (total_sql, total_args) = total_statement(query);
+    let total = SqlRuntime::fetch_optional(datastore.read_exec(), &total_sql, &total_args)
+        .await?
+        .map(|row| row.i64("total"))
+        .transpose()?
+        .unwrap_or_default();
+    if total == 0 || query.offset >= total {
+        return Ok(ArrHistoryRows {
+            total,
+            rows: Vec::new(),
+        });
+    }
+    let (page_sql, page_args) = page_statement(query);
+    let rows = SqlRuntime::fetch_all(datastore.read_exec(), &page_sql, &page_args)
+        .await?
+        .iter()
+        .map(history_row)
+        .collect::<AppResult<Vec<_>>>()?;
+    Ok(ArrHistoryRows { total, rows })
+}

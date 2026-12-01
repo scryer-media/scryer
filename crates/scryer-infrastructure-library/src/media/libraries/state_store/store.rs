@@ -2220,6 +2220,26 @@ impl HousekeepingRepository for HousekeepingStore {
             Vec::new(),
         )
         .await?;
+        // A compatibility-API history id goes once the grab or import it
+        // names is gone.
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_submission_history_ids",
+            "arr_compat_ids",
+            "id",
+            crate::media::arr_compat_store::ORPHANED_SUBMISSION_HISTORY_ID_PREDICATE,
+            Vec::new(),
+        )
+        .await?;
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_import_history_ids",
+            "arr_compat_ids",
+            "id",
+            crate::media::arr_compat_store::ORPHANED_IMPORT_HISTORY_ID_PREDICATE,
+            Vec::new(),
+        )
+        .await?;
         Ok(deleted)
     }
 

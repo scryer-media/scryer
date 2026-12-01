@@ -15,12 +15,18 @@ use crate::{AppError, AppResult, AppUseCase, TitleListProjection, TitleRowProjec
 
 mod commands;
 mod files;
+mod history;
 pub mod refusal;
 
 pub use commands::{
     ARR_COMMAND_MAX_IDS, ArrCommandName, ArrCommandStarted, ArrCommandStatus, ArrCommandView,
 };
 pub use files::{ARR_FILE_DELETE_MAX_IDS, ArrFileDeleteOutcome};
+pub use history::{
+    ARR_HISTORY_DEFAULT_PAGE_SIZE, ARR_HISTORY_MAX_MOVIE_IDS, ARR_HISTORY_MAX_PAGE_SIZE,
+    ArrHistoryEpisode, ArrHistoryEvent, ArrHistoryFilter, ArrHistoryPage, ArrHistoryQuery,
+    ArrHistoryRequest, ArrHistoryRow, ArrHistoryRows, ArrHistoryView,
+};
 
 /// The kind of record an Arr integer id names. The ids of all kinds come from
 /// one sequence, so an integer names at most one record of any kind.
@@ -30,6 +36,12 @@ pub enum ArrIdKind {
     Title,
     Episode,
     MediaFile,
+    /// A grab, keyed by its download submission.
+    HistoryGrab,
+    /// A failed download, keyed by its download submission.
+    HistoryFailed,
+    /// An imported file, keyed by its import artifact.
+    HistoryImport,
 }
 
 impl ArrIdKind {
@@ -39,6 +51,9 @@ impl ArrIdKind {
             Self::Title => "title",
             Self::Episode => "episode",
             Self::MediaFile => "media_file",
+            Self::HistoryGrab => "history_grab",
+            Self::HistoryFailed => "history_failed",
+            Self::HistoryImport => "history_import",
         }
     }
 }
@@ -150,6 +165,10 @@ pub trait ArrCompatRepository: Send + Sync {
         &self,
         scope: ArrEpisodeLinkScope<'_>,
     ) -> AppResult<Vec<ArrCompatEpisodeLink>>;
+
+    /// One page of grab, failed-download and import history, newest first,
+    /// with the number of rows across all pages.
+    async fn history_page(&self, query: &ArrHistoryQuery) -> AppResult<ArrHistoryRows>;
 }
 
 /// The repository an assembly without the compatibility store answers with.
@@ -198,6 +217,9 @@ impl ArrCompatRepository for NullArrCompatRepository {
         &self,
         _: ArrEpisodeLinkScope<'_>,
     ) -> AppResult<Vec<ArrCompatEpisodeLink>> {
+        Err(unconfigured())
+    }
+    async fn history_page(&self, _: &ArrHistoryQuery) -> AppResult<ArrHistoryRows> {
         Err(unconfigured())
     }
 }

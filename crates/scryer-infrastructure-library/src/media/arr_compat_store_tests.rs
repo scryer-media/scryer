@@ -154,3 +154,288 @@ async fn a_command_naming_the_most_ids_is_stored_and_read_back_in_order() {
     );
     assert_eq!(store.command(second + 1).await.unwrap(), None);
 }
+
+mod history {
+    use scryer_application::HousekeepingRepository;
+    use scryer_application::arr_compat::{
+        ArrHistoryEpisode, ArrHistoryEvent, ArrHistoryFilter, ArrHistoryQuery,
+    };
+
+    use super::*;
+    use crate::media::arr_compat_history::{page_statement, total_statement};
+
+    fn query(events: &[ArrHistoryEvent], filter: ArrHistoryFilter) -> ArrHistoryQuery {
+        ArrHistoryQuery {
+            events: events.to_vec(),
+            filter,
+            library_ids: ids(&["lib-a", "lib-b"]),
+            facets: ids(&["series", "anime"]),
+            offset: 20,
+            limit: 10,
+        }
+    }
+
+    async fn plan(pool: &sqlx::SqlitePool, sql: &str, args: Vec<SqlArg>) -> Vec<String> {
+        let datastore = StoreDatastore::Sqlite {
+            pool: pool.clone(),
+            writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),
+        };
+        SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            &format!("EXPLAIN QUERY PLAN {sql}"),
+            &args,
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.text("detail").unwrap())
+        .collect()
+    }
+
+    /// Both statements of one shape, each line of their plans.
+    async fn plans(pool: &sqlx::SqlitePool, query: &ArrHistoryQuery) -> Vec<String> {
+        let (page, page_args) = page_statement(query);
+        let (total, total_args) = total_statement(query);
+        let mut lines = plan(pool, &page, page_args).await;
+        lines.extend(plan(pool, &total, total_args).await);
+        lines
+    }
+
+    fn assert_uses(lines: &[String], expected: &[&str]) {
+        for index in expected {
+            assert!(
+                lines.iter().any(|line| line.contains(index)),
+                "{index} must serve the read: {lines:#?}"
+            );
+        }
+        for table in [
+            "s",
+            "a",
+            "l",
+            "s2",
+            "t",
+            "d",
+            "d2",
+            "mf",
+            "download_submissions",
+            "download_import_artifacts",
+            "titles",
+            "downloads",
+        ] {
+            assert!(
+                !lines.iter().any(|line| line == &format!("SCAN {table}")),
+                "{table} must not be scanned without an index: {lines:#?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn every_history_shape_is_served_by_an_index() {
+        let (_store, pool) = store().await;
+        let all = ArrHistoryEvent::ALL;
+        let by_download = ArrHistoryFilter {
+            download_id: Some("job-1".into()),
+            ..Default::default()
+        };
+        let lines = plans(&pool, &query(&all, by_download)).await;
+        println!("downloadId: {lines:#?}");
+        assert_uses(
+            &lines,
+            &[
+                "idx_download_submissions_client_item_id",
+                "idx_download_import_artifacts_canonical_download",
+            ],
+        );
+
+        let by_episode = ArrHistoryFilter {
+            episode: Some(ArrHistoryEpisode {
+                episode_id: "ep-1".into(),
+                title_id: "series-1".into(),
+            }),
+            ..Default::default()
+        };
+        let lines = plans(&pool, &query(&all, by_episode)).await;
+        println!("episode: {lines:#?}");
+        assert_uses(
+            &lines,
+            &[
+                "idx_download_submissions_title_request_signature",
+                "idx_download_submission_episode_links_episode_download",
+                "idx_download_import_artifacts_episode",
+            ],
+        );
+
+        let by_movie = ArrHistoryFilter {
+            title_ids: Some(ids(&["movie-1", "movie-2"])),
+            ..Default::default()
+        };
+        let lines = plans(&pool, &query(&all, by_movie)).await;
+        println!("movies: {lines:#?}");
+        assert_uses(
+            &lines,
+            &[
+                "idx_download_submissions_title_request_signature",
+                "idx_download_import_artifacts_title",
+            ],
+        );
+
+        for (event, index) in [
+            (
+                ArrHistoryEvent::Grabbed,
+                "idx_download_submissions_submitted_at",
+            ),
+            (
+                ArrHistoryEvent::DownloadFailed,
+                "idx_download_submissions_tracked_state_at",
+            ),
+            (
+                ArrHistoryEvent::DownloadFolderImported,
+                "idx_download_import_artifacts_retention",
+            ),
+        ] {
+            let lines = plans(&pool, &query(&[event], ArrHistoryFilter::default())).await;
+            println!("unfiltered {event:?}: {lines:#?}");
+            // The page walks the date index newest first and stops at the
+            // page; the total is one COUNT over the event's rows.
+            let (page, args) = page_statement(&query(&[event], ArrHistoryFilter::default()));
+            let page_lines = plan(&pool, &page, args).await;
+            assert_uses(&page_lines, &[index]);
+            // Walked in date order: no sort of the whole branch, only of
+            // ties on the date.
+            assert!(
+                !page_lines
+                    .iter()
+                    .any(|line| line == "USE TEMP B-TREE FOR ORDER BY"),
+                "{event:?} must walk {index} newest first: {page_lines:#?}"
+            );
+        }
+    }
+
+    async fn exec(pool: &sqlx::SqlitePool, sql: &str) {
+        sqlx::query(sqlx::AssertSqlSafe(sql.to_owned()))
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    /// History ids go once the grab or import they name is gone; every other
+    /// id stays, and a pass with nothing to prune takes no write.
+    #[tokio::test]
+    async fn history_ids_are_pruned_with_their_sources() {
+        let (store, pool) = store().await;
+        for id in ["kept-grab", "gone-grab"] {
+            exec(
+                &pool,
+                &format!(
+                    "INSERT INTO downloads (id, origin, created_at)
+                     VALUES ('{id}', 'scryer_submission', '2024-01-01T00:00:00Z')"
+                ),
+            )
+            .await;
+        }
+        exec(
+            &pool,
+            "INSERT INTO download_submissions
+                 (id, title_id, facet, download_client_type, download_client_item_id)
+             VALUES ('kept-grab', '', '', 'sabnzbd', 'job-kept')",
+        )
+        .await;
+        exec(
+            &pool,
+            "INSERT INTO download_import_artifacts
+                 (id, source_system, source_ref, normalized_file_name, media_kind, result,
+                  created_at)
+             VALUES ('kept-import', 'sabnzbd', 'job-1', 'file.mkv', 'episode', 'imported',
+                     '2024-01-01T00:00:00Z')",
+        )
+        .await;
+        store
+            .arr_ids(ArrIdKind::HistoryGrab, &ids(&["kept-grab", "gone-grab"]))
+            .await
+            .unwrap();
+        store
+            .arr_ids(ArrIdKind::HistoryFailed, &ids(&["kept-grab", "gone-grab"]))
+            .await
+            .unwrap();
+        store
+            .arr_ids(
+                ArrIdKind::HistoryImport,
+                &ids(&["kept-import", "gone-import"]),
+            )
+            .await
+            .unwrap();
+        // Other kinds are kept forever, whatever they name.
+        store
+            .arr_ids(ArrIdKind::Title, &ids(&["gone-grab", "gone-import"]))
+            .await
+            .unwrap();
+
+        let datastore = store.datastore.clone();
+        let housekeeping =
+            crate::media::libraries::state_store::HousekeepingStore::new(datastore.clone());
+        housekeeping
+            .delete_stale_workflow_operations(7, 30)
+            .await
+            .unwrap();
+        let left: Vec<(String, String)> =
+            sqlx::query_as("SELECT kind, scryer_id FROM arr_compat_ids ORDER BY kind, scryer_id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        let expected: Vec<(String, String)> = [
+            ("history_failed", "kept-grab"),
+            ("history_grab", "kept-grab"),
+            ("history_import", "kept-import"),
+            ("title", "gone-grab"),
+            ("title", "gone-import"),
+        ]
+        .map(|(kind, id)| (kind.to_owned(), id.to_owned()))
+        .to_vec();
+        assert_eq!(left, expected);
+
+        // With nothing orphaned the pass only reads: it finishes while the
+        // single writer is held, which any write would wait on.
+        let StoreDatastore::Sqlite { writer_gate, .. } = &datastore else {
+            unreachable!("the fixture is SQLite");
+        };
+        let held = writer_gate.clone().lock_owned().await;
+        tokio::time::timeout(
+            std::time::Duration::from_secs(120),
+            housekeeping.delete_stale_workflow_operations(7, 30),
+        )
+        .await
+        .expect("a pass with nothing to prune must not wait for the writer")
+        .unwrap();
+        drop(held);
+        let again: Vec<(String, String)> =
+            sqlx::query_as("SELECT kind, scryer_id FROM arr_compat_ids ORDER BY kind, scryer_id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(again, expected);
+    }
+
+    #[tokio::test]
+    async fn the_history_id_prune_probe_seeks_the_kind() {
+        let (_store, pool) = store().await;
+        for predicate in [
+            crate::media::arr_compat_store::ORPHANED_SUBMISSION_HISTORY_ID_PREDICATE,
+            crate::media::arr_compat_store::ORPHANED_IMPORT_HISTORY_ID_PREDICATE,
+        ] {
+            let lines = plan(
+                &pool,
+                &format!("SELECT 1 AS present FROM arr_compat_ids WHERE {predicate} LIMIT 1"),
+                Vec::new(),
+            )
+            .await;
+            println!("probe: {lines:#?}");
+            assert!(
+                lines
+                    .iter()
+                    .any(|line| line.starts_with("SEARCH arr_compat_ids USING")
+                        && line.contains("sqlite_autoindex_arr_compat_ids_1 (kind=?)")),
+                "the probe must seek the unique key by kind: {lines:#?}"
+            );
+        }
+    }
+}
