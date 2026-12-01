@@ -321,7 +321,7 @@ fn is_zlib_cmf(cmf: u8) -> bool {
 /// RFC 1950 header: a deflate CMF whose two header bytes, read big-endian,
 /// are a multiple of 31.
 fn is_zlib_header(cmf: u8, flg: u8) -> bool {
-    is_zlib_cmf(cmf) && (u16::from(cmf) * 256 + u16::from(flg)) % 31 == 0
+    is_zlib_cmf(cmf) && (u16::from(cmf) * 256 + u16::from(flg)).is_multiple_of(31)
 }
 
 /// Read just enough of `stream` to classify its packaging, keeping the
