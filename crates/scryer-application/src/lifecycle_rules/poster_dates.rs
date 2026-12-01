@@ -171,13 +171,11 @@ impl AppUseCase {
         if title_ids.is_empty() || !self.posters_show_lifecycle_deletion_dates().await? {
             return Ok(std::collections::HashMap::new());
         }
-        let rows = self
-            .services
+        self.services
             .customization
             .lifecycle_evaluation
-            .list_poster_deletion_dates(title_ids)
-            .await?;
-        Ok(crate::overlays::earliest_title_dates(rows))
+            .list_poster_title_deletion_dates(title_ids)
+            .await
     }
 
     /// [`Self::title_poster_deletion_dates`] as countdowns from now, counted

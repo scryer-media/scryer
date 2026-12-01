@@ -946,7 +946,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         title_ids: &[String],
     ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
         let (counted, counted_args) =
-            poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE);
+            poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE_UNINDEXED);
         let mut rows = Vec::new();
         for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
             // Served by `idx_lifecycle_candidates_title`; the rule-set and
@@ -959,6 +959,9 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             // of each one through `idx_lifecycle_candidates_rule_state`,
             // which grows with the whole library rather than the page.
             // Postgres plans an explicit CROSS JOIN like any inner join.
+            // The unindexed state read keeps SQLite off the state indexes
+            // too: without statistics it otherwise reads every counted
+            // candidate through `idx_lifecycle_candidates_state_due`.
             let sql = format!(
                 "SELECT c.title_id, c.subject_kind, c.subject_id,
                         col.collection_index AS season_index, MIN(c.due_at) AS due_at
@@ -985,6 +988,38 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             }
         }
         Ok(rows)
+    }
+
+    async fn list_poster_title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
+        let (counted, counted_args) =
+            poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE_UNINDEXED);
+        let mut dates = std::collections::HashMap::new();
+        for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
+            // `list_poster_deletion_dates` restricted to whole-title
+            // subjects: the same plan, without the season and episode rows
+            // or the season join.
+            let sql = format!(
+                "SELECT c.title_id, MIN(c.due_at) AS due_at
+                   FROM lifecycle_candidates c
+                  CROSS JOIN lifecycle_rule_sets rs
+                  WHERE c.title_id IN ({ids})
+                    AND c.subject_kind = {{}}
+                    AND rs.id = c.rule_set_id
+                    AND {counted}
+                  GROUP BY c.title_id",
+                ids = id_placeholders(chunk.len()),
+            );
+            let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+            args.push(SqlArg::Text("title".to_string()));
+            args.extend(counted_args.iter().cloned());
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                dates.insert(row.text("title_id")?, row.timestamp("due_at")?);
+            }
+        }
+        Ok(dates)
     }
 
     async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {

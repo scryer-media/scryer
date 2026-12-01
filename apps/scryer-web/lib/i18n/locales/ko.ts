@@ -13747,11 +13747,275 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.pushItemSeasons": "시즌 포스터:",
   "settings.posterOverlays.pushItemEpisodes": "에피소드 타이틀 카드:",
   "settings.posterOverlays.pushItemBadged": "카운트다운 표시: {{count}}",
-  "settings.posterOverlays.pushItemUnsupported": "서버에서 지원하지 않음: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported":
+    "서버에서 지원하지 않음: {{count}}",
   "settings.posterOverlays.pushItemSkipped": "건너뜀: {{count}}",
   "settings.posterOverlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
   "settings.posterOverlays.showDeletionDatesHelp":
     "라이프사이클 규칙이 곧 삭제할 작품, 시즌, 에피소드에 포스터 전송이 켜진 미디어 서버와 Scryer에서 'N일 후 삭제' 배지를 표시합니다. 라이브러리의 오버레이를 켤 필요는 없습니다.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API 주소는 자격 증명, 쿼리, 프래그먼트가 없는 HTTP 또는 HTTPS URL이어야 합니다.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API 주소가 Silo로 응답하지 않았습니다.",
+  "settings.mediaServerSiloApiUrl": "Silo API 주소",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Silo를 통해 제공되는 Jellyfin 연결용: Silo 자체 API 주소로, 포스터 오버레이 전송처럼 Jellyfin API로 할 수 없는 작업에 Scryer가 사용합니다. Jellyfin이면 비워 두세요.",
+  "settings.mediaServerSiloDetected": "Silo 감지됨",
+  "media.posterCountdown.inDays.one": "{{count}}일 후",
+  "settings.posterOverlays.title": "포스터 오버레이",
+  "settings.posterOverlays.navTemplates": "라이브러리 템플릿",
+  "settings.posterOverlays.navCollections": "목록 및 컬렉션",
+  "settings.posterOverlays.navSync": "동기화",
+  "settings.posterOverlays.collectionsDescription":
+    "Plex에서 컬렉션으로 표시되는 목록의 포스터입니다. 어떤 목록을 컬렉션으로 만들지와 그 순서는 목록 페이지에서 선택합니다.",
+  "settings.posterOverlays.description":
+    "각 타이틀의 미디어 파일을 바탕으로 포스터에 품질 배지(해상도, HDR, 오디오, 에디션)를 그립니다. 원본은 보존되며, 가져오기와 업그레이드 후 포스터가 자동으로 다시 만들어집니다.",
+  "settings.posterOverlays.loadError":
+    "포스터 오버레이 설정을 불러올 수 없습니다.",
+  "settings.posterOverlays.saveError": "변경 사항을 저장할 수 없습니다.",
+  "settings.posterOverlays.revertError": "포스터를 되돌릴 수 없습니다.",
+  "settings.posterOverlays.validateError": "템플릿을 확인할 수 없습니다.",
+  "settings.posterOverlays.statusTitle": "상태",
+  "settings.posterOverlays.counts":
+    "활성화된 라이브러리의 포스터 {{total}}개 중 {{rendered}}개에 오버레이가 있습니다.",
+  "settings.posterOverlays.failedCount": "{{count}}개를 그리지 못했습니다.",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}}개는 아직 그릴 포스터 이미지가 없습니다. 메타데이터에서 포스터를 받으면 그려집니다.",
+  "settings.posterOverlays.rebuild": "지금 다시 만들기",
+  "settings.posterOverlays.rebuildQueued":
+    "오버레이 다시 만들기를 시작했습니다. 변경되지 않은 포스터는 건너뜁니다.",
+  "settings.posterOverlays.passRunning":
+    "다시 만드는 중: 타이틀 {{total}}개 중 {{processed}}개 확인, {{rendered}}개 다시 그림.",
+  "settings.posterOverlays.passQueued": "다시 만들기가 대기열에 있습니다.",
+  "settings.posterOverlays.pushTitle": "미디어 서버",
+  "settings.posterOverlays.pushHelp":
+    "오버레이가 적용된 각 포스터를 서버에서 해당 타이틀과 매칭된 항목에 업로드합니다. Plex 포스터는 잠기며, Plex의 예약된 유지 관리 시간에는 Plex를 건드리지 않습니다. Silo로 감지된 Jellyfin 연결은 Silo 자체 API로 포스터를 받습니다. 이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 원래 포스터가 그 서버로 돌아갑니다.",
+  "settings.posterOverlays.pushFor": "{{server}}에 포스터 전송",
+  "settings.posterOverlays.pushOn": "포스터가 {{server}}에 전송됩니다.",
+  "settings.posterOverlays.pushOff": "원래 포스터가 {{server}}에 복원됩니다.",
+  "settings.posterOverlays.pushCounts": "최신: {{count}}개",
+  "settings.posterOverlays.pushChangedCount":
+    "서버에서 변경되어 그대로 둠: {{count}}개",
+  "settings.posterOverlays.pushFailedCount": "실패: {{count}}개",
+  "settings.posterOverlays.pushUnavailable":
+    "연결할 수 없음: 연결이 꺼져 있거나 자격 증명이 없습니다.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "아직 미디어 서버 연결이 없습니다. 미디어 서버에서 추가하세요.",
+  "settings.posterOverlays.pushLoadError": "미디어 서버를 불러올 수 없습니다.",
+  "settings.posterOverlays.refusal.unavailable":
+    "이 서버에서는 포스터 오버레이를 사용할 수 없습니다.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "전체 확인 사이의 간격은 15분 이상이어야 합니다.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "템플릿 이름을 입력하세요.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "미리 보기 포스터는 영화, 시리즈 또는 애니메이션 라이브러리에서 가져옵니다.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "이 종류의 서버에는 포스터를 전송할 수 없습니다.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "서버가 이 이미지 형식의 포스터를 받지 않습니다.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "포스터를 줄인 뒤에도 너무 커서 전송할 수 없습니다.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "이 서버에서는 Plex 컬렉션을 사용할 수 없습니다.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "공개 목록만 Plex에서 컬렉션으로 표시할 수 있습니다.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "먼저 이 목록을 Plex에서 컬렉션으로 표시하세요.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "이 제공자의 목록 중 Plex에 표시되는 것이 없습니다.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "색상은 #rrggbb 형식으로 입력하세요.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "라벨은 최대 60자까지 입력할 수 있습니다.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "로고는 최대 2 MB까지 가능합니다.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "로고는 PNG, JPEG 또는 WebP 이미지여야 합니다.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "로고는 제공자 로고나 업로드한 이미지를 쓰거나, 로고 없이 두어야 합니다.",
+  "settings.posterOverlays.revertAll": "모두 원본으로 되돌리기",
+  "settings.posterOverlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
+  "settings.posterOverlays.revertConfirm":
+    "모든 라이브러리에서 오버레이가 꺼지고 각 포스터는 다시 원본에서 제공됩니다. 그려진 오버레이는 삭제되며 원본은 보존됩니다.",
+  "settings.posterOverlays.reverted":
+    "포스터 {{count}}개를 원본으로 되돌렸습니다.",
+  "settings.posterOverlays.librariesTitle": "라이브러리",
+  "settings.posterOverlays.library": "라이브러리",
+  "settings.posterOverlays.template": "템플릿",
+  "settings.posterOverlays.enabled": "사용",
+  "settings.posterOverlays.enableFor": "{{library}}의 포스터 오버레이",
+  "settings.posterOverlays.builtinTemplate": "기본 제공",
+  "settings.posterOverlays.renderingTitle": "그리기",
+  "settings.posterOverlays.reconcileHours": "안전 확인 주기(시간)",
+  "settings.posterOverlays.reconcileHelp":
+    "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다.",
+  "settings.posterOverlays.settingsSaved": "오버레이 설정을 저장했습니다.",
+  "settings.posterOverlays.settingsInvalid":
+    "두 설정 모두에 숫자를 입력하세요.",
+  "settings.posterOverlays.templatesTitle": "템플릿",
+  "settings.posterOverlays.newTemplate": "새 템플릿",
+  "settings.posterOverlays.noTemplates":
+    "사용자 지정 템플릿이 없습니다. 라이브러리는 기본 제공 템플릿을 사용합니다.",
+  "settings.posterOverlays.templateName": "이름",
+  "settings.posterOverlays.templateNameRequired": "템플릿 이름을 입력하세요.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "템플릿 형식 버전 {{version}}. 필드: {{fields}}.",
+  "settings.posterOverlays.validate": "템플릿 확인",
+  "settings.posterOverlays.addBadge": "배지 추가",
+  "settings.posterOverlays.badges": "배지",
+  "settings.posterOverlays.noBadges":
+    "아직 배지가 없습니다. 위에서 추가하세요.",
+  "settings.posterOverlays.removeBadge": "배지 제거",
+  "settings.posterOverlays.badgeKindResolution": "해상도",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "음향",
+  "settings.posterOverlays.badgeKindEdition": "에디션",
+  "settings.posterOverlays.badgeKindStatus": "시리즈 상태",
+  "settings.posterOverlays.badgeKindRatings": "평점",
+  "settings.posterOverlays.ratingSources": "출처",
+  "settings.posterOverlays.ratingSourcesNone": "출처 선택",
+  "settings.posterOverlays.ratingsHelp":
+    "각 출처는 로고와 점수가 담긴 타일 하나를 받습니다. 타이틀에 점수가 없는 출처의 타일은 빠지고 나머지가 당겨집니다. 미리 보기에는 미리 보기 타이틀의 점수가 표시됩니다.",
+  "settings.posterOverlays.ratingLayout": "로고",
+  "settings.posterOverlays.ratingLayoutAbove": "점수 위",
+  "settings.posterOverlays.ratingLayoutBeside": "점수 옆",
+  "settings.posterOverlays.stackDirection": "쌓는 방향",
+  "settings.posterOverlays.stackDown": "아래로",
+  "settings.posterOverlays.stackUp": "위로",
+  "settings.posterOverlays.stackRight": "오른쪽으로",
+  "settings.posterOverlays.stackLeft": "왼쪽으로",
+  "settings.posterOverlays.stackGap": "간격",
+  "settings.posterOverlays.textFit": "텍스트 맞춤",
+  "settings.posterOverlays.textFitOff": "고정 크기",
+  "settings.posterOverlays.textFitShrink": "맞도록 축소",
+  "settings.posterOverlays.textFitWrap": "최대 {{lines}}줄로 줄바꿈",
+  "settings.posterOverlays.formatLogos": "형식 로고 표시",
+  "settings.posterOverlays.formatLogosHelp":
+    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD, IMAX를 텍스트 크기의 로고로 그립니다. 다른 값은 텍스트로 남습니다.",
+  "settings.posterOverlays.badgeKindCodec": "비디오 코덱",
+  "settings.posterOverlays.badgeKindSource": "소스",
+  "settings.posterOverlays.badgeKindCountdown": "삭제 카운트다운",
+  "settings.posterOverlays.countdownToday": "오늘 삭제",
+  "settings.posterOverlays.countdownTomorrow": "내일 삭제",
+  "settings.posterOverlays.countdownInDays": "{{count}}일 후 삭제",
+  "settings.posterOverlays.previewOn": "미리 볼 포스터",
+  "settings.posterOverlays.previewOnMovies": "영화",
+  "settings.posterOverlays.previewOnSeries": "시리즈",
+  "settings.posterOverlays.previewOnAnime": "애니메이션",
+  "settings.posterOverlays.previewShuffle": "무작위",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "라이브러리의 {{title}}에 표시됨.",
+  "settings.posterOverlays.badgeKindCustom": "텍스트",
+  "settings.posterOverlays.badgeText": "텍스트",
+  "settings.posterOverlays.badgeTextHelp":
+    "고정 텍스트와 필드 자리 표시자. 예: {{example}}.",
+  "settings.posterOverlays.showWhen": "표시 조건",
+  "settings.posterOverlays.hideWhen": "숨김 조건",
+  "settings.posterOverlays.conditionHelp":
+    "배지는 표시 조건에서 선택한 값 중 숨김 조건에서 선택한 값을 제외하고 표시됩니다. 숨김이 우선합니다.",
+  "settings.posterOverlays.conditionTextOnly":
+    "이 조건은 드롭다운으로 표시할 수 없는 구문을 사용하므로 텍스트로 편집합니다: 필드(값이 있음), 필드=a|b 또는 필드!=a|b, 절 사이에는 ;를 씁니다.",
+  "settings.posterOverlays.conditionField": "표시 대상",
+  "settings.posterOverlays.conditionFieldNone": "항상(조건 없음)",
+  "settings.posterOverlays.conditionAll": "모두",
+  "settings.posterOverlays.conditionNever": "표시 안 함",
+  "settings.posterOverlays.editionValuesHelp":
+    "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "너비",
+  "settings.posterOverlays.height": "높이",
+  "settings.posterOverlays.fontSize": "글꼴 크기",
+  "settings.posterOverlays.letterSpacing": "자간",
+  "settings.posterOverlays.cornerRadius": "모서리 반경",
+  "settings.posterOverlays.backgroundOpacity": "배경 불투명도(%)",
+  "settings.posterOverlays.textColor": "텍스트 색상",
+  "settings.posterOverlays.backgroundColor": "배경 색상",
+  "settings.posterOverlays.textAlign": "텍스트 정렬",
+  "settings.posterOverlays.alignLeft": "왼쪽",
+  "settings.posterOverlays.alignCenter": "가운데",
+  "settings.posterOverlays.alignRight": "오른쪽",
+  "settings.posterOverlays.coordinatesHelp":
+    "위치와 크기는 각 포스터에 맞게 크기가 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
+  "settings.posterOverlays.editAsSvg": "SVG로 편집",
+  "settings.posterOverlays.unsupportedTemplate":
+    "이 템플릿은 시각적 편집기가 표시할 수 없는 SVG를 사용하므로 아래에서 SVG로만 편집할 수 있습니다.",
+  "settings.posterOverlays.resetToBuiltin": "기본 제공 템플릿에서 다시 시작",
+  "settings.posterOverlays.preview": "미리 보기",
+  "settings.posterOverlays.previewRendering": "미리 보기 그리는 중",
+  "settings.posterOverlays.previewLibraryPoster":
+    "라이브러리의 포스터에 표시됨.",
+  "settings.posterOverlays.previewPlaceholder":
+    "임시 이미지에 표시됨: 이 종류의 라이브러리에는 아직 그려진 포스터가 없습니다.",
+  "settings.posterOverlays.previewError": "미리 보기를 그릴 수 없습니다.",
+  "settings.posterOverlays.sampleTitle": "미리 보기 값",
+  "settings.posterOverlays.sampleChannels": "채널",
+  "settings.posterOverlays.sampleNone": "없음",
+  "settings.posterOverlays.sampleEditionDefault": "감독판",
+  "settings.posterOverlays.templateValid": "템플릿이 유효합니다.",
+  "settings.posterOverlays.deleteTemplateTitle": "템플릿을 삭제할까요?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 템플릿으로 전환되고 포스터가 다시 만들어집니다.',
+  "lists.plexCollection.heading": "Plex 컬렉션",
+  "lists.plexCollection.toggle": "이 목록을 Plex에서 컬렉션으로 표시",
+  "lists.plexCollection.help":
+    "컬렉션 이름은 목록 이름을 따릅니다. 타이틀은 목록에 있는 동안 컬렉션에 들어가고 목록에서 빠지면 제외됩니다. Plex에서 직접 만든 컬렉션은 변경되지 않습니다.",
+  "lists.plexCollection.status":
+    "목록의 타이틀 {{titles}}개에서 Plex 항목 {{pushed}}개가 컬렉션에 있습니다.",
+  "lists.plexCollection.failed":
+    "항목 {{count}}개를 업데이트할 수 없습니다: {{error}}",
+  "lists.plexCollection.syncNow": "지금 Plex 컬렉션 동기화",
+  "lists.plexCollection.syncQueued": "Plex 컬렉션 동기화를 시작했습니다.",
+  "lists.plexCollection.saveFailed": "Plex 컬렉션 설정을 변경할 수 없습니다.",
+  "lists.plexCollection.syncFailed": "Plex 컬렉션 동기화를 시작할 수 없습니다.",
+  "lists.plexCollection.sortTitle": "Plex에서 {{sortTitle}}(으)로 정렬됨",
+  "lists.plexCollection.order": "컬렉션 순서",
+  "lists.plexCollection.orderTitle": "Plex 컬렉션 순서",
+  "lists.plexCollection.orderHelp":
+    "각 제공자는 !1000_부터 !9000_까지의 번호 블록을 가지며, 그 목록들은 블록 안에서 정렬됩니다. 목록을 옮겨도 제공자의 블록 안에 머물고, 제공자를 옮기면 블록 전체가 옮겨집니다. Plex에서 바꾼 내용은 다음에 여기서 순서를 바꿀 때 대체됩니다.",
+  "lists.plexCollection.orderEmpty":
+    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다.",
+  "lists.plexCollection.moveUp": "위로 이동",
+  "lists.plexCollection.moveDown": "아래로 이동",
+  "lists.plexCollection.moveFailed": "컬렉션 순서를 변경할 수 없습니다.",
+  "settings.collectionPosters.title": "컬렉션 포스터",
+  "settings.collectionPosters.list": "목록",
+  "settings.collectionPosters.poster": "포스터",
+  "settings.collectionPosters.on": "켜짐",
+  "settings.collectionPosters.off": "꺼짐",
+  "settings.collectionPosters.help":
+    "Plex에서 컬렉션으로 표시되는 목록을 위해 Scryer가 그리는 포스터입니다. 원하는 색상 위에 제공자 로고를 놓고 목록 이름이나 더 짧은 라벨을 넣습니다. Scryer는 여기서 디자인을 바꿀 때만 포스터를 다시 업로드하며, Plex에서 바꾼 포스터는 그때까지 그대로 둡니다.",
+  "settings.collectionPosters.empty":
+    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다. 목록 페이지의 해당 목록에서 켜세요.",
+  "settings.collectionPosters.enabled": "이 컬렉션의 포스터 그리기",
+  "settings.collectionPosters.background": "배경",
+  "settings.collectionPosters.label": "라벨",
+  "settings.collectionPosters.labelHelp": "비워 두면 목록 이름이 표시됩니다.",
+  "settings.collectionPosters.logoSource": "로고",
+  "settings.collectionPosters.logoSource.provider": "제공자 로고",
+  "settings.collectionPosters.logoSource.custom": "내 이미지",
+  "settings.collectionPosters.logoSource.none": "없음",
+  "settings.collectionPosters.logoUpload": "이미지 업로드",
+  "settings.collectionPosters.logoReplace": "이미지 교체",
+  "settings.collectionPosters.logoHelp":
+    "최대 2 MB의 PNG, JPEG 또는 WebP로, 라벨 위에 맞게 크기가 조정됩니다. 투명한 배경이 가장 보기 좋습니다.",
+  "settings.collectionPosters.logoMissing":
+    "아직 업로드한 이미지가 없습니다(최대 2 MB의 PNG, JPEG 또는 WebP). 그때까지 로고는 그려지지 않습니다.",
+  "settings.collectionPosters.logoTooLarge": "이 이미지는 2 MB를 넘습니다.",
+  "settings.collectionPosters.logoUploaded":
+    "이미지를 업로드했습니다. 사용하려면 포스터를 저장하세요.",
+  "settings.collectionPosters.logoUploadFailed":
+    "이미지를 업로드할 수 없습니다.",
+  "settings.collectionPosters.noLogo": "Scryer에 이 제공자의 로고가 없습니다.",
+  "settings.collectionPosters.resetColour": "제공자 색상",
+  "settings.collectionPosters.save": "포스터 저장",
+  "settings.collectionPosters.saved":
+    "포스터를 저장했습니다. 다음 컬렉션 동기화 때 Plex에 반영됩니다.",
+  "settings.collectionPosters.saveFailed": "포스터를 저장할 수 없습니다.",
+  "settings.collectionPosters.previewAlt": "{{name}}의 포스터 미리 보기",
 };
 
 export default ko;

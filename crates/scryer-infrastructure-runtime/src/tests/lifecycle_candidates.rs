@@ -4039,6 +4039,63 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
         .collect();
     assert_eq!(found, expected);
 
+    // The whole-title read gives each title the earliest of its title rows
+    // in the full read.
+    let mut title_dates = std::collections::HashMap::new();
+    for (title_id, kind, _, _, due_at) in &found {
+        if kind == "title" {
+            title_dates
+                .entry(title_id.clone())
+                .and_modify(|due: &mut chrono::DateTime<Utc>| *due = (*due).min(*due_at))
+                .or_insert(*due_at);
+        }
+    }
+    assert!(title_dates.len() > 100, "{}", title_dates.len());
+    assert!(title_dates.contains_key(&show.id));
+    assert_eq!(
+        store
+            .list_poster_title_deletion_dates(&title_ids)
+            .await
+            .expect("read title dates"),
+        title_dates
+    );
+
+    // Without statistics, as on a database never analyzed, both reads still
+    // return the same answers.
+    sqlx::query("DELETE FROM sqlite_stat1")
+        .execute(&services.pool)
+        .await
+        .expect("drop statistics");
+    let mut connection = services.pool.acquire().await.expect("connection");
+    sqlx::query("ANALYZE sqlite_schema")
+        .execute(&mut *connection)
+        .await
+        .expect("reload statistics");
+    drop(connection);
+    let unanalyzed: Vec<_> = store
+        .list_poster_deletion_dates(&title_ids)
+        .await
+        .expect("read poster dates")
+        .into_iter()
+        .map(|row| {
+            (
+                row.title_id,
+                row.subject_kind,
+                row.subject_id,
+                row.season_index,
+                row.due_at,
+            )
+        })
+        .collect();
+    assert_eq!(unanalyzed, expected);
+    assert_eq!(
+        store
+            .list_poster_title_deletion_dates(&title_ids)
+            .await
+            .expect("read title dates"),
+        title_dates
+    );
+
     let _ = std::fs::remove_file(db);
 }
 
