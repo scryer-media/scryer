@@ -1080,7 +1080,7 @@ mod tests {
             .unwrap();
         let deadline = scryer_application::RestoreDeadline::resume(job.expires_at);
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             inspect_staged_upload(&coordinator, &job.id, &deadline, upload_dir.clone(), None),
         )
         .await
