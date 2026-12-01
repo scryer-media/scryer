@@ -764,7 +764,7 @@ mod tests {
         });
         // Only a deadlock bound: low-priority AVIF encoding on a loaded runner
         // can take tens of seconds.
-        let outcome = tokio::time::timeout(std::time::Duration::from_secs(120), encode).await;
+        let outcome = tokio::time::timeout(std::time::Duration::from_mins(2), encode).await;
         let _ = release.send(());
         outcome
             .expect("AVIF must finish without the global pool")
@@ -1120,7 +1120,7 @@ mod tests {
             .await
             .expect("fixture response");
         tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             read_title_image_body(response, limit),
         )
         .await
