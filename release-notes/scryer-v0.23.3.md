@@ -8,4 +8,4 @@ These changes are relative to v0.23.2.
 
 ## Upgrade notes
 
-- An import that 0.23.2 held for review because of this error stays held. Retry it from Activity after upgrading.
+- An import that 0.23.2 held for review because of this error stays held until it is imported or dismissed by hand.
