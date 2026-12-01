@@ -505,6 +505,41 @@ pub(crate) enum ReassignedFileRename {
     },
 }
 
+/// Where an apply left `file_id`, which was at `previous_path` before it.
+fn reassigned_file_outcome(
+    result: &RenameApplyResult,
+    file_id: &str,
+    previous_path: String,
+) -> ReassignedFileRename {
+    let Some(applied) = result
+        .items
+        .iter()
+        .find(|applied| applied.media_file_id.as_deref() == Some(file_id))
+    else {
+        return ReassignedFileRename::Failed {
+            reason_code: "missing_result".into(),
+            message: "the renamer reported nothing for the file".into(),
+        };
+    };
+    match (&applied.status, applied.final_path.as_deref()) {
+        (RenameApplyStatus::Applied, Some(final_path)) => ReassignedFileRename::Placed {
+            previous_path,
+            file_path: final_path.to_string(),
+        },
+        _ if applied.reason_code == "target_exists" => ReassignedFileRename::Refused {
+            reason_code: applied.reason_code.clone(),
+            occupied: true,
+        },
+        _ => ReassignedFileRename::Failed {
+            reason_code: applied.reason_code.clone(),
+            message: applied
+                .error_message
+                .clone()
+                .unwrap_or_else(|| format!("rename {}", applied.status.as_str())),
+        },
+    }
+}
+
 /// Move a planned target from the folder a full rename would use into the
 /// folder the title records, keeping everything below the title folder.
 fn rebase_rename_item_into_folder(item: &mut RenamePlanItem, planned: &Path, recorded: &Path) {
@@ -1340,6 +1375,22 @@ impl AppUseCase {
         file_id: &str,
         follow_film_links: bool,
     ) -> AppResult<ReassignedFileRename> {
+        let mut outcomes = self
+            .rename_files_with(actor, title, &[file_id], follow_film_links)
+            .await?;
+        Ok(outcomes.remove(0))
+    }
+
+    /// [`Self::rename_one_file_with`] for several files of one title: the
+    /// title's rename is planned once and every file that moves is moved in
+    /// one apply. Returns one outcome per entry of `file_ids`, in order.
+    pub(crate) async fn rename_files_with(
+        &self,
+        actor: &User,
+        title: &Title,
+        file_ids: &[&str],
+        follow_film_links: bool,
+    ) -> AppResult<Vec<ReassignedFileRename>> {
         let settings = self.read_rename_plan_settings(&title.facet).await?;
         let effective_languages = self
             .resolve_metadata_languages_for_titles(std::slice::from_ref(title))
@@ -1354,41 +1405,6 @@ impl AppUseCase {
                 None,
             )
             .await?;
-        let Some(mut item) = plan
-            .items
-            .iter()
-            .find(|item| {
-                item.companion_of.is_none() && item.media_file_id.as_deref() == Some(file_id)
-            })
-            .cloned()
-        else {
-            return Ok(ReassignedFileRename::Refused {
-                reason_code: "not_planned".into(),
-                occupied: false,
-            });
-        };
-        match item.write_action {
-            RenameWriteAction::Noop => {
-                return Ok(ReassignedFileRename::Placed {
-                    previous_path: item.current_path.clone(),
-                    file_path: item.current_path,
-                });
-            }
-            RenameWriteAction::Move => {}
-            RenameWriteAction::Replace | RenameWriteAction::Skip | RenameWriteAction::Error => {
-                return Ok(ReassignedFileRename::Refused {
-                    occupied: item.collision
-                        || matches!(item.write_action, RenameWriteAction::Replace),
-                    reason_code: item.reason_code,
-                });
-            }
-        }
-        let mut companions = plan
-            .items
-            .iter()
-            .filter(|companion| companion.companion_of.as_deref() == Some(&item.current_path))
-            .cloned()
-            .collect::<Vec<_>>();
 
         let recorded_folder = title
             .folder_path
@@ -1402,73 +1418,124 @@ impl AppUseCase {
             .find(|planned| planned.title_id == title.id)
             .map(|planned| stored_path_to_path_buf(&planned.folder_path));
         let mut title_folders = plan.title_folders.clone();
-        if let Some(recorded) = recorded_folder {
-            if let Some(planned) = planned_folder.filter(|planned| *planned != recorded) {
-                for planned_item in std::iter::once(&mut item).chain(companions.iter_mut()) {
-                    rebase_rename_item_into_folder(planned_item, &planned, &recorded);
+        let rebase = match recorded_folder {
+            Some(recorded) => {
+                // The title keeps the folder it records; only a full rename
+                // moves it.
+                title_folders.clear();
+                planned_folder
+                    .filter(|planned| *planned != recorded)
+                    .map(|planned| (planned, recorded))
+            }
+            None => None,
+        };
+
+        let mut outcomes = Vec::<Option<ReassignedFileRename>>::with_capacity(file_ids.len());
+        // Each moving file's index in `file_ids` and its path before the move.
+        let mut moving = Vec::<(usize, String)>::new();
+        let mut items = Vec::new();
+        // A file named twice is planned once and shares its first outcome.
+        let mut seen = HashMap::<&str, usize>::new();
+        let mut repeats = Vec::<(usize, usize)>::new();
+        for (index, file_id) in file_ids.iter().enumerate() {
+            if let Some(first) = seen.get(file_id) {
+                repeats.push((index, *first));
+                outcomes.push(None);
+                continue;
+            }
+            seen.insert(file_id, index);
+            let Some(mut item) = plan
+                .items
+                .iter()
+                .find(|item| {
+                    item.companion_of.is_none() && item.media_file_id.as_deref() == Some(*file_id)
+                })
+                .cloned()
+            else {
+                outcomes.push(Some(ReassignedFileRename::Refused {
+                    reason_code: "not_planned".into(),
+                    occupied: false,
+                }));
+                continue;
+            };
+            match item.write_action {
+                RenameWriteAction::Noop => {
+                    outcomes.push(Some(ReassignedFileRename::Placed {
+                        previous_path: item.current_path.clone(),
+                        file_path: item.current_path,
+                    }));
+                    continue;
+                }
+                RenameWriteAction::Move => {}
+                RenameWriteAction::Replace | RenameWriteAction::Skip | RenameWriteAction::Error => {
+                    outcomes.push(Some(ReassignedFileRename::Refused {
+                        occupied: item.collision
+                            || matches!(item.write_action, RenameWriteAction::Replace),
+                        reason_code: item.reason_code,
+                    }));
+                    continue;
                 }
             }
-            // The title keeps the folder it records; only a full rename moves it.
-            title_folders.clear();
-        }
-        if item.write_action == RenameWriteAction::Noop {
-            return Ok(ReassignedFileRename::Placed {
-                previous_path: item.current_path.clone(),
-                file_path: item.current_path,
-            });
+            let mut companions = plan
+                .items
+                .iter()
+                .filter(|companion| companion.companion_of.as_deref() == Some(&item.current_path))
+                .cloned()
+                .collect::<Vec<_>>();
+            if let Some((planned, recorded)) = &rebase {
+                for planned_item in std::iter::once(&mut item).chain(companions.iter_mut()) {
+                    rebase_rename_item_into_folder(planned_item, planned, recorded);
+                }
+            }
+            if item.write_action == RenameWriteAction::Noop {
+                outcomes.push(Some(ReassignedFileRename::Placed {
+                    previous_path: item.current_path.clone(),
+                    file_path: item.current_path,
+                }));
+                continue;
+            }
+            outcomes.push(None);
+            moving.push((index, item.current_path.clone()));
+            items.push(item);
+            items.extend(companions);
         }
 
-        let previous_path = item.current_path.clone();
-        let mut items = vec![item];
-        items.extend(companions);
-        let mut reduced = build_rename_plan_from_items(
-            plan.facet.clone(),
-            plan.title_id.clone(),
-            plan.template.clone(),
-            plan.collision_policy.clone(),
-            plan.missing_metadata_policy.clone(),
-            items,
-        );
-        reduced.title_folders = title_folders;
-        let result = match self
-            .apply_rename_plan_with(actor, reduced, follow_film_links)
-            .await
-        {
-            Ok(result) => result,
-            Err(error) => {
-                return Ok(ReassignedFileRename::Failed {
-                    reason_code: "rename_refused".into(),
-                    message: error.to_string(),
+        if !items.is_empty() {
+            let mut reduced = build_rename_plan_from_items(
+                plan.facet.clone(),
+                plan.title_id.clone(),
+                plan.template.clone(),
+                plan.collision_policy.clone(),
+                plan.missing_metadata_policy.clone(),
+                items,
+            );
+            reduced.title_folders = title_folders;
+            let applied = self
+                .apply_rename_plan_with(actor, reduced, follow_film_links)
+                .await;
+            for (index, previous_path) in moving {
+                let file_id = file_ids[index];
+                outcomes[index] = Some(match &applied {
+                    Ok(result) => reassigned_file_outcome(result, file_id, previous_path),
+                    Err(error) => ReassignedFileRename::Failed {
+                        reason_code: "rename_refused".into(),
+                        message: error.to_string(),
+                    },
                 });
             }
-        };
-        let Some(applied) = result
-            .items
-            .iter()
-            .find(|applied| applied.media_file_id.as_deref() == Some(file_id))
-        else {
-            return Ok(ReassignedFileRename::Failed {
-                reason_code: "missing_result".into(),
-                message: "the renamer reported nothing for the file".into(),
-            });
-        };
-        match (&applied.status, applied.final_path.as_deref()) {
-            (RenameApplyStatus::Applied, Some(final_path)) => Ok(ReassignedFileRename::Placed {
-                previous_path,
-                file_path: final_path.to_string(),
-            }),
-            _ if applied.reason_code == "target_exists" => Ok(ReassignedFileRename::Refused {
-                reason_code: applied.reason_code.clone(),
-                occupied: true,
-            }),
-            _ => Ok(ReassignedFileRename::Failed {
-                reason_code: applied.reason_code.clone(),
-                message: applied
-                    .error_message
-                    .clone()
-                    .unwrap_or_else(|| format!("rename {}", applied.status.as_str())),
-            }),
         }
+        for (index, first) in repeats {
+            outcomes[index] = outcomes[first].clone();
+        }
+        Ok(outcomes
+            .into_iter()
+            .map(|outcome| {
+                outcome.unwrap_or_else(|| ReassignedFileRename::Failed {
+                    reason_code: "missing_result".into(),
+                    message: "the renamer reported nothing for the file".into(),
+                })
+            })
+            .collect())
     }
 
     pub(crate) async fn apply_rename_plan(
@@ -1880,23 +1947,56 @@ impl AppUseCase {
         .await;
         // Whether each facet's library renames, read once per facet.
         let mut rename_enabled = HashMap::<MediaFacet, bool>::new();
+        // The paired film files to rename, grouped by the title holding them
+        // so each title's rename is planned once.
+        let mut destinations = Vec::<(Title, Vec<String>)>::new();
+        let mut destination_index = HashMap::<String, usize>::new();
         for ((_, side, file_id), pair) in followed.into_iter().zip(pairs) {
-            if let Err(error) = self
-                .follow_rename_into_paired_title(actor, pair, side, &mut rename_enabled)
+            match self
+                .paired_film_file_to_rename(pair, side, &mut rename_enabled)
                 .await
             {
-                tracing::warn!(error = %error, file_id = %file_id, "could not rename the paired film file");
+                Ok(Some((other, paired_id))) => match destination_index.get(&other.id) {
+                    Some(index) => destinations[*index].1.push(paired_id),
+                    None => {
+                        destination_index.insert(other.id.clone(), destinations.len());
+                        destinations.push((other, vec![paired_id]));
+                    }
+                },
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::warn!(error = %error, file_id = %file_id, "could not rename the paired film file");
+                }
+            }
+        }
+        for (other, paired_ids) in destinations {
+            let ids = paired_ids.iter().map(String::as_str).collect::<Vec<_>>();
+            match self.rename_files_with(actor, &other, &ids, false).await {
+                Ok(outcomes) => {
+                    for (paired_id, outcome) in paired_ids.iter().zip(outcomes) {
+                        if !matches!(outcome, ReassignedFileRename::Placed { .. }) {
+                            tracing::warn!(file_id = %paired_id, outcome = ?outcome, "the paired film file kept its name");
+                        }
+                    }
+                }
+                Err(error) => {
+                    for paired_id in &paired_ids {
+                        tracing::warn!(error = %error, file_id = %paired_id, "could not rename the paired film file");
+                    }
+                }
             }
         }
     }
 
-    async fn follow_rename_into_paired_title(
+    /// The paired title and its film file a rename on `side` of `pair` is
+    /// carried to, when that title's library renames and it holds exactly
+    /// one film file.
+    async fn paired_film_file_to_rename(
         &self,
-        actor: &User,
         pair: AppResult<crate::import_workflow::film_link::FilmPair>,
         side: crate::import_workflow::film_link::FilmSide,
         rename_enabled: &mut HashMap<MediaFacet, bool>,
-    ) -> AppResult<()> {
+    ) -> AppResult<Option<(Title, String)>> {
         use crate::import_workflow::film_link::{self, SideFile};
         let pair = pair?;
         let other = pair.title(side.other());
@@ -1909,19 +2009,13 @@ impl AppUseCase {
             }
         };
         if !enabled {
-            return Ok(());
+            return Ok(None);
         }
         let SideFile::One(paired) = film_link::side_film_file(self, &pair, side.other()).await?
         else {
-            return Ok(());
+            return Ok(None);
         };
-        let outcome = self
-            .rename_reassigned_episode_file_without_follow(actor, other, &paired.id)
-            .await?;
-        if !matches!(outcome, ReassignedFileRename::Placed { .. }) {
-            tracing::warn!(file_id = %paired.id, outcome = ?outcome, "the paired film file kept its name");
-        }
-        Ok(())
+        Ok(Some((other.clone(), paired.id)))
     }
 
     /// Report every applied item of a title whose folder could not be

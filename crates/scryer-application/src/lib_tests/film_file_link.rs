@@ -1936,6 +1936,167 @@ async fn following_series_movies_read_together_match_each_series_read_alone() {
     );
 }
 
+/// A series holding two series movies' film files under names the library
+/// does not use. Returns the two file ids.
+async fn two_misnamed_series_films(fixture: &mut PairFixture) -> [String; 2] {
+    fixture.app.services.library.library_renamer =
+        Arc::new(super::rename_folder_record::MovingRenamer);
+    let (first, _) = fixture
+        .seed_film(true, "Specials/qc.first.mkv", b"first film", "1080p")
+        .await;
+    let mut second_link = test_series_movie_link(
+        &fixture.series.id,
+        "Quillwater Returns",
+        Some(2023),
+        None,
+        None,
+    );
+    second_link.movie.tmdb_id = Some("940002".to_string());
+    let second_link = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .upsert_series_movie_link(second_link)
+        .await
+        .expect("create the second series movie");
+    let path = fixture.series_folder.join("Specials/qr.second.mkv");
+    std::fs::write(&path, b"second film").expect("write the second film");
+    let second = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.series.id.clone(),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: 11,
+            role: MediaFileRole::Primary,
+            quality_label: Some("720p".to_string()),
+            resolution: Some("720p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the second film");
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .link_file_to_series_movie(&second, &second_link.id)
+        .await
+        .expect("attach the second film");
+    [first, second]
+}
+
+/// Where each outcome left its file, relative to the series folder.
+fn relative_outcomes(
+    fixture: &PairFixture,
+    outcomes: Vec<crate::library::rename::ReassignedFileRename>,
+) -> Vec<crate::library::rename::ReassignedFileRename> {
+    use crate::library::rename::ReassignedFileRename;
+    let relative = |path: String| {
+        Path::new(&path)
+            .strip_prefix(&fixture.series_folder)
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or(path)
+    };
+    outcomes
+        .into_iter()
+        .map(|outcome| match outcome {
+            ReassignedFileRename::Placed {
+                previous_path,
+                file_path,
+            } => ReassignedFileRename::Placed {
+                previous_path: relative(previous_path),
+                file_path: relative(file_path),
+            },
+            other => other,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn renaming_several_files_of_a_title_together_matches_renaming_each_alone() {
+    let mut together = PairFixture::new().await;
+    let ids = two_misnamed_series_films(&mut together).await;
+    let outcomes = together
+        .app
+        .rename_files_with(
+            &together.user,
+            &together.series,
+            &[
+                ids[0].as_str(),
+                ids[1].as_str(),
+                ids[0].as_str(),
+                "no-such-file",
+            ],
+            false,
+        )
+        .await
+        .expect("rename together");
+    let together_outcomes = relative_outcomes(&together, outcomes);
+
+    let mut alone = PairFixture::new().await;
+    let ids = two_misnamed_series_films(&mut alone).await;
+    let mut outcomes = Vec::new();
+    for file_id in [
+        ids[0].as_str(),
+        ids[1].as_str(),
+        ids[0].as_str(),
+        "no-such-file",
+    ] {
+        outcomes.push(
+            alone
+                .app
+                .rename_reassigned_episode_file_without_follow(&alone.user, &alone.series, file_id)
+                .await
+                .expect("rename alone"),
+        );
+    }
+    let mut alone_outcomes = relative_outcomes(&alone, outcomes);
+    // Alone, the repeat finds its file already in place.
+    if let crate::library::rename::ReassignedFileRename::Placed {
+        previous_path,
+        file_path,
+    } = &alone_outcomes[0]
+    {
+        assert_ne!(
+            previous_path, file_path,
+            "the first file moved: {alone_outcomes:?}"
+        );
+        alone_outcomes[2] = alone_outcomes[0].clone();
+    } else {
+        panic!("the first file moved: {alone_outcomes:?}");
+    }
+
+    assert!(
+        matches!(
+            &together_outcomes[1],
+            crate::library::rename::ReassignedFileRename::Placed { previous_path, file_path }
+                if previous_path != file_path
+        ),
+        "the second file moved: {together_outcomes:?}"
+    );
+    assert_eq!(together_outcomes, alone_outcomes);
+    async fn paths(fixture: &PairFixture) -> Vec<PathBuf> {
+        let mut paths = fixture
+            .files(&fixture.series)
+            .await
+            .into_iter()
+            .map(|file| {
+                Path::new(&file.file_path)
+                    .strip_prefix(&fixture.series_folder)
+                    .expect("under the series folder")
+                    .to_path_buf()
+            })
+            .collect::<Vec<_>>();
+        paths.sort();
+        paths
+    }
+    assert_eq!(paths(&together).await, paths(&alone).await);
+}
+
 #[tokio::test]
 async fn a_multi_title_delete_preview_lists_the_other_film_file_both_names_also_removes() {
     let fixture = PairFixture::new().await;
