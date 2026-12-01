@@ -1393,6 +1393,27 @@ impl TitleRepository for TitleStore {
         .await
     }
 
+    async fn set_library_layout_applied_for_titles(&self, title_ids: &[String]) -> AppResult<()> {
+        if title_ids.is_empty() {
+            return Ok(());
+        }
+        let title_ids = title_ids.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_library_layout_applied_for_titles",
+            move |tx| {
+                let title_ids = title_ids.clone();
+                Box::pin(async move {
+                    for title_id in &title_ids {
+                        set_library_layout_applied_tx(tx, title_id, true).await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
     async fn list_without_external_ids(
         &self,
         facet: Option<MediaFacet>,

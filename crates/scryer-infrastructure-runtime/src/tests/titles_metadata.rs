@@ -3800,6 +3800,73 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
 }
 
 #[tokio::test]
+async fn tagging_layouts_applied_together_matches_tagging_each_title() {
+    let (services, db) = temp_services("scryer_title_layout_applied_batch").await;
+    let catalog = title_store(&services);
+    let community = vec!["scryer:library-numbering:community".to_string()];
+    let mut seeded = Vec::new();
+    for lane in ["together", "each"] {
+        let mut ids = Vec::new();
+        for (index, pre_applied) in [false, true, false].into_iter().enumerate() {
+            let mut title = make_test_title(&format!("layout-{lane}-{index}"), None);
+            title.facet = MediaFacet::Anime;
+            title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Anime);
+            title.tags = community.clone();
+            TitleRepository::create(&catalog, title.clone())
+                .await
+                .expect("title should insert");
+            if pre_applied {
+                TitleRepository::set_library_layout_applied(&catalog, &title.id)
+                    .await
+                    .expect("tag should set");
+            }
+            ids.push(title.id);
+        }
+        ids.push(format!("layout-{lane}-absent"));
+        seeded.push(ids);
+    }
+
+    TitleRepository::set_library_layout_applied_for_titles(&catalog, &seeded[0])
+        .await
+        .expect("titles should tag together");
+    for title_id in &seeded[1] {
+        TitleRepository::set_library_layout_applied(&catalog, title_id)
+            .await
+            .expect("title should tag");
+    }
+
+    for (together, each) in seeded[0].iter().zip(&seeded[1]) {
+        let together = TitleRepository::get_by_id(&catalog, together)
+            .await
+            .expect("title should load");
+        let each = TitleRepository::get_by_id(&catalog, each)
+            .await
+            .expect("title should load");
+        assert_eq!(
+            together.as_ref().map(|title| &title.tags),
+            each.as_ref().map(|title| &title.tags)
+        );
+        if let Some(title) = together {
+            assert_eq!(
+                title
+                    .tags
+                    .iter()
+                    .filter(|tag| *tag == scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG)
+                    .count(),
+                1,
+                "{}: tagged once",
+                title.id
+            );
+        }
+    }
+    TitleRepository::set_library_layout_applied_for_titles(&catalog, &[])
+        .await
+        .expect("no titles writes nothing");
+
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
 async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() {
     let (services, db) = temp_services("scryer_title_library_layout_applied").await;
     let catalog = title_store(&services);

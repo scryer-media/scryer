@@ -2186,6 +2186,21 @@ impl AppUseCase {
         // scope that is missing or below cutoff — never gated on a pre-existing
         // wanted row. The activity ledger row, when present, still supplies
         // upgrade state and is created on the first anchored write.
+        if !pass.movie_facet_disabled {
+            pass.following_series_movies =
+                match crate::import_workflow::film_link::following_series_movie_link_ids_for_titles(
+                    self,
+                    &title_order,
+                )
+                .await
+                {
+                    Ok(following) => FollowingSeriesMovies::Read(following),
+                    Err(err) => {
+                        warn!(error = %err, "RSS sync: failed to load the film links of series movies");
+                        FollowingSeriesMovies::Failed
+                    }
+                };
+        }
         let locked_titles = self.location_owned_title_ids().await?;
         let mut titles_processed = 0usize;
         let mut carry_over = Vec::new();
@@ -3069,11 +3084,21 @@ impl AppUseCase {
         let following = if pass.movie_facet_disabled || !links.iter().any(is_target) {
             HashSet::new()
         } else {
-            match crate::import_workflow::film_link::following_series_movie_link_ids(
-                self, &title.id,
-            )
-            .await
-            {
+            let read = match &pass.following_series_movies {
+                FollowingSeriesMovies::Read(following) => {
+                    Ok(following.get(&title.id).cloned().unwrap_or_default())
+                }
+                FollowingSeriesMovies::Failed => Err(AppError::Repository(
+                    "the film links of the pass could not be read".to_string(),
+                )),
+                FollowingSeriesMovies::NotRead => {
+                    crate::import_workflow::film_link::following_series_movie_link_ids(
+                        self, &title.id,
+                    )
+                    .await
+                }
+            };
+            match read {
                 Ok(following) => following,
                 Err(err) => {
                     warn!(
@@ -4585,6 +4610,23 @@ pub(crate) struct RssPassState {
     /// with a monitored movie title then grabs for itself, as the wanted walk
     /// does.
     pub(crate) movie_facet_disabled: bool,
+    /// The series movies that follow a paired movie title, read once for
+    /// every title of the pass before the walk.
+    following_series_movies: FollowingSeriesMovies,
+}
+
+/// What an RSS pass read ahead of the walk about series movies that follow a
+/// paired movie title.
+#[derive(Default)]
+enum FollowingSeriesMovies {
+    /// Nothing was read ahead; each title reads its own.
+    #[default]
+    NotRead,
+    /// The following series movies of every title of the pass, by series
+    /// title id; a title with none is absent.
+    Read(HashMap<String, HashSet<String>>),
+    /// The read ahead failed.
+    Failed,
 }
 
 impl RssPassState {

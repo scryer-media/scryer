@@ -150,6 +150,16 @@ impl TorboxJobRecord {
             && self.private.is_none()
     }
 
+    /// A finished private torrent with no seed goal. The seeding gate holds
+    /// it until TorBox no longer holds the item, so it is polled for that.
+    pub(crate) fn holds_as_private(&self) -> bool {
+        self.kind == super::api::TorboxItemKind::Torrent
+            && self.torbox_finished()
+            && self.torbox_id.is_some()
+            && !self.has_seed_goal()
+            && self.private == Some(true)
+    }
+
     pub(crate) fn fail(&mut self, reason: &'static str, message: String, now: DateTime<Utc>) {
         self.phase = TorboxJobPhase::Failed;
         self.error = Some(message);

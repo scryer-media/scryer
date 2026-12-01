@@ -13698,6 +13698,10 @@ type LinkedFilmOtherTitlePreviewPayload {
 	Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
 	"""
 	previewFingerprint: String
+	"""
+	The other title's film file, the id to send back with `previewFingerprint` in `linkedFilmOthers` for `BOTH_NAMES`; or null when hidden or when it holds more than one film file.
+	"""
+	fileId: ID
 }
 
 """
