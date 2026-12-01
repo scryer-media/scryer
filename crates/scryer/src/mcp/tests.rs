@@ -2372,7 +2372,7 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
         .extend((0..shape.stray_parents).map(|id| format!("/arr-data/loose/shelf-{id:04}")));
     let field = |value: Value| value;
     let clients = Vec::from_fn(shape.clients, |id| {
-        let (implementation, port) = if id % 2 == 0 {
+        let (implementation, port) = if id.is_multiple_of(2) {
             ("Sabnzbd", 8080)
         } else {
             ("QBittorrent", 8090)

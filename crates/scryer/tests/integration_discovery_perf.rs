@@ -367,7 +367,7 @@ async fn seed_catalog(
             }
             for episode in 0..count {
                 let season = episode / 10 + 1;
-                if episode % 10 == 0 {
+                if episode.is_multiple_of(10) {
                     collections.push(format!(
                         "('{id}-s{season}', '{id}', 'season', '{season}', 'Season {season}',
                           '2026-01-01T00:00:00Z')"
@@ -685,7 +685,7 @@ async fn seed_discovery(
     let public_items = Vec::from_fn(PUBLIC_SECTION_COUNT * PUBLIC_ITEMS_PER_SECTION, |index| {
         // Public items overlap the context pool every third item so
         // cross-shelf deduplication has duplicates to fold.
-        let pool_index = if index % 3 == 0 {
+        let pool_index = if index.is_multiple_of(3) {
             index
         } else {
             90_000 + index

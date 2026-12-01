@@ -189,7 +189,7 @@ async fn seed(ctx: &TestContext, root: &std::path::Path) -> Vec<String> {
                 .execute(&mut *tx)
                 .await
                 .expect("insert episode");
-                if episode % 4 == 0 {
+                if episode.is_multiple_of(4) {
                     sqlx::query(
                         "INSERT INTO wanted_items (id, title_id, episode_id, media_type, status, created_at, updated_at) \
                          VALUES (?, ?, ?, 'episode', 'wanted', ?, ?)",
