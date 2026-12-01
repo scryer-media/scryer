@@ -65,6 +65,56 @@ impl OverlayEventScope {
     }
 }
 
+/// Where the worker reads the event log from. The durable offset moves only
+/// past events the worker acted on; this one also moves, in memory, past
+/// events it has no use for, so a wake after other work does not re-read
+/// that work's events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct OverlayEventCursor {
+    /// The next read starts after this sequence.
+    offset: i64,
+    /// The highest sequence announced as committed.
+    high_water: i64,
+    /// Whether a committed sequence implies every lower one is settled.
+    in_order: bool,
+}
+
+impl OverlayEventCursor {
+    fn new(offset: i64, in_order: bool) -> Self {
+        Self {
+            offset,
+            high_water: offset,
+            in_order,
+        }
+    }
+
+    /// Note a committed sequence. Returns whether it lies past the offset.
+    fn observe(&mut self, committed: i64) -> bool {
+        self.high_water = self.high_water.max(committed);
+        committed > self.offset
+    }
+
+    /// The high water a drain starting now may skip to once it reads
+    /// nothing more. Only sequences announced before the drain's reads
+    /// count: one announced during the drain may follow an event it missed.
+    fn start_drain(&self) -> i64 {
+        self.high_water
+    }
+
+    /// Record a drain that read every overlay event after the offset up to
+    /// `drained_to` and then found none. Where sequences commit in order,
+    /// nothing at or below `known` can still appear, so the offset moves
+    /// past it too. Elsewhere a lower sequence may still commit, so the
+    /// offset stays at the last event read.
+    fn drained(&mut self, drained_to: i64, known: i64) {
+        self.offset = if self.in_order {
+            drained_to.max(known)
+        } else {
+            drained_to
+        };
+    }
+}
+
 /// Rebuild posters on import, analysis, upgrade and delete events, and run a
 /// slow library-wide reconcile as a safety net (it is also the only way new
 /// upstream artwork is noticed, since image refreshes emit no event).
@@ -83,7 +133,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
 
     // A fresh install starts at the head of the log: the startup reconcile
     // covers everything that happened before.
-    let mut last_sequence = match events
+    let last_sequence = match events
         .get_subscriber_offset(POSTER_OVERLAY_SUBSCRIBER)
         .await
     {
@@ -103,15 +153,17 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
         }
     };
 
+    let mut cursor = OverlayEventCursor::new(last_sequence, events.sequences_commit_in_order());
     let mut reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
     let mut next_reconcile = tokio::time::Instant::now();
     let mut poll_events = true;
 
     loop {
         if poll_events {
-            match drain_overlay_events(&app, last_sequence).await {
+            let known = cursor.start_drain();
+            match drain_overlay_events(&app, cursor.offset).await {
                 Ok(sequence) => {
-                    last_sequence = sequence;
+                    cursor.drained(sequence, known);
                     poll_events = false;
                 }
                 Err(error) => {
@@ -140,7 +192,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 reconcile(&app).await;
             }
             result = event_rx.recv() => match result {
-                Ok(high_water) => poll_events = poll_events || high_water > last_sequence,
+                Ok(high_water) => poll_events = cursor.observe(high_water) || poll_events,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => poll_events = true,
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
             },
@@ -288,6 +340,140 @@ mod tests {
         assert!(scope.everything);
         assert!(scope.titles.is_empty() && scope.libraries.is_empty());
         assert!(!scope.is_empty());
+    }
+
+    /// An event log whose commits the test controls. Sequences are drawn
+    /// when an event is appended and become readable only once committed.
+    #[derive(Default)]
+    struct EventLog {
+        events: Vec<(i64, bool, bool)>,
+        handled: Vec<i64>,
+    }
+
+    impl EventLog {
+        /// Draw the next sequence for an event, uncommitted.
+        fn append(&mut self, overlay: bool) -> i64 {
+            let sequence = self.events.len() as i64 + 1;
+            self.events.push((sequence, overlay, false));
+            sequence
+        }
+
+        /// Commit an event and return what the broadcast would carry.
+        fn commit(&mut self, sequence: i64) -> i64 {
+            self.events[sequence as usize - 1].2 = true;
+            sequence
+        }
+
+        /// The worker's drain: every committed overlay event after the
+        /// offset, then the last one read.
+        fn drain(&mut self, after: i64) -> i64 {
+            let mut last = after;
+            for &(sequence, overlay, committed) in &self.events {
+                if sequence > after && overlay && committed {
+                    self.handled.push(sequence);
+                    last = sequence;
+                }
+            }
+            last
+        }
+
+        /// One wake of the worker loop after `announced` was broadcast.
+        fn wake(&mut self, cursor: &mut OverlayEventCursor, announced: i64) {
+            if cursor.observe(announced) {
+                let known = cursor.start_drain();
+                let drained_to = self.drain(cursor.offset);
+                cursor.drained(drained_to, known);
+            }
+        }
+    }
+
+    #[test]
+    fn noise_moves_the_offset_where_sequences_commit_in_order() {
+        let mut log = EventLog::default();
+        let mut cursor = OverlayEventCursor::new(0, true);
+        let overlay = log.append(true);
+        let announced = log.commit(overlay);
+        log.wake(&mut cursor, announced);
+        assert_eq!(cursor.offset, overlay);
+
+        let mut last_noise = 0;
+        for _ in 0..5 {
+            last_noise = log.append(false);
+            let announced = log.commit(last_noise);
+            log.wake(&mut cursor, announced);
+        }
+        assert_eq!(cursor.offset, last_noise);
+        assert_eq!(log.handled, vec![overlay]);
+
+        let next = log.append(true);
+        let announced = log.commit(next);
+        log.wake(&mut cursor, announced);
+        assert_eq!(log.handled, vec![overlay, next]);
+    }
+
+    #[test]
+    fn noise_leaves_the_offset_where_sequences_commit_out_of_order() {
+        let mut log = EventLog::default();
+        let mut cursor = OverlayEventCursor::new(0, false);
+        // An overlay event draws its sequence, then noise drawn after it
+        // commits first.
+        let overlay = log.append(true);
+        let noise = log.append(false);
+        let announced = log.commit(noise);
+        log.wake(&mut cursor, announced);
+        assert_eq!(cursor.offset, 0);
+        assert!(log.handled.is_empty());
+
+        let announced = log.commit(overlay);
+        log.wake(&mut cursor, announced);
+        assert_eq!(log.handled, vec![overlay]);
+        assert_eq!(cursor.offset, overlay);
+    }
+
+    #[test]
+    fn a_sequence_announced_during_a_drain_is_not_skipped_to() {
+        let mut log = EventLog::default();
+        let mut cursor = OverlayEventCursor::new(0, true);
+        let noise = log.append(false);
+        let announced = log.commit(noise);
+        assert!(cursor.observe(announced));
+        let known = cursor.start_drain();
+        let drained_to = log.drain(cursor.offset);
+
+        // While the drain runs, an overlay event commits after its read and
+        // noise after that is announced before the drain is recorded.
+        let overlay = log.append(true);
+        log.commit(overlay);
+        let later_noise = log.append(false);
+        let announced_during = log.commit(later_noise);
+        cursor.observe(announced_during);
+        cursor.drained(drained_to, known);
+        assert_eq!(cursor.offset, noise);
+
+        // The broadcast received during the drain still asks for a read.
+        assert!(cursor.high_water > cursor.offset);
+        let known = cursor.start_drain();
+        let drained_to = log.drain(cursor.offset);
+        cursor.drained(drained_to, known);
+        assert_eq!(log.handled, vec![overlay]);
+        assert_eq!(cursor.offset, later_noise);
+    }
+
+    #[test]
+    fn a_lagged_receive_reads_without_moving_the_high_water() {
+        let mut log = EventLog::default();
+        let mut cursor = OverlayEventCursor::new(0, true);
+        let overlay = log.append(true);
+        log.commit(overlay);
+        let noise = log.append(false);
+        log.commit(noise);
+        // A lagged receive carries no sequence: the worker drains, but has
+        // nothing announced to skip to beyond what it reads.
+        let known = cursor.start_drain();
+        let drained_to = log.drain(cursor.offset);
+        cursor.drained(drained_to, known);
+        assert_eq!(log.handled, vec![overlay]);
+        assert_eq!(cursor.offset, overlay);
     }
 
     #[test]

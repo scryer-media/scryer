@@ -6210,6 +6210,13 @@ pub trait DomainEventRepository: Send + Sync {
     async fn latest_sequence(&self) -> AppResult<i64> {
         Ok(0)
     }
+    /// Whether events become visible in sequence order: once an event is
+    /// committed, every event with a lower sequence is committed or gone.
+    /// True only where writes are serialized. Where concurrent transactions
+    /// draw sequences, a lower one may still be in flight.
+    fn sequences_commit_in_order(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
