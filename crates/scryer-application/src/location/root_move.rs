@@ -1180,14 +1180,13 @@ pub(super) fn blocked_merge_summary_items(
 ) -> Vec<PlanItem> {
     summary
         .into_iter()
-        .flat_map(|summary| summary.blocked.iter())
-        .map(|record| {
+        .flat_map(MergePreviewSummary::blocked_lines)
+        .map(|line| {
             PlanItem::new(PlanItemKind::Blocked)
                 .with_title(title_id.to_string())
                 .with_reason_code(plan_reasons::MERGE_RECORDS_UNMAPPED)
                 .with_detail(format!(
-                    "\"{title_name}\" cannot merge into an existing destination title: {}",
-                    record.summary_line()
+                    "\"{title_name}\" cannot merge into an existing destination title: {line}"
                 ))
         })
         .collect()

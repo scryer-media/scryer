@@ -2097,6 +2097,7 @@ fn movie_rename_items_render_title_year_tokens() {
         folder_template: "{title_with_year}",
         template: "{title_with_year} - {title_without_year}.{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2153,6 +2154,7 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
         folder_template: "{title} ({year})",
         template: "{title} ({year}) [{quality} {video_codec} {audio_codec} {audio_channels}].{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2198,6 +2200,7 @@ fn movie_rename_items_render_external_id_tokens() {
         folder_template: "{title} ({year}) [{tmdb_id}]",
         template: "{title} ({year}) [{imdb_id} {tmdb_id} {tvdb_id} {anidb_id} {mal_id} {anilist_id}].{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2230,6 +2233,7 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
         folder_template: "{title} ({year})",
         template: "{title}.{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2478,4 +2482,49 @@ fn a_layout_is_followed_only_when_every_laid_out_file_ended_in_place() {
     assert!(!check(&["/a.mkv", "/c.mkv"]).files_follow_layout(&placement));
     assert!(!check(&["/a.mkv", "/missing.mkv"]).files_follow_layout(&placement));
     assert!(!check(&["/d.mkv"]).files_follow_layout(&placement));
+}
+
+#[test]
+fn quality_profile_token_names_added_profiles_and_leaves_main_bare() {
+    let template = "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+    let added = scryer_domain::ProfileSlot::new_added();
+    let render = |profile_slot: &scryer_domain::ProfileSlot| {
+        let mut t = tokens(&[
+            ("title", "Quiet Meridian"),
+            ("year", "2024"),
+            ("quality", "2160p"),
+            ("ext", "mkv"),
+        ]);
+        t.insert(
+            QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+            quality_profile_rename_token(profile_slot, "Ultra"),
+        );
+        render_rename_template(template, &t)
+    };
+
+    assert_eq!(
+        render(&scryer_domain::ProfileSlot::main()),
+        "Quiet Meridian (2024) - 2160p.mkv"
+    );
+    assert_eq!(render(&added), "Quiet Meridian (2024) - 2160p - Ultra.mkv");
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet(template, &facet)
+            .unwrap_or_else(|error| panic!("{facet:?} accepts the token: {error}"));
+    }
+}
+
+#[test]
+fn a_template_names_the_quality_profile_directly_or_as_a_guard() {
+    assert!(rename_template_names_quality_profile(
+        "{title} - {quality_profile}.{ext}"
+    ));
+    assert!(rename_template_names_quality_profile(
+        "{title}{?quality_profile: - {quality_profile}}.{ext}"
+    ));
+    assert!(!rename_template_names_quality_profile(
+        "{title} ({year}) - {quality}.{ext}"
+    ));
+    assert!(!rename_template_names_quality_profile(
+        "{title} - {{quality_profile}}.{ext}"
+    ));
 }

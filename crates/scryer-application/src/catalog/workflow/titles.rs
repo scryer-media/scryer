@@ -651,16 +651,21 @@ impl AppUseCase {
         library_filter: Option<Vec<String>>,
         title_id: Option<&str>,
     ) -> AppResult<Vec<CutoffUnmetItem>> {
-        self.compute_cutoff_unmet_items_for_search(facet, library_filter, title_id, true)
+        self.compute_cutoff_unmet_items_for_search(facet, library_filter, title_id, true, false)
             .await
     }
 
+    /// Scopes whose primary file sits below its quality profile's cutoff.
+    /// With `include_added_profiles`, each added quality profile's files are
+    /// measured against that profile's cutoff too; without it only the main
+    /// profile's are, and nothing more is read.
     pub(crate) async fn compute_cutoff_unmet_items_for_search(
         &self,
         facet: Option<MediaFacet>,
         library_filter: Option<Vec<String>>,
         title_id: Option<&str>,
         respect_title_monitoring: bool,
+        include_added_profiles: bool,
     ) -> AppResult<Vec<CutoffUnmetItem>> {
         let mut libraries = self.services.catalog.libraries.list(facet.clone()).await?;
         if let Some(filter) = library_filter {
@@ -702,27 +707,81 @@ impl AppUseCase {
             .list_cutoff_unmet_quality_summaries(&title_ids)
             .await?;
 
+        // A profile without a quality-tier gate ignores the tier cutoff; its
+        // titles are nominated by the format-score cutoff sweep instead.
+        fn tier_cutoff(profile: &QualityProfile) -> Option<(Vec<String>, String)> {
+            if !profile.criteria.allow_upgrades || !profile.criteria.tier_cutoff_applies() {
+                return None;
+            }
+            let normalized_cutoff_tier = profile.criteria.search_cutoff_tier()?;
+            Some((profile.criteria.quality_tiers.clone(), normalized_cutoff_tier))
+        }
+
         let mut title_map = HashMap::new();
         let mut cutoff_profile_map = HashMap::new();
+        let main = scryer_domain::ProfileSlot::main();
         for (title, profile) in monitored_titles {
-            // A profile without a quality-tier gate ignores the tier cutoff;
-            // its titles are nominated by the format-score cutoff sweep instead.
-            if !profile.criteria.allow_upgrades || !profile.criteria.tier_cutoff_applies() {
-                continue;
+            if let Some(cutoff) = tier_cutoff(&profile) {
+                cutoff_profile_map.insert((title.id.clone(), main.clone()), cutoff);
             }
-
-            let Some(normalized_cutoff_tier) = profile.criteria.search_cutoff_tier() else {
-                continue;
-            };
-
-            cutoff_profile_map.insert(
-                title.id.clone(),
-                (
-                    profile.criteria.quality_tiers.clone(),
-                    normalized_cutoff_tier,
-                ),
-            );
             title_map.insert(title.id.clone(), title);
+        }
+        // Each added quality profile's files are measured against that
+        // profile's own cutoff. One batched read of the titles' profiles, and
+        // one of the profile catalog, only when an added profile holds files.
+        let mut added_title_ids = quality_summaries
+            .iter()
+            .filter(|summary| {
+                include_added_profiles
+                    && !summary.profile_slot.is_main()
+                    && title_map.contains_key(summary.title_id.as_str())
+            })
+            .map(|summary| summary.title_id.clone())
+            .collect::<Vec<_>>();
+        added_title_ids.sort();
+        added_title_ids.dedup();
+        // A failed read of the titles' profiles leaves the added profiles
+        // out of this pass; main's items stand.
+        let slots_by_title = if added_title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&added_title_ids)
+                .await
+            {
+                Ok(slots_by_title) => slots_by_title,
+                Err(error) => {
+                    tracing::warn!(
+                        error = %error,
+                        "added quality profiles could not be read; their files are left out of this cutoff pass"
+                    );
+                    HashMap::new()
+                }
+            }
+        };
+        if !slots_by_title.is_empty() {
+            let catalog = self.load_quality_profiles().await?;
+            for (title_id, slots) in slots_by_title {
+                for slot in slots {
+                    let scryer_domain::EffectiveProfileSlot::Added {
+                        profile_slot,
+                        quality_profile_id,
+                        ..
+                    } = slot
+                    else {
+                        continue;
+                    };
+                    if let Some(cutoff) =
+                        crate::settings::runtime::quality_profile_by_id(&catalog, &quality_profile_id)?
+                            .and_then(tier_cutoff)
+                    {
+                        cutoff_profile_map.insert((title_id.clone(), profile_slot), cutoff);
+                    }
+                }
+            }
         }
 
         let mut items = Vec::new();
@@ -731,7 +790,7 @@ impl AppUseCase {
                 continue;
             };
             let Some((quality_tiers, normalized_cutoff_tier)) =
-                cutoff_profile_map.get(summary.title_id.as_str())
+                cutoff_profile_map.get(&(summary.title_id.clone(), summary.profile_slot.clone()))
             else {
                 continue;
             };
@@ -779,6 +838,7 @@ impl AppUseCase {
                 digital_release_date: title.digital_release_date.clone(),
                 metadata_fetched: title.metadata_fetched_at.is_some(),
                 movie_release_dates: title.movie_release_dates.clone(),
+                profile_slot: summary.profile_slot,
             });
         }
 

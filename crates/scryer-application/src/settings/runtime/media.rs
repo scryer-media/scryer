@@ -1517,6 +1517,8 @@ impl AppUseCase {
 
         if let Some(rename_template) = normalize_optional_string(input.rename_template) {
             crate::validate_rename_template_for_facet(&rename_template, &facet)?;
+            self.ensure_rename_template_names_quality_profile(&rename_template, &facet)
+                .await?;
             self.services
                 .config
                 .settings

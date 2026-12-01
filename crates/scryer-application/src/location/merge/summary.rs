@@ -45,27 +45,72 @@ pub struct MergePreviewSummary {
     pub source_records_dropped: i64,
     /// FR-066: non-empty means the merge cannot run.
     pub blocked: Vec<MergeBlockedRecord>,
+    /// Source files kept for an added quality profile the destination title
+    /// does not have. Non-empty means the merge cannot run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quality_profile_blocks: Vec<MergeQualityProfileBlock>,
+}
+
+/// A source file kept for an added quality profile the destination title does
+/// not have. The destination could not keep it apart from its own files, so it
+/// blocks the merge.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct MergeQualityProfileBlock {
+    pub file_id: String,
+    /// The file's name on disk, when the catalog knows it.
+    #[serde(default)]
+    pub file_name: Option<String>,
+    pub profile_slot: scryer_domain::ProfileSlot,
+}
+
+impl MergeQualityProfileBlock {
+    fn summary_line(&self) -> String {
+        let file = self.file_name.as_ref().map_or_else(
+            || format!("file {}", self.file_id),
+            |name| format!("\"{name}\""),
+        );
+        format!("{file} is kept for a quality profile the destination title does not have")
+    }
 }
 
 impl MergePreviewSummary {
     /// Whether FR-066 stops this merge.
     pub fn is_blocked(&self) -> bool {
-        !self.blocked.is_empty()
+        !self.blocked.is_empty() || !self.quality_profile_blocks.is_empty()
     }
 
     /// One line per blocked record, for
     /// `location_operation_title_checkpoints.blocked_reason`.
     pub fn blocked_reason(&self) -> Option<String> {
-        if self.blocked.is_empty() {
+        if !self.is_blocked() {
             return None;
         }
-        Some(
-            self.blocked
-                .iter()
-                .map(MergeBlockedRecord::summary_line)
-                .collect::<Vec<_>>()
-                .join("; "),
-        )
+        Some(self.blocked_lines().join("; "))
+    }
+
+    /// One readable line per blocked record and per file kept for a quality
+    /// profile the destination does not have.
+    pub fn blocked_lines(&self) -> Vec<String> {
+        self.blocked
+            .iter()
+            .map(MergeBlockedRecord::summary_line)
+            .chain(
+                self.quality_profile_blocks
+                    .iter()
+                    .map(MergeQualityProfileBlock::summary_line),
+            )
+            .collect()
+    }
+
+    /// The reason code a refusal of this blocked merge carries: the quality
+    /// profile code when the only blocks are files kept for a quality profile
+    /// the destination does not have, `fallback` otherwise.
+    pub fn refusal_reason(&self, fallback: &'static str) -> &'static str {
+        if self.blocked.is_empty() && !self.quality_profile_blocks.is_empty() {
+            crate::error_reasons::location::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION
+        } else {
+            fallback
+        }
     }
 }
 

@@ -638,6 +638,101 @@ async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files(
 }
 
 #[tokio::test]
+async fn set_primary_movie_file_inside_an_added_profile_leaves_mains_roles_alone() {
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (app, user, _) = bootstrap_with_cutoff_projection_state(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(StoredQualityProfileRepo::default()),
+        media_files,
+    );
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Primary Switch".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                tags: vec![],
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create movie title");
+    app.services
+        .catalog
+        .titles
+        .set_folder_path(&title.id, "/movies/Primary Switch (2026)")
+        .await
+        .expect("set folder path");
+    let added = scryer_domain::ProfileSlot::new_added();
+    let insert = |path: &'static str, role: MediaFileRole, profile_slot: ProfileSlot| {
+        let app = &app;
+        let title_id = title.id.clone();
+        async move {
+            app.services
+                .library
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id,
+                    file_path: path.into(),
+                    size_bytes: 1_000,
+                    role,
+                    profile_slot,
+                    ..Default::default()
+                })
+                .await
+                .expect("insert media file")
+        }
+    };
+    let main_primary = insert(
+        "/movies/Primary Switch (2026)/Primary Switch 1080p.mkv",
+        MediaFileRole::Primary,
+        ProfileSlot::main(),
+    )
+    .await;
+    let added_primary = insert(
+        "/movies/Primary Switch (2026)/Primary Switch 2160p.mkv",
+        MediaFileRole::Primary,
+        added.clone(),
+    )
+    .await;
+    let added_additional = insert(
+        "/movies/Primary Switch (2026)/Primary Switch 2160p HDR.mkv",
+        MediaFileRole::Additional,
+        added.clone(),
+    )
+    .await;
+
+    app.set_primary_movie_file(&user, &title.id, &added_additional)
+        .await
+        .expect("promote within the added profile");
+
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list files");
+    let role_for = |file_id: &str| {
+        files
+            .iter()
+            .find(|file| file.id == file_id)
+            .map(|file| file.role)
+            .expect("file role")
+    };
+    assert_eq!(role_for(&added_additional), MediaFileRole::Primary);
+    assert_eq!(role_for(&added_primary), MediaFileRole::Additional);
+    assert_eq!(
+        role_for(&main_primary),
+        MediaFileRole::Primary,
+        "the main profile's primary is not part of the change"
+    );
+}
+
+#[tokio::test]
 async fn set_primary_movie_file_scopes_series_movie_promotion_to_linked_files() {
     let media_files = Arc::new(MockMediaFileRepo::default());
     let (app, user, _) = bootstrap_with_cutoff_projection_state(

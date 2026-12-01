@@ -47,6 +47,9 @@ pub(crate) enum PlannedTitleScanRecord {
         /// parse of its filename names a different episode set. Finalization
         /// then replaces these links with the plan's target episodes.
         replaced_episode_ids: Option<Vec<String>>,
+        /// The quality profile the row is filed under. A scan never changes
+        /// it; the file covers its episodes only for this profile.
+        profile_slot: scryer_domain::ProfileSlot,
     },
     New,
 }

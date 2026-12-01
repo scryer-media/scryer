@@ -40,6 +40,11 @@ pub struct FileEpisodeRoleRow {
     pub episode_id: String,
     pub role: MergedMediaRole,
     pub is_filler: bool,
+    /// The quality profile the file is filed under. Each quality profile keeps
+    /// its own primary per episode. Plans persisted before quality profiles
+    /// read back as main.
+    #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// Why a source file's role changed. Every variant is a preview line item
@@ -74,6 +79,11 @@ impl RoleChangeReason {
 pub struct TitleSlotFileRow {
     pub file_id: String,
     pub role: MergedMediaRole,
+    /// The quality profile the file is filed under. Each quality profile keeps
+    /// its own primary for the title. Plans persisted before quality profiles
+    /// read back as main.
+    #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// One role change, as the FR-071 preview renders it.
@@ -188,12 +198,14 @@ pub fn resolve_media_roles(
     source_rows: &[FileEpisodeRoleRow],
     destination_rows: &[FileEpisodeRoleRow],
     source_title_slot_files: &[TitleSlotFileRow],
-    destination_title_slot_has_primary: bool,
+    destination_title_slot_primaries: &BTreeSet<scryer_domain::ProfileSlot>,
 ) -> MergedRolePlan {
-    let destination_primaries: BTreeSet<&str> = destination_rows
+    // Each quality profile keeps its own primary per episode, so a claim is
+    // on the (episode, quality profile) pair.
+    let destination_primaries: BTreeSet<(&str, &scryer_domain::ProfileSlot)> = destination_rows
         .iter()
         .filter(|row| row.role == MergedMediaRole::Primary)
-        .map(|row| row.episode_id.as_str())
+        .map(|row| (row.episode_id.as_str(), &row.profile_slot))
         .collect();
 
     // Deterministic order: the same catalog always produces the same plan, so a
@@ -202,8 +214,10 @@ pub fn resolve_media_roles(
     ordered.sort();
 
     let mut plan = MergedRolePlan::default();
-    // Destination episode → the source row index already holding primary.
-    let mut claimed_primary: BTreeMap<String, usize> = BTreeMap::new();
+    // (destination episode, quality profile) → the source row index already
+    // holding primary.
+    let mut claimed_primary: BTreeMap<(String, scryer_domain::ProfileSlot), usize> =
+        BTreeMap::new();
     // (file_id, destination episode) → index into `plan.rows`, so a collapse
     // merges into the row that is already there instead of violating the PK.
     let mut placed: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -215,6 +229,9 @@ pub fn resolve_media_roles(
         };
         let destination_episode_id = destination_episode_id.to_string();
         let key = (row.file_id.clone(), destination_episode_id.clone());
+        let claim = (destination_episode_id.clone(), row.profile_slot.clone());
+        let destination_has_primary =
+            destination_primaries.contains(&(destination_episode_id.as_str(), &row.profile_slot));
 
         if let Some(&existing) = placed.get(&key) {
             // Same file, two source episodes, one destination episode. Keep the
@@ -222,11 +239,11 @@ pub fn resolve_media_roles(
             let existing_role = plan.rows[existing].role;
             let promoted = row.role == MergedMediaRole::Primary
                 && existing_role == MergedMediaRole::Additional
-                && !destination_primaries.contains(destination_episode_id.as_str())
-                && !claimed_primary.contains_key(&destination_episode_id);
+                && !destination_has_primary
+                && !claimed_primary.contains_key(&claim);
             if promoted {
                 plan.rows[existing].role = MergedMediaRole::Primary;
-                claimed_primary.insert(destination_episode_id.clone(), existing);
+                claimed_primary.insert(claim, existing);
                 plan.newly_covered_episodes
                     .insert(destination_episode_id.clone());
             }
@@ -247,7 +264,7 @@ pub fn resolve_media_roles(
         let resolved_role = if row.role == MergedMediaRole::Additional {
             // FR-068: incoming and existing additionals stay additional.
             MergedMediaRole::Additional
-        } else if destination_primaries.contains(destination_episode_id.as_str()) {
+        } else if destination_has_primary {
             // FR-068/FR-070: the destination primary stands.
             plan.role_changes.push(MediaRoleChange {
                 file_id: row.file_id.clone(),
@@ -260,7 +277,7 @@ pub fn resolve_media_roles(
                 episode_label: None,
             });
             MergedMediaRole::Additional
-        } else if claimed_primary.contains_key(&destination_episode_id) {
+        } else if claimed_primary.contains_key(&claim) {
             plan.role_changes.push(MediaRoleChange {
                 file_id: row.file_id.clone(),
                 source_episode_id: Some(row.episode_id.clone()),
@@ -274,7 +291,7 @@ pub fn resolve_media_roles(
             MergedMediaRole::Additional
         } else {
             // FR-068's uncovered slot: the incoming primary fills it.
-            claimed_primary.insert(destination_episode_id.clone(), plan.rows.len());
+            claimed_primary.insert(claim, plan.rows.len());
             plan.newly_covered_episodes
                 .insert(destination_episode_id.clone());
             MergedMediaRole::Primary
@@ -286,12 +303,13 @@ pub fn resolve_media_roles(
             episode_id: destination_episode_id,
             role: resolved_role,
             is_filler: row.is_filler,
+            profile_slot: row.profile_slot.clone(),
         });
     }
 
     resolve_title_slot_roles(
         source_title_slot_files,
-        destination_title_slot_has_primary,
+        destination_title_slot_primaries,
         &mut plan,
     );
 
@@ -303,20 +321,23 @@ pub fn resolve_media_roles(
 /// A movie's file hangs off no episode, so `file_episode_map` says nothing about
 /// it and `media_files.role` is the whole story. The rule is the same one the
 /// episode pass applies — the destination's primary is never demoted, and an
-/// incoming primary fills a slot that has none.
+/// incoming primary fills a slot that has none. Each quality profile keeps its
+/// own primary: `destination_primaries` are the quality profiles whose
+/// primary the destination already holds.
 fn resolve_title_slot_roles(
     source_files: &[TitleSlotFileRow],
-    destination_has_primary: bool,
+    destination_primaries: &BTreeSet<scryer_domain::ProfileSlot>,
     plan: &mut MergedRolePlan,
 ) {
     let mut ordered: Vec<&TitleSlotFileRow> = source_files.iter().collect();
     ordered.sort();
 
-    let mut primary_claimed = destination_has_primary;
+    let mut primary_claimed = destination_primaries.clone();
     for file in ordered {
+        let destination_has_primary = destination_primaries.contains(&file.profile_slot);
         let resolved = if file.role == MergedMediaRole::Additional {
             MergedMediaRole::Additional
-        } else if primary_claimed {
+        } else if primary_claimed.contains(&file.profile_slot) {
             plan.role_changes.push(MediaRoleChange {
                 file_id: file.file_id.clone(),
                 source_episode_id: None,
@@ -333,12 +354,13 @@ fn resolve_title_slot_roles(
             });
             MergedMediaRole::Additional
         } else {
-            primary_claimed = true;
+            primary_claimed.insert(file.profile_slot.clone());
             MergedMediaRole::Primary
         };
         plan.title_slot_rows.push(TitleSlotFileRow {
             file_id: file.file_id.clone(),
             role: resolved,
+            profile_slot: file.profile_slot.clone(),
         });
     }
 }
@@ -365,6 +387,7 @@ mod tests {
             episode_id: episode_id.to_string(),
             role,
             is_filler: false,
+            profile_slot: Default::default(),
         }
     }
 
@@ -375,7 +398,7 @@ mod tests {
             &[row("file-in", "s-e1", MergedMediaRole::Primary)],
             &[],
             &[],
-            false,
+            &BTreeSet::new(),
         );
         assert_eq!(
             plan.rows,
@@ -395,7 +418,7 @@ mod tests {
             &[row("file-in", "s-e1", MergedMediaRole::Primary)],
             &[row("file-dest", "d-e1", MergedMediaRole::Primary)],
             &[],
-            false,
+            &BTreeSet::new(),
         );
         assert_eq!(
             plan.rows,
@@ -424,7 +447,7 @@ mod tests {
             ],
             &[row("file-dest", "d-e1", MergedMediaRole::Primary)],
             &[],
-            false,
+            &BTreeSet::new(),
         );
         assert_eq!(
             plan.rows,
@@ -447,7 +470,7 @@ mod tests {
             &[row("file-in", "s-e1", MergedMediaRole::Additional)],
             &[],
             &[],
-            false,
+            &BTreeSet::new(),
         );
         assert_eq!(
             plan.rows,
@@ -468,7 +491,7 @@ mod tests {
             ],
             &[],
             &[],
-            false,
+            &BTreeSet::new(),
         );
         // Sorted by (file_id, episode_id): file-a wins the primary claim.
         assert_eq!(
@@ -493,7 +516,7 @@ mod tests {
             &[row("file-in", "s-e1", MergedMediaRole::Additional), filler],
             &[],
             &[],
-            false,
+            &BTreeSet::new(),
         );
         assert_eq!(plan.rows.len(), 1);
         assert_eq!(plan.rows[0].role, MergedMediaRole::Primary);
@@ -513,14 +536,16 @@ mod tests {
             &[TitleSlotFileRow {
                 file_id: "movie-in".to_string(),
                 role: MergedMediaRole::Primary,
+                profile_slot: Default::default(),
             }],
-            true,
+            &BTreeSet::from([scryer_domain::ProfileSlot::main()]),
         );
         assert_eq!(
             plan.title_slot_rows,
             vec![TitleSlotFileRow {
                 file_id: "movie-in".to_string(),
                 role: MergedMediaRole::Additional,
+                profile_slot: Default::default(),
             }]
         );
         assert_eq!(plan.demotion_count(), 1);
@@ -540,14 +565,16 @@ mod tests {
             &[TitleSlotFileRow {
                 file_id: "movie-in".to_string(),
                 role: MergedMediaRole::Primary,
+                profile_slot: Default::default(),
             }],
-            false,
+            &BTreeSet::new(),
         );
         assert_eq!(
             plan.title_slot_rows,
             vec![TitleSlotFileRow {
                 file_id: "movie-in".to_string(),
                 role: MergedMediaRole::Primary,
+                profile_slot: Default::default(),
             }]
         );
         assert!(plan.role_changes.is_empty());
@@ -563,13 +590,15 @@ mod tests {
                 TitleSlotFileRow {
                     file_id: "movie-b".to_string(),
                     role: MergedMediaRole::Primary,
+                    profile_slot: Default::default(),
                 },
                 TitleSlotFileRow {
                     file_id: "movie-a".to_string(),
                     role: MergedMediaRole::Primary,
+                    profile_slot: Default::default(),
                 },
             ],
-            false,
+            &BTreeSet::new(),
         );
         assert_eq!(
             plan.title_slot_rows,
@@ -577,10 +606,12 @@ mod tests {
                 TitleSlotFileRow {
                     file_id: "movie-a".to_string(),
                     role: MergedMediaRole::Primary,
+                    profile_slot: Default::default(),
                 },
                 TitleSlotFileRow {
                     file_id: "movie-b".to_string(),
                     role: MergedMediaRole::Additional,
+                    profile_slot: Default::default(),
                 },
             ]
         );
@@ -597,10 +628,128 @@ mod tests {
             &[row("file-in", "s-e9", MergedMediaRole::Primary)],
             &[],
             &[],
-            false,
+            &BTreeSet::new(),
         );
         assert!(plan.rows.is_empty());
         assert_eq!(plan.unmapped_rows.len(), 1);
         assert_eq!(plan.unmapped_rows[0].episode_id, "s-e9");
+    }
+
+    fn row_in(
+        file_id: &str,
+        episode_id: &str,
+        role: MergedMediaRole,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> FileEpisodeRoleRow {
+        FileEpisodeRoleRow {
+            profile_slot: profile_slot.clone(),
+            ..row(file_id, episode_id, role)
+        }
+    }
+
+    #[test]
+    fn each_quality_profile_keeps_its_own_episode_primary_across_a_merge() {
+        let added = scryer_domain::ProfileSlot::new_added();
+        let main = scryer_domain::ProfileSlot::main();
+        let plan = resolve_media_roles(
+            &map(&[("s-e1", "d-e1"), ("s-e2", "d-e2")]),
+            &[
+                row_in("in-added-e1", "s-e1", MergedMediaRole::Primary, &added),
+                row_in("in-main-e2", "s-e2", MergedMediaRole::Primary, &main),
+            ],
+            &[
+                row_in("dest-main-e1", "d-e1", MergedMediaRole::Primary, &main),
+                row_in("dest-added-e2", "d-e2", MergedMediaRole::Primary, &added),
+            ],
+            &[],
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            plan.rows,
+            vec![
+                row_in("in-added-e1", "d-e1", MergedMediaRole::Primary, &added),
+                row_in("in-main-e2", "d-e2", MergedMediaRole::Primary, &main),
+            ],
+            "another quality profile's destination primary neither demotes nor blocks"
+        );
+        assert!(plan.role_changes.is_empty());
+    }
+
+    #[test]
+    fn a_destination_primary_still_wins_inside_its_own_quality_profile() {
+        let added = scryer_domain::ProfileSlot::new_added();
+        let plan = resolve_media_roles(
+            &map(&[("s-e1", "d-e1")]),
+            &[row_in("in-added", "s-e1", MergedMediaRole::Primary, &added)],
+            &[row_in(
+                "dest-added",
+                "d-e1",
+                MergedMediaRole::Primary,
+                &added,
+            )],
+            &[],
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            plan.rows,
+            vec![row_in(
+                "in-added",
+                "d-e1",
+                MergedMediaRole::Additional,
+                &added
+            )]
+        );
+        assert_eq!(
+            plan.role_changes[0].reason,
+            RoleChangeReason::DestinationPrimaryRetained
+        );
+    }
+
+    #[test]
+    fn each_quality_profile_keeps_its_own_movie_primary_across_a_merge() {
+        let added = scryer_domain::ProfileSlot::new_added();
+        let plan = resolve_media_roles(
+            &map(&[]),
+            &[],
+            &[],
+            &[
+                TitleSlotFileRow {
+                    file_id: "movie-added".to_string(),
+                    role: MergedMediaRole::Primary,
+                    profile_slot: added.clone(),
+                },
+                TitleSlotFileRow {
+                    file_id: "movie-main".to_string(),
+                    role: MergedMediaRole::Primary,
+                    profile_slot: Default::default(),
+                },
+            ],
+            &BTreeSet::from([scryer_domain::ProfileSlot::main()]),
+        );
+        assert_eq!(
+            plan.title_slot_rows,
+            vec![
+                TitleSlotFileRow {
+                    file_id: "movie-added".to_string(),
+                    role: MergedMediaRole::Primary,
+                    profile_slot: added,
+                },
+                TitleSlotFileRow {
+                    file_id: "movie-main".to_string(),
+                    role: MergedMediaRole::Additional,
+                    profile_slot: Default::default(),
+                },
+            ]
+        );
+        assert_eq!(plan.demotion_count(), 1);
+    }
+
+    #[test]
+    fn role_rows_store_main_as_before_and_read_old_plans_as_main() {
+        let encoded = serde_json::to_value(row("file", "episode", MergedMediaRole::Primary))
+            .expect("encode a main row");
+        assert!(encoded.get("profile_slot").is_none());
+        let decoded: FileEpisodeRoleRow = serde_json::from_value(encoded).expect("decode");
+        assert!(decoded.profile_slot.is_main());
     }
 }

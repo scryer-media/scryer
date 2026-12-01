@@ -228,6 +228,8 @@ pub struct CutoffUnmetItem {
     pub digital_release_date: Option<String>,
     pub metadata_fetched: bool,
     pub movie_release_dates: Option<scryer_domain::MovieReleaseDates>,
+    /// The quality profile whose cutoff the scope's file falls short of.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// One bounded page of cutoff-unmet targets. `total` is
@@ -1657,6 +1659,21 @@ pub struct ReassignEpisodeFileResult {
     pub demoted_file_ids: Vec<String>,
     /// Files that became primary for an episode the reassigned file left.
     pub promoted_file_ids: Vec<String>,
+}
+
+/// What a move of one media file to another quality profile of its title did.
+#[derive(Clone, Debug)]
+pub struct MoveMediaFileProfileResult {
+    /// The file as stored now: its quality profile, role and path.
+    pub file: TitleMediaFile,
+    pub previous_path: String,
+    pub previous_profile_slot: scryer_domain::ProfileSlot,
+    /// Whether the file serves as a primary file under its new quality
+    /// profile. It arrives additional where that profile already had one.
+    pub arrived_as_primary: bool,
+    /// Whether the file was a primary file under the quality profile it left.
+    /// Nothing takes its place there, so that profile wants the file again.
+    pub left_primary: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -4352,6 +4369,9 @@ pub struct CutoffUnmetQualitySummary {
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub quality_tier: String,
+    /// The quality profile the primary file is kept for; each profile's
+    /// best primary file is its own row.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// The two derived acquisition-target kinds. `Missing` scopes have

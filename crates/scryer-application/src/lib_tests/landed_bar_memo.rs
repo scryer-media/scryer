@@ -166,6 +166,7 @@ fn movie_scope(title: &Title) -> LandedBarScope {
         episode_id: None,
         collection_id: None,
         series_movie_link_id: None,
+        profile_slot: Default::default(),
     }
 }
 
@@ -541,6 +542,7 @@ async fn a_page_of_series_scopes_reads_episodes_once_and_a_changed_span_misses()
             episode_id: Some(episode_ids[0].clone()),
             collection_id: None,
             series_movie_link_id: None,
+            profile_slot: Default::default(),
         });
         spans.push((file_id, episode_ids));
     }
@@ -1154,6 +1156,7 @@ async fn a_mixed_page_scores_every_scope_as_it_scores_alone() {
                 episode_id: Some(episode_id.clone()),
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             });
         }
         for collection_id in collections {
@@ -1162,6 +1165,7 @@ async fn a_mixed_page_scores_every_scope_as_it_scores_alone() {
                 episode_id: None,
                 collection_id: Some(collection_id),
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             });
         }
         scopes.push(movie_scope(&title));

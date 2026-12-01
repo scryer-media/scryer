@@ -177,6 +177,7 @@ fn lantern_cove_release_evidence(
         release_listing_json: None,
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -613,6 +614,7 @@ async fn verify_import_keeps_unrecorded_smaller_video_blocking_for_episode_scope
         scope: crate::SubmissionScope::Episode {
             episode_id: "ep-1".to_string(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     assert!(
@@ -1268,6 +1270,7 @@ async fn verify_import_excludes_only_currently_unmonitored_ignored_episodes_from
         scope: crate::SubmissionScope::EpisodeSet {
             episode_ids: vec!["ep-1".to_string(), "ep-2".to_string()],
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     assert!(verify_import_with_release_evidence(&app, &td, 1, &evidence).await);
@@ -1298,6 +1301,7 @@ async fn verify_import_keeps_monitored_ignored_episode_in_wanted_coverage() {
         scope: crate::SubmissionScope::EpisodeSet {
             episode_ids: vec!["ep-1".to_string(), "ep-2".to_string()],
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     assert!(!verify_import_with_release_evidence(&app, &td, 1, &evidence).await);
@@ -1472,6 +1476,7 @@ async fn retry_accepts_a_pack_the_automatic_import_accepts() {
         scope: crate::SubmissionScope::Collection {
             collection_id: "season-1".to_string(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     let (automatic, retry) = verifies_automatic_and_retry(&app, &td, &completed, &evidence).await;

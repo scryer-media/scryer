@@ -63,6 +63,8 @@ pub struct WantedScopeView {
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
     pub series_movie_link_id: Option<String>,
+    /// The quality profile the scope belongs to.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub title_name: Option<String>,
@@ -585,6 +587,7 @@ impl AppUseCase {
                 episode_id: view.episode_id.clone(),
                 collection_id: view.collection_id.clone(),
                 series_movie_link_id: view.series_movie_link_id.clone(),
+                profile_slot: view.profile_slot.clone(),
             })
             .collect();
         let bars = self.landed_bars_for_scopes(&scopes).await;
@@ -805,6 +808,7 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         episode_id: target.episode_id,
         collection_id: target.collection_id,
         series_movie_link_id: target.series_movie_link_id,
+        profile_slot: target.profile_slot,
         season_number: target.season_number,
         episode_number: target.episode_number,
         title_name: None,
@@ -824,7 +828,9 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
 fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
     let scope =
         SubmissionScope::from_persisted(&item.title_id, item.episode_id.clone(), None, None, None);
-    let scope_key = convergence_scope_key(&scope, &item.title_id)?;
+    let scope_key = item
+        .profile_slot
+        .scope_key(&convergence_scope_key(&scope, &item.title_id)?);
     let media_type = if item.episode_id.is_some() {
         "episode"
     } else {
@@ -839,6 +845,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         episode_id: item.episode_id,
         collection_id: None,
         series_movie_link_id: None,
+        profile_slot: item.profile_slot,
         season_number: item.season_number,
         episode_number: item.episode_number,
         title_name: Some(item.title_name),

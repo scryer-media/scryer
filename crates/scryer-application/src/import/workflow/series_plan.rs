@@ -1710,6 +1710,7 @@ mod series_plan_tests {
             scope: SubmissionScope::EpisodeSet {
                 episode_ids: catalog.iter().map(|ep| ep.id.clone()).collect(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         // An unnumbered release is not a verified pack. Its durable episode
         // set bounds membership but cannot identify any individual file.
@@ -1765,6 +1766,7 @@ mod series_plan_tests {
             scope: SubmissionScope::Episode {
                 episode_id: "ep-1".into(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -3203,6 +3205,7 @@ mod series_plan_tests {
             scope: SubmissionScope::EpisodeSet {
                 episode_ids: (28..=35).map(|number| format!("ep-{number}")).collect(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let EpisodePackVerification::Verified(pack) =
             verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)

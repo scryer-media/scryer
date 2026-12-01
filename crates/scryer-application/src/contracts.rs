@@ -1695,6 +1695,74 @@ pub enum EpisodeLinkReplacement {
     Skipped,
 }
 
+/// An operator's request to keep one media file under another quality
+/// profile of its title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaFileProfileMoveRequest {
+    pub file_id: String,
+    pub title_id: String,
+    /// The quality profile the caller read the file under. A file kept under
+    /// another one by now is not moved.
+    pub from_profile_slot: ProfileSlot,
+    pub to_profile_slot: ProfileSlot,
+}
+
+/// What a move to another quality profile changed, in enough detail to undo
+/// it. Only the moved file's own rows change: no other file is promoted or
+/// demoted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaFileProfileMove {
+    pub file_id: String,
+    pub from_profile_slot: ProfileSlot,
+    pub to_profile_slot: ProfileSlot,
+    /// The file's own role before the move.
+    pub previous_role: MediaFileRole,
+    /// The file's own role now. A file that serves episodes keeps its own
+    /// role; its episode links carry the role that counts.
+    pub role: MediaFileRole,
+    /// The file's episode links before the move.
+    pub previous_links: Vec<FileEpisodeLinkRecord>,
+    /// The file's episode links now, under the new quality profile.
+    pub links: Vec<FileEpisodeLinkRecord>,
+    /// The series movies the file serves; their links carry no quality
+    /// profile and are left as they are.
+    pub series_movie_link_ids: Vec<String>,
+}
+
+impl MediaFileProfileMove {
+    /// Whether the file serves as a primary file under the quality profile it
+    /// left.
+    pub fn was_primary(&self) -> bool {
+        if self.previous_links.is_empty() {
+            self.previous_role.is_primary()
+        } else {
+            self.previous_links
+                .iter()
+                .any(|link| link.role.is_primary())
+        }
+    }
+
+    /// Whether the file serves as a primary file under its new quality
+    /// profile.
+    pub fn is_primary(&self) -> bool {
+        if self.links.is_empty() {
+            self.role.is_primary()
+        } else {
+            self.links.iter().any(|link| link.role.is_primary())
+        }
+    }
+}
+
+/// What a request to move one file to another quality profile did. Every
+/// variant but `Moved` wrote nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MediaFileProfileMoveOutcome {
+    Moved(MediaFileProfileMove),
+    /// The file is gone, belongs to another title, or is no longer kept under
+    /// the quality profile the caller read it under.
+    Stale,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct TitleHistoryFilter {
     pub event_types: Option<Vec<TitleHistoryEventType>>,

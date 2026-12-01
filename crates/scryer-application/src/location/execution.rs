@@ -1002,7 +1002,8 @@ impl<'a> RootMoveReconciler<'a> {
         // contained — the rest of the operation runs on.
         if plan.is_blocked() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::MERGE_UNAVAILABLE,
+                plan.summary
+                    .refusal_reason(crate::error_reasons::location::MERGE_UNAVAILABLE),
                 format!(
                     "\"{}\" can no longer merge into {destination_title_id}: {}",
                     planned.title_name,

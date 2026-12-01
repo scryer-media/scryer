@@ -5688,6 +5688,7 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         episode.title.as_deref(),
         parsed.quality.as_deref(),
         None,
+        "",
     );
     tokio::fs::create_dir_all(dest_path.parent().expect("destination parent"))
         .await
@@ -8397,6 +8398,7 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
             episode_ids: Vec::new(),
             series_movie_link_id: None,
             disc_selection: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).unwrap()),
     )
@@ -8447,6 +8449,7 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
             episode_ids: Vec::new(),
             series_movie_link_id: None,
             disc_selection: Some(selection.clone()),
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).unwrap()),
     )
@@ -8531,6 +8534,7 @@ async fn manual_import_still_accepts_file_whose_name_matches_no_episode() {
             episode_id: Some(episode.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -8606,6 +8610,7 @@ async fn assert_manual_import_lands_extensionless_episode(fixture: &str, extensi
             episode_id: Some(episode.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -8703,6 +8708,7 @@ async fn manual_import_lands_content_qualified_extensionless_movie() {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -8875,6 +8881,7 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
         episode_id: Some(episode.id.clone()),
         episode_ids: Vec::new(),
         series_movie_link_id: None,
+        profile_slot: None,
     }];
     let source_root =
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root"));
@@ -9070,6 +9077,7 @@ async fn manual_import_assigns_one_file_to_every_mapped_episode() {
             episode_id: None,
             episode_ids: vec![episode.id.clone(), second_episode.id.clone()],
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9210,6 +9218,7 @@ async fn manual_import_one_file_for_episodes(
             episode_id: None,
             episode_ids: episode_ids.clone(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9381,6 +9390,7 @@ async fn manual_import_orders_a_file_spanning_collections_the_way_rename_does() 
             episode_id: None,
             episode_ids: episode_ids.clone(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9448,6 +9458,7 @@ async fn manual_import_rejects_a_mapping_that_spans_two_seasons() {
             episode_id: None,
             episode_ids: vec![episode.id.clone(), other_season_episode.id.clone()],
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9525,6 +9536,7 @@ async fn manual_import_upgrade_reports_transfer_progress_on_its_record() {
                 episode_id: Some(episode.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
         )
     };
@@ -9670,6 +9682,7 @@ async fn scryer_manual_import_defaults_to_grabbed_scope_but_accepts_same_title_o
         scope: SubmissionScope::Episode {
             episode_id: grabbed_episode.id,
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     let results = crate::import_workflow::execute_manual_import_with_release_evidence(
@@ -9685,6 +9698,7 @@ async fn scryer_manual_import_defaults_to_grabbed_scope_but_accepts_same_title_o
             episode_ids: Vec::new(),
             disc_selection: None,
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -10483,6 +10497,7 @@ async fn issue_394_manual_preview_does_not_replace_normal_identity_or_guess_reje
             scope: SubmissionScope::Episode {
                 episode_id: episode.id.clone(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let preview = crate::import::workflow::preview_manual_import_episode_details_for_tests(
             &app,
@@ -14315,6 +14330,7 @@ async fn path_manual_import_can_target_series_movie_link() {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some(link.id.clone()),
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -14427,6 +14443,7 @@ async fn path_manual_import_rejects_another_title_folder_before_source_mutation(
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -17904,6 +17921,7 @@ async fn manual_movie_upgrade_sends_one_import_completed_marked_as_upgrade() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18069,6 +18087,7 @@ async fn manual_import_places_a_link_out_of_the_download_folder_as_a_link() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(trusted_root.clone()),
         )
@@ -18169,6 +18188,7 @@ async fn a_manual_import_whose_cleanup_could_not_finish_keeps_its_results_for_a_
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18526,6 +18546,7 @@ async fn manual_movie_import_sends_one_import_completed() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18759,6 +18780,7 @@ async fn a_manual_import_of_a_grabbed_download_keeps_its_listing_snapshot() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18844,6 +18866,7 @@ async fn a_manual_episode_import_of_a_grabbed_download_keeps_its_listing_snapsho
                 episode_id: Some(episode.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -19381,6 +19404,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some(link.id.clone()),
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -23227,6 +23251,7 @@ async fn manual_import_pack_episode(
             episode_id: episode_ids.first().cloned(),
             episode_ids,
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir).expect("canonical source root")),
     )

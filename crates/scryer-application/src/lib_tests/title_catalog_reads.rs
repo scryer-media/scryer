@@ -299,6 +299,7 @@ async fn seed_verdict_selection(
             serde_json::to_string(
                 &crate::import_workflow::ReleaseEvidence::DownloaderObservation {
                     release_name: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 },
             )
             .expect("evidence json"),

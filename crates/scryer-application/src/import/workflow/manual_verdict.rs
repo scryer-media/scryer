@@ -183,7 +183,7 @@ pub async fn manual_import_verdicts(
 
     // A profile that does not resolve blocks the import itself, which says
     // why; the preview just has nothing to estimate against.
-    let profile = match resolve_import_quality_profile(app, &title).await {
+    let profile = match resolve_import_quality_profile(app, &title, &scryer_domain::ProfileSlot::main()).await {
         Ok(profile) => profile,
         Err(
             AppError::Validation(_)

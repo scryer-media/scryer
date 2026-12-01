@@ -1859,6 +1859,94 @@ async fn conflict_keep_one_refuses_a_stacked_multi_part_title() {
 }
 
 #[tokio::test]
+async fn conflict_spanning_two_quality_profiles_is_refused_without_changing_a_row() {
+    let fixture = ConflictFixture::new().await;
+    let added = scryer_domain::ProfileSlot::new_added();
+    let added_path = fixture.junk.join("Emberfall.2024.2160p.BluRay.mkv");
+    fixture
+        .ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.title.id.clone(),
+            file_path: added_path.to_string_lossy().into_owned(),
+            size_bytes: 19,
+            role: MediaFileRole::Primary,
+            profile_slot: added.clone(),
+            quality_label: Some("2160p".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let rows = |files: Vec<scryer_application::TitleMediaFile>| {
+        let mut rows = files
+            .into_iter()
+            .map(|file| (file.id, file.file_path, file.role, file.profile_slot))
+            .collect::<Vec<_>>();
+        rows.sort_by(|left, right| left.0.cmp(&right.0));
+        rows
+    };
+    let before = rows(
+        fixture
+            .ctx
+            .media_files
+            .list_media_files_for_title(&fixture.title.id)
+            .await
+            .unwrap(),
+    );
+
+    for (policy, leftovers) in [
+        (ConflictPolicy::KeepOne, ConflictLeftovers::MediaOnly),
+        (ConflictPolicy::AdoptAll, ConflictLeftovers::PreserveAll),
+    ] {
+        let request = fixture.request(policy, leftovers);
+        let preview = fixture
+            .ctx
+            .app
+            .preview_pending_import_conflicts(&fixture.actor, request.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            preview.rows[0].error_reason.as_deref(),
+            Some(refusal::SPANS_QUALITY_PROFILES),
+            "{preview:?}"
+        );
+        assert_eq!(preview.actionable_count, 0);
+        assert!(
+            fixture
+                .ctx
+                .app
+                .resolve_pending_import_conflicts(
+                    &fixture.actor,
+                    ResolveConflictRequest {
+                        request,
+                        plan_fingerprint: preview.plan_fingerprint,
+                        confirm_permanent_delete: true,
+                    },
+                )
+                .await
+                .is_err()
+        );
+    }
+
+    assert_eq!(
+        rows(
+            fixture
+                .ctx
+                .media_files
+                .list_media_files_for_title(&fixture.title.id)
+                .await
+                .unwrap()
+        ),
+        before
+    );
+    assert_eq!(std::fs::read(&added_path).unwrap(), b"best movie contents");
+    assert_eq!(
+        std::fs::read(fixture.named.join("Emberfall.2024.720p.WEB-DL.mkv")).unwrap(),
+        b"inferior movie"
+    );
+}
+
+#[tokio::test]
 async fn conflict_preview_refuses_a_folder_that_became_another_librarys_root() {
     let fixture = ConflictFixture::new().await;
     // Added after the pending row was written.

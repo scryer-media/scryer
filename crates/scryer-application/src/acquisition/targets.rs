@@ -939,6 +939,68 @@ impl AppUseCase {
         Ok(keys)
     }
 
+    /// Each title's added quality profiles with the profile each one names,
+    /// by title id. Reads nothing more when no library adds a profile; else
+    /// one read of the titles' profiles and one of the profile catalog. An
+    /// added profile naming a profile that no longer exists is left out. A
+    /// failed read never costs main its targets: the pass goes on with main
+    /// alone.
+    async fn added_profiles_for_titles(
+        &self,
+        titles: &[(scryer_domain::Title, std::sync::Arc<QualityProfile>)],
+    ) -> HashMap<String, Vec<(scryer_domain::ProfileSlot, QualityProfile)>> {
+        match self.read_added_profiles_for_titles(titles).await {
+            Ok(added) => added,
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    "added quality profiles could not be read; this pass judges main profiles only"
+                );
+                HashMap::new()
+            }
+        }
+    }
+
+    async fn read_added_profiles_for_titles(
+        &self,
+        titles: &[(scryer_domain::Title, std::sync::Arc<QualityProfile>)],
+    ) -> AppResult<HashMap<String, Vec<(scryer_domain::ProfileSlot, QualityProfile)>>> {
+        if titles.is_empty() || self.added_profile_keys().await?.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let title_ids: Vec<String> = titles.iter().map(|(title, _)| title.id.clone()).collect();
+        let slots_by_title = self
+            .services
+            .library
+            .quality_profile_slots
+            .effective_profile_slots_for_titles(&title_ids)
+            .await?;
+        let catalog = self.load_quality_profiles().await?;
+        let mut added: HashMap<String, Vec<(scryer_domain::ProfileSlot, QualityProfile)>> =
+            HashMap::new();
+        for (title_id, slots) in slots_by_title {
+            for slot in slots {
+                let scryer_domain::EffectiveProfileSlot::Added {
+                    profile_slot,
+                    quality_profile_id,
+                    ..
+                } = slot
+                else {
+                    continue;
+                };
+                if let Some(profile) =
+                    crate::settings::runtime::quality_profile_by_id(&catalog, &quality_profile_id)?
+                {
+                    added
+                        .entry(title_id.clone())
+                        .or_default()
+                        .push((profile_slot, profile.clone()));
+                }
+            }
+        }
+        Ok(added)
+    }
+
     /// The missing targets `candidates` yield under one quality profile key.
     async fn push_missing_targets(
         &self,
@@ -1193,7 +1255,13 @@ impl AppUseCase {
         let started = std::time::Instant::now();
         let movie_availability = self.movie_availability_policies().await?;
         let items = self
-            .compute_cutoff_unmet_items_for_search(None, None, title_id, respect_title_monitoring)
+            .compute_cutoff_unmet_items_for_search(
+                None,
+                None,
+                title_id,
+                respect_title_monitoring,
+                true,
+            )
             .await?;
         let targets: Vec<AcquisitionTarget> = items
             .into_iter()
@@ -1221,7 +1289,9 @@ impl AppUseCase {
                     None,
                     None,
                 );
-                let scope_key = convergence_scope_key(&scope, &item.title_id)?;
+                let scope_key = item
+                    .profile_slot
+                    .scope_key(&convergence_scope_key(&scope, &item.title_id)?);
                 let media_type = if item.episode_id.is_some() {
                     "episode"
                 } else {
@@ -1241,7 +1311,7 @@ impl AppUseCase {
                     episode_number: item.episode_number,
                     is_hot: false,
                     hot_by_air_date: false,
-                    profile_slot: scryer_domain::ProfileSlot::main(),
+                    profile_slot: item.profile_slot,
                 })
             })
             .collect();
@@ -1425,21 +1495,40 @@ impl AppUseCase {
         // A profile without a quality-tier gate ignores the tier cutoff, so
         // `cutoff_score` alone decides whether its files are done; without one
         // the first file satisfies the scope.
-        let scored: Vec<(scryer_domain::Title, Option<i32>, crate::DecisionPipeline)> = titles
-            .into_iter()
-            .filter(|(_, profile)| profile.criteria.allow_upgrades)
-            .filter_map(|(title, profile)| {
-                let language = titles_with_preferences.contains_key(&title.id)
-                    || language_scopes.contains(title.library_id.as_str())
-                    || language_scopes.contains(title.facet.as_str());
+        // Each added quality profile asks the question with its own profile.
+        // A pass where no library adds a profile reads nothing more.
+        let added_profiles = self.added_profiles_for_titles(&titles).await;
+        let mut cutoff_by_scope: HashMap<
+            (String, scryer_domain::ProfileSlot),
+            (Option<i32>, crate::DecisionPipeline),
+        > = HashMap::new();
+        let mut scored: Vec<scryer_domain::Title> = Vec::new();
+        for (title, profile) in titles {
+            let language = titles_with_preferences.contains_key(&title.id)
+                || language_scopes.contains(title.library_id.as_str())
+                || language_scopes.contains(title.facet.as_str());
+            let main = scryer_domain::ProfileSlot::main();
+            let mut asks = false;
+            for (profile_slot, profile) in std::iter::once((&main, profile.as_ref())).chain(
+                added_profiles
+                    .get(&title.id)
+                    .into_iter()
+                    .flatten()
+                    .map(|(profile_slot, profile)| (profile_slot, profile)),
+            ) {
                 let cutoff_score = profile.criteria.cutoff_score;
-                (language || cutoff_score.is_some()).then_some((
-                    title,
-                    cutoff_score,
-                    profile.criteria.decision_pipeline,
-                ))
-            })
-            .collect();
+                if profile.criteria.allow_upgrades && (language || cutoff_score.is_some()) {
+                    cutoff_by_scope.insert(
+                        (title.id.clone(), profile_slot.clone()),
+                        (cutoff_score, profile.criteria.decision_pipeline),
+                    );
+                    asks = true;
+                }
+            }
+            if asks {
+                scored.push(title);
+            }
+        }
         if scored.is_empty() {
             if let Some(pass) = full_pass {
                 memo.finish_pass(pass);
@@ -1447,18 +1536,11 @@ impl AppUseCase {
             return Ok(Vec::new());
         }
 
-        let cutoff_by_title: HashMap<&str, (Option<i32>, crate::DecisionPipeline)> = scored
-            .iter()
-            .map(|(title, cutoff, pipeline)| (title.id.as_str(), (*cutoff, *pipeline)))
-            .collect();
         let title_by_id: HashMap<&str, &scryer_domain::Title> = scored
             .iter()
-            .map(|(title, _, _)| (title.id.as_str(), title))
+            .map(|title| (title.id.as_str(), title))
             .collect();
-        let title_ids: Vec<String> = scored
-            .iter()
-            .map(|(title, _, _)| title.id.clone())
-            .collect();
+        let title_ids: Vec<String> = scored.iter().map(|title| title.id.clone()).collect();
 
         // The same enumeration the quality sweep uses: one row per occupied
         // scope, already narrowed to titles whose profile asks the question.
@@ -1477,6 +1559,12 @@ impl AppUseCase {
             .iter()
             .filter_map(|summary| {
                 let title = title_by_id.get(summary.title_id.as_str())?;
+                // Only a quality profile that asks the question is scored.
+                if !cutoff_by_scope
+                    .contains_key(&(summary.title_id.clone(), summary.profile_slot.clone()))
+                {
+                    return None;
+                }
                 if summary.episode_id.is_none() && title.facet != MediaFacet::Movie {
                     return None;
                 }
@@ -1493,7 +1581,9 @@ impl AppUseCase {
                     None,
                     None,
                 );
-                let scope_key = convergence_scope_key(&scope, &title.id)?;
+                let scope_key = summary
+                    .profile_slot
+                    .scope_key(&convergence_scope_key(&scope, &title.id)?);
                 (!already_targeted.contains(&scope_key)).then_some((summary, scope_key))
             })
             .collect();
@@ -1507,6 +1597,7 @@ impl AppUseCase {
                     episode_id: summary.episode_id.clone(),
                     collection_id: None,
                     series_movie_link_id: None,
+                    profile_slot: summary.profile_slot.clone(),
                 })
                 .collect();
             let bars = self.landed_bars_for_scopes_memoized(&scopes).await;
@@ -1514,8 +1605,9 @@ impl AppUseCase {
                 // No bar means nothing scored for this scope; a scope with no
                 // number is not evidence that the number is low.
                 let Some(bar) = bar else { continue };
-                let Some((cutoff_score, pipeline)) =
-                    cutoff_by_title.get(summary.title_id.as_str()).copied()
+                let Some((cutoff_score, pipeline)) = cutoff_by_scope
+                    .get(&(summary.title_id.clone(), summary.profile_slot.clone()))
+                    .copied()
                 else {
                     continue;
                 };
@@ -1544,7 +1636,7 @@ impl AppUseCase {
                     episode_number: summary.episode_number.clone(),
                     is_hot: false,
                     hot_by_air_date: false,
-                    profile_slot: scryer_domain::ProfileSlot::main(),
+                    profile_slot: summary.profile_slot.clone(),
                 });
             }
         }

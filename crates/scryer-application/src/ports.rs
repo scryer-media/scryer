@@ -10693,6 +10693,34 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Keep `request.file_id` under `request.to_profile_slot`, in one
+    /// transaction. The file and each of its episode links arrive primary
+    /// where the new quality profile has no primary file for that scope, and
+    /// additional where it has one. No other file's role changes: nothing is
+    /// promoted under the profile the file left, and nothing is demoted under
+    /// the one it joins. Nothing on disk is touched and no row is deleted.
+    /// [`MediaFileProfileMoveOutcome::Stale`] wrote nothing.
+    async fn move_media_file_profile_slot(
+        &self,
+        _request: &MediaFileProfileMoveRequest,
+    ) -> AppResult<MediaFileProfileMoveOutcome> {
+        Err(AppError::Repository(
+            "moving a media file to another quality profile is unavailable".into(),
+        ))
+    }
+
+    /// Undo [`Self::move_media_file_profile_slot`]: the file and its episode
+    /// links go back to the quality profile and roles they had, in one
+    /// transaction.
+    async fn restore_media_file_profile_slot(
+        &self,
+        _moved: &MediaFileProfileMove,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "moving a media file to another quality profile is unavailable".into(),
+        ))
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -11393,6 +11421,74 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         })
         .await?;
         Ok(true)
+    }
+
+    /// [`Self::complete_acquisition_scope_for_key`] for the row one of the
+    /// title's quality profiles keeps for `scope`; main is exactly the plain
+    /// call. Completing one profile's row never completes another's.
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scope_for_key(title_id, scope, last_search_at, landed_import)
+                .await;
+        }
+        let Some(wanted) = self
+            .get_acquisition_scope_state_for_scope_in_slot(title_id, scope, profile_slot)
+            .await?
+        else {
+            return Ok(false);
+        };
+        self.transition_acquisition_scope_to_completed(&AcquisitionScopeCompleteTransition {
+            id: wanted.id,
+            last_search_at: last_search_at.map(str::to_string),
+            grabbed_release: if landed_import {
+                None
+            } else {
+                wanted.grabbed_release
+            },
+        })
+        .await?;
+        Ok(true)
+    }
+
+    /// [`Self::complete_acquisition_scopes_for_episodes`] for the rows one of
+    /// the title's quality profiles keeps; main is exactly the plain call.
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scopes_for_episodes(
+                    title_id,
+                    episode_ids,
+                    last_search_at,
+                    landed_import,
+                )
+                .await;
+        }
+        for episode_id in episode_ids {
+            self.complete_acquisition_scope_for_key_in_slot(
+                title_id,
+                AcquisitionScopeKey::Episode(episode_id),
+                profile_slot,
+                last_search_at,
+                landed_import,
+            )
+            .await?;
+        }
+        Ok(())
     }
 
     /// `complete_acquisition_scope_for_title` for each episode of one title.

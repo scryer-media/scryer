@@ -384,8 +384,12 @@ pub mod library {
     pub const SCAN_FOLDER_BOUNDARY_INVALID: &str = "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID";
     /// The requested default monitoring choice is not supported for the library's facet.
     pub const DEFAULT_MONITOR_TYPE_INVALID: &str = "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID";
+    /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
+    pub const TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED: &str =
+        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
         SCAN_ALREADY_RUNNING,
         ROOT_DUPLICATED,
         ROOT_ALREADY_ASSIGNED,
@@ -2629,8 +2633,12 @@ pub mod location {
         "LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH";
     /// Title changed during recovery; original mappings preserved.
     pub const RECOVERY_TITLE_CHANGED: &str = "LOCATION_RECOVERY_TITLE_CHANGED";
+    /// The merge would move files kept for a quality profile the destination title's library does not add.
+    pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
+        "LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION,
         STALE_PLAN,
         MERGE_UNAVAILABLE,
         VERIFICATION_MISMATCH,
@@ -6132,8 +6140,17 @@ pub mod import {
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
     pub const MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE: &str =
         "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
+    /// The library file an upgrade would replace is kept for another quality profile of the title, so it was left in place.
+    pub const INCUMBENT_OTHER_QUALITY_PROFILE: &str = "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE";
+    /// The import's destination path is already catalogued for another quality profile of the title.
+    pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
+    /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
+    pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        INCUMBENT_OTHER_QUALITY_PROFILE,
+        DESTINATION_OTHER_QUALITY_PROFILE,
+        QUALITY_PROFILE_NOT_ON_TITLE,
         MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE,
         INCUMBENT_IDENTITY_UNDECIDED,
         RETRY_LIMIT_REACHED,
@@ -6318,9 +6335,11 @@ pub mod import {
 
     /// The path where a failed copy was kept.
     pub const KEPT_PATH_FACT: &str = "keptPath";
+    /// The quality profile key a refusal is about; empty for the main profile.
+    pub const PROFILE_SLOT_FACT: &str = "profileSlot";
 
     /// Every refusal fact key this area publishes.
-    pub const ALL_FACTS: &[&str] = &[KEPT_PATH_FACT];
+    pub const ALL_FACTS: &[&str] = &[KEPT_PATH_FACT, PROFILE_SLOT_FACT];
 
     #[cfg(test)]
     mod tests {

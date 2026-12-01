@@ -2753,6 +2753,8 @@ impl AppUseCase {
                 return;
             }
         };
+        self.catalog_restored_file_in_added_profile(&title, manifest, &restored_library_file)
+            .await;
         if let Err(error) = self
             .scan_title_library_with_restored_files(
                 actor,
@@ -2820,6 +2822,90 @@ impl AppUseCase {
                 error = %error,
                 restored_to = %restored_to.display(),
                 "recycled file restored but the restore event could not be recorded"
+            );
+        }
+    }
+
+    /// Files a restored file recycled from an added quality profile back
+    /// under that profile. The row is catalogued before the rescan, which
+    /// reuses a catalogued row by path and never changes its quality profile,
+    /// so the file is judged only against its own profile's files. It starts
+    /// with the role a scan gives a new file. A main file, a manifest written
+    /// before quality profiles, or a quality profile the title no longer has
+    /// leaves the rescan to catalogue the file under main, as before.
+    async fn catalog_restored_file_in_added_profile(
+        &self,
+        title: &scryer_domain::Title,
+        manifest: &crate::recycle_bin::RecycleManifest,
+        restored_file: &crate::LibraryFile,
+    ) {
+        let Some(snapshot) = manifest
+            .media_row
+            .as_ref()
+            .filter(|snapshot| !snapshot.profile_slot.is_main())
+        else {
+            return;
+        };
+        let profile_slot = &snapshot.profile_slot;
+        let title_keeps_profile = match self
+            .services
+            .library
+            .quality_profile_slots
+            .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+            .await
+        {
+            Ok(mut slots) => slots
+                .remove(&title.id)
+                .unwrap_or_default()
+                .iter()
+                .any(|slot| &slot.profile_slot() == profile_slot),
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    title_id = %title.id,
+                    "failed to read the title's quality profiles before restoring a file"
+                );
+                false
+            }
+        };
+        if !title_keeps_profile {
+            tracing::warn!(
+                title_id = %title.id,
+                profile_slot = %profile_slot,
+                restored_to = %restored_file.path,
+                "the restored file's quality profile is no longer on the title; cataloguing it under main"
+            );
+            return;
+        }
+        let role = if snapshot
+            .edition
+            .as_deref()
+            .is_some_and(scryer_release_parser::is_alternate_cut_edition)
+        {
+            crate::MediaFileRole::Additional
+        } else {
+            crate::MediaFileRole::Primary
+        };
+        let input = crate::InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: restored_file.path.clone(),
+            size_bytes: restored_file.size_bytes.unwrap_or_default(),
+            role,
+            profile_slot: profile_slot.clone(),
+            ..Default::default()
+        };
+        if let Err(error) = self
+            .services
+            .library
+            .media_files
+            .insert_scanned_media_file_if_missing(&input, &[])
+            .await
+        {
+            tracing::warn!(
+                error = %error,
+                title_id = %title.id,
+                restored_to = %restored_file.path,
+                "failed to catalogue a restored file under its quality profile"
             );
         }
     }

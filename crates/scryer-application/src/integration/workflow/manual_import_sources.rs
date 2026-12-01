@@ -306,6 +306,7 @@ impl AppUseCase {
                     episode_ids: mapping.episode_ids,
                     series_movie_link_id: mapping.series_movie_link_id,
                     disc_selection: mapping.disc_selection,
+                    profile_slot: None,
                 })
             })
             .collect::<AppResult<Vec<_>>>()?;

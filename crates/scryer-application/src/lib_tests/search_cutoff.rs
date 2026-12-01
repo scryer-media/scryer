@@ -2235,6 +2235,7 @@ async fn a_multi_episode_files_landed_bar_matches_the_gates_incumbent_bar() {
             episode_id: Some(episode_ids[0].clone()),
             collection_id: None,
             series_movie_link_id: None,
+            profile_slot: Default::default(),
         }])
         .await;
     assert_eq!(
@@ -2315,6 +2316,7 @@ async fn a_multi_episode_files_landed_bar_matches_the_gates_incumbent_bar() {
             episode_id: Some(id.clone()),
             collection_id: None,
             series_movie_link_id: None,
+            profile_slot: Default::default(),
         })
         .collect();
     let mut expected = Vec::new();
@@ -2697,12 +2699,14 @@ async fn a_landed_bar_follows_the_per_episode_role_not_the_row_order() {
                 episode_id: Some(episode_ids[0].clone()),
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             },
             crate::acquisition_workflow::LandedBarScope {
                 title_id: title.id.clone(),
                 episode_id: Some(episode_ids[1].clone()),
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             },
         ])
         .await;

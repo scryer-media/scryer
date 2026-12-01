@@ -945,6 +945,7 @@ impl MediaFileRepository for MockMediaFileRepo {
                     season_number: None,
                     episode_number: None,
                     quality_tier: normalized,
+                    profile_slot: entry.profile_slot.clone(),
                 });
             }
         }

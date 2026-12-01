@@ -1500,11 +1500,27 @@ impl AcquisitionScopeStateRepository for WantedStore {
         last_search_at: Option<&str>,
         landed_import: bool,
     ) -> AppResult<bool> {
+        self.complete_acquisition_scope_for_key_in_slot(
+            title_id,
+            scope,
+            &ProfileSlot::main(),
+            last_search_at,
+            landed_import,
+        )
+        .await
+    }
+
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
         let now = Utc::now().to_rfc3339();
-        // An added quality profile's download still lands under the main
-        // one, so completion marks the main row.
-        let (predicate, key_args) =
-            wanted_scope_predicate("", title_id, scope, &ProfileSlot::main());
+        // Only the row the given quality profile keeps for the scope.
+        let (predicate, key_args) = wanted_scope_predicate("", title_id, scope, profile_slot);
         let sql = format!(
             "UPDATE wanted_items
                 SET status = {{}},
@@ -1537,6 +1553,24 @@ impl AcquisitionScopeStateRepository for WantedStore {
         last_search_at: Option<&str>,
         landed_import: bool,
     ) -> AppResult<()> {
+        self.complete_acquisition_scopes_for_episodes_in_slot(
+            title_id,
+            episode_ids,
+            &ProfileSlot::main(),
+            last_search_at,
+            landed_import,
+        )
+        .await
+    }
+
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
         // Keeps each statement well under both engines' bind limits.
         const MAX_COMPLETION_BATCH_EPISODES: usize = 1_000;
         if episode_ids.is_empty() {
@@ -1551,6 +1585,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
             SqlArg::Bool(landed_import),
             self.datastore.timestamp_text_arg(&now)?,
             SqlArg::Text(title_id.to_string()),
+            SqlArg::Text(profile_slot.as_str().to_string()),
         ];
         let statements = episode_ids
             .chunks(MAX_COMPLETION_BATCH_EPISODES)
@@ -1561,7 +1596,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
                             last_search_at = {{}},
                             grabbed_release = CASE WHEN {{}} THEN NULL ELSE grabbed_release END,
                             updated_at = {{}}
-                      WHERE title_id = {{}} AND profile_slot = '' AND episode_id IN ({})",
+                      WHERE title_id = {{}} AND profile_slot = {{}} AND episode_id IN ({})",
                     std::iter::repeat_n("{}", chunk.len())
                         .collect::<Vec<_>>()
                         .join(", ")

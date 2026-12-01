@@ -95,6 +95,17 @@ pub async fn execute_upgrade_for_test_with_import_mode(
     input: UpgradeForTestInput<'_>,
     import_mode: scryer_domain::ImportMode,
 ) -> crate::AppResult<crate::upgrade::UpgradeResult> {
+    execute_upgrade_for_test_in_profile_slot(app, input, import_mode, None).await
+}
+
+/// [`execute_upgrade_for_test_with_import_mode`] for an import filed under
+/// `import_profile_slot`; `None` imports under the incumbent's own profile.
+pub async fn execute_upgrade_for_test_in_profile_slot(
+    app: &AppUseCase,
+    input: UpgradeForTestInput<'_>,
+    import_mode: scryer_domain::ImportMode,
+    import_profile_slot: Option<&scryer_domain::ProfileSlot>,
+) -> crate::AppResult<crate::upgrade::UpgradeResult> {
     let UpgradeForTestInput {
         actor,
         title,
@@ -134,6 +145,7 @@ pub async fn execute_upgrade_for_test_with_import_mode(
         "upgrade-for-test",
         title,
         existing_file,
+        import_profile_slot.unwrap_or(&existing_file.profile_slot),
         source_path,
         dest_path,
         &prepared,

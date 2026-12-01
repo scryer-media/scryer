@@ -640,6 +640,15 @@ pub const EPISODE_FILE_REASSIGN_ENTRY: GuardedEntry = GuardedEntry {
     constant: "EPISODE_FILE_REASSIGN_ENTRY",
 };
 
+/// An operator moving one media file to another quality profile of its
+/// title, which rewrites its profile and roles and renames it on disk.
+pub const MEDIA_FILE_PROFILE_MOVE_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::MediaFileMutation,
+    module: "catalog/workflow/media_file_profile_move.rs",
+    function: "move_media_file_to_quality_profile",
+    constant: "MEDIA_FILE_PROFILE_MOVE_ENTRY",
+};
+
 /// Primary media-file changes, which rewrite which file a title serves.
 pub const MEDIA_FILE_PRIMARY_ENTRY: GuardedEntry = GuardedEntry {
     action: GuardedAction::MediaFileMutation,
@@ -843,6 +852,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &MEDIA_FILE_DELETE_ENTRY,
     &MEDIA_FILE_PRIMARY_ENTRY,
     &EPISODE_FILE_REASSIGN_ENTRY,
+    &MEDIA_FILE_PROFILE_MOVE_ENTRY,
     &LIBRARY_ROOTS_UPDATE_ENTRY,
     &LIBRARY_DELETE_ENTRY,
     &RECYCLE_RESTORE_ENTRY,
@@ -1551,6 +1561,10 @@ mod tests {
         (
             "catalog/workflow/episode_file_reassign.rs",
             include_str!("../catalog/workflow/episode_file_reassign.rs"),
+        ),
+        (
+            "catalog/workflow/media_file_profile_move.rs",
+            include_str!("../catalog/workflow/media_file_profile_move.rs"),
         ),
         (
             "lifecycle_rules/action_execution.rs",

@@ -35,6 +35,24 @@ async fn multi_profile_fixture_with_main(
     with_added_profile: bool,
     main_profile_id: &str,
 ) -> MultiProfileFixture {
+    multi_profile_fixture_with_profiles(
+        with_added_profile,
+        main_profile_id,
+        vec![
+            cutoff_projection_test_profile("p720", "720P"),
+            cutoff_projection_test_profile("p1080", "1080P"),
+            cutoff_projection_test_profile("p720-swap", "720P"),
+        ],
+    )
+    .await
+}
+
+/// [`multi_profile_fixture_with_main`] over its own profile catalog.
+async fn multi_profile_fixture_with_profiles(
+    with_added_profile: bool,
+    main_profile_id: &str,
+    profiles: Vec<QualityProfile>,
+) -> MultiProfileFixture {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
         .set_value(
@@ -44,13 +62,7 @@ async fn multi_profile_fixture_with_main(
         )
         .await;
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
-    quality_profiles
-        .set_profiles(vec![
-            cutoff_projection_test_profile("p720", "720P"),
-            cutoff_projection_test_profile("p1080", "1080P"),
-            cutoff_projection_test_profile("p720-swap", "720P"),
-        ])
-        .await;
+    quality_profiles.set_profiles(profiles).await;
     let indexer = FixedReleaseIndexerClient::new(RELEASE)
         .with_fired_indexers(["acquisition-indexer"])
         .stamping_fired_indexer();
@@ -1026,4 +1038,195 @@ async fn swapping_the_profile_behind_an_added_key_reopens_only_that_key_coverage
 
     assert_eq!(fingerprint(ProfileSlot::main()).await, main_before);
     assert_ne!(fingerprint(added).await, added_before);
+}
+
+/// A primary movie file of `quality` filed under `profile_slot`.
+async fn seed_profile_file(
+    fixture: &MultiProfileFixture,
+    id: &str,
+    quality: &str,
+    profile_slot: ProfileSlot,
+) {
+    fixture.media_files.store.lock().await.push(TitleMediaFile {
+        id: id.to_string(),
+        title_id: fixture.title.id.clone(),
+        file_path: format!("/synthetic/{id}/Synthetic.Profile.Harbor.2024.{quality}.mkv"),
+        size_bytes: 1_024,
+        role: MediaFileRole::Primary,
+        profile_slot,
+        scan_status: "scanned".to_string(),
+        quality_label: Some(quality.to_string()),
+        resolution: Some(quality.to_string()),
+        ..TitleMediaFile::default()
+    });
+}
+
+fn movie_scope_key(fixture: &MultiProfileFixture, profile_slot: &ProfileSlot) -> String {
+    let scope = crate::contracts::SubmissionScope::from_persisted(
+        &fixture.title.id,
+        None,
+        None,
+        None,
+        None,
+    );
+    profile_slot.scope_key(
+        &crate::acquisition::convergence::convergence_scope_key(&scope, &fixture.title.id)
+            .expect("movie scope key"),
+    )
+}
+
+/// Each quality profile is a cutoff target by its own files and its own
+/// profile: a file of one never lifts or lowers the other.
+#[tokio::test]
+async fn each_quality_profile_is_a_cutoff_target_by_its_own_files() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    // Main (cutoff 720p) holds a 720p file; the added profile (cutoff 1080p)
+    // holds a 720p file too.
+    seed_profile_file(&fixture, "file-main", "720p", ProfileSlot::main()).await;
+    seed_profile_file(&fixture, "file-added", "720p", added.clone()).await;
+
+    let targets = fixture
+        .app
+        .derive_cutoff_quality_targets_for_search(&Utc::now(), Some(&fixture.title.id), true)
+        .await
+        .expect("cutoff targets");
+    assert_eq!(targets.len(), 1, "{targets:?}");
+    assert_eq!(targets[0].profile_slot, added);
+    assert!(targets[0].occupied);
+    assert_eq!(targets[0].scope_key, movie_scope_key(&fixture, &added));
+
+    // Main's file is below its cutoff once it is 480p, and the added
+    // profile's 1080p file does not satisfy it.
+    {
+        let mut files = fixture.media_files.store.lock().await;
+        files.clear();
+    }
+    seed_profile_file(&fixture, "file-main", "480p", ProfileSlot::main()).await;
+    seed_profile_file(&fixture, "file-added", "1080p", added.clone()).await;
+
+    let targets = fixture
+        .app
+        .derive_cutoff_quality_targets_for_search(&Utc::now(), Some(&fixture.title.id), true)
+        .await
+        .expect("cutoff targets");
+    assert_eq!(targets.len(), 1, "{targets:?}");
+    assert!(targets[0].profile_slot.is_main());
+    assert_eq!(
+        targets[0].scope_key,
+        movie_scope_key(&fixture, &ProfileSlot::main())
+    );
+}
+
+/// The score cutoff asks each quality profile with its own profile and scores
+/// only that profile's files.
+#[tokio::test]
+async fn the_score_cutoff_is_asked_per_quality_profile() {
+    let mut scored = cutoff_projection_test_profile("p1080", "1080P");
+    scored.criteria.cutoff_score = Some(1_000_000);
+    let fixture = multi_profile_fixture_with_profiles(
+        true,
+        "p720",
+        vec![cutoff_projection_test_profile("p720", "720P"), scored],
+    )
+    .await;
+    let added = fixture.added.clone().expect("added key");
+    seed_profile_file(&fixture, "file-main", "720p", ProfileSlot::main()).await;
+    seed_profile_file(&fixture, "file-added", "1080p", added.clone()).await;
+
+    let targets = fixture
+        .app
+        .derive_format_cutoff_targets_for_search(&Utc::now(), Some(&fixture.title.id), true, &[])
+        .await
+        .expect("score cutoff targets");
+    assert_eq!(targets.len(), 1, "{targets:?}");
+    assert_eq!(targets[0].profile_slot, added);
+    assert_eq!(targets[0].scope_key, movie_scope_key(&fixture, &added));
+
+    // Each scope's bar comes from its own quality profile's file alone.
+    {
+        let mut files = fixture.media_files.store.lock().await;
+        files.retain(|file| file.profile_slot == added);
+    }
+    let scope = |profile_slot: ProfileSlot| crate::acquisition_workflow::LandedBarScope {
+        title_id: fixture.title.id.clone(),
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        profile_slot,
+    };
+    let bars = fixture
+        .app
+        .landed_bars_for_scopes(&[scope(ProfileSlot::main()), scope(added)])
+        .await;
+    assert_eq!(bars[0], None, "main holds no file");
+    assert!(bars[1].is_some(), "{bars:?}");
+}
+
+/// Setting or dropping a title's own choice for an added quality profile
+/// re-derives the title's targets on the next walk.
+#[tokio::test]
+async fn a_title_choice_for_an_added_profile_re_derives_its_targets() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    seed_profile_file(&fixture, "file-main", "720p", ProfileSlot::main()).await;
+    seed_profile_file(&fixture, "file-added", "720p", added.clone()).await;
+    // Both keys hold a file, so neither is missing.
+    for row in fixture.wanted.store.lock().await.iter_mut() {
+        row.status = AcquisitionScopeStatus::Completed;
+    }
+    let added_cutoff = |targets: &[crate::acquisition::targets::AcquisitionTarget]| {
+        targets
+            .iter()
+            .any(|target| target.occupied && target.profile_slot == added)
+    };
+
+    let now = Utc::now();
+    let (targets, _) = fixture
+        .app
+        .cached_acquisition_targets(&now)
+        .await
+        .expect("build the cache");
+    assert!(added_cutoff(&targets), "{targets:?}");
+
+    // The title judges the key with a profile whose cutoff its file meets.
+    fixture
+        .app
+        .set_title_profile_slot_override(
+            &fixture.user,
+            &fixture.title.id,
+            crate::TitleProfileSlotOverrideInput {
+                profile_slot: added.as_str().to_string(),
+                enabled: true,
+                quality_profile_id: Some("p720-swap".to_string()),
+            },
+        )
+        .await
+        .expect("set the title's choice");
+    let (targets, read) = fixture
+        .app
+        .cached_acquisition_targets(&now)
+        .await
+        .expect("patch the cache");
+    assert_eq!(
+        read,
+        crate::acquisition::target_cache::TargetCacheRead::Patched
+    );
+    assert!(!added_cutoff(&targets), "{targets:?}");
+
+    fixture
+        .app
+        .remove_title_profile_slot_override(&fixture.user, &fixture.title.id, added.as_str())
+        .await
+        .expect("drop the title's choice");
+    let (targets, read) = fixture
+        .app
+        .cached_acquisition_targets(&now)
+        .await
+        .expect("patch the cache");
+    assert_eq!(
+        read,
+        crate::acquisition::target_cache::TargetCacheRead::Patched
+    );
+    assert!(added_cutoff(&targets), "{targets:?}");
 }

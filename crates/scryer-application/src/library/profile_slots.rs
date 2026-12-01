@@ -61,6 +61,56 @@ impl AppUseCase {
             })
     }
 
+    /// Refuse a facet's file name template that could not tell an added
+    /// quality profile's files from the main profile's, while a library of
+    /// that facet keeps them in the same folder. Reads nothing while no
+    /// library adds a quality profile.
+    pub(crate) async fn ensure_rename_template_names_quality_profile(
+        &self,
+        template: &str,
+        facet: &scryer_domain::MediaFacet,
+    ) -> AppResult<()> {
+        if crate::library::rename::rename_template_names_quality_profile(template)
+            || self.added_profile_keys().await?.is_empty()
+        {
+            return Ok(());
+        }
+        let same_folder_libraries = self
+            .services
+            .library
+            .quality_profile_slots
+            .list_all_library_profile_slots()
+            .await?
+            .into_iter()
+            .filter(|slot| slot.placement == scryer_domain::ProfileSlotPlacement::SameFolder)
+            .map(|slot| slot.library_id)
+            .collect::<std::collections::BTreeSet<_>>();
+        if same_folder_libraries.is_empty() {
+            return Ok(());
+        }
+        let libraries = self
+            .services
+            .catalog
+            .libraries
+            .list(Some(facet.clone()))
+            .await?;
+        match libraries
+            .iter()
+            .find(|library| same_folder_libraries.contains(&library.id))
+        {
+            Some(library) => Err(AppError::validation_refused(
+                crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+                format!(
+                    "The library \"{}\" keeps an added quality profile's files in the same folder \
+                     as the main profile's, so the file name template must include \
+                     {{quality_profile}}.",
+                    library.name
+                ),
+            )),
+            None => Ok(()),
+        }
+    }
+
     async fn profile_slot_title(&self, title_id: &str) -> AppResult<scryer_domain::Title> {
         self.services
             .catalog
@@ -329,6 +379,7 @@ impl AppUseCase {
         // Switching the key off retires its acquisition state for the title
         // in the same transaction that stores the choice.
         slots.upsert_title_profile_slot_override(&choice).await?;
+        self.forget_title_profile_slots(&title.id);
         Ok(choice)
     }
 
@@ -343,10 +394,21 @@ impl AppUseCase {
         self.require_library_management_permission(actor, &title.library_id)
             .await?;
         let profile_slot = parse_added_key(profile_slot)?;
-        self.services
+        let removed = self
+            .services
             .library
             .quality_profile_slots
             .delete_title_profile_slot_override(&title.id, &profile_slot)
-            .await
+            .await;
+        self.forget_title_profile_slots(&title.id);
+        removed
+    }
+
+    /// A title's own choice changes which quality profiles it keeps and which
+    /// profile each one judges with: its targets are derived again, missing
+    /// and cutoff alike, on the next walk.
+    fn forget_title_profile_slots(&self, title_id: &str) {
+        self.runtime.acquisition.added_profile_keys.invalidate();
+        self.runtime.acquisition.target_cache.mark_title(title_id);
     }
 }

@@ -316,12 +316,40 @@ impl AppUseCase {
             {
                 continue;
             }
-            let profile = match self.resolve_quality_profile_for_title(title).await {
+            let title_scopes = scopes_by_title
+                .get(title.id.as_str())
+                .map_or(&[][..], Vec::as_slice);
+            // Each quality profile's scopes are scored with that profile, in
+            // page order. A title with only main scopes is one group.
+            let mut profile_slots: Vec<&scryer_domain::ProfileSlot> = Vec::new();
+            for &scope_index in title_scopes {
+                let profile_slot = &scopes[scope_index].profile_slot;
+                if !profile_slots.contains(&profile_slot) {
+                    profile_slots.push(profile_slot);
+                }
+            }
+            for profile_slot in profile_slots {
+            let slot_scopes: Vec<usize> = title_scopes
+                .iter()
+                .copied()
+                .filter(|&scope_index| &scopes[scope_index].profile_slot == profile_slot)
+                .collect();
+            if slot_scopes
+                .iter()
+                .all(|&scope_index| matches_by_scope[scope_index].is_empty())
+            {
+                continue;
+            }
+            let profile = match self
+                .resolve_quality_profile_for_title_in_slot(title, None, profile_slot)
+                .await
+            {
                 Ok(profile) => profile,
                 Err(error) => {
                     tracing::warn!(
                         error = %error,
                         title_id = %title.id,
+                        profile_slot = %profile_slot.as_str(),
                         "failed to resolve quality profile for the landed bar; leaving it unset"
                     );
                     continue;
@@ -343,10 +371,7 @@ impl AppUseCase {
             let title_episodes = episodes_by_title
                 .get(title.id.as_str())
                 .unwrap_or(&no_episodes);
-            for &scope_index in scopes_by_title
-                .get(title.id.as_str())
-                .map_or(&[][..], Vec::as_slice)
-            {
+            for &scope_index in &slot_scopes {
                 let scope = &scopes[scope_index];
                 for &index in &matches_by_scope[scope_index] {
                     let file = &files[index];
@@ -418,6 +443,7 @@ impl AppUseCase {
                     );
                 }
             }
+            }
         }
         bars
     }
@@ -436,6 +462,7 @@ impl AppUseCase {
                 episode_id: item.episode_id.clone(),
                 collection_id: item.collection_id.clone(),
                 series_movie_link_id: item.series_movie_link_id.clone(),
+                profile_slot: item.profile_slot.clone(),
             })
             .collect();
         let bars = self.landed_bars_for_scopes(&scopes).await;
@@ -457,6 +484,9 @@ pub(crate) struct LandedBarScope {
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
     pub series_movie_link_id: Option<String>,
+    /// The quality profile whose files occupy the scope. Files under another
+    /// quality profile of the title never set its bar.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl LandedBarScope {
@@ -480,6 +510,9 @@ impl LandedBarScope {
         file: &LandedBarFile,
         collection_members: impl Fn(&str) -> &'a [&'a str],
     ) -> bool {
+        if file.file.profile_slot != self.profile_slot {
+            return false;
+        }
         if let Some(episode_id) = Self::non_empty(&self.episode_id) {
             return file.is_primary_for(episode_id);
         }
