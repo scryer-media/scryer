@@ -641,29 +641,18 @@ pub(crate) fn resize_rgba_linear_box_owned<C: std::ops::Deref<Target = [u8]>>(
     resize_linear_box(linear, dimensions, width, height)
 }
 
-/// Box-resizes linear pixels the way `fir` does with its alpha handling on,
-/// but multiplies and divides by alpha in place: `fir` would otherwise copy
-/// the whole source into a second buffer of the same size to multiply it.
-/// The same `fir` kernels run in the same order, so the pixels are the same.
+/// Box-resizes premultiplied linear pixels. The colour arrives already
+/// multiplied by alpha once, from [`rgba_to_premultiplied_linear`], and is
+/// divided by alpha once, in [`linear_to_rgba`], so `fir`'s own alpha
+/// handling stays off: it would multiply and divide a second time.
 fn resize_linear_box(
-    mut linear: Vec<fir::pixels::F32x4>,
+    linear: Vec<fir::pixels::F32x4>,
     (source_width, source_height): (u32, u32),
     width: u32,
     height: u32,
 ) -> AppResult<RgbaImage> {
-    // `fir` copies a same-size source unchanged, without the alpha pass.
-    let resamples = (width, height) != (source_width, source_height);
-    let mul_div = fir::MulDiv::new();
-    let mut src =
-        fir::images::TypedImage::from_pixels_slice(source_width, source_height, &mut linear)
-            .map_err(|err| {
-                AppError::Repository(format!("failed to prepare resize source: {err}"))
-            })?;
-    if resamples {
-        mul_div
-            .multiply_alpha_inplace_typed(&mut src)
-            .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
-    }
+    let src = fir::images::TypedImageRef::new(source_width, source_height, &linear)
+        .map_err(|err| AppError::Repository(format!("failed to prepare resize source: {err}")))?;
     let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
     let mut resizer = fir::Resizer::new();
 
@@ -681,11 +670,6 @@ fn resize_linear_box(
                     .use_alpha(false),
             )
             .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
-        if resamples {
-            mul_div
-                .divide_alpha_inplace_typed(&mut dst)
-                .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
-        }
     }
     drop(linear);
 
@@ -993,9 +977,10 @@ mod tests {
         });
     }
 
-    /// The resize as it was before the alpha pass moved in place: `fir`
-    /// multiplying a copy of the source and dividing the result itself.
-    fn resize_with_fir_alpha_copy(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
+    /// The resize as it was before alpha was applied only once: the source
+    /// arrives premultiplied and `fir` multiplies a copy of it by alpha again
+    /// and divides the result, before `linear_to_rgba` divides once more.
+    fn resize_with_double_alpha(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
         let linear = rgba_to_premultiplied_linear(image);
         let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
             .expect("source");
@@ -1017,35 +1002,164 @@ mod tests {
         linear_to_rgba(width, height, &dst_pixels)
     }
 
-    #[test]
-    fn in_place_alpha_resize_matches_fir_alpha_copy() {
-        // Opaque, graded and fully transparent pixels, with colour behind
-        // the transparent ones, at odd sizes so box edges fall mid-pixel.
-        let source = RgbaImage::from_fn(97, 143, |x, y| {
+    /// Opaque, graded and fully transparent pixels, with colour behind the
+    /// transparent ones.
+    fn graded_alpha_image(width: u32, height: u32) -> RgbaImage {
+        RgbaImage::from_fn(width, height, |x, y| {
             let alpha = match (x + y) % 7 {
                 0 => 0,
                 1 => 255,
                 n => (n * 37 + x) as u8,
             };
             image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, alpha])
-        });
+        })
+    }
+
+    /// The premultiplied-alpha box resample for an integer downscale factor,
+    /// worked out in f64 independently of the code under test: sRGB to
+    /// linear, multiply by alpha once, average each block, divide by the
+    /// averaged alpha once, back to sRGB.
+    fn reference_box_downscale(image: &RgbaImage, factor: u32) -> Vec<[f64; 4]> {
+        fn to_linear(value: u8) -> f64 {
+            let channel = f64::from(value) / 255.0;
+            if channel <= 0.04045 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        fn to_srgb_levels(value: f64) -> f64 {
+            let channel = if value <= 0.0031308 {
+                value * 12.92
+            } else {
+                1.055 * value.powf(1.0 / 2.4) - 0.055
+            };
+            channel.clamp(0.0, 1.0) * 255.0
+        }
+        let (width, height) = (image.width() / factor, image.height() / factor);
+        let count = f64::from(factor * factor);
+        let mut out = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                let mut sums = [0.0f64; 4];
+                for dy in 0..factor {
+                    for dx in 0..factor {
+                        let pixel = image.get_pixel(x * factor + dx, y * factor + dy).0;
+                        let alpha = f64::from(pixel[3]) / 255.0;
+                        for channel in 0..3 {
+                            sums[channel] += to_linear(pixel[channel]) * alpha;
+                        }
+                        sums[3] += alpha;
+                    }
+                }
+                let alpha = sums[3] / count;
+                let colour = |sum: f64| {
+                    if alpha > 0.0 {
+                        to_srgb_levels(sum / count / alpha)
+                    } else {
+                        0.0
+                    }
+                };
+                out.push([
+                    colour(sums[0]),
+                    colour(sums[1]),
+                    colour(sums[2]),
+                    alpha * 255.0,
+                ]);
+            }
+        }
+        out
+    }
+
+    /// The largest distance, in 8-bit levels, between `actual` and the
+    /// reference over every channel of every pixel.
+    fn worst_level_error(actual: &RgbaImage, reference: &[[f64; 4]]) -> f64 {
+        actual
+            .pixels()
+            .zip(reference)
+            .flat_map(|(pixel, expected)| {
+                (0..4).map(move |channel| (f64::from(pixel.0[channel]) - expected[channel]).abs())
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn resize_applies_alpha_once_like_a_premultiplied_box_resample() {
+        let source = graded_alpha_image(48, 72);
+        for factor in [2, 3, 4] {
+            let (width, height) = (48 / factor, 72 / factor);
+            let reference = reference_box_downscale(&source, factor);
+            let resized = resize_rgba_linear_box(&source, width, height).expect("resize");
+            let owned =
+                resize_rgba_linear_box_owned(source.clone(), width, height).expect("resize");
+            assert_eq!(resized, owned, "factor {factor}");
+            let error = worst_level_error(&resized, &reference);
+            assert!(error <= 1.0, "factor {factor}: off by {error} levels");
+
+            // The double multiply this replaces blends edges with alpha
+            // squared and misses the reference by far more than a level.
+            let old_error = worst_level_error(
+                &resize_with_double_alpha(&source, width, height),
+                &reference,
+            );
+            assert!(
+                old_error > 8.0,
+                "factor {factor}: old path off by {old_error}"
+            );
+        }
+    }
+
+    #[test]
+    fn opaque_resize_is_unchanged_by_the_alpha_fix() {
         let opaque = RgbaImage::from_fn(97, 143, |x, y| {
             image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, 255])
         });
-        for image in [&source, &opaque] {
-            for (width, height) in [(48, 71), (31, 45), (96, 142), (97, 143), (13, 143)] {
-                let expected = resize_with_fir_alpha_copy(image, width, height);
-                assert_eq!(
-                    resize_rgba_linear_box(image, width, height).expect("resize"),
-                    expected,
-                    "{width}x{height}"
-                );
-                assert_eq!(
-                    resize_rgba_linear_box_owned(image.clone(), width, height).expect("resize"),
-                    expected,
-                    "owned {width}x{height}"
-                );
+        for (width, height) in [(48, 71), (31, 45), (96, 142), (97, 143), (13, 143), (1, 1)] {
+            let expected = resize_with_double_alpha(&opaque, width, height);
+            assert_eq!(
+                resize_rgba_linear_box(&opaque, width, height).expect("resize"),
+                expected,
+                "{width}x{height}"
+            );
+            assert_eq!(
+                resize_rgba_linear_box_owned(opaque.clone(), width, height).expect("resize"),
+                expected,
+                "owned {width}x{height}"
+            );
+        }
+    }
+
+    #[test]
+    fn same_size_resize_is_unchanged_by_the_alpha_fix() {
+        // A same-size resize never took the second alpha pass.
+        let source = graded_alpha_image(97, 143);
+        assert_eq!(
+            resize_rgba_linear_box(&source, 97, 143).expect("resize"),
+            resize_with_double_alpha(&source, 97, 143)
+        );
+    }
+
+    #[test]
+    fn transparent_pixels_contribute_no_colour() {
+        // Left column fully transparent with bright red behind it, right
+        // column opaque blue: the result is pure blue at half alpha.
+        let split = RgbaImage::from_fn(4, 4, |x, _| {
+            if x % 2 == 0 {
+                image::Rgba([255, 0, 0, 0])
+            } else {
+                image::Rgba([0, 0, 255, 255])
             }
+        });
+        let resized = resize_rgba_linear_box(&split, 2, 2).expect("resize");
+        for pixel in resized.pixels() {
+            assert_eq!(pixel.0, [0, 0, 255, 128]);
+        }
+
+        // All transparent: zero colour and zero alpha, never NaN noise.
+        let clear = RgbaImage::from_pixel(9, 7, image::Rgba([200, 100, 50, 0]));
+        for (width, height) in [(3, 2), (4, 3), (9, 7)] {
+            let resized = resize_rgba_linear_box(&clear, width, height).expect("resize");
+            assert!(resized.pixels().all(|pixel| pixel.0 == [0, 0, 0, 0]));
         }
     }
 
