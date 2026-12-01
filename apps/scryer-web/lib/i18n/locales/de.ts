@@ -4110,6 +4110,9 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "{{count}} mit Countdown",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} vom Server nicht unterstützt",
   "settings.posterOverlays.pushItemSkipped": "{{count}} übersprungen",
+  "settings.posterOverlays.showDeletionDates": "Löschtermine aus dem Lebenszyklus anzeigen",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Titel, Staffeln und Episoden, die eine Lebenszyklus-Regel bald löscht, zeigen auf Medienservern mit aktivierter Poster-Übertragung und in Scryer ein Abzeichen „noch N Tage“. Die Overlays der Bibliothek müssen dafür nicht aktiviert sein.",
 };
 
 export default de;

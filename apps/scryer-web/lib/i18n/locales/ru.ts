@@ -7424,9 +7424,6 @@ const ru: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Наибольшее число тайтлов, с которыми правило работает за один запуск. Правилу, удаляющему файлы или тайтлы, этот лимит обязателен.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Без ограничения",
-  "settings.lifecycleRuleShowDeletionDateOnPosters": "Показывать дату удаления на постерах",
-  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
-    "На постерах тайтлов, сезонов и эпизодов, которые удалит это правило, показывается дата удаления. Дату показывает только включённое правило, которое удаляет. На работу правила это не влияет.",
   "settings.lifecycleRuleLoadRefused":
     "Это правило нельзя запустить в сохранённом виде.",
   "settings.lifecycleSequenceStepMonitor": "Включить отслеживание",
@@ -15332,6 +15329,9 @@ const ru: LocaleDictionary = {
     "Постер сохранён; он попадёт в Plex при следующей синхронизации коллекций.",
   "settings.collectionPosters.saveFailed": "Не удалось сохранить постер.",
   "settings.collectionPosters.previewAlt": "Предпросмотр постера для {{name}}",
+  "settings.posterOverlays.showDeletionDates": "Показывать даты удаления по жизненному циклу",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Тайтлы, сезоны и эпизоды, которые правило жизненного цикла скоро удалит, получают значок «уйдёт через N дней» на медиасерверах с включённой отправкой постеров и в Scryer. Включать наложения библиотеки для этого не нужно.",
 };
 
 export default ru;

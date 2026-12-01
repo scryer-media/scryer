@@ -71,6 +71,7 @@ mod media_server_season_items;
 mod media_server_signals;
 mod metadata_search;
 mod multilingual_title_matching;
+mod overlay_settings_store;
 mod queueing;
 mod recycle_bin_roots;
 mod recycle_purge_selection;

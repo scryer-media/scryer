@@ -4142,6 +4142,9 @@ const it: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "{{count}} con conto alla rovescia",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} non supportati dal server",
   "settings.posterOverlays.pushItemSkipped": "{{count}} saltati",
+  "settings.posterOverlays.showDeletionDates": "Mostra le date di eliminazione del ciclo di vita",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Titoli, stagioni ed episodi che una regola del ciclo di vita sta per eliminare mostrano un badge «esce tra N giorni» sui media server con l’invio dei poster attivo e in Scryer. Non serve attivare gli overlay della libreria.",
 };
 
 export default it;

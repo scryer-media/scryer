@@ -91,7 +91,6 @@ const detail: LifecycleRuleSetDetail = {
     currentRevisionNumber: 3,
     graceDays: 30,
     maxTitlesPerRun: null,
-    showDeletionDateOnPosters: false,
     loadRefusal: null,
     declaredActions: profileThenSearch,
     schedule: {
@@ -233,42 +232,6 @@ test("a per-run maximum change alone goes on the metadata half; a source change 
   assert.equal(cleared.metadata?.maxTitlesPerRun, null);
 });
 
-test("the poster date goes on its own call, only when it changed", () => {
-  const baseline = lifecycleRuleDraftFromDetail(detail, lifecycle);
-  assert.equal(baseline.showDeletionDateOnPosters, false);
-  assert.equal(
-    lifecycleRuleUpdatePlan("rule-1", baseline, baseline, lifecycle)
-      .showDeletionDateOnPosters,
-    null,
-  );
-
-  const turnedOn = lifecycleRuleUpdatePlan(
-    "rule-1",
-    baseline,
-    { ...baseline, showDeletionDateOnPosters: true },
-    lifecycle,
-  );
-  assert.deepEqual(turnedOn.showDeletionDateOnPosters, {
-    ruleSetId: "rule-1",
-    show: true,
-  });
-  // It writes no revision and no metadata, so a shipped rule takes it too.
-  assert.equal(turnedOn.source, null);
-  assert.equal(turnedOn.metadata, null);
-
-  assert.equal(
-    createLifecycleRuleSetInput(
-      { ...baseline, showDeletionDateOnPosters: true },
-      lifecycle,
-    ).showDeletionDateOnPosters,
-    true,
-  );
-  assert.equal(
-    createLifecycleRuleSetInput(baseline, lifecycle).showDeletionDateOnPosters,
-    undefined,
-  );
-});
-
 test("a new rule runs every eight hours until the operator picks otherwise", () => {
   const expected = {
     kind: "INTERVAL",
@@ -382,7 +345,6 @@ test("an update sends only the halves the editor changed", () => {
     {
       source: null,
       metadata: null,
-      showDeletionDateOnPosters: null,
     },
   );
 

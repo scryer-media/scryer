@@ -679,17 +679,13 @@ impl AppUseCase {
     /// Whether an exclusion for `rule_set` (every rule when `None`) can
     /// change a poster: some rule it covers has candidates posters count.
     async fn lifecycle_exclusion_moves_posters(&self, rule_set: Option<LifecycleRuleSet>) -> bool {
-        match rule_set {
-            Some(rule_set) => rule_set.shows_deletion_dates(),
-            None => self
-                .services
-                .customization
-                .lifecycle_rule_sets
-                .any_rule_set_shows_deletion_dates()
-                .await
-                // Saying so once too often is harmless; missing it is not.
-                .unwrap_or(true),
+        if rule_set.is_some_and(|rule_set| !rule_set.destructive_confirmed()) {
+            return false;
         }
+        self.poster_settings_show_deletion_dates()
+            .await
+            // Saying so once too often is harmless; missing it is not.
+            .unwrap_or(true)
     }
 }
 

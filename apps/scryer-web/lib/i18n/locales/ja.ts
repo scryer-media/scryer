@@ -4038,6 +4038,9 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "カウントダウン付き: {{count}}",
   "settings.posterOverlays.pushItemUnsupported": "サーバー非対応: {{count}}",
   "settings.posterOverlays.pushItemSkipped": "スキップ: {{count}}",
+  "settings.posterOverlays.showDeletionDates": "ライフサイクルの削除日を表示",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "ライフサイクルルールがまもなく削除する作品・シーズン・エピソードに、ポスター送信がオンのメディアサーバーと Scryer で「残り N 日」バッジを表示します。ライブラリのオーバーレイをオンにする必要はありません。",
 };
 
 export default ja;

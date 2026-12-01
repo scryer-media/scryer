@@ -1,1 +1,3 @@
-ALTER TABLE lifecycle_rule_sets ADD COLUMN show_deletion_date_on_posters INTEGER NOT NULL DEFAULT 0;
+-- Intentionally a no-op: this version is kept so the versions after it stay
+-- contiguous. Whether posters show lifecycle deletion dates is a poster
+-- overlay setting, created with poster_overlay_settings.

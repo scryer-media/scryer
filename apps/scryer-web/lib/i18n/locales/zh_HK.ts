@@ -6496,9 +6496,6 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "此規則在一次執行中最多處理的作品數。會刪除文件或作品的規則必須設定此上限。",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "不限制",
-  "settings.lifecycleRuleShowDeletionDateOnPosters": "在海報上顯示刪除日期",
-  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
-    "此規則將刪除的作品、季和集，其海報會顯示刪除日期。只有會刪除內容且已啟用的規則才會顯示。這不會改變規則的行為。",
   "settings.lifecycleRuleLoadRefused": "此規則以目前儲存的形式無法執行。",
   "settings.lifecycleSequenceStepMonitor": "監控",
   "settings.lifecycleSequenceStepFetchSubtitles": "取得字幕",
@@ -6813,6 +6810,9 @@ const zh_HK: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "附倒數：{{count}}",
   "settings.posterOverlays.pushItemUnsupported": "伺服器不支援：{{count}}",
   "settings.posterOverlays.pushItemSkipped": "已略過：{{count}}",
+  "settings.posterOverlays.showDeletionDates": "顯示生命週期刪除日期",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "生命週期規則即將刪除的作品、季和集，會在已開啟海報推送的媒體伺服器上以及 Scryer 中顯示「N 日後離開」徽章。毋須開啟媒體庫的疊加層。",
 };
 
 export default zh_HK;

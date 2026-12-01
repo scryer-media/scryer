@@ -2,8 +2,9 @@
 //! posters that show it, and the announcement that those dates may have
 //! moved.
 //!
-//! Only rule sets that turn the poster date on contribute. Everything else
-//! about which candidates count is decided by the store's read: see
+//! Dates are shown while the poster overlay setting asks for them and
+//! lifecycle is on; see [`AppUseCase::posters_show_lifecycle_deletion_dates`].
+//! Which candidates count is decided by the store's read: see
 //! [`crate::LifecycleCandidateRepository::list_poster_deletion_dates`].
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -144,9 +145,7 @@ impl AppUseCase {
         if title_ids.is_empty() {
             return Ok(Vec::new());
         }
-        // While lifecycle is off its candidates are neither kept current nor
-        // shown, so they promise nothing.
-        if !self.load_lifecycle_gates().await?.enabled() {
+        if !self.posters_show_lifecycle_deletion_dates().await? {
             return Ok(Vec::new());
         }
         let rows = self
@@ -160,8 +159,8 @@ impl AppUseCase {
 
     /// The earliest date a lifecycle rule will delete each of `title_ids`
     /// whole, for the countdown drawn over a title's poster. Titles with no
-    /// such date are absent. While no rule shows dates on posters, or
-    /// lifecycle is off, the answer is empty and no candidate is read.
+    /// such date are absent. While posters show no deletion dates the answer
+    /// is empty and no candidate is read.
     ///
     /// Callers decide who may see these titles; this read answers only for
     /// the ids it is given.
@@ -169,15 +168,7 @@ impl AppUseCase {
         &self,
         title_ids: &[String],
     ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
-        if title_ids.is_empty()
-            || !self
-                .services
-                .customization
-                .lifecycle_rule_sets
-                .any_rule_set_shows_deletion_dates()
-                .await?
-            || !self.load_lifecycle_gates().await?.enabled()
-        {
+        if title_ids.is_empty() || !self.posters_show_lifecycle_deletion_dates().await? {
             return Ok(std::collections::HashMap::new());
         }
         let rows = self
@@ -225,21 +216,55 @@ impl AppUseCase {
             .collect())
     }
 
+    /// Whether posters show lifecycle deletion dates: the poster overlay
+    /// setting asks for them and lifecycle is on. While lifecycle is off its
+    /// candidates are neither kept current nor shown, so they promise
+    /// nothing. Read once per pass or request; when it is false no date is
+    /// read.
+    pub(crate) async fn posters_show_lifecycle_deletion_dates(&self) -> AppResult<bool> {
+        if !self.poster_settings_show_deletion_dates().await? {
+            return Ok(false);
+        }
+        Ok(self.load_lifecycle_gates().await?.enabled())
+    }
+
+    /// Whether the poster overlay setting asks for deletion dates, whatever
+    /// lifecycle's own switches say. Announcements follow this alone, so a
+    /// change made while lifecycle is off is still said once it comes on.
+    pub(crate) async fn poster_settings_show_deletion_dates(&self) -> AppResult<bool> {
+        let Some(overlays) = self.poster_overlays() else {
+            return Ok(false);
+        };
+        Ok(overlays
+            .repository
+            .get_settings()
+            .await?
+            .show_deletion_dates)
+    }
+
     /// Announce that a pass of a rule moved the candidates of `changes`.
-    /// Says nothing when nothing moved, or for a rule whose candidates no
-    /// poster counts: one that does not show dates, does not delete, or is
-    /// not enabled with its deletion confirmed for the revision in force.
+    /// Says nothing when nothing moved, for a rule whose candidates no
+    /// poster counts (one that does not delete, or is not enabled with its
+    /// deletion confirmed for the revision in force), or while posters show
+    /// no dates.
     pub(crate) async fn announce_lifecycle_deletion_date_changes(
         &self,
         detail: &LifecycleRuleSetDetail,
         changes: LifecycleDeletionDateChanges,
     ) {
         let rule_set = &detail.rule_set;
-        let counted = rule_set.show_deletion_date_on_posters
-            && detail.declared_actions.destructive
+        let counted = detail.declared_actions.destructive
             && rule_set.state == LifecycleRuleState::Enabled
             && rule_set.destructive_confirmed_revision == Some(rule_set.current_revision_number);
         if !counted || changes.is_empty() {
+            return;
+        }
+        // Saying so once too often is harmless; missing it is not.
+        if !self
+            .poster_settings_show_deletion_dates()
+            .await
+            .unwrap_or(true)
+        {
             return;
         }
         let actor = User::system_execution_actor();
@@ -250,17 +275,22 @@ impl AppUseCase {
     }
 
     /// Announce that a rule's own settings changed in a way that can move
-    /// the date of any title it tracks. Said only when the rule shows dates
-    /// on posters before or after the change.
-    pub(crate) async fn announce_lifecycle_rule_deletion_dates_changed(
-        &self,
-        actor: &User,
-        shown_before: bool,
-        shown_after: bool,
-    ) {
-        if !shown_before && !shown_after {
-            return;
+    /// the date of any title it tracks. Said only while posters show dates.
+    pub(crate) async fn announce_lifecycle_rule_deletion_dates_changed(&self, actor: &User) {
+        // Saying so once too often is harmless; missing it is not.
+        if self
+            .poster_settings_show_deletion_dates()
+            .await
+            .unwrap_or(true)
+        {
+            self.announce_every_lifecycle_deletion_date_changed(actor)
+                .await;
         }
+    }
+
+    /// Announce that every title's deletion dates may have moved, or
+    /// appeared or gone away.
+    pub(crate) async fn announce_every_lifecycle_deletion_date_changed(&self, actor: &User) {
         self.append_lifecycle_deletion_dates_event(
             actor,
             DomainEventPayload::LifecycleDeletionDatesChanged(

@@ -116,9 +116,6 @@ export type LifecycleRuleSetRecord = {
   /// The most titles one run acts on. Required while the source deletes
   /// files or titles; null means no limit.
   maxTitlesPerRun: number | null;
-  /// Posters show the date this rule will delete a title, season or
-  /// episode. Display only; it never changes what the rule does.
-  showDeletionDateOnPosters: boolean;
   /// Set when the stored rule could not be loaded for evaluation, as a
   /// reason code; the rule does not run until it is saved again.
   loadRefusal: string | null;
@@ -159,9 +156,6 @@ export type LifecycleRuleSetDraft = {
   schedule: import("./scripts").ScriptSchedule;
   /// Null for no limit; required while the source deletes files or titles.
   maxTitlesPerRun: number | null;
-  /// Posters show the rule's deletion date. Saved on its own, so changing
-  /// it never writes a revision or touches the rule's state.
-  showDeletionDateOnPosters: boolean;
   /// Set while the rule is still the simple builder's: `regoSource` is then
   /// what the builder generated from this model. Null once the source is
   /// edited by hand, and for every rule the builder did not make.

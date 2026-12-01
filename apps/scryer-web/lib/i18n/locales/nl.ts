@@ -4966,6 +4966,9 @@ const nl: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "{{count}} met aftelling",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} niet ondersteund door de server",
   "settings.posterOverlays.pushItemSkipped": "{{count}} overgeslagen",
+  "settings.posterOverlays.showDeletionDates": "Verwijderdatums uit de levenscyclus tonen",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Titels, seizoenen en afleveringen die een levenscyclusregel binnenkort verwijdert, tonen een badge ‘vertrekt over N dagen’ op mediaservers waar het doorsturen van posters aan staat, en in Scryer. De overlays van de bibliotheek hoeven daarvoor niet aan te staan.",
 };
 
 export default nl;

@@ -988,8 +988,9 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
 
     async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
         let (counted, args) = poster_counted_candidates_predicate(&self.datastore);
-        // Driven from the few rule sets that show dates: each one's
-        // candidates are read through the (rule set, state) index.
+        // Driven from the few enabled rule sets with deletion confirmed:
+        // each one's candidates are read through the (rule set, state)
+        // index.
         let sql = format!(
             "SELECT DISTINCT c.library_id
                FROM lifecycle_rule_sets rs
@@ -1081,7 +1082,6 @@ fn poster_counted_candidates_predicate(datastore: &StoreDatastore) -> (String, V
         "c.state IN ({states})
          AND c.held_since IS NULL
          AND c.actions_conflict_json IS NULL
-         AND rs.show_deletion_date_on_posters = {{}}
          AND rs.state = {{}}
          AND rs.destructive_confirmed_revision = rs.current_revision_number
          AND c.revision_number = rs.current_revision_number
@@ -1105,7 +1105,6 @@ fn poster_counted_candidates_predicate(datastore: &StoreDatastore) -> (String, V
         .iter()
         .map(|state| SqlArg::Text(state.as_storage_str().to_string()))
         .collect();
-    args.push(SqlArg::Bool(true));
     args.push(SqlArg::Text(
         scryer_domain::LifecycleRuleState::Enabled
             .as_storage_str()
