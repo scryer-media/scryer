@@ -15,9 +15,9 @@ use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, OverlayPass, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
-    PosterOverlayDeletionDates, PosterOverlayJellyfinClient, PosterOverlayOutcome,
-    PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState, PushImageFormat,
-    image_content_type, overlay_title_for_proxy_source, reasons,
+    PlexPosterUpload, PosterOverlayDeletionDates, PosterOverlayJellyfinClient,
+    PosterOverlayOutcome, PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState,
+    PushImageFormat, image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
@@ -438,6 +438,7 @@ async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
         excluded_facets: Vec::new(),
         deletion_dates: Some(dates.clone()),
         now: Some(now),
+        ..OverlayPass::default()
     };
     let output_hash = || async {
         store
@@ -780,7 +781,7 @@ impl PosterOverlayPlexClient for FakePlex {
         _connection: &MediaServerConnection,
         _item: &PlexPosterItem,
         image: Vec<u8>,
-    ) -> AppResult<()> {
+    ) -> AppResult<PlexPosterUpload> {
         let content_type = image_content_type(&image).unwrap_or("unknown");
         self.attempts.lock().unwrap().push(content_type);
         if self.refused.lock().unwrap().contains(&content_type) {
@@ -789,11 +790,13 @@ impl PosterOverlayPlexClient for FakePlex {
                 "Plex does not take this image format",
             ));
         }
-        let mut item = self.item.lock().unwrap();
-        item.poster = image;
-        item.version += 1;
-        item.uploads += 1;
-        Ok(())
+        {
+            let mut item = self.item.lock().unwrap();
+            item.poster = image;
+            item.version += 1;
+            item.uploads += 1;
+        }
+        Ok(PlexPosterUpload::Shown(self.plex_item()))
     }
 
     async fn maintenance_window(
@@ -1331,13 +1334,20 @@ impl PosterOverlayPlexClient for FakeVersionedPlex {
         _connection: &MediaServerConnection,
         item: &PlexPosterItem,
         image: Vec<u8>,
-    ) -> AppResult<()> {
+    ) -> AppResult<PlexPosterUpload> {
         let mut items = self.items.lock().unwrap();
-        let item = items.get_mut(&item.rating_key).unwrap();
-        item.poster = image;
-        item.version += 1;
-        item.uploads += 1;
-        Ok(())
+        let rating_key = item.rating_key.clone();
+        let stored = items.get_mut(&rating_key).unwrap();
+        stored.poster = image;
+        stored.version += 1;
+        stored.uploads += 1;
+        Ok(PlexPosterUpload::Shown(PlexPosterItem {
+            thumb: Some(format!(
+                "/library/metadata/{rating_key}/thumb/{}",
+                stored.version
+            )),
+            ..item.clone()
+        }))
     }
 
     async fn maintenance_window(

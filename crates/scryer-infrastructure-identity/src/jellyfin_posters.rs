@@ -25,6 +25,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use base64::Engine as _;
 use reqwest::StatusCode;
+pub use scryer_application::overlays::silo_season_content_id;
 use scryer_application::overlays::{self, PosterOverlayJellyfinClient, reasons};
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
@@ -480,23 +481,6 @@ impl HttpJellyfinPosterClient {
     }
 }
 
-/// The content id Silo gives a season of the series `series_content_id`:
-/// `season-<provider>-<id>-<number>`, built the way Silo builds it from a
-/// provider-anchored series id such as `series-tvdb-296762`. `None` for any
-/// other series id, whose seasons Silo keys by ids that cannot be built.
-pub fn silo_season_content_id(series_content_id: &str, season_number: u32) -> Option<String> {
-    let body = series_content_id.trim().strip_prefix("series-")?;
-    let (provider, id) = body.split_once('-')?;
-    let canonical = match provider {
-        "tmdb" | "tvdb" => !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()),
-        "imdb" => id
-            .strip_prefix("tt")
-            .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())),
-        _ => false,
-    };
-    canonical.then(|| format!("season-{provider}-{id}-{season_number}"))
-}
-
 #[derive(Deserialize)]
 struct ItemPoster {
     #[serde(default)]
@@ -845,6 +829,47 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
             .await
             .map_err(|error| request_error("Silo", error))?;
         Ok(Some(applied.thumbhash).filter(|hash| !hash.is_empty()))
+    }
+
+    async fn read_primary_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        item_id: &str,
+        tag: Option<&str>,
+    ) -> AppResult<ItemArtworkRead> {
+        // An item without a primary tag shows no image.
+        match tag {
+            Some(tag) => Self::read_primary_artwork(self, connection, item_id, tag).await,
+            None => Ok(ItemArtworkRead::Missing),
+        }
+    }
+
+    async fn upload_primary_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        item_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        Self::upload_primary_artwork(self, connection, item_id, image).await
+    }
+
+    async fn silo_read_item_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        kind: ItemArtworkKind,
+        content_id: &str,
+    ) -> AppResult<ItemArtworkRead> {
+        Self::silo_read_item_artwork(self, connection, kind, content_id).await
+    }
+
+    async fn silo_upload_item_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        kind: ItemArtworkKind,
+        content_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        Self::silo_upload_item_artwork(self, connection, kind, content_id, image).await
     }
 }
 

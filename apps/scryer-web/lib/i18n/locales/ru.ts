@@ -15094,6 +15094,11 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.pushChangedCount":
     "Изменено на сервере и оставлено как есть: {{count}}",
   "settings.posterOverlays.pushFailedCount": "С ошибкой: {{count}}",
+  "settings.posterOverlays.pushItemSeasons": "Постеры сезонов:",
+  "settings.posterOverlays.pushItemEpisodes": "Обложки эпизодов:",
+  "settings.posterOverlays.pushItemBadged": "с отсчётом: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "не поддерживается сервером: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "пропущено: {{count}}",
   "settings.posterOverlays.pushUnavailable":
     "Недоступно: подключение выключено или у него нет учётных данных.",
   "settings.posterOverlays.pushSilo": "Silo",

@@ -40,6 +40,17 @@ pub const COLLECTION_LOGO_TOO_LARGE: &str = "OVERLAY_COLLECTION_LOGO_TOO_LARGE";
 pub const COLLECTION_LOGO_UNSUPPORTED: &str = "OVERLAY_COLLECTION_LOGO_UNSUPPORTED";
 /// A collection poster's logo source is not provider, custom or none.
 pub const COLLECTION_LOGO_SOURCE_UNKNOWN: &str = "OVERLAY_COLLECTION_LOGO_SOURCE_UNKNOWN";
+/// A season or episode shows no image to draw a countdown badge on.
+pub const ITEM_ARTWORK_MISSING: &str = "OVERLAY_ITEM_ARTWORK_MISSING";
+/// The media server cannot take an image for this kind of item, such as a
+/// Silo episode, so it gets no countdown badge.
+pub const ITEM_ARTWORK_UNSUPPORTED: &str = "OVERLAY_ITEM_ARTWORK_UNSUPPORTED";
+/// A season or episode image is larger than its server takes back in an
+/// upload, so it could not be restored and gets no countdown badge.
+pub const ITEM_ARTWORK_TOO_LARGE: &str = "OVERLAY_ITEM_ARTWORK_TOO_LARGE";
+/// A season or episode shows a badge Scryer drew, and no captured original
+/// is kept to put back.
+pub const ITEM_ORIGINAL_UNAVAILABLE: &str = "OVERLAY_ITEM_ORIGINAL_UNAVAILABLE";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -61,6 +72,10 @@ pub const ALL: &[&str] = &[
     COLLECTION_LOGO_TOO_LARGE,
     COLLECTION_LOGO_UNSUPPORTED,
     COLLECTION_LOGO_SOURCE_UNKNOWN,
+    ITEM_ARTWORK_MISSING,
+    ITEM_ARTWORK_UNSUPPORTED,
+    ITEM_ARTWORK_TOO_LARGE,
+    ITEM_ORIGINAL_UNAVAILABLE,
 ];
 
 #[cfg(test)]

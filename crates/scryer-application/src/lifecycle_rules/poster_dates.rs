@@ -90,6 +90,36 @@ impl LifecycleDeletionDateChanges {
     }
 }
 
+/// The dates the store read, as subjects. A kind this build does not know
+/// was written by a newer one and has no poster to show here.
+pub(crate) fn deletion_dates_from_rows(
+    rows: Vec<crate::ports::LifecyclePosterDeletionDateRow>,
+) -> Vec<LifecycleDeletionDate> {
+    rows.into_iter()
+        .filter_map(|row| {
+            let subject = match row.subject_kind.as_str() {
+                "title" => LifecycleDeletionSubject::Title,
+                "season" => LifecycleDeletionSubject::Season {
+                    season_number: row
+                        .season_index
+                        .as_deref()
+                        .and_then(|index| index.trim().parse().ok()),
+                    collection_id: row.subject_id,
+                },
+                "episode" => LifecycleDeletionSubject::Episode {
+                    episode_id: row.subject_id,
+                },
+                _ => return None,
+            };
+            Some(LifecycleDeletionDate {
+                title_id: row.title_id,
+                subject,
+                due_at: row.due_at,
+            })
+        })
+        .collect()
+}
+
 impl AppUseCase {
     /// For each subject of `title_ids` some rule will delete, the earliest
     /// date one will. A subject no counting candidate covers is absent.
@@ -114,32 +144,7 @@ impl AppUseCase {
             .lifecycle_evaluation
             .list_poster_deletion_dates(title_ids)
             .await?;
-        Ok(rows
-            .into_iter()
-            .filter_map(|row| {
-                let subject = match row.subject_kind.as_str() {
-                    "title" => LifecycleDeletionSubject::Title,
-                    "season" => LifecycleDeletionSubject::Season {
-                        season_number: row
-                            .season_index
-                            .as_deref()
-                            .and_then(|index| index.trim().parse().ok()),
-                        collection_id: row.subject_id,
-                    },
-                    "episode" => LifecycleDeletionSubject::Episode {
-                        episode_id: row.subject_id,
-                    },
-                    // A kind this build does not know was written by a newer
-                    // one; it has no poster to show here.
-                    _ => return None,
-                };
-                Some(LifecycleDeletionDate {
-                    title_id: row.title_id,
-                    subject,
-                    due_at: row.due_at,
-                })
-            })
-            .collect())
+        Ok(deletion_dates_from_rows(rows))
     }
 
     /// Announce that a pass of a rule moved the candidates of `changes`.

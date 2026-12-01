@@ -30,7 +30,7 @@ use super::ports::{
     CollectionPosterRequest, PlexCollectionMember, PlexCollectionRef, PlexCollectionTitle,
     PlexPosterItem, PosterOverlayInputs,
 };
-use super::push::{is_format_refusal, may_have_plex_versions};
+use super::push::{is_format_refusal, may_have_plex_versions, plex_upload_thumb};
 use super::push_format::{PushImageFormat, PushServer};
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use crate::helpers::{HashDomain, blake3_identity_hex};
@@ -712,16 +712,23 @@ impl AppPosterOverlayServices {
         // Encoded in the first format of Plex's row the server takes, as
         // title posters are.
         let mut refusal = None;
+        let mut thumb = None;
         for &format in PushServer::Plex.formats_from(*remembered) {
             let image = self
                 .engine
                 .render_collection_poster(poster.clone(), format)
                 .await?;
-            match plex.client.upload_poster(connection, &item, image).await {
-                Ok(()) => {
+            match plex
+                .client
+                .upload_poster(connection, &item, image)
+                .await
+                .and_then(plex_upload_thumb)
+            {
+                Ok(shown) => {
                     self.remember_push_format(&connection.id, remembered, format)
                         .await;
                     refusal = None;
+                    thumb = shown;
                     break;
                 }
                 Err(error) if is_format_refusal(&error) => refusal = Some(error),
@@ -734,11 +741,8 @@ impl AppPosterOverlayServices {
         plex.client
             .set_poster_locked(connection, &item, true)
             .await?;
-        next.poster_thumb = plex
-            .client
-            .item(connection, &collection.rating_key)
-            .await?
-            .and_then(|item| item.thumb);
+        // The upload read the collection back: its thumb is the one shown.
+        next.poster_thumb = thumb;
         next.poster_hash = Some(hash);
         Ok(true)
     }

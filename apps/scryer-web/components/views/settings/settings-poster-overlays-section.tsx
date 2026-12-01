@@ -508,6 +508,53 @@ function PushTargetsPanel({
                       ) : null}
                     </p>
                   ) : null}
+                  {target.itemBadges.map((items) => (
+                    <p
+                      key={items.kind}
+                      id={selectorId(
+                        "settings-poster-overlays-push-items",
+                        `${target.connectionId}-${items.kind.toLowerCase()}`,
+                      )}
+                      className="text-xs"
+                    >
+                      <span className={MUTED_TEXT_CLASS}>
+                        {t(
+                          items.kind === "SEASON"
+                            ? "settings.posterOverlays.pushItemSeasons"
+                            : "settings.posterOverlays.pushItemEpisodes",
+                        )}
+                      </span>{" "}
+                      {t("settings.posterOverlays.pushItemBadged", { count: items.badged })}
+                      {items.unsupported > 0 ? (
+                        <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
+                          {t("settings.posterOverlays.pushItemUnsupported", {
+                            count: items.unsupported,
+                          })}
+                        </span>
+                      ) : null}
+                      {items.skipped > 0 ? (
+                        <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
+                          {t("settings.posterOverlays.pushItemSkipped", {
+                            count: items.skipped,
+                          })}
+                        </span>
+                      ) : null}
+                      {items.changed > 0 ? (
+                        <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
+                          {t("settings.posterOverlays.pushChangedCount", {
+                            count: items.changed,
+                          })}
+                        </span>
+                      ) : null}
+                      {items.failed > 0 ? (
+                        <span className="ml-2 text-destructive">
+                          {t("settings.posterOverlays.pushFailedCount", {
+                            count: items.failed,
+                          })}
+                        </span>
+                      ) : null}
+                    </p>
+                  ))}
                 </div>
                 <Switch
                   id={selectorId("settings-poster-overlays-push", target.connectionId)}

@@ -43,6 +43,7 @@ use super::fields::{
     OverlayMediaFacts, edition_token, input_hash, pushed_bytes_digest, source_digest,
     template_version,
 };
+use super::item_artwork::PlexPosterUpload;
 use super::plex::{PlexPush, is_pushable};
 use super::ports::{
     PlexPosterItem, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayRenderRequest,
@@ -99,6 +100,21 @@ impl PushCopies {
 /// image's format.
 pub(super) fn is_format_refusal(error: &AppError) -> bool {
     error.validation_reason() == Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+}
+
+/// The `thumb` Plex shows an upload under; an item gone or an image refused
+/// as too large is an error.
+pub(super) fn plex_upload_thumb(upload: PlexPosterUpload) -> AppResult<Option<String>> {
+    match upload {
+        PlexPosterUpload::Shown(item) => Ok(item.thumb),
+        PlexPosterUpload::NotFound => Err(AppError::Repository(
+            "Plex no longer has the item the poster was uploaded to".into(),
+        )),
+        PlexPosterUpload::TooLarge => Err(AppError::validation_refused(
+            reasons::PUSH_IMAGE_TOO_LARGE,
+            "Plex refused the poster as too large",
+        )),
+    }
 }
 
 /// Pushes to Jellyfin, Emby and Silo.
@@ -240,7 +256,7 @@ fn state_key(connection_id: &str, title_id: &str) -> (String, String) {
 impl AppPosterOverlayServices {
     /// Connections whose push switch is on and that can take a poster,
     /// reused for a minute so a pass reads them once.
-    async fn push_targets(&self) -> AppResult<Vec<PushConnection>> {
+    pub(super) async fn push_targets(&self) -> AppResult<Vec<PushConnection>> {
         if let Ok(cache) = self.push_targets.lock()
             && let Some((at, targets)) = cache.as_ref()
             && at.elapsed() < PUSH_TARGET_CACHE_TTL
@@ -580,7 +596,7 @@ impl AppPosterOverlayServices {
                     .client
                     .upload_poster(connection, item, image)
                     .await
-                    .map(|()| None),
+                    .and_then(plex_upload_thumb),
                 Upload::Jellyfin(jellyfin) => jellyfin
                     .client
                     .upload_primary(connection, &target.item_id, image)
@@ -810,7 +826,8 @@ impl AppPosterOverlayServices {
             writes.saved.push(Self::changed_state(state));
             return Ok(Some(false));
         }
-        let (sent, _) = self
+        // The upload confirms Plex shows the copy and reads its thumb back.
+        let (sent, thumb) = self
             .send_poster(
                 connection,
                 remembered,
@@ -822,11 +839,6 @@ impl AppPosterOverlayServices {
         plex.client
             .set_poster_locked(connection, &item, true)
             .await?;
-        let thumb = plex
-            .client
-            .item(connection, &target.item_id)
-            .await?
-            .and_then(|item| item.thumb);
         writes
             .saved
             .push(Self::pushed_state(connection, target, sent, thumb));
@@ -978,9 +990,11 @@ impl AppPosterOverlayServices {
                     .await?
                     .filter(|bytes| !self.engine.has_marker(bytes))
                 {
-                    plex.client
-                        .upload_poster(connection, &item, original)
-                        .await?;
+                    plex_upload_thumb(
+                        plex.client
+                            .upload_poster(connection, &item, original)
+                            .await?,
+                    )?;
                 }
                 plex.client
                     .set_poster_locked(connection, &item, false)

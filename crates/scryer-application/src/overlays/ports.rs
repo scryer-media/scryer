@@ -4,6 +4,10 @@ use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 
 use super::fields::{OverlayCountdown, OverlayFields, OverlayMediaFacts};
+use super::item_artwork::{
+    ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts,
+    PlexPosterUpload,
+};
 use super::push_format::{PushImageFormat, PushShape};
 use crate::AppResult;
 
@@ -393,6 +397,46 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn restore_presented_poster_versions(&self, titles: &[(String, String)])
     -> AppResult<()>;
 
+    /// Every season and episode badge record of these titles.
+    async fn list_item_states_for_titles(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        Ok(Vec::new())
+    }
+    /// Save these season and episode records and remove those keyed in
+    /// `deleted`, as `(connection id, kind, entity id)`, in one transaction.
+    async fn write_item_states(
+        &self,
+        _saved: &[ItemArtworkState],
+        _deleted: &[(String, ItemArtworkKind, String)],
+    ) -> AppResult<()> {
+        Err(item_badges_unsupported())
+    }
+    /// Titles with season or episode badge records, keyset-paged by id.
+    async fn list_item_state_title_ids(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Season and episode badge records on one connection, keyset-paged by
+    /// `(kind, entity id)`.
+    async fn list_item_states_for_connection(
+        &self,
+        _connection_id: &str,
+        _after: Option<(ItemArtworkKind, &str)>,
+        _limit: usize,
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        Ok(Vec::new())
+    }
+    /// Season and episode badge totals, one row per connection and kind that
+    /// has records.
+    async fn item_badge_counts(&self) -> AppResult<Vec<ItemBadgeCounts>> {
+        Ok(Vec::new())
+    }
+
     /// Lists with a Plex collection setting, switched on or off.
     async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>> {
         Ok(Vec::new())
@@ -458,6 +502,13 @@ pub trait PosterOverlayRepository: Send + Sync {
     ) -> AppResult<()> {
         Err(plex_collections_unsupported())
     }
+}
+
+fn item_badges_unsupported() -> crate::AppError {
+    crate::AppError::validation_refused(
+        super::reasons::UNAVAILABLE,
+        "season and episode badges are not available here",
+    )
 }
 
 fn plex_collections_unsupported() -> crate::AppError {
@@ -614,6 +665,47 @@ pub trait PosterOverlayJellyfinClient: Send + Sync {
         content_id: &str,
         image: Vec<u8>,
     ) -> AppResult<Option<String>>;
+    /// The primary image of a Jellyfin or Emby season or episode, read as
+    /// shown under `tag`.
+    async fn read_primary_artwork(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        _item_id: &str,
+        _tag: Option<&str>,
+    ) -> AppResult<ItemArtworkRead> {
+        Ok(ItemArtworkRead::Unsupported)
+    }
+    /// Store `image` as a Jellyfin or Emby season's or episode's primary
+    /// image. A refusal of the image type is `OVERLAY_PUSH_FORMAT_UNSUPPORTED`.
+    async fn upload_primary_artwork(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        _item_id: &str,
+        _image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        Ok(ItemArtworkUpload::Unsupported)
+    }
+    /// The poster Silo shows for a season content id; an episode is
+    /// `Unsupported`.
+    async fn silo_read_item_artwork(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        _kind: ItemArtworkKind,
+        _content_id: &str,
+    ) -> AppResult<ItemArtworkRead> {
+        Ok(ItemArtworkRead::Unsupported)
+    }
+    /// Store `image` as a Silo season's poster, returning its thumbhash as
+    /// the tag; an episode is `Unsupported` and nothing is sent.
+    async fn silo_upload_item_artwork(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        _kind: ItemArtworkKind,
+        _content_id: &str,
+        _image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        Ok(ItemArtworkUpload::Unsupported)
+    }
 }
 
 /// Reads and replaces posters on a Plex server through a stored connection.
@@ -642,15 +734,36 @@ pub trait PosterOverlayPlexClient: Send + Sync {
         connection: &scryer_domain::MediaServerConnection,
         item: &PlexPosterItem,
     ) -> AppResult<Option<Vec<u8>>>;
-    /// Upload `image` (JPEG, PNG, WebP or AVIF) as the item's poster; Plex
-    /// selects it. A refusal of the image type is
-    /// `OVERLAY_PUSH_FORMAT_UNSUPPORTED`.
+    /// Upload `image` (JPEG, PNG, WebP or AVIF) as the item's poster and
+    /// make sure Plex shows it, returning the item as read back. A refusal
+    /// of the image type is `OVERLAY_PUSH_FORMAT_UNSUPPORTED`.
     async fn upload_poster(
         &self,
         connection: &scryer_domain::MediaServerConnection,
         item: &PlexPosterItem,
         image: Vec<u8>,
-    ) -> AppResult<()>;
+    ) -> AppResult<PlexPosterUpload>;
+    /// The image a season or episode `item` shows, with its `thumb` as the
+    /// tag. `item` is what [`Self::item`] read for its rating key.
+    async fn read_item_artwork(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        _kind: ItemArtworkKind,
+        _item: &PlexPosterItem,
+    ) -> AppResult<ItemArtworkRead> {
+        Ok(ItemArtworkRead::Unsupported)
+    }
+    /// Upload `image` as the season's poster or the episode's title card and
+    /// make sure the item shows it; the tag is the `thumb` read back.
+    async fn upload_item_artwork(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        _kind: ItemArtworkKind,
+        _item: &PlexPosterItem,
+        _image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        Ok(ItemArtworkUpload::Unsupported)
+    }
     /// The server's scheduled maintenance hours (`ButlerStartHour` and
     /// `ButlerEndHour`), or `None` when it does not report them.
     async fn maintenance_window(
@@ -770,6 +883,56 @@ pub trait PosterOverlayEngine: Send + Sync {
             "collection posters are not available here",
         ))
     }
+    /// The captured original of a season or episode image, if kept.
+    async fn read_item_original(
+        &self,
+        _connection_id: &str,
+        _kind: ItemArtworkKind,
+        _entity_id: &str,
+    ) -> AppResult<Option<Vec<u8>>> {
+        Ok(None)
+    }
+    /// Atomically write the captured original of a season or episode image,
+    /// replacing any earlier one.
+    async fn store_item_original(
+        &self,
+        _connection_id: &str,
+        _kind: ItemArtworkKind,
+        _entity_id: &str,
+        _bytes: Vec<u8>,
+    ) -> AppResult<()> {
+        Err(item_badges_unsupported())
+    }
+    /// Remove the captured original of a season or episode image, a file
+    /// [`Self::store_item_original`] wrote. Nothing else is touched.
+    async fn remove_item_original(
+        &self,
+        _connection_id: &str,
+        _kind: ItemArtworkKind,
+        _entity_id: &str,
+    ) -> AppResult<()> {
+        Err(item_badges_unsupported())
+    }
+    /// CPU work on the artwork pool: the countdown badge alone drawn over a
+    /// captured season or episode image, fitted within `shape` and encoded
+    /// as `format` with the marker. Never written to disk.
+    async fn render_item_badge(
+        &self,
+        _request: ItemBadgeRenderRequest,
+        _format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        Err(item_badges_unsupported())
+    }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
+}
+
+/// A countdown badge to draw over a season or episode image.
+#[derive(Clone, Debug)]
+pub struct ItemBadgeRenderRequest {
+    pub original: Vec<u8>,
+    pub countdown: OverlayCountdown,
+    pub shape: PushShape,
+    /// Written into the copy's metadata marker.
+    pub input_hash: String,
 }

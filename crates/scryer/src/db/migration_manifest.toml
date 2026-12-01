@@ -4679,3 +4679,20 @@ kind = "sql"
 file = "postgres/migrations/0378_media_server_playback_season_items.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 379
+description = "poster overlay item state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0379_poster_overlay_item_state.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0379_poster_overlay_item_state.sql"
+engine = "postgres"
+scope = "all"

@@ -10,23 +10,30 @@
 //! overlays/output/{title_id}/w250.avif
 //! overlays/output/{title_id}/w70.avif
 //! overlays/collection-logos/{list_id}.png uploaded collection logos
+//! overlays/item-originals/{connection_id}/{season|episode}/{entity_id}
+//!                                         a season or episode image as the
+//!                                         media server showed it before the
+//!                                         first countdown badge
 //! ```
 //!
 //! Copies pushed to media servers are never written here: they are encoded
 //! in memory when a push needs one.
 //!
 //! Deletion is limited to the three fixed output file names, their temp
-//! siblings, and the then-empty output directory of one title. Originals are
-//! only ever replaced by an atomic rename, never deleted.
+//! siblings, and the then-empty output directory of one title, and to one
+//! captured season or episode image at a time, which the badge pass removes
+//! only once that image is back on the server or the server shows one that
+//! is not Scryer's. Title originals are only ever replaced by an atomic
+//! rename, never deleted.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use scryer_application::overlays::{
-    CollectionPosterRequest, PosterOverlayEngine, PosterOverlayPreviewRequest,
-    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayVariant, PushImageFormat,
-    PushShape,
+    CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, OverlayFields,
+    PosterOverlayEngine, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
+    PosterOverlayRendered, PosterOverlayVariant, PushImageFormat, PushShape,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -116,6 +123,23 @@ impl OverlayEngine {
 
     fn output_dir(&self, title_id: &str) -> AppResult<PathBuf> {
         Ok(self.root.join("output").join(checked_title_id(title_id)?))
+    }
+
+    /// The directory and file name of a captured season or episode image.
+    /// Every component is a checked id, so the path stays under
+    /// `overlays/item-originals`.
+    fn item_original_path(
+        &self,
+        connection_id: &str,
+        kind: ItemArtworkKind,
+        entity_id: &str,
+    ) -> AppResult<(PathBuf, String)> {
+        let dir = self
+            .root
+            .join("item-originals")
+            .join(checked_title_id(connection_id)?)
+            .join(kind.as_str());
+        Ok((dir, checked_title_id(entity_id)?.to_string()))
     }
 
     /// Run `work` with the renderer on the artwork pool.
@@ -362,6 +386,62 @@ impl PosterOverlayEngine for OverlayEngine {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(_) => Ok(()),
         }
+    }
+
+    async fn read_item_original(
+        &self,
+        connection_id: &str,
+        kind: ItemArtworkKind,
+        entity_id: &str,
+    ) -> AppResult<Option<Vec<u8>>> {
+        let (dir, name) = self.item_original_path(connection_id, kind, entity_id)?;
+        read_optional(&dir.join(name)).await
+    }
+
+    async fn store_item_original(
+        &self,
+        connection_id: &str,
+        kind: ItemArtworkKind,
+        entity_id: &str,
+        bytes: Vec<u8>,
+    ) -> AppResult<()> {
+        let (dir, name) = self.item_original_path(connection_id, kind, entity_id)?;
+        write_atomic(&dir, &name, &bytes).await
+    }
+
+    async fn remove_item_original(
+        &self,
+        connection_id: &str,
+        kind: ItemArtworkKind,
+        entity_id: &str,
+    ) -> AppResult<()> {
+        // Deletion: the one captured image this key names, written by
+        // `store_item_original`, and its temp sibling. Callers remove it only
+        // after the image is back on the server or the server was seen
+        // showing one that is not Scryer's. No directory is removed.
+        let (dir, name) = self.item_original_path(connection_id, kind, entity_id)?;
+        remove_if_present(&dir.join(&name)).await?;
+        remove_if_present(&dir.join(temp_name(&name))).await
+    }
+
+    async fn render_item_badge(
+        &self,
+        request: ItemBadgeRenderRequest,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        let values = OverlayFields::default()
+            .with_countdown(Some(request.countdown))
+            .template_values();
+        self.on_pool("season or episode badge render", move |renderer| {
+            renderer.render_badge_push(
+                &request.original,
+                &values,
+                &request.input_hash,
+                request.shape,
+                format,
+            )
+        })
+        .await
     }
 
     fn has_marker(&self, bytes: &[u8]) -> bool {
