@@ -688,13 +688,20 @@ impl PosterOverlayRepository for PosterOverlayStore {
         // Walks the partial idx_poster_overlay_push_state_countdown, which
         // holds only the rows whose change key carries a countdown stamp;
         // the predicate is repeated literally so both engines match it. The
-        // library check is a primary-key lookup per row.
-        let sql = "SELECT DISTINCT p.title_id
+        // CROSS JOIN keeps SQLite on that index in title order from the
+        // keyset, checking each title's library by its primary key, and the
+        // GROUP BY folds a title's connections on that order without a sort,
+        // so a page stops after `limit` titles. Joined the other way it reads
+        // every title of the library and sorts them for each page. Postgres
+        // plans an explicit CROSS JOIN like any inner join.
+        let sql = "SELECT p.title_id
                      FROM poster_overlay_push_state p
-                     JOIN titles t ON t.id = p.title_id
-                    WHERE p.pushed_input_hash LIKE '%+%'
+                    CROSS JOIN titles t
+                    WHERE t.id = p.title_id
+                      AND p.pushed_input_hash LIKE '%+%'
                       AND p.title_id > {}
                       AND t.library_id = {}
+                    GROUP BY p.title_id
                     ORDER BY p.title_id
                     LIMIT {}";
         let args = [
@@ -1259,19 +1266,25 @@ impl PosterOverlayRepository for PosterOverlayStore {
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>> {
-        // Walks idx_poster_overlay_item_state_title; the library check is a
-        // primary-key lookup per row.
+        // Walks idx_poster_overlay_item_state_title in title order from the
+        // keyset; the GROUP BY folds a title's items on that order without a
+        // sort, so a page stops after `limit` titles. The CROSS JOIN keeps
+        // SQLite on that walk, checking each title's library by its primary
+        // key; joined the other way it reads every title of the library and
+        // sorts them for each page. Postgres plans an explicit CROSS JOIN like
+        // any inner join.
         let (join, filter) = if library_id.is_some() {
             (
-                " JOIN titles t ON t.id = i.title_id",
-                " AND t.library_id = {}",
+                " CROSS JOIN titles t",
+                " AND t.id = i.title_id AND t.library_id = {}",
             )
         } else {
             ("", "")
         };
         let sql = format!(
-            "SELECT DISTINCT i.title_id FROM poster_overlay_item_state i{join}
+            "SELECT i.title_id FROM poster_overlay_item_state i{join}
               WHERE i.title_id > {{}}{filter}
+              GROUP BY i.title_id
               ORDER BY i.title_id
               LIMIT {{}}"
         );

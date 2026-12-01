@@ -3471,6 +3471,133 @@ async fn store_walks_match_their_reference_statements() {
 }
 
 #[tokio::test]
+async fn title_walks_page_like_their_distinct_join_statements() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed_walks(&datastore).await;
+    // Badged items: several per title on some titles, across connections,
+    // and items of titles that are gone.
+    let now = Utc::now();
+    for n in 0..150u32 {
+        let title_id = if n < 140 {
+            format!("walk-{:03}", (n * 11) % 120)
+        } else {
+            format!("walk-gone-{n}")
+        };
+        let connection = ["walk-on", "walk-off"][(n % 2) as usize];
+        exec(
+            &datastore,
+            "INSERT INTO poster_overlay_item_state
+                 (connection_id, entity_kind, entity_id, title_id, updated_at)
+             VALUES ({}, 'episode', {}, {}, {})",
+            vec![
+                SqlArg::Text(connection.into()),
+                SqlArg::Text(format!("episode-{n}")),
+                SqlArg::Text(title_id),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await;
+    }
+    let store = PosterOverlayStore::new(datastore.clone());
+    let old_page = |sql: &'static str, args: Vec<SqlArg>| {
+        let datastore = datastore.clone();
+        async move {
+            SqlRuntime::fetch_all(datastore.read_exec(), sql, &args)
+                .await
+                .unwrap()
+                .iter()
+                .map(|row| row.text("title_id").unwrap())
+                .collect::<Vec<_>>()
+        }
+    };
+    const PAGE: usize = 5;
+    let limit = SqlArg::I64(PAGE as i64);
+
+    for library in [Some("walk-a"), Some("walk-b"), Some("walk-c"), None] {
+        // Each page of the store's walk equals the old statement's page from
+        // the same keyset.
+        let mut after: Option<String> = None;
+        let mut pages = 0;
+        loop {
+            let keyset = SqlArg::Text(after.clone().unwrap_or_default());
+            let walked = store
+                .list_item_state_title_ids(library, after.as_deref(), PAGE)
+                .await
+                .unwrap();
+            let expected = match library {
+                Some(library) => {
+                    old_page(
+                        "SELECT DISTINCT i.title_id FROM poster_overlay_item_state i
+                           JOIN titles t ON t.id = i.title_id
+                          WHERE i.title_id > {} AND t.library_id = {}
+                          ORDER BY i.title_id
+                          LIMIT {}",
+                        vec![keyset, SqlArg::Text(library.into()), limit.clone()],
+                    )
+                    .await
+                }
+                None => {
+                    old_page(
+                        "SELECT DISTINCT i.title_id FROM poster_overlay_item_state i
+                          WHERE i.title_id > {}
+                          ORDER BY i.title_id
+                          LIMIT {}",
+                        vec![keyset, limit.clone()],
+                    )
+                    .await
+                }
+            };
+            assert_eq!(walked, expected, "{library:?} after {after:?}");
+            let Some(last) = walked.last().cloned() else {
+                break;
+            };
+            after = Some(last);
+            pages += 1;
+        }
+        assert!(pages > 2, "{library:?} walked {pages} pages");
+
+        let Some(library) = library else {
+            continue;
+        };
+        let mut after: Option<String> = None;
+        let mut pages = 0;
+        loop {
+            let walked = store
+                .list_countdown_pushed_title_ids(library, after.as_deref(), PAGE)
+                .await
+                .unwrap();
+            let expected = old_page(
+                "SELECT DISTINCT p.title_id
+                   FROM poster_overlay_push_state p
+                   JOIN titles t ON t.id = p.title_id
+                  WHERE p.pushed_input_hash LIKE '%+%'
+                    AND p.title_id > {}
+                    AND t.library_id = {}
+                  ORDER BY p.title_id
+                  LIMIT {}",
+                vec![
+                    SqlArg::Text(after.clone().unwrap_or_default()),
+                    SqlArg::Text(library.into()),
+                    limit.clone(),
+                ],
+            )
+            .await;
+            assert_eq!(walked, expected, "{library} after {after:?}");
+            let Some(last) = walked.last().cloned() else {
+                break;
+            };
+            after = Some(last);
+            pages += 1;
+        }
+        assert!(pages > 1, "{library} walked {pages} pages");
+    }
+}
+
+#[tokio::test]
 async fn badge_inputs_match_the_fields_of_the_full_read() {
     let dir = tempfile::tempdir().unwrap();
     let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
