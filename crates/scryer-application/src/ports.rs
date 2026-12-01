@@ -2098,6 +2098,16 @@ pub trait TitleRepository: Send + Sync {
         Ok(false)
     }
 
+    /// [`Self::set_library_layout_applied`] for many titles in one write.
+    /// The default fans out per title; SQL stores write every title in one
+    /// transaction.
+    async fn set_library_layout_applied_for_titles(&self, title_ids: &[String]) -> AppResult<()> {
+        for title_id in title_ids {
+            self.set_library_layout_applied(title_id).await?;
+        }
+        Ok(())
+    }
+
     async fn list_without_external_ids(
         &self,
         facet: Option<MediaFacet>,

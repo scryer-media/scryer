@@ -1402,6 +1402,7 @@ export const deleteTitlesPreviewQuery = `query DeleteTitlesPreview($input: Delet
       fileCount
       sizeBytes
       previewFingerprint
+      fileId
     }
     bothNamesRequiresTypedConfirmation
   }

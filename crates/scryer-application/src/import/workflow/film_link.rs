@@ -106,19 +106,42 @@ pub(crate) async fn following_series_movie_link_ids(
     app: &AppUseCase,
     series_title_id: &str,
 ) -> AppResult<HashSet<String>> {
+    Ok(
+        following_series_movie_link_ids_for_titles(app, &[series_title_id.to_string()])
+            .await?
+            .remove(series_title_id)
+            .unwrap_or_default(),
+    )
+}
+
+/// [`following_series_movie_link_ids`] for many series at once, keyed by
+/// series title id; a series with none is left out. One read of the pairs,
+/// and one of their movie titles only when any pair is linked.
+pub(crate) async fn following_series_movie_link_ids_for_titles(
+    app: &AppUseCase,
+    series_title_ids: &[String],
+) -> AppResult<HashMap<String, HashSet<String>>> {
+    if series_title_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let wanted = series_title_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
     let records = app
         .services
         .catalog
         .shows
-        .list_film_file_links_for_titles(&[series_title_id.to_string()])
+        .list_film_file_links_for_titles(series_title_ids)
         .await?
         .into_iter()
         .filter(|record| {
-            record.series_title_id == series_title_id && record.state == FilmFileLinkState::Linked
+            wanted.contains(record.series_title_id.as_str())
+                && record.state == FilmFileLinkState::Linked
         })
         .collect::<Vec<_>>();
     if records.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(HashMap::new());
     }
     let mut movie_ids = records
         .iter()
@@ -136,11 +159,16 @@ pub(crate) async fn following_series_movie_link_ids(
         .filter(|title| title.monitored)
         .map(|title| title.id)
         .collect::<HashSet<_>>();
-    Ok(records
-        .into_iter()
-        .filter(|record| monitored.contains(&record.movie_title_id))
-        .map(|record| record.series_movie_link_id)
-        .collect())
+    let mut following = HashMap::<String, HashSet<String>>::new();
+    for record in records {
+        if monitored.contains(&record.movie_title_id) {
+            following
+                .entry(record.series_title_id)
+                .or_default()
+                .insert(record.series_movie_link_id);
+        }
+    }
+    Ok(following)
 }
 
 /// Load the series movie and both titles of a pair, without a permission
@@ -927,6 +955,33 @@ async fn follow_inner(
     }
 }
 
+/// Refuses placing `file`, held by `side`, into the other title when that
+/// title's bad files refuse it, the same check a follow makes. Nothing is
+/// retired, so only the file's content is judged.
+async fn refuse_bad_film_file_for_other_side(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    file: &TitleMediaFile,
+    side: FilmSide,
+) -> AppResult<()> {
+    let bad_files =
+        crate::post_download_gate::TitleBadFiles::for_title(&pair.title(side.other()).id);
+    match bad_files
+        .follow_refusal(
+            app,
+            None,
+            &crate::stored_paths::stored_path_to_path_buf(&file.file_path),
+        )
+        .await
+    {
+        Some(code) => Err(AppError::validation_refused(
+            code,
+            "the paired title's bad files keep the film file from being linked into it",
+        )),
+        None => Ok(()),
+    }
+}
+
 impl AppUseCase {
     /// Pair a series movie with the movie title of the same film so the two
     /// share one file through a hard link.
@@ -1016,9 +1071,11 @@ impl AppUseCase {
                 }
             }
             (SideFile::One(file), SideFile::None) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Series).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Series).await?;
             }
             (SideFile::None, SideFile::One(file)) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Movie).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Movie).await?;
             }
             (SideFile::None, SideFile::None) => {}

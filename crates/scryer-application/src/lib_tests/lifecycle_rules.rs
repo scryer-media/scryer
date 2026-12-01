@@ -61,9 +61,16 @@ pub(super) struct InMemoryLifecycleRuleRepo {
     revisions: Mutex<Vec<LifecycleRuleRevision>>,
     read_fault: Mutex<Option<LifecycleRuleReadFault>>,
     single_read_state: Mutex<Option<(LifecycleRuleState, Option<i64>)>>,
+    list_unreachable: std::sync::atomic::AtomicBool,
 }
 
 impl InMemoryLifecycleRuleRepo {
+    /// Make every subsequent listing of the rules fail, or stop doing so.
+    pub(super) fn fail_listing(&self, fail: bool) {
+        self.list_unreachable
+            .store(fail, std::sync::atomic::Ordering::SeqCst);
+    }
+
     /// Make every subsequent single-rule read fail this way.
     pub(super) async fn fail_rule_set_reads(&self, fault: LifecycleRuleReadFault) {
         *self.read_fault.lock().await = Some(fault);
@@ -137,6 +144,14 @@ impl InMemoryLifecycleRuleRepo {
 #[async_trait]
 impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
     async fn list_rule_sets(&self) -> AppResult<Vec<LifecycleRuleSet>> {
+        if self
+            .list_unreachable
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "lifecycle rule store is unreachable".to_string(),
+            ));
+        }
         Ok(self.rule_sets.lock().await.clone())
     }
 

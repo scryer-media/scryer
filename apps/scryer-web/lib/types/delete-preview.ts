@@ -108,6 +108,12 @@ export type LinkedFilmOtherTitlePreview = {
   fileCount: number | null;
   sizeBytes: number | null;
   previewFingerprint: string | null;
+  /**
+   * The other title's film file. A bulk delete can reach several film files
+   * of one title, so each is confirmed by its own file id. Null when hidden
+   * or when the title holds more than one film file.
+   */
+  fileId: string | null;
 };
 
 /**
@@ -123,6 +129,22 @@ export function linkedFilmOthersRemovable(
       other.titleId !== null &&
       other.previewFingerprint !== null,
   );
+}
+
+/**
+ * The other film files a multi-title both-names delete confirms. Each is named
+ * by its film file, so two film files of one other title stay distinct; a
+ * title that holds more than one film file is named by the title.
+ */
+export function linkedFilmOthersInput(
+  others: readonly LinkedFilmOtherTitlePreview[],
+): { id: string; previewFingerprint: string }[] {
+  return others.flatMap((other) => {
+    const id = other.fileId ?? other.titleId;
+    return id && other.previewFingerprint
+      ? [{ id, previewFingerprint: other.previewFingerprint }]
+      : [];
+  });
 }
 
 export type DeleteEpisodeFilePreviewResult = {

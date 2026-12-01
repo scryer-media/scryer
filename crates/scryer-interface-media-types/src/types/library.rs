@@ -931,6 +931,8 @@ pub struct LinkedFilmOtherTitlePreviewPayload {
     pub size_bytes: Option<i64>,
     /// Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
     pub preview_fingerprint: Option<String>,
+    /// The other title's film file, the id to send back with `previewFingerprint` in `linkedFilmOthers` for `BOTH_NAMES`; or null when hidden or when it holds more than one film file.
+    pub file_id: Option<ID>,
 }
 
 #[derive(SimpleObject, Clone)]
