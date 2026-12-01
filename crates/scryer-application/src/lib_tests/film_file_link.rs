@@ -318,6 +318,59 @@ async fn linking_hard_links_the_film_into_the_title_without_it() {
 }
 
 #[tokio::test]
+async fn linking_content_the_empty_title_marked_bad_places_nothing_and_records_no_pair() {
+    let mut fixture = PairFixture::new().await;
+    let (series_file_id, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"film the movie title refuses",
+            "1080p",
+        )
+        .await;
+    let proof = crate::fs_integrity::import_content_proof_async(&series_path)
+        .await
+        .expect("sample the film");
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    blocklist.entries.lock().await.push(BlocklistEntry {
+        id: "movie-bad-film".to_string(),
+        title_id: fixture.movie.id.clone(),
+        release_name: String::new(),
+        normalized_release_name: String::new(),
+        indexer_id: String::new(),
+        info_hash: None,
+        reason: Some("corrupted".to_string()),
+        created_at: chrono::Utc::now().to_rfc3339(),
+        content: Some(crate::media_issues::content_identity(&proof)),
+    });
+    fixture.app = fixture
+        .app
+        .with_test_overrides(|services| services.with_blocklist_repo(blocklist.clone()));
+
+    let error = fixture.link().await.expect_err("the link is refused");
+
+    assert_eq!(
+        refusal_code(&error),
+        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+    );
+    assert!(fixture.files(&fixture.movie).await.is_empty());
+    let entries = std::fs::read_dir(&fixture.movie_folder)
+        .expect("list the movie folder")
+        .count();
+    assert_eq!(entries, 0, "nothing was placed in the movie title's folder");
+    assert!(fixture.record().await.is_none(), "no pair is recorded");
+    let series_files = fixture.files(&fixture.series).await;
+    assert_eq!(
+        series_files.iter().map(|f| &f.id).collect::<Vec<_>>(),
+        vec![&series_file_id]
+    );
+    assert_eq!(
+        std::fs::read(&series_path).expect("read"),
+        b"film the movie title refuses"
+    );
+}
+
+#[tokio::test]
 async fn linking_with_neither_title_holding_the_film_records_the_pair_only() {
     let fixture = PairFixture::new().await;
     let record = fixture.link().await.expect("the pair is recorded");

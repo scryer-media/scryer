@@ -927,6 +927,33 @@ async fn follow_inner(
     }
 }
 
+/// Refuses placing `file`, held by `side`, into the other title when that
+/// title's bad files refuse it, the same check a follow makes. Nothing is
+/// retired, so only the file's content is judged.
+async fn refuse_bad_film_file_for_other_side(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    file: &TitleMediaFile,
+    side: FilmSide,
+) -> AppResult<()> {
+    let bad_files =
+        crate::post_download_gate::TitleBadFiles::for_title(&pair.title(side.other()).id);
+    match bad_files
+        .follow_refusal(
+            app,
+            None,
+            &crate::stored_paths::stored_path_to_path_buf(&file.file_path),
+        )
+        .await
+    {
+        Some(code) => Err(AppError::validation_refused(
+            code,
+            "the paired title's bad files keep the film file from being linked into it",
+        )),
+        None => Ok(()),
+    }
+}
+
 impl AppUseCase {
     /// Pair a series movie with the movie title of the same film so the two
     /// share one file through a hard link.
@@ -1016,9 +1043,11 @@ impl AppUseCase {
                 }
             }
             (SideFile::One(file), SideFile::None) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Series).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Series).await?;
             }
             (SideFile::None, SideFile::One(file)) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Movie).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Movie).await?;
             }
             (SideFile::None, SideFile::None) => {}
