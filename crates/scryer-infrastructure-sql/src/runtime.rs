@@ -23,7 +23,7 @@ const SQLITE_BUSY_RETRY_DELAYS: [Duration; 5] = [
     Duration::from_millis(500),
     Duration::from_millis(1000),
 ];
-const SQLITE_BUSY_RETRY_HARD_CAP: Duration = Duration::from_secs(120);
+const SQLITE_BUSY_RETRY_HARD_CAP: Duration = Duration::from_mins(2);
 
 #[derive(Clone)]
 pub enum StoreDatastore {
