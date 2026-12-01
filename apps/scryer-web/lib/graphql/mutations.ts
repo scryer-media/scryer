@@ -1018,6 +1018,10 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -1067,6 +1071,10 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -1115,6 +1123,10 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -2755,8 +2767,8 @@ export const updateTrackedRulePackMutation = `mutation UpdateTrackedRulePack($pa
   }
 }`;
 
-export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!) {
-  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision) {
+export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!, $tagFilters: [TrackedRulePackTagFilterInput!]) {
+  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision, tagFilters: $tagFilters) {
     packId
     revision
   }
@@ -2849,15 +2861,6 @@ export const setLifecycleRuleStateMutation = `mutation SetLifecycleRuleState($ru
   setLifecycleRuleState(ruleSetId: $ruleSetId, state: $state, confirmation: $confirmation) {
     id
     state
-  }
-}`;
-
-/// Turns a rule's deletion date on posters on or off. Display only: the
-/// rule's state and what it does are unchanged, and shipped rules accept it.
-export const setLifecycleRuleShowDeletionDateOnPostersMutation = `mutation SetLifecycleRuleShowDeletionDateOnPosters($ruleSetId: ID!, $show: Boolean!) {
-  setLifecycleRuleShowDeletionDateOnPosters(ruleSetId: $ruleSetId, show: $show) {
-    id
-    showDeletionDateOnPosters
   }
 }`;
 

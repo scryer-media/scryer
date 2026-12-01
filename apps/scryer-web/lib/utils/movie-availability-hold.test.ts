@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { movieAvailabilityHold } from "./movie-availability-hold.ts";
+import {
+  isHeldOnAvailability,
+  movieAvailabilityHold,
+} from "./movie-availability-hold.ts";
 import type { MovieAvailabilityRecord } from "../types/titles.ts";
 
 const translations: Record<string, string> = {
@@ -102,4 +105,22 @@ test("a reason code the client does not know shows no reason", () => {
   );
   assert.equal(hold?.reasonLabel, null);
   assert.equal(hold?.statusLabel, "Waiting");
+});
+
+test("only a wanted row held on availability withholds search", () => {
+  assert.equal(isHeldOnAvailability(waiting), true);
+  assert.equal(
+    isHeldOnAvailability({
+      ...waiting,
+      status: "unknown",
+      effectiveDate: null,
+    }),
+    true,
+  );
+  assert.equal(
+    isHeldOnAvailability({ ...waiting, status: "available" }),
+    false,
+  );
+  assert.equal(isHeldOnAvailability(null), false);
+  assert.equal(isHeldOnAvailability(undefined), false);
 });

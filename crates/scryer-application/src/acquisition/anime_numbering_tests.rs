@@ -14,6 +14,7 @@ use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, Episode, EpisodeType,
     MediaFacet, TaggedAlias, Title,
 };
+use std::assert_matches;
 
 const SERIES_NAME: &str = "Lantern Verge";
 const COUR_TITLES: [&str; 4] = [
@@ -1249,7 +1250,7 @@ fn an_exact_cour_pack_projects_only_its_closed_official_episode_set() {
 
 #[test]
 fn unqualified_complete_pack_with_distinct_official_and_community_readings_is_unresolved() {
-    assert!(matches!(
+    assert_matches!(
         resolve(
             &bridge(),
             &title(SERIES_NAME),
@@ -1259,14 +1260,14 @@ fn unqualified_complete_pack_with_distinct_official_and_community_readings_is_un
             None,
         ),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 }
 
 #[test]
 fn incomplete_cour_mapping_cannot_fall_back_to_official_collection_scope() {
     let mut incomplete = bridge();
     incomplete.seasons[2].episode_count = None;
-    assert!(matches!(
+    assert_matches!(
         resolve(
             &incomplete,
             &title(SERIES_NAME),
@@ -1276,7 +1277,7 @@ fn incomplete_cour_mapping_cannot_fall_back_to_official_collection_scope() {
             None,
         ),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 }
 
 #[test]
@@ -1451,21 +1452,18 @@ fn exact_entry_remains_authoritative_when_indexes_duplicate() {
             .episode_numbers,
         vec![34]
     );
-    assert!(matches!(
-        exact_cour_title_match(
+    assert!(matches!(exact_cour_title_match(
             SERIES_NAME,
             &duplicated,
             &["Lantern Verge Glass Meridian".to_string()],
-        ),
-        ExactCourTitleMatch::Unique(cour) if std::ptr::eq(cour, &duplicated.seasons[2])
-    ));
+        ), ExactCourTitleMatch::Unique(cour) if std::ptr::eq(cour, &duplicated.seasons[2])));
 }
 
 #[test]
 fn bounded_cour_packs_do_not_discard_conflicting_season_restrictions() {
     let mut pack = whole_pack(Some(2), &[1, 2]);
     pack.season_numbers = vec![2, 3];
-    assert!(matches!(
+    assert_matches!(
         resolve(
             &bridge(),
             &title(SERIES_NAME),
@@ -1475,9 +1473,9 @@ fn bounded_cour_packs_do_not_discard_conflicting_season_restrictions() {
             None
         ),
         NumberingResolution::UnresolvedPack
-    ));
+    );
     pack.season_numbers = vec![2];
-    assert!(matches!(
+    assert_matches!(
         resolve(
             &bridge(),
             &title(SERIES_NAME),
@@ -1487,7 +1485,7 @@ fn bounded_cour_packs_do_not_discard_conflicting_season_restrictions() {
             None
         ),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 }
 
 #[test]
@@ -1500,10 +1498,10 @@ fn explicit_cour_lists_keep_exact_coverage_and_reject_reused_catalog_ids() {
     let candidate = resolution.resolved().expect("closed cours two and three");
     assert_eq!(candidate.episode_numbers, (15..=36).collect::<Vec<_>>());
     episodes[26].id = episodes[14].id.clone();
-    assert!(matches!(
+    assert_matches!(
         resolve(&bridge(), &title(SERIES_NAME), &episodes, &pack, &[], None),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 }
 
 #[test]
@@ -1541,10 +1539,10 @@ fn multi_season_official_pack_disagreement_is_unresolved() {
     let mut pack = whole_pack(Some(1), &[]);
     pack.season_numbers = vec![1, 2];
     pack.is_multi_season = true;
-    assert!(matches!(
+    assert_matches!(
         resolve(&bridge(), &title(SERIES_NAME), &episodes, &pack, &[], None),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 }
 
 #[test]
@@ -1566,7 +1564,7 @@ fn only_explicit_series_packs_preserve_unqualified_scope() {
 
     let mut extra = whole_pack(Some(3), &[]);
     extra.is_season_extra = true;
-    assert!(matches!(
+    assert_matches!(
         resolve(
             &bridge(),
             &title(SERIES_NAME),
@@ -1576,7 +1574,7 @@ fn only_explicit_series_packs_preserve_unqualified_scope() {
             None
         ),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 }
 
 #[test]
@@ -1663,17 +1661,17 @@ fn whole_cour_packs_reject_missing_duplicate_and_cross_season_catalog_rows() {
         .into_iter()
         .filter(|episode| episode.id != "ep-28")
         .collect::<Vec<_>>();
-    assert!(matches!(
+    assert_matches!(
         resolve(&bridge(), &title(SERIES_NAME), &missing, &pack, &[], None),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 
     let mut duplicate = official_episodes(true);
     duplicate.push(duplicate[26].clone());
-    assert!(matches!(
+    assert_matches!(
         resolve(&bridge(), &title(SERIES_NAME), &duplicate, &pack, &[], None),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 
     let mut split = bridge();
     split.seasons[2].ranges = vec![
@@ -1695,10 +1693,10 @@ fn whole_cour_packs_reject_missing_duplicate_and_cross_season_catalog_rows() {
     let mut multi_season = official_episodes(true);
     multi_season
         .extend((1..=5).map(|number| episode(&format!("split-{number}"), 2, number, None, "")));
-    assert!(matches!(
+    assert_matches!(
         resolve(&split, &title(SERIES_NAME), &multi_season, &pack, &[], None),
         NumberingResolution::UnresolvedPack
-    ));
+    );
 }
 
 // ── TVDB alternate-order bridges (non-anime series) ───────────────────────
@@ -1710,6 +1708,7 @@ fn whole_cour_packs_reject_missing_duplicate_and_cross_season_catalog_rows() {
 
 mod alternate_order {
     use super::*;
+    use std::assert_matches;
 
     const ALT_SERIES_NAME: &str = "Harbor Kiln";
     const OFFICIAL_EPISODE_TITLES: [&str; 5] = [
@@ -1824,10 +1823,7 @@ mod alternate_order {
         // order.
         let parsed = alternate_parse("Harbor Kiln S01E27E28 1080p WEB-DL", 1, &[27, 28]);
         let resolution = resolve_alternate(&series_title(), &parsed, false);
-        assert!(
-            matches!(resolution, NumberingResolution::Unchanged),
-            "{resolution:?}"
-        );
+        assert_matches!(resolution, NumberingResolution::Unchanged, "{resolution:?}");
     }
 
     /// The regression guard for the veto above: a plain official-numbered
@@ -1837,10 +1833,7 @@ mod alternate_order {
     fn a_plain_official_release_of_a_bridged_series_is_left_unchanged() {
         let parsed = alternate_parse("Harbor Kiln S01E05 1080p WEB-DL", 1, &[5]);
         let resolution = resolve_alternate(&series_title(), &parsed, false);
-        assert!(
-            matches!(resolution, NumberingResolution::Unchanged),
-            "{resolution:?}"
-        );
+        assert_matches!(resolution, NumberingResolution::Unchanged, "{resolution:?}");
         assert!(resolution.resolved().is_none(), "{resolution:?}");
         assert!(!resolution.is_ambiguous(), "{resolution:?}");
     }
@@ -1852,10 +1845,7 @@ mod alternate_order {
         // literal reading simply stands.
         let parsed = alternate_parse("Harbor Kiln S01E27 Tin Roof Choir 1080p WEB-DL", 1, &[27]);
         let resolution = resolve_alternate(&series_title(), &parsed, false);
-        assert!(
-            matches!(resolution, NumberingResolution::Unchanged),
-            "{resolution:?}"
-        );
+        assert_matches!(resolution, NumberingResolution::Unchanged, "{resolution:?}");
     }
 
     #[test]
@@ -2374,14 +2364,11 @@ fn a_trailing_article_canonical_is_still_the_franchise() {
         exact_cour_title_match(canonical, &bridge, std::slice::from_ref(&projected)),
         ExactCourTitleMatch::None
     ));
-    assert!(matches!(
-        exact_cour_title_match(
+    assert!(matches!(exact_cour_title_match(
             canonical,
             &bridge,
             &[projected.clone(), "Ember Circuit".to_string()]
-        ),
-        ExactCourTitleMatch::Unique(cour) if cour.index == 2
-    ));
+        ), ExactCourTitleMatch::Unique(cour) if cour.index == 2));
     assert_eq!(
         resolve(
             &bridge,

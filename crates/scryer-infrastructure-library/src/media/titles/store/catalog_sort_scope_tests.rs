@@ -914,6 +914,27 @@ async fn assert_sqlite_sort_plans(datastore: &StoreDatastore, state: &str) {
             "{state}: {key:?} should not scan every file: {plan:?}"
         );
     }
+    // Each library's managed bytes are summed from the file index alone.
+    let (sql, args) = library_managed_bytes_sql(
+        TitleCatalogSqlDialect::Sqlite,
+        &[
+            movie.clone(),
+            scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        ],
+    );
+    let plan = sqlite_plan(datastore, &sql, &args).await;
+    assert!(
+        plan.iter()
+            .any(|detail| detail.contains("COVERING INDEX idx_media_files_title_path_size")),
+        "{state}: library bytes should read files from the covering index: {plan:?}"
+    );
+    assert!(
+        !plan.iter().any(|detail| {
+            (detail.starts_with("SCAN mf") || detail.starts_with("SEARCH mf"))
+                && !detail.contains("COVERING INDEX")
+        }),
+        "{state}: library bytes should not read the file rows: {plan:?}"
+    );
 }
 
 #[tokio::test]

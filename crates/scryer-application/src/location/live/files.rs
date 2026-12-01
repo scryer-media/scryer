@@ -87,7 +87,7 @@ impl crate::AppUseCase {
                 manifest
             }
         };
-        let files = manifest.get(title_id).map(Vec::as_slice).unwrap_or(&[]);
+        let files = manifest.get(title_id).map_or_default(Vec::as_slice);
         let offset = usize::try_from(offset.max(0)).unwrap_or(usize::MAX);
         let page: Vec<_> = files.iter().skip(offset).take(50).collect();
         let sources: Vec<_> = page.iter().map(|file| file.source_path.clone()).collect();
@@ -219,15 +219,13 @@ mod tests {
         store.insert_operation(operation.clone());
         app.services.library.location_operations = store.clone();
         let hub = &app.runtime.library.location_runners.transfers;
-        let files: Vec<_> = (0..120)
-            .map(|index| RootMoveFileExecution {
-                media_file_id: None,
-                source_path: format!("/source/{index}.mkv"),
-                destination_path: format!("/destination/{index}.mkv"),
-                size_bytes: 100,
-                source_content: None,
-            })
-            .collect();
+        let files: Vec<_> = Vec::from_fn(120, |index| RootMoveFileExecution {
+            media_file_id: None,
+            source_path: format!("/source/{index}.mkv"),
+            destination_path: format!("/destination/{index}.mkv"),
+            size_bytes: 100,
+            source_content: None,
+        });
         let plan = RootMoveExecutionPlan {
             titles: vec![crate::location::root_move::RootMoveTitleExecution {
                 title_id: "title".into(),

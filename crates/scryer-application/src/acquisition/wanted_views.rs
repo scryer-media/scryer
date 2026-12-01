@@ -1,6 +1,8 @@
 //! Derived wanted/upgrades views. The Missing and Upgrades tabs
 //! read the SAME derived target set the convergence cursor rotates over
-//! (`derive_missing_targets` / `compute_cutoff_unmet_items`), joined to the
+//! (`derive_missing_targets_for_search` / `compute_cutoff_unmet_items`), and
+//! the Waiting tab the movies held behind their availability gate
+//! (`derive_held_movies`), each joined to the
 //! activity-driven state row when one exists and enriched with the per-scope
 //! convergence progress the UI shows instead of a search cadence. Convergence is
 //! derived for a whole page in ONE coverage round-trip (#12): resolve each scope's
@@ -22,7 +24,7 @@ use scryer_domain::{
 
 use super::*;
 use crate::acquisition::convergence::convergence_scope_key;
-use crate::acquisition::targets::AcquisitionTarget;
+use crate::acquisition::targets::{AcquisitionTarget, HeldMovie};
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::LifecycleSearchJobRunCreation;
 
@@ -85,6 +87,10 @@ pub struct WantedScopeView {
     /// Number of saved fallback candidates keyed to this scope.
     pub standby_count: i64,
     pub convergence: WantedViewConvergence,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability gate has not opened. Set on every row of the Waiting view
+    /// and `None` on every scope search acts on: a held movie is not a target.
+    pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
 /// Resolved `(fingerprint, facet, routed indexers)` for one title — identical
@@ -98,7 +104,10 @@ struct TitleConvergenceContext {
 
 fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -> Option<i64> {
     match kind {
-        WantedKind::Missing => Some(now.timestamp().div_euclid(60)),
+        // Both sides of the availability gate move with the clock.
+        WantedKind::Missing | WantedKind::AwaitingAvailability => {
+            Some(now.timestamp().div_euclid(60))
+        }
         WantedKind::CutoffUpgrade => None,
     }
 }
@@ -121,6 +130,10 @@ mod wanted_projection_time_bucket_tests {
             Some(2)
         );
         assert_eq!(
+            wanted_projection_time_bucket(WantedKind::AwaitingAvailability, after),
+            Some(2)
+        );
+        assert_eq!(
             wanted_projection_time_bucket(WantedKind::CutoffUpgrade, after),
             None
         );
@@ -131,7 +144,9 @@ impl AppUseCase {
     /// One page of the derived Missing/Upgrades view. Mirrors the
     /// cutoff-unmet authorization: results are limited to the actor's authorized
     /// libraries. `MISSING` derives from the same fileless-scope query the cursor
-    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute. Both join the state
+    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute;
+    /// `AWAITING_AVAILABILITY` lists the movies held behind their availability
+    /// gate, from the same query but only when asked for. All join the state
     /// row (excluding paused/grabbed-active scopes), enrich title/library names,
     /// sort deterministically, then slice — the convergence progress for the sliced
     /// page is derived in one batched coverage round-trip.
@@ -267,10 +282,16 @@ impl AppUseCase {
             let started_at = Instant::now();
             let mut rows = match kind {
                 WantedKind::Missing => self
-                    .derive_missing_targets(&now)
+                    .derive_missing_targets_for_search(&now, None, true)
                     .await?
                     .into_iter()
                     .map(missing_target_to_view)
+                    .collect::<Vec<_>>(),
+                WantedKind::AwaitingAvailability => self
+                    .derive_held_movies(&now)
+                    .await?
+                    .into_iter()
+                    .map(held_movie_to_view)
                     .collect::<Vec<_>>(),
                 WantedKind::CutoffUpgrade => self
                     .cutoff_unmet_items_under_build_lock()
@@ -600,8 +621,10 @@ impl AppUseCase {
         if page.is_empty() {
             return Ok(());
         }
+        // A held movie is not searched, so it has no coverage to derive.
         let scopes: Vec<(String, String)> = page
             .iter()
+            .filter(|view| view.availability_hold.is_none())
             .map(|view| (view.title_id.clone(), view.scope_key.clone()))
             .collect();
         let by_scope = self.page_convergence_by_scope_key(&scopes).await;
@@ -689,15 +712,12 @@ impl AppUseCase {
                 continue;
             };
             let routed = &context.routed_indexer_ids;
-            let covered: HashSet<&str> = coverage_by_scope
-                .get(scope_key)
-                .map(|rows| {
-                    rows.iter()
-                        .filter(|row| row.fingerprint == context.fingerprint)
-                        .map(|row| row.indexer_id.as_str())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let covered: HashSet<&str> = coverage_by_scope.get(scope_key).map_or_default(|rows| {
+                rows.iter()
+                    .filter(|row| row.fingerprint == context.fingerprint)
+                    .map(|row| row.indexer_id.as_str())
+                    .collect()
+            });
             let covered_count = routed
                 .iter()
                 .filter(|id| covered.contains(id.as_str()))
@@ -813,6 +833,34 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
+    }
+}
+
+/// A movie held behind its availability gate as a view row. It is cold, and
+/// its convergence stays at the placeholder: nothing searches it.
+fn held_movie_to_view(movie: HeldMovie) -> WantedScopeView {
+    WantedScopeView {
+        scope_key: movie.scope_key,
+        title_id: movie.title_id,
+        library_id: movie.library_id,
+        facet: movie.facet,
+        media_type: "movie".to_string(),
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        title_name: None,
+        title_slug: None,
+        library_name: None,
+        library_slug: None,
+        is_hot: false,
+        state: None,
+        landed_bar: None,
+        standby_count: 0,
+        convergence: pending_convergence(),
+        availability_hold: Some(movie.availability),
     }
 }
 
@@ -847,6 +895,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
     })
 }
 
@@ -2134,6 +2183,9 @@ impl AppUseCase {
         let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
         let scopes = current
             .iter()
+            // A movie held behind its availability gate is listed in the
+            // Waiting view, never searched by a bulk search over it.
+            .filter(|view| view.availability_hold.is_none())
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
             .filter(|view| authorized_ids.contains(&view.library_id))
             .filter(|view| {
@@ -2758,16 +2810,10 @@ impl AppUseCase {
         AcquisitionSearchJobView {
             id: run.id.clone(),
             state,
-            total: progress.as_ref().map(|p| p.total as i32).unwrap_or(0),
-            processed: progress.as_ref().map(|p| p.processed as i32).unwrap_or(0),
-            grabbed_count: progress
-                .as_ref()
-                .map(|p| p.grabbed_count as i32)
-                .unwrap_or(0),
-            failed_count: progress
-                .as_ref()
-                .map(|p| p.failed_count as i32)
-                .unwrap_or(0),
+            total: progress.as_ref().map_or_default(|p| p.total as i32),
+            processed: progress.as_ref().map_or_default(|p| p.processed as i32),
+            grabbed_count: progress.as_ref().map_or_default(|p| p.grabbed_count as i32),
+            failed_count: progress.as_ref().map_or_default(|p| p.failed_count as i32),
             current_title: progress.and_then(|p| p.current_title),
             started_at: run.started_at.to_rfc3339(),
             finished_at: run.completed_at.map(|at| at.to_rfc3339()),

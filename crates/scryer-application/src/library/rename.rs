@@ -1807,28 +1807,59 @@ impl AppUseCase {
                 return;
             }
         };
-        for record in &records {
-            let renamed_film = renamed.iter().find_map(|(file_id, title_id, _)| {
-                let side = if *title_id == record.series_title_id {
-                    FilmSide::Series
-                } else if *title_id == record.movie_title_id {
-                    FilmSide::Movie
-                } else {
-                    return None;
-                };
-                let file = files.get(*file_id)?;
-                crate::import_workflow::film_link::is_film_file(
-                    side,
-                    &record.series_movie_link_id,
-                    file,
-                )
-                .then_some((side, *file_id))
-            });
-            let Some((side, file_id)) = renamed_film else {
-                continue;
-            };
+        // Each title's renamed files, in the order they were renamed.
+        let mut renamed_by_title = HashMap::<&str, Vec<(usize, &str)>>::new();
+        for (index, (file_id, title_id, _)) in renamed.iter().enumerate() {
+            renamed_by_title
+                .entry(*title_id)
+                .or_default()
+                .push((index, *file_id));
+        }
+        // Each record's first renamed film file, on either side.
+        let followed = records
+            .iter()
+            .filter_map(|record| {
+                [
+                    (record.series_title_id.as_str(), FilmSide::Series),
+                    (record.movie_title_id.as_str(), FilmSide::Movie),
+                ]
+                .into_iter()
+                .flat_map(|(title_id, side)| {
+                    renamed_by_title
+                        .get(title_id)
+                        .into_iter()
+                        .flatten()
+                        .map(move |(index, file_id)| (*index, side, *file_id))
+                })
+                .filter(|(_, side, file_id)| {
+                    files.get(*file_id).is_some_and(|file| {
+                        crate::import_workflow::film_link::is_film_file(
+                            *side,
+                            &record.series_movie_link_id,
+                            file,
+                        )
+                    })
+                })
+                .min_by_key(|(index, _, _)| *index)
+                .map(|(_, side, file_id)| (record, side, file_id))
+            })
+            .collect::<Vec<_>>();
+        if followed.is_empty() {
+            return;
+        }
+        let pairs = crate::import_workflow::film_link::load_film_pairs(
+            self,
+            &followed
+                .iter()
+                .map(|(record, _, _)| *record)
+                .collect::<Vec<_>>(),
+        )
+        .await;
+        // Whether each facet's library renames, read once per facet.
+        let mut rename_enabled = HashMap::<MediaFacet, bool>::new();
+        for ((_, side, file_id), pair) in followed.into_iter().zip(pairs) {
             if let Err(error) = self
-                .follow_rename_into_paired_title(actor, record, side)
+                .follow_rename_into_paired_title(actor, pair, side, &mut rename_enabled)
                 .await
             {
                 tracing::warn!(error = %error, file_id = %file_id, "could not rename the paired film file");
@@ -1839,15 +1870,22 @@ impl AppUseCase {
     async fn follow_rename_into_paired_title(
         &self,
         actor: &User,
-        record: &crate::FilmFileLink,
+        pair: AppResult<crate::import_workflow::film_link::FilmPair>,
         side: crate::import_workflow::film_link::FilmSide,
+        rename_enabled: &mut HashMap<MediaFacet, bool>,
     ) -> AppResult<()> {
         use crate::import_workflow::film_link::{self, SideFile};
-        let pair =
-            film_link::load_film_pair(self, &record.series_movie_link_id, &record.movie_title_id)
-                .await?;
+        let pair = pair?;
         let other = pair.title(side.other());
-        if !self.resolve_rename_enabled(&other.facet).await? {
+        let enabled = match rename_enabled.get(&other.facet) {
+            Some(enabled) => *enabled,
+            None => {
+                let enabled = self.resolve_rename_enabled(&other.facet).await?;
+                rename_enabled.insert(other.facet.clone(), enabled);
+                enabled
+            }
+        };
+        if !enabled {
             return Ok(());
         }
         let SideFile::One(paired) = film_link::side_film_file(self, &pair, side.other()).await?
@@ -5245,6 +5283,8 @@ struct RenameCommonTokens {
     video_codec: String,
     audio_codec: String,
     audio_channels: String,
+    audio_languages: String,
+    video_bit_depth: String,
     group: String,
     extension: String,
 }
@@ -5747,6 +5787,8 @@ fn insert_common_rename_tokens(tokens: &mut BTreeMap<String, String>, common: Re
     tokens.insert("video_codec".to_string(), common.video_codec);
     tokens.insert("audio_codec".to_string(), common.audio_codec);
     tokens.insert("audio_channels".to_string(), common.audio_channels);
+    tokens.insert("audio_languages".to_string(), common.audio_languages);
+    tokens.insert("video_bit_depth".to_string(), common.video_bit_depth);
     tokens.insert("group".to_string(), common.group);
     tokens.insert("ext".to_string(), common.extension);
 }
@@ -5779,6 +5821,8 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
             | "season"
@@ -5807,6 +5851,8 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
     ) || TITLE_EXTERNAL_ID_TOKENS
@@ -5900,6 +5946,8 @@ pub(crate) struct RenameMediaEvidence {
     video_codec_parsed: Option<crate::release_parser::VideoCodec>,
     audio_codec_parsed: Option<String>,
     audio_channels_parsed: Option<String>,
+    audio_languages: Vec<String>,
+    video_bit_depth: Option<i32>,
     release_group: Option<String>,
     edition: Option<String>,
 }
@@ -5926,6 +5974,8 @@ impl RenameMediaEvidence {
             video_codec_parsed: media_file.video_codec_parsed,
             audio_codec_parsed: non_empty_owned(media_file.audio_codec_parsed.clone()),
             audio_channels_parsed: non_empty_owned(media_file.audio_channels_parsed.clone()),
+            audio_languages: media_file.audio_languages.clone(),
+            video_bit_depth: media_file.video_bit_depth,
             release_group: non_empty_owned(media_file.release_group.clone()),
             edition: non_empty_owned(media_file.edition.clone()),
         }
@@ -5950,6 +6000,8 @@ impl RenameMediaEvidence {
             video_hdr_format: non_empty_owned(analysis.video_hdr_format.clone()),
             dovi_profile: analysis.dovi_profile,
             dovi_bl_compat_id: analysis.dovi_bl_compat_id,
+            audio_languages: analysis.audio_languages.clone(),
+            video_bit_depth: analysis.video_bit_depth,
             ..Self::default()
         }
     }
@@ -5993,6 +6045,8 @@ fn resolve_rename_common_metadata_from_evidence(
         video_codec_parsed,
         audio_codec_parsed,
         audio_channels_parsed,
+        audio_languages,
+        video_bit_depth,
         release_group,
         edition,
     } = evidence;
@@ -6045,6 +6099,17 @@ fn resolve_rename_common_metadata_from_evidence(
                 .flatten()
         })
         .unwrap_or_default();
+    let audio_languages = crate::media::language::normalize_detected_audio_languages(
+        audio_languages.iter().map(String::as_str),
+    )
+    .iter()
+    .map(|code| code.to_ascii_uppercase())
+    .collect::<Vec<_>>()
+    .join("+");
+    let video_bit_depth = video_bit_depth
+        .filter(|depth| *depth > 0)
+        .map(|depth| depth.to_string())
+        .unwrap_or_default();
     let group = release_group
         .or_else(|| parsed_current.release_group.clone())
         .unwrap_or_default();
@@ -6065,6 +6130,8 @@ fn resolve_rename_common_metadata_from_evidence(
             video_codec,
             audio_codec,
             audio_channels,
+            audio_languages,
+            video_bit_depth,
             group,
             extension: extension.to_string(),
         },

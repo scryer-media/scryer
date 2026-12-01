@@ -1,6 +1,7 @@
 //! Full hashes: what answers an ask, what a read records, and what it never
 //! records, on synthetic files and a fake table.
 
+use std::assert_matches;
 use std::sync::atomic::AtomicUsize;
 
 use super::*;
@@ -127,8 +128,8 @@ async fn a_file_with_no_row_is_answered_from_the_cache_while_it_fits() {
     assert_eq!(fixture.reads(), 1);
 
     let second = fixture.disk.full_hash(fixture.rowless()).await;
-    assert!(
-        matches!(second, FullHashAnswer::Cached(ref known) if known.blake3 == expected_blake3())
+    assert_matches!(
+        second, FullHashAnswer::Cached(ref known) if known.blake3 == expected_blake3()
     );
     assert_eq!(fixture.reads(), 1, "the second ask read nothing");
     assert_eq!(
@@ -139,10 +140,10 @@ async fn a_file_with_no_row_is_answered_from_the_cache_while_it_fits() {
     assert!(fixture.store.recorded().is_empty());
 
     fixture.set_modified(1_000_000);
-    assert!(matches!(
+    assert_matches!(
         fixture.disk.full_hash(fixture.rowless()).await,
         FullHashAnswer::Read(_)
-    ));
+    );
     assert_eq!(
         fixture.reads(),
         2,
@@ -159,7 +160,7 @@ async fn a_stored_hash_answers_while_the_file_fits_its_mark_and_is_read_again_on
     );
 
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(matches!(answer, FullHashAnswer::Stored(ref known) if known.blake3 == "stored-hash"));
+    assert_matches!(answer, FullHashAnswer::Stored(ref known) if known.blake3 == "stored-hash");
     assert_eq!(fixture.reads(), 0);
     assert!(
         fixture.store.recorded().is_empty(),
@@ -168,7 +169,7 @@ async fn a_stored_hash_answers_while_the_file_fits_its_mark_and_is_read_again_on
 
     fixture.set_modified(1_000_000);
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3()));
+    assert_matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3());
     assert_eq!(fixture.reads(), 1);
     let recorded = fixture.store.recorded();
     assert_eq!(recorded.len(), 1);
@@ -190,13 +191,13 @@ async fn a_hash_stored_without_a_mark_is_read_once_and_recorded_with_one() {
         .holds(&Fixture::row(), fixture.stored("unmarked-hash", None));
 
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3()));
+    assert_matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3());
     assert_eq!(fixture.reads(), 1);
     assert_eq!(fixture.store.recorded().len(), 1);
 
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(
-        matches!(answer, FullHashAnswer::Stored(ref known) if known.blake3 == expected_blake3())
+    assert_matches!(
+        answer, FullHashAnswer::Stored(ref known) if known.blake3 == expected_blake3()
     );
     assert_eq!(fixture.reads(), 1, "the recorded mark answers the next ask");
 }
@@ -254,7 +255,7 @@ async fn a_file_that_changes_while_it_is_read_records_nothing() {
 
         let answer = fixture.disk.full_hash(ask).await;
         assert!(touched.load(std::sync::atomic::Ordering::SeqCst));
-        assert!(matches!(answer, FullHashAnswer::Changed), "{answer:?}");
+        assert_matches!(answer, FullHashAnswer::Changed, "{answer:?}");
         assert!(fixture.store.recorded().is_empty());
         assert_eq!(fixture.disk.inner.cache.hashes.len(), 0);
     }
@@ -265,10 +266,7 @@ async fn a_cancelled_ask_reads_nothing_and_records_nothing() {
     let fixture = fixture();
     let ask = fixture.of_row().cancel(Cancel::when(|| true));
 
-    assert!(matches!(
-        fixture.disk.full_hash(ask).await,
-        FullHashAnswer::Cancelled
-    ));
+    assert_matches!(fixture.disk.full_hash(ask).await, FullHashAnswer::Cancelled);
     assert!(fixture.store.recorded().is_empty());
     assert_eq!(fixture.disk.inner.cache.hashes.len(), 0);
 }
@@ -276,10 +274,10 @@ async fn a_cancelled_ask_reads_nothing_and_records_nothing() {
 #[tokio::test]
 async fn a_change_through_the_owner_forgets_the_cached_hash() {
     let fixture = fixture();
-    assert!(matches!(
+    assert_matches!(
         fixture.disk.full_hash(fixture.rowless()).await,
         FullHashAnswer::Read(_)
-    ));
+    );
     assert_eq!(fixture.disk.inner.cache.hashes.len(), 1);
 
     fixture
@@ -289,10 +287,10 @@ async fn a_change_through_the_owner_forgets_the_cached_hash() {
     assert_eq!(fixture.disk.inner.cache.hashes.len(), 0);
     std::fs::write(&fixture.path, BYTES).unwrap();
 
-    assert!(matches!(
+    assert_matches!(
         fixture.disk.full_hash(fixture.rowless()).await,
         FullHashAnswer::Read(_)
-    ));
+    );
     assert_eq!(fixture.reads(), 2);
 }
 
@@ -439,13 +437,13 @@ async fn a_quick_check_samples_both_files_live_and_reads_neither_whole() {
         "a quick check stores nothing"
     );
     let missing = fixture.path.with_file_name("Fixture Show - 02.mkv");
-    assert!(matches!(
+    assert_matches!(
         fixture
             .disk
             .check(fixture.path.as_path(), missing.as_path(), Depth::Quick)
             .await,
         Check::Unread(_)
-    ));
+    );
 }
 
 #[tokio::test]
@@ -526,13 +524,13 @@ async fn one_catalog_file_is_held_to_its_recorded_hash_and_with_none_the_read_is
         "the record fits, so nothing is read again"
     );
     let missing = fixture.path.with_file_name("Fixture Show - 02.mkv");
-    assert!(matches!(
+    assert_matches!(
         fixture
             .disk
             .check_against(missing.as_path(), Some(&expected_blake3()))
             .await,
         Check::Unread(_)
-    ));
+    );
 }
 
 #[test]

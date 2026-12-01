@@ -10694,6 +10694,11 @@ pub trait MediaFileRepository: Send + Sync {
         title_id: &str,
     ) -> AppResult<Vec<String>>;
 
+    /// The episodes of `title_id` that a live media file is linked to, each
+    /// once, in no particular order.
+    async fn list_episode_ids_with_files_for_title(&self, title_id: &str)
+    -> AppResult<Vec<String>>;
+
     /// The files of `title_id` that may hold a film: with
     /// `Some(series_movie_link_id)`, the files mapped to that series movie;
     /// with `None`, the files mapped to no series movie. Callers still check
@@ -12370,29 +12375,6 @@ pub trait LifecycleRuleSetRepository: Send + Sync {
         ))
     }
 
-    /// Turns posters showing the rule's deletion dates on or off. Returns
-    /// whether the stored value changed; a missing row changes nothing. The
-    /// state is untouched.
-    async fn set_rule_set_show_deletion_date_on_posters(
-        &self,
-        _id: &str,
-        _show: bool,
-        _updated_at: DateTime<Utc>,
-    ) -> AppResult<bool> {
-        Err(AppError::Repository(
-            "lifecycle rule poster dates are not configured".into(),
-        ))
-    }
-
-    /// Whether any rule's candidates count on posters: it shows deletion
-    /// dates, is enabled, and its deletion is confirmed for the revision in
-    /// force.
-    async fn any_rule_set_shows_deletion_dates(&self) -> AppResult<bool> {
-        Err(AppError::Repository(
-            "lifecycle rule poster dates are not configured".into(),
-        ))
-    }
-
     /// Atomically write a rule's state, clear the edited-since-enabled flag,
     /// and set its deletion confirmation in the same statement.
     ///
@@ -12629,9 +12611,8 @@ pub trait LifecycleCandidateRepository: Send + Sync {
     ) -> AppResult<bool>;
 
     /// For each subject of `title_ids`, the earliest `due_at` of the
-    /// candidates that will delete it, from rule sets that show deletion
-    /// dates on posters. One row per subject, in no particular order; any
-    /// number of ids is accepted.
+    /// candidates that will delete it. One row per subject, in no particular
+    /// order; any number of ids is accepted.
     ///
     /// A candidate counts only while it is observing, pending action, due or
     /// executing, is neither held nor in conflict, belongs to the revision in

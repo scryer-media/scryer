@@ -38,7 +38,8 @@ impl PosterOverlayMutations {
         Ok(true)
     }
 
-    /// Change the safety-net reconcile interval.
+    /// Change the safety-net reconcile interval, and whether lifecycle
+    /// deletion dates show on posters.
     async fn update_poster_overlay_settings(
         &self,
         ctx: &Context<'_>,
@@ -48,7 +49,7 @@ impl PosterOverlayMutations {
         let actor = actor_from_ctx(ctx)?;
         let interval = u64::try_from(input.reconcile_interval_seconds).unwrap_or(0);
         let settings = app
-            .update_poster_overlay_settings(&actor, interval)
+            .update_poster_overlay_settings(&actor, interval, input.show_deletion_dates)
             .await
             .map_err(to_gql_error)?;
         Ok(settings.into())

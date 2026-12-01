@@ -238,7 +238,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings> {
         let row = SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT reconcile_interval_seconds
+            "SELECT reconcile_interval_seconds, show_deletion_dates
                FROM poster_overlay_settings WHERE id = {}",
             &[SqlArg::Text(SETTINGS_ID.into())],
         )
@@ -252,6 +252,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 0 => defaults.reconcile_interval_seconds,
                 seconds => seconds,
             },
+            show_deletion_dates: row.bool("show_deletion_dates")?,
         })
     }
 
@@ -260,14 +261,16 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &self.datastore,
             "save_poster_overlay_settings",
             "INSERT INTO poster_overlay_settings
-                (id, reconcile_interval_seconds, updated_at)
-             VALUES ({}, {}, {})
+                (id, reconcile_interval_seconds, show_deletion_dates, updated_at)
+             VALUES ({}, {}, {}, {})
              ON CONFLICT (id) DO UPDATE SET
                 reconcile_interval_seconds = excluded.reconcile_interval_seconds,
+                show_deletion_dates = excluded.show_deletion_dates,
                 updated_at = excluded.updated_at",
             vec![
                 SqlArg::Text(SETTINGS_ID.into()),
                 SqlArg::I64(i64::try_from(settings.reconcile_interval_seconds).unwrap_or(i64::MAX)),
+                SqlArg::Bool(settings.show_deletion_dates),
                 SqlArg::Timestamp(Utc::now()),
             ],
         )

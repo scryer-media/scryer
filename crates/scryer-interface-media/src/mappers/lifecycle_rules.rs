@@ -167,7 +167,6 @@ pub fn from_lifecycle_rule_set(
         max_titles_per_run: rule_set
             .max_titles_per_run
             .map(|max| i32::try_from(max).unwrap_or(i32::MAX)),
-        show_deletion_date_on_posters: rule_set.show_deletion_date_on_posters,
         next_run_at,
         created_at: rule_set.created_at,
         updated_at: rule_set.updated_at,

@@ -86,8 +86,7 @@ pub fn spawn_dump_thread() {
                 std::thread::sleep(interval);
                 let stamp = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
-                    .map(|since| since.as_secs())
-                    .unwrap_or_default();
+                    .map_or_default(|since| since.as_secs());
                 let path = format!("{dir}/heap.{stamp}.{pid}.heap");
                 let (allocated, active, resident, retained) = stats();
                 match dump(&path) {

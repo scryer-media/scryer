@@ -199,6 +199,32 @@ export function usePosterOverlays() {
     [run, showStatus, t],
   );
 
+  /** Saved as soon as it is switched, keeping the stored interval. */
+  const reconcileIntervalSeconds = overview?.settings.reconcileIntervalSeconds;
+  const setShowDeletionDates = React.useCallback(
+    async (showDeletionDates: boolean) => {
+      if (reconcileIntervalSeconds === undefined) {
+        return false;
+      }
+      const saved = await run(
+        updatePosterOverlaySettingsMutation,
+        { input: { reconcileIntervalSeconds, showDeletionDates } },
+        "settings.posterOverlays.saveError",
+        (data, current) => ({
+          ...current,
+          settings: {
+            ...current.settings,
+            showDeletionDates,
+            ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
+          },
+        }),
+        true,
+      );
+      return saved !== null;
+    },
+    [reconcileIntervalSeconds, run],
+  );
+
   const saveTemplate = React.useCallback(
     async (draft: PosterOverlayTemplateDraft) => {
       const saved = await run(
@@ -334,6 +360,7 @@ export function usePosterOverlays() {
     reload,
     setLibrary,
     saveSettings,
+    setShowDeletionDates,
     saveTemplate,
     deleteTemplate,
     rebuild,

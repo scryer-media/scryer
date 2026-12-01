@@ -163,7 +163,7 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
         let url = url::Url::parse(&origin).map_err(|_| endpoint_resolution_error())?;
         let authority = origin
             .split_once("://")
-            .map(|(_, value)| value.strip_suffix('/').unwrap_or(value));
+            .map(|(_, value)| value.trim_suffix('/'));
         if !matches!(url.scheme(), "http" | "https")
             || !url.username().is_empty()
             || url.password().is_some()
@@ -469,9 +469,9 @@ impl WasmIndexerClient {
             context = context.as_str(),
             duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
             response_bytes,
-            guest_memory_bytes = usage.map_or(0, |usage| usage.resident_bytes),
-            guest_largest_memory_bytes = usage.map_or(0, |usage| usage.largest_memory_bytes),
-            guest_memory_cap_bytes = usage.map_or(0, |usage| usage.cap_bytes),
+            guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
+            guest_largest_memory_bytes = usage.map_or_default(|usage| usage.largest_memory_bytes),
+            guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
             guest_memory_denied = usage.is_some_and(|usage| usage.denied),
             retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
             actor = release.as_str(),
@@ -582,7 +582,7 @@ impl WasmIndexerClient {
                 }
             },
         };
-        let response_bytes = response.as_ref().map_or(0, Vec::len);
+        let response_bytes = response.as_ref().map_or_default(Vec::len);
         let usage = self.finish_actor_invocation(
             &mut actor,
             operation,
@@ -777,7 +777,7 @@ impl WasmIndexerClient {
             PLAN_OPERATION,
             operation,
             started,
-            response.as_ref().map_or(0, Vec::len),
+            response.as_ref().map_or_default(Vec::len),
             false,
         );
         let bytes = response.map_err(|error| {
@@ -2344,7 +2344,7 @@ impl PagedRead {
         let read = self
             .merged
             .as_ref()
-            .map_or(0, |merged| merged.results.len());
+            .map_or_default(|merged| merged.results.len());
         if self.limit > 0 && read >= self.limit {
             let completion = self.stopped(Some(HostIncompleteReason::PageCeilingReached));
             return PagedStep::Done(self.finish(completion, Some(next)));
@@ -3103,6 +3103,7 @@ fn decode_http_resolve_result(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn endpoint_response(origins: Vec<String>) -> Vec<u8> {
         serde_json::to_vec(&PluginResult::Ok(PluginActionResponse {
@@ -3325,11 +3326,9 @@ mod tests {
         }
         // No cap on how many hosts a definition names.
         assert_eq!(
-            validate_network_endpoints(&endpoint_response(
-                (0..500)
-                    .map(|n| format!("https://api{n}.example"))
-                    .collect()
-            ))
+            validate_network_endpoints(&endpoint_response(Vec::from_fn(500, |n| format!(
+                "https://api{n}.example"
+            ))))
             .unwrap()
             .len(),
             500
@@ -3547,13 +3546,13 @@ mod tests {
             .expect("earlier pages stand");
         assert_eq!(titles(&response), vec!["A"]);
         assert_eq!(response.response.next_cursor.as_deref(), Some("p2"));
-        assert!(matches!(
+        assert_matches!(
             response.completion,
             IndexerSearchCompletion::Partial {
                 reason: Some(HostIncompleteReason::UpstreamFailure),
                 ..
             }
-        ));
+        );
 
         // A first page that fails, or a cancelled read, is the error itself.
         assert!(
@@ -3876,12 +3875,12 @@ mod tests {
         .expect("magnet payload should decode")
         .expect("grab should resolve a magnet artifact");
 
-        assert!(matches!(
+        assert_matches!(
             artifact,
             ResolvedDownloadArtifact::Magnet { uri: resolved_uri, info_hash_hint: Some(info_hash) }
                 if resolved_uri == uri
                     && info_hash == "abcdef0123456789abcdef0123456789abcdef01"
-        ));
+        );
     }
 
     #[test]
@@ -3898,11 +3897,11 @@ mod tests {
         .expect("torrent payload should decode")
         .expect("grab should resolve a torrent artifact");
 
-        assert!(matches!(
+        assert_matches!(
             artifact,
             ResolvedDownloadArtifact::TorrentFile { bytes, file_name: Some(name), .. }
                 if bytes == vec![1, 2, 3] && name == "release.torrent"
-        ));
+        );
     }
 
     #[test]
@@ -4031,7 +4030,7 @@ mod tests {
         match error {
             AppError::TemporaryUnavailable { retry_after, .. } => assert_eq!(
                 retry_after,
-                Some(std::time::Duration::from_secs(360)),
+                Some(std::time::Duration::from_mins(6)),
                 "the provider's Retry-After was lost at the component boundary"
             ),
             other => panic!("unexpected deferred-search error: {other:?}"),
@@ -4751,7 +4750,7 @@ mod tests {
         );
 
         assert!(inputs.proxy_policy.is_some());
-        assert_eq!(inputs.timeout, std::time::Duration::from_secs(120));
+        assert_eq!(inputs.timeout, std::time::Duration::from_mins(2));
     }
 
     #[test]
@@ -4962,7 +4961,7 @@ mod tests {
                 .respond_with(|request: &wiremock::Request| {
                     let offset = request.url.query_pairs()
                         .find(|(key, _)| key == "offset")
-                        .map_or(0, |(_, value)| value.parse::<usize>().unwrap());
+                        .map_or_default(|(_, value)| value.parse::<usize>().unwrap());
                     let items = (offset..offset + 100).map(|item| format!(
                         "<item><title>Example.Result.{item}</title><guid>release-{item}</guid><enclosure url=\"https://indexer.invalid/{item}\" length=\"1000\" type=\"application/x-nzb\"/></item>"
                     )).collect::<String>();
@@ -5001,7 +5000,7 @@ mod tests {
                     .enumerate()
             {
                 let response = tokio::time::timeout(
-                    std::time::Duration::from_secs(60),
+                    std::time::Duration::from_mins(1),
                     client.search_raw_text(
                         RawTextSearchRequest {
                             query: "Example".into(),
@@ -5050,7 +5049,7 @@ mod tests {
                     .url
                     .query_pairs()
                     .find(|(key, _)| key == "offset")
-                    .map_or(0, |(_, value)| value.parse::<usize>().unwrap());
+                    .map_or_default(|(_, value)| value.parse::<usize>().unwrap());
                 assert_eq!(actual_offset, offset, "{kind}");
             }
             let expected = (0..201)

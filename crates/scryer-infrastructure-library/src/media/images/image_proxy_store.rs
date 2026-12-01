@@ -1308,7 +1308,7 @@ mod tests {
         let mut doomed = all
             .iter()
             .enumerate()
-            .filter(|(index, _)| index % 5 != 0)
+            .filter(|(index, _)| !index.is_multiple_of(5))
             .map(|(_, key)| key.clone())
             .rev()
             .collect::<Vec<_>>();

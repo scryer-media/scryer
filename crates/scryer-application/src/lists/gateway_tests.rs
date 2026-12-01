@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 #[path = "movie_target_tests.rs"]
 mod movie_target_tests;
+use std::assert_matches;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -34,9 +35,7 @@ fn chart_item(rank: i64, title_id: Option<i64>, imdb: Option<&str>) -> ListChart
             "unknown"
         }
         .to_string(),
-        external_ids: imdb
-            .map(|value| vec![id("imdb", value)])
-            .unwrap_or_default(),
+        external_ids: imdb.map_or_default(|value| vec![id("imdb", value)]),
         display_title: format!("Fixture Title {rank}"),
         year: Some(2030),
         poster_url: Some(format!("https://images.invalid/{rank}.jpg")),
@@ -271,8 +270,7 @@ impl MetadataGateway for RecordingResolveGateway {
                     redirected_from: None,
                     created: false,
                     external_ids: alias
-                        .map(|alias| vec![id("tmdb", &format!("{}{}", alias.value, 5))])
-                        .unwrap_or_default(),
+                        .map_or_default(|alias| vec![id("tmdb", &format!("{}{}", alias.value, 5))]),
                     reason: String::new(),
                 })
             })
@@ -390,12 +388,10 @@ async fn items_resolve_per_kind_in_batches_and_find_their_library_title() {
         "title-in-library".to_string(),
     )]));
     let resolver = GatewayListItemResolver::new(gateway.clone(), library);
-    let mut inputs = (0..(RESOLVE_TITLES_BATCH + 1))
-        .map(|n| ResolveInput {
-            kind: MediaFacet::Movie,
-            external_ids: vec![id("trakt", &format!("trakt-{n}"))],
-        })
-        .collect::<Vec<_>>();
+    let mut inputs = Vec::from_fn(RESOLVE_TITLES_BATCH + 1, |n| ResolveInput {
+        kind: MediaFacet::Movie,
+        external_ids: vec![id("trakt", &format!("trakt-{n}"))],
+    });
     inputs.insert(
         3,
         ResolveInput {
@@ -457,7 +453,7 @@ async fn a_gateway_error_fails_the_whole_resolve() {
         }])
         .await
         .expect_err("gateway down");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Repository(_)
             | AppError::RepositoryFailure { .. }
@@ -465,7 +461,7 @@ async fn a_gateway_error_fails_the_whole_resolve() {
             | AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
 }
 
 fn gateway_chart_item(rank: i64, title_id: i64, kind: &str) -> ListChartItem {

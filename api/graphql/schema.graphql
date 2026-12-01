@@ -2582,11 +2582,6 @@ input CreateLifecycleRuleSetInput {
 	limit otherwise.
 	"""
 	maxTitlesPerRun: Int
-	"""
-	Whether posters show the date the rule will delete a title, season
-	or episode. Omitted means off.
-	"""
-	showDeletionDateOnPosters: Boolean
 }
 
 """
@@ -11711,6 +11706,10 @@ type LibraryRootPayload {
 	Titles in this library whose root is this root; removing the root takes them out of the catalog.
 	"""
 	titleCount: Int!
+	"""
+	Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+	"""
+	availableBytes: Long
 }
 
 """
@@ -13371,11 +13370,6 @@ type LifecycleRuleSet {
 	for the next run. Null means no limit.
 	"""
 	maxTitlesPerRun: Int
-	"""
-	Whether posters show the date this rule will delete a title, season
-	or episode. Display only; it never changes what the rule does.
-	"""
-	showDeletionDateOnPosters: Boolean!
 	"""
 	UTC time of the next scheduled run. Null while the rule is disabled,
 	when its schedule is manual, or before the scheduler has loaded it.
@@ -22987,7 +22981,11 @@ type MutationRoot {
 		"""
 		Current pack revision required for this mutation.
 		"""
-		expectedRevision: Long!
+		expectedRevision: Long!,
+		"""
+		Tag filter for each template whose filter changes; templates left out keep theirs.
+		"""
+		tagFilters: [TrackedRulePackTagFilterInput!]
 	): TrackedRulePackPayload!
 	"""
 	Copy one tracked rule to an editable custom rule and disable the source binding.
@@ -23111,21 +23109,6 @@ type MutationRoot {
 		Required when enabling a rule that can delete files.
 		"""
 		confirmation: LifecycleRuleArmingConfirmationInput
-	): LifecycleRuleSet!
-	"""
-	Show or hide the date this rule will delete a title, season or episode
-	on its poster. It changes only what posters show, never what the rule
-	does, so it leaves the rule's state alone and shipped rules accept it.
-	"""
-	setLifecycleRuleShowDeletionDateOnPosters(
-		"""
-		Rule-set ID.
-		"""
-		ruleSetId: ID!,
-		"""
-		Whether posters show the rule's deletion date.
-		"""
-		show: Boolean!
 	): LifecycleRuleSet!
 	"""
 	Fire one rule now instead of waiting for its next scheduled fire: it is
@@ -24164,7 +24147,8 @@ type MutationRoot {
 		input: SetPosterOverlayLibraryInput!
 	): Boolean!
 	"""
-	Change the safety-net reconcile interval.
+	Change the safety-net reconcile interval, and whether lifecycle
+	deletion dates show on posters.
 	"""
 	updatePosterOverlaySettings(
 		"""
@@ -26422,6 +26406,12 @@ type PosterOverlaySettings {
 	upstream artwork.
 	"""
 	reconcileIntervalSeconds: Int!
+	"""
+	Titles, seasons and episodes a lifecycle rule is about to delete show
+	a "leaving in N days" badge, in Scryer and on media servers with
+	poster push on, whether or not a library has overlays turned on.
+	"""
+	showDeletionDates: Boolean!
 }
 
 """
@@ -28896,7 +28886,7 @@ type QueryRoot {
 	"""
 	me: UserPayload
 	"""
-	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
 	"""
 	wantedItems(
 		"""
@@ -33592,6 +33582,10 @@ input SetMyCatalogViewInput {
 	Optional complete column list for this device class and facet; null preserves the saved columns.
 	"""
 	columns: [UiCatalogColumnInput!]
+	"""
+	Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+	"""
+	sort: UiCatalogSortInput
 }
 
 """
@@ -37196,6 +37190,16 @@ type TrackedRulePackMemberPayload {
 	Local facet scope; empty when the retained rule no longer exists.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Tags the rule is narrowed to, or null when it applies wherever its
+	facts match or the retained rule no longer exists.
+	"""
+	managedTagFilter: [String!]
+	"""
+	Whether the rule's source reads a tag filter. A filter set on a rule
+	that does not is kept but has no effect.
+	"""
+	tagFilterSupported: Boolean!
 }
 
 """
@@ -37297,6 +37301,21 @@ input TrackedRulePackPriorityInput {
 }
 
 """
+Tag filter to retain for one tracked source template.
+"""
+input TrackedRulePackTagFilterInput {
+	"""
+	Stable template ID from the source pack.
+	"""
+	templateId: String!
+	"""
+	Tags the rule is narrowed to. An empty list clears the filter so the
+	rule applies wherever its facts match.
+	"""
+	tags: [String!]!
+}
+
+"""
 Pasted Sonarr or Radarr custom-format JSON and the scores to apply.
 """
 input TranslateArrCustomFormatsInput {
@@ -37386,6 +37405,34 @@ input UiCatalogColumnInput {
 }
 
 """
+The order a catalog is listed in, saved with setMyCatalogView.
+"""
+input UiCatalogSortInput {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
+The order a catalog is listed in.
+"""
+type UiCatalogSortPayload {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
 Catalog presentation mode.
 """
 enum UiCatalogViewModeValue {
@@ -37423,6 +37470,10 @@ type UiCatalogViewSettingPayload {
 	Saved view mode.
 	"""
 	viewMode: UiCatalogViewModeValue!
+	"""
+	Saved sort; null when none was saved.
+	"""
+	sort: UiCatalogSortPayload
 }
 
 """
@@ -38780,6 +38831,12 @@ input UpdatePosterOverlaySettingsInput {
 	Seconds between safety-net passes.
 	"""
 	reconcileIntervalSeconds: Int!
+	"""
+	Whether titles, seasons and episodes a lifecycle rule is about to
+	delete show a "leaving in N days" badge. Omitted keeps the current
+	value.
+	"""
+	showDeletionDates: Boolean
 }
 
 """
@@ -39630,6 +39687,13 @@ type WantedItemPayload {
 	"""
 	updatedAt: DateTime!
 	"""
+	Why automatic search is waiting on this movie, when it is: the
+	availability state, effective date and reason. Null for an episode, a
+	series movie, a movie that is available, and a relation-field row.
+	Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
+	"""
+	movieAvailability: MovieAvailabilityPayload
+	"""
 	Title targeted by this wanted scope, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -39698,7 +39762,7 @@ type WantedItemsPagePayload {
 }
 
 """
-Derived acquisition-target set represented by a wanted view.
+Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 """
 enum WantedKindValue {
 	"""
@@ -39709,6 +39773,11 @@ enum WantedKindValue {
 	Scope has a file below the effective profile cutoff.
 	"""
 	CUTOFF_UPGRADE
+	"""
+	Monitored movie with no file whose availability gate has not opened.
+	It is not searched until it becomes Missing.
+	"""
+	AWAITING_AVAILABILITY
 }
 
 """

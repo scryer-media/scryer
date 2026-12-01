@@ -945,7 +945,8 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
-        let (counted, counted_args) = poster_counted_candidates_predicate(&self.datastore);
+        let (counted, counted_args) =
+            poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE);
         let mut rows = Vec::new();
         for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
             // Served by `idx_lifecycle_candidates_title`; the rule-set and
@@ -987,9 +988,10 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
     }
 
     async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
-        let (counted, args) = poster_counted_candidates_predicate(&self.datastore);
-        // Driven from the few rule sets that show dates: each one's
-        // candidates are read through the (rule set, state) index.
+        let (counted, args) = poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE);
+        // Driven from the few enabled rule sets with deletion confirmed:
+        // each one's candidates are read through the (rule set, state)
+        // index.
         let sql = format!(
             "SELECT DISTINCT c.library_id
                FROM lifecycle_rule_sets rs
@@ -1011,7 +1013,8 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         after: Option<(&str, &str)>,
         limit: usize,
     ) -> AppResult<Vec<(String, String)>> {
-        let (counted, counted_args) = poster_counted_candidates_predicate(&self.datastore);
+        let (counted, counted_args) =
+            poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE_UNINDEXED);
         let library_filter = if library_id.is_some() {
             " AND c.library_id = {}"
         } else {
@@ -1025,15 +1028,22 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                 id_placeholders(skip_libraries.len())
             )
         };
-        // Driven from the few rule sets that show dates, in id order; each
-        // one's candidates are read in title order through the (rule set,
-        // title) index, starting after the last pair, so a page reads only
-        // its own rows.
+        // A range read of `idx_lifecycle_candidates_rule_title` starting
+        // after the last pair, already in (rule set, title) order, so a page
+        // reads only its own rows and needs no sort. The rule-set join is a
+        // primary-key lookup.
+        //
+        // The CROSS JOIN keeps SQLite reading candidates first, and the
+        // unindexed state read keeps it off the state indexes: with sampled
+        // statistics it otherwise reads every counted candidate through
+        // `idx_lifecycle_candidates_rule_state` or `_state_due` and sorts
+        // them for each page.
         let sql = format!(
             "SELECT c.rule_set_id, c.title_id
-               FROM lifecycle_rule_sets rs
-               JOIN lifecycle_candidates c ON c.rule_set_id = rs.id
+               FROM lifecycle_candidates c
+              CROSS JOIN lifecycle_rule_sets rs
               WHERE (c.rule_set_id, c.title_id) > ({{}}, {{}})
+                AND rs.id = c.rule_set_id
                 AND {counted}{library_filter}{skip_filter}
               GROUP BY c.rule_set_id, c.title_id
               ORDER BY c.rule_set_id, c.title_id
@@ -1058,12 +1068,27 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
     }
 }
 
+/// A candidate's state, read as the column.
+const CANDIDATE_STATE: &str = "c.state";
+
+/// A candidate's state, read through an expression no index covers, so
+/// SQLite cannot pick a state index over the one the statement is shaped
+/// for. The value is the same text on both engines.
+const CANDIDATE_STATE_UNINDEXED: &str = "(c.state || '')";
+
 /// The conditions under which a candidate `c` of rule set `rs` puts a date
 /// on a poster, and the values they bind, in order.
 ///
 /// Blocked, held and conflicting candidates act on nothing until something
 /// changes, so they have no date to show. Terminal rows are finished.
-fn poster_counted_candidates_predicate(datastore: &StoreDatastore) -> (String, Vec<SqlArg>) {
+///
+/// `state` is the expression the candidate's state is read through:
+/// [`CANDIDATE_STATE`], or [`CANDIDATE_STATE_UNINDEXED`] for a statement
+/// that must be served by another index.
+fn poster_counted_candidates_predicate(
+    datastore: &StoreDatastore,
+    state: &str,
+) -> (String, Vec<SqlArg>) {
     const COUNTED_STATES: [LifecycleCandidateState; 4] = [
         LifecycleCandidateState::Observing,
         LifecycleCandidateState::PendingAction,
@@ -1078,10 +1103,9 @@ fn poster_counted_candidates_predicate(datastore: &StoreDatastore) -> (String, V
         ],
     );
     let sql = format!(
-        "c.state IN ({states})
+        "{state} IN ({states})
          AND c.held_since IS NULL
          AND c.actions_conflict_json IS NULL
-         AND rs.show_deletion_date_on_posters = {{}}
          AND rs.state = {{}}
          AND rs.destructive_confirmed_revision = rs.current_revision_number
          AND c.revision_number = rs.current_revision_number
@@ -1105,7 +1129,6 @@ fn poster_counted_candidates_predicate(datastore: &StoreDatastore) -> (String, V
         .iter()
         .map(|state| SqlArg::Text(state.as_storage_str().to_string()))
         .collect();
-    args.push(SqlArg::Bool(true));
     args.push(SqlArg::Text(
         scryer_domain::LifecycleRuleState::Enabled
             .as_storage_str()

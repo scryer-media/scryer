@@ -165,8 +165,7 @@ async fn title_content_ratings(
         .map_err(to_gql_error)?
         .into_iter()
         .next()
-        .map(|(_, ratings)| ratings)
-        .unwrap_or_default())
+        .map_or_default(|(_, ratings)| ratings))
 }
 
 /// A title's episode progress counts, through the request's loader when there is
@@ -485,14 +484,7 @@ impl TitlePayload {
             .get_movie_availability_for_title(&actor, self.id.as_ref())
             .await
             .map_err(to_gql_error)?;
-        Ok(projection.map(|projection| MovieAvailabilityPayload {
-            status: projection.status,
-            effective_date: projection.effective_date,
-            estimated: projection.estimated,
-            reason: projection.reason,
-            market: projection.release_market,
-            minimum_availability: projection.minimum_availability,
-        }))
+        Ok(projection.map(crate::mappers::from_movie_availability_projection))
     }
 
     /// Provider-native playback links for this title, when an exact catalog mapping exists.

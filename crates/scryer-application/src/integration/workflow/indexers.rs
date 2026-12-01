@@ -49,13 +49,12 @@ fn with_managed_child_local_disable(
     let mut disabled_children = object
         .get(MANAGED_CHILD_LOCAL_DISABLES_KEY)
         .and_then(serde_json::Value::as_array)
-        .map(|keys| {
+        .map_or_default(|keys| {
             keys.iter()
                 .filter_map(serde_json::Value::as_str)
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     if locally_disabled {
         if !disabled_children.iter().any(|key| key == child_key) {
             disabled_children.push(child_key.to_string());
@@ -426,8 +425,7 @@ impl AppUseCase {
             .integrations
             .plugin_provider
             .available()
-            .map(|provider| provider.management_capabilities_for_provider(provider_type))
-            .unwrap_or_default()
+            .map_or_default(|provider| provider.management_capabilities_for_provider(provider_type))
     }
 }
 impl AppUseCase {
@@ -2225,7 +2223,7 @@ impl AppUseCase {
         let indexer_http = self.indexer_http_capabilities(provider_type);
         let compatible_client_ids = families
             .as_ref()
-            .map(|required_families| {
+            .map_or_default(|required_families| {
                 clients
                     .iter()
                     .filter(|client| {
@@ -2238,8 +2236,7 @@ impl AppUseCase {
                     })
                     .map(|client| client.id.clone())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         IndexerDownloadClientProviderCompatibility {
             provider_type: provider_type.to_string(),
             protocol_families: families

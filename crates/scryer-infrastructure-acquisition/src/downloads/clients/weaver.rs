@@ -1839,11 +1839,12 @@ impl WeaverDownloadClient {
         &self,
         download_client_item_id: &str,
     ) -> AppResult<Option<CompletedDownload>> {
-        let downloads = self
-            .list_recent_completed_downloads(TARGETED_HISTORY_FALLBACK_LIMIT)
+        let jobs = self
+            .history_jobs_page(TARGETED_HISTORY_FALLBACK_LIMIT, 0)
             .await?;
-        Ok(downloads
-            .into_iter()
+        Ok(jobs
+            .iter()
+            .filter_map(weaver_item_to_completed_download)
             .find(|download| download.download_client_item_id == download_client_item_id))
     }
 
@@ -1879,6 +1880,41 @@ impl WeaverDownloadClient {
         let completed = jobs
             .iter()
             .filter_map(weaver_torrent_to_completed_download)
+            .collect();
+        Ok((items, completed))
+    }
+
+    /// The completed rows of the live queue's content-ready torrents, for the
+    /// reads a Weaver without the subscription bridge is polled with. Those
+    /// reads page history, and a seeding torrent is not in history, so without
+    /// these rows it would show as completed and never be imported. A Weaver
+    /// that takes no torrents is not asked.
+    async fn ready_torrent_completions(&self) -> AppResult<Vec<CompletedDownload>> {
+        if !self.takes_torrents().await {
+            return Ok(Vec::new());
+        }
+        let jobs = self.query_queue_items(None, false).await?;
+        Ok(jobs
+            .iter()
+            .filter_map(weaver_torrent_to_completed_download)
+            .collect())
+    }
+
+    /// One `historyItems` page as both the activity view and its completed
+    /// rows. The subscription bridge reads the queue itself, so it takes the
+    /// history alone.
+    pub async fn list_recent_history_with_completed(
+        &self,
+        limit: usize,
+    ) -> AppResult<(Vec<DownloadQueueItem>, Vec<CompletedDownload>)> {
+        if limit == 0 {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let jobs = self.history_jobs_page(limit, 0).await?;
+        let items = jobs.iter().map(weaver_item_to_queue_item).collect();
+        let completed = jobs
+            .iter()
+            .filter_map(weaver_item_to_completed_download)
             .collect();
         Ok((items, completed))
     }
@@ -2975,7 +3011,8 @@ impl DownloadClient for WeaverDownloadClient {
         Ok(jobs.iter().map(weaver_item_to_queue_item).collect())
     }
 
-    /// One `historyItems` page serving both projections of the tick.
+    /// One `historyItems` page serving both projections of the tick, with the
+    /// completed rows of the queue's content-ready torrents ahead of it.
     ///
     /// Unbridged Weaver is polled like any other client, and the activity view
     /// and the completed lookup were two separate history queries against the
@@ -2989,12 +3026,9 @@ impl DownloadClient for WeaverDownloadClient {
             return Ok((Vec::new(), Some(Vec::new())));
         }
 
-        let jobs = self.history_jobs_page(limit, 0).await?;
-        let items = jobs.iter().map(weaver_item_to_queue_item).collect();
-        let completed = jobs
-            .iter()
-            .filter_map(weaver_item_to_completed_download)
-            .collect();
+        let (items, history_completed) = self.list_recent_history_with_completed(limit).await?;
+        let mut completed = self.ready_torrent_completions().await?;
+        completed.extend(history_completed);
         Ok((items, Some(completed)))
     }
 
@@ -3042,18 +3076,16 @@ impl DownloadClient for WeaverDownloadClient {
         }
 
         let jobs = self.history_jobs_page(limit, 0).await?;
-        Ok(jobs
-            .iter()
-            .filter_map(weaver_item_to_completed_download)
-            .collect())
+        let mut completed = self.ready_torrent_completions().await?;
+        completed.extend(jobs.iter().filter_map(weaver_item_to_completed_download));
+        Ok(completed)
     }
 
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
         let jobs = self.history_jobs_page(WEAVER_HISTORY_PAGE_SIZE, 0).await?;
-        Ok(jobs
-            .iter()
-            .filter_map(weaver_item_to_completed_download)
-            .collect())
+        let mut completed = self.ready_torrent_completions().await?;
+        completed.extend(jobs.iter().filter_map(weaver_item_to_completed_download));
+        Ok(completed)
     }
 
     async fn get_completed_download_for_source(
@@ -3062,7 +3094,16 @@ impl DownloadClient for WeaverDownloadClient {
         _client_type: &str,
         download_client_item_id: &str,
     ) -> AppResult<Option<CompletedDownload>> {
-        self.get_completed_download(download_client_item_id).await
+        if let Some(download) = self.get_completed_download(download_client_item_id).await? {
+            return Ok(Some(download));
+        }
+        // A seeding torrent is still in the queue, not in history.
+        let wanted = download_client_item_id.trim();
+        Ok(self
+            .ready_torrent_completions()
+            .await?
+            .into_iter()
+            .find(|download| download.download_client_item_id == wanted))
     }
 
     async fn posted_file_names_for_source(
@@ -4946,6 +4987,7 @@ mod tests {
     #[tokio::test]
     async fn list_completed_downloads_includes_non_scryer_completed_jobs() {
         let server = MockServer::start().await;
+        mount_empty_torrent_queue(&server).await;
         let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
             .with_reported_version(Some("0.17.6"));
 
@@ -4994,6 +5036,7 @@ mod tests {
     #[tokio::test]
     async fn recent_activity_and_completed_come_from_one_history_query() {
         let server = MockServer::start().await;
+        mount_empty_torrent_queue(&server).await;
         let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
             .with_reported_version(Some("0.17.6"));
 
@@ -5046,6 +5089,7 @@ mod tests {
     async fn unbounded_history_reads_are_capped_to_the_newest_page() {
         for unbounded_read in ["history", "completed"] {
             let server = MockServer::start().await;
+            mount_empty_torrent_queue(&server).await;
             let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
                 .with_reported_version(Some("0.17.6"));
 
@@ -5119,6 +5163,7 @@ mod tests {
     #[tokio::test]
     async fn list_recent_completed_downloads_uses_bounded_history_items_query() {
         let server = MockServer::start().await;
+        mount_empty_torrent_queue(&server).await;
         let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
             .with_reported_version(Some("0.17.6"));
 
@@ -6218,6 +6263,86 @@ mod tests {
         assert_eq!(request_bodies(&server).await.len(), 1);
     }
 
+    // A Weaver polled without the subscription bridge is read through the
+    // generic completed-download reads. A seeding torrent is in the queue and
+    // not in history, so those reads carry its completed row too.
+    #[tokio::test]
+    async fn unbridged_reads_carry_a_seeding_torrents_completed_row() {
+        let server = MockServer::start().await;
+        let ready: serde_json::Value = serde_json::from_value(json!({
+            "id": 91, "name": "Synthetic.Torrent", "state": "SEEDING", "error": null,
+            "progressPercent": 100.0, "totalBytes": 1000, "category": null,
+            "outputDir": null, "createdAt": "2024-01-01T00:00:00Z",
+            "clientRequestId": null, "attributes": [], "attention": null,
+            "protocol": "TORRENT",
+            "torrent": {
+                "id": 91, "infohashV1": SYNTHETIC_INFOHASH, "private": false, "ratio": 0.1,
+                "uploadedBytes": 1, "seedingSeconds": 1, "completedAt": null,
+                "storageDir": "/downloads/torrents/Synthetic.Torrent",
+                "seedingGoalMet": false, "contentReady": true
+            }
+        }))
+        .expect("json");
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [ready] }
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("historyItems"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "historyItems": [] }
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("historyItem("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "historyItem": null }
+            })))
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+        let (_, completed) =
+            scryer_application::DownloadClient::list_recent_activity_with_completed_with_feedback_scope(
+                &client,
+                100,
+                &scryer_application::DownloadClientFeedbackScope::default(),
+            )
+            .await
+            .expect("snapshot read");
+        let completed = completed.expect("completed rows");
+        assert_eq!(completed.len(), 1);
+        assert_eq!(completed[0].download_client_item_id, "91");
+
+        let listed = scryer_application::DownloadClient::list_completed_downloads(&client)
+            .await
+            .expect("completed listing");
+        assert_eq!(listed.len(), 1);
+
+        let found = scryer_application::DownloadClient::get_completed_download_for_source(
+            &client, "weaver", "weaver", "91",
+        )
+        .await
+        .expect("targeted lookup")
+        .expect("the seeding torrent's row");
+        assert_eq!(found.download_client_item_id, "91");
+
+        // The bridge reads the queue itself; its history read stays history.
+        let (_, history_completed) = client
+            .list_recent_history_with_completed(100)
+            .await
+            .expect("history read");
+        assert!(history_completed.is_empty());
+    }
+
     // A Weaver older than torrents need is never sent the torrent selection;
     // the queue is read with the NZB-only document and keeps working.
     #[tokio::test]
@@ -6261,6 +6386,19 @@ mod tests {
             Some(ClientJobProtocol::Usenet)
         );
         assert!(completed.is_empty());
+    }
+
+    /// The queue read the generic completed reads make for a Weaver that
+    /// takes torrents, answered with an empty queue.
+    async fn mount_empty_torrent_queue(server: &MockServer) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [] }
+            })))
+            .mount(server)
+            .await;
     }
 
     async fn mount_version(server: &MockServer, version: &str) {
@@ -6801,6 +6939,7 @@ mod tests {
     #[tokio::test]
     async fn history_from_a_weaver_with_torrents_carries_each_rows_protocol() {
         let server = MockServer::start().await;
+        mount_empty_torrent_queue(&server).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(body_string_contains("query HistoryItemsWithProtocol"))

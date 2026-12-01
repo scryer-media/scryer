@@ -1984,7 +1984,7 @@ pub enum RecencyLaneValue {
     Cold,
 }
 
-/// Derived acquisition-target set represented by a wanted view.
+/// Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum WantedKindValue {
@@ -1993,6 +1993,9 @@ pub enum WantedKindValue {
     Missing,
     /// Scope has a file below the effective profile cutoff.
     CutoffUpgrade,
+    /// Monitored movie with no file whose availability gate has not opened.
+    /// It is not searched until it becomes Missing.
+    AwaitingAvailability,
 }
 
 impl WantedKindValue {
@@ -2000,6 +2003,7 @@ impl WantedKindValue {
         match self {
             Self::Missing => "missing",
             Self::CutoffUpgrade => "cutoff_upgrade",
+            Self::AwaitingAvailability => "awaiting_availability",
         }
     }
 }

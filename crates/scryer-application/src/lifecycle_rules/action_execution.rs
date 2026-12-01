@@ -749,8 +749,7 @@ impl AppUseCase {
             self.reload_lifecycle_rule_schedule().await;
         }
         // Only an enabled rule with its deletion armed shows dates.
-        let shows = detail.rule_set.show_deletion_date_on_posters;
-        self.announce_lifecycle_rule_deletion_dates_changed(actor, shows, shows)
+        self.announce_lifecycle_rule_deletion_dates_changed(actor)
             .await;
         Ok(detail)
     }

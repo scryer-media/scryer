@@ -356,9 +356,9 @@ mod tests {
             value["parsed"]["raw_title"] =
                 Value::String(format!("Synthetic.Show.S01E{index:02}.WEBDL-1080p-PARITY"));
             value["quality_profile_decision"]["release_score"] = Value::from(index * 37);
-            let hints = (0..index)
-                .map(|hint| Value::String(format!("synthetic hint {hint}")))
-                .collect::<Vec<_>>();
+            let hints = Vec::from_fn(index, |hint| {
+                Value::String(format!("synthetic hint {hint}"))
+            });
             value["parsed"]["parse_hints"] = Value::Array(hints);
             explanations.push(Some(serde_json::to_string(&value).unwrap()));
         }

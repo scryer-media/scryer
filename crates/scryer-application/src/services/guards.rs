@@ -453,7 +453,7 @@ impl DownloadSubmissionGuardTable {
             .lock()
             .await
             .get(title_id)
-            .map_or(0, std::sync::Weak::strong_count)
+            .map_or_default(std::sync::Weak::strong_count)
     }
 
     pub(crate) async fn acquire_client_snapshot(&self) -> tokio::sync::OwnedMutexGuard<()> {

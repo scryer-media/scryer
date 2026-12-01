@@ -3280,6 +3280,7 @@ export const globalSearchInitQuery = `query GlobalSearchInit($includeMediaSettin
       id
       path
       isDefault
+      availableBytes
     }
   }
   requestableLibraries: libraries(permission: REQUEST) {
@@ -3467,6 +3468,10 @@ export const myUiSettingsQuery = `query MyUiSettings {
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -4137,6 +4142,12 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       recencyLane
       createdAt
       updatedAt
+      movieAvailability {
+        status
+        effectiveDate
+        estimated
+        reason
+      }
     }
     totalCount
     hasMore
@@ -4405,7 +4416,6 @@ export const LIFECYCLE_RULE_SET_FIELDS = `
     }
     nextRunAt
     maxTitlesPerRun
-    showDeletionDateOnPosters
     loadRefusal
     createdAt
     updatedAt`;
@@ -4859,6 +4869,8 @@ export const trackedRulePacksQuery = `query TrackedRulePacks {
       name
       description
       appliedFacets
+      managedTagFilter
+      tagFilterSupported
     }
   }
 }`;
@@ -6624,7 +6636,7 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
-    settings { reconcileIntervalSeconds }
+    settings { reconcileIntervalSeconds showDeletionDates }
     libraries { libraryId libraryName facet enabled templateId }
     templates { id name }
     counts {${POSTER_OVERLAY_COUNTS_FIELDS}}

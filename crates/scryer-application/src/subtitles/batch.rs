@@ -405,7 +405,7 @@ mod tests {
         let mut outcome = AutomaticSubtitleOutcome::default();
         outcome.record_error(&AppError::temporary_unavailable(
             "deferred",
-            Some(Duration::from_secs(60)),
+            Some(Duration::from_mins(1)),
         ));
         assert_eq!(outcome.deferred, 1);
         assert_eq!(outcome.failed, 0);

@@ -18,12 +18,16 @@ pub const MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS: u64 = 15 * 60;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PosterOverlaySettings {
     pub reconcile_interval_seconds: u64,
+    /// Titles, seasons and episodes a lifecycle rule is about to delete show
+    /// when it will. Off by default.
+    pub show_deletion_dates: bool,
 }
 
 impl Default for PosterOverlaySettings {
     fn default() -> Self {
         Self {
             reconcile_interval_seconds: DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
+            show_deletion_dates: false,
         }
     }
 }

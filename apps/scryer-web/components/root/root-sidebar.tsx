@@ -35,6 +35,7 @@ import {
   Archive,
   Bell,
   BookOpen,
+  CalendarClock,
   Captions,
   Code2,
   ChevronDown,
@@ -582,6 +583,7 @@ const WANTED_SUB_PAGES: Array<{
   icon: LucideIcon;
 }> = [
   { id: "wanted", labelKey: "wanted.tabWanted", icon: ListChecks },
+  { id: "waiting", labelKey: "wanted.tabWaiting", icon: CalendarClock },
   { id: "cutoff", labelKey: "wanted.tabCutoff", icon: Gauge },
   { id: "pending", labelKey: "wanted.tabPending", icon: Clock },
 ];

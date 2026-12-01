@@ -4,6 +4,7 @@ use scryer_application::LifecycleClaimRepository;
 use scryer_domain::{
     DomainEventActorKind, DomainEventPayload, DomainEventStream, MediaRequestResolvedEventData,
 };
+use std::assert_matches;
 
 fn approval(request: &MediaRequest) -> MediaRequestResolution {
     let now = Utc::now();
@@ -547,11 +548,9 @@ async fn reopening_a_rejected_request_clears_only_its_resolution() {
         .reopen_rejected(&original.id, reopened_event(&original))
         .await
         .expect_err("a pending request cannot be reopened");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_) | AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_) | AppError::ValidationRefused { .. },
         "{error:?}"
     );
     assert_eq!(

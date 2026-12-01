@@ -247,8 +247,7 @@ pub async fn sync_subscription(
                 .policies
                 .get(&subscription.owner_user_id)
                 .await?
-                .map(|policy| policy.policy)
-                .unwrap_or_default(),
+                .map_or_default(|policy| policy.policy),
         ),
         ListScope::Public => None,
     };

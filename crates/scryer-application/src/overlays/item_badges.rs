@@ -129,7 +129,7 @@ pub enum ItemBadges {
     /// Leave them as they are: the pass reads and changes nothing.
     #[default]
     Skip,
-    /// No rule shows dates or lifecycle is off: every badge comes off.
+    /// Posters show no dates or lifecycle is off: every badge comes off.
     Off,
     /// Badges follow the dates `source` gives.
     On(Arc<dyn ItemBadgeSource>),

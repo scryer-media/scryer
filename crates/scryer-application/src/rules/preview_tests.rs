@@ -3,6 +3,7 @@ use crate::RuleSetRepository;
 use crate::lib_tests::bootstrap;
 use crate::rules::workflow::tests::TestRuleSetRepo;
 use scryer_domain::{MediaFacet, NewTitle, RuleEvaluationPhase, RuleSet};
+use std::assert_matches;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -297,11 +298,9 @@ async fn preview_requires_catalog_permission_and_rejects_episode_from_another_sh
         )
         .await
         .expect_err("preview requires catalog-management permission");
-    assert!(
-        matches!(
-            denied_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        denied_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{denied_error}"
     );
 

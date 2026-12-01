@@ -66,6 +66,7 @@ type SettingsPosterOverlaysSectionProps = {
     React.SetStateAction<{ reconcileHours: string }>
   >;
   onSaveSettings: (event: React.FormEvent<HTMLFormElement>) => void;
+  onSetShowDeletionDates: (show: boolean) => void;
   pushTargets: PosterPushTarget[] | null;
   pushLoadError: boolean;
   pushBusy: boolean;
@@ -99,6 +100,7 @@ export function SettingsPosterOverlaysSection({
   settingsDraft,
   setSettingsDraft,
   onSaveSettings,
+  onSetShowDeletionDates,
   pushTargets,
   pushLoadError,
   pushBusy,
@@ -224,6 +226,24 @@ export function SettingsPosterOverlaysSection({
       <section className={PANEL_CLASS}>
         <div className={PANEL_HEADER_CLASS}>
           <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.renderingTitle")}</h3>
+        </div>
+        <div
+          className={`${PANEL_BODY_CLASS} flex items-center justify-between gap-3 border-b border-[var(--scry-border3)]`}
+        >
+          <div className="min-w-0 space-y-0.5">
+            <Label htmlFor="settings-poster-overlays-show-deletion-dates">
+              {t("settings.posterOverlays.showDeletionDates")}
+            </Label>
+            <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+              {t("settings.posterOverlays.showDeletionDatesHelp")}
+            </p>
+          </div>
+          <Switch
+            id="settings-poster-overlays-show-deletion-dates"
+            checked={overview.settings.showDeletionDates}
+            disabled={disabled}
+            onCheckedChange={onSetShowDeletionDates}
+          />
         </div>
         <form
           id="settings-poster-overlays-settings-form"

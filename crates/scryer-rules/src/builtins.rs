@@ -37,13 +37,11 @@ pub(crate) fn register_builtins(engine: &mut Engine) {
                 let code = params
                     .first()
                     .and_then(|v| v.as_string().ok())
-                    .map(|s| s.to_ascii_lowercase())
-                    .unwrap_or_default();
+                    .map_or_default(|s| s.to_ascii_lowercase());
                 let pattern = params
                     .get(1)
                     .and_then(|v| v.as_string().ok())
-                    .map(|s| s.to_ascii_lowercase())
-                    .unwrap_or_default();
+                    .map_or_default(|s| s.to_ascii_lowercase());
 
                 let matches = lang_code_matches(&code, &pattern);
                 Ok(Value::from(matches))
@@ -60,8 +58,7 @@ pub(crate) fn register_builtins(engine: &mut Engine) {
                 let raw = params
                     .first()
                     .and_then(|v| v.as_string().ok())
-                    .map(|s| s.to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|s| s.to_string());
                 let normalized = normalize_source_str(&raw);
                 Ok(Value::from(normalized))
             }),
@@ -77,8 +74,7 @@ pub(crate) fn register_builtins(engine: &mut Engine) {
                 let raw = params
                     .first()
                     .and_then(|v| v.as_string().ok())
-                    .map(|s| s.to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|s| s.to_string());
                 let normalized = normalize_codec_str(&raw);
                 Ok(Value::from(normalized))
             }),

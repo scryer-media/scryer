@@ -18048,7 +18048,7 @@ async fn manual_import_places_a_link_out_of_the_download_folder_as_a_link() {
     assert!(results[0].success, "{results:?}");
     assert_eq!(
         importer.sources.lock().unwrap().as_slice(),
-        [candidate.canonical_path.clone()],
+        std::slice::from_ref(&candidate.canonical_path),
         "the importer receives the download folder's link"
     );
     let dest_path = std::path::PathBuf::from(results[0].dest_path.clone().expect("dest path"));

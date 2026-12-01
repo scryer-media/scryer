@@ -252,7 +252,7 @@ async fn badge_targets_in<Tz: TimeZone + Sync>(
 
 /// Season and episode badges for overlay passes, read the way
 /// [`AppUseCase::lifecycle_poster_badge_targets_for_titles`] reads them once
-/// the pass has checked that a rule shows dates and lifecycle is on.
+/// the pass has checked that posters show dates and lifecycle is on.
 pub(crate) struct LifecycleItemBadges {
     pub(crate) candidates: Arc<dyn crate::ports::LifecycleEvaluationRepository>,
     pub(crate) media_servers: Arc<dyn MediaServerConnectionRepository>,
@@ -380,13 +380,7 @@ impl AppUseCase {
     /// each library that has a dated subject, and say nothing when no rule
     /// shows dates, lifecycle is off, or nothing is dated.
     pub(crate) async fn announce_lifecycle_badge_rollover(&self) {
-        match self
-            .services
-            .customization
-            .lifecycle_rule_sets
-            .any_rule_set_shows_deletion_dates()
-            .await
-        {
+        match self.poster_settings_show_deletion_dates().await {
             Ok(true) => {}
             Ok(false) => return,
             Err(error) => {

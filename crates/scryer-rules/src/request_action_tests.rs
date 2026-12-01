@@ -709,8 +709,7 @@ fn the_output_rules_follow_the_validation_rules() {
 /// The characters of a `[...]+` pattern, for checking it against the engine.
 fn pattern_class(pattern: &str) -> Vec<char> {
     let inner = pattern
-        .strip_prefix('[')
-        .and_then(|rest| rest.strip_suffix("]+"))
+        .strip_circumfix('[', "]+")
         .expect("a single character class");
     let chars: Vec<char> = inner.chars().collect();
     let mut class = Vec::new();

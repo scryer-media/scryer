@@ -391,8 +391,7 @@ pub fn classify_root_content(
             canonical_sidecar: entry
                 .path
                 .file_name()
-                .map(|name| is_canonical_sidecar_name(&name.to_string_lossy()))
-                .unwrap_or(false),
+                .map_or_default(|name| is_canonical_sidecar_name(&name.to_string_lossy())),
         };
 
         match class {
@@ -890,10 +889,7 @@ fn unique_folder_path(
     claimed: &BTreeSet<String>,
     destination_occupants: &BTreeMap<String, Option<String>>,
 ) -> PathBuf {
-    let parent = preserved
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_default();
+    let parent = preserved.parent().map_or_default(Path::to_path_buf);
     let base = collision_rename_base(collided_name, label);
 
     for attempt in 0..1_000_u32 {
@@ -2344,8 +2340,7 @@ mod plan_test_support {
         planned
             .plan
             .section(kind)
-            .map(|section| section.items.items.iter().collect())
-            .unwrap_or_default()
+            .map_or_default(|section| section.items.items.iter().collect())
     }
 
     /// The details of every plan item of `kind` carrying `reason_code`.
@@ -3684,15 +3679,14 @@ mod variant_tests {
         let details: Vec<String> = planned
             .plan
             .section(PlanItemKind::CatalogChange)
-            .map(|section| {
+            .map_or_default(|section| {
                 section
                     .items
                     .items
                     .iter()
                     .filter_map(|item| item.detail.clone())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         assert!(
             details
                 .iter()
@@ -3784,8 +3778,7 @@ mod classify_lookup_tests {
                 canonical_sidecar: entry
                     .path
                     .file_name()
-                    .map(|name| is_canonical_sidecar_name(&name.to_string_lossy()))
-                    .unwrap_or(false),
+                    .map_or_default(|name| is_canonical_sidecar_name(&name.to_string_lossy())),
             };
             match class {
                 RootContentClass::Managed => inventory.managed.push(classified),

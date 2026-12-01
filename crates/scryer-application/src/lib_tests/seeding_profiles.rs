@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn new_seeding_profile(name: &str) -> NewSeedingProfile {
     NewSeedingProfile {
@@ -141,24 +142,24 @@ async fn indexer_seeding_profile_assignment_requires_torrent_support() {
         .set_indexer_seeding_profile(&admin, "idx-torrent", Some("missing-profile"))
         .await
         .expect_err("unknown profiles are rejected");
-    assert!(
-        matches!(unknown_profile, AppError::NotFound(message) | AppError::NotFoundReason { message, .. } if message.contains("missing-profile"))
+    assert_matches!(
+        unknown_profile, AppError::NotFound(message) | AppError::NotFoundReason { message, .. } if message.contains("missing-profile")
     );
 
     let usenet = app
         .set_indexer_seeding_profile(&admin, "idx-usenet", Some(&profile.id))
         .await
         .expect_err("Usenet indexers cannot carry seeding profiles");
-    assert!(
-        matches!(usenet, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not support torrents")),
+    assert_matches!(
+        usenet, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not support torrents")
     );
 
     let unknown_protocol = app
         .set_indexer_seeding_profile(&admin, "idx-unknown", Some(&profile.id))
         .await
         .expect_err("indexers without a declared protocol are rejected");
-    assert!(
-        matches!(unknown_protocol, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not declare")),
+    assert_matches!(
+        unknown_protocol, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not declare")
     );
 
     let assigned = app
@@ -199,8 +200,8 @@ async fn referenced_seeding_profiles_cannot_be_deleted() {
         .delete_seeding_profile(&admin, &profile.id)
         .await
         .expect_err("indexer assignment blocks deletion");
-    assert!(
-        matches!(blocked, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("indexer"))
+    assert_matches!(
+        blocked, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("indexer")
     );
 
     app.set_indexer_seeding_profile(&admin, "idx-torrent", None)
@@ -226,8 +227,8 @@ async fn referenced_seeding_profiles_cannot_be_deleted() {
         .delete_seeding_profile(&admin, &profile.id)
         .await
         .expect_err("routing assignment blocks deletion");
-    assert!(
-        matches!(blocked, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("routing entry"))
+    assert_matches!(
+        blocked, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("routing entry")
     );
     assert_eq!(
         app.routing_seeding_profile_id("movie", "client-1")
@@ -247,8 +248,8 @@ async fn referenced_seeding_profiles_cannot_be_deleted() {
         .delete_seeding_profile(&admin, &profile.id)
         .await
         .expect_err("global default blocks deletion");
-    assert!(
-        matches!(blocked, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("global default"))
+    assert_matches!(
+        blocked, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("global default")
     );
 
     app.set_default_seeding_profile(&admin, None)
@@ -319,7 +320,7 @@ async fn seeding_profile_update_clears_and_preserves_goals() {
         )
         .await
         .expect_err("empty patches are rejected");
-    assert!(
-        matches!(empty, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("at least one"))
+    assert_matches!(
+        empty, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("at least one")
     );
 }

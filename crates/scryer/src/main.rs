@@ -249,14 +249,14 @@ fn spawn_sigstore_trust_root_prime_task(app_use_case: AppUseCase) {
             let delay = match app_use_case.prime_plugin_trust_roots_internal().await {
                 Ok(()) => {
                     tracing::info!("sigstore trust roots refreshed; next refresh in 6 hours");
-                    Duration::from_secs(6 * 60 * 60)
+                    Duration::from_hours(6)
                 }
                 Err(error) => {
                     tracing::warn!(
                         error = %error,
                         "failed to prime sigstore trust roots; retrying in 5 minutes"
                     );
-                    Duration::from_secs(300)
+                    Duration::from_mins(5)
                 }
             };
             tokio::select! {
@@ -658,15 +658,7 @@ fn install_panic_logging_hook() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic_info| {
         let payload = panic_info
-            .payload()
-            .downcast_ref::<&str>()
-            .copied()
-            .or_else(|| {
-                panic_info
-                    .payload()
-                    .downcast_ref::<String>()
-                    .map(String::as_str)
-            })
+            .payload_as_str()
             .unwrap_or("<non-string panic payload>");
         let location = panic_info
             .location()
@@ -1419,8 +1411,7 @@ async fn bootstrap_application(
         .bootstrap_encryption()
         .await
         .map_err(|e| {
-            let credential_context = desktop_credential_namespace(&data_dir).map_or_else(
-                String::new,
+            let credential_context = desktop_credential_namespace(&data_dir).map_or_default(
                 |namespace| format!("; Windows Credential Manager namespace: {namespace}"),
             );
             format!(
@@ -1805,7 +1796,7 @@ async fn bootstrap_application(
                     );
                     tokio::select! {
                         _ = metadata_shutdown.cancelled() => return,
-                        _ = tokio::time::sleep(std::time::Duration::from_secs(15 * 60)) => {},
+                        _ = tokio::time::sleep(std::time::Duration::from_mins(15)) => {},
                     }
                 }
             }
@@ -2032,7 +2023,7 @@ async fn bootstrap_application(
             // for cached images wait on the cache lock while it runs.
             run_image_cache_maintenance(&maintenance_app, runtime.clone(), &maintenance_shutdown)
                 .await;
-            let mut interval = tokio::time::interval(std::time::Duration::from_secs(6 * 60 * 60));
+            let mut interval = tokio::time::interval(std::time::Duration::from_hours(6));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             interval.tick().await;
             loop {
@@ -4371,6 +4362,7 @@ mod tests {
         validate_unauthenticated_public_access_allowlist_config,
     };
     use chrono::Utc;
+    use std::assert_matches;
     use std::ffi::OsString;
     use std::io;
     use std::path::PathBuf;
@@ -4499,7 +4491,7 @@ mod tests {
         for expected in 1..=2 {
             let (finished, completion) = std::sync::mpsc::channel();
             controller.schedule_restart_with_failure(move || finished.send(()).unwrap());
-            completion.recv_timeout(Duration::from_secs(60)).unwrap();
+            completion.recv_timeout(Duration::from_mins(1)).unwrap();
             assert_eq!(attempts.load(Ordering::SeqCst), expected);
             assert!(!controller.inner.scheduled.load(Ordering::SeqCst));
         }
@@ -4533,7 +4525,7 @@ mod tests {
         tokio::pin!(changed);
         changed.as_mut().enable();
         controller.handle(restore.clone()).schedule_restart();
-        tokio::time::timeout(Duration::from_secs(60), changed)
+        tokio::time::timeout(Duration::from_mins(1), changed)
             .await
             .unwrap();
         let status = restore.snapshot().unwrap();
@@ -5689,10 +5681,10 @@ mod tests {
             }
         );
         let localhost = url::Url::parse("http://localhost:8080").unwrap();
-        assert!(matches!(
+        assert_matches!(
             select_webauthn_relying_party(None, None, Some(&localhost)),
             Selection::PublicUrl { rp_id, .. } if rp_id == "localhost"
-        ));
+        );
         // No URL and no variables, or a URL that cannot carry a passkey
         // (insecure domain or IP literal), leaves passkeys disabled.
         assert_eq!(

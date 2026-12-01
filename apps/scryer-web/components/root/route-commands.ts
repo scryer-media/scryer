@@ -478,6 +478,22 @@ export function buildRouteCommands({
     ...(canViewLibraryInternals
       ? [
           {
+            id: "wanted-waiting",
+            label: `${t("nav.wanted")} / ${t("wanted.tabWaiting")}`,
+            description: t("wanted.tabWaiting"),
+            groupLabel: automationGroupLabel,
+            keywords: ["wanted", "waiting", "availability", "unreleased"],
+            icon: ListChecks,
+            onSelect: buildNavigate(
+              onNavigate,
+              "wanted",
+              undefined,
+              undefined,
+              undefined,
+              "waiting",
+            ),
+          } satisfies RouteCommand,
+          {
             id: "wanted-cutoff",
             label: `${t("nav.wanted")} / ${t("wanted.tabCutoff")}`,
             description: t("wanted.tabCutoff"),

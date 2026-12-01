@@ -1,5 +1,7 @@
 export type PosterOverlaySettings = {
   reconcileIntervalSeconds: number;
+  /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
+  showDeletionDates: boolean;
 };
 
 /** A media-server connection posters can be pushed to, with its switch and totals. */

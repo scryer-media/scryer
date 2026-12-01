@@ -5380,7 +5380,27 @@ async fn fetch_library_managed_bytes(
     datastore: &StoreDatastore,
     library_ids: &[String],
 ) -> AppResult<Vec<scryer_application::LibraryManagedBytes>> {
-    let dialect = title_catalog_dialect_for_datastore(datastore);
+    let (sql, args) =
+        library_managed_bytes_sql(title_catalog_dialect_for_datastore(datastore), library_ids);
+    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(scryer_application::LibraryManagedBytes {
+                library_id: row.text("library_id")?,
+                managed_bytes: row.i64("managed_bytes")?.max(0),
+            })
+        })
+        .collect()
+}
+
+/// The statement [`fetch_library_managed_bytes`] runs. Each title's files are
+/// read through `idx_media_files_title_path_size`, which holds every column
+/// the sum reads, so the wide file rows are not visited.
+fn library_managed_bytes_sql(
+    dialect: TitleCatalogSqlDialect,
+    library_ids: &[String],
+) -> (String, Vec<SqlArg>) {
     let (scope_sql, args) = build_title_catalog_where_sql(
         None,
         library_ids,
@@ -5398,16 +5418,7 @@ async fn fetch_library_managed_bytes(
            JOIN scoped_titles ON scoped_titles.id = catalog_media_size.title_id \
           GROUP BY scoped_titles.library_id"
     );
-    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
-        .await?
-        .iter()
-        .map(|row| {
-            Ok(scryer_application::LibraryManagedBytes {
-                library_id: row.text("library_id")?,
-                managed_bytes: row.i64("managed_bytes")?.max(0),
-            })
-        })
-        .collect()
+    (sql, args)
 }
 
 async fn fetch_title_catalog_managed_bytes(
@@ -8355,6 +8366,7 @@ mod owned_probe_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use scryer_domain::CanonicalMediaTag;
     use sqlx::sqlite::SqlitePoolOptions;
@@ -9300,9 +9312,7 @@ mod tests {
     #[tokio::test]
     async fn split_tag_read_merges_across_id_chunks_and_bind_limits() {
         let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
-        let owners = (0..950)
-            .map(|index| format!("emberfall-{index:04}"))
-            .collect::<Vec<_>>();
+        let owners = Vec::from_fn(950, |index| format!("emberfall-{index:04}"));
         let mut tx = pool.begin().await.unwrap();
         for (index, owner) in owners.iter().enumerate() {
             let alternate = (index % 2) as i64;
@@ -9355,7 +9365,7 @@ mod tests {
             .unwrap();
         assert_eq!(loaded.len(), owners.len());
         for (index, owner) in owners.iter().enumerate() {
-            let ashgrove = if index % 2 == 0 {
+            let ashgrove = if index.is_multiple_of(2) {
                 expected_tag("ashgrove", "genre", "Ashgrove", &["tmdb", "tvdb"], &[])
             } else {
                 expected_tag("ashgrove", "genre", "Ashgrove", &["tvdb", "tmdb"], &[])
@@ -9363,7 +9373,7 @@ mod tests {
             let key = format!("key-{index}");
             let cinderwake =
                 expected_tag("cinderwake", "genre", "Cinderwake", &[], &[key.as_str()]);
-            let expected = if index % 2 == 0 {
+            let expected = if index.is_multiple_of(2) {
                 vec![cinderwake, ashgrove]
             } else {
                 vec![ashgrove, cinderwake]
@@ -9883,10 +9893,10 @@ mod tests {
         let error = TitleRepository::delete(&store, "missing-title")
             .await
             .expect_err("missing title should report not found");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::NotFound(_) | AppError::NotFoundReason { .. }
-        ));
+        );
         assert_eq!(learning_count(&pool, "missing-title").await, 1);
     }
 
@@ -10088,9 +10098,7 @@ mod tests {
         .unwrap();
 
         // More ids than one statement binds, with shows on both sides of the cut.
-        let mut ids: Vec<String> = (0..2_100)
-            .map(|index| format!("fixture-title-{index}"))
-            .collect();
+        let mut ids: Vec<String> = Vec::from_fn(2_100, |index| format!("fixture-title-{index}"));
         ids.insert(0, "show-ember".to_string());
         ids.push("show-ash".to_string());
         ids.push("show-cinder".to_string());
@@ -10459,10 +10467,10 @@ mod tests {
         .await
         .expect("kindless lookup should succeed")
         .expect("kindless lookup should match one of the two titles");
-        assert!(matches!(
+        assert_matches!(
             matched.id.as_str(),
             "golden-age-movie" | "same-number-series"
-        ));
+        );
     }
 
     #[tokio::test]
@@ -10943,8 +10951,8 @@ mod tests {
             let where_sql = &sql[sql.find(" WHERE ").expect("scoped")..];
             assert!(!where_sql.contains("monitored = {}"), "{sql}");
             assert!(!where_sql.contains("content_status"), "{sql}");
-            assert!(matches!(args.first(), Some(SqlArg::Bool(true))));
-            assert!(matches!(args.last(), Some(SqlArg::I32(2000))));
+            assert_matches!(args.first(), Some(SqlArg::Bool(true)));
+            assert_matches!(args.last(), Some(SqlArg::I32(2000)));
         }
     }
 
@@ -11121,9 +11129,7 @@ mod tests {
         assert_eq!(reserved, vec!["scryer:monitor-type:all".to_string()]);
 
         // Reserved entries do not count against the per-title ceiling.
-        let mut full = (0..MAX_USER_TAGS_PER_TITLE)
-            .map(|index| format!("tag {index}"))
-            .collect::<Vec<_>>();
+        let mut full = Vec::from_fn(MAX_USER_TAGS_PER_TITLE, |index| format!("tag {index}"));
         full.push("scryer:monitor-type:all".to_string());
         assert!(apply_user_tag_patch(&mut full, &[], &[]).is_ok());
         let error = apply_user_tag_patch(&mut full, &["one too many".to_string()], &[])

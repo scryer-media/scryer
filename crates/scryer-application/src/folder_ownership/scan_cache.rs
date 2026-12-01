@@ -902,7 +902,7 @@ impl Drop for ScanOwnershipContext {
                 owner_unheld_reads = held.unheld_reads,
                 owner_indexed_claims = held.indexed_claims,
                 owner_indexed_visits = held.indexed_visits,
-                held_owners = held.list.as_ref().map_or(0, |list| list.owners.len()),
+                held_owners = held.list.as_ref().map_or_default(|list| list.owners.len()),
                 "scan ownership evidence summary"
             );
         }
@@ -1225,9 +1225,9 @@ mod tests {
         let root = temp.path().join("library");
         let moved_root = temp.path().join("moved-library");
         std::fs::create_dir_all(&moved_root).unwrap();
-        let folders: Vec<_> = (0..3)
-            .map(|index| root.join(format!("Synthetic Fixture {index} (2001)")))
-            .collect();
+        let folders: Vec<_> = Vec::from_fn(3, |index| {
+            root.join(format!("Synthetic Fixture {index} (2001)"))
+        });
         for folder in &folders {
             std::fs::create_dir_all(folder).unwrap();
             std::fs::write(folder.join("preserved.mkv"), b"preserved").unwrap();
@@ -1701,13 +1701,11 @@ mod tests {
             let temp = tempfile::tempdir().unwrap();
             let root = temp.path().join("library");
             std::fs::create_dir_all(&root).unwrap();
-            let owners: Vec<String> = (0..count)
-                .map(|index| {
-                    let path = root.join(format!("Emberfall {index}"));
-                    std::fs::create_dir(&path).unwrap();
-                    path_to_stored_string(&path)
-                })
-                .collect();
+            let owners: Vec<String> = Vec::from_fn(count, |index| {
+                let path = root.join(format!("Emberfall {index}"));
+                std::fs::create_dir(&path).unwrap();
+                path_to_stored_string(&path)
+            });
             let candidate = path_to_stored_string(root.join("Cinderwake"));
             let claims = 16u32;
 

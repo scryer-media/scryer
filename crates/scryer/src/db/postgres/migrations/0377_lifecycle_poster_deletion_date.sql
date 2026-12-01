@@ -1,0 +1,3 @@
+-- Intentionally a no-op: this version is kept so the versions after it stay
+-- contiguous. Whether posters show lifecycle deletion dates is a poster
+-- overlay setting, created with poster_overlay_settings.

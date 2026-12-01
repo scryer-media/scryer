@@ -19,6 +19,7 @@ use scryer_domain::{
     LifecycleRuleRevision, LifecycleRuleSet, LifecycleRuleState, LifecycleRuleSubjectKind,
     LifecycleSequenceTerminalMembership, LifecycleSequenceTerminalOutcome,
 };
+use std::assert_matches;
 
 fn evaluation_store(services: &SqliteServices) -> crate::LifecycleEvaluationStore {
     crate::LifecycleEvaluationStore::new(services.datastore())
@@ -42,7 +43,6 @@ async fn seed_rule_set(services: &SqliteServices, id: &str) {
                 current_revision_number: 1,
                 schedule: scryer_domain::default_lifecycle_rule_schedule(),
                 max_titles_per_run: None,
-                show_deletion_date_on_posters: false,
                 created_at: now,
                 updated_at: now,
             },
@@ -915,12 +915,12 @@ async fn accepted_search_receipt_is_atomic_and_reused_across_a_later_dispatch_at
         updated_at: now + chrono::Duration::seconds(2),
         ..run.clone()
     };
-    assert!(matches!(
+    assert_matches!(
         jobs.create_lifecycle_search_job_run(&pruned_run, &pruned_retry)
             .await
             .expect("accepted receipt survives pruned job history"),
         LifecycleSearchJobRunCreation::Existing { .. }
-    ));
+    );
     assert!(
         jobs.get_job_run("search-job-3")
             .await
@@ -1050,16 +1050,14 @@ async fn recording_a_match_advances_the_last_match_and_clears_a_hold() {
 async fn a_page_of_matches_leaves_the_rows_one_at_a_time_recording_leaves() {
     let (one_at_a_time, one_db) = temp_services("scryer_lifecycle_match_rows_single").await;
     let (together, together_db) = temp_services("scryer_lifecycle_match_rows_batch").await;
-    let seeded: Vec<LifecycleCandidate> = (0..5)
-        .map(|index| {
-            candidate(
-                &format!("cand-{index}"),
-                "rule-a",
-                &format!("title-{index}"),
-                1,
-            )
-        })
-        .collect();
+    let seeded: Vec<LifecycleCandidate> = Vec::from_fn(5, |index| {
+        candidate(
+            &format!("cand-{index}"),
+            "rule-a",
+            &format!("title-{index}"),
+            1,
+        )
+    });
     let held_at = Utc::now() + chrono::Duration::minutes(1);
     for services in [&one_at_a_time, &together] {
         seed_rule_set(services, "rule-a").await;
@@ -3297,19 +3295,11 @@ async fn step_acts_list_succeeded_attempts_of_those_kinds_within_the_window_only
     let _ = std::fs::remove_file(db);
 }
 
-/// A rule that shows dates on posters, enabled with its deletion confirmed
-/// for its current revision.
-async fn seed_poster_rule(services: &SqliteServices, id: &str, show: bool, enabled: bool) {
+/// A rule enabled (or left in dry run), with its deletion confirmed for its
+/// current revision when `confirmed` is set.
+async fn seed_poster_rule(services: &SqliteServices, id: &str, confirmed: bool, enabled: bool) {
     seed_rule_set(services, id).await;
     let rules = crate::LifecycleRuleSetStore::new(services.datastore());
-    if show {
-        assert!(
-            rules
-                .set_rule_set_show_deletion_date_on_posters(id, true, Utc::now())
-                .await
-                .expect("turn poster dates on")
-        );
-    }
     let state = if enabled {
         LifecycleRuleState::Enabled
     } else {
@@ -3321,7 +3311,12 @@ async fn seed_poster_rule(services: &SqliteServices, id: &str, show: bool, enabl
     };
     assert!(
         rules
-            .update_rule_set_state(id, state, enabled.then_some(&confirmation), Utc::now())
+            .update_rule_set_state(
+                id,
+                state,
+                (enabled && confirmed).then_some(&confirmation),
+                Utc::now()
+            )
             .await
             .expect("set rule state")
     );
@@ -3421,7 +3416,7 @@ async fn poster_deletion_dates_take_the_earliest_counting_candidate_per_subject(
 
     seed_poster_rule(&services, "rule-shown", true, true).await;
     seed_poster_rule(&services, "rule-shown-later", true, true).await;
-    seed_poster_rule(&services, "rule-hidden", false, true).await;
+    seed_poster_rule(&services, "rule-unconfirmed", false, true).await;
     seed_poster_rule(&services, "rule-dry-run", true, false).await;
 
     let held = {
@@ -3527,10 +3522,10 @@ async fn poster_deletion_dates_take_the_earliest_counting_candidate_per_subject(
             3,
             deletes_title(),
         ),
-        // Earlier still, but from rules that show nothing.
+        // Earlier still, but from a rule whose deletion is not confirmed and a dry run.
         poster_candidate(
-            "show-hidden",
-            "rule-hidden",
+            "show-unconfirmed",
+            "rule-unconfirmed",
             &show.id,
             "title",
             &show.id,
@@ -3733,12 +3728,17 @@ async fn poster_deletion_dates_take_the_earliest_counting_candidate_per_subject(
         ]
     );
 
-    // Turning the switch off takes the rule's dates away.
+    // Putting the rule back into dry run takes its dates away.
     assert!(
         crate::LifecycleRuleSetStore::new(services.datastore())
-            .set_rule_set_show_deletion_date_on_posters("rule-shown-later", false, Utc::now())
+            .update_rule_set_state(
+                "rule-shown-later",
+                LifecycleRuleState::DryRun,
+                None,
+                Utc::now()
+            )
             .await
-            .expect("turn poster dates off")
+            .expect("put the rule into dry run")
     );
     let title_only = store
         .list_poster_deletion_dates(std::slice::from_ref(&show.id))
@@ -3772,7 +3772,6 @@ const POSTER_DATES_INNER_JOIN_SQL: &str = "SELECT c.title_id, c.subject_kind, c.
     AND c.state IN ('observing', 'pending_action', 'due', 'executing')
     AND c.held_since IS NULL
     AND c.actions_conflict_json IS NULL
-    AND rs.show_deletion_date_on_posters = 1
     AND rs.state = 'enabled'
     AND rs.destructive_confirmed_revision = rs.current_revision_number
     AND c.revision_number = rs.current_revision_number
@@ -3866,7 +3865,7 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
 
     seed_poster_rule(&services, "rule-bulk", true, true).await;
     seed_poster_rule(&services, "rule-small", true, true).await;
-    seed_poster_rule(&services, "rule-hidden", false, true).await;
+    seed_poster_rule(&services, "rule-unconfirmed", false, true).await;
 
     // The fixture show: a title, its season, an episode inside the season
     // (excluded through the season under one rule) and one outside it.
@@ -3937,7 +3936,7 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
              (id, rule_set_id, revision_number, title_id, library_id, facet,
               subject_kind, subject_id, state, decided_actions_json, due_at, held_since)
          SELECT 'bulk-' || i,
-                CASE WHEN i % 10 = 0 THEN 'rule-hidden' ELSE 'rule-bulk' END,
+                CASE WHEN i % 10 = 0 THEN 'rule-unconfirmed' ELSE 'rule-bulk' END,
                 1,
                 'plan-title-' || (i / 3),
                 'lib', 'series',
@@ -4044,71 +4043,6 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
 }
 
 #[tokio::test]
-async fn the_poster_switch_writes_only_a_change() {
-    let (services, db) = temp_services("scryer_lifecycle_poster_switch").await;
-    seed_rule_set(&services, "rule-a").await;
-    let rules = crate::LifecycleRuleSetStore::new(services.datastore());
-
-    assert!(
-        !rules
-            .set_rule_set_show_deletion_date_on_posters("rule-a", false, Utc::now())
-            .await
-            .expect("same value"),
-        "a rule starts with the switch off, so off writes nothing"
-    );
-    assert!(
-        rules
-            .set_rule_set_show_deletion_date_on_posters("rule-a", true, Utc::now())
-            .await
-            .expect("turn on")
-    );
-    let stored = rules
-        .get_rule_set("rule-a")
-        .await
-        .expect("read")
-        .expect("exists");
-    assert!(stored.show_deletion_date_on_posters);
-    assert_eq!(
-        stored.state,
-        LifecycleRuleState::Disabled,
-        "state is untouched"
-    );
-    assert!(
-        !rules
-            .set_rule_set_show_deletion_date_on_posters("absent", true, Utc::now())
-            .await
-            .expect("missing rule"),
-    );
-
-    let _ = std::fs::remove_file(db);
-}
-
-#[tokio::test]
-async fn poster_dates_count_only_enabled_confirmed_rules_that_show_them() {
-    let (services, db) = temp_services("scryer_lifecycle_poster_any_rule").await;
-    let rules = crate::LifecycleRuleSetStore::new(services.datastore());
-    let any = || async {
-        rules
-            .any_rule_set_shows_deletion_dates()
-            .await
-            .expect("read")
-    };
-
-    assert!(!any().await, "no rules");
-    seed_poster_rule(&services, "shown-dry-run", true, false).await;
-    assert!(!any().await, "a dry run is not counted");
-    seed_poster_rule(&services, "enabled-hidden", false, true).await;
-    assert!(
-        !any().await,
-        "an enabled rule with the switch off is not counted"
-    );
-    seed_poster_rule(&services, "enabled-shown", true, true).await;
-    assert!(any().await);
-
-    let _ = std::fs::remove_file(db);
-}
-
-#[tokio::test]
 async fn poster_date_libraries_are_those_with_a_counting_candidate() {
     let (services, db) = temp_services("scryer_lifecycle_poster_libraries").await;
     let store = evaluation_store(&services);
@@ -4121,7 +4055,7 @@ async fn poster_date_libraries_are_those_with_a_counting_candidate() {
     assert!(libraries().await.is_empty(), "no rules, no libraries");
 
     seed_poster_rule(&services, "rule-shown", true, true).await;
-    seed_poster_rule(&services, "rule-hidden", false, true).await;
+    seed_poster_rule(&services, "rule-unconfirmed", false, true).await;
     let in_library = |id: &str, rule: &str, title: &str, library: &str, actions| {
         let mut row = poster_candidate(id, rule, title, "title", title, 3, actions);
         row.library_id = library.to_string();
@@ -4149,7 +4083,7 @@ async fn poster_date_libraries_are_those_with_a_counting_candidate() {
             "library-b",
             deletes_files(),
         ),
-        // Shown, but deletes nothing.
+        // Counted, but deletes nothing.
         in_library(
             "c-1",
             "rule-shown",
@@ -4157,10 +4091,10 @@ async fn poster_date_libraries_are_those_with_a_counting_candidate() {
             "library-c",
             DecidedActions::default(),
         ),
-        // Deletes, but its rule does not show dates.
+        // Deletes, but its rule's deletion is not confirmed.
         in_library(
             "d-1",
-            "rule-hidden",
+            "rule-unconfirmed",
             "title-d1",
             "library-d",
             deletes_title(),
@@ -4208,7 +4142,7 @@ async fn poster_dated_titles_page_by_rule_and_title() {
         in_library("c-3", "rule-1", "title-a", "season", "library-a"),
         in_library("c-4", "rule-1", "title-c", "title", "library-b"),
         in_library("c-5", "rule-2", "title-a", "title", "library-a"),
-        // Its rule does not show dates.
+        // Its rule's deletion is not confirmed.
         in_library("c-6", "rule-hidden", "title-d", "title", "library-a"),
     ] {
         store
@@ -4261,6 +4195,119 @@ async fn poster_dated_titles_page_by_rule_and_title() {
     assert_eq!(
         page(None, vec!["library-a".to_string()], None, 10).await,
         pairs(&[("rule-1", "title-c")])
+    );
+
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn poster_dated_title_pages_walk_every_counted_pair_once_in_order() {
+    let (services, db) = temp_services("scryer_lifecycle_poster_dated_walk").await;
+    let store = evaluation_store(&services);
+    let rules = ["rule-1", "rule-2", "rule-3"];
+    for rule in rules {
+        seed_poster_rule(&services, rule, true, true).await;
+    }
+    seed_poster_rule(&services, "rule-unconfirmed", false, true).await;
+    seed_poster_rule(&services, "rule-dry-run", true, false).await;
+    let libraries = ["library-a", "library-b", "library-c"];
+
+    // Every combination of rule, state, action and hold, spread over
+    // titles and libraries, written in an order unrelated to the walk's.
+    let mut expected = std::collections::BTreeSet::new();
+    let mut n = 0usize;
+    for title in (0..40).rev() {
+        for rule in rules.iter().chain(&["rule-unconfirmed", "rule-dry-run"]) {
+            n += 1;
+            let state = match n % 5 {
+                0 => LifecycleCandidateState::Succeeded,
+                1 => LifecycleCandidateState::PendingAction,
+                2 => LifecycleCandidateState::Due,
+                3 => LifecycleCandidateState::Failed,
+                _ => LifecycleCandidateState::Observing,
+            };
+            let actions = match n % 3 {
+                0 => DecidedActions::default(),
+                1 => deletes_title(),
+                _ => deletes_files(),
+            };
+            let deletes = n % 3 != 0;
+            let held = n % 7 == 0;
+            let title_id = format!("title-{title:03}");
+            let library = libraries[(title + n) % libraries.len()];
+            let mut row = poster_candidate(
+                &format!("c-{n}"),
+                rule,
+                &title_id,
+                "title",
+                &format!("c-{n}"),
+                3,
+                actions,
+            );
+            let counted_state = !matches!(
+                state,
+                LifecycleCandidateState::Succeeded | LifecycleCandidateState::Failed
+            );
+            row.state = state;
+            row.library_id = library.to_string();
+            if held {
+                row.held_since = Some(Utc::now());
+            }
+            store
+                .create_candidate(&row)
+                .await
+                .expect("candidate inserts");
+            if rules.contains(rule) && counted_state && deletes && !held {
+                expected.insert((library, rule.to_string(), title_id));
+            }
+        }
+    }
+
+    let walk = |library: Option<&'static str>, skip: Vec<String>| {
+        let store = &store;
+        async move {
+            let mut out = Vec::new();
+            let mut after: Option<(String, String)> = None;
+            loop {
+                let page = store
+                    .list_poster_dated_title_ids(
+                        library,
+                        &skip,
+                        after.as_ref().map(|(r, t)| (r.as_str(), t.as_str())),
+                        7,
+                    )
+                    .await
+                    .expect("read dated titles");
+                let Some(last) = page.last().cloned() else {
+                    break;
+                };
+                out.extend(page);
+                after = Some(last);
+            }
+            out
+        }
+    };
+    let want = |keep: &dyn Fn(&str) -> bool| {
+        let mut pairs: Vec<(String, String)> = expected
+            .iter()
+            .filter(|(library, _, _)| keep(library))
+            .map(|(_, rule, title)| (rule.clone(), title.clone()))
+            .collect();
+        pairs.sort();
+        pairs.dedup();
+        pairs
+    };
+
+    let all = walk(None, Vec::new()).await;
+    assert!(all.len() > 20, "the seed dates enough pairs to page");
+    assert_eq!(all, want(&|_| true));
+    assert_eq!(
+        walk(Some("library-b"), Vec::new()).await,
+        want(&|library| library == "library-b")
+    );
+    assert_eq!(
+        walk(None, vec!["library-a".to_string(), "library-c".to_string()]).await,
+        want(&|library| library == "library-b")
     );
 
     let _ = std::fs::remove_file(db);

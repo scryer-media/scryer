@@ -150,7 +150,7 @@ fn launch_mode() -> Result<LaunchMode, String> {
         } else {
             return Err(format!(
                 "unrecognized scryer-tray argument: {}",
-                argument.to_string_lossy()
+                argument.display()
             ));
         }
     }
@@ -978,14 +978,12 @@ impl ScryerDelegate {
         stack.addArrangedSubview(&message);
         pin_width(&message, POPOVER_CONTENT_WIDTH);
 
-        let rows = (0..shared::POPOVER_ROWS)
-            .map(|_| {
-                let views = build_popover_row(mtm);
-                stack.addArrangedSubview(&views.row);
-                pin_width(&views.row, POPOVER_CONTENT_WIDTH);
-                views
-            })
-            .collect();
+        let rows = Vec::from_fn(shared::POPOVER_ROWS, |_| {
+            let views = build_popover_row(mtm);
+            stack.addArrangedSubview(&views.row);
+            pin_width(&views.row, POPOVER_CONTENT_WIDTH);
+            views
+        });
 
         PopoverViews {
             stack,
@@ -1673,6 +1671,6 @@ mod tests {
 
     #[test]
     fn the_smoke_watchdog_outlasts_a_cold_webkit_launch() {
-        assert!(SMOKE_TIMEOUT >= Duration::from_secs(60));
+        assert!(SMOKE_TIMEOUT >= Duration::from_mins(1));
     }
 }
