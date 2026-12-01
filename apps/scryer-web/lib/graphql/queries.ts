@@ -632,8 +632,13 @@ export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tm
   }
 }`;
 
+/** The countdown a title's poster shows; see `PosterCountdown`. */
+export const TITLE_POSTER_COUNTDOWN_FIELDS =
+  "posterCountdown { dueDate daysLeft rolloverAt }";
+
 const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     id
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     name
     facet
     libraryId
@@ -719,6 +724,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
 
 const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     id
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     sizeBytes
     name
     facet
@@ -1640,6 +1646,8 @@ export type TitleCatalogTitleProjection = {
   popularity?: boolean;
   /** The title's provider ids, which the library graph joins on. */
   externalIds?: boolean;
+  /** The lifecycle deletion countdown drawn over the title's poster. */
+  posterCountdown?: boolean;
 };
 
 export type TitleCatalogQueryBuildOptions = {
@@ -1689,6 +1697,10 @@ function titleCatalogListFields(projection: TitleCatalogTitleProjection = {}) {
     effectiveUseSeasonFolders
     inheritsUseSeasonFolders
     `);
+  }
+  if (projection.posterCountdown) {
+    fields.push(`
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}`);
   }
   if (projection.library) {
     fields.push(`
@@ -6584,7 +6596,8 @@ export const POSTER_OVERLAY_TEMPLATE_FIELDS = `
     updatedAt
 `;
 
-const POSTER_OVERLAY_PASS_FIELDS = "queued running total processed rendered failed";
+const POSTER_OVERLAY_PASS_FIELDS =
+  "queued running total processed rendered failed";
 
 export const posterOverlayPassQuery = `query PosterOverlayPass {
   posterOverlayPass {${POSTER_OVERLAY_PASS_FIELDS}}

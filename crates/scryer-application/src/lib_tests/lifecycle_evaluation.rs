@@ -3785,3 +3785,73 @@ async fn overlay_passes_read_title_dates_only_while_a_rule_shows_them() {
     assert!(pass.deletion_dates.is_none());
     assert_eq!(reads(), 1);
 }
+
+#[tokio::test]
+async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden() {
+    use std::sync::atomic::Ordering;
+
+    let fixture = evaluation_app();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T15:00:00Z"),
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-08T15:00:00Z"),
+        // A season's date is its own poster's, not the title's.
+        poster_date_row(
+            "title-2",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-05T15:00:00Z",
+        ),
+    ];
+    let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
+    let page = (1..=50).map(|n| format!("title-{n}")).collect::<Vec<_>>();
+    let now = DateTime::parse_from_rfc3339("2026-03-06T12:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+
+    // No rule shows dates: nothing, and no candidate read.
+    let none = fixture
+        .app
+        .title_poster_countdowns_at(&page, now)
+        .await
+        .expect("countdowns");
+    assert!(none.is_empty());
+    assert_eq!(reads(), 0);
+
+    fixture.deleting_rule(true).await;
+    let countdowns = fixture
+        .app
+        .title_poster_countdowns_at(&page, now)
+        .await
+        .expect("countdowns");
+    assert_eq!(reads(), 1, "one read for the whole page");
+    assert_eq!(countdowns.len(), 1, "{countdowns:?}");
+    let due = DateTime::parse_from_rfc3339("2026-03-08T15:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let expected = crate::overlays::OverlayCountdown::until(due, now);
+    let countdown = countdowns["title-1"];
+    assert_eq!(countdown.due_date, expected.date);
+    assert_eq!(countdown.days_left, expected.days_left);
+    assert_eq!(
+        countdown.rollover_at,
+        crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover(now)
+    );
+
+    // Lifecycle off: nothing, and no read.
+    super::lifecycle_rules::store_lifecycle_gates(&fixture.app, LifecycleGates::default()).await;
+    assert!(
+        fixture
+            .app
+            .title_poster_countdowns_at(&page, now)
+            .await
+            .expect("countdowns")
+            .is_empty()
+    );
+    assert_eq!(reads(), 1);
+}

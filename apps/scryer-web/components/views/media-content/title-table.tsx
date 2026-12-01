@@ -668,6 +668,7 @@ export const TitleTable = React.memo(function TitleTable({
                 >
                   <TitlePosterSlot
                     src={posterThumbUrl}
+                    countdown={item.posterCountdown}
                     metadataFetchedAt={item.metadataFetchedAt}
                     createdAt={item.createdAt}
                     alt=""

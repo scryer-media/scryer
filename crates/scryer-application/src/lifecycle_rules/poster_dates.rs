@@ -45,6 +45,17 @@ pub struct LifecycleDeletionDate {
     pub due_at: DateTime<Utc>,
 }
 
+/// A title's deletion countdown as its poster shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TitlePosterCountdown {
+    /// The deletion date in the host's local calendar.
+    pub due_date: chrono::NaiveDate,
+    /// Days from the host's local today to `due_date`.
+    pub days_left: u32,
+    /// The host's next local midnight, when `days_left` drops by one.
+    pub rollover_at: DateTime<Utc>,
+}
+
 /// The titles a unit of work moved candidates of, by library, collected
 /// while it runs and announced once when it ends.
 #[derive(Clone, Debug, Default)]
@@ -145,6 +156,73 @@ impl AppUseCase {
             .list_poster_deletion_dates(title_ids)
             .await?;
         Ok(deletion_dates_from_rows(rows))
+    }
+
+    /// The earliest date a lifecycle rule will delete each of `title_ids`
+    /// whole, for the countdown drawn over a title's poster. Titles with no
+    /// such date are absent. While no rule shows dates on posters, or
+    /// lifecycle is off, the answer is empty and no candidate is read.
+    ///
+    /// Callers decide who may see these titles; this read answers only for
+    /// the ids it is given.
+    pub async fn title_poster_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
+        if title_ids.is_empty()
+            || !self
+                .services
+                .customization
+                .lifecycle_rule_sets
+                .any_rule_set_shows_deletion_dates()
+                .await?
+            || !self.load_lifecycle_gates().await?.enabled()
+        {
+            return Ok(std::collections::HashMap::new());
+        }
+        let rows = self
+            .services
+            .customization
+            .lifecycle_evaluation
+            .list_poster_deletion_dates(title_ids)
+            .await?;
+        Ok(crate::overlays::earliest_title_dates(rows))
+    }
+
+    /// [`Self::title_poster_deletion_dates`] as countdowns from now, counted
+    /// by the host's local calendar the way pushed posters count them.
+    pub async fn title_poster_countdowns(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, TitlePosterCountdown>> {
+        self.title_poster_countdowns_at(title_ids, Utc::now()).await
+    }
+
+    /// [`Self::title_poster_countdowns`] at `now`.
+    pub(crate) async fn title_poster_countdowns_at(
+        &self,
+        title_ids: &[String],
+        now: DateTime<Utc>,
+    ) -> AppResult<std::collections::HashMap<String, TitlePosterCountdown>> {
+        let dates = self.title_poster_deletion_dates(title_ids).await?;
+        if dates.is_empty() {
+            return Ok(std::collections::HashMap::new());
+        }
+        let rollover_at = super::poster_badges::next_lifecycle_badge_rollover(now);
+        Ok(dates
+            .into_iter()
+            .map(|(title_id, due_at)| {
+                let countdown = crate::overlays::OverlayCountdown::until(due_at, now);
+                (
+                    title_id,
+                    TitlePosterCountdown {
+                        due_date: countdown.date,
+                        days_left: countdown.days_left,
+                        rollover_at,
+                    },
+                )
+            })
+            .collect())
     }
 
     /// Announce that a pass of a rule moved the candidates of `changes`.

@@ -7,7 +7,8 @@ use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::AppResult;
 use scryer_application::overlays::{
     MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts, PosterOverlayEngine,
-    PosterOverlayRenderRequest, PosterOverlayVariant, PushImageFormat, PushShape, reasons,
+    PosterOverlayRenderRequest, PosterOverlayVariant, PushComposeRequest, PushComposeSource,
+    PushImageFormat, PushShape, reasons,
 };
 
 use super::render::{
@@ -448,7 +449,7 @@ fn render_without_avif_builds_nothing_and_hashes_the_pixels() {
     let original = poster(ImageFormat::Png, 500, 750);
     let renderer = OverlayRenderer::new();
     let rendered = renderer
-        .render(&original, BUILTIN_TEMPLATE, &sample_fields(), false)
+        .render(&original, BUILTIN_TEMPLATE, &sample_fields(), false, false)
         .expect("render");
     assert!(rendered.variants.is_empty());
     let composed = renderer
@@ -494,7 +495,7 @@ async fn served_copies_are_avif_at_the_poster_widths() {
             original: poster(ImageFormat::Png, 1000, 1500),
             template_svg: BUILTIN_TEMPLATE.to_string(),
             values: sample_fields(),
-            input_hash: "h".into(),
+            keep_push_base: false,
         })
         .await
         .expect("render");
@@ -527,7 +528,7 @@ async fn with_avif_off_nothing_is_written_and_the_plain_poster_is_served() {
             original: poster(ImageFormat::Png, 300, 450),
             template_svg: BUILTIN_TEMPLATE.to_string(),
             values: sample_fields(),
-            input_hash: "h".into(),
+            keep_push_base: false,
         })
         .await
         .expect("render");
@@ -549,6 +550,14 @@ async fn with_avif_off_nothing_is_written_and_the_plain_poster_is_served() {
 async fn pushed_copies_carry_the_marker_in_every_format() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
+    let pixels = engine
+        .compose_push(PushComposeRequest {
+            source: PushComposeSource::Original(poster(ImageFormat::Png, 1400, 2100)),
+            template_svg: BUILTIN_TEMPLATE.to_string(),
+            values: sample_fields(),
+        })
+        .await
+        .expect("compose");
     for format in [
         PushImageFormat::WebpLossless,
         PushImageFormat::Png,
@@ -556,16 +565,7 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
         PushImageFormat::Avif,
     ] {
         let bytes = engine
-            .render_push(
-                PosterOverlayRenderRequest {
-                    original: poster(ImageFormat::Png, 1400, 2100),
-                    template_svg: BUILTIN_TEMPLATE.to_string(),
-                    values: sample_fields(),
-                    input_hash: "input-7".into(),
-                },
-                PushShape::Portrait,
-                format,
-            )
+            .encode_push(pixels.clone(), format, "input-7")
             .await
             .expect("push copy");
         assert_eq!(
@@ -586,6 +586,73 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
         !dir.path().join("overlays").exists(),
         "push copies are never written to disk"
     );
+}
+
+#[tokio::test]
+async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let original = poster(ImageFormat::Png, 1400, 2100);
+    // Scryer's copy is drawn without the countdown; the push adds it.
+    let rendered = engine
+        .render(PosterOverlayRenderRequest {
+            original: original.clone(),
+            template_svg: BUILTIN_TEMPLATE.to_string(),
+            values: sample_fields(),
+            keep_push_base: true,
+        })
+        .await
+        .expect("render");
+    let base = rendered.push_base.expect("base kept");
+    let from_overlay = engine
+        .compose_push(PushComposeRequest {
+            source: PushComposeSource::Overlay(base),
+            template_svg: BUILTIN_TEMPLATE.to_string(),
+            values: countdown_values("3"),
+        })
+        .await
+        .expect("compose from overlay");
+    let from_original = engine
+        .compose_push(PushComposeRequest {
+            source: PushComposeSource::Original(original.clone()),
+            template_svg: BUILTIN_TEMPLATE.to_string(),
+            values: countdown_values("3"),
+        })
+        .await
+        .expect("compose from original");
+    assert_eq!(
+        (from_overlay.width, from_overlay.height),
+        (from_original.width, from_original.height)
+    );
+    assert!(
+        from_overlay.rgba == from_original.rgba,
+        "same pixels either way"
+    );
+    let undated = engine
+        .compose_push(PushComposeRequest {
+            source: PushComposeSource::Original(original.clone()),
+            template_svg: BUILTIN_TEMPLATE.to_string(),
+            values: sample_fields(),
+        })
+        .await
+        .expect("compose undated");
+    assert!(undated.rgba != from_original.rgba, "the band is drawn");
+
+    // A template that places the countdown itself keeps no base: its push
+    // is drawn from the original with the dated values.
+    let own = template(
+        "<text data-scryer-if=\"lifecycle_days_left\" x=\"1\" y=\"10\" font-size=\"8\">{{lifecycle_days_text}}</text>",
+    );
+    let rendered = engine
+        .render(PosterOverlayRenderRequest {
+            original,
+            template_svg: own,
+            values: sample_fields(),
+            keep_push_base: true,
+        })
+        .await
+        .expect("render");
+    assert!(rendered.push_base.is_none());
 }
 
 // ── Engine file ownership (synthetic fixtures only) ───────────────────────
@@ -609,7 +676,7 @@ async fn render_and_write(engine: &OverlayEngine, title_id: &str) {
             original: poster(ImageFormat::Jpeg, 300, 450),
             template_svg: BUILTIN_TEMPLATE.to_string(),
             values: empty_values(),
-            input_hash: "h".into(),
+            keep_push_base: false,
         })
         .await
         .expect("render");

@@ -588,14 +588,12 @@ impl PosterOverlayRepository for PosterOverlayStore {
               WHERE s.title_id > {}
                 AND s.output_hash IS NOT NULL
                 AND (pol.enabled IS NULL OR pol.enabled = {})
-                AND s.countdown_only = {}
                 AND t.poster_local_path = '/images/titles/' || s.title_id
                         || '/poster/w250?v=' || substr(s.output_hash, 1, 16)
               ORDER BY s.title_id
               LIMIT {}",
             &[
                 SqlArg::Text(after_title_id.unwrap_or("").to_string()),
-                SqlArg::Bool(false),
                 SqlArg::Bool(false),
                 SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
             ],
@@ -1050,9 +1048,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
                              AND p.provider_item_id > {{}}))
                     AND (t.id IS NULL
                          OR pc.enabled IS NULL OR pc.enabled = {{}}
-                         OR s.output_hash IS NULL
-                         OR ((pol.enabled IS NULL OR pol.enabled = {{}})
-                             AND s.countdown_only = {{}}))
+                         OR s.title_id IS NULL
+                         OR (s.countdown_only = {{}}
+                             AND (s.output_hash IS NULL
+                                  OR pol.enabled IS NULL OR pol.enabled = {{}})))
                   ORDER BY p.connection_id, p.title_id, p.provider_item_id
                   LIMIT {{}}"
             ),
@@ -1289,12 +1288,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                JOIN titles t ON t.id = s.title_id
                LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
               WHERE s.title_id = {} AND s.output_hash IS NOT NULL
-                AND (pol.enabled = {} OR s.countdown_only = {})",
-            &[
-                SqlArg::Text(title_id.to_string()),
-                SqlArg::Bool(true),
-                SqlArg::Bool(true),
-            ],
+                AND pol.enabled = {}",
+            &[SqlArg::Text(title_id.to_string()), SqlArg::Bool(true)],
         )
         .await?
         .map(|row| row.text("output_hash"))

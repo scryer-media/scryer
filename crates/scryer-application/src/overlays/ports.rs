@@ -69,9 +69,10 @@ pub struct PosterOverlayState {
     pub fields_json: Option<String>,
     pub rendered_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
-    /// The output is the deletion countdown alone, drawn because a lifecycle
-    /// rule dates the title while its library has overlays off. Such an
-    /// output is served and pushed like any overlay until the date goes.
+    /// The title's library has overlays off and a lifecycle rule dates it:
+    /// Scryer serves its stored poster, and only the copy pushed to media
+    /// servers carries the deletion countdown, until the date goes. The row
+    /// keeps the original's identity the pushed copy is drawn from.
     pub countdown_only: bool,
 }
 
@@ -112,8 +113,8 @@ impl PosterOverlayInputs {
 
     /// The badge fields drawn from `files`, with the title's own fields: a
     /// movie version's poster shows that version's files. A title whose
-    /// library has overlays off shows its deletion countdown and nothing
-    /// else, so nothing but the countdown changes what is drawn.
+    /// library has overlays off is pushed with its deletion countdown and
+    /// nothing else, so nothing but the countdown changes what is drawn.
     pub fn fields_for(&self, files: &[OverlayMediaFacts]) -> OverlayFields {
         if !self.overlay_enabled {
             return OverlayFields::default().with_countdown(self.countdown);
@@ -694,13 +695,16 @@ impl PosterOverlayVariant {
     pub const ALL: [Self; 3] = [Self::Full, Self::W250, Self::W70];
 }
 
+/// The copies Scryer serves for one title. `values` never carry a countdown:
+/// the web client draws it.
 #[derive(Clone, Debug)]
 pub struct PosterOverlayRenderRequest {
     pub original: Vec<u8>,
     pub template_svg: String,
     pub values: std::collections::BTreeMap<&'static str, String>,
-    /// Written into a pushed copy's metadata marker.
-    pub input_hash: String,
+    /// Also return the composite fitted for pushing, so a push in the same
+    /// pass neither decodes the original nor draws the template again.
+    pub keep_push_base: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -710,6 +714,45 @@ pub struct PosterOverlayRendered {
     pub variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     /// Identity of the composed poster's pixels.
     pub output_hash: String,
+    /// The composite fitted within the portrait push bounds, when asked for
+    /// and when a pushed copy can be made from it: the template does not
+    /// draw the lifecycle fields itself, so only the countdown differs.
+    pub push_base: Option<PushPixels>,
+}
+
+/// RGBA pixels of a poster composed for pushing, fitted within the portrait
+/// push bounds. Shared, never copied, between the copies made from it.
+#[derive(Clone)]
+pub struct PushPixels {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: std::sync::Arc<Vec<u8>>,
+}
+
+impl std::fmt::Debug for PushPixels {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "PushPixels({}x{})", self.width, self.height)
+    }
+}
+
+/// What a pushed copy is drawn on.
+#[derive(Clone, Debug)]
+pub enum PushComposeSource {
+    /// The stored original: decoded, then the template drawn over it.
+    Original(Vec<u8>),
+    /// The title's own overlay as the same pass composed it for Scryer,
+    /// already fitted; only the countdown is drawn over it.
+    Overlay(PushPixels),
+}
+
+/// A pushed title poster: `template_svg` drawn with `values`, which carry
+/// the countdown when the title has one. The built-in countdown is added
+/// when the template does not draw the lifecycle fields itself.
+#[derive(Clone, Debug)]
+pub struct PushComposeRequest {
+    pub source: PushComposeSource,
+    pub template_svg: String,
+    pub values: std::collections::BTreeMap<&'static str, String>,
 }
 
 /// A title whose stored original a template preview is drawn on.
@@ -978,13 +1021,16 @@ pub trait PosterOverlayEngine: Send + Sync {
     /// copies the UI serves.
     async fn render(&self, request: PosterOverlayRenderRequest)
     -> AppResult<PosterOverlayRendered>;
-    /// CPU work on the artwork pool: a copy to push, fitted within `shape`
-    /// and encoded as `format` with the marker. Never written to disk.
-    async fn render_push(
+    /// CPU work on the artwork pool: a title poster to push, composed once
+    /// and fitted within the portrait push bounds. Never written to disk.
+    async fn compose_push(&self, request: PushComposeRequest) -> AppResult<PushPixels>;
+    /// CPU work on the artwork pool: `pixels` encoded as `format` with the
+    /// marker carrying `change_key`, made smaller while too large to send.
+    async fn encode_push(
         &self,
-        request: PosterOverlayRenderRequest,
-        shape: PushShape,
+        pixels: PushPixels,
         format: PushImageFormat,
+        change_key: &str,
     ) -> AppResult<Vec<u8>>;
     async fn write_outputs(
         &self,
@@ -1111,8 +1157,8 @@ pub trait PosterOverlayEngine: Send + Sync {
     }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
-    /// The built-in deletion countdown on its own, drawn over a title poster
-    /// whose library has overlays off.
+    /// The built-in deletion countdown on its own, drawn over the pushed
+    /// poster of a title whose library has overlays off.
     fn countdown_template(&self) -> &'static str;
 }
 
