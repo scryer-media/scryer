@@ -1740,3 +1740,60 @@ async fn a_multi_title_delete_preview_lists_the_other_film_file_both_names_also_
         .size_bytes;
     assert_eq!(other.size_bytes, Some(series_size), "the film file's size");
 }
+
+#[tokio::test]
+async fn the_other_film_file_preview_matches_the_file_preview_and_its_refusals() {
+    let fixture = PairFixture::new().await;
+    let (series_id, _, movie_id, _) = linked_pair(&fixture).await;
+    let series = title_by_id(&fixture.app, &fixture.series.id).await;
+    let movie = title_by_id(&fixture.app, &fixture.movie.id).await;
+
+    let mut roots = std::collections::HashMap::new();
+    for (file_id, title) in [
+        (&series_id, &series),
+        (&movie_id, &movie),
+        (&movie_id, &series),
+    ] {
+        let own = fixture
+            .app
+            .preview_delete_media_file_unpaired(&fixture.user, file_id)
+            .await
+            .expect("the file's own preview");
+        let other = fixture
+            .app
+            .preview_delete_other_film_file(&fixture.user, file_id, title, &mut roots)
+            .await
+            .expect("the other film file's preview");
+        assert_eq!(other, own, "same files, counts and fingerprint");
+    }
+    assert!(roots.values().all(Option::is_some), "roots read once each");
+
+    let mut movie_manager =
+        test_user_with_app_permissions("movie-manager", AppPermissionMask::NONE);
+    let mut mask = scryer_domain::LibraryPermissionMask::VIEW;
+    mask.insert(scryer_domain::LibraryPermissionMask::MANAGE_TITLES);
+    movie_manager.authorization.libraries = [(
+        fixture.movie.library_id.clone(),
+        mask.normalized_for_storage(),
+    )]
+    .into_iter()
+    .collect();
+    for (file_id, title) in [(&series_id, &series), (&series_id, &movie)] {
+        let own = fixture
+            .app
+            .preview_delete_media_file_unpaired(&movie_manager, file_id)
+            .await
+            .expect_err("the series is out of reach");
+        let other = fixture
+            .app
+            .preview_delete_other_film_file(
+                &movie_manager,
+                file_id,
+                title,
+                &mut std::collections::HashMap::new(),
+            )
+            .await
+            .expect_err("the series is out of reach");
+        assert_eq!(format!("{other:?}"), format!("{own:?}"), "the same refusal");
+    }
+}

@@ -1173,8 +1173,9 @@ impl AppUseCase {
     /// title, the other title holds one film file for the pair, and its
     /// current delete preview was confirmed: a stale fingerprint refuses the
     /// whole request with `TITLE_DELETE_PREVIEW_STALE` before anything is
-    /// removed. One read of the pairs and one of the other titles, then per
-    /// pair one narrow read of the other film file and its preview.
+    /// removed. One read of the pairs, one of the other titles and one of the
+    /// actor's grants, the roots once per library, then per pair one narrow
+    /// read of the other film file and its preview.
     pub(crate) async fn linked_film_titles_to_delete(
         &self,
         actor: &User,
@@ -1229,6 +1230,14 @@ impl AppUseCase {
                 )
             })?;
         }
+        // The grants read once answer every file preview below.
+        let mut checked_actor = actor.clone();
+        if !checked_actor.authorization.loaded
+            && let Ok(authorization) = self.load_user_authorization(actor).await
+        {
+            checked_actor.authorization = authorization;
+        }
+        let mut roots = HashMap::new();
         let mut items = Vec::with_capacity(sides.len());
         let mut previews = Vec::with_capacity(sides.len());
         for (id, series_movie_link_id) in sides {
@@ -1262,7 +1271,7 @@ impl AppUseCase {
                     )
                 })?;
             let current = self
-                .preview_delete_media_file_unpaired(actor, &file.id)
+                .preview_delete_other_film_file(&checked_actor, &file.id, title, &mut roots)
                 .await
                 .ok();
             if current.as_ref().map(|preview| preview.fingerprint.as_str())
