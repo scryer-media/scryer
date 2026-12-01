@@ -1403,7 +1403,6 @@ jobs:
             sccache_writer_id: scryer-darwin-arm64-portable
             artifact_name: scryer-darwin-arm64-portable
             release_profile: release-thin
-            release_lto: ""
             install_nasm: false
             extra_rustflags: ""
           - arch: x86_64
@@ -1416,9 +1415,6 @@ jobs:
             sccache_writer_id: scryer-darwin-x86_64-portable
             artifact_name: scryer-darwin-x86_64-portable
             release_profile: release-lean
-            # Release builds keep this profile's opt-level and codegen units
-            # and change only its LTO mode.
-            release_lto: thin
             install_nasm: true
             extra_rustflags: ""
     env:
@@ -1619,11 +1615,6 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             cargo build --timings -p scryer --profile "${SCRYER_CARGO_PROFILE}" --locked --target "${{ matrix.target }}" 2>&1 | tee "${{ matrix.artifact_name }}-build.log"
           else
-            if [ -n "${{ matrix.release_lto }}" ]; then
-              profile_env="$(printf '%s' "${SCRYER_CARGO_PROFILE}" | tr 'a-z-' 'A-Z_')"
-              export "CARGO_PROFILE_${profile_env}_LTO=${{ matrix.release_lto }}"
-              printf 'CARGO_PROFILE_%s_LTO=%s\n' "${profile_env}" "${{ matrix.release_lto }}" | tee -a "${{ matrix.artifact_name }}-native-build-env.txt"
-            fi
             python3 .github/scripts/build_heartbeat.py \
               --output "${{ matrix.artifact_name }}-heartbeat.log" \
               --build-log "${{ matrix.artifact_name }}-build.log" \
