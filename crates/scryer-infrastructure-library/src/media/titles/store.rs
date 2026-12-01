@@ -5380,7 +5380,27 @@ async fn fetch_library_managed_bytes(
     datastore: &StoreDatastore,
     library_ids: &[String],
 ) -> AppResult<Vec<scryer_application::LibraryManagedBytes>> {
-    let dialect = title_catalog_dialect_for_datastore(datastore);
+    let (sql, args) =
+        library_managed_bytes_sql(title_catalog_dialect_for_datastore(datastore), library_ids);
+    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(scryer_application::LibraryManagedBytes {
+                library_id: row.text("library_id")?,
+                managed_bytes: row.i64("managed_bytes")?.max(0),
+            })
+        })
+        .collect()
+}
+
+/// The statement [`fetch_library_managed_bytes`] runs. Each title's files are
+/// read through `idx_media_files_title_path_size`, which holds every column
+/// the sum reads, so the wide file rows are not visited.
+fn library_managed_bytes_sql(
+    dialect: TitleCatalogSqlDialect,
+    library_ids: &[String],
+) -> (String, Vec<SqlArg>) {
     let (scope_sql, args) = build_title_catalog_where_sql(
         None,
         library_ids,
@@ -5398,16 +5418,7 @@ async fn fetch_library_managed_bytes(
            JOIN scoped_titles ON scoped_titles.id = catalog_media_size.title_id \
           GROUP BY scoped_titles.library_id"
     );
-    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
-        .await?
-        .iter()
-        .map(|row| {
-            Ok(scryer_application::LibraryManagedBytes {
-                library_id: row.text("library_id")?,
-                managed_bytes: row.i64("managed_bytes")?.max(0),
-            })
-        })
-        .collect()
+    (sql, args)
 }
 
 async fn fetch_title_catalog_managed_bytes(

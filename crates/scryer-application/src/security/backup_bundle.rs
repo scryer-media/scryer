@@ -1615,7 +1615,7 @@ pub fn validate_restore_manifest_table_set(
                     | "list_exclusion_external_ids"
                     | "user_list_policies"
                     | "list_sync_runs" => number < 259,
-                    // Poster overlays and Plex collections arrive with 0377.
+                    // Poster overlays and Plex collections arrive with 0378.
                     "poster_overlay_libraries"
                     | "poster_overlay_settings"
                     | "poster_overlay_state"
@@ -1625,8 +1625,8 @@ pub fn validate_restore_manifest_table_set(
                     | "plex_collection_lists"
                     | "plex_collection_members"
                     | "plex_collection_providers"
-                    | "plex_collection_titles" => number < 377,
-                    "poster_overlay_item_state" => number < 379,
+                    | "plex_collection_titles" => number < 378,
+                    "poster_overlay_item_state" => number < 380,
                     _ => false,
                 })
             })

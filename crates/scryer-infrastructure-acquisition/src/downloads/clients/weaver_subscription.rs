@@ -521,18 +521,14 @@ async fn collect_weaver_reconcile_snapshot(
         .download_client
         .list_queue_with_torrent_completions()
         .await?;
-    let (mut recent_items, completed) = bridge_client
+    let (mut recent_items, mut completed) = bridge_client
         .download_client
-        .list_recent_activity_with_completed_with_feedback_scope(
-            POLL_FALLBACK_RECENT_ACTIVITY_LIMIT,
-            &scryer_application::DownloadClientFeedbackScope::default(),
-        )
+        .list_recent_history_with_completed(POLL_FALLBACK_RECENT_ACTIVITY_LIMIT)
         .await?;
     items.append(&mut recent_items);
     for item in &mut items {
         bridge_client.stamp_queue_item(item);
     }
-    let mut completed = completed.unwrap_or_default();
     completed.append(&mut torrent_completed);
     for download in &mut completed {
         bridge_client.stamp_completed_download(download);
