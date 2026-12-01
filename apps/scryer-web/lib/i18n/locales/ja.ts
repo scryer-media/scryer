@@ -14097,6 +14097,279 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.showDeletionDates": "ライフサイクルの削除日を表示",
   "settings.posterOverlays.showDeletionDatesHelp":
     "ライフサイクルルールがまもなく削除する作品・シーズン・エピソードに、ポスター送信がオンのメディアサーバーと Scryer で「残り N 日」バッジを表示します。ライブラリのオーバーレイをオンにする必要はありません。",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API のアドレスは、認証情報・クエリ・フラグメントを含まない HTTP または HTTPS の URL にしてください。",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API のアドレスが Silo として応答しませんでした。",
+  "settings.mediaServerSiloApiUrl": "Silo API のアドレス",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Silo 経由で提供される Jellyfin 接続用: Silo 独自の API アドレスです。ポスターオーバーレイの送信など、Jellyfin の API でできない処理に Scryer が使います。Jellyfin の場合は空欄のままにしてください。",
+  "settings.mediaServerSiloDetected": "Silo を検出しました",
+  "media.posterCountdown.inDays.one": "{{count}}日後",
+  "settings.posterOverlays.title": "ポスターオーバーレイ",
+  "settings.posterOverlays.navTemplates": "ライブラリのテンプレート",
+  "settings.posterOverlays.navCollections": "リストとコレクション",
+  "settings.posterOverlays.navSync": "同期",
+  "settings.posterOverlays.collectionsDescription":
+    "Plex でコレクションとして表示されるリストのポスターです。どのリストをコレクションにするか、またその順序は、リストページで選びます。",
+  "settings.posterOverlays.description":
+    "各タイトル自身のメディアファイルをもとに、ポスターに品質バッジ（解像度、HDR、音声、エディション）を描画します。元の画像は保持され、インポートやアップグレードの後にポスターは自動で再構築されます。",
+  "settings.posterOverlays.loadError":
+    "ポスターオーバーレイの設定を読み込めませんでした。",
+  "settings.posterOverlays.saveError": "変更を保存できませんでした。",
+  "settings.posterOverlays.revertError": "ポスターを元に戻せませんでした。",
+  "settings.posterOverlays.validateError":
+    "テンプレートを確認できませんでした。",
+  "settings.posterOverlays.statusTitle": "状態",
+  "settings.posterOverlays.counts":
+    "有効なライブラリのポスター {{total}} 件のうち {{rendered}} 件にオーバーレイがあります。",
+  "settings.posterOverlays.failedCount": "{{count}} 件は描画できませんでした。",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}} 件には描画先のポスター画像がまだありません。メタデータからポスターが提供されると描画されます。",
+  "settings.posterOverlays.rebuild": "今すぐ再構築",
+  "settings.posterOverlays.rebuildQueued":
+    "オーバーレイの再構築を開始しました。変更のないポスターはスキップされます。",
+  "settings.posterOverlays.passRunning":
+    "再構築中: {{total}} 件中 {{processed}} 件のタイトルを確認、{{rendered}} 件を再描画しました。",
+  "settings.posterOverlays.passQueued": "再構築を待機中です。",
+  "settings.posterOverlays.pushTitle": "メディアサーバー",
+  "settings.posterOverlays.pushHelp":
+    "オーバーレイ付きの各ポスターを、そのタイトルが照合されているサーバー上のアイテムにアップロードします。Plex のポスターはロックされ、Plex の定期メンテナンス時間中は Plex に触れません。Silo として検出された Jellyfin 接続には、Silo 独自の API でポスターを送信します。その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、元のポスターがそのサーバーに戻されます。",
+  "settings.posterOverlays.pushFor": "{{server}} にポスターを送信",
+  "settings.posterOverlays.pushOn": "ポスターは {{server}} に送信されます。",
+  "settings.posterOverlays.pushOff": "元のポスターが {{server}} に戻されます。",
+  "settings.posterOverlays.pushCounts": "最新: {{count}} 件",
+  "settings.posterOverlays.pushChangedCount":
+    "サーバー側で変更済みのためそのまま: {{count}} 件",
+  "settings.posterOverlays.pushFailedCount": "失敗: {{count}} 件",
+  "settings.posterOverlays.pushUnavailable":
+    "接続できません: 接続がオフになっているか、認証情報がありません。",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "メディアサーバーへの接続はまだありません。メディアサーバーで追加してください。",
+  "settings.posterOverlays.pushLoadError":
+    "メディアサーバーを読み込めませんでした。",
+  "settings.posterOverlays.refusal.unavailable":
+    "このサーバーではポスターオーバーレイを利用できません。",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "完全な確認の間隔は 15 分以上にしてください。",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "テンプレートに名前を付けてください。",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "プレビュー用のポスターは映画、シリーズ、アニメのライブラリから取得されます。",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "この種類のサーバーにはポスターを送信できません。",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "サーバーはこの画像形式のポスターを受け付けません。",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "縮小してもポスターが大きすぎて送信できませんでした。",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "このサーバーでは Plex コレクションを利用できません。",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Plex でコレクションとして表示できるのは公開リストだけです。",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "まずこのリストを Plex でコレクションとして表示してください。",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "このプロバイダーのリストは Plex に表示されていません。",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "色は #rrggbb の形式で指定してください。",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "ラベルは 60 文字以内にしてください。",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "ロゴは 2 MB 以内にしてください。",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "ロゴには PNG、JPEG、WebP の画像を使えます。",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "ロゴはプロバイダーのものかアップロードしたものを使うか、ロゴなしにしてください。",
+  "settings.posterOverlays.revertAll": "すべて元に戻す",
+  "settings.posterOverlays.revertConfirmTitle":
+    "すべてのポスターを元に戻しますか？",
+  "settings.posterOverlays.revertConfirm":
+    "すべてのライブラリでオーバーレイがオフになり、各ポスターは再び元の画像から提供されます。描画済みのオーバーレイは削除され、元の画像は保持されます。",
+  "settings.posterOverlays.reverted":
+    "{{count}} 件のポスターを元に戻しました。",
+  "settings.posterOverlays.librariesTitle": "ライブラリ",
+  "settings.posterOverlays.library": "ライブラリ",
+  "settings.posterOverlays.template": "テンプレート",
+  "settings.posterOverlays.enabled": "有効",
+  "settings.posterOverlays.enableFor": "{{library}} のポスターオーバーレイ",
+  "settings.posterOverlays.builtinTemplate": "組み込み",
+  "settings.posterOverlays.renderingTitle": "描画",
+  "settings.posterOverlays.reconcileHours": "定期確認（時間）",
+  "settings.posterOverlays.reconcileHelp":
+    "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。",
+  "settings.posterOverlays.settingsSaved": "オーバーレイの設定を保存しました。",
+  "settings.posterOverlays.settingsInvalid":
+    "両方の設定に数値を入力してください。",
+  "settings.posterOverlays.templatesTitle": "テンプレート",
+  "settings.posterOverlays.newTemplate": "新しいテンプレート",
+  "settings.posterOverlays.noTemplates":
+    "カスタムテンプレートはありません。ライブラリは組み込みテンプレートを使います。",
+  "settings.posterOverlays.templateName": "名前",
+  "settings.posterOverlays.templateNameRequired":
+    "テンプレートに名前を付けてください。",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "テンプレート形式バージョン {{version}}。フィールド: {{fields}}。",
+  "settings.posterOverlays.validate": "テンプレートを確認",
+  "settings.posterOverlays.addBadge": "バッジを追加",
+  "settings.posterOverlays.badges": "バッジ",
+  "settings.posterOverlays.noBadges":
+    "バッジはまだありません。上で追加してください。",
+  "settings.posterOverlays.removeBadge": "バッジを削除",
+  "settings.posterOverlays.badgeKindResolution": "解像度",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "音声",
+  "settings.posterOverlays.badgeKindEdition": "エディション",
+  "settings.posterOverlays.badgeKindStatus": "シリーズの状態",
+  "settings.posterOverlays.badgeKindRatings": "評価",
+  "settings.posterOverlays.ratingSources": "ソース",
+  "settings.posterOverlays.ratingSourcesNone": "ソースを選択",
+  "settings.posterOverlays.ratingsHelp":
+    "各ソースには、ロゴとスコアを載せたタイルが 1 つずつ割り当てられます。タイトルにスコアがないソースのタイルは省かれ、残りが詰めて表示されます。プレビューにはプレビュー用タイトルのスコアが表示されます。",
+  "settings.posterOverlays.ratingLayout": "ロゴ",
+  "settings.posterOverlays.ratingLayoutAbove": "スコアの上",
+  "settings.posterOverlays.ratingLayoutBeside": "スコアの横",
+  "settings.posterOverlays.stackDirection": "並べる方向",
+  "settings.posterOverlays.stackDown": "下へ",
+  "settings.posterOverlays.stackUp": "上へ",
+  "settings.posterOverlays.stackRight": "右へ",
+  "settings.posterOverlays.stackLeft": "左へ",
+  "settings.posterOverlays.stackGap": "間隔",
+  "settings.posterOverlays.textFit": "テキストの収め方",
+  "settings.posterOverlays.textFitOff": "固定サイズ",
+  "settings.posterOverlays.textFitShrink": "縮小して収める",
+  "settings.posterOverlays.textFitWrap": "最大 {{lines}} 行で折り返す",
+  "settings.posterOverlays.formatLogos": "フォーマットのロゴを表示",
+  "settings.posterOverlays.formatLogosHelp":
+    "Dolby Vision、HDR10+、HDR、Dolby Atmos、TrueHD、Digital Plus、DTS-HD、IMAX をテキストと同じ大きさのロゴで描画します。その他の値はテキストのままです。",
+  "settings.posterOverlays.badgeKindCodec": "映像コーデック",
+  "settings.posterOverlays.badgeKindSource": "ソース",
+  "settings.posterOverlays.badgeKindCountdown": "削除までのカウントダウン",
+  "settings.posterOverlays.countdownToday": "本日削除",
+  "settings.posterOverlays.countdownTomorrow": "明日削除",
+  "settings.posterOverlays.countdownInDays": "{{count}}日後に削除",
+  "settings.posterOverlays.previewOn": "プレビューに使うポスター",
+  "settings.posterOverlays.previewOnMovies": "映画",
+  "settings.posterOverlays.previewOnSeries": "シリーズ",
+  "settings.posterOverlays.previewOnAnime": "アニメ",
+  "settings.posterOverlays.previewShuffle": "シャッフル",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "ライブラリの {{title}} に表示しています。",
+  "settings.posterOverlays.badgeKindCustom": "テキスト",
+  "settings.posterOverlays.badgeText": "テキスト",
+  "settings.posterOverlays.badgeTextHelp":
+    "固定テキストとフィールドのプレースホルダー。例: {{example}}。",
+  "settings.posterOverlays.showWhen": "表示する条件",
+  "settings.posterOverlays.hideWhen": "非表示にする条件",
+  "settings.posterOverlays.conditionHelp":
+    "バッジは「表示する条件」でチェックした値のうち、「非表示にする条件」でチェックしたもの以外で表示されます。非表示が優先されます。",
+  "settings.posterOverlays.conditionTextOnly":
+    "これらの条件にはドロップダウンで表示できない構文が使われているため、テキストとして編集します: フィールド（値がある）、フィールド=a|b、フィールド!=a|b。句の間は ; で区切ります。",
+  "settings.posterOverlays.conditionField": "表示する対象",
+  "settings.posterOverlays.conditionFieldNone": "常に表示（条件なし）",
+  "settings.posterOverlays.conditionAll": "すべて",
+  "settings.posterOverlays.conditionNever": "表示しない",
+  "settings.posterOverlays.editionValuesHelp":
+    "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "幅",
+  "settings.posterOverlays.height": "高さ",
+  "settings.posterOverlays.fontSize": "フォントサイズ",
+  "settings.posterOverlays.letterSpacing": "文字間隔",
+  "settings.posterOverlays.cornerRadius": "角の丸み",
+  "settings.posterOverlays.backgroundOpacity": "背景の不透明度（%）",
+  "settings.posterOverlays.textColor": "文字の色",
+  "settings.posterOverlays.backgroundColor": "背景色",
+  "settings.posterOverlays.textAlign": "文字の配置",
+  "settings.posterOverlays.alignLeft": "左",
+  "settings.posterOverlays.alignCenter": "中央",
+  "settings.posterOverlays.alignRight": "右",
+  "settings.posterOverlays.coordinatesHelp":
+    "位置とサイズは各ポスターに合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
+  "settings.posterOverlays.editAsSvg": "SVG として編集",
+  "settings.posterOverlays.unsupportedTemplate":
+    "このテンプレートはビジュアルエディターで表示できない SVG を使っているため、下で SVG として編集するしかありません。",
+  "settings.posterOverlays.resetToBuiltin": "組み込みテンプレートからやり直す",
+  "settings.posterOverlays.preview": "プレビュー",
+  "settings.posterOverlays.previewRendering": "プレビューを描画中",
+  "settings.posterOverlays.previewLibraryPoster":
+    "ライブラリのポスターに表示しています。",
+  "settings.posterOverlays.previewPlaceholder":
+    "仮の画像に表示しています: この種類のライブラリには描画済みのポスターがまだありません。",
+  "settings.posterOverlays.previewError": "プレビューを描画できませんでした。",
+  "settings.posterOverlays.sampleTitle": "プレビュー用の値",
+  "settings.posterOverlays.sampleChannels": "チャンネル",
+  "settings.posterOverlays.sampleNone": "なし",
+  "settings.posterOverlays.sampleEditionDefault": "ディレクターズカット",
+  "settings.posterOverlays.templateValid": "テンプレートは有効です。",
+  "settings.posterOverlays.deleteTemplateTitle": "テンプレートを削除しますか？",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "「{{name}}」を使っているライブラリは組み込みテンプレートに切り替わり、ポスターが再構築されます。",
+  "lists.plexCollection.heading": "Plex コレクション",
+  "lists.plexCollection.toggle": "このリストを Plex でコレクションとして表示",
+  "lists.plexCollection.help":
+    "コレクションの名前はリスト名になります。タイトルはリストにある間はコレクションに入り、リストから外れると除かれます。Plex で自分で作ったコレクションは変更されません。",
+  "lists.plexCollection.status":
+    "リストの {{titles}} 件のタイトルから、{{pushed}} 件の Plex アイテムがコレクションに入っています。",
+  "lists.plexCollection.failed":
+    "{{count}} 件のアイテムを更新できませんでした: {{error}}",
+  "lists.plexCollection.syncNow": "Plex コレクションを今すぐ同期",
+  "lists.plexCollection.syncQueued": "Plex コレクションの同期を開始しました。",
+  "lists.plexCollection.saveFailed":
+    "Plex コレクションの設定を変更できませんでした。",
+  "lists.plexCollection.syncFailed":
+    "Plex コレクションの同期を開始できませんでした。",
+  "lists.plexCollection.sortTitle":
+    "Plex では {{sortTitle}} として並べ替えられます",
+  "lists.plexCollection.order": "コレクションの順序",
+  "lists.plexCollection.orderTitle": "Plex コレクションの順序",
+  "lists.plexCollection.orderHelp":
+    "各プロバイダーには !1000_ から !9000_ までの番号ブロックがあり、そのリストはブロック内で並べ替えられます。リストを移動してもプロバイダーのブロック内にとどまり、プロバイダーを移動するとブロック全体が移動します。Plex で行った変更は、次にここで順序を変えたときに置き換えられます。",
+  "lists.plexCollection.orderEmpty":
+    "Plex でコレクションとして表示されているリストはまだありません。",
+  "lists.plexCollection.moveUp": "上へ移動",
+  "lists.plexCollection.moveDown": "下へ移動",
+  "lists.plexCollection.moveFailed":
+    "コレクションの順序を変更できませんでした。",
+  "settings.collectionPosters.title": "コレクションのポスター",
+  "settings.collectionPosters.list": "リスト",
+  "settings.collectionPosters.poster": "ポスター",
+  "settings.collectionPosters.on": "オン",
+  "settings.collectionPosters.off": "オフ",
+  "settings.collectionPosters.help":
+    "Plex でコレクションとして表示されるリスト用に Scryer が描画するポスターです。選んだ色の上にプロバイダーのロゴを置き、リスト名か短いラベルを添えます。Scryer がポスターを再アップロードするのは、ここでデザインを変更したときだけです。Plex で変更したポスターはそれまでそのままです。",
+  "settings.collectionPosters.empty":
+    "Plex でコレクションとして表示されているリストはまだありません。リストページの各リストからオンにしてください。",
+  "settings.collectionPosters.enabled": "このコレクションのポスターを描画",
+  "settings.collectionPosters.background": "背景",
+  "settings.collectionPosters.label": "ラベル",
+  "settings.collectionPosters.labelHelp":
+    "空欄にするとリスト名が表示されます。",
+  "settings.collectionPosters.logoSource": "ロゴ",
+  "settings.collectionPosters.logoSource.provider": "プロバイダーのロゴ",
+  "settings.collectionPosters.logoSource.custom": "自分の画像",
+  "settings.collectionPosters.logoSource.none": "なし",
+  "settings.collectionPosters.logoUpload": "画像をアップロード",
+  "settings.collectionPosters.logoReplace": "画像を差し替え",
+  "settings.collectionPosters.logoHelp":
+    "2 MB までの PNG、JPEG、WebP。ラベルの上に収まるよう縮小されます。背景が透明だときれいに仕上がります。",
+  "settings.collectionPosters.logoMissing":
+    "画像はまだアップロードされていません（2 MB までの PNG、JPEG、WebP）。それまでロゴは描画されません。",
+  "settings.collectionPosters.logoTooLarge": "その画像は 2 MB を超えています。",
+  "settings.collectionPosters.logoUploaded":
+    "画像をアップロードしました。使うにはポスターを保存してください。",
+  "settings.collectionPosters.logoUploadFailed":
+    "画像をアップロードできませんでした。",
+  "settings.collectionPosters.noLogo":
+    "Scryer にはこのプロバイダーのロゴがありません。",
+  "settings.collectionPosters.resetColour": "プロバイダーの色",
+  "settings.collectionPosters.save": "ポスターを保存",
+  "settings.collectionPosters.saved":
+    "ポスターを保存しました。次のコレクション同期で Plex に反映されます。",
+  "settings.collectionPosters.saveFailed": "ポスターを保存できませんでした。",
+  "settings.collectionPosters.previewAlt": "{{name}} のポスターのプレビュー",
 };
 
 export default ja;
