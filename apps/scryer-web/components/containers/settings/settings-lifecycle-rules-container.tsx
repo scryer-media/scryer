@@ -105,7 +105,6 @@ import {
   runLifecycleActionHandlerNowMutation,
   runLifecycleEvaluationNowMutation,
   setLifecycleInstanceGatesMutation,
-  setLifecycleRuleShowDeletionDateOnPostersMutation,
   updateLifecycleRuleSourceMutation,
   updateLifecycleRuleMetadataMutation,
 } from "@/lib/graphql/mutations";
@@ -798,15 +797,6 @@ export function SettingsLifecycleRulesContainer({
             })
             .toPromise();
           if (metadata.error) throw metadata.error;
-        }
-        if (plan.showDeletionDateOnPosters) {
-          const posters = await client
-            .mutation(
-              setLifecycleRuleShowDeletionDateOnPostersMutation,
-              plan.showDeletionDateOnPosters,
-            )
-            .toPromise();
-          if (posters.error) throw posters.error;
         }
         setGlobalStatus(t("settings.lifecycleRuleUpdated"), {
           level: "SUCCESS",

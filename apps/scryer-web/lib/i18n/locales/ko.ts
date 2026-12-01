@@ -3954,6 +3954,9 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "카운트다운 표시: {{count}}",
   "settings.posterOverlays.pushItemUnsupported": "서버에서 지원하지 않음: {{count}}",
   "settings.posterOverlays.pushItemSkipped": "건너뜀: {{count}}",
+  "settings.posterOverlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "라이프사이클 규칙이 곧 삭제할 작품, 시즌, 에피소드에 포스터 전송이 켜진 미디어 서버와 Scryer에서 'N일 후 삭제' 배지를 표시합니다. 라이브러리의 오버레이를 켤 필요는 없습니다.",
 };
 
 export default ko;

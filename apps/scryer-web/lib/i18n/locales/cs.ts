@@ -7999,9 +7999,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Nejvyšší počet titulů, na které toto pravidlo v jednom běhu zasáhne. Pravidlo, které maže soubory nebo tituly, tento limit potřebuje.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Bez limitu",
-  "settings.lifecycleRuleShowDeletionDateOnPosters": "Zobrazit datum smazání na plakátech",
-  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
-    "Plakáty titulů, sérií a epizod, které toto pravidlo smaže, zobrazí datum smazání. Datum zobrazí jen zapnuté pravidlo, které maže. Na tom, co pravidlo dělá, se nic nemění.",
   "settings.lifecycleRuleLoadRefused":
     "Toto pravidlo nelze v uložené podobě spustit.",
   "settings.lifecycleSequenceStepMonitor": "Sledovat",
@@ -8341,6 +8338,9 @@ const cs: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "{{count}} s odpočtem",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} server nepodporuje",
   "settings.posterOverlays.pushItemSkipped": "{{count}} přeskočeno",
+  "settings.posterOverlays.showDeletionDates": "Zobrazit data smazání podle životního cyklu",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Tituly, série a epizody, které pravidlo životního cyklu brzy smaže, zobrazí odznak „odchází za N dní“ na mediálních serverech se zapnutým odesíláním plakátů a ve Scryeru. Překryvy knihovny k tomu nemusí být zapnuté.",
 };
 
 export default cs;

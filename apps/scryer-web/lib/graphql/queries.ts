@@ -4393,7 +4393,6 @@ export const LIFECYCLE_RULE_SET_FIELDS = `
     }
     nextRunAt
     maxTitlesPerRun
-    showDeletionDateOnPosters
     loadRefusal
     createdAt
     updatedAt`;
@@ -6605,7 +6604,7 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
-    settings { reconcileIntervalSeconds }
+    settings { reconcileIntervalSeconds showDeletionDates }
     libraries { libraryId libraryName facet enabled templateId }
     templates {${POSTER_OVERLAY_TEMPLATE_FIELDS}}
     counts { enabledTitles rendered failed noArtwork }

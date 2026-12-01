@@ -4217,6 +4217,9 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "{{count}} avec un compte à rebours",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} non pris en charge par le serveur",
   "settings.posterOverlays.pushItemSkipped": "{{count}} ignorés",
+  "settings.posterOverlays.showDeletionDates": "Afficher les dates de suppression du cycle de vie",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Les titres, saisons et épisodes qu’une règle de cycle de vie va bientôt supprimer affichent un badge « part dans N jours » sur les serveurs multimédias où l’envoi des affiches est activé, et dans Scryer. Les superpositions de la bibliothèque n’ont pas besoin d’être activées.",
 };
 
 export default fr;

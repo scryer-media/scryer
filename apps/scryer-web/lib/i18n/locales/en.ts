@@ -13425,9 +13425,6 @@ const en: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "The most titles this rule acts on in one run. A rule that deletes files or titles needs this limit.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "No limit",
-  "settings.lifecycleRuleShowDeletionDateOnPosters": "Show the deletion date on posters",
-  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
-    "Posters of titles, seasons and episodes this rule will delete show the date it will. Only an enabled rule that deletes shows one. This changes nothing about what the rule does.",
   "settings.lifecycleRuleLoadRefused": "This rule cannot run as it is stored.",
   "settings.lifecycleSequenceStepMonitor": "Monitor",
   "settings.lifecycleSequenceStepFetchSubtitles": "Fetch subtitles",
@@ -14340,6 +14337,9 @@ const en: LocaleDictionary = {
     "The other title or its file no longer exists.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "The shared film file could not be handled because of an unexpected error.",
+  "settings.posterOverlays.showDeletionDates": "Show lifecycle deletion dates",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Titles, seasons and episodes that a lifecycle rule is about to delete show a \"leaving in N days\" badge on media servers with poster push on, and in Scryer. It does not need a library's overlays turned on.",
 };
 
 export default en;

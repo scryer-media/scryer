@@ -3717,6 +3717,9 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "带倒计时：{{count}}",
   "settings.posterOverlays.pushItemUnsupported": "服务器不支持：{{count}}",
   "settings.posterOverlays.pushItemSkipped": "已跳过：{{count}}",
+  "settings.posterOverlays.showDeletionDates": "显示生命周期删除日期",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "生命周期规则即将删除的作品、季和集，会在已开启海报推送的媒体服务器上以及 Scryer 中显示“N 天后离开”徽章。无需开启媒体库的叠加层。",
 };
 
 export default zh_CN;

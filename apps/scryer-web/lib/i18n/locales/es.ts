@@ -4145,6 +4145,9 @@ const es: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "{{count}} con cuenta atrás",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} no admitidos por el servidor",
   "settings.posterOverlays.pushItemSkipped": "{{count}} omitidos",
+  "settings.posterOverlays.showDeletionDates": "Mostrar fechas de eliminación del ciclo de vida",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Los títulos, temporadas y episodios que una regla de ciclo de vida va a eliminar muestran una insignia «se va en N días» en los servidores multimedia con el envío de pósteres activado y en Scryer. No hace falta activar las superposiciones de la biblioteca.",
 };
 
 export default es;

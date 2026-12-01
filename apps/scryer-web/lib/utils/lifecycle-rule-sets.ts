@@ -153,7 +153,6 @@ export function initialLifecycleRuleDraft(): LifecycleRuleSetDraft {
     libraryIds: [],
     schedule: defaultLifecycleRuleSchedule(),
     maxTitlesPerRun: null,
-    showDeletionDateOnPosters: false,
     builderModel: null,
   };
 }
@@ -198,7 +197,6 @@ export function lifecycleRuleDraftFromDetail(
       normalizeScriptSchedule(detail.ruleSet.schedule) ??
       defaultLifecycleRuleSchedule(),
     maxTitlesPerRun: detail.ruleSet.maxTitlesPerRun ?? null,
-    showDeletionDateOnPosters: detail.ruleSet.showDeletionDateOnPosters ?? false,
     builderModel: attachedRuleBuilderModel(
       binding.schema,
       detail.builderModel,
@@ -231,7 +229,6 @@ export function createLifecycleRuleSetInput(
     libraryIds: draft.libraryIds.length > 0 ? [...draft.libraryIds] : undefined,
     schedule: toScriptScheduleInput(draft.schedule),
     maxTitlesPerRun: draft.maxTitlesPerRun ?? undefined,
-    showDeletionDateOnPosters: draft.showDeletionDateOnPosters || undefined,
     builderModel: ruleBuilderModelToSave(binding, draft),
   };
 }
@@ -288,8 +285,7 @@ export function updateLifecycleRuleMetadataInput(
 /// changed something it carries, so a schedule, name or library change alone
 /// never writes a new matcher revision, and so never drops an Enabled rule
 /// to Dry run. The per-run maximum is a rule setting: a change to it alone
-/// goes on the metadata half. The poster date has a call of its own, sent
-/// only when it changed, so it also works for a shipped rule.
+/// goes on the metadata half.
 export function lifecycleRuleUpdatePlan(
   id: string,
   baseline: LifecycleRuleSetDraft,
@@ -309,10 +305,6 @@ export function lifecycleRuleUpdatePlan(
     metadata: same(metadata, updateLifecycleRuleMetadataInput(id, baseline))
       ? null
       : metadata,
-    showDeletionDateOnPosters:
-      draft.showDeletionDateOnPosters === baseline.showDeletionDateOnPosters
-        ? null
-        : { ruleSetId: id, show: draft.showDeletionDateOnPosters },
   };
 }
 

@@ -111,7 +111,6 @@ function lifecycleDetail(
       currentRevisionNumber: 1,
       graceDays: 0,
       maxTitlesPerRun: null,
-      showDeletionDateOnPosters: false,
       loadRefusal: null,
       declaredActions,
       schedule: {

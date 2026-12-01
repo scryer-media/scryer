@@ -201,6 +201,7 @@ export function SettingsPosterOverlaysContainer({
         settingsDraft={settingsDraft}
         setSettingsDraft={setSettingsDraft}
         onSaveSettings={saveSettings}
+        onSetShowDeletionDates={(show) => void overlays.setShowDeletionDates(show)}
         pushTargets={push.targets}
         pushLoadError={push.loadError}
         pushBusy={push.busy}

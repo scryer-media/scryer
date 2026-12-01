@@ -4117,6 +4117,9 @@ const pt_BR: LocaleDictionary = {
   "settings.posterOverlays.pushItemBadged": "{{count}} com contagem regressiva",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} sem suporte do servidor",
   "settings.posterOverlays.pushItemSkipped": "{{count}} ignorados",
+  "settings.posterOverlays.showDeletionDates": "Mostrar datas de exclusão do ciclo de vida",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Títulos, temporadas e episódios que uma regra de ciclo de vida vai excluir mostram um selo \"sai em N dias\" nos servidores de mídia com o envio de pôsteres ativado e no Scryer. Não é preciso ativar as sobreposições da biblioteca.",
 };
 
 export default pt_BR;
