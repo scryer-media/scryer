@@ -531,6 +531,7 @@ async fn registry_eviction_keeps_outstanding_response_allocations_charged() {
                 user_id: "operator".into(),
             },
             scope_key: "scope".into(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
             cancel: CancellationToken::new(),
             raw: Some(generation),
             raw_page_request: 0,

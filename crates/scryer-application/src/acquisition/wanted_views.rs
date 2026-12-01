@@ -951,6 +951,16 @@ pub(crate) struct AcquisitionSearchScope {
     label: String,
 }
 
+/// A wanted identifier resolved to its title, scope and quality profile.
+struct ResolvedScopeIdentifier {
+    title_id: String,
+    scope: SubmissionScope,
+    profile_slot: scryer_domain::ProfileSlot,
+    /// Whether the identifier itself names its quality profile, rather than
+    /// falling to the main one for want of a suffix.
+    names_profile: bool,
+}
+
 /// What an acquisition-search job will actually run.
 #[derive(Clone, Debug)]
 pub(crate) enum AcquisitionSearchPlan {
@@ -2106,9 +2116,12 @@ impl AppUseCase {
                     ));
                 }
             }
-            let profile_slot = request.profile_slot.clone().unwrap_or_default();
-            self.ensure_title_profile_slot_exists(&title, &profile_slot)
-                .await?;
+            // No quality profile named searches every one the title keeps
+            // files for; a named one limits the search to it.
+            if let Some(profile_slot) = request.profile_slot.as_ref() {
+                self.ensure_title_profile_slot_exists(&title, profile_slot)
+                    .await?;
+            }
             let targets = self
                 .derive_acquisition_candidates_for_search(
                     &chrono::Utc::now(),
@@ -2120,7 +2133,12 @@ impl AppUseCase {
             let mut skipped = 0;
             let scopes: Vec<_> = targets
                 .into_iter()
-                .filter(|target| target.profile_slot == profile_slot)
+                .filter(|target| {
+                    request
+                        .profile_slot
+                        .as_ref()
+                        .is_none_or(|profile_slot| &target.profile_slot == profile_slot)
+                })
                 .filter(|target| {
                     request.season_number.is_none_or(|season| {
                         target
@@ -2166,8 +2184,13 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            let (title_id, scope, mut profile_slot) = self
-                .resolve_scope_identifier(identifier)
+            let ResolvedScopeIdentifier {
+                title_id,
+                scope,
+                mut profile_slot,
+                names_profile,
+            } = self
+                .resolve_scope_identifier_naming_profile(identifier)
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
@@ -2175,17 +2198,31 @@ impl AppUseCase {
                         format!("no acquisition scope for '{identifier}'"),
                     )
                 })?;
+            // The request was authorized for the title it names, so the
+            // wanted item has to be that title's.
+            if request
+                .title_id
+                .as_deref()
+                .map(str::trim)
+                .is_some_and(|requested| !requested.is_empty() && requested != title_id)
+            {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE,
+                    "That wanted item belongs to another title.",
+                ));
+            }
             // A scope named without its quality profile searches for the one
-            // the request names; a scope that names its own keeps it.
+            // the request names; a scope that names its own keeps it, and a
+            // request naming any other is refused.
             if let Some(requested) = request
                 .profile_slot
                 .as_ref()
-                .filter(|requested| !requested.is_main() && **requested != profile_slot)
+                .filter(|requested| **requested != profile_slot)
             {
-                if !profile_slot.is_main() {
+                if names_profile {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::profile_slots::UNKNOWN_KEY,
-                        "That scope belongs to another quality profile of this title.",
+                        crate::error_reasons::profile_slots::KEY_MISMATCH,
+                        "That wanted item belongs to another quality profile of this title.",
                     ));
                 }
                 let title = self
@@ -2297,6 +2334,19 @@ impl AppUseCase {
         &self,
         identifier: &str,
     ) -> AppResult<Option<(String, SubmissionScope, scryer_domain::ProfileSlot)>> {
+        Ok(self
+            .resolve_scope_identifier_naming_profile(identifier)
+            .await?
+            .map(|resolved| (resolved.title_id, resolved.scope, resolved.profile_slot)))
+    }
+
+    /// [`Self::resolve_scope_identifier`], also saying whether the identifier
+    /// itself names its quality profile: a state row always does, as does a
+    /// scope key with an added profile's suffix. A bare scope key names none.
+    async fn resolve_scope_identifier_naming_profile(
+        &self,
+        identifier: &str,
+    ) -> AppResult<Option<ResolvedScopeIdentifier>> {
         let identifier = identifier.trim();
         if identifier.is_empty() {
             return Ok(None);
@@ -2317,13 +2367,23 @@ impl AppUseCase {
                 item.series_movie_link_id.clone(),
                 None,
             );
-            return Ok(Some((item.title_id, scope, item.profile_slot)));
+            return Ok(Some(ResolvedScopeIdentifier {
+                title_id: item.title_id,
+                scope,
+                profile_slot: item.profile_slot,
+                names_profile: true,
+            }));
         }
 
         // Otherwise a convergence scope key, under the profile its suffix names.
         let (identifier, profile_slot) = scryer_domain::ProfileSlot::split_scope_key(identifier);
         let resolved = self.resolve_base_scope_key(identifier).await?;
-        Ok(resolved.map(|(title_id, scope)| (title_id, scope, profile_slot)))
+        Ok(resolved.map(|(title_id, scope)| ResolvedScopeIdentifier {
+            title_id,
+            scope,
+            names_profile: !profile_slot.is_main(),
+            profile_slot,
+        }))
     }
 
     /// A convergence scope key without a profile suffix, as

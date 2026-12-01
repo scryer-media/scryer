@@ -2257,6 +2257,9 @@ pub mod acquisition {
     /// The download client is still finishing an earlier operation that holds this entry, such as its own delete.
     pub const DOWNLOAD_CLIENT_DELETE_IN_PROGRESS: &str =
         "ACQUISITION_DOWNLOAD_CLIENT_DELETE_IN_PROGRESS";
+    /// A search named both a title and a wanted item, and the wanted item
+    /// belongs to another title.
+    pub const WANTED_ITEM_OTHER_TITLE: &str = "ACQUISITION_WANTED_ITEM_OTHER_TITLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEARCH_RUNNING,
@@ -2303,6 +2306,7 @@ pub mod acquisition {
         SCOPE_NOT_FOUND,
         PAUSED_WHILE_SEARCH_WAITING,
         DOWNLOAD_CLIENT_DELETE_IN_PROGRESS,
+        WANTED_ITEM_OTHER_TITLE,
     ];
 }
 
@@ -7007,8 +7011,12 @@ pub mod profile_slots {
     /// files from the main profile's in the same folder.
     pub const SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE: &str =
         "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE";
+    /// The request names another quality profile than the one the wanted
+    /// item or search result it acts on belongs to.
+    pub const KEY_MISMATCH: &str = "PROFILE_SLOTS_KEY_MISMATCH";
     /// Every reason owned by added quality profiles.
     pub const ALL: &[&str] = &[
+        KEY_MISMATCH,
         SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
         SAME_AS_MAIN_PROFILE,
         DUPLICATE_PROFILE,

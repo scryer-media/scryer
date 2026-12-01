@@ -1550,7 +1550,7 @@ async fn each_quality_profile_is_an_episode_cutoff_target_by_its_own_files() {
 }
 
 #[tokio::test]
-async fn an_automatic_search_reaches_only_the_quality_profile_it_names() {
+async fn an_automatic_search_reaches_every_quality_profile_or_only_the_one_it_names() {
     let fixture = multi_profile_fixture(true).await;
     let added = fixture.added.clone().expect("added key");
     let request = |profile_slot: Option<ProfileSlot>| AcquisitionSearchRequest {
@@ -1561,17 +1561,21 @@ async fn an_automatic_search_reaches_only_the_quality_profile_it_names() {
     };
 
     for (asked, expected) in [
-        (None, ProfileSlot::main()),
-        (Some(ProfileSlot::main()), ProfileSlot::main()),
-        (Some(added.clone()), added.clone()),
+        (None, vec![ProfileSlot::main(), added.clone()]),
+        (Some(ProfileSlot::main()), vec![ProfileSlot::main()]),
+        (Some(added.clone()), vec![added.clone()]),
     ] {
         let scopes = fixture
             .app
             .resolve_acquisition_search_scopes(&fixture.user, &request(asked.clone()))
             .await
             .expect("scopes");
-        assert_eq!(scopes.len(), 1, "{asked:?}: {scopes:?}");
-        assert_eq!(scopes[0].profile_slot, expected, "{asked:?}");
+        let mut searched = scopes
+            .iter()
+            .map(|scope| scope.profile_slot.clone())
+            .collect::<Vec<_>>();
+        searched.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+        assert_eq!(searched, expected, "{asked:?}: {scopes:?}");
     }
 
     let unknown = fixture
@@ -1641,17 +1645,66 @@ async fn a_search_of_one_scope_takes_the_quality_profile_it_names() {
         Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
     );
 
+    // A wanted item that names its own quality profile is searched for that
+    // one only: any other key, the main one included, is refused.
     let other = ProfileSlot::parse_added("q00000000000000ee").expect("generated form");
-    let conflicting = fixture
+    for asked in [other, ProfileSlot::main()] {
+        let conflicting = fixture
+            .app
+            .resolve_acquisition_search_scopes(
+                &fixture.user,
+                &request(added.scope_key(&base), Some(asked.clone())),
+            )
+            .await
+            .expect_err("a scope that names another profile");
+        assert_eq!(
+            conflicting.validation_reason(),
+            Some(crate::error_reasons::profile_slots::KEY_MISMATCH),
+            "{asked:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_search_naming_a_title_and_another_titles_wanted_item_is_refused() {
+    let fixture = multi_profile_fixture(false).await;
+    let other = fixture
         .app
-        .resolve_acquisition_search_scopes(
+        .add_title(
             &fixture.user,
-            &request(added.scope_key(&base), Some(other)),
+            NewTitle {
+                name: "Synthetic Profile Lagoon".into(),
+                sort_title: Some("Synthetic Profile Lagoon".into()),
+                slug: Some("synthetic-profile-lagoon".into()),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2025),
+                ..Default::default()
+            },
         )
         .await
-        .expect_err("a scope that names another profile");
+        .expect("create the other title");
+    let request = |title_id: &str| AcquisitionSearchRequest {
+        title_id: Some(title_id.to_string()),
+        wanted_item_id: Some(format!("title:{}", fixture.title.id)),
+        ..Default::default()
+    };
+
+    let refused = fixture
+        .app
+        .resolve_acquisition_search_scopes(&fixture.user, &request(&other.id))
+        .await
+        .expect_err("the wanted item is another title's");
     assert_eq!(
-        conflicting.validation_reason(),
-        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+        refused.validation_reason(),
+        Some(crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE)
     );
+
+    let scopes = fixture
+        .app
+        .resolve_acquisition_search_scopes(&fixture.user, &request(&fixture.title.id))
+        .await
+        .expect("the wanted item is the named title's");
+    assert_eq!(scopes.len(), 1);
+    assert_eq!(scopes[0].scope_key, format!("title:{}", fixture.title.id));
 }

@@ -390,6 +390,9 @@ pub(crate) struct InteractiveReleaseSearchJobEntry {
     pub(crate) snapshot: InteractiveReleaseSearchSnapshot,
     pub(crate) principal: SearchPrincipal,
     pub(crate) scope_key: String,
+    /// The quality profile the search was scored for; the main one for a
+    /// query search. A candidate token is minted only for this profile.
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
     pub(crate) cancel: CancellationToken,
     pub(crate) raw: Option<Arc<raw::RawSearchGeneration>>,
     raw_page_request: u64,
@@ -658,6 +661,10 @@ impl AppUseCase {
         // routing-disabled indexers are omitted. Backoff is reported by the
         // search client.
         let is_query = matches!(subject, InteractiveReleaseSearchSubject::Query { .. });
+        let job_profile_slot = match &subject {
+            InteractiveReleaseSearchSubject::Title { subject, .. } => subject.profile_slot.clone(),
+            InteractiveReleaseSearchSubject::Query { .. } => scryer_domain::ProfileSlot::main(),
+        };
         let now = self.runtime.environment.now();
         let mut indexer_views = Vec::new();
         let mut dispatch = Vec::new();
@@ -876,6 +883,7 @@ impl AppUseCase {
                         user_id: actor.id.clone(),
                     },
                     scope_key,
+                    profile_slot: job_profile_slot,
                     cancel: cancel.clone(),
                     raw: raw.clone(),
                     raw_page_request: 0,
@@ -1758,9 +1766,17 @@ impl AppUseCase {
         profile_slot: &scryer_domain::ProfileSlot,
     ) -> AppResult<IndexerSearchResult> {
         validate_interactive_search_subject_shape(None, season.as_deref(), episode.as_deref())?;
-        let mut result = self
-            .find_interactive_search_result(actor, search_id, download_url)
+        let (mut result, search_profile_slot) = self
+            .find_interactive_search_result_with_profile(actor, search_id, download_url)
             .await?;
+        // A release is judged for the profile its search was scored for; a
+        // token for another profile would grab what that profile never saw.
+        if &search_profile_slot != profile_slot {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::profile_slots::KEY_MISMATCH,
+                "That release was found for another quality profile of this title.",
+            ));
+        }
 
         let title = self
             .services
@@ -2416,6 +2432,19 @@ impl AppUseCase {
         search_id: &str,
         download_url: &str,
     ) -> AppResult<IndexerSearchResult> {
+        self.find_interactive_search_result_with_profile(actor, search_id, download_url)
+            .await
+            .map(|(result, _)| result)
+    }
+
+    /// [`Self::find_interactive_search_result`] together with the quality
+    /// profile the search was scored for.
+    async fn find_interactive_search_result_with_profile(
+        &self,
+        actor: &User,
+        search_id: &str,
+        download_url: &str,
+    ) -> AppResult<(IndexerSearchResult, scryer_domain::ProfileSlot)> {
         let mut registry = self
             .runtime
             .acquisition
@@ -2452,7 +2481,7 @@ impl AppUseCase {
         if result.parsed_release_metadata.is_none() {
             result.parsed_release_metadata = Some(crate::parse_release_metadata(&result.title));
         }
-        Ok(result)
+        Ok((result, entry.profile_slot.clone()))
     }
 
     /// Resolve the title-subject search target for `(series_movie_link_id,
