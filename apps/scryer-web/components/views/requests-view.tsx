@@ -63,7 +63,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  SingleSelectField,
 } from "@/components/ui/select";
 import { MixedRequestQueue } from "@/components/views/media-issue-review";
 import {
@@ -1528,23 +1527,28 @@ export function RequestsView({
             triggerClassName="h-10 w-full rounded-[11px] sm:w-64"
           />
           {canReviewMediaIssues ? (
-            <SingleSelectField
-              id="requests-type-filter"
-              label={
-                <span className="sr-only">{t("requests.type.label")}</span>
-              }
-              chrome="toolbar"
-              className="w-full sm:w-48"
+            <Select
               value={queueType}
               onValueChange={(value) => {
                 const next = queueTypes.find((type) => type.value === value);
                 if (next) onQueueTypeChange(next.value);
               }}
-              options={queueTypes.map(({ value, label }) => ({
-                value,
-                label: t(label),
-              }))}
-            />
+            >
+              <SelectTrigger
+                id="requests-type-filter"
+                aria-label={t("requests.type.label")}
+                className="h-10 w-full rounded-[11px] sm:w-48"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {queueTypes.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {t(label)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           ) : null}
           {mode === "admin" &&
           (requesterOptions.length > 0 || selectedRequesterId !== null) ? (
