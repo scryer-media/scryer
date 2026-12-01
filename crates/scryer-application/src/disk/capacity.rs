@@ -110,6 +110,14 @@ impl CapacityDisk for SystemDisk {
     }
 }
 
+/// Bytes free on `path`'s volume from the process sampler's newest current
+/// sample, read from its cache alone; `None` until one exists.
+pub fn sampled_available_bytes(path: &str, now: DateTime<Utc>) -> Option<i64> {
+    StorageCapacity::process()
+        .reading(path, now)
+        .available_bytes()
+}
+
 /// What may be said about a path's capacity at a given instant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StorageCapacityReading {
@@ -134,6 +142,16 @@ impl StorageCapacityReading {
             Self::Stale { .. } => Some(reason::STORAGE_SAMPLE_STALE),
             Self::Unreachable { .. } => Some(reason::STORAGE_CAPACITY_UNAVAILABLE),
             Self::Known { .. } => None,
+        }
+    }
+
+    /// Bytes free on the volume; `None` unless the reading is a figure.
+    pub fn available_bytes(self) -> Option<i64> {
+        match self {
+            Self::Known {
+                available_bytes, ..
+            } => Some(available_bytes),
+            _ => None,
         }
     }
 
@@ -725,6 +743,27 @@ pub async fn start_storage_capacity_sampler(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_current_sample_gives_available_bytes() {
+        let sampled_at = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("instant");
+        assert_eq!(
+            StorageCapacityReading::Known {
+                sampled_at,
+                available_bytes: 42,
+                total_bytes: 100,
+            }
+            .available_bytes(),
+            Some(42)
+        );
+        for reading in [
+            StorageCapacityReading::NotSampled,
+            StorageCapacityReading::Stale { sampled_at },
+            StorageCapacityReading::Unreachable { sampled_at },
+        ] {
+            assert_eq!(reading.available_bytes(), None);
+        }
+    }
+
     use super::*;
     use crate::disk::test_support::ManualClock;
     use std::assert_matches;

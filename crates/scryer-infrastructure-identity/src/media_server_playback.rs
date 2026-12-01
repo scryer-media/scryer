@@ -512,6 +512,8 @@ mod tests {
             api_key: api_key.map(str::to_string),
             emby_server_id: None,
             emby_connect_enabled: false,
+            silo_api_url: None,
+            silo_server_id: None,
             path_mappings: Vec::new(),
             created_at: now,
             updated_at: now,

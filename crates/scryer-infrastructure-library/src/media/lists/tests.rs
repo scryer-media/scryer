@@ -877,6 +877,92 @@ async fn batched_active_read_matches_per_subscription_reads_in_caller_order() {
     );
 }
 
+#[tokio::test]
+async fn grouped_title_counts_match_counting_each_subscriptions_rows() {
+    let store = test_store(None).await;
+    for id in ["sub-1", "sub-2", "sub-3"] {
+        ListSubscriptionRepository::create(&store, subscription(id, ListScope::Public, OWNER))
+            .await
+            .expect("create");
+    }
+    let with_title =
+        |subscription_id: &str, item_key: &str, title_id: Option<&str>, at| ListMembership {
+            title_id: title_id.map(str::to_string),
+            ..membership(subscription_id, item_key, at)
+        };
+    let first_sync = Utc::now() - Duration::hours(2);
+    store
+        .upsert_many(&[
+            // Two items in one title count it once; an item with no title
+            // is not counted.
+            with_title("sub-1", "emberfall", Some("title-a"), first_sync),
+            with_title("sub-1", "emberfall-cut", Some("title-a"), first_sync),
+            with_title("sub-1", "cinderwake", Some("title-b"), first_sync),
+            with_title("sub-1", "unmatched", None, first_sync),
+            with_title("sub-2", "ashgrove", Some("title-c"), first_sync),
+            with_title("sub-2", "duskmere", Some("title-a"), first_sync),
+            // Only departed or untitled rows: absent from the counts.
+            with_title("sub-3", "hollowmere", Some("title-d"), first_sync),
+            with_title("sub-3", "greyvale", None, first_sync),
+        ])
+        .await
+        .expect("first upsert");
+    let second_sync = first_sync + Duration::hours(1);
+    store
+        .upsert_many(&[
+            with_title("sub-2", "duskmere", Some("title-a"), second_sync),
+            with_title("sub-3", "greyvale", None, second_sync),
+        ])
+        .await
+        .expect("second upsert");
+    for id in ["sub-2", "sub-3"] {
+        store
+            .mark_left(id, second_sync, second_sync)
+            .await
+            .expect("mark left");
+    }
+
+    let ids = ["sub-1", "sub-2", "sub-3", "sub-missing"].map(str::to_string);
+    // The per-subscription read and count the collection list did before.
+    let mut expected = std::collections::HashMap::new();
+    for id in &ids {
+        let titles = store
+            .list_by_subscription(id)
+            .await
+            .expect("rows")
+            .into_iter()
+            .filter(|row| row.left_at.is_none())
+            .filter_map(|row| row.title_id)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
+        if titles > 0 {
+            expected.insert(id.clone(), titles);
+        }
+    }
+    assert_eq!(
+        expected,
+        std::collections::HashMap::from([("sub-1".to_string(), 2), ("sub-2".to_string(), 1)])
+    );
+    let counted = store
+        .count_active_titles_by_subscriptions(&ids)
+        .await
+        .expect("grouped counts");
+    assert_eq!(counted, expected);
+
+    // Past one statement's worth of ids: the same counts.
+    let mut long = (0..2000)
+        .map(|index| format!("sub-filler-{index}"))
+        .collect::<Vec<_>>();
+    long.extend(ids.iter().cloned());
+    assert_eq!(
+        store
+            .count_active_titles_by_subscriptions(&long)
+            .await
+            .expect("chunked counts"),
+        expected
+    );
+}
+
 fn exclusion(id: &str, scope: ListExclusionScope, ids: &[(&str, &str)]) -> ListExclusion {
     ListExclusion {
         id: id.into(),

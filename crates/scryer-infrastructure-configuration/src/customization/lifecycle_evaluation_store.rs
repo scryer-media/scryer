@@ -16,7 +16,8 @@ use scryer_application::{
     LifecycleActionRunRepository, LifecycleActionStepCandidateKey, LifecycleActionStepClaim,
     LifecycleActionStepRepository, LifecycleCandidateMatch, LifecycleCandidateQuery,
     LifecycleCandidateRepository, LifecycleEvaluationRunRepository, LifecycleExclusionRepository,
-    LifecycleRuleScheduleAnchor, LifecycleSequenceCompletionRepository,
+    LifecyclePosterDeletionDateRow, LifecycleRuleScheduleAnchor,
+    LifecycleSequenceCompletionRepository,
 };
 use scryer_domain::{
     LIFECYCLE_TERMINAL_CANDIDATE_STATES, LifecycleActionJobReceipt, LifecycleActionJobReceiptState,
@@ -800,6 +801,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&scryer_application::LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<LifecycleCandidate>> {
@@ -823,12 +825,23 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         } else {
             ""
         };
+        // A disabled facet's candidates stay due and untouched, so they are
+        // not read at all. At most one placeholder per facet; none when no
+        // facet is excluded, which keeps today's statement.
+        let facet_clause = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND facet NOT IN ({})",
+                vec!["{}"; excluded_facets.len()].join(", ")
+            )
+        };
         let sql = format!(
             "SELECT {CANDIDATE_COLUMNS}
                FROM lifecycle_candidates
               WHERE rule_set_id = {{}} AND due_at <= {{}}{cursor_clause}
                 AND (state IN ({{}}, {{}}, {{}}, {{}})
-                     OR (state = {{}} AND updated_at < {{}})){held_clause}
+                     OR (state = {{}} AND updated_at < {{}})){held_clause}{facet_clause}
               ORDER BY due_at ASC, id ASC
               LIMIT {{}}"
         );
@@ -873,6 +886,11 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             ));
             args.push(SqlArg::Timestamp(held_after));
         }
+        args.extend(
+            excluded_facets
+                .iter()
+                .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+        );
         args.push(SqlArg::I64(limit as i64));
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
@@ -922,6 +940,178 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         .await?;
         Ok(affected == 1)
     }
+
+    async fn list_poster_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
+        let (counted, counted_args) = poster_counted_candidates_predicate(&self.datastore);
+        let mut rows = Vec::new();
+        for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
+            // Served by `idx_lifecycle_candidates_title`; the rule-set and
+            // collection joins are primary-key lookups, and the exclusion
+            // check reads the exclusions' title index.
+            //
+            // The CROSS JOIN keeps SQLite reading the page's candidates
+            // first. With an inner join and sampled statistics it starts
+            // from the rule sets instead and walks every counted candidate
+            // of each one through `idx_lifecycle_candidates_rule_state`,
+            // which grows with the whole library rather than the page.
+            // Postgres plans an explicit CROSS JOIN like any inner join.
+            let sql = format!(
+                "SELECT c.title_id, c.subject_kind, c.subject_id,
+                        col.collection_index AS season_index, MIN(c.due_at) AS due_at
+                   FROM lifecycle_candidates c
+                  CROSS JOIN lifecycle_rule_sets rs
+                   LEFT JOIN collections col
+                     ON c.subject_kind = 'season' AND col.id = c.subject_id
+                  WHERE c.title_id IN ({ids})
+                    AND rs.id = c.rule_set_id
+                    AND {counted}
+                  GROUP BY c.title_id, c.subject_kind, c.subject_id, col.collection_index",
+                ids = id_placeholders(chunk.len()),
+            );
+            let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+            args.extend(counted_args.iter().cloned());
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                rows.push(LifecyclePosterDeletionDateRow {
+                    title_id: row.text("title_id")?,
+                    subject_kind: row.text("subject_kind")?,
+                    subject_id: row.text("subject_id")?,
+                    season_index: row.opt_text("season_index")?,
+                    due_at: row.timestamp("due_at")?,
+                });
+            }
+        }
+        Ok(rows)
+    }
+
+    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
+        let (counted, args) = poster_counted_candidates_predicate(&self.datastore);
+        // Driven from the few rule sets that show dates: each one's
+        // candidates are read through the (rule set, state) index.
+        let sql = format!(
+            "SELECT DISTINCT c.library_id
+               FROM lifecycle_rule_sets rs
+               JOIN lifecycle_candidates c ON c.rule_set_id = rs.id
+              WHERE {counted}
+              ORDER BY c.library_id"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| row.text("library_id"))
+            .collect()
+    }
+
+    async fn list_poster_dated_title_ids(
+        &self,
+        library_id: Option<&str>,
+        skip_libraries: &[String],
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        let (counted, counted_args) = poster_counted_candidates_predicate(&self.datastore);
+        let library_filter = if library_id.is_some() {
+            " AND c.library_id = {}"
+        } else {
+            ""
+        };
+        let skip_filter = if skip_libraries.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND c.library_id NOT IN ({})",
+                id_placeholders(skip_libraries.len())
+            )
+        };
+        // Driven from the few rule sets that show dates, in id order; each
+        // one's candidates are read in title order through the (rule set,
+        // title) index, starting after the last pair, so a page reads only
+        // its own rows.
+        let sql = format!(
+            "SELECT c.rule_set_id, c.title_id
+               FROM lifecycle_rule_sets rs
+               JOIN lifecycle_candidates c ON c.rule_set_id = rs.id
+              WHERE (c.rule_set_id, c.title_id) > ({{}}, {{}})
+                AND {counted}{library_filter}{skip_filter}
+              GROUP BY c.rule_set_id, c.title_id
+              ORDER BY c.rule_set_id, c.title_id
+              LIMIT {{}}"
+        );
+        let (after_rule, after_title) = after.unwrap_or(("", ""));
+        let mut args = vec![
+            SqlArg::Text(after_rule.to_string()),
+            SqlArg::Text(after_title.to_string()),
+        ];
+        args.extend(counted_args);
+        if let Some(library_id) = library_id {
+            args.push(SqlArg::Text(library_id.to_string()));
+        }
+        args.extend(skip_libraries.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| Ok((row.text("rule_set_id")?, row.text("title_id")?)))
+            .collect()
+    }
+}
+
+/// The conditions under which a candidate `c` of rule set `rs` puts a date
+/// on a poster, and the values they bind, in order.
+///
+/// Blocked, held and conflicting candidates act on nothing until something
+/// changes, so they have no date to show. Terminal rows are finished.
+fn poster_counted_candidates_predicate(datastore: &StoreDatastore) -> (String, Vec<SqlArg>) {
+    const COUNTED_STATES: [LifecycleCandidateState; 4] = [
+        LifecycleCandidateState::Observing,
+        LifecycleCandidateState::PendingAction,
+        LifecycleCandidateState::Due,
+        LifecycleCandidateState::Executing,
+    ];
+    let deletes = decided_action_heads_predicate(
+        datastore,
+        &[
+            LifecycleActionHead::DeleteTitle,
+            LifecycleActionHead::DeleteFiles,
+        ],
+    );
+    let sql = format!(
+        "c.state IN ({states})
+         AND c.held_since IS NULL
+         AND c.actions_conflict_json IS NULL
+         AND rs.show_deletion_date_on_posters = {{}}
+         AND rs.state = {{}}
+         AND rs.destructive_confirmed_revision = rs.current_revision_number
+         AND c.revision_number = rs.current_revision_number
+         AND {deletes}
+         AND NOT EXISTS (
+             SELECT 1 FROM lifecycle_rule_exclusions e
+              WHERE e.title_id = c.title_id
+                AND (e.rule_set_id IS NULL OR e.rule_set_id = c.rule_set_id)
+                AND (e.subject_kind = 'title'
+                     OR (e.subject_kind = c.subject_kind
+                         AND e.subject_id = c.subject_id)
+                     OR (e.subject_kind = 'season'
+                         AND c.subject_kind = 'episode'
+                         AND EXISTS (
+                             SELECT 1 FROM episodes ep
+                              WHERE ep.id = c.subject_id
+                                AND ep.collection_id = e.subject_id))))",
+        states = id_placeholders(COUNTED_STATES.len()),
+    );
+    let mut args: Vec<SqlArg> = COUNTED_STATES
+        .iter()
+        .map(|state| SqlArg::Text(state.as_storage_str().to_string()))
+        .collect();
+    args.push(SqlArg::Bool(true));
+    args.push(SqlArg::Text(
+        scryer_domain::LifecycleRuleState::Enabled
+            .as_storage_str()
+            .to_string(),
+    ));
+    (sql, args)
 }
 
 // ── Action runs ─────────────────────────────────────────────────────────────

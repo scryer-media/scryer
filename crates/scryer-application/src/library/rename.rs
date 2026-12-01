@@ -279,23 +279,32 @@ impl RenameLayoutCheck {
 
     /// Whether every file holding a laid-out episode now sits where the
     /// layout puts it: moved there by this apply, or already there.
-    fn files_follow_layout(&self, results: &[RenameApplyItemResult]) -> bool {
-        let mut settled = HashSet::new();
-        for result in results {
-            if !self.layout_file_paths.contains(&result.current_path) {
-                continue;
-            }
-            let in_place = result.status == RenameApplyStatus::Applied
-                || (result.write_action == RenameWriteAction::Noop
-                    && result.status != RenameApplyStatus::Failed);
-            if !in_place {
-                return false;
-            }
-            settled.insert(result.current_path.as_str());
-        }
-        settled.len() == self.layout_file_paths.len()
+    /// `placement` is [`rename_results_in_place`] of the apply's results.
+    fn files_follow_layout(&self, placement: &HashMap<&str, bool>) -> bool {
+        self.layout_file_paths
+            .iter()
+            .all(|path| placement.get(path.as_str()) == Some(&true))
     }
+}
 
+/// Whether each current path of an apply's results ended in place: every
+/// result for it applied, or a no-op that did not fail. Built once per apply,
+/// so checking many titles never rescans the results.
+fn rename_results_in_place(results: &[RenameApplyItemResult]) -> HashMap<&str, bool> {
+    let mut placement = HashMap::with_capacity(results.len());
+    for result in results {
+        let in_place = result.status == RenameApplyStatus::Applied
+            || (result.write_action == RenameWriteAction::Noop
+                && result.status != RenameApplyStatus::Failed);
+        placement
+            .entry(result.current_path.as_str())
+            .and_modify(|placed: &mut bool| *placed &= in_place)
+            .or_insert(in_place);
+    }
+    placement
+}
+
+impl RenameLayoutCheck {
     fn layouts_unchanged(&self, episodes: &[Episode]) -> bool {
         let mut current = episodes
             .iter()
@@ -809,8 +818,9 @@ impl AppUseCase {
     /// settle is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Either
     /// way nothing changes.
     ///
-    /// Otherwise the setting and its layout are saved first, and the rename
-    /// is then built from the stored state and applied against the same
+    /// Otherwise the setting and its layout are saved first; a layout that
+    /// cannot be written puts the previous setting back and is refused with
+    /// `LIBRARY_LAYOUT_NOT_WRITTEN`. The rename is then built from the stored state and applied against the same
     /// fingerprint. A rename that fails or is refused at that point leaves the
     /// setting saved and the title not marked as following its layout; a later
     /// rename finishes it. A title without files is saved with no rename.
@@ -843,6 +853,7 @@ impl AppUseCase {
                     None,
                     Some(tags_with_library_numbering(&title.tags, numbering)),
                     None,
+                    false,
                     false,
                 )
                 .await?;
@@ -885,16 +896,23 @@ impl AppUseCase {
                 "the rename for this numbering has files it cannot move; the numbering was not changed",
             ));
         }
+        let previous = title;
         let title = self
             .update_title_metadata_checked(
                 actor,
-                &title.id,
+                &previous.id,
                 None,
                 None,
-                Some(tags_with_library_numbering(&title.tags, numbering)),
+                Some(tags_with_library_numbering(&previous.tags, numbering)),
                 None,
                 true,
+                true,
             )
+            .await?;
+        // Renaming to a layout that is not there would move the files to the
+        // old numbering and record them as following the new one. A refusal
+        // puts the previous numbering back.
+        self.require_library_layout_written(actor, &title, &previous)
             .await?;
         self.clear_library_layout_choice(&title.id).await;
         let preview = self
@@ -1221,8 +1239,12 @@ impl AppUseCase {
         checks: &[RenameLayoutCheck],
         results: &[RenameApplyItemResult],
     ) {
+        if checks.is_empty() {
+            return;
+        }
+        let placement = rename_results_in_place(results);
         for check in checks {
-            if !check.files_follow_layout(results) {
+            if !check.files_follow_layout(&placement) {
                 continue;
             }
             let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
@@ -3522,15 +3544,11 @@ impl AppUseCase {
         }
 
         // The episodes of each file, for a move that waits on another file and
-        // has to be skipped once the plan settles. Only the community layout
-        // plans such moves.
+        // has to be skipped once the plan settles. Any series plan can chain
+        // moves: a numbering switch in either direction, or names that swap.
         let community = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
             == scryer_domain::LibraryNumbering::Community;
-        let chain_episode_ids = if community {
-            episode_ids_by_media_file(&media_files)
-        } else {
-            HashMap::new()
-        };
+        let chain_episode_ids = episode_ids_by_media_file(&media_files);
         if community && !scryer_domain::library_layout_applied(&title.tags) {
             layout_checks.push(RenameLayoutCheck::from_episodes(
                 &title.id,
@@ -5227,6 +5245,8 @@ struct RenameCommonTokens {
     video_codec: String,
     audio_codec: String,
     audio_channels: String,
+    audio_languages: String,
+    video_bit_depth: String,
     group: String,
     extension: String,
 }
@@ -5729,6 +5749,8 @@ fn insert_common_rename_tokens(tokens: &mut BTreeMap<String, String>, common: Re
     tokens.insert("video_codec".to_string(), common.video_codec);
     tokens.insert("audio_codec".to_string(), common.audio_codec);
     tokens.insert("audio_channels".to_string(), common.audio_channels);
+    tokens.insert("audio_languages".to_string(), common.audio_languages);
+    tokens.insert("video_bit_depth".to_string(), common.video_bit_depth);
     tokens.insert("group".to_string(), common.group);
     tokens.insert("ext".to_string(), common.extension);
 }
@@ -5761,6 +5783,8 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
             | "season"
@@ -5789,6 +5813,8 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
     ) || TITLE_EXTERNAL_ID_TOKENS
@@ -5882,6 +5908,8 @@ pub(crate) struct RenameMediaEvidence {
     video_codec_parsed: Option<crate::release_parser::VideoCodec>,
     audio_codec_parsed: Option<String>,
     audio_channels_parsed: Option<String>,
+    audio_languages: Vec<String>,
+    video_bit_depth: Option<i32>,
     release_group: Option<String>,
     edition: Option<String>,
 }
@@ -5908,6 +5936,8 @@ impl RenameMediaEvidence {
             video_codec_parsed: media_file.video_codec_parsed,
             audio_codec_parsed: non_empty_owned(media_file.audio_codec_parsed.clone()),
             audio_channels_parsed: non_empty_owned(media_file.audio_channels_parsed.clone()),
+            audio_languages: media_file.audio_languages.clone(),
+            video_bit_depth: media_file.video_bit_depth,
             release_group: non_empty_owned(media_file.release_group.clone()),
             edition: non_empty_owned(media_file.edition.clone()),
         }
@@ -5932,6 +5962,8 @@ impl RenameMediaEvidence {
             video_hdr_format: non_empty_owned(analysis.video_hdr_format.clone()),
             dovi_profile: analysis.dovi_profile,
             dovi_bl_compat_id: analysis.dovi_bl_compat_id,
+            audio_languages: analysis.audio_languages.clone(),
+            video_bit_depth: analysis.video_bit_depth,
             ..Self::default()
         }
     }
@@ -5975,6 +6007,8 @@ fn resolve_rename_common_metadata_from_evidence(
         video_codec_parsed,
         audio_codec_parsed,
         audio_channels_parsed,
+        audio_languages,
+        video_bit_depth,
         release_group,
         edition,
     } = evidence;
@@ -6027,6 +6061,17 @@ fn resolve_rename_common_metadata_from_evidence(
                 .flatten()
         })
         .unwrap_or_default();
+    let audio_languages = crate::media::language::normalize_detected_audio_languages(
+        audio_languages.iter().map(String::as_str),
+    )
+    .iter()
+    .map(|code| code.to_ascii_uppercase())
+    .collect::<Vec<_>>()
+    .join("+");
+    let video_bit_depth = video_bit_depth
+        .filter(|depth| *depth > 0)
+        .map(|depth| depth.to_string())
+        .unwrap_or_default();
     let group = release_group
         .or_else(|| parsed_current.release_group.clone())
         .unwrap_or_default();
@@ -6047,6 +6092,8 @@ fn resolve_rename_common_metadata_from_evidence(
             video_codec,
             audio_codec,
             audio_channels,
+            audio_languages,
+            video_bit_depth,
             group,
             extension: extension.to_string(),
         },
@@ -6404,14 +6451,11 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
             .then_with(|| left.file.id.cmp(&right.file.id))
     });
 
-    // Under the community layout a file's destination can be where another
-    // episode's file sits today; that file's episodes are recorded beside the
-    // skip so the collision can be shown.
-    let guard_episode_collisions = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-        == scryer_domain::LibraryNumbering::Community
-        && episodes_by_id
-            .values()
-            .any(|episode| episode.layout.is_some());
+    // A file's destination can be where another episode's file sits today:
+    // under a layout, after a numbering switch in either direction, or when
+    // names swap. The move waits on that file when it moves away; otherwise
+    // that file's episodes are recorded beside the skip so the collision can
+    // be shown.
     let source_episode_ids = grouped_files
         .iter()
         .map(|source| source.episode_ids.clone())
@@ -6437,9 +6481,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
             )
         })
         .collect::<Vec<_>>();
-    if guard_episode_collisions {
-        mark_episode_destination_collisions(&mut items, &source_episode_ids);
-    }
+    mark_episode_destination_collisions(&mut items, &source_episode_ids);
     items
 }
 

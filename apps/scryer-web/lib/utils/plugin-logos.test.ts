@@ -95,3 +95,15 @@ test("existing plugin logos and unknown-provider fallback are preserved", () => 
     null,
   );
 });
+
+test("the Mattermost notifier uses its shipped logo", () => {
+  for (const identity of [
+    { providerType: "mattermost", pluginType: "notification" },
+    { id: "mattermost" },
+    { name: "Mattermost" },
+  ]) {
+    const logo = getPluginLogoSources(identity);
+    assert.equal(logo?.src, "/plugin-logos/svg/mattermost.svg");
+    assert.ok(existsSync(new URL(`../../public${logo.src}`, import.meta.url)));
+  }
+});

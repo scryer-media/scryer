@@ -543,6 +543,20 @@ fn from_ui_catalog_view_mode(
     }
 }
 
+fn from_sort_direction(direction: scryer_application::SortDirection) -> SortDirectionValue {
+    match direction {
+        scryer_application::SortDirection::Asc => SortDirectionValue::Asc,
+        scryer_application::SortDirection::Desc => SortDirectionValue::Desc,
+    }
+}
+
+fn to_app_sort_direction(direction: SortDirectionValue) -> scryer_application::SortDirection {
+    match direction {
+        SortDirectionValue::Asc => scryer_application::SortDirection::Asc,
+        SortDirectionValue::Desc => scryer_application::SortDirection::Desc,
+    }
+}
+
 fn to_app_ui_catalog_view_mode(
     mode: UiCatalogViewModeValue,
 ) -> scryer_application::UiCatalogViewMode {
@@ -622,6 +636,10 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
                 device_class: from_ui_device_class(view.device_class),
                 facet: from_ui_settings_facet(view.facet),
                 view_mode: from_ui_catalog_view_mode(view.view_mode),
+                sort: view.sort.map(|sort| UiCatalogSortPayload {
+                    key: sort.key,
+                    direction: from_sort_direction(sort.direction),
+                }),
             })
             .collect(),
         dashboard_layouts: settings
@@ -774,6 +792,10 @@ pub(crate) fn catalog_view_update_from_input(
         device_class,
         facet,
         view_mode: input.view_mode.map(to_app_ui_catalog_view_mode),
+        sort: input.sort.map(|sort| scryer_application::UiCatalogSort {
+            key: sort.key,
+            direction: to_app_sort_direction(sort.direction),
+        }),
         columns: input.columns.map(|columns| {
             columns
                 .into_iter()

@@ -436,6 +436,12 @@ async fn event_allowed(
         {
             Ok(visibility.manage_lists || visibility.titleless_operational)
         }
+        // Titles are named only to those who can see their library. A rule's
+        // own change names no title and says only that dates may have moved.
+        DomainEventPayload::LifecycleDeletionDatesChanged(data) => Ok(data
+            .library_id
+            .as_ref()
+            .is_none_or(|library_id| allowed_library_ids.contains(library_id))),
         DomainEventPayload::MediaRequestSubmitted(data) => {
             Ok(allowed_library_ids.contains(&data.library_id))
         }

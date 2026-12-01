@@ -366,7 +366,7 @@ async fn graphql_ui_settings_reject_invalid_table_column() {
 
 const CATALOG_VIEW_SELECTION: &str = r#"
     language
-    catalogViews { deviceClass facet viewMode }
+    catalogViews { deviceClass facet viewMode sort { key direction } }
     tableColumns { deviceClass facet tableViewMode columnId columnOrder visible }
 "#;
 
@@ -376,9 +376,14 @@ async fn graphql_catalog_views_and_language_are_saved_per_user_and_device_class(
     let user_a = create_ui_settings_test_user(&ctx, "catalog_user_a").await;
     let user_b = create_ui_settings_test_user(&ctx, "catalog_user_b").await;
 
-    for (device_class, view_mode, column_id) in [
-        ("DESKTOP", "POSTER_TABLE", "year"),
-        ("MOBILE", "POSTER", "size"),
+    for (device_class, view_mode, column_id, sort) in [
+        (
+            "DESKTOP",
+            "POSTER_TABLE",
+            "year",
+            r#"sort: { key: "size", direction: DESC }"#,
+        ),
+        ("MOBILE", "POSTER", "size", ""),
     ] {
         let saved = schema_exec(
             &ctx,
@@ -392,6 +397,7 @@ async fn graphql_catalog_views_and_language_are_saved_per_user_and_device_class(
                     columns: [
                       {{ tableViewMode: COMPACT, columnId: "{column_id}", columnOrder: 0, visible: true }}
                     ]
+                    {sort}
                   }}) {{ {CATALOG_VIEW_SELECTION} }}
                 }}
                 "#
@@ -455,8 +461,13 @@ async fn graphql_catalog_views_and_language_are_saved_per_user_and_device_class(
     assert_eq!(
         settings["catalogViews"],
         json!([
-            { "deviceClass": "DESKTOP", "facet": "MOVIES", "viewMode": "POSTER_TABLE" },
-            { "deviceClass": "MOBILE", "facet": "MOVIES", "viewMode": "POSTER" }
+            {
+                "deviceClass": "DESKTOP",
+                "facet": "MOVIES",
+                "viewMode": "POSTER_TABLE",
+                "sort": { "key": "size", "direction": "DESC" }
+            },
+            { "deviceClass": "MOBILE", "facet": "MOVIES", "viewMode": "POSTER", "sort": null }
         ])
     );
     assert_eq!(
@@ -549,7 +560,7 @@ async fn graphql_catalog_graph_view_mode_is_saved_and_read_back() {
     assert_no_errors(&read);
     assert_eq!(
         read["data"]["myUiSettings"]["catalogViews"],
-        json!([{ "deviceClass": "DESKTOP", "facet": "SERIES", "viewMode": "GRAPH" }])
+        json!([{ "deviceClass": "DESKTOP", "facet": "SERIES", "viewMode": "GRAPH", "sort": null }])
     );
 }
 

@@ -611,6 +611,13 @@ impl PolicyFamily for ReleaseFamily {
 /// async tasks.
 pub type UserRulesEngine = PolicyEngine<ReleaseFamily>;
 
+/// Whether a policy reads the tag filter a managed or tracked rule may carry.
+/// The engine hands the filter to a policy as `configured_tags`; a policy that
+/// never reads it applies wherever its facts match, filter or not.
+pub fn reads_configured_tags(rego_source: &str) -> bool {
+    rego_source.contains("configured_tags")
+}
+
 impl UserRulesEngine {
     /// Build one combined policy set, retaining package identities and marking
     /// the rules that establish the subtotal seen by subsequent policies.

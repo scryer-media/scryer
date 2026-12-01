@@ -57,7 +57,8 @@ pub enum DatastoreEngine {
 
 #[cfg(feature = "image-processing")]
 fn title_image_processor() -> Arc<dyn TitleImageProcessor> {
-    Arc::new(HttpTitleImageProcessor::new())
+    // The shared processor, so poster overlays render on the same pool.
+    Arc::new(HttpTitleImageProcessor::shared())
 }
 
 #[cfg(not(feature = "image-processing"))]

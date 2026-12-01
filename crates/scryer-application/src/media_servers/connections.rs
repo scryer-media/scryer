@@ -134,6 +134,7 @@ impl AppUseCase {
                 api_key,
                 emby_server_id,
                 emby_connect_enabled,
+                draft.silo_api_url,
                 draft.path_mappings,
                 now,
                 now,
@@ -161,6 +162,7 @@ impl AppUseCase {
                 api_key_supplied,
             )
             .await?;
+        self.detect_silo_server(&mut connection).await?;
 
         let create_result = async {
             self.test_media_server_connection_internal(
@@ -386,6 +388,8 @@ impl AppUseCase {
                 api_key,
                 emby_server_id,
                 emby_connect_enabled,
+                // An empty address clears it; absent keeps the stored one.
+                patch.silo_api_url.or_else(|| existing.silo_api_url.clone()),
                 patch
                     .path_mappings
                     .unwrap_or_else(|| existing.path_mappings.clone()),
@@ -416,6 +420,7 @@ impl AppUseCase {
                 api_key_supplied,
             )
             .await?;
+        self.detect_silo_server(&mut connection).await?;
 
         let update_result = async {
             self.test_media_server_connection_internal(
@@ -502,6 +507,20 @@ impl AppUseCase {
                 "media server connection is referenced by notification channels; disable it instead",
             ));
         }
+        // Posters pushed to the server, and season and episode images badged
+        // there, get their originals back while it can still be reached; the
+        // records go with the connection.
+        if let Some(overlays) = self.poster_overlays()
+            && let Some(connection) = self
+                .services
+                .integrations
+                .media_server_connections
+                .get_by_id(id)
+                .await?
+        {
+            overlays.restore_posters_before_delete(&connection).await;
+            overlays.restore_items_before_delete(&connection).await;
+        }
         self.services
             .integrations
             .media_server_connections
@@ -573,7 +592,52 @@ impl AppUseCase {
             return Ok(());
         }
         self.test_media_server_connection_internal(&connection, plex_auth_token, true)
-            .await
+            .await?;
+        if connection.provider == MediaServerProvider::Jellyfin {
+            let detected_before = connection.silo_server_id.clone();
+            self.detect_silo_server(&mut connection).await?;
+            if connection.silo_server_id != detected_before {
+                connection.updated_at = Utc::now();
+                self.services
+                    .integrations
+                    .media_server_connections
+                    .update(connection)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Ask the Silo API address of a Jellyfin connection who it is, and keep
+    /// the server identity Silo reports. Only an address the operator gave is
+    /// asked: Silo's Jellyfin-compatible listener serves none of its v2
+    /// identity routes, so the Jellyfin address cannot reveal Silo.
+    pub(super) async fn detect_silo_server(
+        &self,
+        connection: &mut MediaServerConnection,
+    ) -> AppResult<()> {
+        connection.silo_server_id = None;
+        if connection.provider != MediaServerProvider::Jellyfin {
+            connection.silo_api_url = None;
+            return Ok(());
+        }
+        let Some(api_url) = connection.silo_api_url.clone() else {
+            return Ok(());
+        };
+        let server_id = self
+            .services
+            .integrations
+            .external_identity_verifier
+            .detect_silo_server(&api_url)
+            .await?
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::error_reasons::media_servers::SILO_NOT_DETECTED,
+                    "the Silo API address did not answer as Silo's v2 API",
+                )
+            })?;
+        connection.silo_server_id = Some(server_id);
+        Ok(())
     }
 
     pub(super) async fn require_media_server_permission(
@@ -616,6 +680,7 @@ impl AppUseCase {
         api_key: Option<String>,
         emby_server_id: Option<String>,
         emby_connect_enabled: bool,
+        silo_api_url: Option<String>,
         path_mappings: Vec<MediaServerPathMapping>,
         created_at: DateTime<Utc>,
         updated_at: DateTime<Utc>,
@@ -691,6 +756,12 @@ impl AppUseCase {
                 MediaServerProvider::Jellyfin | MediaServerProvider::Plex => None,
             },
             emby_connect_enabled: provider == MediaServerProvider::Emby && emby_connect_enabled,
+            silo_api_url: match provider {
+                MediaServerProvider::Jellyfin => normalize_silo_api_url(silo_api_url)?,
+                MediaServerProvider::Emby | MediaServerProvider::Plex => None,
+            },
+            // Filled in by detection before the connection is stored.
+            silo_server_id: None,
             path_mappings: match provider {
                 MediaServerProvider::Jellyfin
                 | MediaServerProvider::Emby

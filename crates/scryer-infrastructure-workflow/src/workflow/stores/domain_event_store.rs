@@ -377,6 +377,14 @@ impl DomainEventRepository for DomainEventStore {
         })
         .await
     }
+
+    /// SQLite has one writer, and an event's sequence is drawn inside its
+    /// write transaction, so a committed sequence has every lower one
+    /// committed or rolled back for good. Postgres draws sequences from a
+    /// shared counter in concurrent transactions that commit in any order.
+    fn sequences_commit_in_order(&self) -> bool {
+        matches!(self.datastore, StoreDatastore::Sqlite { .. })
+    }
 }
 
 #[cfg(test)]

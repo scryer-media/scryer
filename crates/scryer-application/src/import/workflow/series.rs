@@ -1023,7 +1023,9 @@ async fn cleanup_superseded_episode_incumbents(
         let mut recycle_result = None;
         let old_path =
             crate::stored_paths::stored_path_to_path_buf(&incumbent.media_file.file_path);
-        let Some(old_present) = Disk::process().follow(&old_path).await.exists() else {
+        // Read without following, so a library link whose target is gone
+        // still counts as present and is cleaned up as a link.
+        let Some(old_present) = Disk::process().fresh(&old_path).await.exists() else {
             tracing::warn!(
                 path = %old_path.display(),
                 file_id = %incumbent.media_file.id,
@@ -1078,6 +1080,25 @@ async fn cleanup_superseded_episode_incumbents(
             .await
             {
                 Ok(result) => recycle_result = result,
+                // An enabled bin takes a link as a link. With the bin off a
+                // link inside the media roots is refused by the bin, and the
+                // link alone is removed here, never what it names.
+                Err(error)
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::library::SYMLINK_REFUSED) =>
+                {
+                    if let Err(error) =
+                        crate::upgrade::remove_superseded_library_link(&old_path).await
+                    {
+                        tracing::warn!(
+                            error = %error,
+                            path = %old_path.display(),
+                            file_id = %incumbent.media_file.id,
+                            "failed to remove superseded episode incumbent link; keeping its database record"
+                        );
+                        continue;
+                    }
+                }
                 Err(error) => {
                     // Physical cleanup failed or was refused for safety. The file is
                     // still on disk, so keep its database record rather than orphaning

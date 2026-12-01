@@ -1,0 +1,1724 @@
+//! SQL for poster overlays. Writes go only to the `poster_overlay_*` and
+//! `plex_collection_*` tables,
+//! plus the value of `titles.poster_local_path` so browsers refetch a poster
+//! whose presented bytes changed. No existing schema is altered.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use chrono::Utc;
+use scryer_application::overlays::{
+    ItemArtworkKind, ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts, PlexCollectionList,
+    PlexCollectionMember, PlexCollectionTitle, PosterOverlayInputs, PosterOverlayLibraryConfig,
+    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
+    PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+};
+use scryer_application::{AppResult, TitleImageKind};
+
+use crate::media::canonical_tags::load_title_metadata_ratings;
+use crate::media::id_list_statements::{id_list_statements, max_binds};
+use crate::media::images::synthesize_local_title_image_url;
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+
+const SETTINGS_ID: &str = "default";
+const ITEM_UNSUPPORTED: &str = scryer_application::overlays::reasons::ITEM_ARTWORK_UNSUPPORTED;
+const PRESENTED_VARIANT: &str = "w250";
+/// Ids per `IN (...)` statement once a list is too long for one.
+const ID_CHUNK: usize = 900;
+
+/// One statement of a transaction: SQL and its binds.
+type Statement = (String, Vec<SqlArg>);
+
+#[derive(Clone)]
+pub struct PosterOverlayStore {
+    datastore: StoreDatastore,
+}
+
+impl PosterOverlayStore {
+    pub fn new(datastore: StoreDatastore) -> Self {
+        Self { datastore }
+    }
+
+    fn read(&self) -> SqlExec<'_, '_> {
+        self.datastore.read_exec()
+    }
+
+    /// Run `sql`, which holds one `{ids}` list, over `ids` in as few
+    /// statements as the engine's bind limit allows. `before` binds come
+    /// ahead of the list.
+    async fn fetch_by_ids(
+        &self,
+        sql: &str,
+        before: &[SqlArg],
+        ids: &[String],
+    ) -> AppResult<Vec<SqlRow>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (ids, per_statement) =
+            id_list_statements(ids, 1, before.len(), max_binds(&self.read()), ID_CHUNK);
+        let mut rows = Vec::new();
+        for chunk in ids.chunks(per_statement) {
+            let statement = sql.replace("{ids}", &bind_placeholders(chunk.len()));
+            let mut args = before.to_vec();
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
+            rows.extend(SqlRuntime::fetch_all(self.read(), &statement, &args).await?);
+        }
+        Ok(rows)
+    }
+
+    /// Run every statement in one transaction; nothing when there are none.
+    async fn write_all(&self, op_name: &'static str, statements: Vec<Statement>) -> AppResult<()> {
+        if statements.is_empty() {
+            return Ok(());
+        }
+        let statements = Arc::new(statements);
+        SqlRuntime::run_in_transaction(&self.datastore, op_name, move |tx| {
+            let statements = statements.clone();
+            Box::pin(async move {
+                for (sql, args) in statements.iter() {
+                    tx.execute(sql, args).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    /// `DELETE` statements for `ids`, each within the bind limit.
+    fn delete_by_ids(&self, sql: &str, ids: &[String]) -> Vec<Statement> {
+        if ids.is_empty() {
+            return Vec::new();
+        }
+        let (ids, per_statement) = id_list_statements(ids, 1, 0, max_binds(&self.read()), ID_CHUNK);
+        ids.chunks(per_statement)
+            .map(|chunk| {
+                (
+                    sql.replace("{ids}", &bind_placeholders(chunk.len())),
+                    chunk.iter().cloned().map(SqlArg::Text).collect(),
+                )
+            })
+            .collect()
+    }
+}
+
+fn bind_placeholders(count: usize) -> String {
+    std::iter::repeat_n("{}", count)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn is_remote_url(url: &str) -> bool {
+    let url = url.trim();
+    url.starts_with("https://") || url.starts_with("http://")
+}
+
+fn overlay_poster_path(title_id: &str, version: &str) -> String {
+    format!("/images/titles/{title_id}/poster/{PRESENTED_VARIANT}?v={version}")
+}
+
+fn template_from_row(row: &SqlRow) -> AppResult<PosterOverlayTemplate> {
+    Ok(PosterOverlayTemplate {
+        id: row.text("id")?,
+        name: row.text("name")?,
+        svg: row.text("svg")?,
+        content_hash: row.text("content_hash")?,
+        created_at: row.timestamp("created_at")?,
+        updated_at: row.timestamp("updated_at")?,
+    })
+}
+
+fn state_from_row(row: &SqlRow) -> AppResult<PosterOverlayState> {
+    Ok(PosterOverlayState {
+        title_id: row.text("title_id")?,
+        original_path: row.opt_text("original_path")?,
+        original_hash: row.opt_text("original_hash")?,
+        source_identity: row.opt_text("source_identity")?,
+        input_hash: row.opt_text("input_hash")?,
+        output_hash: row.opt_text("output_hash")?,
+        template_version: row.opt_text("template_version")?,
+        fields_json: row.opt_text("fields_json")?,
+        rendered_at: row.opt_timestamp("rendered_at")?,
+        last_error: row.opt_text("last_error")?,
+        countdown_only: row.bool("countdown_only")?,
+    })
+}
+
+const STATE_COLUMNS: &str = "title_id, original_path, original_hash, source_identity, input_hash,
+                    output_hash, template_version, fields_json, rendered_at, last_error,
+                    countdown_only";
+
+fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
+    Ok(PosterPushState {
+        connection_id: row.text("connection_id")?,
+        title_id: row.text("title_id")?,
+        provider_item_id: row.text("provider_item_id")?,
+        pushed_input_hash: row.opt_text("pushed_input_hash")?,
+        pushed_format: row
+            .opt_text("pushed_format")?
+            .as_deref()
+            .and_then(PushImageFormat::parse),
+        pushed_bytes_hash: row.opt_text("pushed_bytes_hash")?,
+        pushed_thumb: row.opt_text("pushed_thumb")?,
+        pushed_at: row.opt_timestamp("pushed_at")?,
+        changed_on_server: row.bool("changed_on_server")?,
+        last_error: row.opt_text("last_error")?,
+        original_tag: row.opt_text("original_tag")?,
+        original_digest: row.opt_text("original_digest")?,
+        captured_at: row.opt_timestamp("captured_at")?,
+    })
+}
+
+const PUSH_STATE_COLUMNS: &str = "p.connection_id, p.title_id, p.provider_item_id,
+                    p.pushed_input_hash, p.pushed_format, p.pushed_bytes_hash, p.pushed_thumb,
+                    p.pushed_at, p.changed_on_server,
+                    p.last_error, p.original_tag, p.original_digest, p.captured_at";
+
+fn item_state_from_row(row: &SqlRow) -> AppResult<ItemArtworkState> {
+    let kind = row.text("entity_kind")?;
+    Ok(ItemArtworkState {
+        connection_id: row.text("connection_id")?,
+        entity_kind: ItemArtworkKind::parse(&kind).ok_or_else(|| {
+            scryer_application::AppError::Repository(format!(
+                "unknown poster overlay item kind {kind}"
+            ))
+        })?,
+        entity_id: row.text("entity_id")?,
+        title_id: row.text("title_id")?,
+        provider_item_id: row.opt_text("provider_item_id")?,
+        original_tag: row.opt_text("original_tag")?,
+        original_digest: row.opt_text("original_digest")?,
+        original_format: row.opt_text("original_format")?,
+        state_key: row.opt_text("state_key")?,
+        pushed_format: row
+            .opt_text("pushed_format")?
+            .as_deref()
+            .and_then(PushImageFormat::parse),
+        pushed_bytes_digest: row.opt_text("pushed_bytes_digest")?,
+        pushed_tag: row.opt_text("pushed_tag")?,
+        skip_reason: row.opt_text("skip_reason")?,
+        changed_on_server: row.bool("changed_on_server")?,
+        last_error: row.opt_text("last_error")?,
+        captured_at: row.opt_timestamp("captured_at")?,
+        pushed_at: row.opt_timestamp("pushed_at")?,
+    })
+}
+
+const ITEM_STATE_COLUMNS: &str = "connection_id, entity_kind, entity_id, title_id,
+                    provider_item_id, original_tag, original_digest, original_format, state_key,
+                    pushed_format, pushed_bytes_digest, pushed_tag, skip_reason,
+                    changed_on_server, last_error, captured_at, pushed_at";
+
+fn media_facts_from_row(row: &SqlRow) -> AppResult<OverlayMediaFacts> {
+    Ok(OverlayMediaFacts {
+        video_width: row.opt_i64("video_width")?,
+        video_height: row.opt_i64("video_height")?,
+        parsed_resolution: row.opt_text("resolution")?,
+        video_hdr_format: row.opt_text("video_hdr_format")?,
+        audio_codec: row.opt_text("audio_codec")?,
+        audio_profile: row.opt_text("audio_profile")?,
+        audio_channels: row.opt_i64("audio_channels")?,
+        edition: row.opt_text("edition")?,
+        file_path: row.opt_text("file_path")?,
+        video_codec: row.opt_text("video_codec")?,
+        video_codec_parsed: row.opt_text("video_codec_parsed")?,
+        source_type: row.opt_text("source_type")?,
+        additional: row.opt_text("role")?.as_deref() == Some("additional"),
+    })
+}
+
+fn non_negative(value: i64) -> u64 {
+    u64::try_from(value).unwrap_or(0)
+}
+
+#[async_trait]
+impl PosterOverlayRepository for PosterOverlayStore {
+    async fn get_settings(&self) -> AppResult<PosterOverlaySettings> {
+        let row = SqlRuntime::fetch_optional(
+            self.read(),
+            "SELECT reconcile_interval_seconds
+               FROM poster_overlay_settings WHERE id = {}",
+            &[SqlArg::Text(SETTINGS_ID.into())],
+        )
+        .await?;
+        let Some(row) = row else {
+            return Ok(PosterOverlaySettings::default());
+        };
+        let defaults = PosterOverlaySettings::default();
+        Ok(PosterOverlaySettings {
+            reconcile_interval_seconds: match non_negative(row.i64("reconcile_interval_seconds")?) {
+                0 => defaults.reconcile_interval_seconds,
+                seconds => seconds,
+            },
+        })
+    }
+
+    async fn save_settings(&self, settings: &PosterOverlaySettings) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "save_poster_overlay_settings",
+            "INSERT INTO poster_overlay_settings
+                (id, reconcile_interval_seconds, updated_at)
+             VALUES ({}, {}, {})
+             ON CONFLICT (id) DO UPDATE SET
+                reconcile_interval_seconds = excluded.reconcile_interval_seconds,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(SETTINGS_ID.into()),
+                SqlArg::I64(i64::try_from(settings.reconcile_interval_seconds).unwrap_or(i64::MAX)),
+                SqlArg::Timestamp(Utc::now()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>> {
+        let rows = SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT l.id, l.name, l.facet, pol.enabled, pol.template_id
+               FROM libraries l
+               LEFT JOIN poster_overlay_libraries pol ON pol.library_id = l.id
+              ORDER BY l.facet, l.name, l.id",
+            &[],
+        )
+        .await?;
+        rows.iter()
+            .map(|row| {
+                Ok(PosterOverlayLibraryConfig {
+                    library_id: row.text("id")?,
+                    library_name: row.text("name")?,
+                    facet: row.text("facet")?,
+                    enabled: row.opt_bool("enabled")?.unwrap_or(false),
+                    template_id: row.opt_text("template_id")?,
+                })
+            })
+            .collect()
+    }
+
+    async fn set_library_config(
+        &self,
+        library_id: &str,
+        enabled: bool,
+        template_id: Option<&str>,
+    ) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_poster_overlay_library",
+            "INSERT INTO poster_overlay_libraries (library_id, enabled, template_id, updated_at)
+             VALUES ({}, {}, {}, {})
+             ON CONFLICT (library_id) DO UPDATE SET
+                enabled = excluded.enabled,
+                template_id = excluded.template_id,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(library_id.to_string()),
+                SqlArg::Bool(enabled),
+                SqlArg::OptText(template_id.map(str::to_string)),
+                SqlArg::Timestamp(Utc::now()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
+        let rows = SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT id, name, svg, content_hash, created_at, updated_at
+               FROM poster_overlay_templates ORDER BY name, id",
+            &[],
+        )
+        .await?;
+        rows.iter().map(template_from_row).collect()
+    }
+
+    async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
+        SqlRuntime::fetch_optional(
+            self.read(),
+            "SELECT id, name, svg, content_hash, created_at, updated_at
+               FROM poster_overlay_templates WHERE id = {}",
+            &[SqlArg::Text(template_id.to_string())],
+        )
+        .await?
+        .as_ref()
+        .map(template_from_row)
+        .transpose()
+    }
+
+    async fn save_template(&self, template: &PosterOverlayTemplate) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "save_poster_overlay_template",
+            "INSERT INTO poster_overlay_templates
+                (id, name, svg, content_hash, created_at, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {})
+             ON CONFLICT (id) DO UPDATE SET
+                name = excluded.name,
+                svg = excluded.svg,
+                content_hash = excluded.content_hash,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(template.id.clone()),
+                SqlArg::Text(template.name.clone()),
+                SqlArg::Text(template.svg.clone()),
+                SqlArg::Text(template.content_hash.clone()),
+                SqlArg::Timestamp(template.created_at),
+                SqlArg::Timestamp(template.updated_at),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn delete_template(&self, template_id: &str) -> AppResult<bool> {
+        // Libraries using it fall back to the built-in template by foreign
+        // key (`ON DELETE SET NULL`).
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "delete_poster_overlay_template",
+            "DELETE FROM poster_overlay_templates WHERE id = {}",
+            vec![SqlArg::Text(template_id.to_string())],
+        )
+        .await?;
+        Ok(rows > 0)
+    }
+
+    async fn load_inputs_many(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayInputs>> {
+        let titles = self
+            .fetch_by_ids(
+                "SELECT t.id, t.name, t.library_id, t.facet, t.content_status, t.poster_url,
+                        (SELECT MIN(x.external_id) FROM title_external_ids x
+                          WHERE x.title_id = t.id AND x.source = 'tmdb') AS tmdb_id,
+                        (SELECT MIN(x.external_id) FROM title_external_ids x
+                          WHERE x.title_id = t.id AND x.source = 'tvdb') AS tvdb_id,
+                        (SELECT MIN(x.external_id) FROM title_external_ids x
+                          WHERE x.title_id = t.id AND x.source = 'imdb') AS imdb_id,
+                        pol.enabled, pol.template_id, ti.source_url, ti.source_etag
+                   FROM titles t
+                   LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                   LEFT JOIN title_images ti ON ti.title_id = t.id AND ti.kind = 'poster'
+                  WHERE t.id IN ({ids})",
+                &[],
+                title_ids,
+            )
+            .await?;
+        if titles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let found = titles
+            .iter()
+            .map(|row| row.text("id"))
+            .collect::<AppResult<Vec<_>>>()?;
+        let mut files: HashMap<String, Vec<OverlayMediaFacts>> = HashMap::new();
+        for row in self
+            .fetch_by_ids(
+                "SELECT title_id, video_width, video_height, resolution, video_hdr_format,
+                        audio_codec, audio_profile, audio_channels, edition, file_path, role,
+                        video_codec, video_codec_parsed, source_type
+                   FROM media_files
+                  WHERE role IN ('primary', 'additional') AND title_id IN ({ids})
+                  ORDER BY title_id, id",
+                &[],
+                &found,
+            )
+            .await?
+        {
+            files
+                .entry(row.text("title_id")?)
+                .or_default()
+                .push(media_facts_from_row(&row)?);
+        }
+        let mut ratings = load_title_metadata_ratings(self.read(), &found).await?;
+        // Keep the caller's order.
+        let mut by_id = titles
+            .into_iter()
+            .map(|row| Ok((row.text("id")?, row)))
+            .collect::<AppResult<HashMap<_, _>>>()?;
+        title_ids
+            .iter()
+            .filter_map(|title_id| by_id.remove(title_id))
+            .map(|title| {
+                let title_id = title.text("id")?;
+                Ok(PosterOverlayInputs {
+                    countdown: None,
+                    library_id: title.opt_text("library_id")?,
+                    overlay_enabled: title.opt_bool("enabled")?.unwrap_or(false),
+                    template_id: title.opt_text("template_id")?,
+                    poster_source_url: match title.opt_text("source_url")? {
+                        Some(url) => Some(url),
+                        // The image cache is empty after a restore until
+                        // metadata refreshes it, and for titles whose artwork
+                        // has not been cached yet; the title row still
+                        // carries the upstream URL.
+                        None => title
+                            .opt_text("poster_url")?
+                            .filter(|url| is_remote_url(url)),
+                    },
+                    poster_source_etag: title.opt_text("source_etag")?,
+                    facet: title.opt_text("facet")?,
+                    content_status: title.opt_text("content_status")?,
+                    ratings: ratings
+                        .remove(&title_id)
+                        .map(|summary| summary.external_ratings)
+                        .unwrap_or_default(),
+                    title_name: title.opt_text("name")?,
+                    tmdb_id: title.opt_text("tmdb_id")?,
+                    tvdb_id: title.opt_text("tvdb_id")?,
+                    imdb_id: title.opt_text("imdb_id")?,
+                    files: files.remove(&title_id).unwrap_or_default(),
+                    title_id,
+                })
+            })
+            .collect()
+    }
+
+    async fn list_enabled_title_ids(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<String>> {
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND t.facet NOT IN ({})",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        let sql = format!(
+            "SELECT t.id
+               FROM titles t
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE pol.enabled = {{}} AND t.id > {{}}{facet_filter}
+              ORDER BY t.id
+              LIMIT {{}}"
+        );
+        let mut args = vec![
+            SqlArg::Bool(true),
+            SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+        ];
+        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("id"))
+            .collect()
+    }
+
+    async fn list_enabled_library_title_ids(
+        &self,
+        library_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND t.facet NOT IN ({})",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        // Walks idx_titles_library_name (library_id, LOWER(name), id), so a
+        // page reads only its own rows.
+        let sql = format!(
+            "SELECT LOWER(t.name) AS name_key, t.id
+               FROM titles t
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE t.library_id = {{}} AND pol.enabled = {{}}
+                AND (LOWER(t.name), t.id) > ({{}}, {{}}){facet_filter}
+              ORDER BY LOWER(t.name), t.id
+              LIMIT {{}}"
+        );
+        let (after_key, after_id) = after.unwrap_or(("", ""));
+        let mut args = vec![
+            SqlArg::Text(library_id.to_string()),
+            SqlArg::Bool(true),
+            SqlArg::Text(after_key.to_string()),
+            SqlArg::Text(after_id.to_string()),
+        ];
+        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| Ok((row.text("name_key")?, row.text("id")?)))
+            .collect()
+    }
+
+    async fn list_states(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterOverlayState>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT {STATE_COLUMNS} FROM poster_overlay_state
+                  WHERE title_id > {{}} ORDER BY title_id LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(state_from_row)
+        .collect()
+    }
+
+    async fn list_titles_to_unpresent(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT s.title_id, s.output_hash
+               FROM poster_overlay_state s
+               JOIN titles t ON t.id = s.title_id
+               LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE s.title_id > {}
+                AND s.output_hash IS NOT NULL
+                AND (pol.enabled IS NULL OR pol.enabled = {})
+                AND t.poster_local_path = '/images/titles/' || s.title_id
+                        || '/poster/w250?v=' || substr(s.output_hash, 1, 16)
+              ORDER BY s.title_id
+              LIMIT {}",
+            &[
+                SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+                SqlArg::Bool(false),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("title_id")?, row.text("output_hash")?)))
+        .collect()
+    }
+
+    async fn list_countdown_only_title_ids(
+        &self,
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        // Walks idx_poster_overlay_state_countdown_only (countdown_only,
+        // title_id); the library check is a primary-key lookup per row.
+        let (join, filter) = if library_id.is_some() {
+            (
+                " JOIN titles t ON t.id = s.title_id",
+                " AND t.library_id = {}",
+            )
+        } else {
+            ("", "")
+        };
+        let sql = format!(
+            "SELECT s.title_id
+               FROM poster_overlay_state s{join}
+              WHERE s.countdown_only = {{}} AND s.title_id > {{}}{filter}
+              ORDER BY s.title_id
+              LIMIT {{}}"
+        );
+        let mut args = vec![
+            SqlArg::Bool(true),
+            SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+        ];
+        if let Some(library_id) = library_id {
+            args.push(SqlArg::Text(library_id.to_string()));
+        }
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
+    }
+
+    async fn preview_posters(
+        &self,
+        facet: Option<&str>,
+        title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterOverlayPreviewPoster>> {
+        let decode = |rows: Vec<SqlRow>| {
+            rows.iter()
+                .map(|row| {
+                    Ok(PosterOverlayPreviewPoster {
+                        title_id: row.text("id")?,
+                        name: row.text("name")?,
+                    })
+                })
+                .collect::<AppResult<Vec<_>>>()
+        };
+        if let Some(title_id) = title_id {
+            let pinned = decode(
+                SqlRuntime::fetch_all(
+                    self.read(),
+                    "SELECT t.id, t.name
+                       FROM titles t
+                       JOIN poster_overlay_state s ON s.title_id = t.id
+                      WHERE t.id = {} AND s.original_path IS NOT NULL",
+                    &[SqlArg::Text(title_id.to_string())],
+                )
+                .await?,
+            )?;
+            if !pinned.is_empty() {
+                return Ok(pinned);
+            }
+        }
+        let facet = facet.unwrap_or("").to_string();
+        decode(
+            SqlRuntime::fetch_all(
+                self.read(),
+                "SELECT t.id, t.name
+                   FROM poster_overlay_state s
+                   JOIN titles t ON t.id = s.title_id
+                  WHERE s.original_path IS NOT NULL
+                    AND ({} = '' OR t.facet = {})
+                  ORDER BY RANDOM()
+                  LIMIT {}",
+                &[
+                    SqlArg::Text(facet.clone()),
+                    SqlArg::Text(facet),
+                    SqlArg::I64(limit as i64),
+                ],
+            )
+            .await?,
+        )
+    }
+
+    async fn get_states(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayState>> {
+        self.fetch_by_ids(
+            &format!(
+                "SELECT {STATE_COLUMNS} FROM poster_overlay_state WHERE title_id IN ({{ids}})"
+            ),
+            &[],
+            title_ids,
+        )
+        .await?
+        .iter()
+        .map(state_from_row)
+        .collect()
+    }
+
+    async fn save_states(
+        &self,
+        states: &[PosterOverlayState],
+        presented: &[(String, String)],
+    ) -> AppResult<()> {
+        let now = Utc::now();
+        let mut statements = states
+            .iter()
+            .map(|state| {
+                (
+                    // A title deleted in the meantime is skipped.
+                    "INSERT INTO poster_overlay_state
+                        (title_id, original_path, original_hash, source_identity, input_hash,
+                         output_hash, template_version, fields_json, rendered_at, last_error,
+                         countdown_only, updated_at)
+                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                      WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
+                     ON CONFLICT (title_id) DO UPDATE SET
+                        original_path = excluded.original_path,
+                        original_hash = excluded.original_hash,
+                        source_identity = excluded.source_identity,
+                        input_hash = excluded.input_hash,
+                        output_hash = excluded.output_hash,
+                        template_version = excluded.template_version,
+                        fields_json = excluded.fields_json,
+                        rendered_at = excluded.rendered_at,
+                        last_error = excluded.last_error,
+                        countdown_only = excluded.countdown_only,
+                        updated_at = excluded.updated_at"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(state.title_id.clone()),
+                        SqlArg::OptText(state.original_path.clone()),
+                        SqlArg::OptText(state.original_hash.clone()),
+                        SqlArg::OptText(state.source_identity.clone()),
+                        SqlArg::OptText(state.input_hash.clone()),
+                        SqlArg::OptText(state.output_hash.clone()),
+                        SqlArg::OptText(state.template_version.clone()),
+                        SqlArg::OptText(state.fields_json.clone()),
+                        SqlArg::OptTimestamp(state.rendered_at),
+                        SqlArg::OptText(state.last_error.clone()),
+                        SqlArg::Bool(state.countdown_only),
+                        SqlArg::Timestamp(now),
+                        SqlArg::Text(state.title_id.clone()),
+                    ],
+                )
+            })
+            .collect::<Vec<_>>();
+        statements.extend(presented.iter().map(|(title_id, version)| {
+            (
+                "UPDATE titles SET poster_local_path = {} WHERE id = {}".to_string(),
+                vec![
+                    SqlArg::Text(overlay_poster_path(title_id, version)),
+                    SqlArg::Text(title_id.clone()),
+                ],
+            )
+        }));
+        self.write_all("save_poster_overlay_states", statements)
+            .await
+    }
+
+    async fn delete_states(&self, title_ids: &[String]) -> AppResult<()> {
+        let statements = self.delete_by_ids(
+            "DELETE FROM poster_overlay_state WHERE title_id IN ({ids})",
+            title_ids,
+        );
+        self.write_all("delete_poster_overlay_states", statements)
+            .await
+    }
+
+    async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {
+        let row = SqlRuntime::fetch_optional(
+            self.read(),
+            "SELECT COUNT(t.id) AS enabled_titles,
+                    COUNT(s.output_hash) AS rendered,
+                    COUNT(s.last_error) AS failed,
+                    COALESCE(SUM(CASE
+                        WHEN NOT EXISTS (
+                            SELECT 1 FROM title_images ti
+                             WHERE ti.title_id = t.id AND ti.kind = 'poster'
+                               AND ti.source_url IS NOT NULL
+                        )
+                        AND (t.poster_url IS NULL
+                             OR (t.poster_url NOT LIKE 'https://%' AND t.poster_url NOT LIKE 'http://%'))
+                        THEN 1 ELSE 0 END), 0) AS no_artwork
+               FROM titles t
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+               LEFT JOIN poster_overlay_state s ON s.title_id = t.id
+              WHERE pol.enabled = {}",
+            &[SqlArg::Bool(true)],
+        )
+        .await?;
+        let Some(row) = row else {
+            return Ok(PosterOverlayStatusCounts::default());
+        };
+        Ok(PosterOverlayStatusCounts {
+            enabled_titles: row.i64("enabled_titles")?,
+            rendered: row.i64("rendered")?,
+            failed: row.i64("failed")?,
+            no_artwork: row.i64("no_artwork")?,
+        })
+    }
+
+    async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT connection_id, enabled, push_format FROM poster_overlay_push_connections
+              ORDER BY connection_id",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PosterPushConnection {
+                connection_id: row.text("connection_id")?,
+                enabled: row.bool("enabled")?,
+                format: row
+                    .opt_text("push_format")?
+                    .as_deref()
+                    .and_then(PushImageFormat::parse),
+            })
+        })
+        .collect()
+    }
+
+    async fn set_push_connection(&self, connection_id: &str, enabled: bool) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_poster_push_connection",
+            "INSERT INTO poster_overlay_push_connections (connection_id, enabled, updated_at)
+             VALUES ({}, {}, {})
+             ON CONFLICT (connection_id) DO UPDATE SET
+                enabled = excluded.enabled,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Bool(enabled),
+                SqlArg::Timestamp(Utc::now()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn set_push_format(&self, connection_id: &str, format: PushImageFormat) -> AppResult<()> {
+        // A connection without a switch row gets one, switched off, so a
+        // server that only receives collection posters remembers it too.
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_poster_push_format",
+            "INSERT INTO poster_overlay_push_connections
+                (connection_id, enabled, push_format, updated_at)
+             SELECT {}, {}, {}, {}
+              WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
+             ON CONFLICT (connection_id) DO UPDATE SET
+                push_format = excluded.push_format,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Bool(false),
+                SqlArg::Text(format.as_str().to_string()),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(connection_id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn push_counts(&self) -> AppResult<Vec<PosterPushConnectionCounts>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT connection_id,
+                    COALESCE(SUM(CASE WHEN pushed_input_hash IS NOT NULL
+                                       AND last_error IS NULL AND changed_on_server = {}
+                                      THEN 1 ELSE 0 END), 0) AS pushed,
+                    COALESCE(SUM(CASE WHEN changed_on_server = {} THEN 1 ELSE 0 END), 0)
+                        AS changed,
+                    COALESCE(SUM(CASE WHEN last_error IS NOT NULL THEN 1 ELSE 0 END), 0)
+                        AS failed
+               FROM poster_overlay_push_state
+              GROUP BY connection_id
+              ORDER BY connection_id",
+            &[SqlArg::Bool(false), SqlArg::Bool(true)],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PosterPushConnectionCounts {
+                connection_id: row.text("connection_id")?,
+                pushed: row.i64("pushed")?,
+                changed: row.i64("changed")?,
+                failed: row.i64("failed")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn list_push_states_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<PosterPushState>> {
+        self.fetch_by_ids(
+            &format!(
+                "SELECT {PUSH_STATE_COLUMNS} FROM poster_overlay_push_state p
+                  WHERE p.title_id IN ({{ids}})"
+            ),
+            &[],
+            title_ids,
+        )
+        .await?
+        .iter()
+        .map(push_state_from_row)
+        .collect()
+    }
+
+    async fn write_push_states(
+        &self,
+        saved: &[PosterPushState],
+        deleted: &[(String, String, String)],
+    ) -> AppResult<()> {
+        let now = Utc::now();
+        let mut statements = deleted
+            .iter()
+            .map(|(connection_id, title_id, item_id)| {
+                (
+                    "DELETE FROM poster_overlay_push_state
+                      WHERE connection_id = {} AND title_id = {} AND provider_item_id = {}"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(connection_id.clone()),
+                        SqlArg::Text(title_id.clone()),
+                        SqlArg::Text(item_id.clone()),
+                    ],
+                )
+            })
+            .collect::<Vec<_>>();
+        statements.extend(saved.iter().map(|state| {
+            (
+                // A connection deleted in the meantime is skipped. A title
+                // deleted in the meantime keeps its record, so the poster
+                // Scryer uploaded for it is still put back.
+                "INSERT INTO poster_overlay_push_state
+                    (connection_id, title_id, provider_item_id, pushed_input_hash, pushed_format,
+                     pushed_bytes_hash, pushed_thumb, pushed_at, changed_on_server, last_error,
+                     original_tag, original_digest, captured_at, updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                  WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
+                 ON CONFLICT (connection_id, title_id, provider_item_id) DO UPDATE SET
+                    pushed_input_hash = excluded.pushed_input_hash,
+                    pushed_format = excluded.pushed_format,
+                    pushed_bytes_hash = excluded.pushed_bytes_hash,
+                    pushed_thumb = excluded.pushed_thumb,
+                    pushed_at = excluded.pushed_at,
+                    changed_on_server = excluded.changed_on_server,
+                    last_error = excluded.last_error,
+                    original_tag = excluded.original_tag,
+                    original_digest = excluded.original_digest,
+                    captured_at = excluded.captured_at,
+                    updated_at = excluded.updated_at"
+                    .to_string(),
+                vec![
+                    SqlArg::Text(state.connection_id.clone()),
+                    SqlArg::Text(state.title_id.clone()),
+                    SqlArg::Text(state.provider_item_id.clone()),
+                    SqlArg::OptText(state.pushed_input_hash.clone()),
+                    SqlArg::OptText(
+                        state
+                            .pushed_format
+                            .map(|format| format.as_str().to_string()),
+                    ),
+                    SqlArg::OptText(state.pushed_bytes_hash.clone()),
+                    SqlArg::OptText(state.pushed_thumb.clone()),
+                    SqlArg::OptTimestamp(state.pushed_at),
+                    SqlArg::Bool(state.changed_on_server),
+                    SqlArg::OptText(state.last_error.clone()),
+                    SqlArg::OptText(state.original_tag.clone()),
+                    SqlArg::OptText(state.original_digest.clone()),
+                    SqlArg::OptTimestamp(state.captured_at),
+                    SqlArg::Timestamp(now),
+                    SqlArg::Text(state.connection_id.clone()),
+                ],
+            )
+        }));
+        self.write_all("write_poster_push_states", statements).await
+    }
+
+    async fn list_push_states_for_connection(
+        &self,
+        connection_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterPushState>> {
+        let (after_title, after_item) = after.unwrap_or(("", ""));
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT {PUSH_STATE_COLUMNS} FROM poster_overlay_push_state p
+                  WHERE p.connection_id = {{}}
+                    AND (p.title_id > {{}} OR (p.title_id = {{}} AND p.provider_item_id > {{}}))
+                  ORDER BY p.title_id, p.provider_item_id
+                  LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_item.to_string()),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(push_state_from_row)
+        .collect()
+    }
+
+    async fn list_inactive_push_states(
+        &self,
+        after: Option<(&str, &str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterPushState>> {
+        let (after_connection, after_title, after_item) = after.unwrap_or(("", "", ""));
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT {PUSH_STATE_COLUMNS}
+                   FROM poster_overlay_push_state p
+                   LEFT JOIN titles t ON t.id = p.title_id
+                   LEFT JOIN poster_overlay_push_connections pc
+                          ON pc.connection_id = p.connection_id
+                   LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                   LEFT JOIN poster_overlay_state s ON s.title_id = p.title_id
+                  WHERE (p.connection_id > {{}}
+                         OR (p.connection_id = {{}} AND p.title_id > {{}})
+                         OR (p.connection_id = {{}} AND p.title_id = {{}}
+                             AND p.provider_item_id > {{}}))
+                    AND (t.id IS NULL
+                         OR pc.enabled IS NULL OR pc.enabled = {{}}
+                         OR s.title_id IS NULL
+                         OR (s.countdown_only = {{}}
+                             AND (s.output_hash IS NULL
+                                  OR pol.enabled IS NULL OR pol.enabled = {{}})))
+                  ORDER BY p.connection_id, p.title_id, p.provider_item_id
+                  LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Text(after_connection.to_string()),
+                SqlArg::Text(after_connection.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_connection.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_item.to_string()),
+                SqlArg::Bool(false),
+                SqlArg::Bool(false),
+                SqlArg::Bool(false),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(push_state_from_row)
+        .collect()
+    }
+
+    async fn list_item_states_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        self.fetch_by_ids(
+            &format!(
+                "SELECT {ITEM_STATE_COLUMNS} FROM poster_overlay_item_state
+                  WHERE title_id IN ({{ids}})"
+            ),
+            &[],
+            title_ids,
+        )
+        .await?
+        .iter()
+        .map(item_state_from_row)
+        .collect()
+    }
+
+    async fn write_item_states(
+        &self,
+        saved: &[ItemArtworkState],
+        deleted: &[(String, ItemArtworkKind, String)],
+    ) -> AppResult<()> {
+        let now = Utc::now();
+        let mut statements = deleted
+            .iter()
+            .map(|(connection_id, kind, entity_id)| {
+                (
+                    "DELETE FROM poster_overlay_item_state
+                      WHERE connection_id = {} AND entity_kind = {} AND entity_id = {}"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(connection_id.clone()),
+                        SqlArg::Text(kind.as_str().to_string()),
+                        SqlArg::Text(entity_id.clone()),
+                    ],
+                )
+            })
+            .collect::<Vec<_>>();
+        statements.extend(saved.iter().map(|state| {
+            (
+                // A connection deleted in the meantime is skipped.
+                "INSERT INTO poster_overlay_item_state
+                    (connection_id, entity_kind, entity_id, title_id, provider_item_id,
+                     original_tag, original_digest, original_format, state_key, pushed_format,
+                     pushed_bytes_digest, pushed_tag, skip_reason, changed_on_server,
+                     last_error, captured_at, pushed_at, updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                  WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
+                 ON CONFLICT (connection_id, entity_kind, entity_id) DO UPDATE SET
+                    title_id = excluded.title_id,
+                    provider_item_id = excluded.provider_item_id,
+                    original_tag = excluded.original_tag,
+                    original_digest = excluded.original_digest,
+                    original_format = excluded.original_format,
+                    state_key = excluded.state_key,
+                    pushed_format = excluded.pushed_format,
+                    pushed_bytes_digest = excluded.pushed_bytes_digest,
+                    pushed_tag = excluded.pushed_tag,
+                    skip_reason = excluded.skip_reason,
+                    changed_on_server = excluded.changed_on_server,
+                    last_error = excluded.last_error,
+                    captured_at = excluded.captured_at,
+                    pushed_at = excluded.pushed_at,
+                    updated_at = excluded.updated_at"
+                    .to_string(),
+                vec![
+                    SqlArg::Text(state.connection_id.clone()),
+                    SqlArg::Text(state.entity_kind.as_str().to_string()),
+                    SqlArg::Text(state.entity_id.clone()),
+                    SqlArg::Text(state.title_id.clone()),
+                    SqlArg::OptText(state.provider_item_id.clone()),
+                    SqlArg::OptText(state.original_tag.clone()),
+                    SqlArg::OptText(state.original_digest.clone()),
+                    SqlArg::OptText(state.original_format.clone()),
+                    SqlArg::OptText(state.state_key.clone()),
+                    SqlArg::OptText(
+                        state
+                            .pushed_format
+                            .map(|format| format.as_str().to_string()),
+                    ),
+                    SqlArg::OptText(state.pushed_bytes_digest.clone()),
+                    SqlArg::OptText(state.pushed_tag.clone()),
+                    SqlArg::OptText(state.skip_reason.clone()),
+                    SqlArg::Bool(state.changed_on_server),
+                    SqlArg::OptText(state.last_error.clone()),
+                    SqlArg::OptTimestamp(state.captured_at),
+                    SqlArg::OptTimestamp(state.pushed_at),
+                    SqlArg::Timestamp(now),
+                    SqlArg::Text(state.connection_id.clone()),
+                ],
+            )
+        }));
+        self.write_all("write_poster_overlay_item_states", statements)
+            .await
+    }
+
+    async fn list_item_state_title_ids(
+        &self,
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        // Walks idx_poster_overlay_item_state_title; the library check is a
+        // primary-key lookup per row.
+        let (join, filter) = if library_id.is_some() {
+            (
+                " JOIN titles t ON t.id = i.title_id",
+                " AND t.library_id = {}",
+            )
+        } else {
+            ("", "")
+        };
+        let sql = format!(
+            "SELECT DISTINCT i.title_id FROM poster_overlay_item_state i{join}
+              WHERE i.title_id > {{}}{filter}
+              ORDER BY i.title_id
+              LIMIT {{}}"
+        );
+        let mut args = vec![SqlArg::Text(after_title_id.unwrap_or_default().to_string())];
+        if let Some(library_id) = library_id {
+            args.push(SqlArg::Text(library_id.to_string()));
+        }
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
+    }
+
+    async fn list_item_states_for_connection(
+        &self,
+        connection_id: &str,
+        after: Option<(ItemArtworkKind, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        let (after_kind, after_entity) = after
+            .map(|(kind, entity)| (kind.as_str(), entity))
+            .unwrap_or(("", ""));
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT {ITEM_STATE_COLUMNS} FROM poster_overlay_item_state
+                  WHERE connection_id = {{}}
+                    AND (entity_kind > {{}} OR (entity_kind = {{}} AND entity_id > {{}}))
+                  ORDER BY entity_kind, entity_id
+                  LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Text(after_kind.to_string()),
+                SqlArg::Text(after_kind.to_string()),
+                SqlArg::Text(after_entity.to_string()),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(item_state_from_row)
+        .collect()
+    }
+
+    async fn item_badge_counts(&self) -> AppResult<Vec<ItemBadgeCounts>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT connection_id, entity_kind,
+                    COALESCE(SUM(CASE WHEN pushed_at IS NOT NULL AND last_error IS NULL
+                                       AND changed_on_server = {}
+                                      THEN 1 ELSE 0 END), 0) AS badged,
+                    COALESCE(SUM(CASE WHEN skip_reason = {} AND last_error IS NULL
+                                      THEN 1 ELSE 0 END), 0) AS unsupported,
+                    COALESCE(SUM(CASE WHEN skip_reason IS NOT NULL AND skip_reason <> {}
+                                       AND last_error IS NULL
+                                      THEN 1 ELSE 0 END), 0) AS skipped,
+                    COALESCE(SUM(CASE WHEN changed_on_server = {} THEN 1 ELSE 0 END), 0)
+                        AS changed,
+                    COALESCE(SUM(CASE WHEN last_error IS NOT NULL THEN 1 ELSE 0 END), 0)
+                        AS failed
+               FROM poster_overlay_item_state
+              GROUP BY connection_id, entity_kind
+              ORDER BY connection_id, entity_kind",
+            &[
+                SqlArg::Bool(false),
+                SqlArg::Text(ITEM_UNSUPPORTED.to_string()),
+                SqlArg::Text(ITEM_UNSUPPORTED.to_string()),
+                SqlArg::Bool(true),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            let kind = row.text("entity_kind")?;
+            Ok(ItemBadgeCounts {
+                connection_id: row.text("connection_id")?,
+                kind: ItemArtworkKind::parse(&kind).unwrap_or_default(),
+                badged: row.i64("badged")?,
+                unsupported: row.i64("unsupported")?,
+                skipped: row.i64("skipped")?,
+                changed: row.i64("changed")?,
+                failed: row.i64("failed")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>> {
+        Ok(SqlRuntime::fetch_optional(
+            self.read(),
+            "SELECT s.output_hash
+               FROM poster_overlay_state s
+               JOIN titles t ON t.id = s.title_id
+               LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE s.title_id = {} AND s.output_hash IS NOT NULL
+                AND pol.enabled = {}",
+            &[SqlArg::Text(title_id.to_string()), SqlArg::Bool(true)],
+        )
+        .await?
+        .map(|row| row.text("output_hash"))
+        .transpose()?)
+    }
+
+    async fn restore_presented_poster_versions(
+        &self,
+        titles: &[(String, String)],
+    ) -> AppResult<()> {
+        if titles.is_empty() {
+            return Ok(());
+        }
+        let title_ids = titles
+            .iter()
+            .map(|(title_id, _)| title_id.clone())
+            .collect::<Vec<_>>();
+        let mut digests = HashMap::new();
+        for row in self
+            .fetch_by_ids(
+                "SELECT ti.title_id, tiv.blob_digest
+                   FROM title_image_variants tiv
+                   JOIN title_images ti ON ti.id = tiv.title_image_id
+                  WHERE ti.kind = 'poster' AND tiv.variant_key = {}
+                    AND ti.title_id IN ({ids})",
+                &[SqlArg::Text(PRESENTED_VARIANT.into())],
+                &title_ids,
+            )
+            .await?
+        {
+            digests.insert(row.text("title_id")?, row.text("blob_digest")?);
+        }
+        let statements = titles
+            .iter()
+            .map(|(title_id, overlay_version)| {
+                let restored = digests.get(title_id).map(|digest| {
+                    synthesize_local_title_image_url(
+                        "",
+                        title_id,
+                        TitleImageKind::Poster,
+                        PRESENTED_VARIANT,
+                        digest,
+                    )
+                });
+                (
+                    // Only while it still carries this overlay version: an
+                    // image refresh that rewrote it is left alone.
+                    "UPDATE titles SET poster_local_path = {}
+                      WHERE id = {} AND poster_local_path = {}"
+                        .to_string(),
+                    vec![
+                        SqlArg::OptText(restored),
+                        SqlArg::Text(title_id.clone()),
+                        SqlArg::Text(overlay_poster_path(title_id, overlay_version)),
+                    ],
+                )
+            })
+            .collect();
+        self.write_all("restore_poster_overlay_presented_versions", statements)
+            .await
+    }
+
+    async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT subscription_id, enabled, position, poster_enabled, poster_background,
+                    poster_text, poster_logo, poster_logo_source
+               FROM plex_collection_lists
+              ORDER BY subscription_id",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PlexCollectionList {
+                subscription_id: row.text("subscription_id")?,
+                enabled: row.bool("enabled")?,
+                position: row.opt_i64("position")?,
+                poster_enabled: row.bool("poster_enabled")?,
+                poster_background: row.opt_text("poster_background")?,
+                poster_text: row.opt_text("poster_text")?,
+                poster_logo: row.bool("poster_logo")?,
+                poster_logo_source: row.opt_text("poster_logo_source")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn set_plex_collection_list(
+        &self,
+        subscription_id: &str,
+        enabled: bool,
+    ) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_plex_collection_list",
+            "INSERT INTO plex_collection_lists (subscription_id, enabled, updated_at)
+             VALUES ({}, {}, {})
+             ON CONFLICT (subscription_id) DO UPDATE SET
+                enabled = excluded.enabled,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(subscription_id.to_string()),
+                SqlArg::Bool(enabled),
+                SqlArg::Timestamp(Utc::now()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn list_plex_collection_members(&self) -> AppResult<Vec<PlexCollectionMember>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT connection_id, subscription_id, provider_item_id, title_id, collection_name,
+                    pushed_at, last_error
+               FROM plex_collection_members
+              ORDER BY connection_id, subscription_id, provider_item_id",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PlexCollectionMember {
+                connection_id: row.text("connection_id")?,
+                subscription_id: row.text("subscription_id")?,
+                provider_item_id: row.text("provider_item_id")?,
+                title_id: row.text("title_id")?,
+                collection_name: row.text("collection_name")?,
+                pushed_at: row.opt_timestamp("pushed_at")?,
+                last_error: row.opt_text("last_error")?,
+            })
+        })
+        .collect()
+    }
+
+    /// Served by the primary key's `connection_id` prefix.
+    async fn list_plex_collection_members_for_connections(
+        &self,
+        connection_ids: &[String],
+    ) -> AppResult<Vec<PlexCollectionMember>> {
+        let mut connection_ids = connection_ids.to_vec();
+        connection_ids.sort();
+        connection_ids.dedup();
+        self.fetch_by_ids(
+            "SELECT connection_id, subscription_id, provider_item_id, title_id, collection_name,
+                    pushed_at, last_error
+               FROM plex_collection_members
+              WHERE connection_id IN ({ids})
+              ORDER BY connection_id, subscription_id, provider_item_id",
+            &[],
+            &connection_ids,
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PlexCollectionMember {
+                connection_id: row.text("connection_id")?,
+                subscription_id: row.text("subscription_id")?,
+                provider_item_id: row.text("provider_item_id")?,
+                title_id: row.text("title_id")?,
+                collection_name: row.text("collection_name")?,
+                pushed_at: row.opt_timestamp("pushed_at")?,
+                last_error: row.opt_text("last_error")?,
+            })
+        })
+        .collect()
+    }
+
+    /// Served by `idx_plex_collection_members_subscription`: one grouped
+    /// count, and only the first failed row of each list.
+    async fn plex_collection_member_summaries(
+        &self,
+        subscription_ids: &[String],
+    ) -> AppResult<HashMap<String, scryer_application::overlays::PlexCollectionMemberSummary>> {
+        let mut summaries: HashMap<
+            String,
+            scryer_application::overlays::PlexCollectionMemberSummary,
+        > = HashMap::new();
+        let counts = self
+            .fetch_by_ids(
+                "SELECT subscription_id,
+                        SUM(CASE WHEN pushed_at IS NOT NULL AND last_error IS NULL
+                                 THEN 1 ELSE 0 END) AS pushed_items,
+                        SUM(CASE WHEN last_error IS NOT NULL THEN 1 ELSE 0 END) AS failed_items
+                   FROM plex_collection_members
+                  WHERE subscription_id IN ({ids})
+                  GROUP BY subscription_id",
+                &[],
+                subscription_ids,
+            )
+            .await?;
+        for row in &counts {
+            summaries.insert(
+                row.text("subscription_id")?,
+                scryer_application::overlays::PlexCollectionMemberSummary {
+                    pushed_items: usize::try_from(row.i64("pushed_items")?).unwrap_or_default(),
+                    failed_items: usize::try_from(row.i64("failed_items")?).unwrap_or_default(),
+                    last_error: None,
+                },
+            );
+        }
+        // The first error in the order the full member read gives.
+        let errors = self
+            .fetch_by_ids(
+                "SELECT subscription_id, last_error
+                   FROM (SELECT subscription_id, last_error,
+                                ROW_NUMBER() OVER (PARTITION BY subscription_id
+                                                   ORDER BY connection_id, provider_item_id)
+                                    AS position
+                           FROM plex_collection_members
+                          WHERE subscription_id IN ({ids})
+                            AND last_error IS NOT NULL) failed
+                  WHERE position = 1",
+                &[],
+                subscription_ids,
+            )
+            .await?;
+        for row in &errors {
+            if let Some(summary) = summaries.get_mut(&row.text("subscription_id")?) {
+                summary.last_error = row.opt_text("last_error")?;
+            }
+        }
+        Ok(summaries)
+    }
+
+    async fn write_plex_collection_members(
+        &self,
+        saved: &[PlexCollectionMember],
+        deleted: &[(String, String, String)],
+    ) -> AppResult<()> {
+        let now = Utc::now();
+        let mut statements = deleted
+            .iter()
+            .map(|(connection_id, subscription_id, item_id)| {
+                (
+                    "DELETE FROM plex_collection_members
+                      WHERE connection_id = {} AND subscription_id = {} AND provider_item_id = {}"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(connection_id.clone()),
+                        SqlArg::Text(subscription_id.clone()),
+                        SqlArg::Text(item_id.clone()),
+                    ],
+                )
+            })
+            .collect::<Vec<_>>();
+        statements.extend(saved.iter().map(|member| {
+            (
+                "INSERT INTO plex_collection_members
+                    (connection_id, subscription_id, provider_item_id, title_id, collection_name,
+                     pushed_at, last_error, updated_at)
+                 VALUES ({}, {}, {}, {}, {}, {}, {}, {})
+                 ON CONFLICT (connection_id, subscription_id, provider_item_id) DO UPDATE SET
+                    title_id = excluded.title_id,
+                    collection_name = excluded.collection_name,
+                    pushed_at = excluded.pushed_at,
+                    last_error = excluded.last_error,
+                    updated_at = excluded.updated_at"
+                    .to_string(),
+                vec![
+                    SqlArg::Text(member.connection_id.clone()),
+                    SqlArg::Text(member.subscription_id.clone()),
+                    SqlArg::Text(member.provider_item_id.clone()),
+                    SqlArg::Text(member.title_id.clone()),
+                    SqlArg::Text(member.collection_name.clone()),
+                    SqlArg::OptTimestamp(member.pushed_at),
+                    SqlArg::OptText(member.last_error.clone()),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+        }));
+        self.write_all("write_plex_collection_members", statements)
+            .await
+    }
+
+    async fn set_plex_collection_poster(
+        &self,
+        subscription_id: &str,
+        enabled: bool,
+        background: Option<&str>,
+        text: Option<&str>,
+        logo: bool,
+        logo_source: Option<&str>,
+    ) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_plex_collection_poster",
+            "UPDATE plex_collection_lists
+                SET poster_enabled = {}, poster_background = {}, poster_text = {},
+                    poster_logo = {}, poster_logo_source = {}, updated_at = {}
+              WHERE subscription_id = {}",
+            vec![
+                SqlArg::Bool(enabled),
+                SqlArg::OptText(background.map(str::to_string)),
+                SqlArg::OptText(text.map(str::to_string)),
+                SqlArg::Bool(logo),
+                SqlArg::OptText(logo_source.map(str::to_string)),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(subscription_id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn set_plex_collection_list_position(
+        &self,
+        subscription_id: &str,
+        position: Option<i64>,
+    ) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_plex_collection_list_position",
+            "UPDATE plex_collection_lists SET position = {}, updated_at = {}
+              WHERE subscription_id = {}",
+            vec![
+                SqlArg::OptI64(position),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(subscription_id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT provider, slot FROM plex_collection_providers ORDER BY slot",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("provider")?, row.i64("slot")?)))
+        .collect()
+    }
+
+    async fn replace_plex_collection_slots(&self, slots: &[(String, i64)]) -> AppResult<()> {
+        let now = Utc::now();
+        let mut statements = vec![("DELETE FROM plex_collection_providers".to_string(), vec![])];
+        statements.extend(slots.iter().map(|(provider, slot)| {
+            (
+                "INSERT INTO plex_collection_providers (provider, slot, updated_at)
+                 VALUES ({}, {}, {})"
+                    .to_string(),
+                vec![
+                    SqlArg::Text(provider.clone()),
+                    SqlArg::I64(*slot),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+        }));
+        self.write_all("replace_plex_collection_slots", statements)
+            .await
+    }
+
+    async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT connection_id, subscription_id, section_id, collection_key, sort_title,
+                    poster_hash, poster_thumb
+               FROM plex_collection_titles
+              ORDER BY connection_id, subscription_id, section_id",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PlexCollectionTitle {
+                connection_id: row.text("connection_id")?,
+                subscription_id: row.text("subscription_id")?,
+                section_id: row.text("section_id")?,
+                collection_key: row.text("collection_key")?,
+                sort_title: row.text("sort_title")?,
+                poster_hash: row.opt_text("poster_hash")?,
+                poster_thumb: row.opt_text("poster_thumb")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn save_plex_collection_title(&self, title: &PlexCollectionTitle) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "save_plex_collection_title",
+            "INSERT INTO plex_collection_titles
+                (connection_id, subscription_id, section_id, collection_key, sort_title,
+                 poster_hash, poster_thumb, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {})
+             ON CONFLICT (connection_id, subscription_id, section_id) DO UPDATE SET
+                collection_key = excluded.collection_key,
+                sort_title = excluded.sort_title,
+                poster_hash = excluded.poster_hash,
+                poster_thumb = excluded.poster_thumb,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(title.connection_id.clone()),
+                SqlArg::Text(title.subscription_id.clone()),
+                SqlArg::Text(title.section_id.clone()),
+                SqlArg::Text(title.collection_key.clone()),
+                SqlArg::Text(title.sort_title.clone()),
+                SqlArg::OptText(title.poster_hash.clone()),
+                SqlArg::OptText(title.poster_thumb.clone()),
+                SqlArg::Timestamp(Utc::now()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn delete_plex_collection_title(
+        &self,
+        connection_id: &str,
+        subscription_id: &str,
+        section_id: &str,
+    ) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "delete_plex_collection_title",
+            "DELETE FROM plex_collection_titles
+              WHERE connection_id = {} AND subscription_id = {} AND section_id = {}",
+            vec![
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Text(subscription_id.to_string()),
+                SqlArg::Text(section_id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+}

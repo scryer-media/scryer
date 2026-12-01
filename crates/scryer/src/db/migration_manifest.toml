@@ -4611,3 +4611,105 @@ kind = "sql"
 file = "postgres/migrations/0374_arr_file_evidence.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 375
+description = "archive extraction failure kind"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0375_archive_extraction_failure_kind.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0375_archive_extraction_failure_kind.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 376
+description = "lifecycle poster deletion date"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0376_lifecycle_poster_deletion_date.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0376_lifecycle_poster_deletion_date.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 377
+description = "poster overlays and plex list collections"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0377_poster_overlays.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0377_poster_overlays.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 378
+description = "media server season items"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0378_media_server_playback_season_items.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0378_media_server_playback_season_items.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 379
+description = "poster overlay item state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0379_poster_overlay_item_state.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0379_poster_overlay_item_state.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 380
+description = "UI catalog view sort"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0380_ui_catalog_view_sort.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0380_ui_catalog_view_sort.sql"
+engine = "postgres"
+scope = "all"

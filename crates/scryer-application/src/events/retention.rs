@@ -81,7 +81,8 @@ pub(crate) const fn retention_class_for_domain_event_type(
         | DomainEventType::DownloadQueueItemUpserted
         | DomainEventType::DownloadQueueItemRemoved
         | DomainEventType::ListSyncFinished
-        | DomainEventType::ListSubscriptionChanged => {
+        | DomainEventType::ListSubscriptionChanged
+        | DomainEventType::LifecycleDeletionDatesChanged => {
             DomainEventRetentionClass::OperationalProjection
         }
         DomainEventType::DiscoverySearchCompleted
@@ -105,13 +106,16 @@ pub fn user_facing_domain_event_types() -> Vec<DomainEventType> {
 }
 
 /// What the live feed carries to an open page: the history a member can read,
-/// and the list announcements a page waits on, which stay out of that history.
+/// and the list and deletion-date announcements a page waits on, which stay
+/// out of that history.
 pub fn live_feed_domain_event_types() -> Vec<DomainEventType> {
     DomainEventType::variants()
         .filter(|event_type| {
             matches!(
                 event_type,
-                DomainEventType::ListSyncFinished | DomainEventType::ListSubscriptionChanged
+                DomainEventType::ListSyncFinished
+                    | DomainEventType::ListSubscriptionChanged
+                    | DomainEventType::LifecycleDeletionDatesChanged
             ) || retention_class_for_domain_event_type(*event_type)
                 == DomainEventRetentionClass::UserFacingHistory
         })

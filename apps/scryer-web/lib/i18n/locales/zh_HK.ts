@@ -1,33 +1,740 @@
 import type { LocaleDictionary } from "../types";
 
 const zh_HK: LocaleDictionary = {
+  "settings.defaultMonitorType": "新作品的預設監控方式",
+  "settings.defaultMonitorTypeHelp":
+    "新增或請求作品時的初始選項。現有作品與清單訂閱不受影響。",
+  "settings.libraryDefaultTitleTags": "新作品的標籤",
+  "settings.libraryDefaultTitleTagsHelp":
+    "會加到每個新增至此媒體庫的作品，無論是手動新增、從清單新增或批准請求新增。由媒體庫掃描找到的作品及已在此處的作品不受影響。",
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "不支援此 Prowlarr 版本。請將 Prowlarr 升級至 2.0 或更新版本。",
+  "error.reason.ACQUISITION_PROXY_CONFIG_NOT_FOUND": "找不到 Proxy 設定。",
+  "error.reason.ACQUISITION_PROXY_REPOSITORY_UNAVAILABLE":
+    "下載客戶端已指派 Proxy，但 Proxy 儲存庫未連接。",
+  "error.reason.ACQUISITION_RECOVERY_SEARCH_JOB_NOT_FOUND":
+    "找不到復原搜尋工作。",
+  "error.reason.ACQUISITION_RELEASE_DOWNLOAD_URL_INVALID":
+    "發行下載 URL 無效。",
+  "error.reason.ACQUISITION_RELEASE_FLAG_UNSUPPORTED": "不支援的發行旗標。",
+  "error.reason.ACQUISITION_RELEASE_NAME_SOURCE_REQUIRED_INVALID":
+    "發行名稱與來源為必填，且長度必須有上限。",
+  "error.reason.ACQUISITION_RELEASE_PROTOCOL_REQUIRED":
+    "所選的客戶端需要發行協定。",
+  "error.reason.ACQUISITION_RELEASE_SIZE_OUT_OF_RANGE": "發行大小不得為負數。",
+  "error.reason.ACQUISITION_RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT":
+    "發行 URL 或旗標清單超過輸入上限。",
+  "error.reason.ACQUISITION_RELEASE_URL_INVALID":
+    "發行 URL 必須使用 HTTP、HTTPS 或有效的 magnet。",
+  "error.reason.ACQUISITION_REPLACEMENT_PASSWORD_REQUIRED": "需要替換密碼。",
+  "error.reason.ACQUISITION_RESOLVED_NZB_INVALID": "解析出的 NZB 位元組無效。",
+  "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
+    "找不到路由指定的下載客戶端。",
+  "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
+    "SABnzbd 需要 API 密鑰或用戶名稱／密碼。",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "找不到此待尋項目。請重新整理頁面。",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED": "搜尋執行者已停用。",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
+    "搜尋執行者已不存在。",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_UNAVAILABLE": "搜尋執行者無法使用。",
+  "error.reason.ACQUISITION_SEARCH_FACET_INVALID": "已儲存的搜尋媒體類型無效。",
+  "error.reason.ACQUISITION_SEARCH_FACET_REQUIRED": "需要搜尋媒體類型。",
+  "error.reason.ACQUISITION_SEARCH_FACET_UNSUPPORTED": "不支援的搜尋媒體類型。",
+  "error.reason.ACQUISITION_SEARCH_RUNNING": "已有取得搜尋正在執行。",
+  "error.reason.ACQUISITION_SEARCH_VERSION_UNSUPPORTED":
+    "不支援的已儲存搜尋版本。",
+  "error.reason.ACQUISITION_SEASON_EPISODE_INVALID": "季與集必須包含數值。",
+  "error.reason.ACQUISITION_SEASON_EPISODE_REQUIRED": "季與集為必填。",
+  "error.reason.ACQUISITION_SEASON_INVALID": "季必須是整數。",
+  "error.reason.ACQUISITION_SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS":
+    "整季包搜尋對象沒有可搜尋的作品名稱或外部 ID。",
+  "error.reason.ACQUISITION_SEASON_VALUE_INVALID": "季值無效。",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NAME_CONFLICT":
+    "已有同名的做種設定檔。",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NOT_FOUND": "找不到做種設定檔。",
+  "error.reason.ACQUISITION_SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT":
+    "所選的媒體庫無法使用，或與此端點不相容。",
+  "error.reason.ACQUISITION_SELECTED_SEASON_NO_LONGER_MATCHES_TITLE":
+    "所選的季已不符合此作品。請重新整理作品後再試一次。",
+  "error.reason.ACQUISITION_SERIES_MOVIE_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE":
+    "劇集電影搜尋對象沒有可搜尋的名稱。",
+  "error.reason.ACQUISITION_STAGED_PAYLOAD_TOO_LARGE": "內容超過暫存大小上限。",
+  "error.reason.ACQUISITION_TITLE_BEING_MOVED_SEARCH_UNAVAILABLE":
+    "此作品正在移動中。移動完成後即可搜尋。",
+  "error.reason.ACQUISITION_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.ACQUISITION_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "找不到所選的作品。",
+  "error.reason.ACQUISITION_TITLE_NO_NAME_EXTERNAL_IDS":
+    "作品沒有名稱或外部 ID。",
+  "error.reason.ACQUISITION_TRANSPORT_PROXY_INVALID":
+    "指派的傳輸 Proxy 設定無效。",
+  "error.reason.ACQUISITION_WANTED_ITEM_NOT_FOUND": "找不到待尋項目。",
+  "error.reason.ACQUISITION_WANTED_KIND_INVALID": "已儲存的待尋類型無效。",
+  "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
+    "Weaver 工作身分無效。",
+  "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Weaver 工作 ID 無效。",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "此 Weaver 版本過舊，無法用於 Torrent。請更新 Weaver 以用於 Torrent。",
+  "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
+    "API 密鑰僅限可管理系統設定的用戶使用。",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
+    "開發用 API 密鑰宣告必須具有唯一的查詢 ID。",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATION_INVALID":
+    "開發用 API 密鑰宣告無效。",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY":
+    "開發用 API 密鑰查詢 ID 與用戶管理的密鑰衝突。",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_DIFFERENT_SECRET":
+    "開發用 API 密鑰查詢 ID 的密鑰不同。",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST":
+    "開發用 API 密鑰的擁有者不存在。",
+  "error.reason.API_KEY_ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS":
+    "由環境變數建立的 API 密鑰由 SCRYER_DEV_API_KEYS 管理。",
+  "error.reason.API_KEY_EXPIRED_REVOKED": "API 密鑰已過期或已撤銷。",
+  "error.reason.API_KEY_LABEL_CONTROL_CHARACTER":
+    "API 密鑰標籤不得包含控制字元。",
+  "error.reason.API_KEY_LABEL_REQUIRED": "API 密鑰標籤為必填。",
+  "error.reason.API_KEY_LABEL_TOO_LONG": "API 密鑰標籤不得超過 120 個字元。",
+  "error.reason.API_KEY_OWNER_DISABLED": "API 密鑰擁有者已停用。",
+  "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS": "API 密鑰擁有者已不存在。",
+  "error.reason.API_KEY_VALUE_INVALID": "API 密鑰無效。",
+  "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "無法取得應用程式更新通知。",
+  "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
+    "拒絕覆寫現有的應用程式備份。",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedTag 與目前的應用程式更新通知不符。",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_REQUIRED":
+    "ExpectedTag 不得為空。",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedVersion 與目前的應用程式更新通知不符。",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_INVALID":
+    "ExpectedVersion 必須比執行中的版本更新。",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_REQUIRED":
+    "ExpectedVersion 不得為空。",
+  "error.reason.APPLICATION_UPGRADE_INSTALLATION_UNAVAILABLE":
+    "此安裝不符合應用程式升級資格。",
+  "error.reason.APPLICATION_UPGRADE_INSTALLER_DIGEST_INVALID":
+    "安裝程式摘要無效。",
+  "error.reason.APPLICATION_UPGRADE_INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE":
+    "可用空間不足以進行應用程式升級。",
+  "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
+    "已有應用程式升級工作正在執行。",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
+    "應用程式升級日誌記錄了不支援的階段。",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":
+    "應用程式升級日誌使用了不支援的結構。",
+  "error.reason.APPLICATION_UPGRADE_NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "沒有可用的應用程式更新通知。",
+  "error.reason.APPLICATION_UPGRADE_RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY":
+    "執行中的執行檔沒有上層目錄。",
+  "error.reason.APPLICATION_UPGRADE_RUN_NOT_FOUND":
+    "找不到應用程式升級執行紀錄。",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG":
+    "升級資訊清單的標記與 expectedTag 不符。",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION":
+    "升級資訊清單的版本與 expectedVersion 不符。",
+  "error.reason.AUTHORIZATION_ACTION_PERMISSION_DENIED":
+    "您沒有執行此動作的權限。",
+  "error.reason.AUTHORIZATION_LIBRARY_ACCESS_DENIED":
+    "您沒有此媒體庫的存取權。",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA":
+    "額外檔案排入隊列無法取代現有媒體。",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET":
+    "額外檔案排入隊列尚不支援合集範圍。",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE":
+    "額外檔案排入隊列需要作品或單集範圍。",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES":
+    "額外檔案排入隊列只支援作品與單一集數範圍。",
+  "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
+    "額外檔案的作品排入隊列只支援電影作品。",
+  "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
+    "合集範圍不支援最佳發行搜尋。",
+  "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND": "找不到封鎖清單項目。",
+  "error.reason.CATALOG_CHANGING_TITLE_FACET_UNSUPPORTED":
+    "不支援變更作品的媒體類型，因為作品無法在媒體庫之間移動。",
+  "error.reason.CATALOG_COLLECTION_FIELD_REQUIRED":
+    "必須提供至少一個合集欄位。",
+  "error.reason.CATALOG_COLLECTION_INDEX_REQUIRED": "合集索引為必填。",
+  "error.reason.CATALOG_COLLECTION_NOT_FOUND": "找不到合集。",
+  "error.reason.CATALOG_COLLECTION_TYPE_REQUIRED": "合集類型為必填。",
+  "error.reason.CATALOG_COLLECTION_TYPE_UNKNOWN": "未知的合集類型。",
+  "error.reason.CATALOG_CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG":
+    "目錄中缺少某個已設定的質素設定檔。",
+  "error.reason.CATALOG_DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK":
+    "刪除磁碟上的檔案前，需要確認刪除預覽。",
+  "error.reason.CATALOG_DOWNLOAD_ALREADY_QUEUED_TITLE":
+    "此作品已有下載在隊列中。",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DISABLED": "所選的下載客戶端已停用。",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DOES_NOT_EXIST":
+    "所選的下載客戶端不存在。",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "所選的下載客戶端不符合資格。",
+  "error.reason.CATALOG_EPISODE_FIELD_REQUIRED": "必須提供至少一個集數欄位。",
+  "error.reason.CATALOG_EPISODE_MISSING_EPISODE_NUMBER": "此集缺少集數編號。",
+  "error.reason.CATALOG_EPISODE_MISSING_SEASON_NUMBER": "此集缺少季編號。",
+  "error.reason.CATALOG_EPISODE_NOT_FOUND": "找不到此集。",
+  "error.reason.CATALOG_EPISODE_SEARCHES_REQUIRE_SEASON":
+    "單集搜尋需要指定季。",
+  "error.reason.CATALOG_EPISODE_TYPE_REQUIRED": "集數類型為必填。",
+  "error.reason.CATALOG_EPISODE_TYPE_UNKNOWN": "未知的集數類型。",
+  "error.reason.CATALOG_EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE":
+    "現有的下載已無法安全取代。",
+  "error.reason.CATALOG_ID_ALREADY_ASSIGNED_TITLE":
+    "此外部 ID 已指派給其他作品。",
+  "error.reason.CATALOG_INDEXER_UNKNOWN": "所選的索引器中有一個未知。",
+  "error.reason.CATALOG_INTERACTIVE_RELEASE_SEARCH_NOT_FOUND":
+    "找不到互動式發行搜尋。",
+  "error.reason.CATALOG_LIBRARY_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.CATALOG_LISTED_BOTH_ADD_REMOVE":
+    "某個標籤同時列在新增與移除中；請擇一。",
+  "error.reason.CATALOG_MAGNET_LINK_NO_FILE_DOWNLOAD":
+    "此發行是 magnet 連結，沒有可下載的檔案。",
+  "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
+    "此媒體檔案已有刪除作業正在執行。",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
+  "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
+    "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 之一。",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "最低可用性必須是 announced、in_cinemas 或 released 之一。",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
+    "最低可用性只適用於電影作品。",
+  "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
+    "一次最多可下載 50 個發行。",
+  "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND": "找不到電影實體。",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG 沒有傳回此電影的元數據。",
+  "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "電影搜尋不能包含季或集。",
+  "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
+    "電影作品沒有標準資料夾路徑。",
+  "error.reason.CATALOG_NOT_DEFINED_TAG":
+    "這不是已定義的標籤；必須由管理員先在「設定」中新增才能套用。",
+  "error.reason.CATALOG_NO_QUALITY_PROFILE_NOT_CONFIGURED":
+    "尚未設定質素設定檔；請選擇全域、分類、媒體庫或作品的設定檔。",
+  "error.reason.CATALOG_NO_USABLE_DOWNLOAD_SOURCE":
+    "此發行沒有可用的下載來源。",
+  "error.reason.CATALOG_PENDING_RENAME_REFERS_MISSING_TITLE_TAG":
+    "待處理的重新命名參照了已不存在的作品標籤。",
+  "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
+    "主要電影檔案只能為電影作品、劇集電影檔案或單集檔案設定。",
+  "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
+    "請只提供作品 ID 或查詢其中之一。",
+  "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
+    "請至少選取一個要下載的發行。",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "此發佈已不在搜尋結果中。請重新搜尋。",
+  "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "此發行沒有協定。",
+  "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
+    "此發行沒有可用的下載來源。",
+  "error.reason.CATALOG_RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE":
+    "發行大小與簽署的候選項目不符。",
+  "error.reason.CATALOG_ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY":
+    "RootFolderId 必須參照作品所屬媒體庫的根目錄。",
+  "error.reason.CATALOG_ROOT_REQUIRED": "作品所屬媒體庫必須至少有一個根目錄。",
+  "error.reason.CATALOG_SEARCH_QUERY_REQUIRED": "搜尋查詢為必填。",
+  "error.reason.CATALOG_SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER":
+    "所選的檔案位於作品的標準電影資料夾之外。",
+  "error.reason.CATALOG_SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT":
+    "所選的發行檔案超過 64 MiB 的下載套件上限。",
+  "error.reason.CATALOG_SERIES_MOVIE_DOES_NOT_BELONG_TITLE":
+    "劇集電影不屬於此作品。",
+  "error.reason.CATALOG_SERIES_MOVIE_LINK_NOT_FOUND": "找不到劇集電影連結。",
+  "error.reason.CATALOG_SERIES_MOVIE_NOT_FOUND": "找不到劇集電影。",
+  "error.reason.CATALOG_SERIES_MOVIE_REQUIRED": "必須提供至少一部劇集電影。",
+  "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "劇集電影搜尋不能包含季或集。",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID 必須是正數。",
+  "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND": "SMG 沒有此作品的劇集。",
+  "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID": "快照 JSON 無效。",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS":
+    "快照作品遺失或不明確。",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_NO_LONGER_EXISTS": "快照作品已不存在。",
+  "error.reason.CATALOG_TAG_ADD_REMOVE_REQUIRED":
+    "必須提供至少一個要新增或移除的標籤。",
+  "error.reason.CATALOG_TITLES_NO_SERIES_METADATA":
+    "此類型的作品沒有劇集中繼資料。",
+  "error.reason.CATALOG_TITLE_CARRY_MOST_TAGS":
+    "一部作品最多可有 50 個標籤；此變更會超過上限。",
+  "error.reason.CATALOG_TITLE_FACET_UNSUPPORTED": "不支援的作品媒體類型。",
+  "error.reason.CATALOG_TITLE_FIELD_REQUIRED": "必須提供至少一個作品欄位。",
+  "error.reason.CATALOG_TITLE_IDENTITY_REQUIRED": "需要作品身分。",
+  "error.reason.CATALOG_TITLE_NAME_REQUIRED": "作品名稱為必填。",
+  "error.reason.CATALOG_TITLE_REQUIRED": "必須提供至少一部作品。",
+  "error.reason.CATALOG_TITLE_TAG_CHANGED_WHILE_RENAME_PENDING":
+    "作品標籤在重新命名待處理期間已變更。",
+  "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
+    "同時進行的互動式搜尋過多。",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "TVDB ID 必須是數字。",
+  "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
+    "候選轉換必須指明其預期的狀態。",
   "error.reason.STANDBY_NOT_FOUND": "此已儲存的候選版本已不存在。",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "此已儲存的候選版本已不可用。請重新整理清單後再試。",
   "error.reason.STANDBY_NOT_QUEUEABLE":
-    "已儲存的版本無法加入佇列。仍可稍後重試。",
+    "已儲存的版本無法加入隊列。仍可稍後重試。",
   "error.reason.STANDBY_RELEASE_BLOCKLISTED":
-    "此版本在該標題的封鎖清單中。請先從封鎖清單移除再加入佇列。",
-  "error.reason.STANDBY_ALREADY_ACTIVE": "此版本已在下載佇列中。",
+    "此版本在該標題的封鎖清單中。請先從封鎖清單移除再加入隊列。",
+  "error.reason.STANDBY_ALREADY_ACTIVE": "此版本已在下載隊列中。",
   "error.reason.STANDBY_TITLE_BUSY":
-    "該標題正在進行另一項搜尋或佇列操作。請待其完成後再試。",
+    "該標題正在進行另一項搜尋或隊列操作。請待其完成後再試。",
+  "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET": "此帳戶未設定密碼。",
+  "error.reason.SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN":
+    "不明的執行者功能宣告。",
+  "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
+    "admin 已被 SCRYER_DISABLE_DEFAULT_ADMIN 停用；請移除該設定並重新啟動，才能使用預設管理員。",
+  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED": "管理員密碼為必填。",
+  "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
+    "SCRYER_ADMIN_PASSWORD_RESET 需要 SCRYER_ADMIN_PASSWORD 或 SCRYER_ADMIN_PASSWORD_FILE。",
+  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED": "管理員用戶名稱為必填。",
+  "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
+    "SCRYER_DISABLE_DEFAULT_ADMIN 需要另一個已啟用、具有可用密碼的本機完整管理員。",
+  "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
+    "Anonymous 保留給免驗證稽核歸屬使用。",
+  "error.reason.SECURITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "驗證工作階段已失效。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD":
+    "此備份套件已加密，需要密碼。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
+    "此備份包含檔案與資料夾以外的內容，因此無法還原。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "備份套件無效。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND": "找不到備份套件。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
+    "沒有足夠的可用磁碟空間來解開此備份以進行還原。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
+    "備份套件仍在建立中。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
+    "備份的資料表與此版本 Scryer 可還原的內容不符。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
+    "此備份的項目數超過 Scryer 備份應有的數量，因此無法還原。",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
+    "備份總和檢查碼清單不完整。",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH": "某個備份總和檢查碼不符。",
+  "error.reason.SECURITY_BACKUP_CREATION_FAILED": "無法建立備份。",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_SUBJECT_UNKNOWN":
+    "不明的備份下載主體。",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_FILENAME_DOES_NOT_MATCH_REQUEST":
+    "備份下載權杖的檔案名稱與請求不符。",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_INVALID": "無效的備份下載權杖。",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_KIND_INVALID":
+    "無效的備份下載權杖種類。",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "備份下載權杖的主體與執行者不符。",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_EMPTY":
+    "備份下載權杖的主體是空的。",
+  "error.reason.SECURITY_BACKUP_ENCRYPTION_METADATA_INVALID":
+    "備份加密中繼資料無效。",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY":
+    "匯出備份需要已設定的加密主密鑰。",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD":
+    "匯出備份需要非空白的密碼。",
+  "error.reason.SECURITY_BACKUP_FILENAME_INVALID": "無效的備份檔案名稱。",
+  "error.reason.SECURITY_BACKUP_FORMAT_VERSION_UNSUPPORTED":
+    "不支援此備份格式版本。",
+  "error.reason.SECURITY_BACKUP_MANIFEST_INVALID": "備份清單無效。",
+  "error.reason.SECURITY_BACKUP_MANIFEST_MISSING": "缺少備份清單。",
+  "error.reason.SECURITY_BACKUP_METADATA_NOT_FOUND": "找不到備份中繼資料。",
+  "error.reason.SECURITY_BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT":
+    "備份部分的路徑超出套件根目錄。",
+  "error.reason.SECURITY_BACKUP_PART_PATH_INVALID":
+    "備份部分的路徑必須是一般檔案。",
+  "error.reason.SECURITY_BACKUP_PART_PATH_UNREADABLE":
+    "無法讀取備份部分的路徑。",
+  "error.reason.SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS":
+    "完整備份需要備份密碼。",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_INVALID": "備份機密內容無效。",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_MISSING": "缺少備份機密內容。",
+  "error.reason.SECURITY_BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS":
+    "初始管理員沒有可用的認證資訊。",
+  "error.reason.SECURITY_BOOTSTRAP_ADMIN_PASSWORD_REQUIRED":
+    "新的初始管理員需要 SCRYER_ADMIN_PASSWORD 或 SCRYER_ADMIN_PASSWORD_FILE。",
+  "error.reason.SECURITY_CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER":
+    "無法變更目前用戶的登入狀態。",
+  "error.reason.SECURITY_CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "SCRYER_DISABLE_DEFAULT_ADMIN 為 true 時無法建立 admin。",
+  "error.reason.SECURITY_CANNOT_DELETE_CURRENT_USER": "無法刪除目前用戶。",
+  "error.reason.SECURITY_CANNOT_DELETE_DEFAULT_ADMIN":
+    "無法刪除預設管理員；請改為停用其登入。",
+  "error.reason.SECURITY_CANNOT_DELETE_LAST_FULL_ADMINISTRATOR":
+    "無法刪除最後一位完整管理員。",
+  "error.reason.SECURITY_CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR":
+    "無法降級最後一位完整管理員。",
+  "error.reason.SECURITY_CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR":
+    "沒有其他可用的管理員時，無法停用 admin。",
+  "error.reason.SECURITY_CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR":
+    "無法停用最後一位可用的完整管理員。",
+  "error.reason.SECURITY_CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "SCRYER_DISABLE_DEFAULT_ADMIN 為 true 時無法佈建或選取 admin。",
+  "error.reason.SECURITY_CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS":
+    "無法移除您自己的用戶管理或權限管理存取權。",
+  "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
+    "無法重設您自己的驗證因素。",
+  "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
+    "無法解析此用戶的備份下載簽署密鑰。",
+  "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":
+    "無法解析此用戶的發行候選簽署密鑰。",
+  "error.reason.SECURITY_CONNECTION_DISABLED": "此登入連線已停用。",
+  "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
+    "此登入連線未設定外部登入。",
+  "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
+    "無法為外部帳戶配置 Scryer 用戶名稱。",
+  "error.reason.SECURITY_CREDENTIALS_INVALID": "認證資訊無效。",
+  "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE": "無法使用認證資訊。",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INCORRECT": "目前的密碼不正確。",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INVALID": "目前的密碼無效。",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED": "目前的密碼為必填。",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED_REAUTHENTICATION":
+    "重新驗證需要目前的密碼。",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "驗證期間可探索的通行密鑰認證已變更。",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_RESOLVED_USER":
+    "可探索的通行密鑰認證不屬於解析出的用戶。",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND":
+    "找不到可探索的通行密鑰認證。",
+  "error.reason.SECURITY_EMBY_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Emby 帳戶已連結或已受邀。",
+  "error.reason.SECURITY_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "Emby 連線沒有已驗證的伺服器身分。",
+  "error.reason.SECURITY_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "此連線已停用 Emby Connect 登入。",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SAVED_INTEGRATION_API_KEY":
+    "Emby 邀請需要已儲存的整合 API 密鑰。",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SELECTING_EMBY_USER_PICKER":
+    "Emby 邀請需要從選擇器中選取 Emby 用戶。",
+  "error.reason.SECURITY_EMBY_SIGN_FAILED": "Emby 登入失敗。",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_HEADER_TRUNCATED":
+    "加密備份標頭不完整。",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED":
+    "加密備份中繼資料標頭不完整。",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_TRUNCATED":
+    "加密備份中繼資料不完整。",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID":
+    "加密備份內容長度無效。",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED":
+    "加密備份內容長度不完整。",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID":
+    "加密備份內容不完整或無效。",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
+    "不支援此加密備份版本。",
+  "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
+    "外部管理的用戶無法設定 Scryer 密碼。",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED": "外部帳戶已停用。",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
+    "外部帳戶已停用，必須由管理員修復。",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_FOUND": "找不到外部帳戶。",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_INVITED": "外部帳戶未受邀。",
+  "error.reason.SECURITY_FAILED_COMPUTE_NEXT_BACKUP_DAY":
+    "無法計算下一個備份日。",
+  "error.reason.SECURITY_FAILED_DECRYPT_BACKUP_BUNDLE":
+    "無法解密備份套件：密碼錯誤或資料損毀。",
+  "error.reason.SECURITY_FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD":
+    "無法從密碼衍生備份加密密鑰。",
+  "error.reason.SECURITY_FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "無法完成可探索通行密鑰驗證。",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_AUTHENTICATION":
+    "無法完成通行密鑰驗證。",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION":
+    "無法完成通行密鑰註冊。",
+  "error.reason.SECURITY_FAILED_IDENTIFY_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "無法識別可探索通行密鑰驗證。",
+  "error.reason.SECURITY_FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME":
+    "無法解析已設定的本機備份時間。",
+  "error.reason.SECURITY_FAILED_START_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "無法開始可探索通行密鑰驗證。",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_AUTHENTICATION":
+    "無法開始通行密鑰驗證。",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_REGISTRATION":
+    "無法開始通行密鑰註冊。",
+  "error.reason.SECURITY_JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Jellyfin 帳戶已連結或已受邀。",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED":
+    "Jellyfin 連線授權已變更。",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_UNAVAILABLE":
+    "Jellyfin 連線無法使用。",
+  "error.reason.SECURITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Jellyfin 認證資訊無效。",
+  "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
+    "Jellyfin 邀請需要從選擇器中選取 Jellyfin 用戶。",
+  "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
+    "Jellyfin 邀請需要已儲存的 Jellyfin API 密鑰，Scryer 才能解析不可變的用戶 ID。",
+  "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
+    "Jellyfin 連結授權已變更。",
+  "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID": "Jellyfin 用戶 ID 無效。",
+  "error.reason.SECURITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Jellyfin 用戶驗證失敗。",
+  "error.reason.SECURITY_LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN":
+    "沒有本機密碼或通行密鑰時，無法取消連結最後一個外部登入。",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED":
+    "登入驗證挑戰已使用過。",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_EXPIRED":
+    "登入驗證挑戰已過期。",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_INVALIDATED":
+    "登入驗證挑戰已失效。",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE":
+    "登入驗證挑戰無法使用。",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_USER_UNAVAILABLE":
+    "登入驗證用戶無法使用。",
+  "error.reason.SECURITY_MALFORMED_BACKUP_DOWNLOAD_TOKEN":
+    "備份下載權杖格式錯誤。",
+  "error.reason.SECURITY_MALFORMED_TOKEN": "權杖格式錯誤。",
+  "error.reason.SECURITY_MANUAL_BACKUP_ALREADY_RUNNING": "手動備份已在執行中。",
+  "error.reason.SECURITY_NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD":
+    "新密碼必須與暫時密碼不同。",
+  "error.reason.SECURITY_NOT_ENABLED": "此登入提供者未針對此用途啟用。",
+  "error.reason.SECURITY_OAUTH_CLIENT_UNAVAILABLE": "OAuth 客戶端無法使用。",
+  "error.reason.SECURITY_OAUTH_GRANT_UNAVAILABLE":
+    "此 OAuth 授權不符合 Jellyfin 連結的資格。",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "OAuth 權杖不能攜帶執行者功能。",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS":
+    "OAuth 權杖不能攜帶應用程式權限。",
+  "error.reason.SECURITY_OAUTH_TOKEN_CLAIMS_INVALID": "無效的 OAuth 權杖宣告。",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_NOT_CONFIGURED":
+    "尚未設定通行密鑰驗證。",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID":
+    "無效的通行密鑰驗證回應內容。",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_UNAVAILABLE_WHILE_FORM_LOGIN_DISABLED":
+    "表單登入停用時無法使用通行密鑰驗證。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_CURRENT_USER":
+    "通行密鑰挑戰不屬於目前用戶。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "通行密鑰挑戰不屬於此登入驗證。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_EXPIRED": "通行密鑰挑戰已過期。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_ACTOR_BOUND":
+    "通行密鑰挑戰未綁定執行者。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY":
+    "通行密鑰挑戰不是驗證程序。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_FOUND": "找不到通行密鑰挑戰。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY":
+    "通行密鑰挑戰不是註冊程序。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_SESSION_INVALIDATED":
+    "通行密鑰挑戰工作階段已失效。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY":
+    "通行密鑰挑戰儲存的是驗證程序。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY":
+    "通行密鑰挑戰儲存的是註冊程序。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_AUTHENTICATION_PURPOSE":
+    "通行密鑰挑戰的驗證用途不符預期。",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_REGISTRATION_PURPOSE":
+    "通行密鑰挑戰的註冊用途不符預期。",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "驗證期間通行密鑰認證已變更。",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_CHALLENGE_USER":
+    "通行密鑰認證不屬於挑戰的用戶。",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "通行密鑰認證不屬於此登入驗證。",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_ID_ALREADY_REGISTERED":
+    "已註冊具有此認證 ID 的通行密鑰。",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_NOT_FOUND": "找不到通行密鑰認證。",
+  "error.reason.SECURITY_PASSKEY_FACTOR_UNAVAILABLE":
+    "通行密鑰因素已無法使用。",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_CHALLENGE_BELONGS_ANOTHER_USER":
+    "通行密鑰重新驗證挑戰屬於其他用戶。",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "此帳戶無法使用通行密鑰重新驗證。",
+  "error.reason.SECURITY_PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID":
+    "無效的通行密鑰註冊回應內容。",
+  "error.reason.SECURITY_PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID":
+    "無效的密碼變更註冊權杖宣告。",
+  "error.reason.SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED":
+    "不支援的密碼雜湊版本。",
+  "error.reason.SECURITY_PASSWORD_OUT_OF_RANGE":
+    "密碼至少需要 {{minLength}} 個字元。",
+  "error.passwordLengthRequirement": "密碼不符合設定的長度要求。",
+  "error.reason.SECURITY_PASSWORD_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "此帳戶無法使用密碼重新驗證。",
+  "error.reason.SECURITY_PASSWORD_REQUIRED": "密碼為必填。",
+  "error.reason.SECURITY_PLEX_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Plex 帳戶已連結或已受邀。",
+  "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
+    "Plex 邀請需要從選擇器中選取 Plex 用戶。",
+  "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
+    "Plex 邀請需要已儲存的 Plex 權杖，Scryer 才能解析不可變的用戶 ID。",
+  "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
+    "使用 Plex 驗證前必須先探索 Plex 伺服器。",
+  "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
+    "準備好的備份目錄包含不支援的項目。",
+  "error.reason.SECURITY_RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT":
+    "recovery-admin 登入由環境管理。",
+  "error.reason.SECURITY_RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN":
+    "復原管理員用戶由外部管理，無法修復為本機登入。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_EXPIRED":
+    "發行候選已過期；請重新搜尋。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_EMPTY_EPISODE_SET_SCOPE":
+    "發行候選權杖的集數集合範圍是空的。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_KIND_INVALID":
+    "無效的發行候選權杖種類。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_COLLECTION_SCOPE_ID":
+    "發行候選權杖缺少系列範圍 ID。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SCOPE_ID":
+    "發行候選權杖缺少集數範圍 ID。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SET_SCOPE_ID":
+    "發行候選權杖缺少集數集合範圍 ID。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_SERIES_MOVIE_SCOPE_ID":
+    "發行候選權杖缺少劇集電影範圍 ID。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_HINT":
+    "發行候選權杖需要來源提示。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_TITLE":
+    "發行候選權杖需要來源標題。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SCOPE_DOES_NOT_MATCH_REQUEST":
+    "發行候選權杖的範圍與請求不符。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "發行候選權杖的主體與執行者不符。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_TITLE_DOES_NOT_MATCH_REQUEST":
+    "發行候選權杖的作品與請求不符。",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE":
+    "發行候選權杖的範圍不明。",
+  "error.reason.SECURITY_RELEASE_REPORTS_SEEDERS_BELOW_MINIMUM_INDEXER":
+    "此發行回報的做種者少於此索引器的最低要求。",
+  "error.reason.SECURITY_REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE":
+    "要求的登入驗證因素無法使用。",
+  "error.reason.SECURITY_RESERVED_INSTANCE_RECOVERY":
+    "用戶名稱 recovery-admin 保留給執行個體復原使用。",
+  "error.reason.SECURITY_RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "受限的驗證權杖不能攜帶執行者功能。",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME":
+    "SCRYER_ADMIN_USERNAME 與現有的用戶名稱衝突；請使用其儲存時的確切拼寫。",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR":
+    "SCRYER_ADMIN_USERNAME 必須指定非保留的本機管理員。",
+  "error.reason.SECURITY_SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR":
+    "所選的初始帳戶必須已是啟用中的本機完整管理員；帳戶鎖定請使用復原。",
+  "error.reason.SECURITY_SELECTED_EMBY_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "在已設定的伺服器上找不到所選的 Emby 用戶。",
+  "error.reason.SECURITY_SELECTED_JELLYFIN_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "在已設定的伺服器上找不到所選的 Jellyfin 用戶。",
+  "error.reason.SECURITY_SELECTED_PLEX_USER_NOT_FOUND_CONFIGURED_ACCOUNT":
+    "在已設定的帳戶中找不到所選的 Plex 用戶。",
+  "error.reason.SECURITY_SESSION_DURATION_OUT_OF_RANGE":
+    "工作階段期限必須介於 1 至 365 天之間。",
+  "error.reason.SECURITY_TOKEN_INVALID": "無效的權杖。",
+  "error.reason.SECURITY_TOKEN_SUBJECT_NO_LONGER_EXISTS": "權杖主體已不存在。",
+  "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "不明的權杖主體。",
+  "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP 已啟用。",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "TOTP 驗證已過期或不存在。請重新登入。",
+  "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
+    "TOTP 註冊挑戰已過期。",
+  "error.reason.SECURITY_USERNAME_REQUIRED": "用戶名稱為必填。",
+  "error.reason.SECURITY_USER_ALREADY_EXISTS": "此用戶已存在。",
+  "error.reason.SECURITY_USER_NOT_FOUND": "找不到用戶。",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "請在個人資料中更改自己的密碼，而不是在用戶管理中。",
+  "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID": "無效的 v2 密碼雜湊。",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
+    "已驗證的外部身分連線與要求的連線不符。",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_PROVIDER_DID_NOT_MATCH_REQUESTED_PROVIDER":
+    "已驗證的外部身分提供者與要求的提供者不符。",
+  "error.reason.SERVICES_ACTION_PERMISSION_DENIED": "您沒有執行此動作的權限。",
+  "error.reason.SERVICES_COMPLETED_DOWNLOAD_NOT_FOUND": "找不到已完成的下載。",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED":
+    "此下載客戶端被指派了已停用的 Proxy。",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "下載客戶端項目 ID 為必填。",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "此下載客戶端使用的代理伺服器已不存在。請為它選擇其他代理伺服器。",
+  "error.reason.SERVICES_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
   "wanted.downloadStandby": "下載",
   "wanted.downloadStandbyLabel": "下載 {{name}}",
   "wanted.standbyConflictTitle": "已有下載正在進行",
   "wanted.standbyConflictDescription":
-    "將 {{name}} 與這些下載一同加入佇列，或取消它們並改為加入此版本。",
-  "wanted.standbyQueue": "加入佇列",
+    "將 {{name}} 與這些下載一同加入隊列，或取消它們並改為加入此版本。",
+  "wanted.standbyQueue": "加入隊列",
   "wanted.standbyQueuedRefreshFailed":
-    "該版本已加入佇列，但清單無法重新整理。請重新整理頁面以查看目前狀態。",
-  "wanted.standbyCancelAndQueue": "取消並加入佇列",
+    "該版本已加入隊列，但清單無法重新整理。請重新整理頁面以查看目前狀態。",
+  "wanted.standbyCancelAndQueue": "取消並加入隊列",
   "wanted.standbyQueuedCancelFailed":
-    "該版本已加入佇列，但有 {{count}} 個衝突下載無法取消，仍在執行。",
+    "該版本已加入隊列，但有 {{count}} 個衝突下載無法取消，仍在執行。",
   "settings.oauthJellyfinCallbackCopied": "已複製 Jellyfin 回呼 URL。",
-  "settings.oauthClientIdCopied": "已複製 OAuth 用戶端 ID。",
+  "settings.oauthClientIdCopied": "已複製 OAuth 客戶端 ID。",
   "status.copyFailedSelected": "無法複製。文字已選取，請按 Ctrl+C 或 ⌘C。",
   "status.copyFailed": "無法複製：瀏覽器拒絕了剪貼簿存取。",
+  "pendingImports.conflict.returnToConflicts": "返回資料夾衝突",
+  "error.reason.LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED":
+    "此資料夾重新命名會讓一個額外的電影檔案留在作品資料夾之外。請保留資料夾名稱，或在重新命名前將作品連同其額外檔案一起移動。",
+  "pendingImports.conflict.taskMissing":
+    "此解決工作已不存在。請到「活動」查看其位置作業，或關閉此進度面板。",
+  "pendingImports.conflict.hideProgress": "隱藏進度",
+  "pendingImports.conflict.showFiles": "顯示檔案",
+  "pendingImports.conflict.sampledFiles":
+    "僅顯示部分路徑樣本；數量包含所有檔案。",
+  "pendingImports.conflict.ownershipHelp":
+    "此作品已擁有 {{folder}}。預覽「全部接管」或「保留一個」來整理其資料夾；若此資料夾屬於其他作品，請使用「修正比對」。",
+  "error.reason.LOCATION_CONFLICT_SELECTION_INVALID":
+    "請選取要解決的待處理資料夾衝突。",
+  "error.reason.LOCATION_CONFLICT_NOT_FOUND":
+    "所選的衝突已不存在。請重新整理頁面。",
+  "error.reason.LOCATION_CONFLICT_UNSUPPORTED": "此衝突無法以此流程解決。",
+  "error.reason.LOCATION_CONFLICT_PATH_MISSING":
+    "某個衝突檔案或資料夾已不存在。請恢復存取或重新掃描媒體庫。",
+  "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
+    "某個衝突資料夾路徑指向檔案而非目錄。",
+  "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
+    "Scryer 沒有權限讀取某個衝突檔案或資料夾。",
+  "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
+    "無法讀取某個衝突檔案或資料夾。請檢查儲存空間存取並重新整理預覽。",
+  "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
+    "無法準備衝突預覽。請重新整理預覽；若仍失敗，請檢查伺服器記錄。",
+  "pendingImports.conflict.actionableCount":
+    "{{failed}} 個無法解決，將會略過。",
+  "error.reason.LOCATION_CONFLICT_FOLDER_UNSAFE":
+    "某個資料夾位於允許的根目錄之外，或無法安全存取。",
+  "error.reason.LOCATION_CONFLICT_OWNERSHIP_CHANGED":
+    "資料夾歸屬已變更。請重新整理預覽。",
+  "error.reason.LOCATION_CONFLICT_MEDIA_MISSING":
+    "解決此衝突所需的媒體已遺失。",
+  "error.reason.LOCATION_CONFLICT_PLAN_CHANGED":
+    "檔案或資料夾歸屬已變更。套用前請重新整理預覽。",
+  "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
+    "繼續前請確認列出的永久刪除項目。",
+  "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
+    "預覽後有檔案已變更。請重新整理預覽。",
+  "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
+    "資源回收目的地無法使用。請恢復存取後再試一次。",
+  "error.reason.LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS":
+    "某個衝突資料夾內有一部標示為其他作品的電影。請將每部電影移到各自的資料夾，然後重新整理預覽。",
+  "error.reason.LOCATION_CONFLICT_MULTI_PART_MEDIA":
+    "此作品分成多個部分，只保留一個檔案會移除其他部分。請改用「全部接管」。",
+  "pendingImports.conflict.select": "選取衝突",
+  "pendingImports.conflict.adoptAll": "全部接管",
+  "pendingImports.conflict.keepOne": "保留一個",
+  "pendingImports.conflict.title": "解決資料夾衝突",
+  "pendingImports.conflict.policy": "媒體原則",
+  "pendingImports.conflict.leftovers": "剩餘檔案",
+  "pendingImports.conflict.preserveAll": "保留所有檔案",
+  "pendingImports.conflict.mediaOnly": "只保留媒體檔案",
+  "pendingImports.conflict.preview": "重新整理預覽",
+  "pendingImports.conflict.sampled": "這是樣本。數量包含整個選取範圍。",
+  "pendingImports.conflict.titleColumn": "作品",
+  "pendingImports.conflict.primary": "主要檔案",
+  "pendingImports.conflict.moveBytes": "待移動",
+  "pendingImports.conflict.recycleBytes": "待回收",
+  "pendingImports.conflict.leftoverFiles": "剩餘檔案",
+  "pendingImports.conflict.renamedFiles": "已重新命名 {{count}} 個",
+  "pendingImports.conflict.filesBytes": "{{count}} 個檔案 · {{bytes}}",
+  "pendingImports.conflict.apply": "套用解決方式",
+  "pendingImports.conflict.permanentTitle": "要永久刪除檔案嗎？",
+  "pendingImports.conflict.permanentDescription":
+    "未設定垃圾桶。預覽中的 {{count}} 個檔案（{{bytes}}）將被永久刪除。此操作無法復原。",
+  "pendingImports.conflict.permanentConfirm": "永久刪除",
+  "pendingImports.conflict.previewFailed": "無法預覽這些衝突。請再試一次。",
+  "pendingImports.conflict.applyFailed":
+    "無法開始解決衝突。請重新整理預覽後再試一次。",
+  "pendingImports.conflict.progress":
+    "已處理 {{total}} 個衝突中的 {{settled}} 個；{{failed}} 個失敗。",
+  "pendingImports.conflict.completed":
+    "解決完成：{{total}} 個中已處理 {{settled}} 個；{{failed}} 個失敗。",
+  "pendingImports.conflict.progressUnavailable":
+    "暫時無法取得進度。背景工作可以繼續執行；請查看「活動」。",
+  "pendingImports.conflict.operation": "檢視作業 {{id}}",
+  "pendingImports.conflict.selectPage": "選取此頁的衝突",
+  "pendingImports.conflict.selected": "已選取 {{count}} 個",
+  "pendingImports.conflict.selectedConflicts": "{{count}} 個為資料夾衝突",
+  "pendingImports.conflict.resolveSelected": "解決所選項目",
+  "move.operationType.FOLDER_CONSOLIDATION": "資料夾合併",
+  "move.operationType.FOLDER_KEEP_ONE": "保留一個資料夾",
+  "settings.copyVerificationTitle": "複製驗證",
+  "settings.copyVerificationScope":
+    "適用於下載客戶端導入以及媒體庫與根目錄移動。預設為「快速」。從打算清除的磁碟移出時，請選擇「完整」。",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "無法驗證此媒體，因此不能取代媒體庫中的現有檔案。",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -35,11 +742,297 @@ const zh_HK: LocaleDictionary = {
   "error.reason.MEDIA_PROBE_IO_FAILED":
     "無法讀取媒體。請檢查來源檔案的存取權限後重試。",
   "error.reason.MEDIA_PROBE_MALFORMED":
-    "媒體結構格式錯誤。請在匯入前檢查來源檔案。",
+    "媒體結構格式錯誤。請在導入前檢查來源檔案。",
   "error.reason.MEDIA_PROBE_ENCRYPTED": "媒體已加密，無法驗證。",
+  "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
+    "此檔案已被標記為此作品的不良檔案，因此未導入。",
+  "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
+    "無法檢查此作品的不良檔案，因此導入將等待審查。",
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "系統時鐘偏差超過 5 分鐘，Scryer 無法連線至中繼資料閘道。請同步系統時鐘並重新啟動 Scryer。",
+  "initialAuth.title": "設定 Scryer 的存取方式",
+  "initialAuth.description": "繼續之前，請選擇此執行個體是否需要登入。",
+  "initialAuth.choose": "其他人應如何存取 Scryer？",
+  "initialAuth.passwordMode": "需要管理員密碼",
+  "initialAuth.noAuthMode": "不驗證直接繼續",
+  "initialAuth.environment": "您的啟動環境限制了可用的驗證模式。",
+  "initialAuth.admin": "設定 admin 的密碼。至少使用 {{minLength}} 個字元。",
+  "initialAuth.password": "新密碼",
+  "initialAuth.confirm": "確認密碼",
+  "initialAuth.mismatch": "兩次輸入的密碼不一致。",
+  "initialAuth.acknowledge":
+    "我了解任何能連到此未驗證執行個體的人都可以以管理員身分操作。現有的網絡限制仍然適用。",
+  "initialAuth.networkHeading": "誰可以連到 Scryer？",
+  "initialAuth.networkLocal": "只有這台電腦",
+  "initialAuth.networkLocalBody": "可透過 localhost 連線。",
+  "initialAuth.networkOther": "其他電腦可以連線到 Scryer",
+  "initialAuth.networkOtherBody":
+    "您網絡上的其他裝置可以連到 Scryer。重新啟動後生效。",
+  "initialAuth.networkContainer": "網絡存取由您的容器所發布的連接埠決定。",
+  "initialAuth.networkEnvironment":
+    "此安裝以 SCRYER_BIND 固定了 Scryer 的地址。",
+  "initialAuth.noAuthNetworkWarning":
+    "若不驗證，您網絡上任何能連到 Scryer 的人都會取得完整的管理員權限，而且從其他電腦進行未驗證存取已不建議使用。若其他電腦需要使用 Scryer，請改選「需要管理員密碼」。",
+  "initialAuth.restartTitle": "重新啟動 Scryer",
+  "initialAuth.restartBody":
+    "設定已儲存。Scryer 重新啟動後，其他電腦即可連線。",
+  "initialAuth.restartNow": "立即重新啟動",
+  "initialAuth.restartLater": "稍後重新啟動",
+  "initialAuth.restarting": "正在重新啟動 Scryer…",
+  "initialAuth.restartUnreachable":
+    "Scryer 已 45 秒沒有回應。請檢查伺服器輸出，然後重新載入此頁面。",
+  "initialAuth.code": "設定代碼",
+  "initialAuth.codeHelp":
+    "一次性代碼可在伺服器主控台或容器／服務輸出中找到。桌面版請開啟 Scryer 資料資料夾中的 logs/console.log。重新啟動 Scryer 會更換代碼。",
+  "initialAuth.continue": "儲存密碼並繼續",
+  "initialAuth.continueWithout": "確認不驗證並繼續",
+  "initialAuth.saving": "正在儲存…",
+  "initialAuth.loadFailed": "無法載入驗證設定狀態。請重試以繼續。",
+  "initialAuth.retry": "重試",
+  "initialAuth.saveFailed": "無法儲存驗證設定。",
+  "initialAuth.required": "繼續之前請完成驗證設定。",
+  "initialAuth.alreadyCompleted": "驗證設定已完成。請重新整理以繼續。",
+  "initialAuth.replaceRequired": "請以臨時管理員密碼登入並更換它。",
+  "initialAuth.invalidCode":
+    "請輸入伺服器主控台中的設定代碼；桌面版請查看 Scryer 資料資料夾中的 logs/console.log。",
+  "initialAuth.rateLimited": "錯誤的設定代碼次數過多。請等待一分鐘後再試一次。",
+  "initialAuth.modeConflict": "此選擇與啟動環境或提供的密碼衝突。",
+  "initialAuth.acknowledgeRequired": "請確認您要在不驗證的情況下繼續。",
+  "initialAuth.sessionExpired": "此臨時工作階段已過期。請重新登入以繼續。",
+  "initialAuth.replacementTitle": "選擇新密碼",
+  "initialAuth.replacementDescription":
+    "此次登入使用的是臨時管理員密碼。請更換為只有您知道的其他密碼。",
+  "initialAuth.showPasswords": "顯示密碼",
+  "initialAuth.signOut": "登出",
+  "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED": "無法連結外部帳戶。",
+  "error.reason.CATALOG_TAG_INVALID": "作品標籤無效。",
+  "error.reason.NETWORK_BIND_HOST_INVALID":
+    "請輸入 IP 地址，例如 127.0.0.1 或 192.168.1.20，不含連接埠。",
+  "error.reason.NETWORK_BIND_ENV_PINNED":
+    "此安裝以 SCRYER_BIND 設定 Scryer 的地址，因此無法在此變更。",
+  "error.reason.NETWORK_BIND_SAVE_AND_RESET":
+    "請選擇一個地址或預設值，不能兩者都選。",
+  "error.reason.NETWORK_RESTART_NOT_REQUIRED":
+    "Scryer 已在使用此網絡設定，無須重新啟動。",
+  "error.reason.NETWORK_RESTART_UNAVAILABLE":
+    "Scryer 無法在此自行重新啟動。請以您啟動它的方式重新啟動。",
+  "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID": "延遲設定檔目錄無效。",
+  "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
+    "受信任 Proxy 原則無效。",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做種設定檔無效。",
+  "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
+    "插件描述與此 SDK 不相容。",
+  "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
+    "插件描述要求了無效的主機權限。",
+  "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
+    "WebSocket 連線不支援 API 密鑰。",
+  "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
+    "未驗證的 WebSocket 存取需要 Scryer 網頁客戶端證明。",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
+    "某個允許的主機名稱無效。請輸入最多 64 個主機名稱，不含協定、連接埠或路徑。",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
+    "此清單未包含此頁面正在使用的主機名稱，儲存後會將此頁面鎖在外面。請先加入該名稱。",
+  "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
+    "在僅信任來自受信任 Proxy 的轉送地址之前，請先新增一個受信任 Proxy。",
+  "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
+    "連到 Scryer 所用的主機名稱不在其允許的主機名稱清單中。",
+  "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
+    "成品 URL 解析到私人或其他被禁止的目的地。",
+  "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE": "無法解析成品主機。",
+  "error.reason.INDEXER_CATEGORY_MISMATCH": "索引器分類與發行內容不符。",
+  "importHistory.skipReason.SCENE_SUBTITLE_PENDING": "Scene 字幕仍在準備中",
+  "importHistory.skipReason.ALREADY_IMPORTED": "已導入",
+  "importHistory.skipReason.DUPLICATE_FILE": "重複的檔案",
+  "importHistory.skipReason.POST_DOWNLOAD_RULE_BLOCKED": "被下載後規則封鎖",
+  "importHistory.skipReason.POLICY_MISMATCH": "不符合導入原則",
+  "importHistory.skipReason.UNRESOLVED_IDENTITY": "無法確定作品身分",
+  "importHistory.skipReason.UNPARSEABLE_EPISODE": "無法識別集數",
+  "importHistory.skipReason.NO_VIDEO_FILES": "找不到影片檔案",
+  "importHistory.skipReason.UNWANTED_EXECUTABLES": "下載內容包含不需要的執行檔",
+  "importHistory.skipReason.DOWNLOAD_IN_PROGRESS": "下載仍在進行中",
+  "importHistory.skipReason.SOURCE_CHANGED": "檢查後來源已變更",
+  "importHistory.skipReason.SOURCE_UNAVAILABLE": "來源暫時無法使用",
+  "importHistory.skipReason.DISK_FULL": "磁碟空間不足",
+  "importHistory.skipReason.PERMISSION_DENIED": "權限遭拒",
+  "importHistory.skipReason.PASSWORD_REQUIRED": "壓縮檔需要密碼",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_PLUGIN_REQUIRED":
+    "需要解壓縮工具",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT": "解壓縮逾時",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
+    "解壓縮已封鎖，需重試才能繼續",
+  "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "作品資料夾需要處理",
+  "error.reason.LIST_SOURCE_RATE_LIMITED": "清單提供者要求減少請求次數。",
+  "error.reason.LIST_SOURCE_UNAVAILABLE": "無法連線到清單提供者。",
+  "error.reason.LIST_SOURCE_FAILED": "提供者沒有傳回可讀取的清單。",
+  "error.fallback.accountSecurityVerificationFailed": "帳戶安全性驗證失敗。",
+  "error.fallback.connectedAppCouldNotBeRevoked": "無法撤銷已連結的應用程式。",
+  "error.fallback.connectedAppsCouldNotBeLoaded": "無法載入已連結的應用程式。",
+  "error.fallback.connectionFailed": "連線失敗",
+  "error.fallback.connectionSucceededButProwlarrDiscoveryCouldNotStart":
+    "連線成功，但無法開始 Prowlarr 探索",
+  "error.fallback.connectionTestFailed": "連線測試失敗",
+  "error.fallback.embyConnectTestFailed": "Emby Connect 測試失敗",
+  "error.fallback.failedToCompleteSetup": "無法完成設定",
+  "error.fallback.failedToCreateLibrary": "無法建立媒體庫",
+  "error.fallback.failedToFinalizeImport": "無法完成導入",
+  "error.fallback.failedToLoadImportActivity": "無法載入導入活動。",
+  "error.fallback.failedToLoadImportProgress": "無法載入導入進度",
+  "error.fallback.failedToLoadPreview": "無法載入預覽",
+  "error.fallback.failedToLoadProwlarrDiscoveryStatus":
+    "無法載入 Prowlarr 探索狀態",
+  "error.fallback.failedToLoadQueue": "無法載入隊列。",
+  "error.fallback.failedToLoadWarmupProgress": "無法載入預熱進度",
+  "error.fallback.failedToRestartProwlarrDiscovery":
+    "無法重新開始 Prowlarr 探索",
+  "error.fallback.failedToSave": "無法儲存",
+  "error.fallback.failedToUpdateFacetVisibility": "無法更新要顯示的媒體類型。",
+  "error.fallback.failedToUpdateSponsorPreference": "無法更新贊助偏好設定。",
+  "error.fallback.importFailed": "導入失敗",
+  "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
+    "建立結果不確定。請重新載入 OAuth 應用程式後再試一次。",
+  "error.fallback.thisOAuthRequestHasAnInvalidClientOrRedirectURI":
+    "此 OAuth 請求的客戶端或重新導向 URI 無效。",
+  "error.fallback.unableToAuthorizeThisIntegration": "無法授權此整合。",
+  "error.fallback.unableToCancelImport": "無法取消導入。",
+  "error.fallback.unableToCreateAPIKey": "無法建立 API 密鑰。",
+  "error.fallback.unableToDeleteOAuthApplication": "無法刪除 OAuth 應用程式。",
+  "error.fallback.unableToLoadAPIKeys": "無法載入 API 密鑰。",
+  "error.fallback.unableToLoadOAuthApplications": "無法載入 OAuth 應用程式。",
+  "error.fallback.unableToRevokeAPIKey": "無法撤銷 API 密鑰。",
+  "error.fallback.unableToSaveOAuthApplication": "無法儲存 OAuth 應用程式。",
+  "error.reason.ACQUISITION_ANOTHER_SEARCH_RUNNING":
+    "另一個搜尋正在執行。請等它完成或取消後再開始此搜尋。",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED":
+    "下載成品的重新導向次數已用盡。",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "下載成品超過重新導向上限。",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LOOP":
+    "下載成品的重新導向形成迴圈。",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "下載成品的重新導向必須使用 HTTP(S) 或 magnet URL。",
+  "error.reason.ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE":
+    "不支援成品下載：未連接索引器成品解析器。",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE":
+    "自動搜尋需要指定作品。",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM":
+    "自動搜尋需要指定作品，且無法選取待尋項目。",
+  "error.reason.ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE":
+    "頻寬限制必須大於或等於零。",
+  "error.reason.ACQUISITION_CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID":
+    "標準下載提交需要下載 ID。",
+  "error.reason.ACQUISITION_CLIENT_ID_REQUIRED": "需要客戶端 ID。",
+  "error.reason.ACQUISITION_CONNECTION_TEST_UNSUPPORTED":
+    "此下載客戶端類型不支援連線測試。",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID":
+    "下載成品的重新導向位置無效。",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION":
+    "下載成品的重新導向缺少位置。",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REQUIRED":
+    "此發行沒有可擷取的下載成品。",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED":
+    "已解析下載 URL，但結果不是 NZB、magnet URI 或 torrent 檔案。",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID":
+    "下載成品 URL 無效。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID":
+    "下載客戶端沒有有效的基礎 URL。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "下載客戶端設定 JSON 無效。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "找不到下載客戶端設定。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd 需要 API 密鑰，或用戶名稱與密碼。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED": "下載客戶端已停用。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
+    "無法從設定計算基礎 URL－需要主機。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND":
+    "找不到下載客戶端項目。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND": "找不到下載客戶端。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_NOT_FOUND":
+    "沒有為此類型設定下載客戶端。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "不支援此下載客戶端類型。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "下載客戶端不存在或已停用。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UPDATE_EMPTY":
+    "必須提供至少一個下載客戶端設定欄位。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_CREDENTIALS_FORBIDDEN":
+    "URL 不得包含內嵌的認證資訊。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_HOST_REQUIRED":
+    "URL 必須包含主機。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_INVALID": "URL 無效。",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_SCHEME_UNSUPPORTED":
+    "URL 必須使用 http 或 https。",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_ABSOLUTE":
+    "HTTP 下載器需要絕對的下載目錄路徑。",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY":
+    "下載目錄不是目錄。",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE":
+    "下載目錄無法寫入。",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_REQUIRED":
+    "HTTP 下載器需要下載目錄。",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE":
+    "無法存取下載目錄。",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_PAUSABLE": "某個下載無法暫停。",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_RESUMABLE": "某個下載無法繼續。",
+  "error.reason.ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH":
+    "經 Proxy 的下載 URL 與指派的索引器來源不符。",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_DISABLED":
+    "指派的下載客戶端 Proxy 已停用。",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_NOT_FOUND": "找不到下載 Proxy。",
+  "error.reason.ACQUISITION_DOWNLOAD_ROUTING_STALE":
+    "所選的下載客戶端已不符合資格。請重新整理路由後重試。",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL":
+    "下載來源必須是 NZB URL。",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_REQUIRED":
+    "將下載加入隊列需要來源提示。",
+  "error.reason.ACQUISITION_DOWNLOAD_SUBMISSION_NOT_FOUND": "找不到下載提交。",
+  "error.reason.ACQUISITION_EPISODE_VALUE_INVALID": "集數值無效。",
+  "error.reason.ACQUISITION_HTTP_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "下載成品的重新導向必須使用 HTTP(S) URL。",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED":
+    "此下載已提交給 HTTP 下載器。",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND": "找不到 HTTP 下載。",
+  "error.reason.ACQUISITION_HTTP_QUEUE_NOT_WRITABLE":
+    "HTTP 下載器隊列無法寫入。",
+  "error.reason.ACQUISITION_HTTP_QUEUE_UNREADABLE":
+    "無法檢查 HTTP 下載器隊列。",
+  "error.reason.ACQUISITION_HTTP_SETTING_OUT_OF_RANGE":
+    "某個 HTTP 下載器設定超出允許範圍。",
+  "error.reason.ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED":
+    "不支援的 ID 搜尋媒體類型。",
+  "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
+    "需要索引器成品來源。",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "索引器基礎 URL 無效。",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "重新整理索引器功能需要其基礎 URL。",
+  "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
+    "重新整理索引器功能時未取得其指派的 Proxy；拒絕直接傳送。",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID": "索引器設定無效。",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND": "找不到索引器設定。",
+  "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
+    "索引器錯誤游標無效。",
+  "error.reason.ACQUISITION_INDEXER_MAPPING_CHANGED":
+    "索引器對應已變更；請重新整理路由後重試。",
+  "error.reason.ACQUISITION_INDEXER_NOT_FOUND": "找不到索引器。",
+  "error.reason.ACQUISITION_INDEXER_PROVIDER_UNSUPPORTED":
+    "不支援此索引器提供者。",
+  "error.reason.ACQUISITION_INDEXER_PROXY_DISABLED":
+    "此索引器的 Proxy 已停用。",
+  "error.reason.ACQUISITION_INDEXER_PROXY_NOT_FOUND": "找不到索引器 Proxy。",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_ITEM":
+    "索引器解析到不同的項目；拒絕提交。",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_PAGE":
+    "索引器解析到不同的頁面；拒絕提交。",
+  "error.reason.ACQUISITION_INDEXER_ROUTING_UNAVAILABLE":
+    "索引器路由無法使用。",
+  "error.reason.ACQUISITION_INDEXER_SETTINGS_STALE":
+    "驗證期間索引器設定已變更；請重新載入後再試一次。",
+  "error.reason.ACQUISITION_INDEXER_UPDATE_EMPTY":
+    "必須提供至少一個索引器設定欄位。",
+  "error.reason.ACQUISITION_MAGNET_REQUIRES_TORRENT_PROTOCOL":
+    "magnet 需要 torrent 協定。",
   "httpRelease.refusal.detailsUnavailable":
     "此發布的詳細資料已無法使用。請重新搜尋以取得。",
   "httpRelease.refusal.live": "此發布是直播，無法下載。",
@@ -51,6 +1044,28 @@ const zh_HK: LocaleDictionary = {
     "此發布僅以分開的音訊與視訊軌提供，無法合併。",
   "httpRelease.refusal.noMediaResource": "此發布沒有可下載的媒體檔案。",
   "httpRelease.refusal.noSubtitleResource": "此發布未提供所需語言的字幕。",
+  "httpRelease.refusal.noAudioResource": "沒有媒體資源符合所需的音訊語言。",
+  "httpRelease.refusal.unsupportedAuth":
+    "此資源需要提供者登入，而 HTTP 下載器無法提供。",
+  "httpRelease.refusal.unknownContainer":
+    "無法將下載的內容辨識為支援的視像容器。已保留部分檔案。",
+  "httpRelease.refusal.destinationExists": "目的地已存在。現有檔案未受影響。",
+  "httpRelease.refusal.publicationFailed":
+    "無法在此檔案系統上安全地發布下載。已保留部分檔案。",
+  "httpRelease.refusal.recoveryUnverified":
+    "無法根據此下載驗證現有輸出。已將其保留以供檢查。",
+  "palette.title": "色彩配置",
+  "palette.description": "為您的帳戶選擇在所有裝置上的外觀。",
+  "palette.scryerDefault": "Scryer 預設",
+  "palette.slate": "石板",
+  "palette.ocean": "海洋",
+  "palette.forest": "森林",
+  "palette.plum": "梅紫",
+  "palette.ember": "餘燼",
+  "palette.graphite": "石墨",
+  "palette.papyrus": "莎草紙",
+  "palette.choose": "選擇色彩配置",
+  "palette.saveFailed": "無法儲存您的外觀。已還原先前的選擇。",
   "titleDelete.refusal.selection": "請選擇不重複的標題。",
   "titleDelete.refusal.busy": "刪除操作已在進行中。",
   "titleDelete.refusal.preview": "請重新整理刪除預覽並確認。",
@@ -64,12 +1079,12 @@ const zh_HK: LocaleDictionary = {
   "titleDelete.refusal.outsideRoots":
     "檔案路徑不在任何已設定的媒體庫根目錄內。請修正媒體庫根目錄或標題資料夾後重新預覽。",
   "queue.attention.downloadPasswordRetry":
-    "下載密碼重試正在等待核對。如果用戶端已不再有該工作，請移除此下載。",
-  "titleDelete.refusal.recycle": "標題已刪除，但部分資源回收筒項目無法清除。",
+    "下載密碼重試正在等待核對。如果客戶端已不再有該工作，請移除此下載。",
+  "titleDelete.refusal.recycle": "標題已刪除，但部分垃圾桶項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再重試。",
   "settings.downloadClientHttpDownloadDir": "下載資料夾",
   "settings.downloadClientHttpDownloadDirHelp":
-    "完成的檔案及其部分檔案的寫入位置（Scryer 看到的路徑）。此下載器的佇列儲存在其中的 .scryer-http 資料夾內。",
+    "完成的檔案及其部分檔案的寫入位置（Scryer 看到的路徑）。此下載器的隊列儲存在其中的 .scryer-http 資料夾內。",
   "settings.downloadClientHttpMaxConcurrentDownloads": "同時下載數",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "同時下載的發佈數量（1 至 8）。",
@@ -78,7 +1093,7 @@ const zh_HK: LocaleDictionary = {
     "可同時從同一伺服器取得的下載數量（1 至 8）。",
   "settings.downloadClientHttpBandwidthLimit": "頻寬限制（KiB/s）",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "限制下載到本機的速度，由此用戶端的所有下載共用。留空或 0 表示不限制。",
+    "限制下載到本機的速度，由此客戶端的所有下載共用。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 權杖",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 帳戶的 API 權杖。",
   "settings.downloadClientTorboxCachedOnly": "僅限已快取",
@@ -92,6 +1107,7 @@ const zh_HK: LocaleDictionary = {
     "此下載中有檔案需要此下載器無法取得的連結。",
   "httpRelease.refusal.linkRefused": "伺服器一再拒絕某個檔案的下載連結。",
   "httpRelease.refusal.linkUnavailable": "某個檔案始終沒有可用的下載連結。",
+  "httpRelease.refusal.diskFull": "下載檔案時磁碟空間不足。",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox 拒絕了 API 權杖。",
   "error.reason.TORBOX_PLAN_RESTRICTED": "TorBox 方案不包含此功能。",
   "error.reason.TORBOX_ACTIVE_LIMIT": "TorBox 帳戶已達到進行中下載數量的上限。",
@@ -102,7 +1118,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.TORBOX_DOWNLOAD_TOO_LARGE":
     "此下載超過 TorBox 方案允許的大小。",
   "error.reason.TORBOX_NOT_CACHED":
-    "TorBox 沒有快取此下載，而此用戶端只接受已快取的下載。",
+    "TorBox 沒有快取此下載，而此客戶端只接受已快取的下載。",
   "error.reason.TORBOX_INVALID_TORRENT": "TorBox 無法讀取該種子。",
   "error.reason.TORBOX_INVALID_NZB": "無法讀取 NZB。",
   "error.reason.TORBOX_DUPLICATE_ITEM": "此下載已在 TorBox 帳戶中。",
@@ -123,8 +1139,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.TORBOX_SOURCE_MISSING":
     "此發行沒有可傳送到 TorBox 的磁力連結、種子檔案或 NZB。",
   "error.reason.TORBOX_ACTION_UNSUPPORTED": "TorBox 不支援對此下載執行此操作。",
-  "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 用戶端沒有該下載。",
-  "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 用戶端沒有 API 權杖。",
+  "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 客戶端沒有該下載。",
+  "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 客戶端沒有 API 權杖。",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
     "TorBox 帳戶中的項目多於 Scryer 檢查新下載時讀取的數量。請在 TorBox 中刪除一些項目。",
   "settings.publicUrlTitle": "公開 URL",
@@ -163,6 +1179,39 @@ const zh_HK: LocaleDictionary = {
   "settings.publicUrlEffective": "公開 URL",
   "settings.publicUrlBasePath": "基礎路徑",
   "settings.publicUrlBindAddress": "綁定地址",
+  "settings.publicUrlBindPending": "重新啟動後的監聽地址",
+  "settings.networkGroupTitle": "網絡",
+  "settings.networkTitle": "誰可以連線到 Scryer",
+  "settings.networkHelp":
+    "選擇只有這台電腦，或網絡上的其他電腦也能開啟 Scryer。變更會在 Scryer 重新啟動後生效。",
+  "settings.networkAdvanced": "進階",
+  "settings.networkCustom": "這台電腦上的特定地址",
+  "settings.networkCustomLabel": "IP 地址",
+  "settings.networkCustomHelp":
+    "輸入屬於這台電腦的 IP 地址，例如它在網絡上的地址。Scryer 會保留目前的連接埠。",
+  "settings.networkPinnedEnvironment":
+    "這些控制項已停用，因為 Scryer 啟動設定中的 SCRYER_BIND 覆寫了此設定。以 cargo xtask serve 啟動的開發執行會自動設定它。請在啟動設定中變更地址並重新啟動 Scryer，或移除覆寫以在此管理。",
+  "settings.networkPinnedContainer":
+    "網絡存取由您的容器發布的連接埠決定，因此無法在此變更。",
+  "settings.networkClear": "使用預設值",
+  "settings.networkSaved": "已儲存網絡存取設定。",
+  "settings.networkLoadError": "無法載入網絡存取設定。",
+  "settings.networkSaveError": "無法儲存網絡存取設定。",
+  "settings.networkPendingSource": "重新啟動後",
+  "settings.networkRestartPending": "Scryer 重新啟動後將在 {{address}} 監聽。",
+  "settings.networkRestartNow": "立即重新啟動",
+  "settings.networkRestarting": "正在重新啟動 Scryer…",
+  "settings.networkRestartUnreachable":
+    "Scryer 已 45 秒沒有回應。若您變更了可連線的對象，請在新地址（{{address}}）開啟它，或檢查伺服器輸出。",
+  "settings.networkRestartFailed": "無法重新啟動 Scryer。",
+  "settings.networkFallbackTitle":
+    "Scryer 正在 {{address}} 監聽，而非設定的地址。",
+  "settings.networkFallback.unbindable":
+    "Scryer 無法使用 {{address}}，因此維持只能從這台電腦連線。請確認該地址屬於這台電腦，然後再選擇一次。",
+  "settings.networkFallback.storedInvalid":
+    "已儲存的網絡地址無效，因此 Scryer 使用了預設值。請再選擇一次以取代它。",
+  "settings.networkFallback.storedUnreadable":
+    "無法讀取已儲存的網絡地址，因此 Scryer 使用了預設值。請再選擇一次以取代它。",
   "settings.publicUrlTrustedProxies": "受信任的 Proxy",
   "settings.publicUrlPasskeyRpId": "密鑰依賴方 ID",
   "settings.publicUrlPasskeyRpOrigin": "密鑰來源",
@@ -183,6 +1232,53 @@ const zh_HK: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningRecovery":
     "如要恢復存取，仍可登入的管理員可以開啟「{{users}}」，為每位被鎖定的用戶使用「{{reset}}」；或還原公開 URL 並重新啟動 Scryer；或以 SCRYER_RECOVERY_ADMIN_PASSWORD 啟動 Scryer，以復原管理員身分登入。",
   "settings.publicUrlPasskeyWarningConfirm": "仍然儲存",
+  "settings.pluginSettings": "插件設定",
+  "settings.pluginSettingsLoadFailed": "無法載入插件設定。",
+  "settings.pluginSettingsLoading": "正在載入插件設定…",
+  "settings.additionalArchivePasswords": "其他密碼",
+  "settings.additionalArchivePasswordsHelp":
+    "每行一個密碼。只在壓縮檔需要密碼時嘗試。",
+  "settings.pluginSecretSaved": "已儲存一個值。請輸入新值或將其清除。",
+  "settings.showEnteredPasswords": "顯示輸入的密碼",
+  "settings.hideEnteredPasswords": "隱藏輸入的密碼",
+  "settings.pluginSettingsSaveFailed": "無法儲存插件設定。",
+  "settings.regoValidationUnavailable": "無法驗證。請檢查連線後再試著儲存。",
+  "settings.regoValidationFailed": "規則驗證失敗。顯示錯誤。",
+  "settings.regoFileAvailability":
+    "只有在以媒體資訊為導入檔案評分時可用。發行搜尋期間 input.file 為 null；讀取欄位前請先檢查。",
+  "settings.regoExtraAvailability":
+    "索引器提供的屬性。鍵值因索引器而異，不提供建議。",
+  "settings.regoSnippetLabel": "程式碼片段",
+  "settings.regoHelper.blockScore":
+    "傳回標準封鎖扣分（-10000）。其他評分項目仍可抵銷此扣分。",
+  "settings.regoHelper.sizeGib": "將位元組數轉換為 GiB。",
+  "settings.regoHelper.langMatches":
+    "將語言代碼與另一個代碼或支援的語言別名比較。",
+  "settings.regoHelper.normalizeSource":
+    "正規化來源標籤，例如將 webdl 轉為 WEB-DL。",
+  "settings.regoHelper.normalizeCodec":
+    "正規化編解碼器標籤，例如將 x265 轉為 H.265。",
+  "settings.regoHelper.lower": "將字串轉為小寫。",
+  "settings.regoHelper.upper": "將字串轉為大寫。",
+  "settings.regoHelper.count":
+    "計算陣列、集合或物件中的項目數，或字串中的字元數。",
+  "settings.regoHelper.objectGet":
+    "讀取物件鍵，不存在時傳回預設值。在請求與生命週期規則中請使用具名的輸入事實。",
+  "settings.regoHelper.startsWith": "傳回字串是否以某個前綴開頭。",
+  "settings.regoSnippet.scoreEntry": "當發行條件符合時，新增具名的評分調整。",
+  "settings.regoSnippet.tagScore":
+    "為作品標籤新增評分調整。請替換標籤與分數的預留位置。",
+  "settings.regoSnippet.nullableField":
+    "在比較發行群組的小寫名稱前，先檢查是否有發行群組。",
+  "settings.regoSnippet.denyRequest":
+    "當請求的成人內容事實為 true 時拒絕請求。",
+  "settings.regoSnippet.manualRequest":
+    "當近期批准數達到門檻時，要求手動審查。",
+  "settings.regoHelper.daysSince":
+    "RFC3339 時間戳記與評估時間之間的完整天數。僅限生命週期規則。",
+  "settings.regoSnippet.unmonitorTagged": "取消監控帶有某個標籤的對象。",
+  "settings.regoSnippet.tagAfterDays": "為新增超過指定天數的對象加上標籤。",
+  "settings.regoSnippet.setProfile": "將大型作品移到指定的質素設定檔。",
   "settings.trustedProxiesTitle": "速率限制信任的 Proxy",
   "settings.trustedProxiesHelp":
     "僅在識別用於速率限制的客戶端時信任來自這些 Proxy 地址的 X-Forwarded-For。這不會更改登入規則、本地訪問或速率限制旁路。變更將立即生效。",
@@ -198,9 +1294,9 @@ const zh_HK: LocaleDictionary = {
   "settings.trustedProxiesLoadError": "無法載入受信任的 Proxy 設定。",
   "settings.trustedProxiesSaveError": "無法儲存受信任的 Proxy 設定。",
   "mediaInfo.discIntactImport":
-    "光碟映像檔將作為單一檔案匯入。若為劇集，請為各單集明確對應已製作的標題。",
+    "光碟映像檔將作為單一檔案導入。若為劇集，請為各單集明確對應已製作的標題。",
   "mediaInfo.discReviewRequired": "光碟分析需要審查",
-  "mediaInfo.discImportMovie": "匯入電影",
+  "mediaInfo.discImportMovie": "導入電影",
   "mediaInfo.discSkip": "略過 (未分配)",
   "mediaInfo.discAutomaticChoice": "自動選擇最長標題",
   "mediaInfo.discNoTitles": "未找到支援的光碟標題。原始檔案將保留原位。",
@@ -218,6 +1314,9 @@ const zh_HK: LocaleDictionary = {
     "立即搜尋此項目並打開版本選擇器來選擇要加入隊列的內容。",
   "series.searchSeason": "搜尋季度合集",
   "help.seasonSearchTooltip": "在索引器中搜索此季度的合集版本。",
+  "series.interactiveSearchSeason": "搜尋本季",
+  "help.seasonInteractiveSearchTooltip":
+    "立即搜尋整季，並選擇要加入隊列的發行。",
   "label.refresh": "重新整理",
   "label.refreshing": "重新整理中…",
   "label.retry": "重試",
@@ -231,7 +1330,10 @@ const zh_HK: LocaleDictionary = {
   "label.load": "載入",
   "label.edit": "編輯",
   "label.delete": "刪除",
+  "label.account": "帳戶",
   "label.actions": "操作",
+  "label.advanced": "進階",
+  "label.custom": "自訂",
   "label.create": "創建",
   "label.cancel": "取消",
   "folderBrowser.selectPath": "選擇路徑",
@@ -269,7 +1371,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "這裡已有同名的檔案或資料夾。部分磁碟機不區分大小寫。",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer 無權在此建立資料夾。請檢查執行 Scryer 的使用者（Docker 中的 PUID 和 PGID）對該資料夾的權限。",
+    "Scryer 無權在此建立資料夾。請檢查執行 Scryer 的用戶（Docker 中的 PUID 和 PGID）對該資料夾的權限。",
   "error.reason.FOLDER_CREATE_READ_ONLY":
     "此磁碟機為唯讀。如果 Scryer 在 Docker 中執行，請檢查磁碟區是否以唯讀方式（:ro）掛載。",
   "error.reason.FOLDER_CREATE_DISK_FULL": "磁碟機已滿，或儲存配額已用完。",
@@ -280,6 +1382,96 @@ const zh_HK: LocaleDictionary = {
     "磁碟機或網絡共用沒有回應。請檢查它是否已連接並掛載。",
   "error.reason.FOLDER_CREATE_FAILED":
     "Scryer 無法建立資料夾。詳細資料請查看伺服器記錄。",
+  "error.reason.INTERFACE_CATALOG_FILTER_BLANK": "目錄篩選項目不能是空白。",
+  "error.reason.INTERFACE_CATALOG_RATING_INVALID":
+    "請選擇 0 至 10 之間的最低評分。",
+  "error.reason.INTERFACE_CATALOG_TAG_FILTER_INVALID": "請選擇有效的目錄標籤。",
+  "error.reason.INTERFACE_CATALOG_YEARS_INVALID": "最小年份不能大於最大年份。",
+  "error.reason.INTERFACE_CONFIG_KEY_REQUIRED": "請輸入設定鍵。",
+  "error.reason.INTERFACE_CONFIG_NUMBER_INVALID": "請輸入有效的有限數字。",
+  "error.reason.INTERFACE_CONFIG_VALUE_AMBIGUOUS": "請恰好提供一個設定值。",
+  "error.reason.INTERFACE_CONFIG_VALUE_OUT_OF_RANGE": "設定值超出允許範圍。",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_REQUIRED": "請選擇要執行的自訂工作。",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_UNEXPECTED":
+    "自訂工作識別碼只能搭配自訂工作使用。",
+  "error.reason.INTERFACE_DISCOVERY_FACET_UNSUPPORTED":
+    "請選擇支援的媒體類型。",
+  "error.reason.INTERFACE_DISCOVERY_FILTER_BLANK": "探索篩選項目不能是空白。",
+  "error.reason.INTERFACE_DISCOVERY_LIMIT_INVALID":
+    "請選擇有效的每區段結果數量。",
+  "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK": "請選擇要開啟的探索區段。",
+  "error.reason.INTERFACE_DISCOVERY_RATING_INVALID":
+    "請選擇 0 至 10 之間的最低評分。",
+  "error.reason.INTERFACE_DISCOVERY_SURFACE_UNSUPPORTED":
+    "請選擇支援的探索頁面。",
+  "error.reason.INTERFACE_DISCOVERY_YEARS_INVALID":
+    "最小年份不能大於最大年份。",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND": "找不到下載客戶端。",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_PROVIDER_MISMATCH":
+    "所選的下載客戶端使用不同的提供者類型。",
+  "error.reason.INTERFACE_DOWNLOAD_ID_INVALID": "下載識別碼無效。",
+  "error.reason.INTERFACE_HISTORY_EVENT_TYPE_INVALID":
+    "請選擇支援的作品紀錄事件類型。",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_DUPLICATE":
+    "每個請求都必須有唯一的冪等鍵。",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_REQUIRED": "需要冪等鍵。",
+  "error.reason.INTERFACE_IMPORT_LIBRARY_FACET_MISMATCH":
+    "所選媒體庫的媒體類型不同。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_DUPLICATE":
+    "每個來源根目錄只能對應一次。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_FACET_MISMATCH":
+    "此對應的媒體類型不相容。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_INCOMPLETE":
+    "繼續前請對應每個來源根目錄。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_REQUIRED": "請連接來源或新增對應。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_ROOT_UNKNOWN":
+    "請重新連線以探索來源根目錄後再進行對應。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_INCOMPLETE":
+    "來源對應需要來源鍵與類型。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_MISMATCH":
+    "此對應與已連接的來源不符。",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_UNSELECTED":
+    "此對應參照了未選取的來源。",
+  "error.reason.INTERFACE_IMPORT_PROWLARR_SOURCE_CONFLICT":
+    "請選擇一個 Prowlarr 來源。",
+  "error.reason.INTERFACE_IMPORT_ROOT_LIBRARY_MISMATCH":
+    "請選擇屬於所選媒體庫的根目錄。",
+  "error.reason.INTERFACE_IMPORT_SOURCE_NOT_READY":
+    "請等待來源探索完成後再繼續。",
+  "error.reason.INTERFACE_IMPORT_SOURCE_REQUIRED":
+    "請至少連接一個 Arr 或 Prowlarr 來源。",
+  "error.reason.INTERFACE_IMPORT_URL_REQUIRED":
+    "請輸入 Arr 執行個體的基礎 URL。",
+  "error.reason.INTERFACE_INDEXER_ERROR_LIMIT_INVALID":
+    "請選擇 1 至 100 個索引器錯誤。",
+  "error.reason.INTERFACE_INTERACTIVE_SESSION_REQUIRED":
+    "請以互動式工作階段登入以繼續。",
+  "error.reason.INTERFACE_LIST_EPISODE_POLICY_INVALID":
+    "請為劇集或動漫清單選擇一種集數原則。",
+  "error.reason.INTERFACE_LIST_EXCLUSIONS_INVALID":
+    "請選擇有效的標準排除項目。",
+  "error.reason.INTERFACE_LIST_EXCLUSION_TARGET_REQUIRED":
+    "請選擇要排除的清單。",
+  "error.reason.INTERFACE_LIST_FACET_REQUIRED": "請為此清單篩選選擇媒體類型。",
+  "error.reason.INTERFACE_LIST_LANGUAGE_UNSUPPORTED": "請選擇支援的原始語言。",
+  "error.reason.INTERFACE_LIST_NOT_PUBLIC": "這裡只能追蹤公開清單。",
+  "error.reason.INTERFACE_LIST_RATING_LIMIT_EXCEEDED":
+    "請減少最低評分篩選的數量。",
+  "error.reason.INTERFACE_LIST_RATING_OUT_OF_RANGE":
+    "請在來源的評分範圍內選擇最低評分。",
+  "error.reason.INTERFACE_LIST_RATING_SCALE_REQUIRED":
+    "請為評分篩選選擇評分制。",
+  "error.reason.INTERFACE_LIST_RATING_SOURCE_UNSUPPORTED":
+    "請選擇支援的評分來源。",
+  "error.reason.INTERFACE_LIST_RATING_VALUE_REQUIRED": "請輸入評分篩選的值。",
+  "error.reason.INTERFACE_LOCATION_DESTINATION_INVALID":
+    "請選擇目的地路徑或根目錄，不能兩者都選。",
+  "error.reason.INTERFACE_LOCATION_TARGET_INVALID":
+    "請選擇作品或媒體庫根目錄其中之一。",
+  "error.reason.INTERFACE_LOGIN_MFA_CONFLICT":
+    "請為此登入方式選擇一致的 MFA 要求。",
+  "error.reason.INTERFACE_LOGIN_MFA_REQUIRED":
+    "請為 Jellyfin 登入選擇 MFA 要求。",
   "label.discard": "放棄變更",
   "label.clear": "清除",
   "label.add": "添加",
@@ -301,6 +1493,8 @@ const zh_HK: LocaleDictionary = {
   "label.type": "類型",
   "label.title": "標題",
   "label.status": "狀態",
+  "label.duration": "時長",
+  "label.output": "輸出",
   "label.testConnection": "測試連接",
   "external.openOn": "在 {{site}} 打開",
   "label.unknown": "未知",
@@ -378,7 +1572,7 @@ const zh_HK: LocaleDictionary = {
   "dashboard.approveRequest": "批准 {{name}}",
   "dashboard.dismissRequest": "忽略 {{name}}",
   "dashboard.upgradeBadge": "升級",
-  "dashboard.newImportBadge": "新匯入",
+  "dashboard.newImportBadge": "新導入",
   "dashboard.emptyRequests": "沒有待處理的請求。",
   "dashboard.emptyImports": "沒有需要處理的導入。",
   "dashboard.emptyImported": "尚未導入任何內容。",
@@ -407,15 +1601,86 @@ const zh_HK: LocaleDictionary = {
   "dashboard.rootCountOne": "1 個根目錄",
   "dashboard.storageFree": "剩餘 {{size}}",
   "dashboard.storageUnavailable": "無法獲取使用量",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "此媒體庫佔 {{size}}",
   "dashboard.storageLibraryUsageHint":
-    "此媒體庫佔用 {{library}} TB；磁碟區已使用 {{used}} TB",
-  "dashboard.storageLegend": "正常 · 65%+ · 80%+ · 90%+",
+    "此媒體庫佔用 {{library}} TiB；磁碟區已使用 {{used}} TiB",
   "dashboard.tagLow": "偏低",
   "dashboard.tagCrit": "緊急",
   "dashboard.queueCount": "{{count}} 個進行中",
   "dashboard.queueCountOne": "1 個進行中",
+  "dashboard.columnType": "類型",
+  "dashboard.requestedBy": "由 {{names}} 請求",
+  "dashboard.panel.stats": "概覽",
+  "dashboard.panel.statsDescription":
+    "媒體庫大小，以及過去 24 小時的抓取與導入。",
+  "dashboard.panel.requestsDescription": "等待批准的請求，最舊的在前。",
+  "dashboard.panel.manualImportsDescription": "無法自行導入的下載。",
+  "dashboard.panel.recentlyImportedDescription": "最近加入媒體庫的作品與集數。",
+  "dashboard.panel.indexersDescription":
+    "索引器健康狀態、搜尋、抓取與 API 配額。",
+  "dashboard.panel.downloadClientsDescription":
+    "下載客戶端健康狀態與即時活動。",
+  "dashboard.panel.storageDescription": "每個根目錄已使用的空間。",
+  "dashboard.panel.activeQueueDescription": "目前正在下載的內容與剩餘時間。",
+  "dashboard.recycleBin": "待刪除",
+  "dashboard.panel.recycleBinDescription":
+    "將在未來 72 小時內永久刪除的垃圾桶檔案，包括已逾期的項目。",
+  "dashboard.recycleBinEmpty": "未來 72 小時內沒有垃圾桶項目要刪除。",
+  "dashboard.recycleBinWindow": "未來 72 小時",
+  "dashboard.recycleBinDueNow": "現在到期",
+  "dashboard.recycleBinDueIn": "{{hours}} 小時後",
+  "dashboard.lifecycleUpcoming": "即將執行的生命週期動作",
+  "dashboard.panel.lifecycleUpcomingDescription":
+    "已啟用的生命週期規則即將執行的動作，最近的在前。可多次新增以追蹤不同的動作。",
+  "dashboard.lifecycleUpcomingEmpty":
+    "沒有已啟用的生命週期規則有即將執行的動作。",
+  "dashboard.lifecycleUpcomingEmptyFiltered":
+    "沒有已啟用的生命週期規則即將執行這些動作。",
+  "dashboard.lifecycleUpcomingOff":
+    "此執行個體已關閉生命週期規則，因此沒有即將執行的動作。",
+  "dashboard.lifecycleUpcomingPaused": "動作已暫停",
+  "dashboard.lifecycleUpcomingSettingsDescription":
+    "選擇此面板追蹤哪些動作以及其名稱。",
+  "dashboard.lifecycleUpcomingName": "面板名稱",
+  "dashboard.lifecycleUpcomingAllActions": "所有動作",
+  "dashboard.layout.edit": "編輯儀表板",
+  "dashboard.layout.editing": "正在編輯儀表板",
+  "dashboard.layout.editHint": "拖曳面板以移動，拖曳邊緣或角落以調整大小。",
+  "dashboard.layout.editHintStacked": "拖曳面板以重新排序。",
+  "dashboard.layout.panels": "面板",
+  "dashboard.layout.reset": "重設為預設值",
+  "dashboard.layout.resetConfirmTitle": "要重設儀表板嗎？",
+  "dashboard.layout.resetConfirmDescription":
+    "所有螢幕尺寸都會回到預設配置。您已儲存的排列會被移除。",
+  "dashboard.layout.unsavedTitle": "儀表板變更尚未儲存",
+  "dashboard.layout.unsavedDescription":
+    "您重新排列了儀表板但尚未儲存。要離開並捨棄這些變更嗎？",
+  "dashboard.layout.trayTitle": "儀表板面板",
+  "dashboard.layout.trayDescription": "將面板拖曳到儀表板上，或加到最後。",
+  "dashboard.layout.placed": "已在儀表板上",
+  "dashboard.layout.addPanel": "新增 {{name}}",
+  "dashboard.layout.dragPanel": "將 {{name}} 拖曳到儀表板上",
+  "dashboard.layout.movePanel": "移動 {{name}}",
+  "dashboard.layout.removePanel": "移除 {{name}}",
+  "dashboard.layout.configurePanel": "設定 {{name}}",
+  "dashboard.layout.applyPanelSettings": "套用",
+  "dashboard.layout.empty": "儀表板上沒有面板。開啟「面板」以新增。",
+  "dashboard.layout.saved": "已儲存儀表板配置。",
+  "dashboard.layout.saveFailed": "無法儲存儀表板配置。",
+  "dashboard.layout.resetDone": "儀表板已重設為預設配置。",
+  "dashboard.layout.resetFailed": "無法重設儀表板配置。",
+  "dashboard.layout.refusal.columnsOutOfRange":
+    "此配置使用了伺服器不接受的欄數。",
+  "dashboard.layout.refusal.tooManyPanels":
+    "此配置的面板數超過伺服器允許的上限。",
+  "dashboard.layout.refusal.panelIdInvalid":
+    "此配置指定了伺服器無法辨識的面板。",
+  "dashboard.layout.refusal.panelIdDuplicate": "此配置將同一個面板放置了兩次。",
+  "dashboard.layout.refusal.outsideGrid": "此配置中有面板位於格線之外。",
+  "dashboard.layout.refusal.sizeInvalid": "此配置中有面板沒有寬度或高度。",
+  "dashboard.layout.refusal.panelSettingsInvalid":
+    "此配置中有面板的設定無法由伺服器儲存。",
   "discovery.failedToLoad": "載入探索失敗",
   "discovery.featured": "精選",
   "discovery.add": "新增",
@@ -462,23 +1727,36 @@ const zh_HK: LocaleDictionary = {
   "settings.general": "通用",
   "settings.backups": "備份",
   "settings.enableFormLogin": "啟用登入",
-  "settings.securityLoginSettings": "Login settings",
-  "settings.securityEnableFormLoginHelp":
-    "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
+  "settings.securityLoginSettings": "登入設定",
   "settings.securityPasswordMinLength": "密碼長度下限",
   "settings.securitySessionDuration": "登入有效期限",
-  "settings.securitySessionDurationHelp":
-    "適用於此實例上所有人的新登入。若啟用了「保持登入」，登入階段將在瀏覽器重新啟動後持續有效直至過期。既有登入階段將保留其原始到期時間。",
   "settings.securitySessionDurationInvalid":
     "登入有效期限必須是 1 到 365 天之間的整數。",
-  "settings.securityPasswordMinLengthHelp":
-    "僅適用於全新或變更後的 Scryer 密碼。既有的較短密碼仍可繼續使用。下限：{{min}}。",
   "settings.securityPasswordMinLengthInvalid":
     "密碼長度下限必須至少為 {{min}}。",
   "settings.openMediaServers": "開啟媒體伺服器",
-  "settings.securitySkipLocalIps": "Skip for local IPs",
+  "settings.securitySkipLocalIps": "本機 IP 略過登入",
   "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
+    "啟用時，來自 10.0.0.0/8、172.16.0.0/12 或 192.168.0.0/16 的呼叫者無需登入即可存取 Scryer。",
+  "settings.securityMcpEnabled": "允許 MCP 伺服器",
+  "settings.securityMcpEnabledHelp":
+    "讓程式設計代理程式透過 /mcp 以 API 密鑰經由 MCP 使用 Scryer 的技能。關閉時，所有 MCP 請求都會被拒絕；API 密鑰仍可用於 GraphQL API。",
+  "settings.securityMcpEnvOverride":
+    "已設定 SCRYER_MCP_ENABLED，由它決定 MCP 伺服器是否回應。移除該變數後才會套用已儲存的選擇。",
+  "settings.securityLocalTrust": "本機網絡信任",
+  "settings.securityLocalTrustHelp":
+    "開放管理模式與「本機 IP 略過登入」會依請求的來源地址信任請求。這些設定可縮小該信任範圍。",
+  "settings.securityLocalTrustProxyWarning":
+    "位於未轉送客戶端地址的反向 Proxy 後方時並不安全。此時每個請求都會來自 Proxy 的本機地址並略過登入。",
+  "settings.securityAuthlessProxyWarning":
+    "不登入時，Scryer 會接受任何來自本機地址的呼叫者。位於未轉送客戶端地址的反向 Proxy 後方時，每位訪客都會來自 Proxy 的本機地址並取得完整存取權。",
+  "settings.securityRestrictLocalTrustToProxies":
+    "只信任來自受信任 Proxy 的轉送地址",
+  "settings.securityRestrictLocalTrustToProxiesHelp":
+    "開啟時，列出的受信任 Proxy 只有在轉送本機客戶端地址時才視為本機，且不信任來自其他呼叫者的轉送標頭。直接連線的本機呼叫者仍視為本機。至少需要一個受信任的 Proxy。",
+  "settings.securityLocalTrustAllowedHosts": "允許的主機名稱",
+  "settings.securityLocalTrustAllowedHostsHelp":
+    "依地址信任的請求必須指定 IP 地址、localhost、公開 URL 主機或這些主機名稱之一。這可阻擋 DNS 重新繫結。每行一個名稱；留空則關閉此檢查。",
   "settings.securityMfaConfigStepUp": "設定變更需要 MFA 提權驗證",
   "settings.securityMfaConfigStepUpHelp":
     "啟用後，變更系統與面向設定時需要最近通過 MFA 驗證。",
@@ -488,36 +1766,35 @@ const zh_HK: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Jellyfin 登入需要 MFA",
   "settings.securityTotpJellyfinLoginHelp":
     "啟用後，Jellyfin 密碼穿透登入需要用戶已註冊的 Scryer 通行密鑰或驗證器要素。",
-  "settings.securitySavedPreference": "Saved preference",
-  "settings.securityEffectiveMode": "Effective runtime mode",
-  "settings.securityOverrideTitle": "Deployment override active",
+  "settings.securitySavedPreference": "已儲存的偏好設定",
+  "settings.securityEffectiveMode": "實際執行模式",
+  "settings.securityOverrideTitle": "部署覆寫生效中",
   "settings.securityOverrideDescription":
-    "Environment configuration is currently overriding the saved preference. Change the deployment config and restart Scryer for a different runtime mode.",
-  "settings.securityOverrideReason": "Override source: {{override}}",
-  "settings.securityModeEnabled": "Form login enabled",
-  "settings.securityModeDisabled": "Open admin mode",
-  "settings.securityConfirmTitle": "Enable form login?",
+    "環境設定目前正在覆寫已儲存的偏好設定。若要使用不同的執行模式，請變更部署設定並重新啟動 Scryer。",
+  "settings.securityOverrideReason": "覆寫來源：{{override}}",
+  "settings.securityModeEnabled": "已啟用表單登入",
+  "settings.securityModeDisabled": "開放管理模式",
+  "settings.securityConfirmTitle": "要啟用表單登入嗎？",
   "settings.securityConfirmDescription":
-    "Enter your password before Scryer starts requiring login.",
-  "settings.securityConfirmPassword": "Password",
-  "settings.securityConfirmAction": "Enable",
+    "在 Scryer 開始要求登入前，請輸入您的密碼。",
+  "settings.securityConfirmPassword": "密碼",
+  "settings.securityConfirmAction": "啟用",
   "settings.securitySetAdminPasswordTitle": "設定管理員密碼",
   "settings.securitySetAdminPasswordDescription":
-    "您的帳號尚未設定密碼。立即選擇一組密碼，Scryer 將會以此密碼啟用登入功能。",
+    "您的帳戶尚未設定密碼。立即選擇一組密碼，Scryer 將會以此密碼啟用登入功能。",
   "settings.securitySetAdminPasswordAction": "設定密碼並啟用",
   "settings.securitySetAdminPasswordMinLength": "至少 {{count}} 個字元。",
   "settings.securityPasswordTooShort": "密碼必須至少為 {{count}} 個字元。",
-  "settings.securityDisableConfirmTitle": "Disable form login?",
+  "settings.securityDisableConfirmTitle": "要停用表單登入嗎？",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
-  "settings.securityDisableConfirmAction": "Disable",
-  "settings.securityCredentialsInvalid": "Invalid password.",
-  "settings.securityCredentialsInsufficient":
-    "That account cannot manage settings.",
+    "重新載入後，Scryer 將回到開放管理模式。",
+  "settings.securityDisableConfirmAction": "停用",
+  "settings.securityCredentialsInvalid": "密碼無效。",
+  "settings.securityCredentialsInsufficient": "該帳戶無法管理設定。",
   "settings.mfaStepUpTitle": "驗證以開啟設定",
   "settings.securityAccessControl": "存取控制",
-  "profile.apiKeyMfaTitle": "驗證以建立 API 金鑰",
-  "profile.apiKeyMfaDescription": "輸入驗證器或復原碼以繼續建立您的 API 金鑰。",
+  "profile.apiKeyMfaTitle": "驗證以建立 API 密鑰",
+  "profile.apiKeyMfaDescription": "輸入驗證器或復原碼以繼續建立您的 API 密鑰。",
   "profile.apiKeyMfaCode": "驗證器或復原碼",
   "settings.mfaStepUpDescription":
     "在檢視或變更組態設定之前，請先輸入驗證器代碼。",
@@ -531,28 +1808,28 @@ const zh_HK: LocaleDictionary = {
   "settings.mfaStepUpPolicyLoadFailedDescription":
     "在檢視或變更組態設定之前請重試。",
   "settings.mfaStepUpPolicyRetry": "重試",
-  "settings.securityEnabledSuccess": "Form login enabled.",
+  "settings.securityEnabledSuccess": "已啟用表單登入。",
   "settings.securityDisabledSuccess":
-    "Form login disabled. Reloading into open admin mode…",
-  "settings.securityPreferenceSaved": "Security preference saved.",
-  "settings.securityLoadFailed": "Failed to load security settings.",
-  "settings.securitySaveFailed": "Failed to save security settings.",
+    "已停用表單登入。正在重新載入為開放管理模式…",
+  "settings.securityPreferenceSaved": "已儲存安全性偏好設定。",
+  "settings.securityLoadFailed": "無法載入安全性設定。",
+  "settings.securitySaveFailed": "無法儲存安全性設定。",
   "settings.externalAuthLoginEnabled": "已啟用登入",
   "settings.mediaServerLoginRequiresFormLogin":
     "啟用媒體伺服器登入之前，請先啟用表單登入。",
   "settings.openSecuritySettings": "開啟安全性設定",
   "settings.externalAuthLinkingEnabled": "已啟用關聯",
-  "settings.externalAccountInvites": "外部帳號邀請",
-  "settings.externalAccountInviteRequired": "請選取一位用戶與媒體伺服器帳號。",
-  "settings.externalAccountInviteCreated": "已建立外部帳號邀請。",
-  "settings.externalAccountInviteFailed": "建立外部帳號邀請失敗。",
+  "settings.externalAccountInvites": "外部帳戶邀請",
+  "settings.externalAccountInviteRequired": "請選取一位用戶與媒體伺服器帳戶。",
+  "settings.externalAccountInviteCreated": "已建立外部帳戶邀請。",
+  "settings.externalAccountInviteFailed": "建立外部帳戶邀請失敗。",
   "settings.mediaServerUser": "媒體伺服器用戶",
   "settings.mediaServerUserSearchPlaceholder": "搜尋媒體伺服器用戶",
   "settings.mediaServerUserSearchFailed": "搜尋媒體伺服器用戶失敗。",
   "settings.mediaServerUserPickerEmpty": "找不到媒體伺服器用戶。",
   "settings.mediaServerUserPickerServerEmpty": "在此伺服器上找不到用戶。",
   "settings.previousExternalAccountInvites": "過往邀請",
-  "settings.noExternalAccountInvites": "尚無外部帳號邀請。",
+  "settings.noExternalAccountInvites": "尚無外部帳戶邀請。",
   "settings.externalAccountInviteStatusDisabled": "已停用",
   "settings.externalAccountInviteStatusLoggedIn": "已登入",
   "settings.externalAccountInviteStatusPending": "等待中",
@@ -565,6 +1842,66 @@ const zh_HK: LocaleDictionary = {
   "settings.users": "用戶",
   "settings.indexers": "索引器",
   "settings.indexerSearch": "索引器搜尋",
+  "settings.indexerClients": "客戶端管理",
+  "indexerClients.endpoints": "端點",
+  "indexerClients.existing": "索引器客戶端",
+  "indexerClients.none": "尚無索引器客戶端。",
+  "indexerClients.key": "密鑰",
+  "indexerClients.protocol.newznab": "Newznab",
+  "indexerClients.protocol.torznab": "Torznab",
+  "indexerClients.rotateConfirmTitle": "要輪替 {{name}} 的密鑰嗎？",
+  "indexerClients.revokeConfirmTitle": "要撤銷 {{name}} 的密鑰嗎？",
+  "indexerClients.mfaTitle": "驗證以變更索引器客戶端",
+  "indexerClients.mfaDescription":
+    "請輸入驗證器或復原代碼，以繼續變更索引器客戶端。",
+  "indexerClients.secretOnce": "請立即儲存此密鑰。它不會再次顯示。",
+  "indexerClients.apiKey": "API 密鑰",
+  "indexerClients.keyActive": "密鑰有效",
+  "indexerClients.keyRevoked": "密鑰已撤銷",
+  "indexerClients.lastUsed": "上次使用",
+  "indexerClients.never": "從未",
+  "indexerClients.outcome.caps": "已準備功能回應",
+  "indexerClients.outcome.search": "已準備搜尋回應",
+  "indexerClients.outcome.partial": "已準備部分搜尋回應",
+  "indexerClients.outcome.artifact": "已取得下載",
+  "indexerClients.outcome.refused": "請求被拒絕",
+  "indexerClients.outcome.unavailable": "請求暫時無法使用",
+  "indexerClients.outcome.failed": "請求失敗",
+  "indexerClients.outcome.unknown": "無法取得結果",
+  "indexerClients.edit": "編輯客戶端",
+  "indexerClients.rotate": "輪替密鑰",
+  "indexerClients.revoke": "撤銷密鑰",
+  "indexerClients.create": "建立客戶端",
+  "indexerClients.name": "客戶端名稱",
+  "indexerClients.protocols": "允許的協定",
+  "indexerClients.grants": "已授權的索引器",
+  "indexerClients.allCategories": "允許此索引器上的所有分類",
+  "indexerClients.grantAll": "授權所有索引器",
+  "indexerClients.grantIndexer": "索引器",
+  "indexerClients.granted": "已授權",
+  "indexerClients.grantAllCategories": "所有分類",
+  "indexerClients.enableRequiresKey": "啟用此客戶端前請先輪替密鑰。",
+  "indexerClients.error.enableRequiresKey":
+    "此客戶端的密鑰已撤銷。啟用前請先輪替密鑰。",
+  "indexerClients.categories": "允許的分類",
+  "indexerClients.noCategories":
+    "未選取任何分類：此索引器不會向客戶端傳回任何結果。",
+  "indexerClients.save": "儲存客戶端",
+  "indexerClients.keyChangeWarning":
+    "目前的密鑰及其擷取連結會立即失效。請以新密鑰更新工具以恢復存取。",
+  "indexerClients.error.session":
+    "請以您的帳戶登入以管理索引器客戶端。本機 IP 略過登入不涵蓋客戶端密鑰。",
+  "indexerClients.error.permissions": "管理索引器客戶端需要所有應用程式權限。",
+  "indexerClients.error.key": "客戶端密鑰無效、已撤銷或已停用。",
+  "indexerClients.error.unavailable": "無法使用索引器客戶端管理。",
+  "indexerClients.error.missing": "此客戶端已不存在。請重新整理客戶端清單。",
+  "indexerClients.error.changed":
+    "此客戶端已變更。請重新整理客戶端清單，並在儲存前重新開啟它。",
+  "indexerClients.error.name":
+    "請輸入 1 至 120 位元組、不含控制字元的客戶端名稱。",
+  "indexerClients.error.grant":
+    "請各選取一次現有的個別索引器，並設定有效的分類限制。",
+  "indexerClients.error.revision": "此客戶端的修訂容量已用盡。",
   "settings.proxies": "代理",
   "settings.proxyUsername": "用戶名",
   "settings.proxyPassword": "密碼",
@@ -644,8 +1981,6 @@ const zh_HK: LocaleDictionary = {
   "status.editingProxy": "正在編輯代理 {{name}}。",
   "status.proxyHostKeyReset":
     "已重設 {{name}} 的主機密鑰。下次連接會重新固定。",
-  "settings.proxyEndpointHelpHttp3":
-    "https://host:port（預設為 443）。使用帶有已驗證 TLS 的 QUIC 上 HTTP/3 CONNECT。指派索引器以測試路由。",
   "settings.proxyEndpointHelpWireguard":
     "wireguard://主機:連接埠。省略連接埠時使用 51820。",
   "settings.proxyPrivateKeyHelpWireguard":
@@ -754,15 +2089,34 @@ const zh_HK: LocaleDictionary = {
   "settings.libraryDeleteButton": "刪除媒體庫",
   "settings.libraryDeleteConfirm":
     "確定要刪除 {{name}} 嗎？硬碟上的媒體文件不會被移除。",
+  "settings.libraryRemoveRootsTitle": "移除根目錄",
+  "settings.libraryRemoveRootsConfirm":
+    "移除 {{paths}} 也會從目錄中移除其下的所有作品。磁碟上的媒體檔案不會被移除。",
+  "settings.libraryRemoveRootsEntry": "{{path}}（{{count}} 個作品）",
+  "settings.libraryRemoveRootsEntry.one": "{{path}}（{{count}} 個作品）",
+  "settings.libraryRootsRemovedTitles":
+    "已儲存媒體庫。從目錄中移除的作品：{{count}}。",
   "settings.libraryEmpty": "無可用媒體庫。",
   "settings.libraryCreated": "已建立媒體庫。",
   "settings.librarySaved": "已儲存媒體庫。",
   "settings.libraryDeleted": "已刪除媒體庫。",
   "settings.librarySaveFailed": "儲存媒體庫失敗。",
   "settings.libraryDeleteFailed": "刪除媒體庫失敗。",
+  "settings.libraryDeleteQueued":
+    "正在刪除媒體庫。在其作品移除之前，它仍會列出。",
+  "settings.libraryDeleteProgressClearing":
+    "正在清除作品紀錄：{{processed}} / {{total}}",
+  "settings.libraryDeleteProgressDeleting":
+    "正在移除作品：{{processed}} / {{total}}",
   "settings.librarySettingsLoadFailed": "無法載入媒體庫設定。",
   "settings.libraryRequiredAudioLabel": "必要的音訊",
   "settings.libraryEffectiveAudio": "實際生效：{{value}}",
+  "settings.libraryEffectiveValue": "實際值：{{value}}",
+  "settings.searchLanguages": "發行搜尋語言",
+  "settings.searchLanguagesHelp":
+    "也要依序搜尋的發行名稱語言。自動搜尋會依序退而使用它們；互動式搜尋會全部嘗試。",
+  "settings.searchAliases": "自訂發行名稱",
+  "settings.searchAliasesHelp": "以分號分隔名稱",
   "settings.libraryMetadataLanguageLabel": "元數據語言",
   "settings.libraryEffectiveMetadataLanguage": "實際生效：{{value}}",
   "settings.librarySeasonFoldersLabel": "季度資料夾",
@@ -838,7 +2192,10 @@ const zh_HK: LocaleDictionary = {
   "jobs.loadingRecentRuns": "正在載入最近的運行...",
   "jobs.noRunsYet": "尚無運行記錄。",
   "jobs.healthCheckIssues": "健康檢查問題",
+  "jobs.fullHashBackfillFailures": "無法計算雜湊的檔案",
+  "jobs.fullHashBackfillFailuresMore": "…還有 {{count}} 個未列出",
   "jobs.nextRunPrefix": "下次運行：{{value}}",
+  "jobs.nothingToDo": "沒有需要處理的項目，已檢查 {{value}}",
   "jobs.startedAt": "開始於 {{value}}",
   "jobs.completedAt": "完成於 {{value}}",
   "jobs.failedToTrigger": "觸發任務失敗",
@@ -848,6 +2205,9 @@ const zh_HK: LocaleDictionary = {
   "jobs.column.lastRun": "上次運行",
   "jobs.column.status": "狀態",
   "jobs.action.run": "運行",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "此排程已不再有效，因此指令碼不會依此排程執行。請編輯指令碼以選擇新的排程。",
+  "jobs.scheduleReason.unknown": "無法評估此排程，因此指令碼不會依此排程執行。",
   "jobs.action.runNow": "立即運行",
   "jobs.cancelSearchRequested":
     "已請求取消。當前搜尋步驟完成後，其餘步驟將停止。",
@@ -861,11 +2221,36 @@ const zh_HK: LocaleDictionary = {
   "jobs.status.completed": "已完成",
   "jobs.status.warning": "警告",
   "jobs.status.failed": "失敗",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
+    "{{workspaces}} 個下載工作區保留了 {{bytes}} 位元組的已解壓縮內容",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
+    "{{blocked}} 個下載每次嘗試都解壓縮失敗；請重試其導入以再試一次",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
+    "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 Scryer 建立，已保留原處",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "計劃啓動",
   "jobs.triggerSource.scheduledInterval": "計劃間隔",
   "jobs.triggerSource.scheduledDaily": "每日排程",
   "jobs.triggerSource.systemInternal": "系統內部",
+  "jobs.builtin.title": "工作排程",
+  "jobs.custom.title": "您的工作",
+  "jobs.custom.description": "依排程或隨需執行的指令碼。",
+  "jobs.custom.add": "新增工作",
+  "jobs.custom.addTitle": "新增工作",
+  "jobs.custom.editTitle": "編輯工作",
+  "jobs.custom.editorDescription":
+    "撰寫指令碼或指向磁碟上的指令碼，然後選擇執行時間。",
+  "jobs.custom.empty": "尚無工作。新增指令碼以依排程執行。",
+  "jobs.custom.edit": "編輯工作",
+  "jobs.custom.enable": "啟用工作",
+  "jobs.custom.disable": "停用工作",
+  "jobs.custom.disabled": "已停用",
+  "jobs.custom.delete": "刪除工作",
+  "jobs.custom.capturedOutput": "擷取的輸出",
+  "jobs.custom.noOutput": "尚無擷取到輸出的執行。",
+  "jobs.custom.started": "開始時間",
+  "jobs.custom.duration": "時長",
+  "jobs.custom.exitCode": "結束代碼",
   "deletePreview.counting": "正在計算要刪除的檔案...",
   "deletePreview.error": "無法準備刪除預覽。",
   "deletePreview.folderUnknown":
@@ -921,9 +2306,6 @@ const zh_HK: LocaleDictionary = {
   "settings.acquisitionEnabled": "啓用自動獲取",
   "settings.acquisitionEnabledHelp":
     "運行後台獲取循環：收斂搜尋掃描與 RSS 匹配。",
-  "settings.acquisitionUpgradeCooldownHours": "升級冷卻時間（小時）",
-  "settings.acquisitionUpgradeCooldownHoursHelp":
-    "同一項目兩次升級抓取之間的最短時間。",
   "qualityProfile.minUpgradeScoreDelta": "同級最小分數差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同一質素級別的資源必須比當前檔案的分數至少高出此值。",
@@ -934,21 +2316,67 @@ const zh_HK: LocaleDictionary = {
     "多季劇集包所需的最少缺失比例（%）",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "只有當劇集缺失的集數超過此百分比時才考慮多季劇集包。預設 30。設為 0 時任何缺失集都符合；設為 100 時從不選擇多季劇集包。",
-  "settings.acquisitionCrossTierMinDelta": "跨級最小分數差",
-  "settings.acquisitionCrossTierMinDeltaHelp":
-    "更高質素級別的資源必須比當前檔案的分數至少高出此值。",
-  "settings.acquisitionForcedUpgradeDeltaBypass": "強制升級分數差",
-  "settings.acquisitionForcedUpgradeDeltaBypassHelp":
-    "分數提升達到此值時立即升級，繞過冷卻時間。",
   "settings.acquisitionConvergence": "收斂與節奏",
   "settings.acquisitionPollIntervalSeconds": "輪詢間隔（秒）",
   "settings.acquisitionPollIntervalSecondsHelp": "後台獲取循環喚醒的頻率。",
+  "settings.acquisitionWalkIntervalSeconds": "搜尋巡查間隔（秒）",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "多久檢查一次媒體庫中缺少與可升級的媒體，並搜尋一批作品。新增作品、編輯質素設定檔等變更會立即開始巡查。巡查的頻率永遠不會高於輪詢間隔。",
+  "settings.acquisitionWalkIntensity": "搜尋巡查強度",
+  "settings.acquisitionWalkIntensityHelp":
+    "搜尋巡查可使用多少機器資源。當超過 10,000 個項目缺少或低於其標準時，「一般」會自動切換為「安靜」，讓大型媒體庫在背景執行。「積極」永遠不會切換。",
+  "settings.acquisitionWalkIntensity.QUIET":
+    "安靜：約十分之一的時間，一次一個作品",
+  "settings.acquisitionWalkIntensity.NORMAL":
+    "一般：約五分之一的時間，一次兩個作品",
+  "settings.acquisitionWalkIntensity.EAGER": "積極：約一半的時間，一次四個作品",
   "settings.acquisitionMaxScopesPerCycle": "每週期最大評估數",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "單個回填週期的評估上限。實際請求速率由索引器速率限制決定，而非此值。",
   "settings.acquisitionReconvergeDays": "重新收斂間隔（天）",
   "settings.acquisitionReconvergeDaysHelp":
     "0 表示禁用（推薦）：已收斂項目通過 RSS 監控。僅當某個源確實不完整時，作為應急複查啓用。",
+  "settings.movieAvailability": "電影可用性",
+  "settings.libraryMovieAvailabilityDescription":
+    "為此媒體庫覆寫電影媒體類型的可用性設定。每部電影仍可設定自己的最低可用性。",
+  "settings.movieAvailabilityFacetDescription":
+    "自動搜尋何時開始尋找電影。每個電影媒體庫都可覆寫這些設定，每部電影也可設定自己的最低可用性。",
+  "settings.movieDefaultAvailability": "預設最低可用性",
+  "settings.movieDefaultAvailabilityHelp":
+    "套用至每部未設定自己最低可用性的電影。",
+  "settings.movieReleaseMarket": "上映市場",
+  "settings.movieReleaseMarketHelp":
+    "用於選擇院線、數碼與實體發行日期的兩個字母 ISO-3166 國家代碼。",
+  "settings.movieAvailabilityDelay": "可用性偏移（天）",
+  "settings.movieAvailabilityDelayHelp":
+    "負值允許提早取得；正值則延後。零表示從發行日開始。",
+  "settings.movieAvailabilityStatus.available": "可用",
+  "settings.movieAvailabilityStatus.waiting": "等待中",
+  "settings.movieAvailabilityStatus.unknown": "不明",
+  "settings.movieAvailability.known": "已知日期",
+  "settings.movieAvailability.estimated": "預估日期",
+  "settings.movieAvailability.reason.available": "已達到所選門檻。",
+  "settings.movieAvailability.reason.release_dates_unknown": "發行日期尚未知。",
+  "settings.movieAvailability.reason.release_market_refresh_pending":
+    "正在重新整理所選市場的日期。",
+  "settings.movieAvailability.reason.theatrical_release_date_unknown":
+    "院線上映日期不明。",
+  "settings.movieAvailability.reason.home_release_date_unknown":
+    "數碼或實體發行日期不明。",
+  "settings.movieAvailability.reason.home_release_date_unusable":
+    "無法讀取已知的家用發行日期。",
+  "settings.movieAvailability.reason.home_release_date_estimated_worldwide":
+    "依任一市場最早的數碼或實體發行預估。",
+  "settings.movieAvailability.reason.home_release_date_estimated_from_worldwide_theatrical":
+    "依任一市場最早院線上映後 90 天預估。",
+  "settings.movieAvailability.reason.theatrical_release_date_estimated_worldwide":
+    "依任一市場最早的院線上映預估。",
+  "settings.movieAvailability.reason.theatrical_release_date_estimated_from_worldwide_home":
+    "依任一市場最早的家用發行預估。",
+  "settings.movieAvailability.reason.waiting_for_release_date":
+    "等待發行日期。",
+  "settings.movieAvailability.reason.effective_release_date_out_of_range":
+    "實際發行日期超出範圍。",
   "settings.delayProfileExisting": "現有延遲配置",
   "settings.delayProfileNone": "未配置延遲配置。版本將被立即抓取。",
   "settings.delayProfileCreate": "創建配置",
@@ -967,9 +2395,6 @@ const zh_HK: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Torrent 延遲（分鐘）",
   "settings.delayProfileTorrentDelayHelp":
     "抓取前保留 Torrent 版本的時間。0 = 立即抓取。",
-  "settings.delayProfilePreferred": "首選協議",
-  "settings.delayProfilePreferredHelp":
-    "基於分數的跳過僅適用於首選協議的版本。",
   "settings.delayProfileProtocolModeLabel": "協議模式",
   "settings.delayProfileProtocolModeHelp":
     "延遲從索引器發佈版本的時間開始計算。首選協議會在其他條件相同的版本之間進行選擇，並控制跳過延遲的資格。",
@@ -1022,6 +2447,12 @@ const zh_HK: LocaleDictionary = {
   "settings.seedingProfileRatioLabel": "分享率",
   "settings.seedingProfileRatioHelp":
     "達到此分享率時停止做種。留空則遵循下載客戶端本身的限制。",
+  "settings.seedingProfileNameRequired": "請為此設定檔輸入名稱。",
+  "settings.seedingProfileRatioInvalid": "請輸入零或以上的數字，或留空。",
+  "settings.seedingProfileDurationInvalid":
+    "請輸入如 90m、36h、1d 12h 或 2w 的時長，或留空。",
+  "settings.seedingProfileMinimumSeedersInvalid":
+    "請輸入 0 或以上的整數，或留空。",
   "settings.seedingProfileSeedTimeFormatHint":
     "持續時間例如 90m、36h、1d 12h 或 2w。純數字代表分鐘。",
   "settings.seedingProfileSeedTimeLabel": "做種時間",
@@ -1031,9 +2462,9 @@ const zh_HK: LocaleDictionary = {
   "settings.seedingProfileMinimumSeedersUnknownHelp":
     "未回報做種者數量的索引器一律符合資格。",
   "settings.seedingProfileMinimumSeedersRoutingHelp":
-    "僅透過下載客戶端路由項目指派的設定檔不會套用其下限：檢查在選取客戶端之前執行，因此會依序查看索引器的設定檔、從 Prowlarr 匯入的設定檔，最後是預設設定檔。",
+    "僅透過下載客戶端路由項目指派的設定檔不會套用其下限：檢查在選取客戶端之前執行，因此會依序查看索引器的設定檔、從 Prowlarr 導入的設定檔，最後是預設設定檔。",
   "settings.seedingProfileMinimumSeedersInheritHelp":
-    "空白欄位繼承「預設做種者數量下限」設定，而非從 Prowlarr 匯入的值 — 將此設定檔指派給由 Prowlarr 管理的索引器將取代該匯入的下限。",
+    "空白欄位繼承「預設做種者數量下限」設定，而非從 Prowlarr 導入的值 — 將此設定檔指派給由 Prowlarr 管理的索引器將取代該導入的下限。",
   "settings.seedingProfileMinimumSeedersPlaceholder": "留空以使用系統預設值",
   "settings.seedingProfileMinimumSeedersOffBadge": "做種者檢查已關閉",
   "settings.seedingProfileMinimumSeedersBadge": "≥ {{value}} 個做種者",
@@ -1120,15 +2551,14 @@ const zh_HK: LocaleDictionary = {
   "settings.mediaServerConfirmDiscardTitle": "放棄目前的媒體伺服器編輯？",
   "settings.mediaServerConfirmDiscardDescription":
     "您目前的媒體伺服器編輯內容將會遺失。",
-  "settings.mediaServerEnabled": "已啟用媒體伺服器",
   "settings.mediaServerAuthCapabilities": "驗證功能",
   "settings.mediaServerAutoAddEnabled": "自動新增已啟用",
   "settings.mediaServerRefreshOffer":
-    "當 Scryer 匯入、重新命名、刪除或移動媒體時，重新整理此伺服器的媒體庫",
+    "當 Scryer 導入、重新命名、刪除或移動媒體時，重新整理此伺服器的媒體庫",
   "settings.mediaServerRefreshOfferHelp":
     "在「通知」中為此連線訂閱：{{events}}。你可以在那裡更改或移除。",
   "settings.mediaServerRefreshPluginMissing":
-    "匯入後重新整理媒體庫需要此伺服器的通知外掛程式，但尚未安裝。如要安裝，請開啟",
+    "導入後重新整理媒體庫需要此伺服器的通知插件，但尚未安裝。如要安裝，請開啟",
   "settings.mediaServerPathMappings": "路徑對應",
   "settings.mediaServerPathMappingsHelp":
     "若媒體伺服器對媒體資料夾的檢視路徑與 Scryer 不同，請在此設定路徑對應。",
@@ -1143,24 +2573,24 @@ const zh_HK: LocaleDictionary = {
   "settings.watchHistoryIncompleteHelp":
     "在每個已啟用的媒體伺服器都完整讀取之前，生命週期規則會將觀看紀錄視為未知。原因：{{reason}}",
   "settings.watchHistorySignalCount":
-    "來自 {{accounts}} 個已連結帳號的 {{count}} 個已觀看項目",
+    "來自 {{accounts}} 個已連結帳戶的 {{count}} 個已觀看項目",
   "settings.watchHistoryDisabled": "停用時不讀取",
   "settings.watchHistoryStale": "已過期",
   "settings.watchHistoryStaleHelp":
     "在每個已啟用的媒體伺服器近期都完整讀取之前，生命週期規則會將觀看紀錄視為未知。",
-  "settings.watchSyncReason.credentialMissing": "此連線沒有儲存 API 金鑰。",
+  "settings.watchSyncReason.credentialMissing": "此連線沒有儲存 API 密鑰。",
   "settings.watchSyncReason.providerUnsupported":
     "此類媒體伺服器不支援讀取觀看紀錄。",
   "settings.watchSyncReason.baseUrlInvalid":
-    "此連線的基礎 URL 不是可用的位址。",
+    "此連線的基礎 URL 不是可用的地址。",
   "settings.watchSyncReason.plexServerNotSelected":
     "此連線沒有選擇 Plex 伺服器。",
   "settings.watchSyncReason.plexServerUnreachable":
-    "所選的 Plex 伺服器不在帳號清單中，或沒有列出可連線的位址。",
+    "所選的 Plex 伺服器不在帳戶清單中，或沒有列出可連線的地址。",
   "settings.watchSyncReason.plexAccountIdInvalid":
-    "已連結的 Plex 帳號有伺服器無法查詢的 ID。",
+    "已連結的 Plex 帳戶有伺服器無法查詢的 ID。",
   "settings.watchSyncReason.participantIdMissing":
-    "已連結的帳號沒有媒體伺服器用戶 ID。",
+    "已連結的帳戶沒有媒體伺服器用戶 ID。",
   "settings.watchSyncReason.accessDenied": "媒體伺服器拒絕存取。",
   "settings.watchSyncReason.requestRejected": "媒體伺服器拒絕了請求。",
   "settings.watchSyncReason.requestFailed": "無法連線到媒體伺服器。",
@@ -1174,20 +2604,20 @@ const zh_HK: LocaleDictionary = {
   "settings.watchSyncReason.unmappedPlayedMovies":
     "部分已觀看的電影無法對應到媒體庫中的作品。",
   "settings.watchSyncReason.unplacedFavorites":
-    "部分最愛無法對應到媒體庫中的媒體，因此該帳號的最愛不視為已知。",
+    "部分最愛無法對應到媒體庫中的媒體，因此該帳戶的最愛不視為已知。",
   "settings.watchSyncReason.storeFailed": "Scryer 無法儲存讀到的觀看紀錄。",
   "settings.watchSyncReason.sourceUnavailable": "此版本無法讀取觀看紀錄。",
-  "settings.apiKeyConfigured": "API 金鑰已設定",
-  "settings.apiKeyMissing": "缺少 API 金鑰",
+  "settings.apiKeyConfigured": "API 密鑰已設定",
+  "settings.apiKeyMissing": "缺少 API 密鑰",
   "settings.plexServerSelected": "已選取 Plex 伺服器",
   "settings.plexServerMissing": "缺少 Plex 伺服器",
   "settings.discoverPlexServers": "探索 Plex 伺服器",
   "settings.plexServer": "Plex 伺服器",
   "settings.plexServerDiscoveryEmpty": "找不到任何 Plex 伺服器。",
   "settings.plexServerDiscoveryRequired": "請先探索並選取 Plex 伺服器。",
-  "settings.setupViaApiKey": "透過 API 金鑰設定",
+  "settings.setupViaApiKey": "透過 API 密鑰設定",
   "settings.loginAsAdmin": "以管理員身分登入",
-  "settings.clearSavedApiKey": "清除已儲存的 API 金鑰",
+  "settings.clearSavedApiKey": "清除已儲存的 API 密鑰",
   "settings.adminUsername": "管理員用戶名稱",
   "settings.adminPassword": "管理員密碼",
   "settings.downloadClientCreate": "儲存下載客戶端",
@@ -1212,40 +2642,36 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "移除已完成",
   "settings.downloadClientRemoveFailed": "移除失敗項",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "「移除失敗項」適用於在用戶端中失敗的下載。Scryer 拒絕匯入的種子一律比照已匯入的處理：做種至目標後由用戶端移除。",
+    "「移除失敗項」適用於在客戶端中失敗的下載。Scryer 拒絕導入的種子一律比照已導入的處理：做種至目標後由客戶端移除。",
   "settings.downloadClientUseSslInfo": "連接此下載客戶端時使用 SSL/TLS。",
-  "settings.downloadClientEnabledInfo":
-    "禁用後，此客戶端在下載路由中將被跳過。",
-  "settings.downloadClientEnabledLabel": "Enable download client",
-  "settings.downloadClientFilesystemPathMapping":
-    "Filesystem Path Mapping (Advanced)",
+  "settings.downloadClientFilesystemPathMapping": "檔案系統路徑對應（進階）",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Remote path mappings are rarely needed. Use them only when Scryer and this download client see the same download folder at different filesystem paths.",
+    "很少需要遠端路徑對應。只有在 Scryer 與此下載客戶端以不同的檔案系統路徑看到同一個下載資料夾時才使用。",
   "settings.downloadClientRemotePathMappings": "遠程路徑映射",
   "settings.downloadClientRemotePathMappingsHelp":
     "將下載客戶端在其容器或主機內報告的路徑映射到 Scryer 可讀取的本地路徑。每行輸入一條規則，格式為 REMOTE => LOCAL。",
-  "settings.downloadClientRemotePathMappingsRemoteLabel": "Remote Path",
+  "settings.downloadClientRemotePathMappingsRemoteLabel": "遠端路徑",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
-    "Path reported by the download client.",
-  "settings.downloadClientRemotePathMappingsLocalLabel": "Local Path",
+    "下載客戶端回報的路徑。",
+  "settings.downloadClientRemotePathMappingsLocalLabel": "本機路徑",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Path Scryer should use on this machine.",
-  "settings.downloadClientRemotePathMappingsAdd": "Add Mapping",
+    "Scryer 在此機器上應使用的路徑。",
+  "settings.downloadClientRemotePathMappingsAdd": "新增對應",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "No path mappings configured yet. Add one only if Scryer cannot read the path reported by the download client.",
-  "settings.downloadClientRemotePathMappingsExampleLabel": "Example",
+    "尚未設定路徑對應。只有在 Scryer 無法讀取下載客戶端回報的路徑時才新增。",
+  "settings.downloadClientRemotePathMappingsExampleLabel": "範例",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
-    "Remote Path is required when a mapping row is present.",
+    "有對應列時，遠端路徑為必填。",
   "settings.downloadClientRemotePathMappingsLocalRequired":
-    "Local Path is required when a mapping row is present.",
+    "有對應列時，本機路徑為必填。",
   "settings.downloadClientRemotePathMappingsLocalAbsolute":
-    "Local Path must be an absolute path.",
+    "本機路徑必須是絕對路徑。",
   "settings.downloadClientRemotePathMappingsRemoteDuplicate":
-    "Remote Path duplicates another mapping in this client.",
+    "遠端路徑與此客戶端中的另一個對應重複。",
   "settings.downloadClientSabnzbdAuthHelp":
-    "SABnzbd supports either an API key or username/password. For Decypharr, this is typically host :8282, URL base /sabnzbd, username = your Arr URL, password = your Arr token.",
+    "SABnzbd 支援 API 密鑰或用戶名稱／密碼。若為 Decypharr，通常為主機 :8282、URL 基礎路徑 /sabnzbd、用戶名稱 = 您的 Arr URL、密碼 = 您的 Arr 權杖。",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "For NzbDav, point SAB-compatible completed downloads at the mounted completed-symlinks path, make sure Scryer can read that mount locally, and add remote path mappings if NzbDav reports a different visible path.",
+    "若為 NzbDav，請將 SAB 相容的已完成下載指向掛載的 completed-symlinks 路徑，確認 Scryer 可在本機讀取該掛載，若 NzbDav 回報不同的可見路徑，請新增遠端路徑對應。",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "For Decypharr-backed qBittorrent, use your Arr URL as the username and your Arr token as the password.",
   "settings.downloadClientDecypharrFilesystemHelp":
@@ -1264,7 +2690,6 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "啓用",
   "settings.noDownloadClientsFound": "未找到下載客戶端。",
   "settings.indexerRoutingScope": "{{scope}} 的索引器元數據",
-  "settings.indexerRoutingPriority": "優先級",
   "settings.indexerRoutingCategories": "分類",
   "settings.indexerRoutingGloballyEnabled": "全局啓用",
   "settings.indexerRoutingEnabled": "啓用",
@@ -1274,7 +2699,7 @@ const zh_HK: LocaleDictionary = {
   "settings.indexerRoutingCustomCategoryPlaceholder": "索引器 caps 中的數字 ID",
   "settings.indexerRoutingCustomCategoryAdd": "添加",
   "settings.indexerRoutingIndexerCategories": "此索引器還提供",
-  "settings.indexerCategorySeries": "Series",
+  "settings.indexerCategorySeries": "劇集",
   "settings.indexerCategoryMovies": "電影",
   "settings.indexerCategoryOther": "其他",
   "settings.indexerCategoryForeign": "外語",
@@ -1297,7 +2722,7 @@ const zh_HK: LocaleDictionary = {
   "settings.seasonFolderTemplatePlaceholder": "Season {season:00}",
   "settings.seasonFolderTemplateRequired": "季度資料夾範本為必填項。",
   "settings.specialsFolderTemplateLabel": "特別篇資料夾範本",
-  "settings.specialsFolderTemplatePlaceholder": "Specials",
+  "settings.specialsFolderTemplatePlaceholder": "特別篇",
   "settings.specialsFolderTemplateRequired": "特別篇資料夾範本為必填項。",
   "settings.seasonFolderTemplateMustContainSeason":
     "季度資料夾範本必須包含季度標記。",
@@ -1351,6 +2776,15 @@ const zh_HK: LocaleDictionary = {
   "settings.renameFilterChainLabel": "過濾條件鏈",
   "settings.renameTokenTitle": "標題名稱",
   "settings.renameTokenYear": "發行年份",
+  "settings.renameTokenTitleWithYear":
+    "作品名稱後接年份，僅在名稱尚未以年份結尾時加上",
+  "settings.renameTokenTitleWithoutYear": "移除結尾年份的作品名稱",
+  "settings.renameTokenTitleWithArticle":
+    "依中繼資料語言將開頭冠詞移到結尾的作品名稱",
+  "settings.renameTokenTitleFirstCharacter":
+    "依語言感知的冠詞排序後的第一個字母或數字；保留非拉丁字元，否則使用 _",
+  "rename.namingLanguage": "命名語言：{{language}}",
+  "rename.organizingFolderChanges": "變更整理用資料夾的作品：{{count}}",
   "settings.renameTokenQuality": "質素（例如 1080p）",
   "settings.renameTokenEdition": "版本（例如 導演剪輯版）",
   "settings.renameTokenImdbId": "IMDb ID",
@@ -1366,6 +2800,8 @@ const zh_HK: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "影片編碼器（例如 x265）",
   "settings.renameTokenAudioCodec": "音訊編碼器（例如 DTS）",
   "settings.renameTokenAudioChannels": "音訊聲道（例如 5.1）",
+  "settings.renameTokenAudioLanguages": "音軌語言（例如 JPN+ENG）",
+  "settings.renameTokenVideoBitDepth": "影片位元深度（例如 10）",
   "settings.renameTokenSeason": "季號",
   "settings.renameTokenSeasonOrder": "季序（敍事位置）",
   "settings.renameTokenSeasonName": "社群編號下的季名",
@@ -1405,7 +2841,7 @@ const zh_HK: LocaleDictionary = {
   "settings.dateTimeFormatLabel": "日期與時間格式",
   "settings.dateTimeFormatLocale": "遵循瀏覽器語系",
   "settings.dateTimeFormatIso24h": "ISO 8601 (24 小時制)",
-  "settings.dateTimeFormatHelp": "選擇介面中時間戳與日期的顯示格式。",
+  "settings.dateTimeFormatHelp": "選擇界面中時間戳與日期的顯示格式。",
   "settings.historyRetentionTitle": "歷史保留",
   "settings.historyRetentionHelp":
     "這會保留 Scryer 面向用戶的歷史記錄和審計軌跡。更改將在下一次清理運行時生效。",
@@ -1417,12 +2853,12 @@ const zh_HK: LocaleDictionary = {
   "apiExplorer.accessMode": "存取身分",
   "apiExplorer.renameTab": "重新命名分頁",
   "apiExplorer.tabName": "分頁名稱",
-  "apiExplorer.apiKey": "API 金鑰",
+  "apiExplorer.apiKey": "API 密鑰",
   "apiExplorer.oauth": "OAuth 應用程式",
   "apiExplorer.apiKeyHelp":
-    "具備您的應用程式與媒體庫權限，但無互動式帳號存取權。無法使用訂閱。",
+    "具備您的應用程式與媒體庫權限，但無互動式帳戶存取權。無法使用訂閱。",
   "apiExplorer.oauthHelp":
-    "僅具備您的媒體庫權限。無法存取應用程式設定與帳號操作。",
+    "僅具備您的媒體庫權限。無法存取應用程式設定與帳戶操作。",
   "apiExplorer.sessionHelp": "使用您目前的登入階段。無需憑證或客戶端設定。",
   "settings.experimentalFeaturesLabel": "啓用實驗性功能",
   "settings.experimentalFeaturesHelp":
@@ -1430,10 +2866,83 @@ const zh_HK: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "個性化發現",
   "settings.personalizedDiscoveryHelp":
     "將你的媒體庫摘要發送到元數據網關，讓發現頁可以根據你擁有的內容推薦條目。關閉後，發現頁僅使用公共資訊流。",
+  "settings.disabledFacetsLabel": "媒體類型",
+  "settings.disabledFacetsHelp":
+    "為所有人關閉某個媒體類型。它會從導覽、探索、搜尋與選擇器中消失，其搜尋、掃描與重新整理也會停止。已擁有的作品仍可存取。",
+  "settings.disabledFacetsLastEnabled": "至少必須保持一種媒體類型開啟。",
   "settings.srrdbFilenameRecoveryLabel": "通過 srrdb.com 恢復混淆的檔案名",
   "settings.srrdbFilenameRecoveryHelp":
     "當來自 SABnzbd 或 NZBGet 的自動導入包含名稱被混淆的影片檔案時，Scryer 會將每個檔案的 CRC-32 校驗和與大小發送到第三方服務 srrdb.com，以查詢原始檔案名。不會發送有關你的媒體庫或該檔案的其他任何資訊。硬碟上的檔案永遠不會被重命名。",
   "discovery.personalizedDisabled": "此實例已關閉個性化發現。",
+  "discovery.browseBy.action": "動作",
+  "discovery.browseBy.adventure": "冒險",
+  "discovery.browseBy.comedy": "喜劇",
+  "discovery.browseBy.crime": "犯罪",
+  "discovery.browseBy.documentary": "紀錄片",
+  "discovery.browseBy.drama": "劇情",
+  "discovery.browseBy.family": "家庭",
+  "discovery.browseBy.fantasy": "奇幻",
+  "discovery.browseBy.history": "歷史",
+  "discovery.browseBy.horror": "恐怖",
+  "discovery.browseBy.mystery": "懸疑",
+  "discovery.browseBy.romance": "愛情",
+  "discovery.browseBy.science-fiction": "科幻",
+  "discovery.browseBy.thriller": "驚悚",
+  "discovery.browseBy.war": "戰爭",
+  "discovery.browseBy.western": "西部",
+  "discovery.browseBy.sports": "運動",
+  "discovery.browseBy.supernatural": "超自然",
+  "discovery.browseBy.coming-of-age": "成長",
+  "discovery.browseBy.found-family": "羈絆家人",
+  "discovery.browseBy.revenge": "復仇",
+  "discovery.browseBy.heist": "搶案",
+  "discovery.browseBy.time-travel": "時空旅行",
+  "discovery.browseBy.dystopia": "反烏托邦",
+  "discovery.browseBy.cyberpunk": "賽博龐克",
+  "discovery.browseBy.superhero": "超級英雄",
+  "discovery.browseBy.vampire": "吸血鬼",
+  "discovery.browseBy.zombie": "殭屍",
+  "discovery.browseBy.survival": "生存",
+  "discovery.browseBy.space": "太空",
+  "discovery.browseBy.detective": "偵探",
+  "discovery.browseBy.organized-crime": "組織犯罪",
+  "discovery.browseBy.period-drama": "古裝劇",
+  "discovery.browseBy.psychological": "心理",
+  "discovery.browseBy.mythology": "神話",
+  "discovery.browseBy.isekai": "異世界",
+  "discovery.browseBy.mecha": "機甲",
+  "discovery.browseBy.martial-arts": "武術",
+  "discovery.browseBy.music": "音樂",
+  "discovery.browseBy.workplace": "職場",
+  "discovery.browseBy.medical": "醫療",
+  "discovery.browseBy.military": "軍事",
+  "discovery.browseBy.spy": "間諜",
+  "discovery.browseBy.royal-politics": "宮廷權謀",
+  "discovery.browseBy.first-love": "初戀",
+  "discovery.browseBy.forbidden-love": "禁忌之戀",
+  "discovery.browseBy.lgbtq": "LGBTQ+",
+  "discovery.browseBy.samurai": "武士",
+  "discovery.browseBy.magical-girl": "魔法少女",
+  "discovery.browseBy.genreHeading": "依類型瀏覽",
+  "discovery.browseBy.themeHeading": "依主題瀏覽",
+  "discovery.browseBy.titleCount": "{{count}} 個作品",
+  "discovery.railScroll.right": "{{heading}}：向右捲動",
+  "discovery.railScroll.left": "{{heading}}：向左捲動",
+  "discovery.section.seeAll": "查看全部",
+  "discovery.section.seeAllLabel": "查看全部：{{section}}",
+  "discovery.section.backToDiscovery": "返回探索",
+  "discovery.section.titleCount": "{{count}} 個作品",
+  "discovery.section.sortLabel": "排序方式",
+  "discovery.section.sort.relevance": "相關性",
+  "discovery.section.sort.popularity": "熱門程度",
+  "discovery.section.sort.rating": "評分",
+  "discovery.section.sort.releaseDate": "發行日期",
+  "discovery.section.sort.title": "標題",
+  "discovery.section.hideOwned": "隱藏已擁有",
+  "discovery.section.hideRequested": "隱藏已請求",
+  "discovery.section.empty": "沒有符合這些篩選條件的作品。",
+  "discovery.section.loadMore": "載入更多",
+  "discovery.section.preferenceSaveFailed": "無法儲存格狀檢視偏好設定。",
   "discovery.rail.becauseYouLike.action": "因為您喜歡動作",
   "discovery.rail.becauseYouLike.adventure": "因為您喜歡冒險",
   "discovery.rail.becauseYouLike.comedy": "因為您喜歡喜劇",
@@ -1498,12 +3007,12 @@ const zh_HK: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "比對檔案大小以及首尾抽樣內容。更快，但保證更弱。",
   "settings.verificationDepthSaved": "校驗深度已儲存。",
-  "settings.uiSaved": "已儲存介面設定。",
+  "settings.uiSaved": "已儲存界面設定。",
   "settings.historyRetentionValidation":
     "除非永久保留歷史記錄，否則歷史保留天數必須至少為 1。",
   "settings.imageCacheTitle": "圖片快取",
   "settings.imageCacheMaxSizeLabel": "快取大小上限",
-  "settings.imageCacheMbSuffix": "MB",
+  "settings.imageCacheMbSuffix": "MiB",
   "settings.imageCacheEnvOverride": "由環境變數覆寫",
   "settings.imageCacheMaxSizeValidation": "快取大小上限必須是正整數。",
   "settings.clearImageCache": "清除圖片快取",
@@ -1532,10 +3041,10 @@ const zh_HK: LocaleDictionary = {
     "更改為 {{language}} 將以新語言重新下載庫中所有標題的元數據（名稱、描述、排序標題）。這可能需要幾分鐘的時間，具體取決於您的庫大小。界面將立即改變。",
   "settings.languageChangeConfirm": "更改語言",
   "settings.metadataRehydrationStarted": "元數據補充開始。標題將在後台更新。",
+  "theme.label": "主題",
   "theme.light": "淺色",
   "theme.dark": "深色",
   "theme.system": "系統",
-  "theme.switchLabel": "切換主題（當前：{{theme}}）",
   "search.globalPlaceholder": "搜尋電影、劇集、動漫和設定…",
   "search.globalPlaceholderNoLibrary": "搜尋電影、劇集、動漫、設定和操作…",
   "search.overlayPlaceholder": "搜尋電影、劇集、動漫、媒體庫和導航…",
@@ -1590,6 +3099,8 @@ const zh_HK: LocaleDictionary = {
   "search.addConfigInheritLibrary": "繼承媒體庫設定",
   "search.addConfigRootFolder": "根資料夾",
   "search.addConfigSeasonFolder": "季資料夾",
+  "search.addConfigMinAvailabilityNoReleaseDate":
+    "尚不知道發行日期。自動搜尋會等到有日期時才開始。",
   "search.addConfigMonitorType": "監控類型",
   "search.addConfigNoQualityProfiles": "未配置質素配置。",
   "search.seasonFolder.enabled": "啓用",
@@ -1599,6 +3110,8 @@ const zh_HK: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "未來集數",
   "search.monitorType.missingAndFutureEpisodes": "缺失 + 未來集數",
   "search.monitorType.allEpisodes": "所有集數",
+  "search.monitorType.pilot": "試播集",
+  "search.monitorType.allSeasonPilots": "每季第一集",
   "search.monitorType.none": "無",
   "search.monitorType.advanced": "進階",
   "monitorSelection.seasons": "季度",
@@ -1621,13 +3134,13 @@ const zh_HK: LocaleDictionary = {
   "search.request": "請求",
   "search.requesting": "請求中…",
   "search.facetMovie": "電影",
-  "search.facetSeries": "Series",
+  "search.facetSeries": "劇集",
   "search.facetAnime": "動漫",
   "search.metadataSearch": "元數據搜尋",
   "toast.catalogAdded": "已添加到目錄",
   "toast.catalogAddedAutoSearch": "已加入自動搜尋隊列。",
   "toast.releaseGrabbed": "已抓取發行版本",
-  "toast.titleImported": "作品已匯入",
+  "toast.titleImported": "作品已導入",
   "toast.viewInCatalog": "在目錄中查看",
   "label.back": "返回",
   "label.close": "關閉",
@@ -1668,6 +3181,7 @@ const zh_HK: LocaleDictionary = {
   "title.monitorAction": "監控",
   "title.unmonitorAction": "取消監控",
   "title.renameAction": "重新命名",
+  "title.moveAction": "移動",
   "title.filterPlaceholder": "過濾管理的標題",
   "title.loading": "未載入數據",
   "title.noManaged": "此部分沒有標題。",
@@ -1686,6 +3200,7 @@ const zh_HK: LocaleDictionary = {
   "title.hideTitleList": "隱藏清單",
   "title.contextForYouTitle": "從你的資料庫推薦",
   "title.contextForYouTop": "熱門",
+  "title.contextPopular": "熱門",
   "title.contextForYouTopMoviesThisWeek": "本週熱門電影",
   "title.contextForYouTopSeriesThisWeek": "本週熱門劇集",
   "title.contextForYouTopAnimeThisWeek": "本週熱門動畫",
@@ -1708,6 +3223,11 @@ const zh_HK: LocaleDictionary = {
   "title.contextBlockedReleases": "已封鎖的發行版本",
   "title.clearBlockedRelease": "從封鎖名單中移除 {{releaseName}}",
   "title.clearBlockedReleaseHint": "從封鎖名單中移除此版本，以便再次抓取",
+  "title.markedBadFile": "已標記為不良",
+  "title.badFileEntry": "不良檔案（{{size}}）",
+  "title.unmarkBadFile": "取消將 {{releaseName}} 標記為不良檔案",
+  "title.unmarkBadFileAction": "取消不良標記",
+  "title.unmarkBadFileHint": "取消此檔案的標記，讓相同內容可以再次導入。",
   "title.contextAdded": "已添加",
   "title.columns": "直欄",
   "title.toggleColumns": "切換欄位顯示",
@@ -1740,16 +3260,11 @@ const zh_HK: LocaleDictionary = {
   "title.viewModePoster": "海報視圖",
   "title.viewModeGraph": "圖譜視圖",
   "libraryGraph.regionLabel": "媒體庫圖譜",
-  "libraryGraph.sizeByLabel": "大小依據",
-  "libraryGraph.sizeBy.ratingEvidence": "評分依據",
-  "libraryGraph.sizeBy.rating": "評分",
-  "libraryGraph.sizeBy.popularity": "熱門程度",
   "libraryGraph.resetView": "調整圖譜大小",
   "libraryGraph.clustersLabel": "群組",
   "libraryGraph.clusterAroundTitle": "{{title}} 周邊",
   "libraryGraph.unplaced": "未歸類的作品",
   "libraryGraph.collapsedCluster": "{{name}}（{{count}} 部作品）",
-  "libraryGraph.collapseCluster": "摺疊{{name}}",
   "libraryGraph.linkedBy": "關聯原因",
   "libraryGraph.empty": "此視圖中的作品尚未納入媒體庫圖譜。",
   "libraryGraph.edgeKind.semantic": "相似",
@@ -1774,8 +3289,6 @@ const zh_HK: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "推薦分組",
   "libraryGraph.notInLibrary": "不在你的媒體庫",
   "libraryGraph.inLibrary": "在你的媒體庫",
-  "libraryGraph.openTitle": "打開作品",
-  "libraryGraph.exploredGroup": "已探索",
   "libraryGraph.focusedOutsideLibrary": "{{title}}，不在你的媒體庫",
   "libraryGraph.trailLabel": "已探索",
   "libraryGraph.canvasLabel":
@@ -1784,8 +3297,6 @@ const zh_HK: LocaleDictionary = {
   "title.bulkSelectionPanelTitle": "批次選取",
   "title.bulkEditTitle": "編輯選取的作品",
   "title.bulkEditDescription": "將變更套用至 {{count}} 部選取的作品。",
-  "title.editOptionsTitle": "編輯作品選項",
-  "title.editOptionsDescription": "變更 {{name}} 的選項。",
   "title.bulkDeleteTitle": "刪除選取的作品",
   "title.bulkDeleteDescription": "從目錄中移除 {{count}} 部選取的作品。",
   "title.bulkRenameTitle": "重新命名選取的作品",
@@ -1799,7 +3310,6 @@ const zh_HK: LocaleDictionary = {
   "title.seasonsAndEpisodes": "季與劇集",
   "title.noTrackedSeasons": "此作品尚未跟蹤任何季度。",
   "title.fetchingData": "正在獲取數據",
-  "title.filesOnDisk": "硬碟上的檔案",
   "title.files": "檔案",
   "title.noFilesTracked": "沒有已跟蹤的檔案。",
   "title.noFilesTrackedHint": "運行一次資料庫掃描以檢測硬碟上的檔案。",
@@ -1831,13 +3341,25 @@ const zh_HK: LocaleDictionary = {
     "{{count}} 個索引器只搜尋了部分，已超出查詢配額：{{names}}",
   "title.contextReleaseSearchIndexerRetryAfter":
     "{{name}}：{{seconds}} 秒後可再次查詢",
+  "title.contextReleaseSearchUnroutable.noUsenetClient":
+    "已隱藏 {{count}} 個 Usenet 發行，沒有已啟用的 Usenet 下載客戶端：{{names}}",
+  "title.contextReleaseSearchUnroutable.noTorrentClient":
+    "已隱藏 {{count}} 個 Torrent 發行，沒有已啟用的 Torrent 下載客戶端：{{names}}",
+  "title.contextReleaseSearchUnroutable.noHttpClient":
+    "已隱藏 {{count}} 個直接下載發行，沒有已啟用的 HTTP 下載客戶端：{{names}}",
+  "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable":
+    "已隱藏 {{count}} 個 Usenet 發行，某個已啟用下載客戶端的插件未載入：{{names}}",
+  "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable":
+    "已隱藏 {{count}} 個 Torrent 發行，某個已啟用下載客戶端的插件未載入：{{names}}",
+  "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable":
+    "已隱藏 {{count}} 個直接下載發行，某個已啟用下載客戶端的插件未載入：{{names}}",
+  "title.contextReleaseSearchUnroutable.unknown":
+    "已隱藏 {{count}} 個發行，沒有已啟用的下載客戶端接受它們：{{names}}",
   "title.noReleasesFound": "未找到 {{name}} 的發佈資源。",
   "title.searchNeedsDownloadClientTitle": "搜尋需要下載客戶端",
   "title.searchNeedsDownloadClientDescription":
     "在此標題頁面使用搜索或交互式搜尋之前，請先配置至少一個下載客戶端。",
   "title.searchNeedsDownloadClientAction": "打開下載客戶端",
-  "title.blockedReleases": "已阻止的發佈資源",
-  "title.noBlockedReleases": "此電影沒有記錄任何已阻止的發佈資源。",
   "title.qualityProfile": "質素配置",
   "title.rootFolder": "根目錄",
   "title.catalogFilters.allRootFolders": "所有根資料夾",
@@ -1849,7 +3371,7 @@ const zh_HK: LocaleDictionary = {
   "title.defaultRootFolder": "預設（{{path}}）",
   "title.inheritDefault": "繼承預設",
   "title.monitoredSection": "監控中的 {{facet}}",
-  "title.searchReleasesAction": "Search Releases",
+  "title.searchReleasesAction": "搜尋發行",
   "title.queueLatest": "加入最新隊列",
   "search.addConfigRequiredAudio": "必需音訊語言",
   "search.addConfigPreferredAudio": "首選音訊語言",
@@ -1857,8 +3379,508 @@ const zh_HK: LocaleDictionary = {
   "search.addConfigAudioRequireNone": "不要求任何語言",
   "title.preferredAudioLanguages": "首選音訊語言",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN": "Scryer 無法識別該音訊語言。",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
+    "自動備份需要備份密鑰。",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "自動備份開啟時無法清除自動備份密鑰。請先關閉自動備份。",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
+    "無法在同一個請求中取代並清除自動備份密鑰。",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
+    "自動備份密鑰至少需要 8 個非空白字元。",
+  "error.reason.SETTINGS_BACKUP_PATH_INVALID": "備份路徑必須是目錄。",
+  "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE": "無法寫入備份路徑。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
+    "無法移除此質素設定檔，因為它是全域預設值。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS":
+    "無法移除此質素設定檔，因為有媒體庫允許將它用於請求。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES":
+    "無法移除此質素設定檔，因為有媒體庫正在使用它。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED":
+    "無法移除此質素設定檔，因為它是某個媒體類型已設定的設定檔。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE":
+    "無法移除此質素設定檔，因為有待處理的媒體請求正在使用它。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE":
+    "無法移除此質素設定檔，因為有作品正在使用它。",
+  "error.reason.SETTINGS_CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER":
+    "無法同時儲存並重設受信任的 Proxy。",
+  "error.reason.SETTINGS_CATALOG_VIEW_COLUMNS_INVALID":
+    "目錄檢視欄位必須符合已儲存的裝置類別與媒體類型。",
+  "error.reason.SETTINGS_CERTIFICATE_BUNDLE_EMPTY":
+    "受信任的憑證組合中沒有可讀取的 X.509 憑證。",
+  "error.reason.SETTINGS_CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN":
+    "啟用表單登入前，請先變更預設管理員密碼。",
+  "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
+    "啟用表單登入前，請先設定一個已啟用的完整管理員登入。",
+  "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
+    "每個週期的收斂範圍上限至少必須為 1。",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "此媒體類型沒有預設媒體庫。",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "預設電影可用性必須是 announced、in_cinemas 或 released 之一。",
+  "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延遲設定檔 ID 為必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
+    "某個延遲設定檔指定了不明的媒體庫。",
+  "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延遲設定檔。",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "每個下載客戶端路由項目都必須指定下載客戶端。",
+  "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
+    "每個受信任的憑證項目都必須恰好包含一個 X.509 憑證。",
+  "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY": "無法建立備份目錄。",
+  "error.reason.SETTINGS_FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE":
+    "無法解析受信任憑證結尾的 PEM 內容。",
+  "error.reason.SETTINGS_FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK":
+    "無法解析受信任憑證的 PEM 區塊。",
+  "error.reason.SETTINGS_FAILED_REMOVE_BACKUP_PATH_PROBE":
+    "無法移除備份路徑探測檔。",
+  "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
+    "SCRYER_DISABLE_DEFAULT_ADMIN 為 true 時無法關閉表單登入，因為免登入執行會使用預設的 admin 帳戶；請先移除該設定並重新啟動。",
+  "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
+    "紀錄保留天數至少必須為 1。",
+  "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
+    "圖片快取大小上限至少必須為 1 MiB。",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "每個索引器路由項目都必須指定索引器。",
+  "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
+    "語言必須是最多 16 個字母、數字或連字號組成的語言代碼。",
+  "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
+  "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
+    "上限為必填，且必須大於零。",
+  "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
+    "至少需要變更一項媒體設定。",
+  "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
+    "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 其中之一。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "「監控特別篇和 OVA」僅適用於動畫媒體庫。",
+  "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
+    "電影表格設定不能包含集數欄。",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
+    "電影可用性設定需要電影媒體庫。",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE":
+    "電影可用性設定需要電影範圍。",
+  "error.reason.SETTINGS_MOVIE_RELEASE_MARKET_INVALID":
+    "電影上映市場必須是兩個字母的 ISO-3166 國家代碼。",
+  "error.reason.SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS":
+    "直譯器必須是絕對路徑，或不含路徑分隔符號的指令名稱。",
+  "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
+    "顏色必須是 #RRGGBB 十六進位色碼。",
+  "error.reason.SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE":
+    "密碼最小長度至少必須為 8。",
+  "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
+    "權限群組無效：其數字群組 ID 超出範圍。",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "此設定不從全局繼承時，請選擇人物誌。",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "「導入時寫入 .plexmatch」僅適用於劇集與動畫。",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "「導入時寫入 .plexmatch」僅適用於劇集與動畫媒體庫。",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "必須指定質素設定檔。",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "此設定不從全局繼承時，請選擇質素設定檔。",
+  "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "有兩個質素設定檔 ID 只有大小寫不同。",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "此質素設定檔 ID 不明確，因為有設定檔 ID 只有大小寫不同。",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_REQUIRED": "質素設定檔 ID 為必填。",
+  "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND": "找不到質素設定檔。",
+  "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "質素設定檔不明。",
+  "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
+    "垃圾桶路徑不安全，或與受管理的媒體重疊。",
+  "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
+    "垃圾桶保留期限必須介於 1 至 3650 天之間。",
+  "error.reason.SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "某個請求質素設定檔不明。",
+  "error.reason.SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE":
+    "重新收斂的保底間隔不能為負數。",
+  "error.reason.SETTINGS_ROOT_FOLDER_PATH_REQUIRED": "根目錄路徑為必填。",
+  "error.reason.SETTINGS_ROOT_REQUIRED": "至少需要一個根目錄。",
+  "error.reason.SETTINGS_SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "季資料夾僅適用於劇集與動漫媒體庫。",
+  "error.reason.SETTINGS_SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME":
+    "季資料夾範本僅支援劇集與動漫。",
+  "error.reason.SETTINGS_SESSION_DURATION_OUT_OF_RANGE":
+    "工作階段期限必須介於 1 至 365 天之間。",
+  "error.reason.SETTINGS_SETTING_VALUE_INVALID":
+    "此設定值無效。權限遮罩需要 3 或 4 位數的八進位數字。",
+  "error.reason.SETTINGS_SOURCE_REQUIRED": "來源為必填。",
+  "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
+    "字幕最低分數百分比必須介於 0 至 100 之間。",
+  "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":
+    "字幕搜尋間隔至少必須為 1 小時。",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE":
+    "字幕同步最大偏移不能為負數。",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE":
+    "字幕同步門檻百分比必須介於 0 至 100 之間。",
+  "error.reason.SETTINGS_TABLE_COLUMN_ORDER_OUT_OF_RANGE":
+    "表格欄位順序必須大於或等於 0。",
+  "error.reason.SETTINGS_TABLE_COLUMN_UNSUPPORTED": "不支援某個表格欄位。",
+  "error.reason.SETTINGS_TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING":
+    "作品圖片快取重新整理已在執行中。",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID":
+    "受信任的憑證組合必須包含 PEM 編碼的 X.509 憑證。",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS":
+    "受信任的憑證組合只能包含 X.509 憑證 PEM 區塊。",
+  "error.reason.SETTINGS_UI_ALL_FACETS_HIDDEN":
+    "至少必須保持一種媒體類型可見。",
+  "error.reason.SETTINGS_ALL_FACETS_DISABLED": "至少必須保持一種媒體類型開啟。",
+  "error.reason.SETTINGS_FACET_DISABLED": "此執行個體已關閉此媒體類型。",
+  "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
+    "表格的欄位設定多次列出同一個欄位。",
+  "error.reason.SETTINGS_VIEW_QUALITY_PROFILES_PERMISSION_DENIED":
+    "您沒有檢視質素設定檔的權限。",
+  "error.reason.SETTINGS_VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED":
+    "您沒有檢視垃圾桶設定的權限。",
+  "error.reason.SETTINGS_VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED":
+    "您沒有檢視驗證設定的權限。",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT":
+    "壓縮檔插件不支援此字幕壓縮檔格式。",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT":
+    "壓縮檔插件的輸出超出輸出根目錄。",
+  "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
+    "字幕壓縮檔中沒有支援的字幕檔案。",
+  "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
+    "檔案太小，無法計算字幕檔案雜湊。",
+  "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
+  "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
+    "沒有設定任何已啟用的字幕提供者。",
+  "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
+    "字幕附屬檔案不得為符號連結。",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
+    "字幕壓縮檔包含太多檔案。",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES":
+    "字幕壓縮檔中有多個排名相同的字幕檔案。",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES":
+    "字幕成品包含太多檔案。",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS":
+    "字幕成品超過巢狀或輸入上限。",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT":
+    "字幕成品展開後超過 128 MiB 上限。",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED":
+    "不支援的字幕成品格式。",
+  "error.reason.SUBTITLES_SUBTITLE_FORMAT_UNSUPPORTED": "不支援的字幕格式。",
+  "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
+    "無效的字幕語言代碼。",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "沒有已安裝的字幕插件支援此提供者類型。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
+    "必須提供至少一個字幕提供者設定欄位。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "字幕提供者設定必須是有效的 JSON 物件。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
+    "字幕提供者設定名稱不得為空。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "找不到字幕提供者設定。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "此字幕提供者尚未設定。",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
+    "字幕提供者類型不得為空。",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":
+    "內容探測期間字幕附屬檔案已變更。",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT":
+    "字幕附屬檔案超過內容探測大小上限。",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_INVALID":
+    "字幕附屬檔案必須是一般檔案。",
+  "error.reason.SUBTITLES_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.WORKFLOW_ACQUISITION_RECEIPT_REQUIRED":
+    "生命週期搜尋需要其取得工作執行的已接受收據。",
+  "error.reason.WORKFLOW_CLEANUP_IDENTITY_REQUIRED":
+    "手動清理需要作品與媒體類型。",
+  "error.reason.WORKFLOW_DOWNLOAD_AWAITING_RETRY_RECONCILIATION":
+    "下載正在等待重試核對。",
+  "error.reason.WORKFLOW_DOWNLOAD_BINDING_CHANGED_DURING_RETRY":
+    "重試期間下載綁定已變更；需要核對。",
+  "error.reason.WORKFLOW_DOWNLOAD_IDENTITY_UNRESOLVED":
+    "此下載尚無穩定的身分；其來源將繼續保留。",
+  "error.reason.WORKFLOW_DOWNLOAD_RETRY_OWNERSHIP_LOST":
+    "下載重試已不再擁有此工作。",
+  "error.reason.WORKFLOW_DOWNLOAD_SUBMISSION_NOT_FOUND": "找不到下載提交。",
+  "error.reason.WORKFLOW_IMPORT_NOT_FOUND": "找不到導入。",
+  "error.reason.WORKFLOW_IMPORT_RELEASE_STALE":
+    "請求釋放期間導入已變更；請重新整理隊列。",
+  "error.reason.WORKFLOW_IMPORT_RETRY_DOWNLOAD_NOT_FOUND":
+    "找不到導入重試的下載。",
+  "error.reason.WORKFLOW_IMPORT_RUNNING":
+    "此下載仍在導入中；完成後再釋放其來源。",
+  "error.reason.WORKFLOW_IMPORT_SOURCES_HELD":
+    "此下載的另一個導入保留了其來源；請重新整理隊列。",
+  "error.reason.WORKFLOW_OPERATION_NOT_FOUND": "找不到作業。",
+  "error.reason.WORKFLOW_PASSWORD_RETRY_AWAITING_RECONCILIATION":
+    "密碼重試正在等待核對；已保留綁定。",
+  "error.reason.WORKFLOW_RETRY_DOWNLOAD_MISMATCH":
+    "重試回應屬於其他下載；需要核對。",
+  "error.reason.WORKFLOW_RETRY_PROGRESS_CONFLICT":
+    "重試回應與觀察到的進度衝突；需要核對。",
+  "error.reason.WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED":
+    "來源清理已擁有此下載。",
+  "error.ruleUnknownInputPath":
+    "不明的規則輸入路徑：{{path}}。請選擇有文件說明的欄位。",
+  "error.ruleDynamicInputPath":
+    "無法靜態解析此規則輸入路徑：{{path}}。請直接指定欄位名稱。",
+  "error.rulePackageRequired": "規則必須宣告其指派的套件。",
+  "error.ruleInputImportUnsupported":
+    "請直接參照規則輸入，而不是以其他名稱導入。",
   "lists.refusal.routeAudioLanguageUnknown":
     "Scryer 無法識別某條路由的音訊語言。",
+  "lists.refusal.syncCapInvalid": "每次同步最多作品數必須至少為 1。",
+  "lists.refusal.disabled": "此清單已關閉。請開啟後再同步。",
+  "lists.refusal.exclusionIdsRequired": "排除項目至少需要一個 ID。",
+  "lists.refusal.exclusionTitleRequired": "排除項目需要作品名稱。",
+  "lists.refusal.accountRequired": "請選擇已連結的帳戶。",
+  "lists.refusal.accountReconnectRequired": "請重新連結此帳戶以繼續使用。",
+  "lists.refusal.accountProviderMismatch": "該帳戶屬於其他提供者。",
+  "lists.refusal.accountIdentityMissing":
+    "提供者未說明這是誰的帳戶。請重新連結。",
+  "lists.refusal.accountIdentityUnverified": "無法驗證帳戶。請重新連結。",
+  "lists.refusal.accountLinkingUnsupported": "此提供者不支援連結帳戶。",
+  "lists.refusal.accountLinkOriginInvalid": "無法從此地址開始連結帳戶。",
+  "lists.refusal.accountLinksTooMany":
+    "等待完成的帳戶連結過多。請完成其中一個或等待其過期，然後再連結。",
+  "lists.refusal.accountLinkResultInvalid":
+    "提供者的回應無法使用。請重新開始連結。",
+  "lists.refusal.accountLinkIssuerInvalid":
+    "回應並非來自提供者。請重新開始連結。",
+  "lists.refusal.accountKeyUnsupported": "此提供者的帳戶不是以密鑰連結。",
+  "lists.refusal.accountKeyRequired":
+    "此提供者需使用您自己的密鑰連結，但已安裝的提供者插件不會要求密鑰。需要管理員更新插件。",
+  "lists.refusal.accountKeyInvalid":
+    "這看起來不像密鑰。請以單行、不含空格的方式貼上。",
+  "lists.refusal.accountKeyRejected":
+    "提供者不接受該密鑰。請確認已完整複製後再試一次。",
+  "lists.refusal.accountAuthUnavailable": "此伺服器無法使用帳戶連結。",
+  "lists.refusal.accountAuthAccessDenied":
+    "提供者未授予存取權。請重新連結並批准請求。",
+  "lists.refusal.accountAuthAuthorizationFailed":
+    "提供者不接受批准。請重新開始連結。",
+  "lists.refusal.accountAuthBusy":
+    "Scryer 目前正在處理過多的帳戶連結。請稍後再試。",
+  "lists.refusal.accountAuthInstanceUnrecognized":
+    "Scryer 的登入服務無法確認此伺服器。請幾分鐘後再試。若持續發生，管理員應檢查伺服器的時鐘是否正確以及是否能連上互聯網。",
+  "lists.refusal.accountAuthInvalidProviderApp":
+    "此伺服器在提供者處的自有應用程式，其回呼地址與開啟 Scryer 的地址不符。需要管理員在提供者設定中修正。",
+  "lists.refusal.accountAuthInvalidProviderResponse":
+    "提供者的回應無法使用。請重新開始連結。",
+  "lists.refusal.accountAuthInvalidRequest":
+    "連結請求無法使用。請重新開始連結。",
+  "lists.refusal.accountAuthProviderNotConfigured":
+    "此提供者尚未設定帳戶連結。需要管理員完成提供者的設定。",
+  "lists.refusal.accountAuthProviderRejected":
+    "提供者拒絕了連結。請重新開始連結。",
+  "lists.refusal.accountAuthProviderUnavailable":
+    "提供者目前沒有回應。請稍後再試。",
+  "lists.refusal.accountAuthRateLimited":
+    "提供者要求 Scryer 放慢速度。請等候一分鐘後再試。",
+  "lists.refusal.accountAuthReconnectRequired":
+    "提供者已不再接受此登入。請重新開始連結。",
+  "lists.refusal.accountAuthRelayUnavailable":
+    "Scryer 的登入服務目前沒有回應。請稍後再試。",
+  "lists.refusal.accountAuthTransportUnavailable":
+    "此伺服器無法連上提供者。請檢查其互聯網連線後再試一次。",
+  "lists.refusal.accountAuthUnsupported": "此提供者的帳戶無法以此方式連結。",
+  "lists.refusal.accountAuthUnsupportedProviderApp":
+    "此提供者不接受您自己的應用程式。需要管理員從提供者設定中移除它。",
+  "lists.refusal.providerAppUnsupported": "此提供者不接受您自己的應用程式。",
+  "lists.refusal.providerAppRedirectInvalid": "重新導向 URI 不是有效的 URL。",
+  "lists.refusal.providerAppIncomplete":
+    "提供者應用程式需要客戶端 ID、提供者要求時的密鑰，以及有效的帳戶回呼 URI。",
+  "lists.exclusions.addHeading": "排除作品",
+  "lists.exclusions.titleLabel": "作品",
+  "lists.exclusions.titlePlaceholder": "搜尋作品",
+  "lists.exclusions.yearLabel": "年份",
+  "lists.exclusions.kindLabel": "類型",
+  "lists.exclusions.idsLabel": "外部 ID",
+  "lists.exclusions.idsHelp": "以逗號分隔，格式為 source:id。",
+  "lists.exclusions.scopeLabel": "套用於",
+  "lists.exclusions.scopeAll": "所有清單",
+  "lists.exclusions.scopeList": "僅 {{name}}",
+  "lists.exclusions.add": "排除",
+  "lists.exclusions.added": "{{name}} 已從清單中排除。",
+  "lists.exclusions.removed": "{{name}} 可再次由清單新增。",
+  "lists.exclusions.empty": "沒有排除任何作品。",
+  "lists.exclusions.created": "新增時間",
+  "lists.exclusions.remove": "移除 {{name}} 的排除",
+  "lists.exclusions.removeTitle": "要移除 {{name}} 的排除嗎？",
+  "lists.exclusions.removeDescription":
+    "清單可能會在下次同步時再次新增此作品。",
+  "lists.exclusions.deleteCheckbox": "同時從清單中排除",
+  "lists.exclusions.deleteNoIds":
+    "已移除 {{name}}，但它沒有可用於從清單中排除的外部 ID。",
+  "lists.exclusions.deleteFailed":
+    "已移除 {{name}}，但從清單中排除失敗。請在「清單」頁面新增排除。",
+  "lists.exclusions.bulkDeleteNoIds":
+    "已移除的作品中有 {{count}} 個沒有可用於從清單中排除的外部 ID。",
+  "lists.exclusions.bulkDeleteFailed":
+    "將已移除作品中的 {{count}} 個從清單中排除失敗。請在「清單」頁面新增這些排除。",
+  "lists.policy.heading": "成員清單政策",
+  "lists.policy.help": "控制成員的個人清單如何轉為請求。",
+  "lists.policy.empty": "沒有可顯示的成員。",
+  "lists.policy.member": "成員",
+  "lists.policy.requests30d": "清單請求（30 天）",
+  "lists.policy.policy": "政策",
+  "lists.policy.policyFor": "{{name}} 的清單政策",
+  "lists.policy.value.auto": "自動批准",
+  "lists.policy.value.approval": "需要批准",
+  "lists.policy.value.none": "不允許清單",
+  "lists.providerSettings.heading": "提供者設定",
+  "lists.providerSettings.copy": "由此伺服器上來自此提供者的所有清單共用。",
+  "lists.providerSettings.required": "必填",
+  "lists.providerSettings.secretStored": "已儲存",
+  "lists.providerSettings.secretEmpty": "未設定",
+  "lists.providerSettings.secretPlaceholder": "留空以保留已儲存的值",
+  "lists.providerSettings.clearSecret": "清除",
+  "lists.providerSettings.keepSecret": "保留",
+  "lists.providerSettings.save": "儲存設定",
+  "lists.providerSettings.saved": "已儲存提供者設定。",
+  "lists.tab.personal": "個人",
+  "lists.accounts.heading": "您的帳戶",
+  "lists.accounts.copy":
+    "連結帳戶以追蹤您的私人清單與待看清單。只有您能看到您的帳戶與個人清單。",
+  "lists.accounts.connect": "連結",
+  "lists.accounts.installProviders":
+    "請在下方安裝並啟用個人清單提供者，然後在此連結您的帳戶。",
+  "lists.plugins.heading": "清單提供者插件",
+  "lists.accounts.askForProviders":
+    "請管理員安裝並啟用清單提供者插件，以便您連結帳戶並追蹤私人清單或待看清單。",
+  "profile.listAccounts": "個人清單帳戶",
+  "profile.mediaServerAccounts": "媒體伺服器帳戶",
+  "lists.accounts.connected": "已連結",
+  "lists.accounts.reconnect": "重新連結",
+  "lists.accounts.connectAnother": "連結另一個帳戶",
+  "lists.accounts.connectAnotherHint":
+    "提供者會連結目前在該處登入的帳戶。若要新增其他帳戶，請在提供者視窗中登入該帳戶。",
+  "lists.accounts.notConnected": "未連結",
+  "lists.accounts.needsReconnect": "需要重新連結",
+  "lists.accounts.waiting":
+    "請在提供者視窗中完成授權。系統會自動檢查批准狀態。",
+  "lists.accounts.key.checking": "正在向提供者檢查密鑰…",
+  "lists.accounts.key.where": "在哪裡找到它",
+  "lists.accounts.key.private":
+    "您的密鑰會加密儲存在此伺服器上，只用於您自己的清單，且不會再次顯示。",
+  "lists.accounts.key.replace": "儲存新密鑰會取代此帳戶已儲存的密鑰。",
+  "lists.accounts.key.approval": "密鑰被接受後，會開啟提供者視窗讓您批准連結。",
+  "lists.accounts.key.missing": "請先輸入您的密鑰。",
+  "lists.accounts.linkFailed": "帳戶連結失敗。請重新開始以重新連結。",
+  "lists.accounts.pollRetrying":
+    "目前無法檢查批准狀態。將持續嘗試直到工作階段過期。",
+  "lists.accounts.originNotAllowed":
+    "無法從此地址連結帳戶。若 Scryer 是透過公開的容器連接埠、反向 Proxy 或主機名稱存取，請管理員設定 Scryer 的公開 URL；否則請透過 localhost 或其監聽的地址開啟 Scryer。",
+  "lists.accounts.linkExpired":
+    "此帳戶連結工作階段已過期。請從「清單」開始新的連結。",
+  "lists.accounts.popupBlocked":
+    "請允許彈出式視窗以批准此帳戶，然後再連結一次。",
+  "lists.accounts.finishing": "正在完成您的帳戶連結…",
+  "lists.accounts.linked": "帳戶已連結。",
+  "lists.accounts.returnToLists": "返回您的個人清單",
+  "lists.accounts.unlink": "取消連結帳戶",
+  "lists.accounts.confirmUnlink": "確認取消連結",
+  "lists.accounts.unlinkHelp":
+    "取消連結會移除使用此帳戶的訂閱。您媒體庫中的檔案會保留。",
+  "lists.accounts.unlinked": "已取消連結帳戶。",
+  "lists.providerApps.heading": "自訂 OAuth",
+  "lists.providerApps.copy":
+    "預設專案應用程式無需註冊即可使用。您也可以註冊自己的 Trakt、AniList 或 MyAnimeList 應用程式，以便從此執行個體直接連結。",
+  "lists.providerApps.simklDefault": "Simkl 使用預設專案應用程式。",
+  "lists.providerApps.useOwn": "使用您自己的提供者應用程式",
+  "lists.providerApps.clientId": "客戶端 ID",
+  "lists.providerApps.clientSecret": "客戶端密鑰",
+  "lists.providerApps.traktSecretHint":
+    "Trakt 可選填。Trakt 以 PKCE 登入成員；只有舊版 Trakt 應用程式需要密鑰。",
+  "lists.providerApps.redirectUri": "重新導向 URI",
+  "lists.providerApps.redirectHelp":
+    "向提供者註冊此執行個體的 /lists/oauth/callback URL。密鑰留空即保留已儲存的值。",
+  "title.listProvenance.added": "由清單 {{name}} 新增",
+  "title.listProvenance.left": "已離開清單 {{name}}",
+  "script.editor.jobNamePlaceholder": "例如：每晚清理",
+  "script.editor.inline": "內嵌",
+  "script.editor.interpreter": "直譯器",
+  "script.editor.interpreterHelp":
+    "執行指令碼的直譯器。請在「設定 > 指令碼」中設定直譯器路徑。",
+  "script.editor.format": "格式化縮排",
+  "script.editor.formatHelp": "使用所選語言重新縮排指令碼（Shift+Alt+F）。",
+  "script.editor.assistanceHint":
+    "Ctrl+Space：建議 · Tab：縮排 · Shift+Alt+F：格式化縮排",
+  "script.editor.injectedVariable": "Scryer 環境變數",
+  "script.editor.snippet": "語言程式碼片段",
+  "script.editor.env.SCRYER_METADATA":
+    "描述此導入或排程工作的 JSON 中繼資料。請從環境中讀取並以 JSON 解析。",
+  "script.editor.env.SCRYER_EVENT":
+    "啟動指令碼的事件：post_import 或 scheduled_job。",
+  "script.editor.env.SCRYER_FILE_PATH": "導入媒體檔案的完整路徑。",
+  "script.editor.env.SCRYER_FACET":
+    "導入作品的媒體類別：movie、series 或 anime。",
+  "script.editor.env.SCRYER_TITLE_NAME": "導入作品的名稱。",
+  "script.editor.env.SCRYER_TITLE_ID": "導入作品的 Scryer 識別碼。",
+  "script.editor.env.SCRYER_JOB_ID": "排程工作的 Scryer 識別碼。",
+  "script.editor.env.SCRYER_JOB_NAME": "排程工作的名稱。",
+  "script.editor.env.SCRYER_RUN_ID": "此次排程工作執行的識別碼。",
+  "script.editor.env.SCRYER_TRIGGER_SOURCE":
+    "此次工作執行的啟動方式，例如 manual、startup 或 schedule。",
+  "script.editor.inlineHelp": "指令碼會以上方選取的語言執行。",
+  "script.editor.filePathHelp": "Scryer 主機上指令碼的絕對路徑。",
+  "script.editor.selectFile": "選取指令碼檔案",
+  "script.editor.fileRequired": "儲存前請選取指令碼檔案。",
+  "script.editor.required": "名稱與指令碼為必填。",
+  "script.editor.schedule": "排程",
+  "script.language.shell": "Shell",
+  "script.language.python": "Python",
+  "script.language.powershell": "PowerShell",
+  "script.language.batch": "Batch",
+  "script.language.go": "Go",
+  "script.output.filter": "輸出串流",
+  "script.output.filter.combined": "合併",
+  "script.output.filter.stdout": "Stdout",
+  "script.output.filter.stderr": "Stderr",
+  "script.output.stream.stdout": "stdout",
+  "script.output.stream.stderr": "stderr",
+  "script.schedule.kind": "執行方式",
+  "script.schedule.kind.manual": "手動",
+  "script.schedule.kind.interval": "間隔",
+  "script.schedule.kind.daily": "每天",
+  "script.schedule.kind.weekly": "每週",
+  "script.schedule.kind.cron": "Cron",
+  "script.schedule.runOnStartup": "Scryer 啟動時也執行",
+  "script.schedule.manualHelp": "只有在您選擇「立即執行」時才會執行工作。",
+  "script.schedule.every": "每",
+  "script.schedule.unit": "單位",
+  "script.schedule.unit.minutes": "分鐘",
+  "script.schedule.unit.hours": "小時",
+  "script.schedule.unit.days": "天",
+  "script.schedule.minimumInterval": "最短間隔為一分鐘。",
+  "script.schedule.time": "時間",
+  "script.schedule.days": "日期",
+  "script.schedule.day.monday": "週一",
+  "script.schedule.day.tuesday": "週二",
+  "script.schedule.day.wednesday": "週三",
+  "script.schedule.day.thursday": "週四",
+  "script.schedule.day.friday": "週五",
+  "script.schedule.day.saturday": "週六",
+  "script.schedule.day.sunday": "週日",
+  "script.schedule.cronExpression": "Cron 運算式",
+  "script.schedule.cronHelp": "五個欄位：分、時、日、月、星期。",
+  "script.schedule.cronUnreadable": "無法描述此運算式。",
+  "script.schedule.invalid": "排程無效",
+  "script.schedule.nextRuns": "接下來的執行",
+  "script.schedule.describe.everySeconds": "每 {{count}} 秒",
+  "script.schedule.describe.everyMinute": "每分鐘",
+  "script.schedule.describe.everyMinutes": "每 {{count}} 分鐘",
+  "script.schedule.describe.everyHour": "每小時",
+  "script.schedule.describe.everyHours": "每 {{count}} 小時",
+  "script.schedule.describe.everyDay": "每天",
+  "script.schedule.describe.everyDays": "每 {{count}} 天",
+  "script.schedule.describe.daily": "每天 {{time}}",
+  "script.schedule.describe.weekly": "{{days}} {{time}}",
+  "settings.scriptInterpreters.title": "指令碼直譯器",
+  "settings.scriptInterpreters.description":
+    "Scryer 用來執行各語言指令碼的程式。欄位留空則使用 PATH 中找到的程式。",
+  "settings.scriptInterpreters.python": "Python",
+  "settings.scriptInterpreters.powershell": "PowerShell",
+  "settings.scriptInterpreters.batch": "Batch",
+  "settings.scriptInterpreters.go": "Go",
+  "settings.scriptInterpreters.containerHelp":
+    "Scryer 容器映像檔未附帶任何直譯器。請安裝您需要的直譯器，並將這些路徑指向它們。",
+  "settings.scriptInterpreters.powershellHelp":
+    "PowerShell 指令碼以 pwsh（即 PowerShell 7）執行。",
+  "settings.scriptInterpreters.saved": "已儲存直譯器路徑",
   "requests.requestedAudioLanguages": "請求的音訊語言",
   "requests.requestedRequiredAudio": "必需：{{languages}}",
   "requests.requestedPreferredAudio": "首選：{{languages}}",
@@ -1866,7 +3888,6 @@ const zh_HK: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "原始語言（按標題）",
   "title.requiredAudioLanguagesFacetInfo":
     "這些語言是在該方面的發佈選擇和導入驗證期間強制執行的。",
-  "title.requiredAudioResetInherit": "重設為繼承",
   "title.fixMatchHeading": "修復元數據匹配",
   "title.fixMatchAction": "修復匹配",
   "title.fixMatchDescriptionMovie":
@@ -1965,12 +3986,19 @@ const zh_HK: LocaleDictionary = {
   "pendingImports.match": "匹配",
   "pendingImports.alreadyInLibrary": "已存在於此媒體庫",
   "pendingImports.attachToExistingTitle": "關聯至現有作品",
-  "pendingImports.attachSuccess": "已將待處理匯入關聯至 {{name}}。",
-  "pendingImports.ignoredSection": "已忽略的匯入",
+  "pendingImports.attachSuccess": "已將待處理導入關聯至 {{name}}。",
+  "pendingImports.ignoredSection": "已忽略的導入",
   "pendingImports.ignore": "忽略",
-  "pendingImports.ignoreConfirmTitle": "忽略匯入？",
-  "pendingImports.ignoreSuccess": "已忽略 {{name}} 的匯入。",
-  "pendingImports.ignoreFailed": "忽略待處理匯入失敗。",
+  "pendingImports.ignoreConfirmTitle": "忽略導入？",
+  "pendingImports.selectItem": "選取 {{name}}",
+  "pendingImports.selectAll": "選取所有導入",
+  "pendingImports.bulkIgnoreConfirmTitle": "要忽略選取的導入嗎？",
+  "pendingImports.bulkIgnoreConfirmDescription":
+    "要將 {{count}} 個選取的導入移至「已忽略的導入」嗎？",
+  "pendingImports.bulkIgnoreResult":
+    "已忽略 {{ignored}} 個導入；{{failed}} 個失敗。",
+  "pendingImports.ignoreSuccess": "已忽略 {{name}} 的導入。",
+  "pendingImports.ignoreFailed": "忽略待處理導入失敗。",
   "pendingImports.resolveSuccess": "解決了 {{name}} 的待導入問題。",
   "pendingImports.resolveFailed": "無法解決待處理的導入。",
   "pendingImports.prev": "以前的",
@@ -1978,6 +4006,9 @@ const zh_HK: LocaleDictionary = {
   "pendingImports.pageRange": "{{start}}–{{end}} / {{total}}",
   "pendingImports.library": "媒體庫：",
   "pendingImports.knownTitle": "已知作品：",
+  "pendingImports.reason.invalid_title_folder_ownership": "作品資料夾需要復原",
+  "pendingImports.invalidOwnershipHelp":
+    "此作品錯誤地宣告了媒體庫根目錄或其上層目錄。請在「活動」中檢查作品資料夾復原。原始檔案已保留；請勿將檔案移入記錄的根目錄。",
   "pendingImports.reason.title_already_owns_another_folder":
     "作品已擁有另一個資料夾",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -1990,7 +4021,7 @@ const zh_HK: LocaleDictionary = {
     "此作品已分配給 {{folder}}。請將此資料夾的檔案移至該處，或刪除重複的資料夾後重新掃描。",
   "pendingImports.bindEpisodes": "繫結單集",
   "pendingImports.bindPreviewLoadFailed": "載入繫結預覽失敗",
-  "pendingImports.bindFailed": "繫結待處理匯入失敗。",
+  "pendingImports.bindFailed": "繫結待處理導入失敗。",
   "pendingImports.selectAtLeastOneEpisode": "請至少選取一個單集。",
   "pendingImports.loadingEpisodeBindings": "正在載入單集繫結…",
   "pendingImports.parsedHints": "解析提示：",
@@ -2013,8 +4044,10 @@ const zh_HK: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "可選 +{{count}}",
   "nzb.audioLanguageHint": "此發佈在音訊語言偏好中的排名",
   "nzb.noResultsYet": "暫無版本匹配。",
+  "nzb.currentFile": "目前檔案",
   "nzb.searchFailed": "發佈資源搜尋失敗。",
   "nzb.queue": "隊列",
+  "nzb.movieAvailabilityWarning": "自動搜尋正在等待：{{reason}}",
   "nzb.queueAdditionalFile": "作為附加檔案加入隊列",
   "nzb.noConsideredResults": "沒有版本通過質素配置。",
   "nzb.showScoringLog": "顯示評分日誌",
@@ -2025,11 +4058,14 @@ const zh_HK: LocaleDictionary = {
   "nzb.scoringLog": "評分日誌",
   "nzb.total": "總計",
   "media.posterAlt": "{{name}} 海報",
+  "media.posterCountdown.label": "即將刪除",
+  "media.posterCountdown.today": "今日",
+  "media.posterCountdown.tomorrow": "明日",
+  "media.posterCountdown.inDays": "{{count}} 日後",
   "activity.filterBarLabel": "下載活動篩選條件",
-  "activity.import": "匯入",
+  "activity.import": "導入",
   "activity.activity": "活動",
   "activity.history": "歷史記錄",
-  "activity.importFilter.importing": "正在匯入",
   "activity.importFilter.pending": "待處理",
   "activity.importFilter.blocked": "已封鎖",
   "activity.importFilter.failed": "失敗",
@@ -2040,15 +4076,12 @@ const zh_HK: LocaleDictionary = {
   "activity.activityFilter.seeding": "做種中",
   "activity.activityFilter.warning": "警告",
   "activity.historyFilter.all": "全部",
-  "activity.historyFilter.success": "成功",
-  "activity.historyFilter.failed": "失敗",
   "activity.scryerSubmitted": "由 Scryer 提交",
-  "activity.selectAllImportItems": "選取所有匯入項目",
-  "activity.selectImportItem": "選取匯入項目",
+  "activity.selectAllImportItems": "選取所有導入項目",
+  "activity.selectImportItem": "選取導入項目",
   "activity.selectedImportCount": "已選取 {{count}} 個",
-  "activity.importEmpty": "沒有匯入項目。",
+  "activity.importEmpty": "沒有導入項目。",
   "activity.activityEmpty": "沒有進行中的下載。",
-  "activity.historyEmpty": "沒有歷史項目。",
   "activity.queueStale": "隊列資料已過期；顯示上次成功重新整理的結果。",
   "queue.title": "標題",
   "queue.client": "客戶端",
@@ -2064,8 +4097,8 @@ const zh_HK: LocaleDictionary = {
   "queue.state.postProcessing": "後處理中",
   "queue.state.paused": "已暫停",
   "queue.state.completed": "已完成",
-  "queue.state.importedSeeding": "已匯入 · 做種中",
-  "queue.state.importing": "Importing",
+  "queue.state.importedSeeding": "已導入 · 做種中",
+  "queue.state.importing": "正在導入",
   "queue.state.importPending": "待導入",
   "queue.state.waitingForDiskSpace": "等待磁碟空間",
   "activity.refreshTimedOut": "重新整理逾時",
@@ -2073,9 +4106,9 @@ const zh_HK: LocaleDictionary = {
   "activity.retry": "重試",
   "activity.loadMore": "載入更多",
   "activity.staleData": "顯示上次成功的結果。重新整理失敗。",
-  "activity.countUnknown": "匯入關注計數尚無法使用",
+  "activity.countUnknown": "導入關注計數尚無法使用",
   "activity.runningJobs": "長時間執行的工作：{{count}}",
-  "activity.countStale": "匯入關注計數可能已過期",
+  "activity.countStale": "導入關注計數可能已過期",
   "queue.state.importBlocked": "進口受阻",
   "queue.state.warning": "警告",
   "queue.state.failed": "失敗",
@@ -2083,9 +4116,9 @@ const zh_HK: LocaleDictionary = {
   "queue.state.unknown": "未知",
   "queue.manualImport": "手動導入",
   "queue.manualImporting": "正在加入隊列…",
-  "queue.transfer.copying": "Copying",
-  "queue.transfer.extracting": "Extracting",
-  "queue.transfer.finalizing": "Finalizing",
+  "queue.transfer.copying": "正在複製",
+  "queue.transfer.extracting": "正在解壓縮",
+  "queue.transfer.finalizing": "正在完成",
   "queue.manualImportQueued": "手動導入已加入隊列。",
   "queue.manualImportFailed": "手動導入失敗。",
   "queue.manualImportMultipleEpisodes": "此檔案包含多集",
@@ -2135,18 +4168,35 @@ const zh_HK: LocaleDictionary = {
   "queue.assignTitlePlaceholder": "搜尋標題…",
   "queue.assignTitleResults": "匹配的標題",
   "queue.assignTitleEmpty": "未找到匹配的標題。",
+  "queue.assignTitleSearchHint": "輸入作品名稱以搜尋…",
   "queue.assignTitleQueued": "已分配標題。進口將被重新評估。",
   "queue.assignTitleFailed": "分配標題失敗。",
   "queue.assignTitleBeforeImport": "在開始手動導入之前指定標題。",
   "queue.ignore": "忽略",
+  "queue.dismissImportWarning": "關閉警告 — 繼續做種",
+  "queue.resumeImportTracking": "恢復導入追蹤",
+  "queue.state.importDismissed": "已關閉導入警告",
+  "activity.importFilter.dismissed": "已關閉的警告",
+  "queue.importTrackingFailed": "無法變更導入追蹤。",
+  "queue.importDismissedSuccess":
+    "已關閉警告。下載客戶端項目、做種與檔案均未變更。可在「已關閉的警告」中找到它以恢復追蹤。",
+  "queue.importTrackingResumed": "已恢復導入追蹤。一般導入檢查仍然適用。",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
+    "只能關閉被封鎖的導入，也只能恢復已關閉的導入。請重新整理隊列後再試一次。",
+  "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
+    "此下載沒有經過驗證的 Scryer 抓取紀錄。它未被加入封鎖清單或刪除，也未要求替代搜尋。",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
+    "此客戶端項目現在屬於另一個下載。請重新整理隊列後再試一次。",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
+    "此下載已導入、失敗或被忽略，因此其警告無法再變更。",
   "queue.ignoreSuccess": "下載被忽略。",
   "queue.ignoreFailed": "無法忽略下載。",
   "queue.releaseHeldSources": "釋放保留的來源檔案",
   "queue.releaseHeldSourcesConfirmTitle": "釋放保留的來源檔案？",
   "queue.releaseHeldSourcesConfirmDescription":
-    "{{client}} 中的 {{download}} 已完成匯入，但其來源檔案仍被保留。釋放後將解除此下載所有匯入的保留。暫存解壓資料夾僅在其中所有影片均已匯入且沒有其他用途時才會刪除。",
+    "{{client}} 中的 {{download}} 已完成導入，但其來源檔案仍被保留。釋放後將解除此下載所有導入的保留。暫存解壓資料夾僅在其中所有影片均已導入且沒有其他用途時才會刪除。",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}} 設定為移除已完成的下載。Scryer 確認匯入後，此下載及其檔案將從下載器中移除。",
+    "{{client}} 設定為移除已完成的下載。Scryer 確認導入後，此下載及其檔案將從下載器中移除。",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}} 設定為保留已完成的下載，因此此下載將保留在下載器中。",
   "queue.releaseHeldSourcesSuccess": "已釋放保留的來源檔案。",
@@ -2154,34 +4204,34 @@ const zh_HK: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonSubtitlesPending":
     "由於字幕仍需處理，來源檔案被保留。釋放後將停止等待並清除警告。",
   "queue.releaseHeldSourcesReasonSourceCleanupIncomplete":
-    "由於刪除此匯入所取代的檔案未完成，來源檔案被保留。",
+    "由於刪除此導入所取代的檔案未完成，來源檔案被保留。",
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
-    "此下載的壓縮檔解壓失敗，未解壓的壓縮檔從未被匯入。只有在證明每個預期檔案都已匯入時，釋放才會將此下載標記為已匯入，下載器才可能將其移除；從未匯入的內容會一併被移除。",
+    "此下載的壓縮檔解壓失敗，未解壓的壓縮檔從未被導入。只有在證明每個預期檔案都已導入時，釋放才會將此下載標記為已導入，下載器才可能將其移除；從未導入的內容會一併被移除。",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryer 沒有記錄這些來源檔案被保留的原因。只有在證明每個預期檔案都已匯入時，釋放才會將此下載標記為已匯入，下載器才可能將其移除；其中從未匯入的內容會一併被移除。",
+    "Scryer 沒有記錄這些來源檔案被保留的原因。只有在證明每個預期檔案都已導入時，釋放才會將此下載標記為已導入，下載器才可能將其移除；其中從未導入的內容會一併被移除。",
   "queue.releaseHeldSourcesTitles": "此次釋放涉及：{{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}} 會在達到做種要求後移除已完成的下載。Scryer 確認匯入後，此下載及其檔案將在做種結束時移除。",
+    "{{client}} 會在達到做種要求後移除已完成的下載。Scryer 確認導入後，此下載及其檔案將在做種結束時移除。",
   "queue.releaseHeldSourcesClientPolicyUnknown":
     "Scryer 無法確定釋放後 {{client}} 將如何處理此下載。",
   "queue.releaseHeldSourcesAwaitingImport":
-    "已釋放保留的來源檔案。下載尚未完全匯入，因此已返回匯入流程，未移除任何內容。",
+    "已釋放保留的來源檔案。下載尚未完全導入，因此已返回導入流程，未移除任何內容。",
   "queue.releaseHeldSourcesNotSettled":
     "已釋放保留的來源檔案，但無法更新該下載。請再次釋放以完成。",
   "queue.releaseHeldSourcesUnproven":
-    "已釋放保留的來源檔案，但無法證明此下載的每個檔案都已匯入，因此未將其標記為已匯入，也未清理任何內容。請匯入其餘檔案或自行移除此下載。",
+    "已釋放保留的來源檔案，但無法證明此下載的每個檔案都已導入，因此未將其標記為已導入，也未清理任何內容。請導入其餘檔案或自行移除此下載。",
   "queue.releaseHeldSourcesNotSettledNothingCleaned":
     "已釋放保留的來源檔案，但該下載未完成結算，亦未清理任何內容。",
   "queue.releaseHeldSourcesWorkspacesPreserved":
     "部分暫存解壓資料夾已保留：{{reasons}}。",
   "queue.releaseHeldSourcesPreservedNotOwned": "無法確認擁有權",
   "queue.releaseHeldSourcesPreservedUnsafe": "內容異常或無法讀取",
-  "queue.releaseHeldSourcesPreservedHoldsUnimportedVideo": "包含從未匯入的影片",
-  "queue.releaseHeldSourcesPreservedInUse": "其他匯入仍需要",
-  "queue.releaseHeldSourcesPreservedUnverified": "無法確認已匯入的檔案",
+  "queue.releaseHeldSourcesPreservedHoldsUnimportedVideo": "包含從未導入的影片",
+  "queue.releaseHeldSourcesPreservedInUse": "其他導入仍需要",
+  "queue.releaseHeldSourcesPreservedUnverified": "無法確認已導入的檔案",
   "queue.releaseHeldSourcesPreservedRemovalFailed": "移除失敗",
   "queue.releaseHeldSourcesPreservedDownloadNotImported":
-    "未能確認該下載已匯入",
+    "未能確認該下載已導入",
   "queue.releaseHeldSourcesPreservedLookupIncomplete": "無法檢查所有資料夾",
   "queue.markFailedSearchAgain": "封鎖、刪除資料並重新搜尋",
   "queue.markFailedOnly": "封鎖並刪除資料",
@@ -2196,6 +4246,12 @@ const zh_HK: LocaleDictionary = {
   "queue.pauseFailed": "暫停下載失敗。",
   "queue.resume": "恢復",
   "queue.resumeSuccess": "下載已恢復。",
+  "queue.passwordRetryAccepted": "已更新密碼並接受重試。",
+  "queue.passwordRetryRefused": "下載客戶端拒絕了重試。下載已保留。",
+  "queue.passwordRetryUncertain":
+    "重試結果不確定。下載在等待核對期間保留；尚未傳送另一次重試。",
+  "queue.passwordRetryFailed":
+    "無法開始密碼重試。請重新整理工作以檢查其目前狀態。",
   "queue.resumeFailed": "恢復下載失敗。",
   "queue.deleting": "刪除中…",
   "queue.deleteQueued": "移除已加入隊列。",
@@ -2218,6 +4274,8 @@ const zh_HK: LocaleDictionary = {
   "importHistory.retryWithPassword": "使用密碼重試導入",
   "importHistory.passwordRequired": "需要密碼",
   "importHistory.passwordPlaceholder": "壓縮包密碼",
+  "importHistory.showPassword": "顯示密碼",
+  "importHistory.hidePassword": "隱藏密碼",
   "importHistory.retrySuccess": "已開始重新導入",
   "system.title": "系統健康",
   "system.diagnosticsBundle.download": "下載診斷套件",
@@ -2237,8 +4295,6 @@ const zh_HK: LocaleDictionary = {
   "system.auditEmpty": "未找到審計事件。",
   "system.auditTarget": "目標",
   "system.auditStream": "串流",
-  "system.notLoaded": "系統健康狀態未載入。",
-  "system.refreshing": "重新整理中",
   "system.loaded": "系統狀態已載入。",
   "system.notReady": "服務未就緒。",
   "system.serviceReady": "服務已就緒",
@@ -2263,7 +4319,6 @@ const zh_HK: LocaleDictionary = {
   "settings.passwordMinLengthError": "密碼長度必須至少為 {{min}} 個字元。",
   "settings.permissions": "權限",
   "settings.noUsers": "沒有已載入的用戶。",
-  "settings.updatePassword": "更新密碼",
   "settings.temporaryPassword": "暫時密碼",
   "settings.resetPassword": "重設密碼",
   "settings.setTemporaryPassword": "設定暫時密碼",
@@ -2315,7 +4370,7 @@ const zh_HK: LocaleDictionary = {
   "settings.managedByParent": "由上層提供者管理",
   "settings.managesIndexerCount": "管理 {{count}} 個索引器",
   "settings.managedIndexerReadOnly": "此索引器由外部提供者管理，在此處為唯讀。",
-  "settings.managedIndexerReadOnlyShort": "唯讀 (受管理)",
+  "settings.indexerRateLimits": "速率限制",
   "settings.indexerDownloadClient": "下載客戶端",
   "settings.indexerDownloadClientLabel": "{{name}} 的下載客戶端",
   "settings.indexerDownloadClientAutomatic": "自動路由",
@@ -2337,8 +4392,6 @@ const zh_HK: LocaleDictionary = {
     "選取的客戶端目前無法使用。",
   "settings.downloadClientDeleteConfirmDescription":
     "確定要刪除 {{name}} 嗎？任何對應至此客戶端的索引器將恢復為「自動」。",
-  "settings.newPassword": "新密碼",
-  "settings.passwordManagedExternally": "密碼由外部提供者管理",
   "settings.mfa": "多要素驗證 (MFA)",
   "settings.passkey": "通行密鑰",
   "settings.setUp": "已設定",
@@ -2348,7 +4401,7 @@ const zh_HK: LocaleDictionary = {
     "確定要重設 {{name}} 的身份驗證要素嗎？所有活躍登入階段與已註冊的驗證要素都將被撤銷。他們將需要再次使用其主要憑證。若登入政策要求 MFA，他們將需要註冊新的通行密鑰或驗證器；否則下次密碼登入將無需註冊即可成功。",
   "settings.loginEnabled": "已啟用登入",
   "settings.loginDisabled": "已停用登入",
-  "settings.accountOrigin.scryer": "Scryer 帳號",
+  "settings.accountOrigin.scryer": "Scryer 帳戶",
   "settings.accountOrigin.mediaServerLogin": "由 {{provider}} 登入建立",
   "settings.accountOrigin.mediaServerLoginUnknown": "由媒體伺服器登入建立",
   "settings.linkedMediaServer": "已連結 {{provider}}",
@@ -2372,7 +4425,6 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleConfirmDiscardDescription": "您目前的規則編輯內容將會遺失。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源碼",
-  "settings.rulePriority": "優先級",
   "settings.ruleAppliedFacets": "適用類型",
   "settings.ruleAppliedFacetsHelp": "留空則適用於所有媒體類型。",
   "settings.ruleValidating": "驗證中…",
@@ -2382,6 +4434,15 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleLibraryDescription":
     "預置規則，一鍵即可添加。選擇模板以填充編輯器。",
   "settings.ruleLibraryAll": "全部",
+  "settings.scoringNavRules": "規則",
+  "settings.scoringNavCommunity": "社群",
+  "settings.communityRulePacks": "可用的規則包",
+  "settings.communityRulePacksAllInstalled": "所有社群規則包均已安裝。",
+  "settings.rulePackAuthor": "作者",
+  "settings.rulePackInstall": "安裝",
+  "settings.rulePackInstalling": "正在安裝…",
+  "settings.rulePackTagFilter": "標籤過濾器",
+  "settings.rulePackTagFilterAll": "所有條目",
   "settings.ruleLibraryCommunityEmpty":
     "沒有可用的社區規則包。重新整理插件註冊表以檢查新包。",
   "settings.arrImportAction": "從 Arr 導入",
@@ -2395,8 +4456,6 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleAiPromptCopy": "複製提示詞",
   "settings.ruleAiPromptCopied": "已複製",
   "settings.arrImportTitle": "導入 Arr 自訂格式",
-  "settings.arrImportDescription":
-    "貼上 Sonarr 或 Radarr 自訂格式導出內容，以建立新的 Rego 規則草稿。",
   "settings.arrImportSource": "來源應用程式",
   "settings.arrImportJson": "自訂格式 JSON",
   "settings.arrImportJsonPlaceholder": "貼上單一自訂格式或自訂格式數組。",
@@ -2421,12 +4480,8 @@ const zh_HK: LocaleDictionary = {
   "settings.arrImportScoreReasonPreference": "格式名稱表示一種偏好。",
   "settings.arrImportScoreReasonPenalty": "格式名稱識別了不想要的內容。",
   "settings.arrImportScoreReasonExtras": "該格式看似識別了額外附加內容或範例。",
-  "settings.arrImportScoreSuggestionHelp":
-    "建議分數是可編輯的起點。符合的格式會將其分數累加；懲罰扣分可由其他加分抵銷。",
   "settings.arrImportAmbiguousScore":
     "此格式有多個建議分數。請選擇您想套用的分數。",
-  "settings.arrImportBlockScoreHelp":
-    "總分必須高於 -9000 且達到配置的最低分數。強制要求仍然有效。",
   "settings.arrImportTranslate": "翻譯為 Rego",
   "settings.arrImportTranslationFailed":
     "翻譯失敗。您貼上的 JSON 仍可供檢視或重試。",
@@ -2436,6 +4491,110 @@ const zh_HK: LocaleDictionary = {
   "settings.arrImportDraftDescription": "從 Arr 自訂格式 JSON 導入。",
   "settings.arrImportDiagnostics": "翻譯備註",
   "settings.arrImportApply": "使用導入草稿",
+  "settings.arrImportDialogDescription":
+    "將 Sonarr 或 Radarr 的自訂格式導入為評分規則。",
+  "settings.arrImportTabConnect": "連線",
+  "settings.arrImportTabPaste": "貼上 JSON",
+  "settings.arrImportBaseUrl": "基礎 URL",
+  "settings.arrImportApiKey": "API 密鑰",
+  "settings.arrImportStart": "開始導入",
+  "settings.arrImportStartAnother": "再次導入",
+  "settings.arrImportRunning": "正在導入自訂格式…",
+  "settings.arrImportRunFailed": "導入在儲存任何規則之前就已停止。",
+  "settings.arrImportCounts":
+    "{{total}} 個自訂格式：已儲存 {{saved}} 個，待檢閱 {{review}} 個，已略過 {{skipped}} 個，失敗 {{failed}} 個",
+  "settings.arrImportStateSaved": "已儲存，已停用",
+  "settings.arrImportStateNeedsReview": "已儲存，已停用，需要檢閱",
+  "settings.arrImportStateSavedFailedTranslation": "已儲存但未轉換",
+  "settings.arrImportStateSkipped": "已存在，已略過",
+  "settings.arrImportStatePending": "待處理",
+  "settings.arrImportStateFailed": "未導入",
+  "settings.arrImportUnmatchedProfiles":
+    "沒有同名 Scryer 設定檔的質素設定檔：{{names}}",
+  "settings.arrImportDuplicateProfiles":
+    "來源中以不同分數重複出現的質素設定檔名稱：{{names}}",
+  "settings.arrImportDiagnosticAt": "{{message}}（{{location}}）",
+  "settings.maintainerrImportAction": "從 Maintainerr 移轉",
+  "settings.maintainerrImportTitle": "從 Maintainerr 移轉",
+  "settings.maintainerrImportDescription":
+    "Scryer 會讀取執行中 Maintainerr 的規則群組，並將每個群組儲存為一條生命週期規則。",
+  "settings.maintainerrImportBaseUrl": "Maintainerr URL",
+  "settings.maintainerrImportStart": "開始導入",
+  "settings.maintainerrImportStartAnother": "再次導入",
+  "settings.maintainerrImportRunning": "正在導入規則群組…",
+  "settings.maintainerrImportRunningCount":
+    "正在導入規則群組… {{done}} / {{total}}",
+  "settings.maintainerrImportRunFailed": "導入在所有規則群組儲存之前就已停止。",
+  "settings.maintainerrImportCounts":
+    "{{total}} 個規則群組：已儲存 {{saved}} 個，未轉換即儲存 {{untranslated}} 個，已略過 {{skipped}} 個，未導入 {{failed}} 個",
+  "settings.maintainerrImportStateSaved": "已儲存，已停用",
+  "settings.maintainerrImportStateSavedFailedTranslation":
+    "未轉換即儲存，已停用",
+  "settings.maintainerrImportStateSkipped": "已存在，已略過",
+  "settings.maintainerrImportStatePending": "待處理",
+  "settings.maintainerrImportStateFailed": "未導入",
+  "settings.maintainerrImportSeverityError": "未轉換",
+  "settings.maintainerrImportSeverityWarning": "請檢查",
+  "settings.maintainerrImportDiagnostic": "{{severity}}：{{message}}",
+  "settings.maintainerrImportDiagnosticAtRule":
+    "{{severity}}：{{message}}（規則 {{rule}}）",
+  "settings.maintainerrImportCode.groupInvalid":
+    "依 Maintainerr 的組合方式，此群組的規則永遠不會符合。",
+  "settings.maintainerrImportCode.groupRulesDisabled": "此群組未使用規則。",
+  "settings.maintainerrImportCode.groupRulesEmpty": "此群組沒有規則。",
+  "settings.maintainerrImportCode.groupRulesTooMany":
+    "此群組的規則數超過一條生命週期規則可容納的數量。",
+  "settings.maintainerrImportCode.groupMediaTypeUnsupported":
+    "此群組的媒體類型不是 Scryer 會處理的類型。",
+  "settings.maintainerrImportCode.ruleInvalid": "有一條規則格式錯誤。",
+  "settings.maintainerrImportCode.ruleSecondValueMissing":
+    "有一條規則與另一個屬性比較，但該屬性不存在。",
+  "settings.maintainerrImportCode.ruleUsernameMissing":
+    "有一條逐用戶規則未指定用戶。",
+  "settings.maintainerrImportCode.applicationUnknown":
+    "有一條規則讀取 Maintainerr 未列出的應用程式，通常是它未連線的應用程式。",
+  "settings.maintainerrImportCode.propertyUnknown":
+    "有一條規則讀取 Maintainerr 未列出的屬性。",
+  "settings.maintainerrImportCode.propertyUnmapped":
+    "有一條規則讀取 Scryer 沒有對應事實的屬性。",
+  "settings.maintainerrImportCode.propertyCollectionUnsupported":
+    "有一條規則讀取媒體伺服器的系列、播放清單或標籤。",
+  "settings.maintainerrImportCode.propertyLevelUnsupported":
+    "有一條規則讀取 Scryer 只在另一種媒體類型上具有的屬性。",
+  "settings.maintainerrImportCode.comparatorUnsupported":
+    "有一條規則的比較無法在 Scryer 中精確表達。",
+  "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
+    "有一條規則比較日期是否相等，這取決於 Maintainerr 的時區。",
+  "settings.maintainerrImportCode.comparatorPartialListWidens":
+    "有一條規則讀取 Scryer 僅持有部分內容的清單，可能符合 Maintainerr 不會符合的作品。",
+  "settings.maintainerrImportCode.comparatorAbsenceWidens":
+    "有一條規則符合值不存在的情況，而 Scryer 可能缺少 Maintainerr 具有的值。",
+  "settings.maintainerrImportCode.comparatorDateDriftWidens":
+    "有一條規則比較的日期，Scryer 的紀錄可能與 Maintainerr 不同，且方向上可能符合 Maintainerr 不會符合的作品。",
+  "settings.maintainerrImportCode.usernameUnknownWidens":
+    "有一條規則指定的用戶在 Scryer 中不存在，它會符合所有該用戶未播放過的作品。",
+  "settings.maintainerrImportCode.scopeAllLibraries":
+    "在 Maintainerr 中此群組只套用於一個媒體伺服器媒體庫；導入的規則會套用於所有 Scryer 媒體庫。",
+  "settings.maintainerrImportCode.customValueInvalid":
+    "有一條規則的值無法以 Maintainerr 的方式讀取。",
+  "settings.maintainerrImportCode.actionMissing": "此群組沒有動作。",
+  "settings.maintainerrImportCode.actionUnsupported":
+    "此群組的動作在其媒體類型上沒有對應的 Scryer 動作。",
+  "settings.maintainerrImportCode.qualityProfileUnresolved":
+    "此群組的質素設定檔不在 Sonarr 或 Radarr 的清單中。",
+  "settings.maintainerrImportCode.qualityProfileNotInScryer":
+    "沒有 Scryer 質素設定檔與此群組的質素設定檔同名。",
+  "settings.maintainerrImportCode.sourceTooLarge":
+    "轉換後的規則超過生命週期規則的大小上限。",
+  "settings.maintainerrImportCode.sourceInvalid":
+    "轉換後的規則未通過生命週期規則驗證。",
+  "settings.maintainerrImportCode.usernameUnknown":
+    "有一條規則指定的用戶在 Scryer 中不存在，因此對該用戶不會符合任何作品。",
+  "settings.maintainerrImportCode.factApproximate":
+    "有一條規則讀取的 Scryer 事實與 Maintainerr 的略有不同。",
+  "settings.maintainerrImportCode.actionApproximate":
+    "此群組的動作對應到與 Maintainerr 略有不同的 Scryer 動作。",
+  "settings.arrImportDiagnosticAtCondition": "{{message}}（條件 {{number}}）",
   "settings.refTitle": "輸入上下文參考",
   "settings.refSubtitle": "點擊以展開適用於您的 Rego 規則的所有字段完整參考。",
   "settings.refIntro":
@@ -2455,7 +4614,6 @@ const zh_HK: LocaleDictionary = {
   "settings.refReleaseAudio":
     "主要音訊編解碼器（例如 DDP、AAC、TRUEHD、DTSMA）",
   "settings.refReleaseAudioCodecs": "以數組形式列出所有偵測到的音訊編解碼器",
-  "settings.refReleaseGuideFacts": "從發行版本元數據偵測到的指南事實",
   "settings.refReleaseNormalizedTokens": "發行版本解析器產生的已排序規範化標記",
   "settings.refReleaseAudioChannels": "聲道配置（例如 5.1、7.1、2.0）",
   "settings.refReleaseLangsAudio":
@@ -2483,6 +4641,8 @@ const zh_HK: LocaleDictionary = {
   "settings.refStereoEncoding": "由 3D 標記明確佐證時為 mvc；未知時為 null",
   "settings.refReleaseStereoscopyTokens":
     "標準立體標記：stereo:two_d、stereo:three_d、stereo:mixed_2d_3d、stereo:has_3d、stereo:layout:<layout>、stereo:sampling:half/full、stereo:encoding:mvc 與 stereo:<field>_conflict。為空表示未知。原始 normalized_tokens 保留其原意。",
+  "settings.refReleaseRevision":
+    "數字發行修訂版：原始版為 0，PROPER/REPACK/RERIP 為 1，REPACK2 為 2，以此類推",
   "settings.refReleaseIsProper": "發行版本標記為 Proper 時為 true",
   "settings.refReleaseIsRepack": "發行版本標記為 Repack 時為 true",
   "settings.refReleaseIsAiEnhanced": "解析器偵測到 AI 增強編碼標記時為 true",
@@ -2516,6 +4676,45 @@ const zh_HK: LocaleDictionary = {
   "settings.refReleaseThumbsDown": "索引器差評 / 反對票數",
   "settings.refReleaseExtra":
     "插件提供的元數據對象，可透過 input.release.extra.<key> 讀取",
+  "settings.refReleaseProtocol":
+    "下載協定：usenet、torrent 或 http；不明時為 null。在導入及之後重新評分時沿用清單上的值。除非其清單保留了協定中繼資料，否則歷史檔案仍為不明。",
+  "settings.ruleTestListingProtocol": "下載協定",
+  "settings.ruleTestModeLabel": "要測試的內容",
+  "settings.ruleTestModeRelease": "發行名稱",
+  "settings.ruleTestModeStoredFile": "測試已儲存的檔案",
+  "settings.ruleTestStoredFile": "已儲存的檔案",
+  "settings.ruleTestStoredFileHelp":
+    "以檔案本身的大小及抓取時保存的索引器清單事實評分。",
+  "settings.ruleTestStoredFileSelectTitle": "請先選取媒體庫作品",
+  "settings.ruleTestStoredFileLoading": "正在載入檔案…",
+  "settings.ruleTestStoredFilePlaceholder": "選取檔案",
+  "settings.ruleTestStoredFileNone": "此作品或此集沒有檔案",
+  "settings.ruleTestStoredFileFilter": "篩選檔案",
+  "settings.ruleTestStoredFileLoadFailed": "無法載入此作品的檔案。",
+  "settings.ruleTestListingFacts": "清單事實",
+  "settings.ruleTestListingFactsHelp":
+    "選用的索引器清單事實。留空的項目對規則而言為不明（null）。發行的年齡從發布時間計算到現在。",
+  "settings.ruleTestListingPublishedAt": "發布時間",
+  "settings.ruleTestListingPublishedAtPlaceholder":
+    "2024-01-31、2024-01-31T12:00:00Z 或 Wed, 31 Jan 2024 12:00:00 +0000",
+  "settings.ruleTestListingThumbsUp": "讚",
+  "settings.ruleTestListingThumbsDown": "倒讚",
+  "settings.ruleTestListingPasswordProtected": "受密碼保護",
+  "settings.ruleTestListingUnknown": "不明",
+  "settings.ruleTestListingYes": "是",
+  "settings.ruleTestListingNo": "否",
+  "settings.ruleTestListingIndexerLanguages": "索引器語言（以逗號分隔）",
+  "settings.ruleTestListingExtra": "額外屬性（JSON 物件）",
+  "settings.ruleTestListingPublishedAtInvalid":
+    "發布時間必須是日期（2024-01-31）、含秒數與時區的 RFC 3339 時間（2024-01-31T12:00:00Z），或 RFC 2822 日期（Wed, 31 Jan 2024 12:00:00 +0000）。",
+  "settings.ruleTestListingVotesInvalid": "票數必須是零或以上的整數。",
+  "settings.ruleTestListingExtraInvalid": "額外屬性必須是 JSON 物件。",
+  "settings.ruleTestResultRelease": "已評分的發行",
+  "settings.ruleTestResultListingUnknown":
+    "清單事實不明：此檔案是在開始保存清單快照之前掃描、採用或導入的，因此對規則而言每項清單事實皆為 null。",
+  "settings.ruleTestResultAgeDays": "年齡（天）",
+  "settings.ruleTestResultAgeAtGrab": "抓取時 {{days}}",
+  "settings.ruleTestResultCapturedAt": "擷取時間",
   "settings.refSectionProfile": "— 使用中的質素設定檔配置",
   "settings.refProfileId": "設定檔唯一標識符",
   "settings.refProfileName": "設定檔顯示名稱",
@@ -2732,15 +4931,10 @@ const zh_HK: LocaleDictionary = {
   "settings.pp.descriptionLabel": "描述",
   "settings.pp.descriptionPlaceholder": "這個腳本有什麼作用？",
   "settings.pp.scriptType": "腳本類型",
-  "settings.pp.inline": "排隊",
   "settings.pp.filePath": "檔案路徑",
-  "settings.pp.inlineHelp": "輸入要執行的 shell 命令。",
   "settings.pp.filePathHelp": "伺服器上可執行腳本的路徑。",
   "settings.pp.blocking": "阻塞",
   "settings.pp.fireAndForget": "發射即忘",
-  "settings.pp.blockingHelp": "按優先順序運行。下一個腳本等待此腳本完成。",
-  "settings.pp.fireAndForgetHelp":
-    "在背景執行而不阻擋導入流程。若有啟用，輸出仍會被捕獲。",
   "settings.pp.executionMode": "執行模式",
   "settings.pp.timeout": "超時（秒）",
   "settings.pp.timeoutLabel": "超時",
@@ -2748,8 +4942,6 @@ const zh_HK: LocaleDictionary = {
   "settings.pp.priorityHelp": "數字較小的先運行。",
   "settings.pp.facets": "適用於",
   "settings.pp.debug": "捕獲腳本輸出",
-  "settings.pp.debugHelp":
-    "啟用後，每次執行的 stdout 與 stderr 都會被儲存（包含背景執行）。適合用於疑難排解。",
   "settings.pp.runHistory": "運行歷史",
   "settings.pp.noRuns": "尚未執行死刑。",
   "settings.pp.outputNotCaptured":
@@ -2807,7 +4999,8 @@ const zh_HK: LocaleDictionary = {
   "settings.pluginUninstall": "卸載",
   "settings.pluginRevertToBundled": "恢復為內置版本",
   "settings.pluginRevert": "恢復",
-  "settings.pluginUninstallWarning": "刪除此插件將會刪除與其相關的所有設定",
+  "settings.pluginUninstallWarning":
+    "解除安裝此插件會永久刪除它的所有設定。若要保留設定，請改為停用插件。",
   "settings.pluginRevertToBundledWarning":
     "這會移除 '{{name}}' 的已下載覆蓋版本，並恢復為內置插件。",
   "settings.pluginBuiltin": "內置",
@@ -2849,22 +5042,34 @@ const zh_HK: LocaleDictionary = {
   "settings.pluginOptimizedBuildAvailable": "優化構建可用",
   "settings.pluginInstallOptimizedBuild": "安裝優化構建",
   "status.pluginInstalled": "插件'{{name}}'已安裝。",
-  "status.pluginInstallAlreadyInProgress":
-    "外掛程式「{{name}}」已在安裝或升級中。",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Failed to install plugin '{{name}}': the published artifact no longer matches the registry checksum. Refresh the registry or try again later.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Failed to install plugin '{{name}}': the published artifact does not match the registry SDK compatibility metadata. Refresh the registry or try again later.",
+  "status.pluginInstallAlreadyInProgress": "插件「{{name}}」已在安裝或升級中。",
   "status.pluginInstallFailedWithReason":
-    "Failed to install plugin '{{name}}': {{reason}}",
+    "無法安裝插件「{{name}}」：{{reason}}",
   "status.pluginRevertedToBundled": "插件'{{name}}'已恢復為內置版本。",
   "status.pluginUninstalled": "插件'{{name}}'已卸載。",
   "status.pluginUpgraded": "插件'{{name}}'已升級到 v{{version}}。",
-  "status.pluginsUpgradeQueued": "已將 {{count}} 個外掛程式的升級加入隊列。",
+  "status.pluginsUpgradeQueued": "已將 {{count}} 個插件的升級加入隊列。",
   "status.pluginAutoUpdateSettingsSaved": "插件自動更新設定已儲存。",
   "status.pluginToggled": "插件'{{name}}'已{{state}}。",
-  "status.catalogRefreshed": "外掛程式目錄已重新整理。",
+  "status.catalogRefreshed": "插件目錄已重新整理。",
   "form.indexerNamePlaceholder": "我的 Newznab 索引器",
+  "form.indexerRateLimitSeconds": "查詢間的最少秒數",
+  "form.indexerRateLimitSecondsPlaceholder": "無延遲",
+  "form.indexerRateLimitSecondsInvalid":
+    "查詢間的最少秒數必須是整數，留空表示無延遲。",
+  "form.indexerMaxQueriesPerMinute": "每分鐘最多查詢次數",
+  "form.indexerMaxQueriesPerMinutePlaceholder": "無限制",
+  "form.indexerMaxQueriesPerMinuteInvalid":
+    "每分鐘最多查詢次數必須是至少 1 的整數，留空表示無限制。",
+  "form.indexerMaxRequestsPerMonth": "每月最多請求次數",
+  "form.indexerMaxGrabsPerMonth": "每月最多抓取次數",
+  "form.indexerMonthlyLimitPlaceholder": "無限制",
+  "form.indexerMonthlyLimitHelp":
+    "只計算此 Scryer 執行個體觀察到的流量。抓取會在擷取發行前預留，若結果不確定則仍計入。限制於每月 1 日 00:00 UTC 重設。",
+  "form.indexerMaxRequestsPerMonthInvalid":
+    "每月最多請求次數必須是至少 1 的整數，留空表示無限制。",
+  "form.indexerMaxGrabsPerMonthInvalid":
+    "每月最多抓取次數必須是至少 1 的整數，留空表示無限制。",
   "form.providerTypePlaceholder": "提供者類型",
   "form.subtitleProviderValidation": "名稱與提供者類型為必填。",
   "form.subtitleProviderFacetsRequired":
@@ -2885,11 +5090,10 @@ const zh_HK: LocaleDictionary = {
   "qualityProfile.qualityTiersAndArchival": "質素級別與存檔質素",
   "qualityProfile.qualityPreference": "質素偏好",
   "qualityProfile.qualityPreferenceHelp":
-    "最高偏好排在最前。發佈會在判定次序的品質等級步驟中按此次序比較。新層級會新增於最低偏好處。",
+    "最高偏好排在最前。發佈會在判定次序的質素等級步驟中按此次序比較。新層級會新增於最低偏好處。",
   "qualityProfile.moveQualityTierUp": "將 {{value}} 上移",
   "qualityProfile.moveQualityTierDown": "將 {{value}} 下移",
   "qualityProfile.dragQualityTier": "拖曳以重新排序 {{value}}",
-  "qualityProfile.allowedQualityTiers": "允許的質素級別（已選）",
   "qualityProfile.noQualityTiersSelected": "未選擇質素級別。",
   "qualityProfile.removeQualityTier": "移除 {{value}} 質素級別",
   "qualityProfile.addQualityTier": "將 {{value}} 添加到選擇",
@@ -2994,12 +5198,13 @@ const zh_HK: LocaleDictionary = {
   "episode.ova": "OVA",
   "episode.ona": "ONA",
   "episode.alternate": "替代",
-  "seasonSection.seasonPackResults": "季度合集搜尋結果",
+  "seasonSection.seasonSearchResults": "{{season}} 搜尋結果",
   "seasonSection.noEpisodeRecords": "此季度沒有單集記錄。",
   "seriesOverview.selectColumn": "選取",
+  "seriesOverview.layoutSeasonOther": "其他集數",
+  "seriesOverview.officialEpisodeNumber": "官方集數：{{number}}",
   "seriesOverview.selectEpisodeForDelete": "選取 {{name}}",
   "seriesOverview.selectSeasonForDelete": "選取 {{name}} 中的所有單集",
-  "seriesOverview.clearEpisodeSelection": "清除選取",
   "seriesOverview.deleteSelectedEpisodeFiles": "刪除選取的 {{count}} 個檔案",
   "seriesOverview.deleteEpisodeFilesTitle": "刪除選取的單集檔案",
   "seriesOverview.deleteEpisodeFilesDescription":
@@ -3013,7 +5218,20 @@ const zh_HK: LocaleDictionary = {
   "mediaFile.reviewRequired": "需要審查",
   "mediaFile.discReviewInventory":
     "來自最新檢查的標題。在您儲存經過驗證的選擇前，已儲存的選取與單集對應將保持不變。",
-  "mediaFile.score": "評分 {{score}}",
+  "scoring.current": "目前分數",
+  "scoring.score": "分數",
+  "scoring.previous": "先前分數",
+  "scoring.change": "變化",
+  "scoring.decision": "決定",
+  "scoring.manualOverride": "手動選擇",
+  "scoring.needsRefresh": "需要重新整理",
+  "scoring.timeSensitive": "具時效性",
+  "scoring.customRule": "自訂規則",
+  "scoring.systemRule": "系統規則",
+  "scoring.rejected": "已拒絕",
+  "scoring.refreshOne": "重新整理分數",
+  "scoring.refreshSelected": "重新整理分數",
+  "scoring.refreshFailed": "無法重新整理分數。請檢查您的選取項目與權限。",
   "mediaFile.primary": "主要",
   "mediaFile.additional": "附加",
   "mediaFile.makePrimary": "設為主要",
@@ -3118,6 +5336,93 @@ const zh_HK: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由於達到報告上限，省略了部分範圍或警告。",
   "mediaFile.subtitleCount": "{{count}} 個字幕",
   "mediaFile.delete": "刪除檔案",
+  "mediaFile.markBad": "標記為不良",
+  "mediaFile.markBadFile": "標記為不良：{{file}}",
+  "mediaFile.numberedVersion": "檔案版本 {{number}}",
+  "mediaFile.markBadDescription":
+    "將 {{file}} 回報為不良。接下來的處理由回報規則或管理員決定。",
+  "mediaFile.markBadOnly": "僅標記為不良",
+  "mediaFile.markBadOnlyHint":
+    "將檔案保留在磁碟上並標記為不良，使相同的檔案不會再次導入此作品。",
+  "mediaFile.markBadDeleteSearch": "標記為不良、刪除並搜尋",
+  "mediaFile.markBadDeleteSearchHint": "同時請管理員刪除檔案並搜尋替代品。",
+  "mediaFile.markBadReason": "此檔案有什麼問題？",
+  "mediaIssue.reasonLabel": "原因",
+  "mediaIssue.reason.corrupted": "無法播放，或播放時損壞",
+  "mediaIssue.reason.wrongContent": "電影或集數錯誤",
+  "mediaIssue.reason.wrongLanguage": "音訊語言錯誤",
+  "mediaIssue.reason.audioOutOfSync": "音訊不同步",
+  "mediaIssue.reason.poorQuality": "遠低於標示的質素",
+  "mediaIssue.reason.other": "其他問題",
+  "mediaFile.submitBadReport": "提交回報",
+  "mediaFile.markBadSubmitted": "已提交不良媒體回報",
+  "mediaFile.markBadSubmitFailed":
+    "無法提交回報。請確認此版本仍可用後再試一次。",
+  "mediaIssue.reviewTitle": "不良媒體審查",
+  "mediaIssue.reviewHint": "標記為不良的檔案可從其作品的已封鎖發行中取消標記。",
+  "mediaIssue.library": "媒體庫",
+  "mediaIssue.reviewStatus": "審查狀態",
+  "mediaIssue.pending": "待審查",
+  "mediaIssue.approved": "已接受",
+  "mediaIssue.rejected": "已拒絕",
+  "mediaIssue.canceled": "已取消",
+  "mediaIssue.allReports": "所有回報",
+  "mediaIssue.noPending": "此媒體庫沒有等待審查的回報。",
+  "mediaIssue.noReports": "此媒體庫沒有不良媒體回報。",
+  "mediaIssue.reportsFailed": "無法載入回報。請重新整理後再試一次。",
+  "mediaIssue.previousPage": "上一頁",
+  "mediaIssue.nextPage": "下一頁",
+  "mediaIssue.viewReport": "檢視回報",
+  "mediaIssue.hideReport": "隱藏回報",
+  "mediaIssue.episodes": "集數",
+  "mediaIssue.requestedAction": "要求的動作",
+  "mediaIssue.approvedAction": "已採取的動作",
+  "mediaIssue.executionError": "執行錯誤",
+  "mediaIssue.notStarted": "尚未開始任何動作",
+  "mediaIssue.blocked": "已標記為不良",
+  "mediaIssue.deleting": "正在刪除",
+  "mediaIssue.deleteFailed": "刪除失敗",
+  "mediaIssue.noEligibleRelease": "沒有符合條件的替代發行",
+  "mediaIssue.downloadQueued": "已將替代下載加入隊列",
+  "mediaIssue.replacementImported": "已導入替代品",
+  "mediaIssue.searching": "替代搜尋",
+  "mediaIssue.delete": "刪除",
+  "mediaIssue.deleteTitle": "要刪除此檔案並重新搜尋嗎？",
+  "mediaIssue.deleteHint":
+    "檔案會被標記為不良並刪除，連同留在其下載資料夾中的任何副本。接著 Scryer 會搜尋替代品。",
+  "mediaIssue.deleteRecycleHint":
+    "檔案會被標記為不良並移至垃圾桶，連同留在其下載資料夾中的任何副本。接著 Scryer 會搜尋替代品。",
+  "mediaIssue.deletePermanentHint":
+    "垃圾桶已關閉。檔案會被標記為不良並永久刪除，連同留在其下載資料夾中的任何副本。接著 Scryer 會搜尋替代品。",
+  "mediaIssue.deleteAndSearch": "刪除並搜尋",
+  "mediaIssue.markBadKeepFile": "標記為不良，保留檔案",
+  "mediaIssue.markBadTitle": "要將此檔案標記為不良嗎？",
+  "mediaIssue.markBadHint":
+    "檔案會保留在磁碟上。相同的檔案不會再次導入此作品。",
+  "mediaIssue.rejectTitle": "要拒絕此回報嗎？",
+  "mediaIssue.hardLinkedPair":
+    "此檔案與下載資料夾中的副本為硬連結，兩個名稱指向相同的資料。只有兩個名稱都刪除時才會釋放空間。請刪除兩個名稱，或取消。",
+  "mediaIssue.deleteBothNames": "刪除兩個名稱",
+  "mediaIssue.unexpectedPreviewScope":
+    "預覽未精確識別出單一媒體檔案，因此無法刪除此檔案。",
+  "mediaIssue.reviewSaved": "已儲存審查。切換至「所有回報」以查看其執行狀態。",
+  "mediaIssue.recycleBinUnavailable":
+    "垃圾桶已開啟但無法使用，因此未刪除任何內容。請檢查其設定，或將檔案標記為不良並保留。",
+  "mediaIssue.remediationUnavailable": "此回報不符合所選動作的條件。",
+  "mediaIssue.reportedFileChanged":
+    "回報的檔案已與回報不符。請針對目前的檔案提出新的回報。",
+  "mediaIssue.reject": "拒絕",
+  "mediaIssue.rejectHint": "檔案不會被標記為不良，磁碟上的內容也不會變更。",
+  "subtitle.batchProgress": "正在搜尋字幕：已處理 {{completed}} / {{total}}。",
+  "subtitle.batchCompleted":
+    "字幕搜尋完成：已下載 {{downloaded}} 個，{{warnings}} 個項目有警告。",
+  "subtitle.batchRunFailed": "字幕搜尋失敗。請檢查工作詳細資料後重試。",
+  "subtitle.batchSearch": "搜尋字幕",
+  "subtitle.batchQueued": "已在背景將字幕搜尋加入隊列。",
+  "subtitle.batchFailed": "無法將字幕搜尋加入隊列。",
+  "subtitle.batchSelectionInvalid": "請從同一部劇集中選取 1 至 1000 集。",
+  "subtitle.batchLanguagesRequired": "搜尋前請先設定想要的字幕語言。",
+  "subtitle.batchAlreadyRunning": "已有一個逐集字幕批次正在執行。",
   "subtitle.search": "搜尋字幕",
   "subtitle.searching": "搜尋中...",
   "subtitle.download": "下載",
@@ -3159,6 +5464,13 @@ const zh_HK: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "官方順序",
   "settings.releaseNumberingAlternate": "替換順序",
   "settings.releaseNumberingDvd": "DVD 順序",
+  "settings.releaseNumberingHelper": "如何讀取發行名稱中的集數。",
+  "settings.libraryNumberingLabel": "媒體庫編號",
+  "settings.libraryNumberingOfficial": "官方季別",
+  "settings.libraryNumberingCommunity": "社群季別",
+  "settings.libraryNumberingSameAsOfficial": "此劇集與官方相同",
+  "settings.libraryNumberingSwitchTitle": "依新的媒體庫編號重新命名檔案",
+  "settings.libraryNumberingSwitched": "媒體庫編號已變更",
   "settings.monitorSpecialsLabel": "監控特別篇和 OVA",
   "settings.monitorSpecialsDescription": "添加動漫時自動監控特別篇和 OVA",
   "settings.interSeasonMoviesLabel": "季間劇場版",
@@ -3189,7 +5501,7 @@ const zh_HK: LocaleDictionary = {
   "settings.libraryFullHashBackfillTitle": "背景雜湊",
   "settings.libraryFullHashBackfillLabel": "每晚計算檔案雜湊",
   "settings.libraryFullHashBackfillDescription":
-    "每晚讀取此媒體庫中的每個檔案一次，記錄其完整內容雜湊。對於磁碟保持休眠的媒體庫，請關閉此項；之後只會在移動、匯入或檢查需要時才讀取檔案雜湊。",
+    "每晚讀取此媒體庫中的每個檔案一次，記錄其完整內容雜湊。對於磁碟保持休眠的媒體庫，請關閉此項；之後只會在移動、導入或檢查需要時才讀取檔案雜湊。",
   "settings.libraryFullHashBackfillDisableTitle": "關閉夜間雜湊？",
   "settings.libraryFullHashBackfillDisableWarning":
     "停用此項會降低 Scryer 確保某些檔案移動 100% 安全的能力。",
@@ -3210,6 +5522,7 @@ const zh_HK: LocaleDictionary = {
   "settings.plexmatchWriteOnImportDescription":
     "寫入 Plex 提示檔案以實現精確的劇集匹配",
   "settings.minAvailabilityLabel": "最低可用性",
+  "settings.minAvailability.default": "使用媒體庫預設值",
   "settings.minAvailability.announced": "已公佈",
   "settings.minAvailability.in_cinemas": "院線上映中",
   "settings.minAvailability.released": "已發行",
@@ -3238,7 +5551,6 @@ const zh_HK: LocaleDictionary = {
   "status.searchResultsExpired": "搜尋結果已過期，請重新搜尋",
   "status.deleteCatalogConfirm":
     "從目錄中移除 {{name}}？使用下方選項可同時刪除本地檔案。",
-  "status.titleDeleted": "{{name}} 已從目錄中移除。",
   "status.bulkMonitorSuccess": "已監控 {{count}} 部作品。",
   "status.bulkMonitorPartial": "已監控 {{count}} 部作品；{{failed}} 部失敗。",
   "status.bulkMonitorFailed": "監控選取的作品失敗。",
@@ -3260,10 +5572,16 @@ const zh_HK: LocaleDictionary = {
   "status.bulkRenameForbidden": "您沒有在所有選取媒體庫中重新命名作品的權限。",
   "status.titleMatchUpdated": "更新了 {{name}} 的匹配。",
   "status.languageChanged": "界面語言已設定為 {{language}}。",
+  "status.languageSaveFailed":
+    "無法將語言儲存到您的個人檔案；其他瀏覽器會保留目前的語言。",
+  "status.catalogViewSaveFailed":
+    "無法將此配置儲存到您的個人檔案；它只套用於此瀏覽器。",
   "status.editingIndexer": "正在編輯索引器 {{name}}",
   "status.editingDownloadClient": "正在編輯下載客戶端 {{name}}",
   "status.editingSubtitleProvider": "正在編輯字幕提供者 {{name}}",
   "status.deletingUser": "刪除用戶 {{name}}？",
+  "status.deletingUserListsWarning":
+    "此用戶追蹤的清單及其同步紀錄也會一併刪除。",
   "status.userDeleted": "已刪除用戶 {{name}}。",
   "status.userLoginEnabled": "已啟用 {{name}} 的登入功能。",
   "status.userLoginDisabled": "已停用 {{name}} 的登入功能。",
@@ -3287,7 +5605,7 @@ const zh_HK: LocaleDictionary = {
   "status.indexerDeleted": "已刪除索引器 {{name}}。",
   "plugins.failure.invalidConfig": "插件無法使用這些設定。請檢查後再試。",
   "plugins.failure.authFailed":
-    "服務拒絕了登入資料。請檢查 API 金鑰、用戶名稱或密碼。",
+    "服務拒絕了登入資料。請檢查 API 密鑰、用戶名稱或密碼。",
   "plugins.failure.rateLimited": "服務要求 Scryer 放慢請求速度。請稍後再試。",
   "plugins.failure.upstreamUnavailable":
     "無法連接到服務，或服務沒有回應。請檢查地址後再試。",
@@ -3301,7 +5619,7 @@ const zh_HK: LocaleDictionary = {
   "plugins.failure.withDetail": "{{reason}} 詳細資料：{{detail}}",
   "plugins.failure.invalidUsernamePassword":
     "服務拒絕了用戶名稱或密碼。請檢查後再試。",
-  "plugins.failure.invalidApiKey": "服務拒絕了 API 金鑰。請檢查金鑰後再試。",
+  "plugins.failure.invalidApiKey": "服務拒絕了 API 密鑰。請檢查密鑰後再試。",
   "plugins.failure.invalidPasskey":
     "服務拒絕了 Passkey。請檢查 Passkey 後再試。",
   "plugins.failure.invalidCookie":
@@ -3309,7 +5627,7 @@ const zh_HK: LocaleDictionary = {
   "plugins.failure.captchaRequired":
     "服務要求完成驗證碼。請先在其網站登入一次，然後再試。",
   "plugins.failure.twoFactorRequired":
-    "這次登入需要雙重認證碼。請改用 API 金鑰或應用程式密碼。",
+    "這次登入需要雙重認證碼。請改用 API 密鑰或應用程式密碼。",
   "plugins.failure.accountBanned": "服務已封鎖此帳戶。請聯絡該服務解決。",
   "plugins.failure.accountDisabled":
     "服務已停用此帳戶。請在該服務的網站檢查帳戶狀態。",
@@ -3321,7 +5639,7 @@ const zh_HK: LocaleDictionary = {
   "plugins.failure.quotaExceeded":
     "此帳戶在該服務的配額已用完。請等待配額重設或提高上限。",
   "plugins.failure.itemNotFound": "服務上已不再有此項目。",
-  "plugins.failure.downloadRejected": "下載用戶端拒絕了此下載。",
+  "plugins.failure.downloadRejected": "下載客戶端拒絕了此下載。",
   "plugins.failure.pathNotWritable":
     "插件無法寫入設定的資料夾。請確認資料夾存在且可寫入。",
   "plugins.failure.unknown": "插件報告了一個問題：{{code}}",
@@ -3363,6 +5681,10 @@ const zh_HK: LocaleDictionary = {
   "status.autoSearchAllRejected":
     "未找到 {{name}} 的發佈：自動搜尋拒絕了全部 {{count}} 個候選。{{reasons}}",
   "status.queueFailed": "隊列操作失敗。",
+  "status.grabFailed": "抓取失敗。",
+  "status.grabResultUnavailable":
+    "抓取已完成，但其結果已無法取得。請檢查下載隊列。",
+  "status.grabOutcomeUnknown": "無法追蹤抓取至完成。請檢查下載隊列。",
   "status.apiError": "請求失敗",
   "status.permissionDenied": "您沒有執行此操作的權限。",
   "user.created": "已創建用戶 {{name}}。",
@@ -3371,7 +5693,13 @@ const zh_HK: LocaleDictionary = {
   "user.mfaReset": "重設 {{name}} 的驗證要素。",
   "profile.accountInfo": "賬户",
   "profile.appearance": "外觀",
-  "profile.appearanceDescription": "個人化您帳號的 Scryer 外觀樣式。",
+  "profile.facetVisibility": "媒體類型",
+  "profile.facetVisibilityDescription":
+    "選擇哪些媒體類型會出現在導覽、探索、搜尋與選擇器中。您已擁有的作品仍可存取。",
+  "profile.facetVisibilityLastVisible": "至少必須保持一種媒體類型可見。",
+  "profile.facetVisibilityDisabledByAdmin": "管理員已為所有人關閉此媒體類型。",
+  "profile.facetVisibilitySaved": "已儲存媒體類型偏好設定。",
+  "profile.appearanceDescription": "個人化您帳戶的 Scryer 外觀樣式。",
   "profile.highlightColor": "強調色彩",
   "profile.highlightColorHelp": "用於選取項目、當前導覽、徽章及主要操作。",
   "profile.highlightColorCustom": "自訂色彩",
@@ -3386,7 +5714,6 @@ const zh_HK: LocaleDictionary = {
   "color.teal": "藍綠",
   "color.emerald": "祖母綠",
   "color.green": "綠色",
-  "color.amber": "琥珀",
   "color.cyan": "青色",
   "color.rose": "玫瑰紅",
   "color.red": "紅色",
@@ -3402,7 +5729,6 @@ const zh_HK: LocaleDictionary = {
   "profile.passkeys": "通行密鑰",
   "profile.passkeysDescription":
     "新增或移除通行密鑰，以便在您的裝置上更快速地登入。",
-  "profile.passkeysEmpty": "尚未新增任何通行密鑰。",
   "profile.passkeyAdd": "新增通行密鑰",
   "profile.passkeyAdding": "正在新增通行密鑰…",
   "profile.passkeyLabel": "通行密鑰",
@@ -3413,7 +5739,7 @@ const zh_HK: LocaleDictionary = {
   "profile.passkeyDeleted": "已刪除通行密鑰。",
   "profile.passkeyDeleteConfirmTitle": "刪除通行密鑰？",
   "profile.passkeyDeleteConfirmDescription":
-    "此通行密鑰將無法再用於登入您的帳號。",
+    "此通行密鑰將無法再用於登入您的帳戶。",
   "profile.passkeyDeleteFailed": "刪除通行密鑰失敗。",
   "profile.passkeyOperationFailed": "通行密鑰請求失敗。",
   "profile.totp": "驗證器應用程式",
@@ -3421,7 +5747,7 @@ const zh_HK: LocaleDictionary = {
     "使用 1Password 或其他驗證器的單次動態驗證碼進行二步驟驗證。",
   "profile.totpStartEnrollment": "設定驗證器",
   "profile.totpOpenSetupLink": "開啟設定連結",
-  "profile.totpSecret": "設定金鑰",
+  "profile.totpSecret": "設定密鑰",
   "profile.totpCode": "單次動態代碼",
   "profile.totpVerifyAndEnable": "驗證並啟用",
   "profile.totpEnabled": "已啟用驗證器應用程式。",
@@ -3435,11 +5761,8 @@ const zh_HK: LocaleDictionary = {
   "profile.totpRegenerateRecoveryCodes": "重新產生復原碼",
   "profile.totpRecoveryCodesRegenerated": "已重新產生復原碼。",
   "profile.totpOperationFailed": "驗證器請求失敗。",
-  "profile.linkedAccounts": "關聯帳號",
-  "profile.linkedAccountsDescription":
-    "管理與此 Scryer 帳號連結的 Jellyfin 身分。",
-  "profile.linkedAccountsEmpty": "尚未連結任何外部帳號。",
-  "profile.linkedAccountsLoadFailed": "無法載入已關聯的帳號。",
+  "profile.linkedAccountsEmpty": "尚未連結任何外部帳戶。",
+  "profile.linkedAccountsLoadFailed": "無法載入已關聯的帳戶。",
   "profile.linkAccountLoadFailed": "無法載入關聯選項。",
   "profile.linkedAccountConnection": "連線",
   "profile.linkedAccountUnknownConnection": "未知連線",
@@ -3452,16 +5775,16 @@ const zh_HK: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}}（已連結）",
   "profile.linkAccountPassword": "密碼",
   "profile.linkAccountPasswordlessHint":
-    "若此 Jellyfin 帳號沒有密碼請留空。無密碼帳號可以關聯，但無法用於登入 Scryer。",
-  "profile.linkAccountSubmit": "連結帳號",
+    "若此 Jellyfin 帳戶沒有密碼請留空。無密碼帳戶可以關聯，但無法用於登入 Scryer。",
+  "profile.linkAccountSubmit": "連結帳戶",
   "profile.linkAccountCancel": "取消",
   "profile.linkAccountNoConnections": "無合適的連線可用。",
-  "profile.linkAccountLinked": "外部帳號已關聯。",
-  "profile.linkAccountFailed": "關聯外部帳號失敗。",
+  "profile.linkAccountLinked": "外部帳戶已關聯。",
+  "profile.linkAccountFailed": "關聯外部帳戶失敗。",
   "profile.signInWithPlexToLink": "使用 Plex 登入",
   "profile.unlinkAccount": "取消關聯",
-  "profile.linkedAccountUnlinked": "已移除已關聯的帳號。",
-  "profile.linkedAccountUnlinkFailed": "取消關聯帳號失敗。",
+  "profile.linkedAccountUnlinked": "已移除已關聯的帳戶。",
+  "profile.linkedAccountUnlinkFailed": "取消關聯帳戶失敗。",
   "auth.signIn": "登入",
   "auth.signingIn": "正在登入…",
   "auth.username": "用戶名稱",
@@ -3470,7 +5793,6 @@ const zh_HK: LocaleDictionary = {
   "auth.signInFailedGeneric": "登入失敗。請檢查您的登入資訊並重試。",
   "auth.signInRateLimited": "登入嘗試次數過多。請稍候再試。",
   "auth.signInWithScryerPassword": "使用 Scryer 密碼登入",
-  "auth.signInWithPasskey": "使用通行密鑰登入",
   "auth.signInWithJellyfin": "使用 Jellyfin / Silo 登入",
   "auth.jellyfinFailed": "Jellyfin 登入失敗。",
   "auth.signInWithPlex": "使用 Plex 登入",
@@ -3486,7 +5808,6 @@ const zh_HK: LocaleDictionary = {
   "auth.mfaSetupStartFailed": "無法開始設定 MFA。",
   "auth.mfaSetupCompleteFailed": "無法完成設定 MFA。",
   "auth.mfaSetupCancel": "返回登入頁",
-  "auth.mfaSetupRestart": "重新開始設定 MFA",
   "auth.mfaRecoveryCodesDescription":
     "請將這些復原碼妥善存放在安全處。若無法存取驗證器，每組復原碼可使用一次。",
   "auth.continue": "繼續",
@@ -3497,10 +5818,10 @@ const zh_HK: LocaleDictionary = {
   "requests.emptyMine": "此篩選條件下沒有您的請求。",
   "requests.mode.admin": "隊列",
   "requests.mode.mine": "我的請求",
-  "requests.approve": "核准",
-  "requests.approveTitle": "核准請求",
-  "requests.approvedQualityProfile": "已核准的質素設定檔",
-  "requests.approvedMonitorType": "已核准的監控設定",
+  "requests.approve": "批准",
+  "requests.approveTitle": "批准請求",
+  "requests.approvedQualityProfile": "已批准的質素設定檔",
+  "requests.approvedMonitorType": "已批准的監控設定",
   "requests.dismiss": "關閉",
   "requests.reopen": "重新開啟",
   "requests.requesterFilter.label": "請求者",
@@ -3516,14 +5837,184 @@ const zh_HK: LocaleDictionary = {
   "requests.libraryDefaultProfile": "媒體庫預設",
   "requests.updated": "已更新",
   "requests.status.pending": "待處理",
-  "requests.status.approved": "已核准",
+  "requests.status.approved": "已批准",
   "requests.status.canceled": "已取消",
   "requests.queueTitle": "請求隊列",
   "requests.myTitle": "我的請求",
   "requests.status.dismissed": "已駁回",
-  "status.requestApproved": "已核准 {{name}}。",
+  "label.movie": "電影",
+  "label.all": "全部",
+  "calendar.locale": "zh-HK",
+  "calendar.today": "今天",
+  "calendar.month": "月",
+  "calendar.week": "週",
+  "calendar.type.anime": "動漫",
+  "calendar.type.movie": "電影",
+  "calendar.type.series": "劇集",
+  "calendar.seasonEpisode": "第 {{season}} 季，第 {{episode}} 集",
+  "calendar.episode": "第 {{episode}} 集",
+  "calendar.library": "媒體庫：{{library}}",
+  "calendar.typeLabel": "類型：{{type}}",
+  "calendar.notMonitored": "（未監控）",
+  "calendar.dateAtTime": "{{date}} {{time}}",
+  "oauth.ui.OAuth_application_updated": "已更新 OAuth 應用程式。",
+  "oauth.ui.OAuth_application_created": "已建立 OAuth 應用程式。",
+  "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
+    "請輸入有效的公開 HTTPS Jellyfin 基礎 URL。",
+  "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
+    "有多個自訂 OAuth 客戶端使用完全相同的 Jellyfin 回呼。請先移除重複項目再繼續。",
+  "oauth.ui.Jellyfin_plugin_OAuth_client_is_already_configured":
+    "Jellyfin 插件 OAuth 客戶端已設定。",
+  "oauth.ui.The_create_result_is_uncertain_Reloading_OAuth_applications_before_another_create_is_allowed":
+    "建立結果不確定。正在重新載入 OAuth 應用程式，之後才允許再次建立。",
+  "oauth.ui.Jellyfin_plugin_OAuth_client_created":
+    "已建立 Jellyfin 插件 OAuth 客戶端。",
+  "oauth.ui.OAuth_application_deleted_and_its_grants_revoked":
+    "已刪除 OAuth 應用程式並撤銷其授權。",
+  "oauth.ui.reconciling_the_created_client": "正在核對已建立的客戶端",
+  "oauth.ui.ambiguous_multiple_custom_clients_use_this_exact_callback_remove_duplicates_before_continuing":
+    "不明確：有多個自訂客戶端使用完全相同的回呼；請先移除重複項目再繼續",
+  "oauth.ui.not_configured_for_this_callback": "未針對此回呼設定",
+  "oauth.ui.ambiguous_more_than_one_eligible_Jellyfin_connection_matches_this_public_URL":
+    "不明確：有多個符合條件的 Jellyfin 連線符合此公開 URL",
+  "oauth.ui.connection_status_unavailable": "無法取得連線狀態",
+  "oauth.ui.enter_a_public_HTTPS_URL_to_check_connection_binding":
+    "請輸入公開 HTTPS URL 以檢查連線繫結",
+  "oauth.ui.requires_exactly_one_enabled_Jellyfin_connection_with_linking_an_API_key_and_this_exact_public_URL":
+    "需要恰好一個已啟用連結、具有 API 密鑰且使用此公開 URL 的 Jellyfin 連線",
+  "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
+    "請輸入公開 HTTPS URL 以推導出完整的回呼。",
+  "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
+    "使用 Scryer 內建的原生回呼政策。",
+  "oauth.ui.Register_an_application": "註冊應用程式",
+  "oauth.ui.Save_application": "儲存應用程式",
+  "oauth.ui.Create_application": "建立應用程式",
+  "oauth.ui.Delete_application": "刪除應用程式",
+  "rules.template.freeleech-bonus.title": "提高 freeleech 發行分數",
+  "rules.template.freeleech-bonus.description":
+    "為來自 Torznab 索引器的 freeleech 發行加 500 分",
+  "rules.template.halfleech-bonus.title": "提高 half-leech 發行分數",
+  "rules.template.halfleech-bonus.description":
+    "為 half-leech（下載量計 50%）發行加 200 分",
+  "rules.template.well-seeded-bonus.title": "偏好做種充足的 Torrent",
+  "rules.template.well-seeded-bonus.description":
+    "提高 10 個以上做種者的發行分數，降低少於 3 個者的分數。數量取自發現或抓取發行時索引器列出的數字",
+  "rules.template.block-exe-torrents.title": "拒絕 .exe Torrent",
+  "rules.template.block-exe-torrents.description":
+    "大幅降低標題中含有可執行檔副檔名的 Torrent 分數",
+  "rules.template.prefer-web-dl.title": "偏好 WEB-DL 勝過 WEBRip",
+  "rules.template.prefer-web-dl.description": "將 WEB-DL 來源發行加 100 分",
+  "rules.template.prefer-hevc.title": "偏好 HEVC",
+  "rules.template.prefer-hevc.description":
+    "將 HEVC 發行加 100 分，並將 4K 的 x264 扣 200 分",
+  "rules.template.size-limits.title": "偏好精簡發行，降低過大發行分數",
+  "rules.template.size-limits.description":
+    "提高小於 5 GiB 的發行分數；超過 100 GiB 則套用 -10000",
+  "rules.template.prefer-atmos-audio.title": "偏好 Atmos 音訊",
+  "rules.template.prefer-atmos-audio.description":
+    "為 Atmos 發行加少量分數，缺少 Atmos 時輕微扣分",
+  "rules.template.release-group-scores.title": "偏好特定發行組",
+  "rules.template.release-group-scores.description":
+    "提高您列出之發行組的發行分數；使用負分則改為降低其分數",
+  "rules.template.block-old-releases.title": "降低超過 1 年的發行分數",
+  "rules.template.block-old-releases.description":
+    "大幅降低在發現或抓取時已超過 365 天的發行分數。年齡在抓取時固定，因此檔案不會因放在媒體庫中而變舊。年齡不明的發行不會被扣分",
+  "rules.template.block-obfuscated-retagged.title":
+    "降低混淆或重新標記發行的分數",
+  "rules.template.block-obfuscated-retagged.description":
+    "大幅降低帶有正規化混淆或重新標記訊號的發行分數",
+  "rules.template.block-hardcoded-subs.title": "降低內嵌字幕的分數",
+  "rules.template.block-hardcoded-subs.description":
+    "大幅降低帶有內嵌（燒錄）字幕的發行分數",
+  "rules.category.All": "全部",
+  "rules.category.Torrent": "Torrent",
+  "rules.category.Quality": "質素",
+  "rules.category.Size": "大小",
+  "rules.category.Audio": "音訊",
+  "rules.category.Groups": "發行組",
+  "rules.category.Penalties": "扣分",
+  "jobs.builtin.LibraryScanMovies.name": "媒體庫掃描：電影",
+  "jobs.builtin.LibraryScanMovies.description":
+    "掃描電影媒體庫並導入缺少的電影檔案。",
+  "jobs.builtin.LibraryScanSeries.name": "媒體庫掃描：劇集",
+  "jobs.builtin.LibraryScanSeries.description":
+    "掃描劇集媒體庫並核對集數檔案。",
+  "jobs.builtin.LibraryScanAnime.name": "媒體庫掃描：動漫",
+  "jobs.builtin.LibraryScanAnime.description": "掃描動漫媒體庫並核對集數檔案。",
+  "jobs.builtin.BackgroundLibraryRefreshMovies.name":
+    "背景媒體庫重新整理：電影",
+  "jobs.builtin.BackgroundLibraryRefreshMovies.description":
+    "針對新發現的資料夾或檔案進行輕量的電影媒體庫重新整理。",
+  "jobs.builtin.BackgroundLibraryRefreshSeries.name":
+    "背景媒體庫重新整理：劇集",
+  "jobs.builtin.BackgroundLibraryRefreshSeries.description":
+    "輕量的劇集重新整理，探索新資料夾與新增的檔案變更。",
+  "jobs.builtin.BackgroundLibraryRefreshAnime.name": "背景媒體庫重新整理：動漫",
+  "jobs.builtin.BackgroundLibraryRefreshAnime.description":
+    "輕量的動漫重新整理，探索新資料夾與新增的檔案變更。",
+  "jobs.builtin.ProwlarrSync.name": "Prowlarr 同步",
+  "jobs.builtin.ProwlarrSync.description":
+    "同步已啟用的受管理 Prowlarr 上層項目並核對子索引器。",
+  "jobs.builtin.RssSync.name": "RSS 同步",
+  "jobs.builtin.RssSync.description":
+    "從已啟用的索引器擷取 RSS 摘要並評估新發行。",
+  "jobs.builtin.SubtitleSearch.name": "字幕搜尋",
+  "jobs.builtin.SubtitleSearch.description": "為受監控的媒體搜尋缺少的字幕。",
+  "jobs.builtin.PluginRegistryRefresh.name": "插件目錄重新整理",
+  "jobs.builtin.PluginRegistryRefresh.description":
+    "重新整理已安裝插件的目錄中繼資料。",
+  "jobs.builtin.Housekeeping.name": "內務整理",
+  "jobs.builtin.Housekeeping.description": "清理過時的紀錄並清除過期的成品。",
+  "jobs.builtin.HealthChecks.name": "健康檢查",
+  "jobs.builtin.HealthChecks.description": "執行已設定的系統健康檢查。",
+  "jobs.builtin.AutoBackup.name": "自動備份",
+  "jobs.builtin.AutoBackup.description":
+    "建立每日備份快照，並保留最新的成功自動備份。",
+  "jobs.builtin.PendingReleaseProcessing.name": "待處理發行處理",
+  "jobs.builtin.PendingReleaseProcessing.description":
+    "相容性工作；待處理的發行會在 RSS 同步期間重新評估。",
+  "jobs.builtin.StagedNzbPrune.name": "暫存 NZB 清理",
+  "jobs.builtin.StagedNzbPrune.description": "清除過期的暫存 NZB 成品。",
+  "jobs.builtin.FullHashBackfill.name": "完整雜湊回填",
+  "jobs.builtin.FullHashBackfill.description":
+    "緩慢計算缺少的完整檔案內容雜湊，讓重複偵測與移動驗證有可比較的依據。",
+  "jobs.builtin.DiscoverySync.name": "探索同步",
+  "jobs.builtin.DiscoverySync.description":
+    "評估本機探索資料的新鮮度，並重新整理 SMG 探索快照。",
+  "jobs.builtin.ArtworkEncoding.name": "圖片編碼",
+  "jobs.builtin.ArtworkEncoding.description":
+    "於夜間編碼待處理的圖片；「立即執行」會略過夜間時段限制。",
+  "jobs.builtin.TitleImageCacheRefresh.name": "作品圖片快取重新整理",
+  "jobs.builtin.TitleImageCacheRefresh.description":
+    "從 SMG 重新整理遠端圖片 URL，並重建本機處理的作品圖片。",
+  "jobs.builtin.TitleDeletion.name": "作品刪除",
+  "jobs.builtin.TitleDeletion.description": "從目錄中刪除選取的作品。",
+  "jobs.builtin.LibraryDeletion.name": "媒體庫刪除",
+  "jobs.builtin.LibraryDeletion.description":
+    "刪除媒體庫並從目錄中移除其作品，磁碟上的檔案保留不動。",
+  "jobs.builtin.TitleRename.name": "作品重新命名",
+  "jobs.builtin.TitleRename.description": "為選取的作品重新命名檔案。",
+  "jobs.builtin.MediaFileRescore.name": "重新整理檔案分數",
+  "jobs.builtin.MediaFileRescore.description":
+    "依目前的評分規則評估選取的檔案。",
+  "jobs.builtin.MediaFileDeletion.name": "媒體檔案刪除",
+  "jobs.builtin.MediaFileDeletion.description": "從磁碟與目錄中刪除媒體檔案。",
+  "jobs.builtin.RecycleBinRestore.name": "垃圾桶還原",
+  "jobs.builtin.RecycleBinRestore.description": "將回收的檔案還原到其媒體庫。",
+  "jobs.builtin.RecycleBinPurge.name": "垃圾桶清除",
+  "jobs.builtin.RecycleBinPurge.description": "永久刪除選取的回收檔案。",
+  "jobs.builtin.AcquisitionSearch.name": "取得搜尋",
+  "jobs.builtin.AcquisitionSearch.description":
+    "在選取的待尋／升級範圍內進行互動式取得搜尋。",
+  "jobs.builtin.ReleaseGrab.name": "發行抓取",
+  "jobs.builtin.ReleaseGrab.description":
+    "在背景將管理員選擇的單一發行交給下載客戶端。",
+  "jobs.builtin.ApplicationUpgrade.name": "應用程式升級",
+  "jobs.builtin.ApplicationUpgrade.description":
+    "下載、驗證並套用已簽署的應用程式升級。",
+  "status.requestApproved": "已批准 {{name}}。",
   "status.requestApprovedSearchFailed":
-    "已核准 {{name}}，但未能將搜尋加入隊列：{{error}}",
+    "已批准 {{name}}，但未能將搜尋加入隊列：{{error}}",
   "status.requestDismissed": "已關閉 {{name}} 的請求。",
   "status.requestUpdated": "已更新 {{name}} 的請求。",
   "status.requestCanceled": "已取消 {{name}} 的請求。",
@@ -3575,6 +6066,8 @@ const zh_HK: LocaleDictionary = {
   "wanted.type.seriesMovie": "系列電影",
   "wanted.decision.eligible": "可接受",
   "wanted.decision.titleMismatch": "標題不匹配",
+  "wanted.decision.titleYearMismatch": "年份不同",
+  "wanted.decision.episodicReleaseForMovie": "是劇集，不是電影",
   "wanted.decision.episodeMismatch": "單集不相符",
   "wanted.decision.categoryMismatch": "分類不相符",
   "wanted.decision.ambiguousIdentity": "身分不明確",
@@ -3582,9 +6075,11 @@ const zh_HK: LocaleDictionary = {
   "wanted.decision.episodeAvailabilityBlocked": "等待播出日期",
   "wanted.decision.minimumSeeders": "做種數過少",
   "wanted.decision.packBelowMissingThreshold": "合集低於缺失門檻",
+  "wanted.decision.packForSingleEpisode": "單集使用了合集",
   "wanted.decision.upgradeRejected": "升級被拒絕",
   "wanted.decision.pendingDelay": "等待延遲",
   "wanted.decision.alreadyActive": "已在活動中",
+  "wanted.decision.queuedItemBlocksUpgrade": "等待目前的下載",
   "wanted.decision.acceptInitial": "接受首次結果",
   "wanted.decision.acceptUpgrade": "接受升級",
   "wanted.decision.rejectInsufficientDelta": "分差不足",
@@ -3615,8 +6110,8 @@ const zh_HK: LocaleDictionary = {
   "wanted.prev": "上一頁",
   "wanted.next": "下一頁",
   "wanted.timeNow": "現在",
-  "wanted.timeHoursMinutes": "{{hours}}h {{minutes}}m",
-  "wanted.timeMinutes": "{{minutes}}m",
+  "wanted.timeHoursMinutes": "{{hours}} 小時 {{minutes}} 分",
+  "wanted.timeMinutes": "{{minutes}} 分",
   "wanted.decRelease": "發佈資源",
   "wanted.decDecision": "決定",
   "wanted.decScore": "分數",
@@ -3624,9 +6119,11 @@ const zh_HK: LocaleDictionary = {
   "wanted.decSize": "大小",
   "wanted.decDate": "日期",
   "wanted.scoreBreakdown": "評分明細",
-  "wanted.scoreCode": "代碼",
   "wanted.tabWanted": "想要的項目",
   "wanted.tabCutoff": "未達閾值",
+  "wanted.tabWaiting": "等待可用",
+  "waiting.title": "等待可用",
+  "waiting.noItems": "沒有正在等待可用的監控電影。",
   "cutoff.title": "升級",
   "cutoff.searchAll": "全部搜尋",
   "cutoff.searchProgress": "正在搜尋 {{total}} 中的第 {{current}} 個…",
@@ -3637,7 +6134,6 @@ const zh_HK: LocaleDictionary = {
   "cutoff.totalCount": "{{count}} 項低於閾值",
   "cutoff.filterFacet": "類型",
   "cutoff.allFacets": "所有類型",
-  "cutoff.searchTriggered": "已觸發 {{name}} 的升級搜尋",
   "settings.notifications": "通知",
   "settings.notificationChannels": "渠道",
   "settings.notificationSubscriptions": "訂閲",
@@ -3671,7 +6167,7 @@ const zh_HK: LocaleDictionary = {
   "settings.notificationNoProviders":
     "未安裝通知插件。請先在插件頁面安裝通知插件。",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import Complete is the usual post-import Jellyfin / Silo scan trigger. Only Jellyfin / Silo events that can refresh the library are available here.",
+    "「導入完成」是導入後觸發 Jellyfin / Silo 掃描的常用事件。此處只提供可重新整理媒體庫的 Jellyfin / Silo 事件。",
   "settings.notificationEvent.grab": "已抓取發佈",
   "settings.notificationEvent.download": "下載失敗",
   "settings.notificationEvent.upgrade": "升級進口",
@@ -3680,8 +6176,10 @@ const zh_HK: LocaleDictionary = {
   "settings.notificationEvent.rename": "檔案已重命名",
   "settings.notificationEvent.titleAdded": "標題已添加",
   "settings.notificationEvent.titleDeleted": "標題已刪除",
+  "settings.notificationEvent.titleMoved": "作品已移動",
   "settings.notificationEvent.fileDeleted": "檔案已刪除",
   "settings.notificationEvent.fileDeletedForUpgrade": "升級時刪除檔案",
+  "settings.notificationEvent.fileRestored": "檔案已還原",
   "settings.notificationEvent.postProcessingCompleted": "後處理完成",
   "settings.notificationEvent.subtitleDownloaded": "字幕已下載",
   "settings.notificationEvent.subtitleSearchFailed": "字幕搜尋失敗",
@@ -3694,6 +6192,12 @@ const zh_HK: LocaleDictionary = {
   "settings.notificationEvent.applicationUpdate": "應用程序更新",
   "settings.notificationEvent.manualInteractionRequired": "需要手動交互",
   "settings.notificationEvent.test": "測試通知",
+  "settings.notificationEvent.listTitleAdded": "清單已新增作品",
+  "settings.notificationEvent.listRequestSubmitted": "已提交清單請求",
+  "settings.notificationEvent.listItemHeld": "清單項目已保留",
+  "settings.notificationEvent.listTitleLeft": "作品已離開清單",
+  "settings.notificationEvent.listSyncFailed": "清單同步失敗",
+  "settings.notificationEvent.listUnfollowed": "已取消追蹤清單",
   "status.notificationChannelCreated": "通知渠道已儲存。",
   "status.notificationChannelUpdated": "通知渠道已更新。",
   "status.notificationChannelDeleted": "已刪除通知渠道 {{name}}。",
@@ -3742,15 +6246,7 @@ const zh_HK: LocaleDictionary = {
   "setup.stepConnect": "連接",
   "setup.stepRestore": "還原",
   "setup.restoreTitle": "從備份套件還原",
-  "setup.restoreDescription":
-    "上傳 Scryer 備份套件，檢查其清單，並還原至此全新實例。",
-  "setup.restoreSelectBundle": "備份套件",
   "setup.restoreDropTargetTitle": "將備份套件拖放至此處",
-  "setup.restoreDropTargetDescription":
-    "從您的裝置選取備份檔案，或拖放至此處以在還原前進行檢查。",
-  "setup.restoreDropTargetSelected": "已選取套件，準備檢查。",
-  "setup.restoreDropTargetEncryptedSelected":
-    "已選取加密套件。請輸入建立備份時使用的密碼以繼續。",
   "setup.restoreDropTargetFormats": "僅支援加密的 .enc 備份。",
   "setup.restoreSelectFile": "選取檔案",
   "setup.restoreClearFile": "清除選取",
@@ -3762,10 +6258,12 @@ const zh_HK: LocaleDictionary = {
   "setup.restoreSummaryTitle": "套件內容",
   "setup.restoreConfirmDescription":
     "這將會取代全新安裝的資料庫、寫入已還原的實例密鑰，並將 Scryer 重新啟動至已還原的實例。",
+  "setup.restoreRefusal.deadlineExceeded":
+    "還原超過一小時的時間上限，已安全停止。請再試一次。",
   "setup.restoreCreatedAt": "建立時間",
   "setup.restoreSourceVersion": "來源版本",
   "setup.restoreSourceEngine": "來源引擎",
-  "setup.restoreMigrationKey": "來源遷移金鑰",
+  "setup.restoreMigrationKey": "來源遷移密鑰",
   "setup.restoreTotalRows": "總行數",
   "setup.personaTitle": "質素偏好",
   "setup.personaDescription": "為每種內容類型選擇質素目標和評分重點。",
@@ -3786,7 +6284,6 @@ const zh_HK: LocaleDictionary = {
     "某些服務（如 qBittorrent）需要先作為插件添加，然後才能在 Scryer 中配置。",
   "setup.pluginsBuiltInTitle": "已內置",
   "setup.pluginsBuiltInDescription": "NZBGet 和 SABnzbd 無需額外安裝即可配置。",
-  "setup.pluginsAvailableHeading": "官方插件",
   "setup.pluginsAvailableHint":
     "安裝您計劃在此主機上使用的官方插件。稍後可在設定中更改。",
   "setup.pluginsNoneFound":
@@ -3806,7 +6303,7 @@ const zh_HK: LocaleDictionary = {
     "若您使用 Prowlarr 較複雜的索引器（建置於 Cardigann 引擎上的索引器），請安裝此項目。",
   "setup.recommendedMediaServerTitle": "媒體伺服器",
   "setup.recommendedMediaServerReason":
-    "當 Scryer 匯入內容時重新整理您的媒體伺服器。請選取您使用的伺服器。",
+    "當 Scryer 導入內容時重新整理您的媒體伺服器。請選取您使用的伺服器。",
   "setup.rulePacksHeading": "規則包",
   "setup.rulePacksHint":
     "社群評分規則可協助 Scryer 選取最佳發行版本。您稍後可在「設定 → 規則」中調整。",
@@ -3832,6 +6329,8 @@ const zh_HK: LocaleDictionary = {
   "setup.mediaPathNotReachable": "尚不可訪問",
   "setup.mediaPathsNotReachableWarning":
     "部分媒體路徑尚不可訪問。路徑已儲存，稍後可在設定中更改。",
+  "setup.mediaPathsStoredRootsLoaded":
+    "已載入您媒體庫所儲存的資料夾並取代清單。請檢查資料夾，然後再次按「下一步」。",
   "setup.mediaPathsVerificationUnavailable":
     "無法驗證這些路徑。您可以繼續，稍後在設定中更改。",
   "setup.downloadClientTitle": "添加下載客戶端",
@@ -3865,9 +6364,9 @@ const zh_HK: LocaleDictionary = {
   "setup.importing": "導入中…",
   "setup.summaryImportedClients": "已導入下載客戶端",
   "setup.summaryImportedIndexers": "已導入索引器",
-  "setup.monitorWarmupTitle": "正在準備監控狀態匯入",
+  "setup.monitorWarmupTitle": "正在準備監控狀態導入",
   "setup.monitorWarmupDescription":
-    "Scryer 正在背景提取監控狀態，讓最終匯入步驟更快速。",
+    "Scryer 正在背景提取監控狀態，讓最終導入步驟更快速。",
   "setup.monitorWarmupQueued": "正在等待進度詳細資訊…",
   "setup.monitorWarmupLoadingIndexers": "正在探索索引器",
   "setup.monitorWarmupLoadingMovies": "正在載入電影",
@@ -3876,20 +6375,20 @@ const zh_HK: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "正在建立快照",
   "setup.monitorWarmupReady": "就緒",
   "setup.monitorWarmupFailed":
-    "背景準備遇到錯誤。當您開始匯入時，Scryer 將會重試。",
+    "背景準備遇到錯誤。當您開始導入時，Scryer 將會重試。",
   "setup.monitorWarmupCanceled":
     "已取消背景準備。如有需要，Scryer 將會重新啟動。",
-  "setup.importFinalizeFailed": "Scryer 無法完成準備此匯入的監控狀態。",
+  "setup.importFinalizeFailed": "Scryer 無法完成準備此導入的監控狀態。",
   "setup.apiKeyMasked":
     "Sonarr/Radarr 隱藏了此 API 密鑰。請手動輸入以繼續導入：",
   "setup.stepLibraries": "媒體庫",
   "setup.stepQuality": "質素",
   "setup.stepSources": "來源",
   "setup.continue": "繼續",
-  "setup.finishImport": "完成匯入",
+  "setup.finishImport": "完成導入",
   "setup.connectMultiTitle": "連線至 Sonarr、Radarr 與 Prowlarr",
   "setup.connectMultiDescription":
-    "為 Scryer 應從中提取資料的每個實例新增 URL 與 API 金鑰。可連線多個實例 — 至少需要一個。",
+    "為 Scryer 應從中提取資料的每個實例新增 URL 與 API 密鑰。可連線多個實例 — 至少需要一個。",
   "setup.librariesTitle": "媒體庫與對應",
   "setup.librariesDescription":
     "為每種分類內容的方式建立媒體庫，然後將每個來源根目錄對應至其中。",
@@ -3898,7 +6397,7 @@ const zh_HK: LocaleDictionary = {
     "為您對應的每個媒體庫選取質素設定檔與調整人物誌。",
   "setup.sourcesTitle": "客戶端與索引器",
   "setup.sourcesDescription": "選取要移轉過來的下載客戶端與索引器。",
-  "setup.importReadyTitle": "準備匯入",
+  "setup.importReadyTitle": "準備導入",
   "setup.importReadyDescription": "在 Scryer 提取資料之前，請先檢查所有項目。",
   "setup.addInstance": "新增 {{product}}",
   "setup.instanceName": "實例名稱",
@@ -3906,10 +6405,10 @@ const zh_HK: LocaleDictionary = {
   "setup.removeInstance": "移除實例",
   "setup.testing": "正在測試…",
   "setup.couldntConnect": "無法連線",
-  "setup.enterUrlAndKey": "輸入 URL 與 API 金鑰以驗證",
+  "setup.enterUrlAndKey": "輸入 URL 與 API 密鑰以驗證",
   "setup.apiKeyHelpHint": "設定 → 一般",
   "setup.secretDraftOtherUserWarning":
-    "另一位用戶已儲存匯入草稿。在此輸入您自己的金鑰將會取代他們已儲存的憑證。",
+    "另一位用戶已儲存導入草稿。在此輸入您自己的密鑰將會取代他們已儲存的憑證。",
   "setup.sourceRoots": "來源根目錄",
   "setup.addSourceRoot": "新增來源根目錄",
   "setup.chooseFolder": "選擇資料夾…",
@@ -3970,7 +6469,7 @@ const zh_HK: LocaleDictionary = {
   "setup.merged": "已合併",
   "setup.from": "來自",
   "setup.passwordRequired": "必須填寫密碼。",
-  "setup.indexerApiKeyHelpLink": "尋找您的索引器 API 金鑰",
+  "setup.indexerApiKeyHelpLink": "尋找您的索引器 API 密鑰",
   "setup.provenanceSource": "來源",
   "setup.provenanceScryer": "Scryer",
   "setup.sourcesLoading": "正在載入客戶端與索引器…",
@@ -3991,23 +6490,29 @@ const zh_HK: LocaleDictionary = {
     "正在背景從您的實例提取各作品的監控狀態。",
   "setup.monitoredStatusSynced": "已同步監控狀態",
   "setup.monitoredStatusSyncedDetail": "已從您的實例提取各作品的監控狀態。",
-  "setup.importGateHint": "在監控狀態同步完成之前無法結束匯入。",
-  "setup.importGateDoneHint": "已完成 — 您現在可以完成匯入。",
+  "setup.importGateHint": "在監控狀態同步完成之前無法結束導入。",
+  "setup.importGateDoneHint": "已完成 — 您現在可以完成導入。",
   "setup.titlesFetched": "{{fetched}} / {{total}} 部作品",
   "setup.importWarmupFailedTitle": "監控狀態同步失敗",
   "setup.importWarmupFailedDetail":
     "Scryer 無法完成從您的實例提取監控狀態。請檢查連線並重試。",
   "setup.importWarmupRetrying": "正在重新啟動同步…",
-  "setup.importWarmupSessionExpiredTitle": "匯入準備已逾時",
+  "setup.importWarmupSessionExpiredTitle": "導入準備已逾時",
   "setup.importWarmupSessionExpired":
-    "您的匯入準備已無法使用 — Scryer 可能已重新啟動，或閒置時間過長。請重新連線至您的實例以開始新的匯入。",
+    "您的導入準備已無法使用 — Scryer 可能已重新啟動，或閒置時間過長。請重新連線至您的實例以開始新的導入。",
   "setup.importReconnect": "重新連線",
-  "setup.applyingImport": "正在套用匯入…",
+  "setup.applyingImport": "正在套用導入…",
   "setup.applyingImportDetail":
-    "正在將匯入的監控狀態寫入您的媒體庫中。若您離開此頁面，此作業仍會在背景繼續執行。",
-  "setup.importApplied": "已套用匯入",
-  "setup.importAppliedDetail": "所有已匯入作品的監控狀態已寫入您的媒體庫中。",
-  "setup.importFinalizeFailedTitle": "完成匯入失敗",
+    "正在將導入的監控狀態寫入您的媒體庫中。若您離開此頁面，此作業仍會在背景繼續執行。",
+  "setup.importApplied": "已套用導入",
+  "setup.importAppliedDetail": "所有已導入作品的監控狀態已寫入您的媒體庫中。",
+  "setup.importFinalizeFailedTitle": "完成導入失敗",
+  "setup.importFileEvidence":
+    "{{source}} 直接提供了 {{direct}} 個檔案的發行詳細資料，另有 {{history}} 個透過下載紀錄取得。",
+  "setup.importFileEvidencePartial":
+    "部分檔案詳細資料或下載紀錄無法讀取。掃描將使用可取得的發行詳細資料。",
+  "settings.libraryScanArrEvidence":
+    "{{direct}} 個檔案的發行詳細資料來自 Arr 檔案，另有 {{history}} 個來自連結的紀錄。略過的衝突：{{conflicts}}。",
   "setup.titlesApplied": "{{applied}} / {{total}} 部作品",
   "setup.importUnmappedRootsNotice":
     "部分偵測到的來源資料夾仍需要媒體庫。請返回「媒體庫」步驟以在完成前對應它們。",
@@ -4021,11 +6526,11 @@ const zh_HK: LocaleDictionary = {
   "history.upgrade": "升級",
   "history.prospectiveEpisodes": "預期單集",
   "history.titleColumn": "標題",
-  "history.sourceTitle": "來源標題",
-  "history.quality": "質素",
   "history.date": "日期",
   "history.actor": "操作者",
   "history.allEvents": "所有事件",
+  "history.eventTypes": "事件類型",
+  "history.eventTypesSelected": "{{count}} 種事件類型",
   "history.grabbed": "已抓取",
   "history.downloadFailed": "下載失敗",
   "history.blocklisted": "已屏蔽",
@@ -4038,6 +6543,7 @@ const zh_HK: LocaleDictionary = {
   "history.fileUpgraded": "已升級",
   "history.fileRecycled": "已回收",
   "history.fileDeleted": "已刪除",
+  "history.fileRestored": "已還原",
   "history.fileRenamed": "已重命名",
   "history.titleMoved": "已移動",
   "history.rematched": "重新匹配",
@@ -4048,8 +6554,7 @@ const zh_HK: LocaleDictionary = {
   "history.subtitleDeleted": "字幕已刪除",
   "history.subtitleBlocklisted": "字幕已封鎖",
   "history.downloadIgnored": "已忽略",
-  "history.downloadMissing": "用戶端中不可見",
-  "history.facet": "分類",
+  "history.downloadMissing": "客戶端中不可見",
   "history.actions": "操作",
   "history.expandDetails": "展開事件詳情",
   "history.collapseDetails": "收起事件詳情",
@@ -4060,6 +6565,16 @@ const zh_HK: LocaleDictionary = {
   "history.noMore": "沒有更多事件",
   "history.pageRange": "{{start}}–{{end}}",
   "history.loadMore": "載入更多",
+  "history.placement": "放置方式",
+  "history.placementHardLink": "已建立硬連結",
+  "history.placementCopy": "已複製",
+  "history.placementSymlink": "已建立符號連結",
+  "history.placementRenamed": "已移至定位",
+  "history.placementAlreadyPresent": "已在媒體庫中",
+  "history.linkFallbackFailed": "因硬連結失敗而改為複製",
+  "history.linkFallbackNotPossible": "因此處無法建立硬連結而改為複製",
+  "history.linkFallbackUnverifiable": "因無法驗證硬連結而改為複製",
+  "history.linkFallbackError": "錯誤 {{code}}",
   "indexerErrors.title": "索引器錯誤記錄",
   "indexerErrors.scopedTitle": "{{indexer}} — 錯誤記錄",
   "indexerErrors.history": "錯誤記錄",
@@ -4104,34 +6619,44 @@ const zh_HK: LocaleDictionary = {
   "settings.autoBackupsTitle": "自動備份",
   "settings.autoBackupsDisabledMissingKeyToastTitle": "自動備份已停用",
   "settings.autoBackupsDisabledMissingKeyToastDescription":
-    "自動備份現在需要已儲存的備份金鑰。請開啟「備份」以設定金鑰並重新啟用。",
+    "自動備份現在需要已儲存的備份密鑰。請開啟「備份」以設定密鑰並重新啟用。",
   "settings.autoBackupsDisabledMissingKeyToastAction": "開啟備份",
   "settings.autoBackupsTime": "每日備份時間",
   "settings.autoBackupsHour": "時",
   "settings.autoBackupsMinute": "分",
   "settings.autoBackupsNextRun": "下次自動備份",
-  "settings.autoBackupsKeyLabel": "自動備份金鑰",
-  "settings.autoBackupsKeyHelpLabel": "關於自動備份金鑰",
-  "settings.autoBackupsSetKey": "設定自動備份金鑰",
-  "settings.autoBackupsKeyAlreadySetHint": "（備份金鑰已設定）",
+  "settings.autoBackupsNextRunNeedsKey": "已停用（請先儲存密碼）",
+  "settings.autoBackupsKeyLabel": "自動備份密鑰",
+  "settings.autoBackupsKeyHelpLabel": "關於自動備份密鑰",
+  "settings.autoBackupsSetKey": "設定自動備份密鑰",
+  "settings.autoBackupsKeyAlreadySetHint": "（備份密鑰已設定）",
+  "settings.autoBackupsKeyCleared": "已清除備份密鑰。",
+  "settings.autoBackupsClearKeyTitle": "要清除備份密鑰嗎？",
+  "settings.autoBackupsClearKeyConfirm":
+    "已儲存的自動備份密鑰將被移除。以它建立的現有備份仍需要它才能還原。",
+  "settings.autoBackupsClearKeyConfirmBackupsOff":
+    "已儲存的自動備份密鑰將被移除，且在儲存新密鑰之前自動備份會關閉。以它建立的現有備份仍需要它才能還原。",
+  "settings.autoBackupsKeyClearedBackupsOff":
+    "已清除備份密鑰。在儲存新密鑰之前，自動備份為關閉狀態。",
   "settings.autoBackupsKeyHelp":
-    "將欄位留空以保留現有已儲存的金鑰。輸入至少 {{count}} 個非空白字元的新值以進行替換。",
+    "將欄位留空以保留現有已儲存的密鑰。輸入至少 {{count}} 個非空白字元的新值以進行替換。",
   "settings.autoBackupsKeyRequired":
-    "自動備份需要至少 {{count}} 個非空白字元的已儲存備份金鑰。",
+    "自動備份需要至少 {{count}} 個非空白字元的已儲存備份密鑰。",
   "settings.autoBackupsKeyTooShort":
-    "自動備份金鑰必須至少包含 {{count}} 個非空白字元。",
-  "settings.autoBackupsShowKey": "顯示自動備份金鑰",
-  "settings.autoBackupsHideKey": "隱藏自動備份金鑰",
+    "自動備份密鑰必須至少包含 {{count}} 個非空白字元。",
+  "settings.autoBackupsShowKey": "顯示自動備份密鑰",
+  "settings.autoBackupsHideKey": "隱藏自動備份密鑰",
   "settings.autoBackupsSaved": "已儲存自動備份設定。",
   "settings.backupLocationTitle": "備份存放位置",
   "settings.backupLocationCustomPath": "自訂備份路徑",
   "settings.backupLocationBrowse": "瀏覽",
   "settings.backupLocationEffectivePath": "使用中路徑",
   "settings.backupLocationReset": "使用預設值",
+  "settings.backupLocationResetTitle": "要使用預設備份資料夾嗎？",
+  "settings.backupLocationResetConfirm":
+    "新備份將儲存到 {{path}}。現有備份會留在原處，並在您切換回來之前隱藏。",
   "settings.backupLocationPickerTitle": "選取備份資料夾",
   "settings.backupLocationSaved": "已儲存備份存放位置。",
-  "settings.backupsSection":
-    "建立可還原的 Scryer 備份套件。手動備份會在背景執行，因此即使自動備份正在進行，您仍可一邊繼續操作一邊等待套件準備完成。",
   "settings.backupsEmpty": "尚未建立任何備份。",
   "settings.backupsCreate": "建立備份",
   "settings.backupsCreateTitle": "建立備份套件",
@@ -4140,7 +6665,6 @@ const zh_HK: LocaleDictionary = {
   "settings.backupsConfirmPassword": "確認密碼",
   "settings.backupsPasswordMismatch": "密碼不符",
   "settings.backupsQueued": "已在背景開始建立備份。",
-  "settings.backupsDeleted": "已刪除備份。",
   "settings.backupsDeletedCount": "已刪除 {{count}} 個備份。",
   "settings.backupsDeleteFailedCount": "刪除 {{count}} 個備份失敗。",
   "settings.backupsCreating": "正在建立",
@@ -4158,7 +6682,6 @@ const zh_HK: LocaleDictionary = {
   "settings.backupsDeleteSelected": "刪除已選取項目",
   "settings.backupsDeleteSelectedConfirm":
     "確定要從伺服器刪除 {{count}} 個所選的備份套件嗎？任何已下載的複本不受影響。",
-  "settings.backupsSelectedCount": "已選取 {{count}} 個",
   "settings.backupsSelect": "選取 {{name}}",
   "settings.backupsSelectAll": "全選備份",
   "settings.unsavedBackupChangesTitle": "未儲存的備份設定",
@@ -4169,6 +6692,22 @@ const zh_HK: LocaleDictionary = {
   "settings.recycleBinEnabledHelp":
     "已刪除和已替換的媒體檔案會先移入垃圾桶，再永久移除。",
   "settings.recycleBinEnabledReadonly": "垃圾桶狀態由可管理配置的用戶控制。",
+  "settings.recycleBinPath": "垃圾桶資料夾",
+  "settings.recycleBinPathPlaceholder": "各媒體庫根目錄中的 .scryer-recycle",
+  "settings.recycleBinPathHelp":
+    "留空則在各媒體庫根目錄內使用 .scryer-recycle 資料夾。自訂資料夾必須是位於所有媒體庫根目錄之外的絕對路徑。",
+  "settings.recycleBinPathFilesystemWarning":
+    "請將資料夾放在與媒體相同的檔案系統上。在不同的檔案系統上，回收會先複製每個檔案再刪除原始檔案，速度較慢，且會破壞與下載客戶端共用的硬連結。",
+  "settings.recycleBinPathExistingItems":
+    "變更資料夾會將已回收的項目移到新資料夾。無法移動的項目會留在先前的資料夾，並在儲存後列在此處。",
+  "settings.recycleBinRetentionDays": "回收檔案保留天數",
+  "settings.recycleBinRetentionDaysHelp": "回收的檔案會在這麼多天後永久刪除。",
+  "settings.recycleBinRetentionDaysInvalid":
+    "請輸入 {{min}} 至 {{max}} 之間的整數天數。",
+  "settings.recycleBinEffectivePaths": "刪除的檔案目前會移至：",
+  "settings.recycleBinNoEffectivePaths": "尚未設定任何媒體庫根目錄。",
+  "settings.recycleBinValidationError":
+    "在修正此問題之前，自動清理已暫停：{{error}}",
   "settings.recycleBinSection": "管理回收的媒體檔案",
   "settings.recycleBinLibraryFilter": "媒體庫",
   "settings.recycleBinEmpty": "垃圾桶是空的。",
@@ -4194,6 +6733,12 @@ const zh_HK: LocaleDictionary = {
   "settings.recycleBinSelectTitle": "選取 {{title}}",
   "settings.recycleBinSelectFile": "選取 {{name}}",
   "settings.recycleBinUnassociatedFiles": "未關聯的文件",
+  "settings.recycleBinHistory": "相關作品紀錄",
+  "settings.recycleBinHistoryFor": "顯示 {{name}} 的相關紀錄",
+  "settings.recycleBinHistoryEmpty":
+    "此執行個體中沒有可用的相關紀錄。作品或事件可能不存在，或此項目早於保留檔案與取得連結的時間。",
+  "settings.recycleBinHistoryTruncated":
+    "此摘要最多顯示該作品最近 5,000 筆取得與檔案事件中的 50 筆相關事件。較舊的相關紀錄可能未包含在內。",
   "settings.recycleBinFileCountOne": "{{count}} 個文件",
   "settings.recycleBinFileCountOther": "{{count}} 個文件",
   "settings.recycleBinBatchLimit": "一次最多選取 {{count}} 個垃圾桶文件。",
@@ -4214,6 +6759,12 @@ const zh_HK: LocaleDictionary = {
     "將 {{count}} 個已選取的文件還原至其原始路徑。",
   "settings.recycleBinRestoreDescriptionOther":
     "將 {{count}} 個已選取的文件還原至其原始路徑。",
+  "settings.recycleBinRestoreBadFileOne":
+    "有 1 個項目是其作品已標記為不良的檔案。",
+  "settings.recycleBinRestoreBadFileOther":
+    "有 {{count}} 個項目是其作品已標記為不良的檔案。",
+  "settings.recycleBinRestoreClearBadFiles":
+    "仍然還原並取消其不良標記。這需要管理那些作品的權限。",
   "settings.recycleBinDeleteSelectedConfirmOne":
     "永久刪除 {{count}} 個已選取的垃圾桶文件。此操作無法復原。",
   "settings.recycleBinDeleteSelectedConfirmOther":
@@ -4225,8 +6776,14 @@ const zh_HK: LocaleDictionary = {
   "settings.recycleBinReplaceExisting": "替換現有文件",
   "settings.recycleBinReplaceExistingDescription":
     "將各個現有文件移至垃圾桶，然後就地還原選取的文件。",
-  "status.recycleBinEmptied": "垃圾桶已清空（{{count}} 項目已刪除）。",
   "status.recycleBinSettingsSaved": "垃圾桶設定已儲存。",
+  "settings.recycleBinRelocatedOne": "已將 {{count}} 個回收項目移至新資料夾。",
+  "settings.recycleBinRelocatedOther":
+    "已將 {{count}} 個回收項目移至新資料夾。",
+  "settings.recycleBinRelocationFailedOne": "{{count}} 個回收項目無法移動：",
+  "settings.recycleBinRelocationFailedOther": "{{count}} 個回收項目無法移動：",
+  "status.recycleBinSettingsSavedWithRelocationFailures":
+    "已儲存垃圾桶設定，但部分回收項目無法移動。",
   "appUpgrade.title": "應用升級",
   "appUpgrade.subtitle": "版本和升級管理",
   "appUpgrade.upgradeNow": "立即升級",
@@ -4413,7 +6970,6 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "已逾期 {{count}} 分鐘",
   "settings.lifecycleCountdownOverdueHours": "已逾期 {{count}} 小時",
   "settings.lifecycleCountdownOverdueDays": "已逾期 {{count}} 天",
-  "settings.lifecycleRunsTitle": "運行與歷史",
   "settings.lifecycleRunScope": "範圍",
   "settings.lifecycleRunScopeAll": "全部規則",
   "settings.lifecycleRunEvaluationNow": "立即評估",
@@ -4542,6 +7098,21 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleTemplateListAddedUnwatchedTitle": "由清單加入且從未觀看",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "為清單在 90 天前加入且無人播放過的作品加上 needs-review 標籤。只要觀看資訊不完整就暫緩。不會刪除任何東西。",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "請求者看到 80% 時監控下一季",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "當請求者看完上一季已播出集數的 80%（例如 10 集中的第 8 集）時，監控下一季，這也會搜尋該季。這會在請求者開始播放該集後約 15 分鐘內發生。只需請求第一季，之後每一季會隨觀看進度跟進。請求者已看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle": "Pulsarr：試播集滾動",
+  "settings.lifecycleTemplatePulsarrPilotRollingDescription":
+    "適用於以「試播集」監控類型新增的節目。只要有觀看者開始播放試播集，第 1 季其餘集數就會被監控；之後當有觀看者看到前一季倒數第二集時，就會監控下一季。監控季也會搜尋該季。這會在該集開始播放後約 15 分鐘內發生。已有人看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
+    "Pulsarr：第一季滾動",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
+    "適用於新增時只監控第 1 季的節目。當有觀看者看到前一季倒數第二集時，就會監控下一季，這也會搜尋該季。這會在該集開始播放後約 15 分鐘內發生。已完整監控或已有人看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
+    "Pulsarr：每季首集滾動",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
+    "適用於以「每季第一集」監控類型新增的節目。只要有觀看者開始播放某季的第一集，該季其餘集數就會被監控，這也會搜尋該季。這會在該集開始播放後約 15 分鐘內發生。已有人看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
   "settings.lifecycleRunActionsHeldHelp":
     "立即執行動作會先評估規則，與每次排程執行相同，因此會重新檢視被暫緩的作品。評估新加入且已到期的作品（例如沒有寬限期的規則）會在同一次執行中處理，包括刪除。",
   "error.reason.LIFECYCLE_ACTION_RUN_RULE_REQUIRED":
@@ -4556,7 +7127,6 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "狀態",
   "settings.lifecycleRunColCounts": "計數",
   "settings.lifecycleRunColDuration": "耗時",
-  "settings.lifecycleRunColError": "錯誤",
   "settings.lifecycleRunCounts":
     "已評估 {{evaluated}} · 匹配 {{matched}} · 未匹配 {{noMatch}} · 未知 {{unknown}} · 錯誤 {{errors}}",
   "settings.lifecycleRunDuration": "{{seconds}} 秒",
@@ -4568,7 +7138,6 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "已滿足",
   "settings.lifecycleRunStatusSkipped": "已跳過",
   "settings.lifecycleActionRunColAttempt": "嘗試次數",
-  "settings.lifecycleActionRunColHoldReason": "掛起原因",
   "settings.lifecycleExclusionsTitle": "排除項",
   "settings.lifecycleExclusionsSubtitle":
     "生命週期規則絕不能處理的標題。全局排除對所有規則生效。",
@@ -4616,6 +7185,7 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecyclePreviewSample": "媒體庫範例",
   "settings.lifecycleFileDeleted": "已刪除",
   "settings.lifecycleFilePending": "等待中",
+  "settings.lifecycleFileColPath": "檔案",
   "settings.lifecycleFileResults": "文件結果",
   "settings.lifecycleFileProgress":
     "已刪除 {{completed}} 個 · 剩餘 {{remaining}} 個",
@@ -4641,7 +7211,7 @@ const zh_HK: LocaleDictionary = {
     "季本身的事實，由季動作（例如 delete_season_files）讀取。",
   "settings.refLifecycleSeasonObservations": "季事實的觀察封套。",
   "settings.refLifecycleSectionEpisode": "集數（只限集數動作）",
-  "settings.refLifecycleEpisodeId": "正在判斷的集數 ID。",
+  "settings.refLifecycleEpisodeId": "正在判斷的集 ID。",
   "settings.refLifecycleEpisodeNumber": "集數在該季內的編號（如已知）。",
   "settings.refLifecycleEpisodeFacts":
     "集數本身的事實，由集數動作（例如 delete_episode_files）讀取。",
@@ -4672,6 +7242,7 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsRequestedByUserIds":
     "請求該主體的用戶：提交者加上任何其他請求者",
   "settings.refLifecycleFactsRequestedByUsernames": "這些請求者的用戶名稱",
+  "settings.refLifecycleFactsRequestedAt": "作品首次被請求的時間",
   "settings.refLifecycleFactsFirstImportedAt": "主體首次導入文件的時間",
   "settings.refLifecycleFactsLastUpgradedAt":
     "主體上次升級的時間。目前尚未收集，因此一律為 unknown。",
@@ -4683,6 +7254,8 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsEpisodeFileCount": "這些分集中有多少個具備文件",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "這些分集中有多少個受到監控",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "這些集數中，因填充集或回顧集政策略過而未監控的集數",
   "settings.refLifecycleFactsEpisodePositionByAirDate":
     "分集在其節目中按播出日期的排名",
   "settings.refLifecycleFactsSeasonPositionByAirDate":
@@ -4692,6 +7265,9 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsWatchedByUserIds":
     "觀看過此主體的用戶。對於一季或整部劇集，僅計入看過其中每一集已播出分集的用戶，包括文件遺失的分集。未來分集已排除；未確定的播出日期或不完整的信號為 unknown。沒有已播出分集的季或劇集永遠不會算作完成。",
   "settings.refLifecycleFactsLastWatchedAt": "任何用戶上次播放該主體的時間",
+  "settings.refLifecycleFactsWatchedByUsernames": "觀看過該對象的用戶名稱",
+  "settings.refLifecycleFactsWatchedByUsers":
+    "觀看過該對象的每位用戶，及其最近一次播放與播放次數",
   "settings.refLifecycleFactsWatchedByAnyRequester":
     "主體的請求者中是否至少有一人播放過它",
   "settings.refLifecycleFactsWatchedByAllRequesters":
@@ -4719,13 +7295,15 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsAddedByUserIdValue":
     "新增該主體的用戶標識符；無人新增時原因為 title_added_by_system",
   "settings.refLifecycleFactsAddedByUsernameValue":
-    "該用戶的用戶名稱；若帳號已不存在則為 unknown，原因為 user_not_found",
+    "該用戶的用戶名稱；若帳戶已不存在則為 unknown，原因為 user_not_found",
   "settings.refLifecycleFactsRequestedValue":
     "至少有一個媒體請求建立了該主體時為 true；否則為確認的 false",
   "settings.refLifecycleFactsRequestedByUserIdsValue":
     "去除重複後的請求者標識符；若主體未被請求則為空清單",
   "settings.refLifecycleFactsRequestedByUsernamesValue":
-    "請求者用戶名稱；若其中任何帳號已不存在則為 unknown，原因為 user_not_found",
+    "請求者用戶名稱；若其中任何帳戶已不存在則為 unknown，原因為 user_not_found",
+  "settings.refLifecycleFactsRequestedAtValue":
+    "建立此作品的最早請求的 RFC 3339 時間；若沒有請求建立它，則為 absent，原因為 title_not_requested",
   "settings.refLifecycleFactsFirstImportedAtValue":
     "首次導入時的 RFC3339 時間戳",
   "settings.refLifecycleFactsLastUpgradedAtValue":
@@ -4740,6 +7318,8 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsEpisodeFileCountValue": "這些分集中具有文件的數量",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "這些分集中受到監控的數量",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "這些集數中被填充集或回顧集政策保留為未監控的數量；非動漫作品永遠為 0",
   "settings.refLifecycleFactsEpisodePositionByAirDateValue":
     "第 1 名是最新符合資格已下載且已播出的非特別篇分集。播出日期相同時依季與分集編號排序，然後使用穩定 ID。",
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
@@ -4747,15 +7327,19 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "一律為 unknown，原因為 not_yet_collected：目前尚未讀取下載狀態，因此讀取此值的規則會被暫緩",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "播放過它的所有人的標識符，已排序並去重；空清單表示無人播放。對於季或劇集，一個人必須看過其中每一集已播出的分集（包括遺失的文件）才會被計入。未來分集已排除；缺少分集記錄或未確定的播出日期為 unknown。在以下情況下，觀看事實為 unknown：未連線媒體伺服器 (no_media_server_connection)、連線從未乾淨同步 (signal_sync_never_succeeded)、上次乾淨同步已超過 48 小時 (signals_stale)、無人擁有經過驗證的已關聯媒體伺服器帳號 (no_linked_participants)、已有關聯帳號但尚未有同步讀取它們 (participants_not_yet_swept)，以及播放無法歸屬於 Scryer 用戶 (signal_identity_missing)。",
+    "播放過它的所有人的標識符，已排序並去重；空清單表示無人播放。對於季或劇集，一個人必須看過其中每一集已播出的分集（包括遺失的文件）才會被計入。未來分集已排除；缺少分集記錄或未確定的播出日期為 unknown。在以下情況下，觀看事實為 unknown：未連線媒體伺服器 (no_media_server_connection)、連線從未乾淨同步 (signal_sync_never_succeeded)、上次乾淨同步已超過 48 小時 (signals_stale)、無人擁有經過驗證的已關聯媒體伺服器帳戶 (no_linked_participants)、已有關聯帳戶但尚未有同步讀取它們 (participants_not_yet_swept)，以及播放無法歸屬於 Scryer 用戶 (signal_identity_missing)。",
+  "settings.refLifecycleFactsWatchedByUsernamesValue":
+    "watched_by_user_ids 的用戶名稱，順序相同；只要這些 id 為 unknown 即為 unknown，若其中任何帳戶已不存在則為 unknown，原因為 user_not_found",
+  "settings.refLifecycleFactsWatchedByUsersValue":
+    "watched_by_user_ids 中每位用戶一筆項目，順序相同，彙整所有觀察到的媒體伺服器；只要 watched_by_usernames 為 unknown 即為 unknown",
   "settings.refLifecycleFactsLastWatchedAtValue":
     "最近一次播放的 RFC3339 時間戳；若無人播放過則 absent，原因為 never_watched；若有播放沒有記錄時間則 unknown，原因為 play_time_missing",
   "settings.refLifecycleFactsWatchedByAnyRequesterValue":
-    "至少有一位請求者播放過時為 true；對於沒有已播出分集的季或劇集，已知為 false；若無人請求該主體則 absent，原因為 title_not_requested；若請求者沒有關聯的媒體伺服器帳號則 unknown，原因為 requester_not_linked；若請求者的關聯帳號尚未被同步讀取則 unknown，原因為 requester_not_yet_swept",
+    "至少有一位請求者播放過時為 true；對於沒有已播出分集的季或劇集，已知為 false；若無人請求該主體則 absent，原因為 title_not_requested；若請求者沒有關聯的媒體伺服器帳戶則 unknown，原因為 requester_not_linked；若請求者的關聯帳戶尚未被同步讀取則 unknown，原因為 requester_not_yet_swept",
   "settings.refLifecycleFactsWatchedByAllRequestersValue":
-    "每一位請求者皆播放過時為 true；對於沒有已播出分集的季或劇集，已知為 false；若無人請求該主體則 absent，原因為 title_not_requested；若請求者沒有關聯的媒體伺服器帳號則 unknown，原因為 requester_not_linked；若請求者的關聯帳號尚未被同步讀取則 unknown，原因為 requester_not_yet_swept",
+    "每一位請求者皆播放過時為 true；對於沒有已播出分集的季或劇集，已知為 false；若無人請求該主體則 absent，原因為 title_not_requested；若請求者沒有關聯的媒體伺服器帳戶則 unknown，原因為 requester_not_linked；若請求者的關聯帳戶尚未被同步讀取則 unknown，原因為 requester_not_yet_swept",
   "settings.refLifecycleFactsRequestLeaseStateValue":
-    "從未為主體寫入請求租約時為 none，租約等待首次匯入時為 dormant，租約有效進行中時為 active，且所有租約皆已用盡時為 expired。已釋放或已轉換的租約視為撤回而非耗盡，因此不會使狀態變為 expired。過期是以評估時間為基準，因此租約在視窗關閉的瞬間即被視為過期。",
+    "從未為主體寫入請求租約時為 none，租約等待首次導入時為 dormant，租約有效進行中時為 active，且所有租約皆已用盡時為 expired。已釋放或已轉換的租約視為撤回而非耗盡，因此不會使狀態變為 expired。過期是以評估時間為基準，因此租約在視窗關閉的瞬間即被視為過期。",
   "settings.refLifecycleFactsRequestLeaseExpiresAtValue":
     "有效租約中最新到期時間的 RFC3339 時間戳；無任何租約保留該主體時為 absent，原因為 no_live_lease",
   "settings.refLifecycleFactsActiveRetentionClaimsValue":
@@ -4778,6 +7362,7 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsStudio": "製作作品的工作室",
   "settings.refLifecycleFactsCountry": "出品國家",
   "settings.refLifecycleFactsPopularity": "元數據提供者給出的熱門度分數",
+  "settings.refLifecycleFactsReleaseDate": "電影的發行日期（YYYY-MM-DD）",
   "settings.refLifecycleFactsDaysSinceAdded": "主體加入後經過的完整天數",
   "settings.refLifecycleFactsMaxVideoHeight":
     "主體文件中最高的影片串流高度（像素）",
@@ -4817,6 +7402,20 @@ const zh_HK: LocaleDictionary = {
     "是否有任何用戶在 Jellyfin 或 Emby 上將主體標為最愛",
   "settings.refLifecycleFactsFavoritedByAnyRequester":
     "作品的請求者中是否有人在 Jellyfin 或 Emby 上將主體標為最愛",
+  "settings.refLifecycleFactsSeasonProgress":
+    "範圍內每季一筆項目，記錄其觀看者的進度，不含特別篇",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumber":
+    "作品的某位請求者已播放或正在播放的最遠集數所在的季",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
+    "作品的某位請求者已播放或正在播放的最遠集數，在其季內的集數",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
+    "請求者已播放該最遠季已播出集數的比例，介於 0 至 100；若該季有無法判斷播出狀態的集數則為 unknown",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
+    "請求者最近播放或正在播放的集數所在的季",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
+    "請求者最近播放或正在播放的集數，在其季內的集數",
+  "settings.refLifecycleFactsWatchProgressByUser":
+    "範圍內播放過集數的每位已連結用戶一筆項目，記錄其進度",
   "settings.refLifecycleFileAudioCodec": "文件主要音訊串流的音訊編解碼器",
   "settings.refLifecycleFileAudioChannels": "音訊聲道數",
   "settings.refLifecycleFileAudioBitrateKbps": "音訊位元率（kbps）",
@@ -4828,6 +7427,47 @@ const zh_HK: LocaleDictionary = {
     "— input.facts.ratings 中每項外部評分一個項目",
   "settings.refLifecycleSectionObsRatings":
     "— input.observations.ratings.value 中每項外部評分一個項目",
+  "settings.refLifecycleSectionWatchedByUsers":
+    "— input.facts.watched_by_users 中每位觀看者一筆項目",
+  "settings.refLifecycleSectionObsWatchedByUsers":
+    "— input.observations.watched_by_users.value 中每位觀看者一筆項目",
+  "settings.refLifecycleWatcherUserId": "Scryer 用戶的 ID。",
+  "settings.refLifecycleWatcherUsername": "Scryer 用戶的用戶名稱",
+  "settings.refLifecycleWatcherLastPlayedAt":
+    "最近一次播放該對象的時間；若其某次播放沒有時間則為 null",
+  "settings.refLifecycleWatcherPlayCount": "播放該對象的次數，跨媒體伺服器加總",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— input.facts.season_progress 中每季一筆項目",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— input.observations.season_progress.value 中每季一筆項目",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— input.facts.watch_progress_by_user 中每位觀看者一筆項目",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— input.observations.watch_progress_by_user.value 中每位觀看者一筆項目",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "季數",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "該季已播出的集數；若其中有無法判斷播出狀態的集數則為 null",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "單一請求者播放過該季已播出集數的最大數量；若無人請求此作品或已播出數為 null 則為 null",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "單一請求者已播放或正在播放的該季最高集數，不論播出日期；若沒有則為 null",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "任何已連結用戶播放過的該季已播出集數；若已播出數為 null 則為 null",
+  "settings.refLifecycleWatchProgressUserId": "Scryer 用戶的 ID。",
+  "settings.refLifecycleWatchProgressUsername": "Scryer 用戶的用戶名稱",
+  "settings.refLifecycleWatchProgressIsRequester": "該用戶是否請求了此作品",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "範圍內該用戶播放過的集數，不論是否已播出",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "該用戶已播放或正在播放的最遠集數所在的季",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "該用戶已播放或正在播放的最遠集數，在其季內的集數",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "該用戶最近一次播放所在的季，包含正在播放的集數；若其某次播放沒有時間則為 null",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "該用戶最近一次播放的集數，包含正在播放的集數；若其某次播放沒有時間則為 null",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "該用戶最近一次播放範圍內集數的時間，或最後一次被看到正在播放的時間；若其某次播放沒有時間則為 null",
   "settings.refLifecycleRatingSource": "評分來源",
   "settings.refLifecycleRatingValue": "來源自身尺度上的評分（來源有提供時）",
   "settings.refLifecycleRatingNormalized":
@@ -4846,6 +7486,8 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsCountryValue": "出品國家；提供者未給出值時缺失",
   "settings.refLifecycleFactsPopularityValue":
     "熱門度分數；提供者未給出值時缺失",
+  "settings.refLifecycleFactsReleaseDateValue":
+    "發行日期（YYYY-MM-DD）：Scryer 所知該電影最早的發行日期，不限種類與市場。節目或擷取的發行日期中沒有日期時為 absent；在電影沒有日期且尚未擷取其發行日期時為 unknown，原因為 not_yet_collected",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "主體加入後經過的完整天數，依評估時鐘計算",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -4872,10 +7514,51 @@ const zh_HK: LocaleDictionary = {
     "綜合評分；沒有來源評分時缺失，無法讀取評分儲存時以原因 metadata_unreadable 視為未知",
   "settings.refLifecycleFactsRatingsValue":
     "每項外部評分一個項目；無法讀取評分儲存時以原因 metadata_unreadable 視為未知",
+  "settings.refLifecycleFactsAgeRating": "作品已儲存內容分級中的最低年齡",
+  "settings.refLifecycleFactsCertifications":
+    "作品已儲存內容分級中的所有分級；請參閱下方的 input.facts.certifications[]",
+  "settings.refLifecycleFactsCertificationLabel":
+    "美國分級標籤（例如 G、PG、PG-13、R）",
+  "settings.refLifecycleFactsCertificationRank":
+    "將該標籤轉為數字，最低者在前，讓規則可以比較而非列舉標籤",
+  "settings.refLifecycleFactsAwardCount":
+    "作品獲得的獎項數，來自其已儲存的中繼資料",
+  "settings.refLifecycleFactsAwards":
+    "作品獲得的所有獎項；請參閱下方的 input.facts.awards[]",
+  "settings.refLifecycleFactsAgeRatingValue":
+    "已儲存內容分級給出的最低年齡，以美國分級優先；若沒有任何分級給出年齡則為 absent，原因為 no_age_rating；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+  "settings.refLifecycleFactsCertificationsValue":
+    "每個分級一筆項目；沒有分級時為 absent，原因為 no_certifications；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+  "settings.refLifecycleFactsCertificationLabelValue":
+    "美國分級標籤；沒有時為 absent，原因為 no_us_certification；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+  "settings.refLifecycleFactsCertificationRankValue":
+    "將該標籤轉為數字，最低者在前；沒有美國標籤時為 absent，原因為 no_us_certification，Scryer 未為其排序時原因為 unrankable_certification；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+  "settings.refLifecycleFactsAwardCountValue":
+    "獲獎數量；未獲獎時為已知的零；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+  "settings.refLifecycleFactsAwardsValue":
+    "每個獲得的獎項一筆項目；未獲獎時為已知的空清單；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+  "settings.refLifecycleSectionCertifications":
+    "— input.facts.certifications 中每個分級一筆項目",
+  "settings.refLifecycleSectionObsCertifications":
+    "— input.observations.certifications.value 中每個分級一筆項目",
+  "settings.refLifecycleSectionAwards":
+    "— input.facts.awards 中每個獲得的獎項一筆項目",
+  "settings.refLifecycleSectionObsAwards":
+    "— input.observations.awards.value 中每個獲得的獎項一筆項目",
+  "settings.refLifecycleCertCountry": "核發分級的國家",
+  "settings.refLifecycleCertValue": "分級本身（例如 PG-13）",
+  "settings.refLifecycleCertSource": "分級的來源",
+  "settings.refLifecycleAwardName": "獎項名稱",
+  "settings.refLifecycleAwardId": "獎項的 Wikidata ID（例如 Q102427）",
+  "settings.refLifecycleAwardYear": "獲獎年份（如已知）",
+  "settings.refLifecycleAwardRecipient": "得獎者：作品本身，或為該作品獲獎的人",
+  "settings.refLifecycleAwardRecipientId": "得獎者的 Wikidata ID",
+  "settings.refLifecycleAwardGivenTo":
+    "作品獲獎時為 work，有人為該作品獲獎時為 person",
   "settings.refLifecycleFactsPlayCountTotalValue":
     "所有已啟用媒體伺服器上所有帳戶（無論是否連結到 Scryer 用戶）的播放次數總和。在所有帳戶最近被讀取之前以原因 audience_not_read 視為未知；觀看事實未知時，以一般原因視為未知。",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
-    "待看清單包含此作品的用戶 ID。待看清單是用戶自己已啟用並登入的 Plex、Trakt、TMDb 或 MDBList 待看清單，Simkl 或 MyAnimeList 的 plan-to-watch 清單，或 AniList 的 planning 清單。任何清單從未同步、上次失敗、已關閉、設為不同步或已失去其帳號時為未知，原因為 watchlist_not_synced；任何清單近期未同步時為未知，原因為 watchlist_stale。",
+    "待看清單包含此作品的用戶 ID。待看清單是用戶自己已啟用並登入的 Plex、Trakt、TMDb 或 MDBList 待看清單，Simkl 或 MyAnimeList 的 plan-to-watch 清單，或 AniList 的 planning 清單。任何清單從未同步、上次失敗、已關閉、設為不同步或已失去其帳戶時為未知，原因為 watchlist_not_synced；任何清單近期未同步時為未知，原因為 watchlist_stale。",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
     "待看清單中有此作品的用戶名稱；其中有人已不存在時以原因 user_not_found 視為未知，任何待看清單近期未同步時以原因 watchlist_not_synced 或 watchlist_stale 視為未知",
   "settings.refLifecycleFactsWatchlistedByAnyoneValue":
@@ -4891,9 +7574,23 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "將此主體標為最愛的用戶名稱，計算方式同 favorited_by_user_ids；其中有人已不存在時為未知，原因為 user_not_found，其他未知原因同 favorited_by_user_ids。",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "從 Jellyfin 或 Emby 讀到的最愛涵蓋此主體時為真，計算方式同 favorited_by_user_ids，不論帳號是否連結到 Scryer 用戶。每個已啟用的 Jellyfin 與 Emby 伺服器上每個帳號的最愛近期都已完整讀取，且沒有任何最愛涵蓋此主體時為假。這類伺服器上有帳號近期沒有完整讀取時為未知，原因為 audience_favorites_not_read；啟用了 Plex 伺服器時原因為 audience_favorites_unsupported，因為 Plex 帳號可能有 Scryer 無法讀取的最愛；另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
+    "從 Jellyfin 或 Emby 讀到的最愛涵蓋此主體時為真，計算方式同 favorited_by_user_ids，不論帳戶是否連結到 Scryer 用戶。每個已啟用的 Jellyfin 與 Emby 伺服器上每個帳戶的最愛近期都已完整讀取，且沒有任何最愛涵蓋此主體時為假。這類伺服器上有帳戶近期沒有完整讀取時為未知，原因為 audience_favorites_not_read；啟用了 Plex 伺服器時原因為 audience_favorites_unsupported，因為 Plex 帳戶可能有 Scryer 無法讀取的最愛；另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
-    "有請求者將此主體標為最愛時為真，計算方式同 favorited_by_user_ids；沒有人請求此作品時不存在，原因為 title_not_requested；請求者沒有已連結的媒體伺服器帳號時為未知，原因為 requester_not_linked；請求者的最愛近期沒有完整讀取時原因為 favorites_member_not_read，另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
+    "有請求者將此主體標為最愛時為真，計算方式同 favorited_by_user_ids；沒有人請求此作品時不存在，原因為 title_not_requested；請求者沒有已連結的媒體伺服器帳戶時為未知，原因為 requester_not_linked；請求者的最愛近期沒有完整讀取時原因為 favorites_member_not_read，另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "範圍內每季一筆項目，依季數排列。已播放的集數會計入觀看者到達的進度，不論其播出日期為何；含有無法判斷播出狀態集數的季，其已播出與已觀看數為 null。請求者數值取自表現最好的單一請求者，若無人請求此作品則為 null。無法觀察請求者時為 unknown，原因為 requester_not_linked 或 requester_not_yet_swept。觀看訊號不完整或過時，或已播放項目沒有已連結用戶時為 unknown；電影為 absent，原因為 not_a_series。",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "任何請求者已播放或正在播放的最高季與集數；重看較早的集數永遠不會降低它。無人請求此作品時為 absent，原因為 title_not_requested；沒有請求者播放過或正在播放範圍內的集數時為 absent，原因為 never_watched；無法觀察請求者時為 unknown，原因為 requester_not_linked 或 requester_not_yet_swept。觀看訊號不完整或過時，或已播放項目沒有已連結用戶時為 unknown；電影為 absent，原因為 not_a_series。",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "requester_furthest_season_number 最遠集數在其季內的集數。無人請求此作品時為 absent，原因為 title_not_requested；沒有請求者播放過或正在播放範圍內的集數時為 absent，原因為 never_watched；無法觀察請求者時為 unknown，原因為 requester_not_linked 或 requester_not_yet_swept。觀看訊號不完整或過時，或已播放項目沒有已連結用戶時為 unknown；電影為 absent，原因為 not_a_series。",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "該處請求者已播放的最遠季已播出集數，佔該季已播出集數的百分比。正在播放的集數會推進最遠季，但只有在掃描記錄播放後才算已播放。該季有無法判斷播出狀態的集數時為 unknown，原因為 episode_air_date_unresolved。無人請求此作品時為 absent，原因為 title_not_requested；沒有請求者播放過或正在播放範圍內的集數時為 absent，原因為 never_watched；無法觀察請求者時為 unknown，原因為 requester_not_linked 或 requester_not_yet_swept。觀看訊號不完整或過時，或已播放項目沒有已連結用戶時為 unknown；電影為 absent，原因為 not_a_series。",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "請求者最近一次播放所在的季，包含正在播放的集數。其某次播放沒有時間時為 unknown，原因為 episode_play_time_missing。無人請求此作品時為 absent，原因為 title_not_requested；沒有請求者播放過或正在播放範圍內的集數時為 absent，原因為 never_watched；無法觀察請求者時為 unknown，原因為 requester_not_linked 或 requester_not_yet_swept。觀看訊號不完整或過時，或已播放項目沒有已連結用戶時為 unknown；電影為 absent，原因為 not_a_series。",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "請求者最近一次播放的集數在其季內的集數，包含正在播放的集數。其某次播放沒有時間時為 unknown，原因為 episode_play_time_missing。無人請求此作品時為 absent，原因為 title_not_requested；沒有請求者播放過或正在播放範圍內的集數時為 absent，原因為 never_watched；無法觀察請求者時為 unknown，原因為 requester_not_linked 或 requester_not_yet_swept。觀看訊號不完整或過時，或已播放項目沒有已連結用戶時為 unknown；電影為 absent，原因為 not_a_series。",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "範圍內播放過集數的每位已連結用戶一筆項目，依用戶 id 排列。其中有人已不存在時為 unknown，原因為 user_not_found。觀看訊號不完整或過時，或已播放項目沒有已連結用戶時為 unknown；電影為 absent，原因為 not_a_series。",
   "settings.refLifecycleFileAudioLanguages": "文件中存在的音訊語言",
   "settings.refLifecycleFileSubtitleLanguages": "文件中存在的字幕語言",
   "settings.refLifecycleFileAddedAt": "新增文件時的 RFC3339 時間戳",
@@ -4915,40 +7612,40 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleBuilderModeLabel": "編輯器",
   "settings.ruleBuilderModeSimple": "簡易",
   "settings.ruleBuilderUnavailable":
-    "呢條規則嘅原始碼曾經手動編輯，或者唔係由簡易建構器產生，所以只可以用 Rego 編輯。",
+    "此規則的原始碼曾經手動編輯，或不是由簡易建構器產生，因此只能以 Rego 編輯。",
   "settings.ruleBuilderEditAsRego": "以 Rego 編輯",
   "settings.ruleBuilderEditAsRegoTitle": "以 Rego 編輯呢條規則？",
   "settings.ruleBuilderEditAsRegoIntro":
-    "一旦修改代碼，呢條規則就必須保持為進階規則，之後唔可以再用簡易模式開啟，儲存之後都一樣。",
+    "一旦修改程式碼，此規則就必須維持為進階規則，之後無法再以簡易模式開啟，儲存後也是如此。",
   "settings.ruleBuilderIncomplete":
-    "部分選項未完成。請修正建構器入面標示嘅項目再儲存。",
+    "部分選項尚未完成。請修正建構器中標示的項目後再儲存。",
   "settings.ruleBuilderConditions": "條件",
   "settings.ruleBuilderJoinAll": "符合所有條件",
   "settings.ruleBuilderJoinAny": "符合任何一個條件",
   "settings.ruleBuilderAddCondition": "新增條件",
   "settings.ruleBuilderActionSubject": "作用於",
   "settings.ruleBuilderAction": "動作",
-  "settings.ruleBuilderActionPlaceholder": "揀選動作",
+  "settings.ruleBuilderActionPlaceholder": "選擇動作",
   "settings.ruleBuilderActionConditions": "只限於",
   "settings.ruleBuilderActionConditionsHelp":
-    "除咗規則嘅條件，仲要符合呢啲條件，呢個動作先會執行。其他動作唔受影響。",
-  "settings.ruleBuilderAddActionCondition": "新增只限此動作嘅條件",
+    "除了規則的條件外，還要符合這些條件，此動作才會執行。其他動作不受影響。",
+  "settings.ruleBuilderAddActionCondition": "新增僅限此動作的條件",
   "settings.ruleBuilderAddAction": "新增動作",
-  "settings.ruleBuilderProblemActionRequired": "請揀選動作。",
+  "settings.ruleBuilderProblemActionRequired": "請選擇動作。",
   "settings.ruleBuilderFact": "事實",
-  "settings.ruleBuilderFactPlaceholder": "揀選事實",
+  "settings.ruleBuilderFactPlaceholder": "選擇事實",
   "settings.ruleBuilderOperator": "比較",
   "settings.ruleBuilderValue": "值",
   "settings.ruleBuilderDays": "日數",
   "settings.lifecycleBuilderActionsHelp":
-    "動作會按列出嘅次序執行。揀咗某個動作之後，唔可以同佢一齊用嘅動作會停用。",
-  "settings.ruleBuilderOutputConflict": "唔可以同{{outputs}}一齊使用。",
-  "settings.ruleBuilderQualityProfilePlaceholder": "揀選品質設定檔",
-  "settings.ruleBuilderUserPlaceholder": "揀選用戶",
-  "settings.ruleBuilderListPlaceholder": "揀選清單",
-  "settings.lifecycleBuilderLibraryPlaceholder": "揀選媒體庫",
-  "settings.lifecycleBuilderRootPlaceholder": "揀選根資料夾",
-  "settings.ruleBuilderTagsPlaceholder": "揀選標籤",
+    "動作會依列出的順序執行。選擇某個動作後，無法與其搭配的動作會停用。",
+  "settings.ruleBuilderOutputConflict": "無法與{{outputs}}一起使用。",
+  "settings.ruleBuilderQualityProfilePlaceholder": "選擇質素設定檔",
+  "settings.ruleBuilderUserPlaceholder": "選擇用戶",
+  "settings.ruleBuilderListPlaceholder": "選擇清單",
+  "settings.lifecycleBuilderLibraryPlaceholder": "選擇媒體庫",
+  "settings.lifecycleBuilderRootPlaceholder": "選擇根資料夾",
+  "settings.ruleBuilderTagsPlaceholder": "選擇標籤",
   "settings.ruleBuilderNoTags": "仲未建立任何標籤。",
   "settings.ruleBuilderOpIsTrue": "為真",
   "settings.ruleBuilderOpIsFalse": "為假",
@@ -4961,11 +7658,11 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleBuilderOpContains": "包含",
   "settings.ruleBuilderOpNotContains": "不包含",
   "settings.ruleBuilderOpIsEmpty": "係空",
-  "settings.ruleBuilderOpIsNotEmpty": "唔係空",
+  "settings.ruleBuilderOpIsNotEmpty": "不為空",
   "settings.ruleBuilderOpMoreThanDaysAgo": "超過 N 日前",
-  "settings.ruleBuilderOpLessThanDaysAgo": "唔夠 N 日前",
+  "settings.ruleBuilderOpLessThanDaysAgo": "不到 N 天前",
   "settings.ruleBuilderOpHasValue": "有值",
-  "settings.ruleBuilderOpHasNoValue": "冇值",
+  "settings.ruleBuilderOpHasNoValue": "沒有值",
   "settings.ruleBuilderProblemNoConditions": "請至少新增一個條件。",
   "settings.ruleBuilderOpIsOneOf": "是以下其中之一",
   "settings.ruleBuilderOpIsNotOneOf": "不是以下任何一個",
@@ -4973,39 +7670,40 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleBuilderOpContainsNone": "不包含以下任何一個",
   "settings.ruleBuilderValues": "值",
   "settings.ruleBuilderValuesPerLine": "每行一個值",
-  "settings.ruleBuilderProblemNoOutputs": "請至少揀一個結果。",
-  "settings.ruleBuilderProblemFactRequired": "請揀選事實。",
-  "settings.ruleBuilderProblemFactUnknown": "呢條規則用唔到呢項事實。",
-  "settings.ruleBuilderProblemOperatorInvalid": "請為呢項事實揀比較方式。",
+  "settings.ruleBuilderProblemNoOutputs": "請至少選擇一個結果。",
+  "settings.ruleBuilderProblemFactRequired": "請選擇事實。",
+  "settings.ruleBuilderProblemFactUnknown": "此規則無法使用這項事實。",
+  "settings.ruleBuilderProblemOperatorInvalid": "請為這項事實選擇比較方式。",
   "settings.ruleBuilderProblemValueRequired": "請輸入值。",
   "settings.ruleBuilderProblemValueNotNumber": "請輸入數字。",
   "settings.ruleBuilderProblemValueNotDays": "請輸入整數日數，最多 100000。",
   "settings.ruleBuilderProblemValueUnrepresentable":
-    "呢個值包含規則容納唔到嘅字元。",
+    "此值包含規則無法容納的字元。",
   "settings.ruleBuilderProblemValueDuplicate": "每個項目只可以列出一次。",
-  "settings.ruleBuilderProblemOutputNotInScope": "呢條規則用唔到呢個選項。",
+  "settings.ruleBuilderProblemOutputNotInScope": "此規則無法使用這個選項。",
   "settings.ruleBuilderProblemOutputsConflict":
-    "呢個選項唔可以同另一個已揀選項一齊使用。",
-  "settings.ruleBuilderProblemOutputRequired": "請喺以下揀一個：{{outputs}}。",
+    "這個選項無法與另一個已選選項一起使用。",
+  "settings.ruleBuilderProblemOutputRequired":
+    "請從以下選擇一個：{{outputs}}。",
   "settings.ruleBuilderProblemValueNotWhole": "請輸入整數。",
   "settings.ruleBuilderProblemValueOutOfRange": "呢個數字超出允許範圍。",
-  "settings.ruleBuilderProblemValueNotOffered": "請揀其中一個提供嘅值。",
-  "settings.ruleBuilderProblemValueInvalid": "呢個值包含呢度唔允許嘅字元。",
+  "settings.ruleBuilderProblemValueNotOffered": "請選擇其中一個提供的值。",
+  "settings.ruleBuilderProblemValueInvalid": "此值包含此處不允許的字元。",
   "settings.ruleBuilderProblemValueTooLong": "呢個值太長。",
-  "settings.ruleBuilderProblemValueTooMany": "呢個清單嘅項目太多。",
+  "settings.ruleBuilderProblemValueTooMany": "此清單的項目太多。",
   "settings.ruleBuilderProblemOutputUnknown":
-    "呢條規則包含呢個版本唔認識嘅選項。",
+    "此規則包含此版本無法辨識的選項。",
   "settings.ruleBuilderProblemOutputNeedsOther":
     "呢個選項亦需要：{{outputs}}。",
   "settings.ruleBuilderProblemValueNotInCatalog":
-    "已經唔再提供：{{values}}。揀另一個之前，規則會保留呢個值。",
+    "已不再提供：{{values}}。在您選擇其他值之前，規則會保留這個值。",
   "settings.ruleBuilderSchemaLoading":
     "簡易編輯器載入緊，期間可以用 Rego 編輯器。",
   "settings.ruleBuilderSchemaFailed":
-    "載入唔到簡易編輯器。請用 Rego 編輯規則，或者重新開過頁面再試。",
+    "無法載入簡易編輯器。請以 Rego 編輯規則，或重新開啟頁面再試一次。",
   "settings.scoringBuilderOutputs": "分數",
   "settings.scoringBuilderOutputsHelp":
-    "揀一個：為發佈加分，或者封鎖呢個發佈。代碼會喺決策記錄入面標示呢項分數。",
+    "選擇一項：為發行版加分，或封鎖此發行版。代碼會在決策記錄中標示此分數項目。",
   "settings.scoringBuilderAdjustScore": "調整分數",
   "settings.scoringBuilderBlock": "封鎖發佈",
   "settings.scoringBuilderCode": "代碼",
@@ -5013,11 +7711,11 @@ const zh_HK: LocaleDictionary = {
   "settings.scoringBuilderPoints": "點數",
   "settings.requestBuilderOutputs": "決定與變更",
   "settings.requestBuilderOutputsHelp":
-    "最多揀一個投票：批准、拒絕，或者留待審批。規則亦可以變更批准時寫入嘅內容、新增標籤或者發送通知，有冇投票都可以。原因代碼可以配合以上任何一項。",
-  "settings.requestBuilderMonitorPlaceholder": "揀選監控方式",
-  "settings.requestBuilderLanguagesPlaceholder": "揀選語言",
+    "最多選擇一個投票：批准、拒絕，或保留審核。規則也可以變更批准時寫入的內容、新增標籤或傳送通知，有無投票皆可。原因代碼可搭配以上任何一項。",
+  "settings.requestBuilderMonitorPlaceholder": "選擇監控方式",
+  "settings.requestBuilderLanguagesPlaceholder": "選擇語言",
   "settings.requestDeclaredActionsTitle": "呢條規則可以做乜",
-  "settings.requestDeclaredActionsNone": "冇宣告任何內容",
+  "settings.requestDeclaredActionsNone": "未宣告任何內容",
   "settings.requestRuleWarningsTitle": "警告",
   "settings.requestRuleWarningLocation": "第 {{line}} 行，第 {{column}} 欄：",
   "settings.requestBuilderOriginManual": "手動請求",
@@ -5080,7 +7778,7 @@ const zh_HK: LocaleDictionary = {
     "由掃描發現而非由人員手動新增且包含文件的作品。在 60 天過後，該範圍會被取消監控，文件則保留在原處。",
   "settings.lifecycleTemplateWatchedRequestedTitle": "所有發起請求者皆已觀看",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "注意：此範本會刪除作品及其文件。在 30 天寬限期過後，匹配每位請求者皆已播放過的被請求電影。僅限電影：Scryer 針對每部電影與每一集分集記錄播放次數，從不按整部電視劇記錄，因此電視劇將暫緩而非匹配條件。當請求者沒有關聯的媒體伺服器帳號，或上次信號同步超過 48 小時前時，它也會暫緩 — 不完整的觀看狀況不足以作為刪除的依據。",
+    "注意：此範本會刪除作品及其文件。在 30 天寬限期過後，匹配每位請求者皆已播放過的被請求電影。僅限電影：Scryer 針對每部電影與每一集分集記錄播放次數，從不按整部電視劇記錄，因此電視劇將暫緩而非匹配條件。當請求者沒有關聯的媒體伺服器帳戶，或上次信號同步超過 48 小時前時，它也會暫緩 — 不完整的觀看狀況不足以作為刪除的依據。",
   "settings.lifecycleTemplateExpiredLeasesTitle": "已過期的請求租約",
   "settings.lifecycleTemplateExpiredLeasesDescription":
     "注意：此範本會刪除作品及其文件。在 7 天寬限期過後，它會匹配請求租約皆已到期的作品。尚未開始的租約（作品尚未導入）以及從未有租約的作品都將不受影響。",
@@ -5149,6 +7847,7 @@ const zh_HK: LocaleDictionary = {
   "settings.requestDecisionsEmpty": "尚未記錄任何決策。",
   "settings.requestDecisionsPolicySaid": "規則的判斷是 {{outcome}}。",
   "settings.requestDecisionNoVotes": "沒有規則投票。",
+  "settings.requestDecisionOtherRules": "已評估的其他規則：{{count}}",
   "settings.requestDecisionHeld": "已暫緩",
   "settings.requestTemplateGallery": "初學者規則",
   "settings.requestTemplateGalleryTagNote":
@@ -5158,25 +7857,33 @@ const zh_HK: LocaleDictionary = {
   "settings.requestTemplateNamedRequestersTitle":
     "指定請求者，闔家觀賞分級媒體",
   "settings.requestTemplateNamedRequestersDescription":
-    "當分級為闔家觀賞級時，核准來自三位指定人員的請求，並為其中最適合家庭觀賞的作品加上標籤。這些姓名為預留位置：儲存前請使用帳號挑選器進行替換。",
+    "當分級為闔家觀賞級時，批准來自三位指定人員的請求，並為其中最適合家庭觀賞的作品加上標籤。這些姓名為預留位置：儲存前請使用帳戶挑選器進行替換。",
   "settings.requestTemplateShortLeaseTitle": "來自單一用戶的短期租約",
   "settings.requestTemplateShortLeaseDescription":
-    "當一位指定人員要求保留媒體兩週或更短時間時，核准其請求。要求永久保留的請求不包含天數，因此不會在此核准。",
+    "當一位指定人員要求保留媒體兩週或更短時間時，批准其請求。要求永久保留的請求不包含天數，因此不會在此批准。",
   "settings.requestTemplateLowResolutionTitle": "低解像度請求",
   "settings.requestTemplateLowResolutionDescription":
-    "當一位指定人員所選的質素設定檔最高僅達 720p 或更低時，核准其請求。",
+    "當一位指定人員所選的質素設定檔最高僅達 720p 或更低時，批准其請求。",
   "settings.requestTemplateDenyAdultTitle": "拒絕成人內容",
   "settings.requestTemplateDenyAdultDescription":
     "拒絕元數據標記為成人內容的任何媒體請求，並記錄原因。未指定任何人，因此適用於每位請求者。",
-  "settings.requestTemplateMonthlyQuotaTitle": "每月核准配額",
+  "settings.requestTemplateMonthlyQuotaTitle": "每月批准配額",
   "settings.requestTemplateMonthlyQuotaDescription":
     "一旦請求者在過去三十天內已有五次獲准，即將請求送交人員審核。此規則從不直接拒絕；它要求人員介入檢視。",
+  "settings.requestTemplateHoldApprovalListsTitle":
+    "保留採用批准政策成員的清單請求",
+  "settings.requestTemplateHoldApprovalListsDescription":
+    "當清單擁有者採用「批准」清單政策時，將清單請求送交審查。手動請求不受影響。",
+  "settings.requestTemplateDenyPersonalListAbove1080pTitle":
+    "拒絕高於 1080p 的個人清單請求",
+  "settings.requestTemplateDenyPersonalListAbove1080pDescription":
+    "當成員個人清單請求的質素設定檔高於 1080p 時拒絕該請求。公開清單與手動請求不受影響。",
   "settings.refReqTitle": "請求輸入參考",
   "settings.refReqIntro":
     "請求規則讀取一份說明該請求、發起請求者、目標媒體庫以及 Scryer 對該媒體了解程度的文檔。事實是純值。Scryer 無法觀察到的事實會直接缺失，而讀取缺失事實的規則會將請求暫緩交由人員處理而非隨意猜測 — 您永遠不必自行撰寫該防護代碼。",
   "settings.refReqOutputTitle": "請求規則所定義的內容",
   "settings.refReqOutputIntro":
-    "規則必須定義一個投票、一個調整批准內容嘅數值，或者 add_tags；三樣都冇定義嘅規則會喺儲存時被拒絕。帶值嘅項目以 := 指派純字面值。",
+    "規則必須定義一個投票、一個調整批准內容的數值，或 add_tags；三者皆未定義的規則會在儲存時被拒絕。帶值的項目以 := 指派純字面值。",
   "settings.refReqOutputApprove":
     "approve — 該請求可以在無人員審核的情況下獲准。",
   "settings.refReqOutputDeny":
@@ -5184,9 +7891,9 @@ const zh_HK: LocaleDictionary = {
   "settings.refReqOutputManual":
     "manual — 除非其他規則拒絕，否則該請求會轉交由人員處理。發生錯誤或被暫緩的規則視為 manual。",
   "settings.refReqOutputTags":
-    'add_tags := ["…"] — 作品嘅標籤，僅在獲准時套用。',
+    'add_tags := ["…"] — 作品的標籤，僅在獲准時套用。',
   "settings.refReqOutputSetQualityProfile":
-    'set_quality_profile := "設定檔名稱" — 以呢個質素設定檔批准，取代請求嘅設定檔。',
+    'set_quality_profile := "設定檔名稱" — 以此質素設定檔批准，取代請求的設定檔。',
   "settings.refReqOutputSetLeaseDays":
     "set_lease_days := 30 — 以呢個保留期批准。0 代表永久保留；否則為 1 至 3650 日。",
   "settings.refReqOutputSetMonitor":
@@ -5194,12 +7901,12 @@ const zh_HK: LocaleDictionary = {
   "settings.refReqOutputSetMonitorSeasons":
     "set_monitor_seasons := [1] — 批准時只監控這些季，適用於劇集及動畫。會取代所要求的監控方式，不能與 set_monitor 同時使用。",
   "settings.refReqOutputSetAudioLanguages":
-    'set_required_audio_languages := ["eng"] 同 set_preferred_audio_languages := ["jpn", "eng"] — 取代請求嘅音訊語言清單。',
+    'set_required_audio_languages := ["eng"] 與 set_preferred_audio_languages := ["jpn", "eng"] — 取代請求的音訊語言清單。',
   "settings.refReqOutputNotify": 'notify := "…" — 發送呢個通知。',
   "settings.refReqOutputShapingOutcome":
-    "自動批准嘅請求會得到呢啲數值。留待審批嘅請求會將佢哋作為建議顯示畀審批人，被拒絕嘅請求只會喺追蹤記錄列出。兩條規則為同一樣嘢設定唔同數值時，請求會留待審批。",
+    "自動批准的請求會取得這些數值。保留審核的請求會將其作為建議顯示給審核者，被拒絕的請求只會在追蹤紀錄中列出。兩條規則為同一項目設定不同數值時，請求會保留審核。",
   "settings.refReqOutputNoSchedule":
-    "請求規則冇排程：每個請求同請求者嘅預檢都會執行。",
+    "請求規則沒有排程：每個請求與請求者的預檢都會執行。",
   "settings.refReqOutputReasons": 'reasons 包含 "…" — 顯示給請求者的穩定代碼。',
   "settings.refReqOutputNoPackage":
     "請勿撰寫 package 或 import 行。Scryer 會產生這兩者，並在將匹配器交給此編輯器時將其去除。",
@@ -5210,34 +7917,134 @@ const zh_HK: LocaleDictionary = {
   "search.keepForCustomLabel": "保留天數",
   "search.keepForHelp":
     "Scryer 為您保留此媒體的時長。到期後生命週期規則可能會將其刪除；永久保留不會到期。",
-  "requests.preflightAutoApprove": "這將被自動核准",
+  "requests.preflightAutoApprove": "這將被自動批准",
   "requests.preflightManualReview": "這需要人工審核",
   "requests.preflightDeny": "這將被拒絕：{{reasons}}",
   "requests.preflightTags": "將標記為 {{tags}}。",
   "error.ruleVoteRequired":
-    "為呢條請求規則定義一個投票（approve、deny 或 manual）、一個調整批准內容嘅數值，或者 add_tags。",
+    "為此請求規則定義一個投票（approve、deny 或 manual）、一個調整批准內容的數值，或 add_tags。",
+  "error.reason.INTERFACE_ACTION_DEFINITION_CONFLICT":
+    "請選擇動作或動作序列，不能兩者都選。",
+  "error.reason.INTERFACE_ACTION_DEFINITION_REQUIRED": "請選擇動作或動作序列。",
+  "error.reason.INTERFACE_ACTION_SEQUENCE_INPUT_REQUIRED":
+    "請使用動作序列輸入來建立序列。",
+  "error.reason.INTERFACE_ACTION_SCHEMA_VERSION_INVALID":
+    "動作序列結構描述版本不能為負數。",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_PARAMETERS_INVALID":
+    "取消監控步驟只接受下層選項。",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_DESCENDANTS_REQUIRED":
+    "請選擇取消監控步驟是否包含下層項目。",
+  "error.reason.INTERFACE_ACTION_QUALITY_PARAMETERS_INVALID":
+    "質素設定檔步驟只接受目標設定檔。",
+  "error.reason.INTERFACE_ACTION_QUALITY_PROFILE_REQUIRED":
+    "請為此步驟選擇目標質素設定檔。",
+  "error.reason.INTERFACE_ACTION_SEARCH_PARAMETERS_INVALID":
+    "搜尋步驟只接受搜尋條件。",
+  "error.reason.INTERFACE_ACTION_SEARCH_CONDITION_REQUIRED":
+    "請為此步驟選擇搜尋條件。",
+  "error.reason.INTERFACE_ACTION_TAG_PARAMETERS_INVALID":
+    "標籤步驟只接受標籤。",
+  "error.reason.INTERFACE_ACTION_TAGS_REQUIRED": "請為此步驟選擇標籤。",
+  "error.reason.INTERFACE_ACTION_PARAMETERS_UNEXPECTED":
+    "此動作步驟不接受參數。",
+  "error.reason.INTERFACE_REQUEST_SAMPLE_LEASE_CONFLICT":
+    "請選擇預覽租約期限或無限期租約，不能兩者都選。",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_INVALID":
+    "請選擇已公布、院線上映或已發行的可用性。",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_FACET_UNSUPPORTED":
+    "最低可用性只能在電影上設定。",
+  "error.reason.INTERFACE_SEASON_FOLDERS_FACET_UNSUPPORTED":
+    "季資料夾只能為劇集或動漫設定。",
+  "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
+    "發行編號只能為劇集或動漫設定。",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "媒體庫編號只能為劇集或動漫設定。",
+  "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
+    "進階監控只能為劇集或動漫設定。",
+  "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
+    "請為進階監控至少選擇一季或一部劇集電影。",
+  "error.reason.INTERFACE_MONITOR_SELECTION_MODE_INVALID":
+    "請使用進階監控來選擇季或劇集電影。",
+  "error.reason.INTERFACE_METADATA_LANGUAGE_UNSUPPORTED":
+    "請選擇支援的中繼資料語言。",
+  "error.reason.INTERFACE_SEARCH_OPTIONS_LIMIT_EXCEEDED":
+    "最多選擇 32 個搜尋選項。",
+  "error.reason.INTERFACE_SEARCH_ALIAS_INVALID":
+    "搜尋別名必須為 1 至 200 個字元，且不含控制字元。",
+  "error.reason.INTERFACE_ROOT_FOLDER_NOT_FOUND":
+    "請選擇已設定的媒體庫根目錄。",
+  "error.reason.INTERFACE_ROOT_FOLDER_LIBRARY_MISMATCH":
+    "請選擇作品媒體庫上的根目錄。",
+  "error.reason.INTERFACE_TITLE_LIBRARY_UNAVAILABLE": "作品媒體庫無法使用。",
+  "error.reason.INTERFACE_SEARCH_LANGUAGE_UNSUPPORTED":
+    "請選擇支援的搜尋語言。",
+  "error.reason.INTERFACE_CONFIG_JSON_INVALID": "設定必須是有效的 JSON。",
+  "error.reason.INTERFACE_NOTIFICATION_JSON_INVALID":
+    "通知設定必須是有效的 JSON。",
+  "error.reason.INTERFACE_LOGIN_FORM_REQUIRED":
+    "啟用媒體伺服器登入前，請先啟用表單登入。",
+  "error.reason.INTERFACE_OAUTH_SESSION_REQUIRED":
+    "此作業請使用 OAuth 工作階段。",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_MISSING": "目錄不存在。",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNREADABLE": "無法讀取目錄。",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNAVAILABLE": "無法開啟目錄。",
+  "error.reason.INTERFACE_RULE_ACTION_INVALID": "生命週期動作定義無效。",
+  "error.reason.INTERFACE_REQUEST_RULE_SAMPLE_INVALID": "請求規則範例無效。",
+  "error.reason.INTERFACE_ACQUISITION_SCOPE_INVALID":
+    "自動搜尋需要一個作品與選用的季，且不含待尋篩選條件。",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_ABSOLUTE": "請選擇絕對目錄路徑。",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "請選擇一個目錄。",
   "error.ruleActionValueNotLiteral":
-    "為呢個項目指派純字面值：帶引號嘅字串、set_lease_days 用整數，或者標籤同音訊語言項目用帶引號字串嘅清單。",
+    "為此項目指派純字面值：帶引號的字串、set_lease_days 用整數，或標籤與音訊語言項目用帶引號字串的清單。",
   "error.ruleActionValueInvalid":
-    "呢個項目嘅數值無效：名稱唔可以留空，標籤必須係有效標籤，保留期為 0 至 3650 日，監控方式同語言必須係 Scryer 提供嘅選項。",
+    "此項目的數值無效：名稱不可為空，標籤必須是有效標籤，保留期為 0 至 3650 天，監控方式與語言必須是 Scryer 提供的選項。",
   "error.ruleActionUnknownQualityProfile":
-    "冇質素設定檔叫呢個名，所以規則無法套用。",
+    "沒有質素設定檔使用此名稱，因此規則無法套用。",
   "error.ruleActionUndefinedTag":
-    "呢個標籤未喺「設定 › 標籤」定義，所以規則套用時會被略過。",
-  "settings.regoSnippet.shapeRequest": "條件成立時設定批准寫入嘅保留期。",
-  "settings.regoSnippet.tagRequest": "條件成立時為請求嘅作品加標籤。",
-  "requests.preflightShaping": "如獲批准，將會變更為：{{changes}}。",
+    "此標籤尚未在「設定 › 標籤」中定義，因此規則套用時會被略過。",
+  "settings.regoSnippet.shapeRequest": "條件成立時設定批准寫入的保留期。",
+  "settings.regoSnippet.tagRequest": "條件成立時為請求的作品加上標籤。",
+  "error.ruleHostHelperRedefined":
+    "days_since 由 Scryer 提供，無法重新定義。請為您自己的輔助函式取其他名稱。",
+  "error.ruleUnreferencedRule":
+    "此規則不是動作，原始碼中也沒有其他地方使用它。若它原本應為動作，請檢查拼寫。",
+  "error.ruleMatchRequired": "請為此生命週期比對器定義布林值 match 規則。",
   "requests.shapingTitle": "批准時會變更為",
   "requests.shapingSetBy": "由 {{rule}} 設定",
-  "requests.shapingConflict": "{{head}}：規則設定咗唔同數值，由人決定",
+  "requests.shapingConflict": "{{head}}：規則設定了不同數值，由人工決定",
   "requests.shapingSuggested": "由規則 {{rule}} 建議",
   "requests.shapingLeaseDays": "{{count}} 日",
   "requests.shapingSeasons": "第 {{seasons}} 季",
   "requests.fallbackShapingConflict":
-    "規則為同一樣嘢設定咗唔同數值，所以由人決定。",
+    "規則為同一項目設定了不同數值，因此由人工決定。",
   "requests.fallbackShapingInvalid":
-    "規則原本會核准，但其設定的數值無法套用到此請求，因此由人工決定。",
-  "requests.fallbackLibraryPermission": "由請求者的「自動核准請求」權限核准。",
+    "規則原本會批准，但其設定的數值無法套用到此請求，因此由人工決定。",
+  "requests.fallbackReportConflict":
+    "回報規則對此回報意見不一，因此交由人員決定。",
+  "settings.refReqSectionReport":
+    "— 由回報規則決定的不良檔案回報；媒體請求時為 absent",
+  "settings.refReqReportReason":
+    "corrupted、wrong_content、wrong_language、audio_out_of_sync、poor_quality 或 other",
+  "settings.refReqReportRemediation":
+    "回報者的要求：mark_bad 或 recycle_and_search",
+  "settings.refReqReportProvenance":
+    "檔案來自已知抓取時為 grabbed，否則為 unknown",
+  "settings.refReqReportHasDetails": "回報者是否描述了問題",
+  "settings.refReqReportTitleId": "被回報檔案的作品",
+  "settings.refReqReportMediaFileId": "被回報的檔案；不會公開路徑",
+  "settings.refReqReportAffectedEpisodeIds": "被回報檔案所包含的集數",
+  "settings.refReqReportAffectedSeriesMovieLinkIds":
+    "被回報檔案所服務的劇集與電影連結",
+  "settings.refReqSectionReportFacts": "— Scryer 對回報者與媒體所知的資訊",
+  "settings.refReqSectionReportObservations": "— 每項回報事實是否已知",
+  "settings.refReqReportFactsReporterRequestedMedia":
+    "當回報者的一個已批准請求建立了此作品並涵蓋被回報的媒體時為 true",
+  "settings.refReqReportFactsReporterRequestedMediaValue": "已知時該事實的值",
+  "settings.requestPreviewReportReview": "提交此範例回報會將其留待審查。",
+  "settings.requestPreviewReportReject": "提交此範例回報會將其拒絕。",
+  "settings.requestPreviewReportMarkBad":
+    "提交此範例回報會將檔案標記為不良。要求的刪除與搜尋仍需等待管理員。",
+  "requests.fallbackLibraryPermission": "由請求者的「自動批准請求」權限批准。",
   "error.reason.REQUEST_RULE_ENGINE_BUILD_FAILED": "無法建立請求規則引擎。",
   "error.reason.REQUEST_RULE_FIELD_REQUIRED": "必填欄位為空。",
   "error.reason.REQUEST_RULE_LEASE_OUT_OF_RANGE":
@@ -5268,8 +8075,100 @@ const zh_HK: LocaleDictionary = {
   "error.reason.REQUEST_RULE_TAG_REQUIRED": "標籤不可為空。",
   "error.reason.REQUEST_RULE_TAG_USES_RESERVED_PREFIX":
     "標籤不可以保留前綴 'scryer:' 開頭。",
+  "error.reason.RULE_AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR":
+    "自動規則包更新需要已安裝主要/次要版本上的穩定修補版本。",
+  "error.reason.RULE_BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "內建規則包的安裝與另一項變更衝突。",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES":
+    "內建的 TRaSH 套件不含任何範本。",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_INVALID": "無效的內建 TRaSH 套件。",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA":
+    "內建的 TRaSH 套件有不支援的身分或結構描述。",
+  "error.reason.RULE_CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES":
+    "無法為此範本接管重複的舊版地區規則。",
+  "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
+    "複製追蹤中的規則需要停用其來源。",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "要關閉原始規則，必須有要複製的來源規則。",
+  "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
+    "已啟用的範本必須是所選套件中不重複的成員。",
+  "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
+    "測試電影規則時不能選取集數。",
+  "error.reason.RULE_EPISODE_DOES_NOT_BELONG_TITLE": "該集不屬於此作品。",
+  "error.reason.RULE_EPISODE_NOT_FOUND": "找不到該集。",
+  "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
+    "測試劇集或動漫規則時必須選取集數。",
+  "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "無法建立規則引擎。",
+  "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
+    "索引器語言過多，無法進行評分預覽。",
+  "error.reason.RULE_INPUT_RETIRED": "此規則使用了已淘汰的輸入欄位。",
+  "error.reason.RULE_MANAGED_CONVENIENCE_SETTING":
+    "此規則由便利設定管理。請變更該設定，而非直接編輯規則。",
+  "error.reason.RULE_MANAGED_LOCALE_FILTER_FORBIDDEN":
+    "受管理的 TRaSH Guides 地區套件使用預先定義的地區原則，無法篩選。",
+  "error.reason.RULE_MANAGED_TRACKED_RULES_INVALID":
+    "受管理或追蹤中的規則必須先複製才能編輯。",
+  "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
+    "此媒體檔案不涵蓋此集。",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "在此作品中找不到該媒體檔案。",
+  "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
+    "只有一個已啟用的規則可以使用互斥群組。",
+  "error.reason.RULE_PACK_ALREADY_INSTALLED": "此規則包已安裝。",
+  "error.reason.RULE_PACK_FACET_INVALID": "規則包的媒體類型無效。",
+  "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "規則包的安裝與另一項變更衝突。",
+  "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
+    "規則包優先順序範本 ID 重複。",
+  "error.reason.RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE":
+    "規則包設定參照了不明或已移除的範本。",
+  "error.reason.RULE_PACK_TEMPLATE_ID_DUPLICATED": "規則包範本 ID 重複。",
+  "error.reason.RULE_PACK_UPDATE_INVALID": "規則包更新必須是較新的版本。",
+  "error.reason.RULE_PACK_UP_TO_DATE": "此規則包已是最新版本。",
+  "error.reason.RULE_PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE":
+    "規則包版本或摘要與已驗證的目錄發行不符。",
+  "error.reason.RULE_PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME":
+    "預覽無法同時編輯並複製規則。",
+  "error.reason.RULE_PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET":
+    "預覽需要草稿或已儲存的規則集。",
+  "error.reason.RULE_PUBLISHED_INVALID":
+    "發布時間必須是 RFC 2822 或 RFC 3339 時間戳記。",
+  "error.reason.RULE_RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW":
+    "發行名稱過長，無法進行評分預覽。",
+  "error.reason.RULE_RULES_PACK_CANNOT_COPIED": "無法複製此套件中的規則。",
+  "error.reason.RULE_SET_FIELD_REQUIRED": "必須提供至少一個規則集欄位。",
+  "error.reason.RULE_SET_NOT_FOUND": "找不到規則集。",
+  "error.reason.RULE_SET_NOT_TRACKED_RULE_PACK": "此規則集未由規則包追蹤。",
+  "error.reason.RULE_SIZE_BYTES_CANNOT_NEGATIVE": "大小位元組數不能為負數。",
+  "error.reason.RULE_SOURCE_INVALID": "規則原始碼無效。",
+  "error.reason.RULE_SOURCE_USES_RETIRED_FIELDS":
+    "規則原始碼使用了已淘汰的欄位。",
+  "error.reason.RULE_STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS":
+    "已儲存的媒體檔案依其本身的大小與列表資訊評分；大小與列表輸入只適用於發行名稱。",
+  "error.reason.RULE_TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS":
+    "標籤篩選僅適用於受管理的規則集。",
+  "error.reason.RULE_TARGETS_PERSON": "請求規則不能以人物為目標。",
+  "error.reason.RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT":
+    "測試已儲存的規則時不能包含草稿、編輯或複製內容。",
+  "error.reason.RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH":
+    "請測試發行名稱或已儲存的媒體檔案其中之一，不能兩者都測。",
+  "error.reason.RULE_TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED":
+    "需要作品，以及發行名稱或已儲存的媒體檔案其中之一。",
+  "error.reason.RULE_TITLE_REQUIRED": "需要作品。",
+  "error.reason.RULE_TRACKED_COMMUNITY_PACK":
+    "此規則由社群套件追蹤。請透過追蹤的套件變更其設定，以維持成員修訂的一致性；或將其複製後自訂內容。",
+  "error.reason.RULE_TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED":
+    "追蹤中規則包的自動更新已停用。",
+  "error.reason.RULE_TRACKED_RULE_PACK_CHANGED":
+    "追蹤中的規則包已變更；請重新載入後重試。",
+  "error.reason.RULE_TRACKED_RULE_PACK_NOT_FOUND": "找不到追蹤中的規則包。",
+  "error.reason.RULE_TRACKED_RULE_REQUIRED": "缺少追蹤中的規則。",
+  "error.reason.RULE_VALIDATION_ERROR": "規則驗證錯誤。",
+  "error.reason.RULE_VALIDATION_FAILED": "規則驗證失敗。",
+  "error.reason.RULE_VERSION_INVALID": "此版本不是有效的語意化版本。",
+  "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
+  "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
-    "沒有啟用任何規則時，擁有自動核准權限的成員所提出的請求會被核准，其他請求則等待審查。",
+    "沒有啟用任何規則時，擁有自動批准權限的成員所提出的請求會被批准，其他請求則等待審查。",
   "settings.requestRuleEnabledUpdated": "已更新 {{name}}。",
   "settings.requestRuleRequesterFieldsHint":
     "此規則會讀取請求者欄位，需要「管理權限」才能儲存。",
@@ -5278,7 +8177,7 @@ const zh_HK: LocaleDictionary = {
     "Scryer 無法讀取此作品的完整中繼資料，因此將由人工決定。",
   "requests.leaseForever": "永久保留",
   "requests.leaseRequested": "請求保留 {{count}} 天",
-  "requests.leaseDormant": "首次匯入起 {{count}} 天",
+  "requests.leaseDormant": "首次導入起 {{count}} 天",
   "requests.leaseActive": "保留至 {{date}}",
   "requests.leaseExpired": "保留期已過期",
   "requests.leaseReleased": "保留已釋放",
@@ -5287,19 +8186,21 @@ const zh_HK: LocaleDictionary = {
     "規則結果為 {{outcome}}；由其他條件做出了請求決策。",
   "requests.decisionVotes": "規則投票",
   "requests.decisionNothingToShow": "沒有規則對此請求提出意見。",
-  "requests.decisionOutcomeAutoApprove": "依規則核准",
+  "requests.decisionOutcomeAutoApprove": "依規則批准",
   "requests.decisionOutcomeManualReview": "送交人工審核",
   "requests.decisionOutcomeDeny": "依規則拒絕",
   "requests.denyReason": "拒絕原因：{{reasons}}",
   "requests.policyTagsLabel": "將被標記為",
-  "requests.voteApprove": "核准",
+  "requests.voteApprove": "批准",
   "requests.voteDeny": "拒絕",
   "requests.voteManual": "審核",
   "requests.voteAbstain": "無意見",
   "requests.voteNone": "未投票",
+  "requests.voteFailed": "執行失敗",
   "requests.fallbackRuleManual": "某條規則要求由人工審核此請求。",
   "requests.fallbackHeld": "某條規則無法判定，因其依賴的某些資訊未知。",
   "requests.fallbackError": "某條規則執行失敗，因此請求轉交人工審核。",
+  "requests.fallbackErrorRules": "{{rules}} 執行失敗，因此請求交由人員處理。",
   "requests.fallbackNoRuleMatched": "沒有規則符合此請求。",
   "requests.approvedLease": "保留時間",
   "requests.approvedLeaseKeepForever": "依請求永久保留",
@@ -5307,15 +8208,15 @@ const zh_HK: LocaleDictionary = {
   "requests.approvedAudioLanguages": "音訊語言",
   "requests.approvedTags": "標籤",
   "requests.approvedTagsHelp":
-    "核准時套用於作品。已預先填入規則輸出的標籤；您可在「設定 > 標籤」中新增或移除管理員定義的任何標籤。",
+    "批准時套用於作品。已預先填入規則輸出的標籤；您可在「設定 > 標籤」中新增或移除管理員定義的任何標籤。",
   "requests.approvedTagsNone": "不會套用任何標籤。",
   "requests.claimsShow": "保留權",
   "requests.claimsHide": "隱藏保留權",
   "requests.claimsEmpty": "沒有任何項目持有此作品。",
   "requests.claimExpiresAt": "持有至 {{date}}",
-  "requests.claimDurationDays": "自首次匯入起 {{count}} 天",
+  "requests.claimDurationDays": "自首次導入起 {{count}} 天",
   "requests.claimReleasedReason": "釋放原因：{{reason}}",
-  "requests.claimStateDormant": "等待匯入",
+  "requests.claimStateDormant": "等待導入",
   "requests.claimStateActive": "持有中",
   "requests.claimStateExpired": "已過期",
   "requests.claimStateReleased": "已釋放",
@@ -5330,7 +8231,7 @@ const zh_HK: LocaleDictionary = {
   "requests.claimReleaseReasonPlaceholder": "解除此持有的原因",
   "requests.claimReleaseReasonHelp": "原因為必填；將記錄於持有項目中。",
   "status.requestApprovedClaimFailed":
-    "已核准 {{name}}，但沒有任何項目持有它：{{error}}",
+    "已批准 {{name}}，但沒有任何項目持有它：{{error}}",
   "status.claimExtended": "已延長持有期。",
   "status.claimMadePermanent": "此作品現已永久保留。",
   "status.claimReleased": "已釋放持有。",
@@ -5342,21 +8243,21 @@ const zh_HK: LocaleDictionary = {
   "settings.refReqNowHourUtc": "UTC 一天中的小時，0 至 23",
   "settings.refReqSectionRequester":
     "— 發起請求的人。讀取這些內容的匹配器需要權限管理授權才能儲存",
-  "settings.refReqRequesterUserId": "發起請求的帳號標識符",
-  "settings.refReqRequesterUsername": "發起請求的帳號用戶名稱",
+  "settings.refReqRequesterUserId": "發起請求的帳戶標識符",
+  "settings.refReqRequesterUsername": "發起請求的帳戶用戶名稱",
   "settings.refReqRequesterAccountKind":
-    "帳號的建立方式：local，或 external_auto_provisioned（首次透過身分提供者登入時建立的帳號）",
-  "settings.refReqRequesterAppPermissions": "該帳號所擁有的全應用程式權限",
+    "帳戶的建立方式：local，或 external_auto_provisioned（首次透過身分提供者登入時建立的帳戶）",
+  "settings.refReqRequesterAppPermissions": "該帳戶所擁有的全應用程式權限",
   "settings.refReqRequesterLibraryPermissions":
-    "該帳號在被請求媒體庫上所擁有的權限",
+    "該帳戶在被請求媒體庫上所擁有的權限",
   "settings.refReqRequesterLinkedProviders":
-    "該帳號已關聯的媒體伺服器與身分識別提供者",
+    "該帳戶已關聯的媒體伺服器與身分識別提供者",
   "settings.refReqRequesterCreatedAt":
-    "帳號建立時間；在 Scryer 開始記錄之前建立的帳號則缺失",
+    "帳戶建立時間；在 Scryer 開始記錄之前建立的帳戶則缺失",
   "settings.refReqRequesterLastLoginAt":
-    "帳號最後一次登入的時間；若 Scryer 沒有登入紀錄則缺失",
+    "帳戶最後一次登入的時間；若 Scryer 沒有登入紀錄則缺失",
   "settings.refReqRequesterAccountAgeDays":
-    "帳號建立至今的完整天數；若建立時間缺失則缺失",
+    "帳戶建立至今的完整天數；若建立時間缺失則缺失",
   "settings.refReqSectionLibrary": "— 請求所針對的媒體庫",
   "settings.refReqLibraryId": "媒體庫標識符",
   "settings.refReqLibraryName": "媒體庫名稱",
@@ -5379,7 +8280,7 @@ const zh_HK: LocaleDictionary = {
   "settings.refReqRequestMonitorSelectionSeasons":
     "進階監看選擇所列的季數，由小到大；沒有選擇時為 null",
   "settings.refReqRequestListIsWatchlist":
-    "當清單是擁有者在已連結帳號上的稍後觀看清單時為 true",
+    "當清單是擁有者在已連結帳戶上的稍後觀看清單時為 true",
   "settings.refReqRequestListSourceType":
     "提供者端的清單類型，小寫（例如 watchlist、plantowatch 或 list）",
   "settings.refReqRequestLeaseForever": "請求者要求永久保留媒體時為 true",
@@ -5514,6 +8415,21 @@ const zh_HK: LocaleDictionary = {
     "來源回報的首播日期，格式為 RFC3339 或 YYYY-MM-DD",
   "settings.refReqFactsReleaseAgeDaysValue": "上映或首播至今的完整天數",
   "settings.refReqFactsAwardCountValue": "記錄的得獎數量；若無則確認為零",
+  "settings.refReqFactsAwards":
+    "作品獲得的所有獎項；請參閱下方的 input.facts.awards[]",
+  "settings.refReqFactsAwardsValue":
+    "每個獲得的獎項一筆項目；未獲獎時為已知的空清單。請參閱下方的 input.observations.awards.value[]",
+  "settings.refReqSectionAwards":
+    "— input.facts.awards 中每個獲得的獎項一筆項目",
+  "settings.refReqSectionObsAwards":
+    "— input.observations.awards.value 中每個獲得的獎項一筆項目",
+  "settings.refReqAwardName": "獎項名稱",
+  "settings.refReqAwardId": "獎項的 Wikidata ID（例如 Q102427）",
+  "settings.refReqAwardYear": "獲獎年份（如已知）",
+  "settings.refReqAwardRecipient": "得獎者：作品本身，或為該作品獲獎的人",
+  "settings.refReqAwardRecipientId": "得獎者的 Wikidata ID",
+  "settings.refReqAwardGivenTo":
+    "作品獲獎時為 work，有人為該作品獲獎時為 person",
   "settings.refReqFactsQualityProfileTiersValue":
     "所選設定檔中的層級名稱，依設定檔順序排列",
   "settings.refReqFactsQualityProfileMaxResolutionValue":
@@ -5608,14 +8524,11 @@ const zh_HK: LocaleDictionary = {
     "當前庫沒有其他可作為目標的根目錄。請為該庫添加根目錄，或把該標題移動到另一個庫。",
   "move.back": "返回",
   "move.next": "下一步",
-  "move.destinationRootHelp": "更改目標會打開移動流程，而不是儲存標題。",
   "move.destinationNoSelection": "未選擇任何標題。",
   "move.destinationMixedSourceLibraries":
     "所選內容跨越多個庫；請一次移動一個庫。",
   "move.destinationCrossLibraryNotice":
     "這些標題將離開當前庫，成為 {{library}} 的一部分。",
-  "move.destinationLibraryInMoveWorkflow":
-    "選擇目標根目錄後，在移動流程中選擇其他庫。",
   "move.transferIntoLibrary": "將轉移到 {{library}}。",
   "move.sameNameWarning":
     "{{library}} 中已有名為“{{title}}”的標題。Scryer 從不按名稱合併，因此本次轉移後會保留兩個同名標題。",
@@ -5644,13 +8557,6 @@ const zh_HK: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "這些檔案在此處登記在兩個劇集下，而在目標處它們是同一劇集。在那裏每個檔案只登記一次。",
   "move.mergeRoleUnnamedFile": "檔案 {{id}}",
-  "move.modeHeading": "檔案應如何到達那裏？",
-  "move.mode.MOVE_WITH_SCRYER": "由 Scryer 移動",
-  "move.mode.FILES_ALREADY_THERE": "檔案已經在那裏",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer 會移動或複製檔案，並在更改目錄前逐個校驗。",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer 會掃描目標位置並接管你自己移動的檔案。",
   "move.catalogOnlyFastPath":
     "這些標題在硬碟上沒有檔案，因此這只是目錄重新分配：不移動任何內容，也無需選擇模式。",
   "move.selectDestinationPrompt": "選擇一個目標根目錄以查看計劃。",
@@ -5689,36 +8595,21 @@ const zh_HK: LocaleDictionary = {
   "move.freeSpaceNotProbed": "無法測量目標卷。",
   "move.freeSpaceRecycleOtherVolume":
     "垃圾桶位於另一個捲上，需要 {{required}}。",
-  "move.verificationStatementFull":
-    "全部 {{files}} 個檔案（{{bytes}}）都會被完整回讀並比對。",
-  "move.verificationStatementQuick":
-    "全部 {{files}} 個檔案（{{bytes}}）都會按頭部、尾部和大小進行核對。",
-  "move.verificationNotApplicable": "沒有檔案移動，因此無需校驗。",
   "move.typedConfirmationPrompt": "輸入短語以確認",
   "move.confirm": "開始移動",
   "move.startFailed": "無法開始移動。",
   "move.operationLoading": "正在載入操作…",
   "move.operationLoadFailed": "無法載入該操作。",
   "move.operationMissing": "該操作已不存在。",
-  "move.operationDismiss": "關閉",
   "move.operationProgress": "標題 {{titles}} · 檔案 {{files}} · {{bytes}}",
-  "move.counterMerges": "已合併",
-  "move.counterDedups": "已去重",
-  "move.counterRenames": "已重命名",
-  "move.counterNoOps": "無變化",
-  "move.counterUnresolved": "未解決",
-  "move.counterBlocked": "已阻止",
-  "move.checkpointsHeading": "標題",
-  "move.checkpointsPending": "標題進入該操作時會顯示在這裏。",
-  "move.checkpointsShowAll": "顯示全部 {{count}} 部作品",
-  "move.checkpointsShowLess": "顯示較少作品",
   "move.transferShowMore": "顯示更多",
+  "move.groupShowing": "顯示 {{shown}} / {{total}}",
+  "move.groupShowMore": "再顯示 {{count}} 個",
   "move.transferFilesForTitle": "顯示 {{title}} 的檔案",
   "move.transferFilePath": "檔案",
   "move.transferCopyProgress": "放置進度",
   "move.transferPlacementAwaitingComparison": "等待比對",
   "move.transferVerifyProgress": "驗證進度",
-  "move.transferVerificationBytes": "已驗證 {{done}} / {{total}}",
   "move.transferNoFiles": "此作品沒有檔案傳輸。",
   "move.transferFileState.QUEUED": "已排入隊列",
   "move.transferFileState.WAITING_FOR_STORAGE":
@@ -5727,6 +8618,7 @@ const zh_HK: LocaleDictionary = {
   "move.transferFileState.MOVING": "移動中",
   "move.transferFileState.VERIFYING": "驗證中",
   "move.transferFileState.COMPARING": "正在比對檔案",
+  "move.transferFileState.RECORDING": "正在記錄結果",
   "move.transferFileState.DONE": "完成",
   "move.transferFileState.FAILED": "錯誤",
   "move.transferFileState.BLOCKED": "已封鎖",
@@ -5745,23 +8637,13 @@ const zh_HK: LocaleDictionary = {
   "move.transferRange": "第 {{from}}–{{to}} 項，共 {{total}} 項",
   "move.transferPrevious": "上一步",
   "move.transferNext": "下一步",
-  "move.transferException": "顯示 {{title}} 的例外狀況",
   "move.transferActive": "{{copying}} 個正在移動 · {{verifying}} 個正在驗證",
+  "move.transferActiveRecording":
+    "{{copying}} 個移動中 · {{verifying}} 個驗證中 · {{recording}} 個記錄中",
+  "move.transferTitleRecording": "正在記錄結果",
   "move.transferDetailPending": "沒有更多詳細資訊。",
-  "move.checkpointClass": "分類為",
-  "move.checkpointFrom": "從",
-  "move.checkpointTo": "到",
-  "move.checkpointMergedInto": "合併到",
-  "move.checkpointVerified": "已校驗",
-  "move.checkpointVerifiedValue": "{{files}} 個檔案 · {{bytes}}",
-  "move.checkpointDetail": "詳情",
-  "move.assetsHeading": "已重命名和去重的檔案",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} 與 {{to}} 重複，已去重",
-  "move.assetUnknownCounterpart": "一個未命名的檔案",
-  "move.assetProvenance": "（來自 {{library}}）",
-  "move.assetStateDone": "已完成",
-  "move.assetStatePlanned": "計劃中",
   "move.cancelAction": "取消操作",
   "move.cancelRequested": "已請求取消；操作會在下一個標題處停止。",
   "move.cancelNotPossible": "該操作已經結束。",
@@ -5846,6 +8728,7 @@ const zh_HK: LocaleDictionary = {
   "move.checkpointState.SKIPPED": "已跳過",
   "move.checkpointState.BLOCKED": "已阻止",
   "move.checkpointState.FAILED": "已失敗",
+  "move.operationType.TITLE_FOLDER_RECOVERY": "作品資料夾復原（保留原始檔案）",
   "move.operationType.FOLDER_REASSIGNMENT": "資料夾重新分配",
   "move.operationType.ROOT_MOVE": "根目錄移動",
   "move.operationType.ROOT_CHANGE": "根目錄變更",
@@ -5972,6 +8855,8 @@ const zh_HK: LocaleDictionary = {
     "新路徑的上級目錄不存在。",
   "rootChange.refusal.root_change_destination_is_configured_root":
     "該路徑已被配置為另一個媒體庫的根目錄。",
+  "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
+    "該路徑與自訂垃圾桶重疊：它既不能包含垃圾桶，也不能位於其中。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目錄總是移動檔案；此處不提供“檔案已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "請填寫絕對路徑。",
@@ -5986,27 +8871,30 @@ const zh_HK: LocaleDictionary = {
     "目標根目錄當前不可讀，因此無法針對其已有內容進行規劃。",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "合併總是移動檔案；此處不提供“檔案已就位”。",
-  "indexerSearch.searchWithThisIndexer": "使用此索引器搜尋",
   "indexerSearch.queryPlaceholder": "在所有索引器中搜索發佈…",
-  "indexerSearch.kindLabel": "類型",
-  "indexerSearch.kind.movie": "電影",
-  "indexerSearch.kind.series": "分集",
-  "indexerSearch.kind.anime": "動漫",
-  "indexerSearch.kind.raw": "原始",
   "indexerSearch.scope.indexers": "索引器",
   "indexerSearch.scope.indexersAll": "全部（{{count}}）",
   "indexerSearch.scope.indexersSome": "已選 {{count}} 個",
   "indexerSearch.scope.indexersAllOption": "所有索引器",
   "indexerSearch.scope.categories": "分類",
-  "indexerSearch.scope.categoriesDefault": "按類型預設",
-  "indexerSearch.scope.categoriesHelp":
-    "以逗號分隔的 Newznab 分類 ID。留空則使用所選類型的預設分類。",
   "indexerSearch.advanced": "高級",
   "indexerSearch.advanced.minSize": "最小體積",
   "indexerSearch.advanced.maxSize": "最大體積",
   "indexerSearch.advanced.minSeeders": "最少做種數",
   "indexerSearch.advanced.maxAge": "最長時間",
   "indexerSearch.advanced.limit": "結果上限",
+  "indexerSearch.page.next": "下一頁",
+  "indexerSearch.page.localSort":
+    "排序與篩選只套用於此頁。每個新頁面都依伺服器的最新優先順序。",
+  "indexerSearch.page.pending": "部分索引器仍在搜尋。繼續以檢查更多結果。",
+  "indexerSearch.error.capacity":
+    "搜尋快取已滿。請在其他搜尋完成後開始新的搜尋。",
+  "indexerSearch.error.cursor": "某個索引器重複了其分頁游標，無法繼續此搜尋。",
+  "indexerSearch.error.offset": "此搜尋接續無效。請重新開始搜尋。",
+  "indexerSearch.error.cancelled": "此搜尋已取消。",
+  "indexerSearch.error.expired": "此頁面已過期。請重新開始搜尋。",
+  "indexerSearch.error.limited": "所有選取的索引器都在冷卻中。請稍後再試。",
+  "indexerSearch.error.unavailable": "沒有選取的索引器能回應此搜尋。",
   "indexerSearch.unit.gib": "GiB",
   "indexerSearch.unit.days": "天",
   "indexerSearch.unit.perIndexer": "每個索引器",
@@ -6034,6 +8922,17 @@ const zh_HK: LocaleDictionary = {
     "已超出查詢配額，{{seconds}} 秒後可再次查詢",
   "indexerSearch.queryBudget.partlySearched":
     "只搜尋了部分：查詢配額停止了其餘請求。已送出請求的結果會保留。",
+  "indexerSearch.caps.fresh": "功能來自快取快照",
+  "indexerSearch.caps.managed": "功能來自受管理的索引器",
+  "indexerSearch.caps.refreshed": "已重新整理功能",
+  "indexerSearch.caps.stale": "使用先前的功能",
+  "indexerSearch.caps.permissive": "功能不明；嘗試要求的搜尋",
+  "indexerSearch.caps.provider": "由提供者宣告的功能",
+  "indexerSearch.caps.unknown": "無法取得功能來源",
+  "indexerSearch.caps.refreshFailed": "功能重新整理失敗",
+  "indexerSearch.caps.refreshDeferred": "功能重新整理已延後",
+  "indexerSearch.caps.refreshUnavailable": "無法重新整理功能",
+  "indexerSearch.caps.retryAfter": "提供者重試延遲：{{seconds}} 秒",
   "indexerSearch.health.retryFailed": "重試失敗項",
   "indexerSearch.refine.title": "篩選",
   "indexerSearch.refine.reset": "重設",
@@ -6053,6 +8952,7 @@ const zh_HK: LocaleDictionary = {
   "indexerSearch.facet.dolbyVision": "Dolby Vision",
   "indexerSearch.facet.hdr": "HDR",
   "indexerSearch.facet.freeleech": "Freeleech",
+  "indexerSearch.facet.uploadFactor": "{{factor}}× 上傳",
   "indexerSearch.facet.proper": "Proper",
   "indexerSearch.sizeRange": "{{min}} – {{max}} GiB",
   "indexerSearch.results.matched": "顯示 {{count}} 個",
@@ -6069,6 +8969,8 @@ const zh_HK: LocaleDictionary = {
   "indexerSearch.row.expand": "顯示詳情",
   "indexerSearch.row.collapse": "隱藏詳情",
   "indexerSearch.row.grabs": "抓取 {{count}} 次",
+  "indexerSearch.row.swarm":
+    "{{seeders}} 個做種者 · {{leechers}} 個下載者 · {{peers}} 個節點",
   "indexerSearch.protocol.nzb": "NZB",
   "indexerSearch.protocol.torrent": "Torrent",
   "indexerSearch.protocol.http": "HTTP",
@@ -6077,12 +8979,15 @@ const zh_HK: LocaleDictionary = {
   "indexerSearch.detail.releaseGroup": "發佈組",
   "indexerSearch.detail.openOnIndexer": "在索引器中打開",
   "indexerSearch.detail.notAvailable": "未提供",
+  "indexerSearch.detail.leechers": "下載者",
+  "indexerSearch.detail.volumeFactors": "下載 / 上傳係數",
+  "indexerSearch.detail.minimumSeedRatio": "最低做種比率",
+  "indexerSearch.detail.minimumSeedTime": "最短做種時間",
   "indexerSearch.age.hours": "{{count}} 小時",
   "indexerSearch.age.days": "{{count}} 天",
   "indexerSearch.age.months": "{{count}} 個月",
   "indexerSearch.age.years": "{{count}} 年",
   "indexerSearch.footer.selected": "已選 {{count}} 個",
-  "indexerSearch.footer.nothingQueued": "在你抓取之前不會加入隊列。",
   "indexerSearch.footer.grabSelected": "抓取所選",
   "indexerSearch.footer.downloadSelected": "下載 {{count}} 個",
   "indexerSearch.empty.prompt": "輸入關鍵詞以搜尋索引器。",
@@ -6090,8 +8995,6 @@ const zh_HK: LocaleDictionary = {
   "indexerSearch.empty.noResults": "沒有匹配的發佈。",
   "grabDialog.title.one": "抓取發佈",
   "grabDialog.title.many": "抓取 {{count}} 個發佈",
-  "grabDialog.subtitle":
-    "選擇本次抓取所屬的媒體庫標題。Scryer 會以該標題導入並重命名。",
   "grabDialog.summary.mix": "混合",
   "grabDialog.summary.mixed": "已選擇 {{count}} 個發佈",
   "grabDialog.assign.label": "分配到標題",
@@ -6099,8 +9002,6 @@ const zh_HK: LocaleDictionary = {
   "grabDialog.assign.count": "{{total}} 個標題中的 {{shown}} 個",
   "grabDialog.assign.loading": "正在搜尋標題…",
   "grabDialog.assign.empty": "沒有匹配的媒體庫標題。",
-  "grabDialog.assign.unlinked":
-    "不關聯直接抓取 — 直送下載客戶端，稍後在導入中匹配",
   "grabDialog.gap.missing": "缺少 {{count}} 集",
   "grabDialog.gap.complete": "已完整",
   "grabDialog.gap.wanted": "待獲取",
@@ -6117,21 +9018,16 @@ const zh_HK: LocaleDictionary = {
   "grabDialog.footer.partial": "已提交 {{count}} 個",
   "grabDialog.cta.grab": "抓取",
   "grabDialog.client": "下載客戶端",
-  "grabDialog.client.routed": "按索引器映射",
   "grabDialog.client.placeholder": "選擇下載客戶端",
   "grabDialog.client.none": "沒有啓用任何下載客戶端。",
   "grabDialog.option.replace": "用此發佈替換現有檔案",
   "grabDialog.option.acknowledge": "我瞭解此發佈被 {{codes}} 拒絕",
-  "grabDialog.footer.linked": "將導入為 {{name}}",
-  "grabDialog.footer.unlinked": "不會關聯任何內容 — 稍後在導入中匹配",
-  "grabDialog.footer.pickTitle": "請選擇媒體庫標題，或不關聯直接抓取。",
-  "grabDialog.cta.assign": "抓取並分配",
-  "grabDialog.cta.assignAll": "全部抓取並分配",
-  "grabDialog.cta.unlinked": "不關聯抓取",
   "grabDialog.conflict": "{{name}} 已有正在進行的下載。",
   "grabDialog.status.unlinked": "已將 {{name}} 發送到 {{client}}",
   "grabDialog.status.failed": "{{name}}：{{reason}}",
   "grabDialog.error.expired": "該發佈已不在進行中的搜尋裏，請重新搜尋。",
+  "grabDialog.error.additionalScope":
+    "{{name}} 涵蓋多於一集，因此無法作為額外檔案加入隊列。只有電影或單集可以。",
   "settings.titleTags": "標籤",
   "settings.titleTagsExisting": "已定義的標籤",
   "settings.titleTagsHelp":
@@ -6170,19 +9066,15 @@ const zh_HK: LocaleDictionary = {
   "title.tagsLabel": "標籤",
   "title.tagsNone": "無標籤",
   "title.tagsAdd": "添加標籤…",
-  "title.tagsAllApplied": "Every defined tag is already applied",
   "title.tagsRemove": "移除 {{label}}",
   "title.tagsEmptyRegistry":
-    "No tags are defined yet. An administrator defines them in Settings > Tags.",
-  "title.tagsNoneDefined": "尚未定義任何標籤",
-  "title.tagsCreateMore": "建立更多標籤…",
+    "尚未定義任何標籤。管理員可在「設定 > 標籤」中定義。",
   "title.bulkAddTags": "添加標籤",
   "title.bulkRemoveTags": "移除標籤",
   "title.catalogFilters.themes": "主題",
   "title.catalogFilters.selectThemes": "選擇主題...",
   "title.catalogFilters.userTags": "標籤",
   "title.catalogFilters.selectUserTags": "選擇標籤...",
-  "title.catalogFilters.files": "檔案",
   "title.catalogFilters.incompleteFiles": "缺失或部分缺失",
   "title.catalogFilters.onDiskFiles": "完整或需要關注",
   "title.catalogFilters.presenceMissing": "缺失",
@@ -6201,86 +9093,317 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleActionRemoveTags": "移除標籤",
   "settings.lifecycleTemplateTaggedForRemovalTitle": "標記為待刪除",
   "settings.lifecycleTemplateTaggedForRemovalDescription":
-    'Caution: this template deletes the title and its files. It matches anything carrying the "remove" tag, after a week\'s grace, so tagging a title by hand is the whole trigger and untagging it inside the week calls the deletion off. Define "remove" in Settings > Tags first.',
+    "注意：此範本會刪除作品及其檔案。它會在一週寬限期後符合任何帶有「remove」標籤的作品，因此手動為作品加上標籤就是全部的觸發條件，而在一週內移除標籤即可取消刪除。請先在「設定 > 標籤」中定義「remove」。",
   "settings.lifecycleTemplateFlagForReviewTitle": "標記待審核",
   "settings.lifecycleTemplateFlagForReviewDescription":
-    "Adds the needs-review tag to anything imported more than a year ago, so a person can decide what to do with it. Nothing is deleted.",
-  "mediaFile.allInfo": "Info",
-  "mediaFile.noAnalysis": "No native analysis recorded for this file yet.",
-  "mediaInfo.sectionFile": "File",
-  "mediaInfo.sectionVideo": "Video",
-  "mediaInfo.sectionAudio": "Audio tracks",
-  "mediaInfo.sectionSubtitles": "Subtitle tracks",
-  "mediaInfo.sectionCaptions": "Caption services",
-  "mediaInfo.sectionRelease": "Release",
-  "mediaInfo.sectionChapters": "Chapters",
-  "mediaInfo.sectionAttachments": "Attachments",
-  "mediaInfo.path": "Path",
-  "mediaInfo.size": "Size",
-  "mediaInfo.container": "Container",
-  "mediaInfo.duration": "Duration",
-  "mediaInfo.chapterCount": "Chapters",
-  "mediaInfo.scanStatus": "Scan status",
-  "mediaInfo.role": "Role",
-  "mediaInfo.added": "Added",
-  "mediaInfo.originalPath": "Original path",
-  "mediaInfo.releaseHash": "Release hash",
-  "mediaInfo.resolution": "Resolution",
-  "mediaInfo.videoCodec": "Codec",
-  "mediaInfo.profile": "Profile",
-  "mediaInfo.bitDepth": "Bit depth",
+    "為導入超過一年的任何作品加上 needs-review 標籤，讓人員決定如何處理。不會刪除任何內容。",
+  "mediaFile.allInfo": "資訊",
+  "mediaFile.noAnalysis": "此檔案尚未記錄原生分析結果。",
+  "mediaInfo.sectionFile": "檔案",
+  "mediaInfo.sectionVideo": "視像",
+  "mediaInfo.sectionAudio": "音軌",
+  "mediaInfo.sectionSubtitles": "字幕軌",
+  "mediaInfo.sectionCaptions": "隱藏式字幕服務",
+  "mediaInfo.sectionRelease": "發行",
+  "mediaInfo.sectionChapters": "章節",
+  "mediaInfo.sectionAttachments": "附件",
+  "mediaInfo.path": "路徑",
+  "mediaInfo.size": "大小",
+  "mediaInfo.container": "容器",
+  "mediaInfo.duration": "時長",
+  "mediaInfo.chapterCount": "章節",
+  "mediaInfo.scanStatus": "掃描狀態",
+  "mediaInfo.role": "角色",
+  "mediaInfo.added": "新增時間",
+  "mediaInfo.originalPath": "原始路徑",
+  "mediaInfo.releaseHash": "發行雜湊",
+  "mediaInfo.resolution": "解析度",
+  "mediaInfo.videoCodec": "編碼",
+  "mediaInfo.profile": "設定檔",
+  "mediaInfo.bitDepth": "位元深度",
   "mediaInfo.hdr": "HDR",
   "mediaInfo.threeD": "3D",
-  "mediaInfo.frameRate": "Frame rate",
-  "mediaInfo.videoBitrate": "Video bitrate",
-  "mediaInfo.pixelFormat": "Pixel format",
-  "mediaInfo.fieldOrder": "Field order",
-  "mediaInfo.aspectRatio": "Aspect ratio",
-  "mediaInfo.rotation": "Rotation",
-  "mediaInfo.color": "Color primaries / transfer / matrix",
-  "mediaInfo.contentLight": "Content light MaxCLL / MaxFALL",
-  "mediaInfo.masteringDisplay": "Mastering display luminance",
-  "mediaInfo.dolbyVision": "Dolby Vision profile",
-  "mediaInfo.sceneName": "Scene name",
-  "mediaInfo.releaseGroup": "Release group",
-  "mediaInfo.sourceType": "Source",
-  "mediaInfo.parsedResolution": "Parsed resolution",
-  "mediaInfo.parsedVideoCodec": "Parsed video codec",
-  "mediaInfo.parsedAudioCodec": "Parsed audio codec",
-  "mediaInfo.edition": "Edition",
-  "mediaInfo.indexer": "Indexer",
-  "mediaInfo.grabbedTitle": "Grabbed release",
-  "mediaInfo.grabbedAt": "Grabbed at",
-  "mediaInfo.acquisitionScore": "Acquisition score",
-  "mediaInfo.scoringLog": "Scoring log",
+  "mediaInfo.frameRate": "影格率",
+  "mediaInfo.videoBitrate": "視像位元率",
+  "mediaInfo.pixelFormat": "像素格式",
+  "mediaInfo.fieldOrder": "圖場順序",
+  "mediaInfo.aspectRatio": "長寬比",
+  "mediaInfo.rotation": "旋轉",
+  "mediaInfo.color": "色彩原色／轉換特性／矩陣",
+  "mediaInfo.contentLight": "內容亮度 MaxCLL / MaxFALL",
+  "mediaInfo.masteringDisplay": "母帶顯示器亮度",
+  "mediaInfo.dolbyVision": "Dolby Vision 設定檔",
+  "mediaInfo.sceneName": "Scene 名稱",
+  "mediaInfo.releaseGroup": "發行組",
+  "mediaInfo.sourceType": "來源",
+  "mediaInfo.parsedResolution": "解析出的解析度",
+  "mediaInfo.parsedVideoCodec": "解析出的視像編碼",
+  "mediaInfo.parsedAudioCodec": "解析出的音訊編碼",
+  "mediaInfo.edition": "版本",
+  "mediaInfo.indexer": "索引器",
+  "mediaInfo.grabbedTitle": "抓取的發行",
+  "mediaInfo.grabbedAt": "抓取時間",
+  "mediaInfo.acquisitionScore": "取得分數",
+  "mediaInfo.sectionReleaseListing": "發行清單",
+  "mediaInfo.listingPublishedAt": "發布時間",
+  "mediaInfo.listingAgeAtGrab": "抓取時的年齡",
+  "mediaInfo.listingAgeDay": "{{count}} 天",
+  "mediaInfo.listingAgeDays": "{{count}} 天",
+  "mediaInfo.listingThumbsUp": "讚成票",
+  "mediaInfo.listingThumbsDown": "反對票",
+  "mediaInfo.listingPasswordProtected": "受密碼保護",
+  "mediaInfo.listingIndexerLanguages": "索引器語言",
+  "mediaInfo.listingCapturedAt": "擷取時間",
   "mediaInfo.colIndex": "#",
-  "mediaInfo.colLanguage": "Language",
-  "mediaInfo.colCodec": "Codec",
-  "mediaInfo.colProfile": "Profile",
-  "mediaInfo.colChannels": "Channels",
-  "mediaInfo.colBitrate": "Bitrate",
-  "mediaInfo.colSampleRate": "Sample rate",
-  "mediaInfo.colSampleDepth": "Sample depth",
-  "mediaInfo.colRoles": "Roles",
-  "mediaInfo.colName": "Name",
+  "mediaInfo.colLanguage": "語言",
+  "mediaInfo.colCodec": "編碼",
+  "mediaInfo.colProfile": "設定檔",
+  "mediaInfo.colChannels": "聲道",
+  "mediaInfo.colBitrate": "位元率",
+  "mediaInfo.colSampleRate": "取樣率",
+  "mediaInfo.colSampleDepth": "取樣深度",
+  "mediaInfo.colRoles": "角色",
+  "mediaInfo.colName": "名稱",
   "mediaInfo.inferredLanguageFootnote":
     "該音軌沒有語言字段，因此根據音軌名稱推斷。",
-  "mediaInfo.colForced": "Forced",
-  "mediaInfo.colDefault": "Default",
-  "mediaInfo.colStart": "Start",
-  "mediaInfo.colEnd": "End",
-  "mediaInfo.colTitle": "Title",
-  "mediaInfo.colType": "Type",
-  "mediaInfo.colSize": "Size",
-  "mediaInfo.roleDefault": "Default",
-  "mediaInfo.roleForced": "Forced",
-  "mediaInfo.roleOriginal": "Original",
+  "mediaInfo.colForced": "強制",
+  "mediaInfo.colDefault": "預設",
+  "mediaInfo.colStart": "開始",
+  "mediaInfo.colEnd": "結束",
+  "mediaInfo.colTitle": "標題",
+  "mediaInfo.colType": "類型",
+  "mediaInfo.colSize": "大小",
+  "mediaInfo.roleDefault": "預設",
+  "mediaInfo.roleForced": "強制",
+  "mediaInfo.roleOriginal": "原始",
+  "nav.lists": "清單",
+  "lists.commandDescription": "追蹤公開清單與排行榜，並自動新增其中的作品。",
+  "lists.tab.public": "公開清單",
+  "lists.tab.exclusions": "排除項目",
+  "lists.exclusions.commandDescription": "任何清單都不得新增的作品。",
+  "lists.action.retry": "再試一次",
+  "lists.action.syncAll": "全部同步",
+  "lists.action.syncNow": "立即同步",
+  "lists.action.unfollow": "取消追蹤",
+  "lists.url.label": "以 URL 追蹤清單",
+  "lists.url.placeholder": "貼上清單或排行榜 URL",
+  "lists.url.submit": "檢查清單",
+  "lists.url.help": "貼上受支援提供者的清單網址。",
+  "lists.url.recognized": "{{provider}} · {{list}}",
+  "lists.url.unrecognized":
+    "此網址不是 Scryer 可追蹤的清單。請查看下方提供者目錄中受支援的清單。",
+  "lists.followed.heading": "已追蹤的清單",
+  "lists.followed.empty": "尚未追蹤任何公開清單。",
+  "lists.followed.emptyManager":
+    "尚無公開清單。請在上方貼上清單 URL，或從下方目錄中選擇。",
+  "lists.table.list": "清單",
+  "lists.table.coverage": "涵蓋範圍",
+  "lists.table.mode": "模式",
+  "lists.table.lastSync": "上次同步",
+  "lists.table.neverSynced": "尚未同步",
+  "lists.catalog.heading": "瀏覽清單",
+  "lists.catalog.providers": "清單提供者",
+  "lists.catalog.empty": "未安裝任何清單提供者。",
+  "lists.catalog.follow": "追蹤",
+  "lists.catalog.followed": "已追蹤",
+  "lists.catalog.every": "每 {{interval}} 同步一次",
+  "lists.catalog.auth.memberAccount": "成員帳戶",
+  "lists.catalog.auth.serverKey": "伺服器 API 密鑰",
+  "lists.interval.minutes": "{{count}} 分鐘",
+  "lists.interval.hours": "{{count}} 小時",
+  "lists.interval.days": "{{count}} 天",
+  "lists.kind.movie": "電影",
+  "lists.kind.series": "劇集",
+  "lists.kind.anime": "動漫",
+  "lists.mode.add": "新增",
+  "lists.mode.hold": "保留待批准",
+  "lists.mode.request": "請求",
+  "lists.mode.discover": "只在探索中顯示",
+  "lists.modeHelp.add":
+    "以每種類型選擇的監控方式新增作品。受監控的作品會被搜尋；未監控的則不會。",
+  "lists.modeHelp.hold": "為每個新作品建立待處理的請求，讓人員批准。",
+  "lists.modeHelp.request": "代成員請求新作品。",
+  "lists.modeHelp.discover": "記錄清單中的作品而不新增任何內容。",
+  "lists.mode.discoverUnavailable": "清單出現在探索中之後即可使用。",
+  "lists.onLeave.keep": "保留作品",
+  "lists.onLeave.log": "記錄下來",
+  "lists.onLeave.unmonitor": "取消監控作品",
+  "lists.onLeave.tag": "為作品加上標籤",
+  "lists.syncState.ok": "已同步",
+  "lists.syncState.new": "尚未同步",
+  "lists.syncState.waiting": "等待同步",
+  "lists.syncState.fail": "同步失敗",
+  "lists.syncState.off": "已暫停",
+  "lists.membershipState.inLibrary": "在媒體庫中",
+  "lists.membershipState.added": "已新增",
+  "lists.membershipState.requested": "已請求",
+  "lists.membershipState.held": "保留待批准",
+  "lists.membershipState.rejected": "已婉拒",
+  "lists.membershipState.filtered": "已篩除",
+  "lists.membershipState.excluded": "已排除",
+  "lists.membershipState.unresolved": "無法比對",
+  "lists.membershipState.blockedPermission": "不允許",
+  "lists.membershipState.discover": "僅限探索",
+  "lists.membershipState.pending": "等待中",
+  "lists.reason.mediaTypeNotIncluded": "此清單未設定保留此類作品。",
+  "lists.reason.noRoute": "沒有為此類作品選擇媒體庫。",
+  "lists.reason.duplicateTarget": "此清單上的另一個項目是同一部作品。",
+  "lists.reason.specials": "此清單不保留特別篇。",
+  "lists.reason.filler": "因填充集設定而排除。",
+  "lists.reason.recap": "因回顧集設定而排除。",
+  "lists.reason.rating": "其評分低於最低值。",
+  "lists.reason.missingRating": "沒有可與最低值比較的評分。",
+  "lists.reason.genre": "它屬於此清單排除的類型或主題。",
+  "lists.reason.missingGenre": "其類型尚未知，因此無法通過類型篩選。",
+  "lists.reason.adult": "它是成人作品，此清單會排除。",
+  "lists.reason.missingAdult":
+    "尚不知道它是否為成人作品，因此無法通過成人篩選。",
+  "lists.reason.releaseYear": "其發行年份不在範圍內。",
+  "lists.reason.missingReleaseYear": "其發行年份不明。",
+  "lists.reason.format": "其格式不是此清單保留的格式。",
+  "lists.reason.language": "其原始語言不是此清單保留的語言。",
+  "lists.reason.missingLanguage": "其原始語言不明。",
+  "lists.reason.streamingService": "它在您的某個串流服務上。",
+  "lists.reason.unreleased": "尚未發行。",
+  "lists.reason.missingReleaseDate": "其發行日期不明。",
+  "lists.reason.directorCredit": "這不是導演作品。",
+  "lists.reason.sequelWithoutBase": "它是媒體庫中沒有的作品的續集。",
+  "lists.reason.ambiguousSeriesMovie":
+    "它可能是系列中的多部電影之一，因此未比對。",
+  "lists.reason.notPermitted": "清單擁有者不被允許新增或請求它。",
+  "lists.reason.refused": "新增被拒絕。",
+  "lists.reason.notFound": "新增時找不到它。",
+  "lists.reason.actionFailed": "新增失敗。下次同步時會再試一次。",
+  "lists.reason.requestRejected": "對它的請求已被婉拒。",
+  "lists.runOutcome.succeeded": "成功",
+  "lists.runOutcome.failed": "失敗",
+  "lists.runOutcome.skipped": "已略過",
+  "lists.counts.inLibrary": "在媒體庫中",
+  "lists.counts.added": "已新增",
+  "lists.counts.requested": "已請求",
+  "lists.counts.held": "已保留",
+  "lists.counts.filtered": "已篩除",
+  "lists.counts.excluded": "已排除",
+  "lists.counts.unresolved": "無法比對",
+  "lists.counts.empty": "尚未同步任何內容",
+  "lists.follow.title": "追蹤清單",
+  "lists.follow.editTitle": "編輯清單",
+  "lists.follow.submit": "追蹤清單",
+  "lists.follow.sourceHeading": "清單詳細資料",
+  "lists.follow.order": "清單順序",
+  "lists.follow.orderHint": "會依此順序讀取清單中的作品。",
+  "lists.follow.orderUnset": "預設順序",
+  "lists.follow.order.rank": "清單本身的排名",
+  "lists.follow.order.added": "新增日期",
+  "lists.follow.order.released": "發行日期",
+  "lists.follow.name": "名稱",
+  "lists.follow.kinds": "包含",
+  "lists.follow.modeHeading": "出現新作品時",
+  "lists.follow.routesHeading": "作品的去處",
+  "lists.follow.filtersHeading": "篩選條件",
+  "lists.follow.syncHeading": "同步",
+  "lists.follow.maxPerSync": "每次同步最多作品數",
+  "lists.follow.maxPerSyncPlaceholder": "無限制",
+  "lists.follow.onLeave": "作品離開清單時",
+  "lists.follow.problem.name": "請為清單命名。",
+  "lists.follow.problem.kinds": "請至少包含一種作品類型。",
+  "lists.follow.problem.mode": "請選擇新作品的處理方式。",
+  "lists.follow.problem.route": "請為每個包含的類型選擇媒體庫。",
+  "lists.follow.problem.maxPerSync": "上限必須至少為 1。",
+  "lists.follow.problem.params": "請填寫必要的清單詳細資料。",
+  "lists.route.heading": "{{kind}}",
+  "lists.route.noLibrary": "您沒有管理此類作品的媒體庫。",
+  "lists.filter.rating": "最低評分",
+  "lists.filter.ratings": "評分",
+  "lists.filter.all": "全部",
+  "lists.filter.any": "至少一個",
+  "lists.filter.match": "符合評分最低值",
+  "lists.filter.canonical": "排除的類型／主題",
+  "lists.filter.searchCanonical": "搜尋類型與主題…",
+  "lists.filter.vocabularyError": "無法取得標準類型與主題。",
+  "lists.filter.retry": "重試",
+  "lists.filter.unavailable": "無法使用：{{label}}",
+  "lists.filter.unresolved": "需要修正：{{label}}",
+  "lists.filter.excludeAdult": "排除成人作品",
+  "lists.filter.excludeAdultHelp":
+    "排除標示為成人的作品。詳細資料尚未知的作品會在得知前被排除。",
+  "title.tagsCreateSelect": "建立「{{label}}」並選取",
+  "title.tagsSearch": "搜尋或建立標籤…",
+  "lists.filter.ratingScale": "評分來源",
+  "lists.filter.ratingPlaceholder": "任意",
+  "lists.filter.scale.tmdb": "TMDB",
+  "lists.filter.scale.imdb": "IMDb",
+  "lists.filter.releaseYear": "發行年份",
+  "lists.filter.yearFrom": "從",
+  "lists.filter.yearTo": "至",
+  "lists.filter.excludeGenres": "略過類型",
+  "lists.filter.excludeGenresPlaceholder": "horror, documentary",
+  "lists.filter.languages": "原始語言",
+  "lists.filter.languagesPlaceholder": "en, ja",
+  "lists.filter.releasedOnly": "僅限已發行作品",
+  "lists.filter.releasedOnlyHelp": "略過尚未發行的作品。每次同步時會再次檢查。",
+  "lists.preview.heading": "預覽",
+  "lists.preview.nextSyncHeading": "下次同步將新增",
+  "lists.preview.run": "預覽",
+  "lists.preview.failed": "無法預覽此清單。",
+  "lists.preview.total": "在清單上",
+  "lists.preview.inLibrary": "在媒體庫中",
+  "lists.preview.wouldAdd": "將新增",
+  "lists.preview.filtered": "已篩除",
+  "lists.preview.excluded": "已排除",
+  "lists.preview.unresolved": "無相符項目",
+  "lists.preview.unresolvedHelp":
+    "{{count}} 個作品尚無法比對。每次同步時會重試。",
+  "lists.preview.wouldAddHeading": "下次同步將新增的作品",
+  "lists.preview.nothingToAdd": "目前沒有新的內容可新增。",
+  "lists.detail.coverage": "涵蓋範圍",
+  "lists.detail.settings": "設定",
+  "lists.detail.interval": "排程",
+  "lists.detail.nextSync": "下次同步",
+  "lists.detail.noCap": "無限制",
+  "lists.detail.openAtProvider": "在提供者處開啟",
+  "lists.detail.pausedUntil":
+    "提供者要求 Scryer 放慢速度。同步將在 {{time}} 之後恢復。",
+  "lists.detail.titles": "作品（{{count}}）",
+  "lists.detail.title": "作品",
+  "lists.detail.state": "狀態",
+  "lists.detail.noTitles": "尚未記錄任何作品。",
+  "lists.detail.sourceRank": "來源排名",
+  "lists.detail.pageRange": "第 {{from}}–{{to}} 項，共 {{total}} 項",
+  "lists.detail.previousPage": "上一頁",
+  "lists.detail.nextPage": "下一頁",
+  "lists.detail.history": "同步紀錄",
+  "lists.detail.noRuns": "尚未同步。",
+  "lists.detail.olderRuns": "顯示較早的同步",
+  "lists.detail.runCounts":
+    "清單上 {{total}} 個 · 已新增 {{added}} 個 · 已保留 {{held}} 個",
+  "lists.unfollow.title": "要取消追蹤 {{name}} 嗎？",
+  "lists.unfollow.description":
+    "Scryer 將停止同步此清單。作品會留在您的媒體庫中，待處理的請求會留在「請求」中。",
+  "lists.status.followed": "正在追蹤 {{name}}。",
+  "lists.status.updated": "已儲存 {{name}}。",
+  "lists.status.unfollowed": "已停止追蹤 {{name}}。",
+  "lists.status.syncQueued": "正在同步 {{name}}。",
+  "lists.status.syncAllQueued": "正在同步所有清單。",
+  "lists.refusal.alreadyFollowed": "此清單已在追蹤中。",
+  "lists.refusal.sourceRequired": "請選擇提供者與清單，或貼上連結。",
+  "lists.refusal.linkNotRecognized": "該連結不是 Scryer 可追蹤的清單。",
+  "lists.refusal.providerNotInstalled": "未安裝該清單提供者。",
+  "lists.refusal.providerUnavailable": "該清單提供者目前無法使用。",
+  "lists.refusal.sourceNotOffered": "該提供者未提供此清單。",
+  "lists.refusal.chartUnavailable": "該排行榜已無法取得。",
+  "lists.refusal.memberAccountOnly":
+    "該清單需要成員自己的帳戶，無法為所有人追蹤。",
+  "lists.refusal.modeNotAllowed": "此類清單無法使用該動作。",
+  "lists.refusal.kindsRequired": "請至少選擇一種作品類型。",
+  "lists.refusal.routeLibraryRequired": "請為每種作品類型選擇媒體庫。",
+  "lists.refusal.routeLibraryNotFound": "某個選取的媒體庫已不存在。",
   "episodeAssign.action": "重新指派",
   "episodeAssign.dialogTitle": "指派至劇集",
   "episodeAssign.dialogDescription":
     "選擇 {{name}} 所屬的劇集。Scryer 會按該劇集重新命名檔案，並將其移至正確位置。",
   "episodeAssign.pendingDescription":
-    "Scryer 無法判斷 {{name}} 是哪一集。選擇劇集後，Scryer 會將其匯入至該劇集。",
+    "Scryer 無法判斷 {{name}} 是哪一集。選擇劇集後，Scryer 會將其導入至該劇集。",
   "episodeAssign.unnamed": "此檔案",
   "episodeAssign.targetLabel": "劇集",
   "episodeAssign.loadingEpisodes": "正在載入劇集…",
@@ -6314,6 +9437,11 @@ const zh_HK: LocaleDictionary = {
   "episodeAssign.refusal.renameFailed":
     "將檔案移至新名稱失敗。檔案及其劇集維持原狀。",
   "pendingImports.reason.anime_numbering_ambiguous": "劇集編號不明確",
+  "pendingImports.reason.library_layout_choice_required":
+    "這些檔案可能依照官方季別或社群季別",
+  "pendingImports.layoutChoice.official": "檔案使用官方季別",
+  "pendingImports.layoutChoice.community": "檔案使用社群季別",
+  "pendingImports.layoutChoice.failed": "無法儲存媒體庫編號。",
   "settings.lifecycleExecutionReason.playbackHold":
     "已暫緩：此作品正在媒體伺服器上播放。",
   "settings.lifecycleExecutionReason.playbackUnknown":
@@ -6332,6 +9460,48 @@ const zh_HK: LocaleDictionary = {
     "派送生命週期搜尋需要已接受的回執意圖。",
   "error.reason.ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID":
     "派送生命週期搜尋需要預先配置的工作執行 ID。",
+  "error.reason.ACQUISITION_MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "找不到比對到的作品。",
+  "error.reason.ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING":
+    "相符的集數已暫停或正在下載。請恢復已暫停的取得，或等待下載完成。",
+  "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
+    "路由未允許任何已啟用且相容的下載客戶端。",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "NZBGet 工作 ID 無效。",
+  "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
+    "NZBGet 的 KeepHistory 設定為 0，因此完成的下載會在 Scryer 導入前被移除。請在 NZBGet 中將 KeepHistory 設為至少 1。",
+  "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
+    "NZBGet 不支援此請求格式。",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID": "NZBGet 佇列 ID 無效。",
+  "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
+    "此 NZBGet 版本過舊。Scryer 需要 NZBGet 12.0 或更新版本。",
+  "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
+    "解析出的 NZB 成品超過大小上限。",
+  "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
+    "NZB 下載內容是一個檔案；只能暫存未壓縮、gzip、zlib 或 zstd 的 NZB。",
+  "error.reason.ACQUISITION_NZB_DECOMPRESSION_FAILED":
+    "無法解壓縮壓縮的 NZB 內容。",
+  "error.reason.ACQUISITION_NZB_PAYLOAD_NOT_XML":
+    "NZB 下載內容看起來不像 XML。",
+  "error.reason.ACQUISITION_NZB_ROOT_INVALID":
+    "NZB 下載內容的根元素必須是 <nzb>。",
+  "error.reason.ACQUISITION_NZB_TEXT_DECODE_FAILED": "NZB XML 文字解碼失敗。",
+  "error.reason.ACQUISITION_NZB_TRAILING_CONTENT":
+    "NZB 下載內容在根元素之外還有內容。",
+  "error.reason.ACQUISITION_NZB_XML_INVALID":
+    "NZB 下載內容不是有效的 XML：檔案意外結束。",
+  "error.reason.ACQUISITION_OUTPUT_FILENAME_INVALID":
+    "輸出名稱不是單純的檔案名稱。",
+  "error.reason.ACQUISITION_PASSWORD_RETRY_INPUT_REQUIRED":
+    "需要工作 ID 與替換密碼。",
+  "error.reason.ACQUISITION_PAUSED_CONTENT_COVERED_RELEASE":
+    "此發行涵蓋的內容已暫停取得。搜尋前請先恢復。",
+  "error.reason.ACQUISITION_PAUSED_WHILE_SEARCH_WAITING":
+    "此搜尋等待期間取得已被暫停。搜尋前請先恢復。",
+  "error.reason.ACQUISITION_PROWLARR_AUTH_FAILED":
+    "Prowlarr 拒絕了設定的認證資訊。",
+  "error.reason.ACQUISITION_PROWLARR_CONFIG_INVALID": "Prowlarr 設定無效。",
+  "error.reason.ACQUISITION_PROWLARR_PARENT_SEARCH_UNSUPPORTED":
+    "Prowlarr 上層設定僅供管理；請透過已同步的下層索引器搜尋。",
   "error.reason.CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED":
     "生命週期動作步驟完成時必須附帶嘗試結果。",
   "error.reason.CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE":
@@ -6370,12 +9540,1477 @@ const zh_HK: LocaleDictionary = {
     "生命週期序列終止標記與候選項目的終止狀態不一致。",
   "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STEP_IDS_INVALID":
     "生命週期序列終止標記的預期步驟 ID 無效。",
+  "error.reason.CONFIGURATION_PLUGIN_NOT_INSTALLED": "插件已不再安裝。",
+  "error.reason.CONFIGURATION_PLUGIN_SETTINGS_PLUGIN_REQUIRED":
+    "插件設定需要已安裝的插件。",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_REPLACEMENT_SCOPE_REQUIRED":
+    "取代質素設定檔需要範圍。",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_SCOPE_REQUIRED":
+    "列出質素設定檔需要範圍。",
+  "error.reason.CONFIGURATION_RULE_COPY_SOURCE_NOT_USER_RULE":
+    "複製的規則集必須是一般用戶規則。",
+  "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
+    "規則集不屬於所要求的規則包。",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "刪除設定覆寫需要設定範圍與鍵。",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "此設定鍵存在於多個類別中。",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "讀取設定需要設定範圍與鍵。",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "更新設定需要設定範圍與鍵。",
+  "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY": "設定值不得為空。",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "找不到字幕提供者設定。",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_UPDATE_EMPTY":
+    "必須提供至少一個字幕提供者設定欄位。",
+  "error.reason.CONFIGURATION_UNKNOWN_SETTING_KEY": "未知的設定鍵。",
+  "error.reason.DATASTORE_BACKUP_BLOB_BASE64_INVALID":
+    "備份 blob 內容不是有效的 base64。",
+  "error.reason.DATASTORE_BACKUP_BLOB_BYTES_MISSING":
+    "備份 blob 內容缺少 base64 位元組。",
+  "error.reason.DATASTORE_BACKUP_BYTEA_UNSUPPORTED":
+    "備份資料列包含不支援的 PostgreSQL bytea 值。",
+  "error.reason.DATASTORE_BACKUP_FOREIGN_KEY_INVALID":
+    "還原的資料庫未通過外部索引鍵驗證。",
+  "error.reason.DATASTORE_BACKUP_INTEGER_OUT_OF_RANGE":
+    "備份資料列包含超出 SQLite i64 範圍的整數。",
+  "error.reason.DATASTORE_BACKUP_NUMBER_UNSUPPORTED":
+    "備份資料列包含不支援的數值。",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_MISSING":
+    "備份資料列缺少必要欄位。",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_NULL":
+    "備份資料列的必要欄位為 null。",
+  "error.reason.DATASTORE_BACKUP_ROW_IMPORT_FAILED": "無法導入備份資料列。",
+  "error.reason.DATASTORE_BACKUP_ROW_INVALID": "備份資料列無效。",
+  "error.reason.DATASTORE_BACKUP_ROW_NOT_OBJECT": "備份資料列必須是物件。",
+  "error.reason.DATASTORE_BACKUP_ROW_UNREADABLE": "無法讀取備份資料列。",
+  "error.reason.DATASTORE_BACKUP_TABLE_MISSING": "缺少備份資料表內容。",
+  "error.reason.DATASTORE_BACKUP_TABLE_SET_MISMATCH":
+    "備份的資料表集合與目前的還原目錄不符。",
+  "error.reason.DATASTORE_BACKUP_TIMESTAMP_BLANK":
+    "備份資料列包含空白的必要時間戳記。",
+  "error.reason.DATASTORE_DATABASE_MIGRATION_CHECK_FAILED":
+    "資料庫遷移檢查失敗；有待執行的遷移。",
+  "error.reason.DATASTORE_DIRECTORY_RESTORE_ENGINE_UNSUPPORTED":
+    "僅 PostgreSQL 支援從已準備的備份目錄還原。",
+  "error.reason.DATASTORE_PASSWORD_FILE_EMPTY":
+    "SCRYER_DB_PASSWORD_FILE 未包含密碼。",
+  "error.reason.DATASTORE_PASSWORD_FILE_UNREADABLE":
+    "無法讀取 SCRYER_DB_PASSWORD_FILE。",
+  "error.reason.DATASTORE_POSTGRES_DATABASE_REQUIRED":
+    "PostgreSQL 資料存放區 URL 必須包含資料庫名稱。",
+  "error.reason.DATASTORE_POSTGRES_HOST_REQUIRED":
+    "PostgreSQL 資料存放區 URL 必須包含主機。",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_INVALID":
+    "無法在資料存放區 URL 上設定 PostgreSQL 密碼。",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_REQUIRED":
+    "PostgreSQL 資料存放區需要 SCRYER_DB_PASSWORD、SCRYER_DB_PASSWORD_FILE 或 URL 中的密碼。",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_REQUIRED":
+    "PostgreSQL 資料存放區 URL 必須明確指定 sslmode。",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_UNSUPPORTED":
+    "不支援此 PostgreSQL SSL 模式。",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_INVALID":
+    "無法在資料存放區 URL 上設定 PostgreSQL 用戶名稱。",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_REQUIRED":
+    "PostgreSQL 資料存放區需要 SCRYER_DB_USER 或 URL 中的用戶名稱。",
+  "error.reason.DATASTORE_RESTORED_EVENT_INVALID":
+    "無法編碼還原的領域事件內容。",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED":
+    "無法壓縮還原的發行說明。",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_INVALID":
+    "無法編碼還原的發行說明。",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_NULL":
+    "存在的還原發行說明被編碼為 null。",
+  "error.reason.DATASTORE_RESTORED_JSON_INVALID": "還原的值包含無效的 JSON。",
+  "error.reason.DATASTORE_RESTORED_REQUIRED_VALUE_NULL":
+    "某個必要的還原值為 null。",
+  "error.reason.DATASTORE_RESTORED_TABLE_ROW_COUNT_MISMATCH":
+    "還原的資料表列數與備份不符。",
+  "error.reason.DATASTORE_URL_INVALID": "SCRYER_DB_URL 無效。",
+  "error.reason.DATASTORE_URL_SCHEME_UNSUPPORTED":
+    "資料存放區 URL 必須使用 SQLite 或 PostgreSQL。",
+  "error.reason.DISCOVERY_CONTEXT_CHANGE_TYPE_UNSUPPORTED":
+    "不支援某個探索內容變更類型。",
+  "error.reason.DISCOVERY_HOME_HERO_NOT_FOUND": "找不到探索首頁主打項目。",
+  "error.reason.DISCOVERY_INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT":
+    "探索增量重新載入解析出超過 250 個變更對象，超過 SMG 上限。",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON":
+    "某個待處理的探索變更具有無效的先前對象 JSON。",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON":
+    "某個待處理的探索變更具有無效的原始對象 JSON。",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON":
+    "某個待處理的探索變更缺少原始對象 JSON。",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY":
+    "某個待處理的探索變更缺少對象鍵。",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY":
+    "某個待處理的探索重新比對缺少先前的對象鍵。",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
+    "某個待處理的探索移除缺少對象鍵。",
+  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "下載客戶端設定 JSON 無效。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "下載客戶端設定 JSON 無效。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "已儲存的遠程路徑映射無效。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
+    "某行遠端路徑對應重複了已對應的遠端路徑。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
+    "每行遠端路徑對應都必須使用 REMOTE => LOCAL 格式。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID":
+    "遠端路徑對應的本機路徑必須是絕對路徑。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE":
+    "遠端路徑對應的遠端路徑不能以空白結尾。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE":
+    "遠端路徑對應的遠端路徑不能以空白開頭。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH":
+    "某行遠端路徑對應缺少本機路徑。",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
+    "某行遠端路徑對應缺少遠端路徑。",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "此插件目前沒有進行中的安裝。",
+  "error.reason.EVENTS_EPISODE_NOT_FOUND": "找不到此集。",
+  "error.reason.EVENTS_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
+  "error.reason.EXTERNAL_ACCOUNT_IDENTITY_MISMATCH":
+    "外部帳戶已連結至其他提供者身分。",
+  "error.reason.EXTERNAL_ACCOUNT_LINKED_ELSEWHERE": "此帳戶已連結至其他用戶。",
+  "error.reason.EXTERNAL_IMPORT_API_VERSION_EXPECTED_ONE_UNSUPPORTED":
+    "不支援外部應用程式的 API 版本。",
+  "error.reason.EXTERNAL_IMPORT_COULD_NOT_DETERMINE_VERSION":
+    "無法判斷外部應用程式的版本。",
+  "error.reason.EXTERNAL_IMPORT_DID_NOT_REPORT_API_VERSION":
+    "外部應用程式未回報 API 版本。",
+  "error.reason.EXTERNAL_IMPORT_INVALID_HOST": "來源 URL 的主機無效。",
+  "error.reason.EXTERNAL_IMPORT_SESSION_GONE":
+    "導入工作階段已不存在。請重新連線。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_APPLICATION_MISMATCH":
+    "來源 URL 屬於其他應用程式。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_INVALID": "來源 URL 無效。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_QUERY_OR_FRAGMENT":
+    "來源 URL 不得包含查詢字串或片段。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNREACHABLE":
+    "無法連線到來源應用程式。請檢查 URL 並確認它正在執行。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNAUTHORIZED":
+    "來源應用程式拒絕了 API 密鑰。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RATE_LIMITED":
+    "對來源應用程式的請求過多。請稍後再試。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
+    "來源應用程式未提供預期的 API。請檢查 URL 及其基礎路徑。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
+    "來源應用程式傳回了 Scryer 無法讀取的回應。",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
+    "來源應用程式傳回的資料超過 Scryer 可接受的量。",
+  "error.reason.RULE_IMPORT_INVALID_REQUEST": "此規則導入請求無效。",
+  "error.reason.RULE_IMPORT_REQUEST_CHANGED":
+    "此導入已使用不同的來源開始。請開始新的導入。",
+  "error.reason.RULE_IMPORT_NOT_OWNED": "此規則導入不存在或屬於其他用戶。",
+  "error.reason.RULE_IMPORT_QUEUE_FULL":
+    "執行中的規則導入過多。請等待其中一個完成。",
+  "error.reason.RULE_IMPORT_API_KEY_REQUIRED": "此來源需要 API 密鑰。",
+  "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
+    "Scryer 尚無法轉換此來源的規則。",
+  "error.reason.RULE_IMPORT_FETCH_FAILED": "無法從來源應用程式讀取規則。",
+  "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
+    "來源的規則數量超過單次導入可接受的量。",
+  "error.reason.RULE_IMPORT_INTERRUPTED": "規則導入在完成前被中斷。",
+  "error.reason.RULE_IMPORT_ALREADY_EXISTS": "已有同名規則，因此已略過。",
+  "error.reason.RULE_IMPORT_ITEM_FAILED": "無法導入此規則。",
+  "error.reason.RULE_IMPORT_PROFILES_UNAVAILABLE":
+    "無法從來源讀取部分質素設定檔。",
+  "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
+    "來源參照的已連線應用程式數量超過單次導入可讀取的量。",
+  "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
+    "此自訂格式使用了 Scryer 無法轉換的條件，因此未儲存任何規則。",
+  "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
+    "無法讀取此自訂格式，因此未儲存任何規則。",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
+    "各質素設定檔對此格式的評分不同，且 Scryer 無法將其中部分對應到單一 Scryer 質素設定檔。在您審查前，此規則評分為 0。",
+  "error.reason.RULE_IMPORT_PLAN_FAILED":
+    "Scryer 無法依自身設定準備導入。未儲存任何規則。",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
+    "分數沿用同名的 Scryer 質素設定檔。",
+  "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
+    "所有質素設定檔對此格式的評分皆為 0，因此規則評分為 0。",
+  "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
+    "無法轉換此規則群組，因此已儲存為待手動完成的起始規則。",
+  "error.reason.MAINTAINERR_IMPORT_JSON_TOO_LARGE":
+    "Maintainerr 傳回的資料超過單次導入可讀取的量。",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_JSON_INVALID":
+    "無法讀取 Maintainerr 的規則群組。",
+  "error.reason.MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID":
+    "無法讀取 Maintainerr 的規則目錄。",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_TOO_MANY":
+    "Maintainerr 的規則群組數量超過單次導入可接受的量。",
+  "error.reason.MAINTAINERR_IMPORT_PROFILES_JSON_INVALID":
+    "無法讀取 Maintainerr 傳回的 Sonarr 或 Radarr 質素設定檔。",
+  "error.reason.EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED":
+    "不支援此版本的外部應用程式；需要更新的主要版本。",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER":
+    "無法將媒體庫根目錄認領為作品資料夾。",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE":
+    "無法將此資料夾與其他作品擁有的資料夾比較。",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE":
+    "無法檢查其他作品擁有的資料夾。",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER":
+    "無法檢查作品資料夾。",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER":
+    "無法解析作品資料夾。",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE":
+    "此資料夾已屬於其他作品。",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY":
+    "作品記錄的資料夾是媒體庫根目錄而非作品資料夾；請先修正作品的資料夾。",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE":
+    "此資料夾與其他作品擁有的資料夾重疊。",
+  "error.reason.FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT":
+    "無法認領位於其媒體庫根目錄之外的作品資料夾。",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER":
+    "資源回收還原目的地與其他作品擁有的資料夾重疊；回收的檔案已保留。",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER":
+    "資源回收還原路徑位於作品目前擁有的資料夾之外；還原前請先處理資料夾變更。",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER":
+    "此作品已擁有另一個資料夾。",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED":
+    "儲存期間作品的資料夾已變更。請重新載入後再試一次。",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID":
+    "作品資料夾必須是絕對路徑，且不得往上層目錄移動。",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR":
+    "作品資料夾所在的磁碟機或磁碟區不見了。",
+  "error.missingDriveNamed":
+    "無法存取作品資料夾 {{titleFolder}}：磁碟機或磁碟區 {{missingDrive}} 不見了。",
+  "error.weaverVersionUnsupportedNamed":
+    "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 回報的版本為 {{reportedVersion}}。",
+  "error.unprovenLinkLeftBehindNamed":
+    "在目的地建立的連結無法證明是來源檔案，且無法移除，因此仍位於 {{leftBehindPath}}。來源已保留；再試之前請先檢查該路徑。",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
+    "作品資料夾路徑為必填。",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY":
+    "某個已設定的媒體根目錄是空的。",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY":
+    "某個已設定的媒體根目錄不是目錄。",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK":
+    "某個已設定的媒體根目錄是符號連結。",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE":
+    "某個已設定的媒體根目錄無法使用。",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
+    "某個已設定的媒體根目錄無法讀取。",
+  "error.reason.HTTP_API_EXPLORER_DISABLED": "API 瀏覽器已停用。",
+  "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE": "API 瀏覽器存取模式重複。",
+  "error.reason.HTTP_API_EXPLORER_MODE_INVALID": "API 瀏覽器存取模式無效。",
+  "error.reason.HTTP_API_EXPLORER_SESSION_CHANGED":
+    "API 瀏覽器工作階段已變更。",
+  "error.reason.HTTP_API_EXPLORER_WEB_SESSION_REQUIRED":
+    "API 瀏覽器需要網頁工作階段。",
+  "error.reason.HTTP_AUTHORIZATION_HEADER_INVALID": "授權標頭無效。",
+  "error.reason.HTTP_BACKUP_BUNDLE_NOT_FOUND": "找不到備份套件。",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_INVALID":
+    "備份下載授權無效。",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_REQUIRED":
+    "需要備份下載授權。",
+  "error.reason.HTTP_BACKUP_FILENAME_INVALID": "備份檔案名稱無效。",
+  "error.reason.HTTP_BACKUP_METADATA_NOT_FOUND": "找不到備份中繼資料。",
+  "error.reason.HTTP_BACKUP_TICKET_QUERY_FORBIDDEN":
+    "不接受以查詢字串傳遞備份下載票證。",
+  "error.reason.HTTP_RELEASE_DOWNLOAD_REQUEST_INVALID": "發行下載請求無效。",
+  "error.reason.IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE":
+    "預設管理員種子在初始化期間已變更。",
+  "error.reason.IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED":
+    "具有此查詢 ID 的 API 密鑰並非由環境變數管理。",
+  "error.reason.IDENTITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "驗證工作階段已失效。",
+  "error.reason.IDENTITY_EMBY_ACCOUNT_DISABLED": "Emby 帳戶已停用。",
+  "error.reason.IDENTITY_EMBY_API_KEY_LIST_ACCESS_DENIED":
+    "Emby 管理員無法列出 API 密鑰。",
+  "error.reason.IDENTITY_EMBY_AVATAR_ID_INVALID": "Emby 頭像識別碼無效。",
+  "error.reason.IDENTITY_EMBY_BASE_URL_INVALID": "Emby 基礎 URL 無效。",
+  "error.reason.IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN":
+    "Emby 基礎 URL 不能包含路徑。",
+  "error.reason.IDENTITY_EMBY_BASE_URL_UNSAFE":
+    "Emby 基礎 URL 必須是不含認證資訊、查詢或片段的絕對 HTTP(S) URL。",
+  "error.reason.IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID":
+    "Emby Connect 認證資訊無效。",
+  "error.reason.IDENTITY_EMBY_CONNECT_SERVER_ACCESS_DENIED":
+    "Emby Connect 帳戶無法存取設定的伺服器。",
+  "error.reason.IDENTITY_EMBY_CONNECT_SIGN_IN_FAILED":
+    "Emby Connect 登入失敗。",
+  "error.reason.IDENTITY_EMBY_CREDENTIALS_INVALID": "Emby 認證資訊無效。",
+  "error.reason.IDENTITY_EMBY_CREDENTIAL_INVALID": "Emby 認證無效。",
+  "error.reason.IDENTITY_EMBY_ENDPOINT_URL_INVALID": "Emby 端點 URL 無效。",
+  "error.reason.IDENTITY_EMBY_LOCAL_ADMINISTRATOR_REQUIRED":
+    "Emby 帳戶必須是本機管理員。",
+  "error.reason.IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH":
+    "Emby 伺服器身分與已儲存的連線不符。",
+  "error.reason.IDENTITY_EMBY_SERVER_NOT_RECOGNIZED":
+    "提供的 URL 不是 Emby 伺服器。",
+  "error.reason.IDENTITY_EMBY_USER_LIST_ACCESS_DENIED":
+    "Emby API 密鑰無效或無法列出用戶。",
+  "error.reason.IDENTITY_EMBY_USER_VERIFICATION_FAILED": "Emby 用戶驗證失敗。",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED":
+    "認領時必須提供外部帳戶身分。",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND": "找不到外部帳戶。",
+  "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
+    "Jellyfin 帳戶必須是管理員才能建立 Scryer API 密鑰。",
+  "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
+    "Jellyfin 管理員認證資訊無效。",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
+    "Jellyfin 管理員權杖無法列出 API 密鑰。",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_UNAVAILABLE":
+    "Jellyfin API 密鑰無法使用。",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_URL_INVALID":
+    "Jellyfin API 密鑰 URL 無效。",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_USER_LIST_ACCESS_DENIED":
+    "Jellyfin API 密鑰無效或沒有列出用戶的權限。",
+  "error.reason.IDENTITY_JELLYFIN_AUTHENTICATION_URL_INVALID":
+    "Jellyfin 驗證 URL 無效。",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_INVALID": "Jellyfin 基礎 URL 無效。",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_QUERY_FRAGMENT_FORBIDDEN":
+    "Jellyfin 連線基礎 URL 不得包含查詢或片段。",
+  "error.reason.IDENTITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Jellyfin 認證資訊無效。",
+  "error.reason.IDENTITY_JELLYFIN_SERVER_NOT_RECOGNIZED":
+    "提供的 URL 未表明自己是 Jellyfin 伺服器。",
+  "error.reason.IDENTITY_JELLYFIN_SYSTEM_INFO_URL_INVALID":
+    "Jellyfin 系統資訊 URL 無效。",
+  "error.reason.IDENTITY_JELLYFIN_USERS_URL_INVALID":
+    "Jellyfin 用戶清單 URL 無效。",
+  "error.reason.IDENTITY_JELLYFIN_USER_ID_INVALID": "Jellyfin 用戶 ID 無效。",
+  "error.reason.IDENTITY_JELLYFIN_USER_LIST_ACCESS_DENIED":
+    "Jellyfin API 密鑰無效或無法列出用戶。",
+  "error.reason.IDENTITY_JELLYFIN_USER_URL_INVALID": "Jellyfin 用戶 URL 無效。",
+  "error.reason.IDENTITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Jellyfin 用戶驗證失敗。",
+  "error.reason.IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED":
+    "無法移除最後一個可用的登入方式。",
+  "error.reason.IDENTITY_LOGIN_VERIFICATION_CHALLENGE_NOT_FOUND":
+    "找不到登入驗證挑戰。",
+  "error.reason.IDENTITY_MEDIA_SERVER_BASE_URL_INVALID":
+    "媒體伺服器基礎 URL 無效。",
+  "error.reason.IDENTITY_MEDIA_SERVER_REFRESH_API_KEY_REQUIRED":
+    "媒體伺服器重新整理需要 API 密鑰。",
+  "error.reason.IDENTITY_MEDIA_SERVER_SCAN_API_KEY_REQUIRED":
+    "媒體伺服器目錄掃描需要 API 密鑰。",
+  "error.reason.IDENTITY_MEDIA_SERVER_SIGNAL_USER_ID_REQUIRED":
+    "讀取媒體伺服器訊號需要提供者用戶 ID。",
+  "error.reason.IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "OAuth 客戶端已停用或無法使用。",
+  "error.reason.IDENTITY_OAUTH_GRANT_NOT_FOUND": "找不到 OAuth 授權。",
+  "error.reason.IDENTITY_PASSKEY_DELETION_SESSION_STALE":
+    "通行密鑰刪除工作階段已過時。",
+  "error.reason.IDENTITY_PASSKEY_ENROLLMENT_SESSION_STALE":
+    "通行密鑰註冊工作階段已過時。",
+  "error.reason.IDENTITY_PASSWORD_CHANGE_NOT_REQUIRED": "已不需要變更密碼。",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_INVALID": "Plex 驗證權杖無效。",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_REQUIRED": "需要 Plex 驗證權杖。",
+  "error.reason.IDENTITY_PLEX_REFRESH_SERVER_REQUIRED":
+    "Plex 重新整理需要選取伺服器。",
+  "error.reason.IDENTITY_PLEX_SCAN_SERVER_REQUIRED":
+    "Plex 目錄掃描需要選取伺服器。",
+  "error.reason.IDENTITY_PLEX_SERVER_ACCESS_DENIED":
+    "Plex 帳戶沒有設定伺服器的存取權。",
+  "error.reason.IDENTITY_PLEX_USER_LIST_ACCESS_DENIED":
+    "Plex 權杖無效或無法列出用戶。",
+  "error.reason.IDENTITY_RECOVERY_CODE_SESSION_STALE":
+    "復原碼更換工作階段已過時。",
+  "error.reason.IDENTITY_TOTP_CHALLENGE_NOT_FOUND": "找不到 TOTP 挑戰。",
+  "error.reason.IDENTITY_TOTP_CREDENTIAL_NOT_FOUND": "找不到 TOTP 認證。",
+  "error.reason.IDENTITY_TOTP_DISABLEMENT_SESSION_STALE":
+    "TOTP 停用工作階段已過時。",
+  "error.reason.IDENTITY_TOTP_ENROLLMENT_SESSION_STALE":
+    "TOTP 註冊工作階段已過時。",
+  "error.reason.IDENTITY_USER_NOT_FOUND": "找不到用戶。",
+  "error.reason.IDENTITY_USER_UI_SETTINGS_NOT_FOUND": "找不到用戶界面設定。",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "找不到 WebAuthn 挑戰。",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "找不到 WebAuthn 憑證。",
+  "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
+    "找不到進行中的導入串流。",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
+    "壓縮檔探索超過目錄或深度上限。",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED":
+    "壓縮檔探索超過項目上限。",
+  "error.reason.IMPORT_ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY":
+    "壓縮檔項目跳脫了解壓縮目錄。",
+  "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
+    "正在解壓縮下載的壓縮檔；導入會等待完成。",
+  "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
+    "下載的解壓縮資料夾中有非 Scryer 為其建立的內容；已保留原狀。請清空該資料夾，然後重試導入。",
+  "error.reason.ARCHIVE_EXTRACTION_WAITING":
+    "先前解壓縮下載的壓縮檔失敗；尚未到下一次嘗試的時間。",
+  "error.reason.ARCHIVE_EXTRACTION_FAILED":
+    "下載的壓縮檔解壓縮失敗；導入稍後會再試。",
+  "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT":
+    "解壓縮下載的壓縮檔耗時過久；導入稍後會再試。",
+  "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
+    "下載的壓縮檔每次解壓縮都失敗；請重試導入以再試一次。",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "下載的壓縮檔解壓縮先前已被封鎖；請重試導入以再試一次。",
+  "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
+    "已下載，但檔案並不比媒體庫中現有的好。已在所有索引器上封鎖，不會再次下載。",
+  "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
+    "在暫存輸出之前，解壓縮需要已解析的導入目的地。",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP":
+    "此壓縮檔內含巢狀超過 2 層的壓縮檔。",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES":
+    "此壓縮檔內含超過 16 個巢狀壓縮檔。",
+  "error.reason.IMPORT_ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING":
+    "壓縮檔比對到作品，但解壓縮的檔案無法在不複製的情況下移到作品的目的地。",
+  "error.reason.IMPORT_ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE":
+    "壓縮檔輸出目錄不在暫存工作區內。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION":
+    "壓縮檔插件不支援解壓縮此壓縮格式。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE":
+    "壓縮檔插件資訊清單的輸出不是一般檔案。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH":
+    "壓縮檔插件的資訊清單列出的解壓縮檔案大小不同。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK":
+    "壓縮檔插件的輸出包含符號連結。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES":
+    "壓縮檔插件的輸出包含過多目錄。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES":
+    "壓縮檔插件的輸出包含過多項目。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES":
+    "壓縮檔插件的輸出包含過多檔案。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES":
+    "壓縮檔插件的輸出超過 2 TiB 上限。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE":
+    "壓縮檔插件的輸出不是一般檔案。",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE":
+    "壓縮檔插件的輸出過大。",
+  "error.reason.IMPORT_ARCHIVE_REEXTRACTION_FAILED":
+    "壓縮檔比對到作品，但無法在作品的目的地下重新解壓縮。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT":
+    "壓縮檔來源位於其自身的解壓縮輸出中。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY":
+    "壓縮檔來源中繼資料跳脫了其來源目錄。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT":
+    "壓縮檔來源中繼資料超過項目上限。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE":
+    "壓縮檔來源中繼資料必須指向一般檔案。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
+    "壓縮檔來源不是一般目錄。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
+    "壓縮檔來源不得為符號連結。",
+  "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
+    "壓縮檔暫存輸出目錄不是空的。",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "Sonarr 或 Radarr 導入檢查結果已無法取得。請重新開始檢查。",
+  "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
+    "要求重試時導入已變更；請重新整理其紀錄。",
+  "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
+    "記錄的清理沒有有效的路由歸屬。",
+  "error.reason.IMPORT_CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS":
+    "清理定位器被重複使用，或身分不明確。",
+  "error.reason.IMPORT_CLEANUP_STATE_INVALID": "記錄的清理狀態無效。",
+  "error.reason.IMPORT_CLEANUP_TARGET_IS_OUTPUT_ROOT":
+    "拒絕刪除下載客戶端的輸出根目錄。",
+  "error.reason.IMPORT_CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT":
+    "拒絕刪除下載客戶端內容，因為它與已設定的媒體庫根目錄重疊。",
+  "error.reason.IMPORT_CLIENT_DOES_NOT_REPORT_COMPLETED_DOWNLOAD":
+    "客戶端未回報下載已完成；導入重試無法重新開始失敗或進行中的下載。",
+  "error.reason.IMPORT_CLIENT_JOB_ID_NOW_BELONGS_DIFFERENT_DOWNLOAD":
+    "此客戶端工作 ID 現在屬於其他下載；請對保留的檔案使用手動導入。",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE":
+    "客戶端回報的字幕不是一般檔案。",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_REPARSE_POINT":
+    "客戶端回報的字幕是重新分析點。",
+  "error.reason.IMPORT_CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY":
+    "客戶端傳回了不同的下載身分；請重新整理後重試。",
+  "error.reason.IMPORT_COMPLETED_DOWNLOAD_NOT_OBSERVED_YET":
+    "尚未偵測到已完成的下載；偵測到後請再次釋放。",
+  "error.reason.IMPORT_COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY":
+    "已完成的來源沒有可信的下載身分；請使用手動導入。",
+  "error.reason.IMPORT_COPY_KEPT_SOURCE_GONE":
+    "因為來源已不再保有該檔案，副本已保留在目的地。",
+  "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
+    "無法判斷現有目的地是否就是來源檔案本身。未移除任何內容。若顯示了保留路徑，來源會在該處而非其原本名稱。",
+  "error.reason.IMPORT_DESTINATION_IS_SOURCE":
+    "現有目的地就是來源檔案本身，移除來源會移除唯一的副本。未移除任何內容。",
+  "error.reason.IMPORT_DESTINATION_OCCUPIED":
+    "目的地已有一個並非此次導入放置的檔案。未取代該處任何內容。",
+  "error.reason.IMPORT_DISC_IMPORT_TARGETS_INVALID":
+    "光碟導入目標必須與其明確的集數對應完全相符。",
+  "error.reason.IMPORT_DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET":
+    "光碟選取不能包含另外的單集或劇集電影目標。",
+  "error.reason.IMPORT_DISC_SELECTION_MAPPING_LIMIT_EXCEEDED_INVALID":
+    "光碟選取無效或超過對應上限。",
+  "error.reason.IMPORT_DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS":
+    "光碟標題需要各自不同且明確的單集對應。",
+  "error.reason.IMPORT_DISK_FULL": "磁碟空間不足，無法導入檔案。",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED": "此下載已在導入中。",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_SETTLED":
+    "此下載已處理完畢；請重新整理其紀錄。",
+  "error.reason.IMPORT_DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION":
+    "此下載正在等待導入重試核對。",
+  "error.reason.IMPORT_DOWNLOAD_BUSY_IMPORT_CHANGED":
+    "下載忙碌中或導入已變更；請重新整理後重試。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND":
+    "下載客戶端已完成的下載無法用於內容清理。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_CONFIGURATION_NO_LONGER_MATCHES_SOURCE":
+    "下載客戶端設定已不符合此來源；請使用手動導入。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_NOT_FOUND": "找不到下載客戶端。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PATH_MAPPING_UNUSABLE_LOCAL_ROOT":
+    "下載客戶端路徑對應的本機根目錄無法使用。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY":
+    "下載客戶端內容清理檢查點不是目錄。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID":
+    "下載客戶端內容清理需要已設定的客戶端 ID。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID":
+    "下載客戶端內容路徑必須是絕對路徑。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK":
+    "下載客戶端內容路徑不是檔案、目錄或符號連結。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT":
+    "下載客戶端內容路徑位於客戶端的輸出根目錄之外。",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_TRAVERSES_SYMLINK":
+    "下載客戶端內容路徑經過符號連結。",
+  "error.reason.IMPORT_DOWNLOAD_FAILED": "下載失敗；導入前請重試下載。",
+  "error.reason.IMPORT_DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS":
+    "此下載包含超過 256 組壓縮檔。",
+  "error.reason.IMPORT_DOWNLOAD_NO_STABLE_IDENTITY_YET":
+    "此下載尚無穩定的身分；其來源將繼續保留。",
+  "error.reason.IMPORT_DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST":
+    "此下載的導入沒有可據以授權釋放的作品。",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_NO_LONGER_REAL_DIRECTORY":
+    "下載內容目錄已不再是實際目錄。",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY":
+    "下載內容目錄的項目過多，無法安全清點。",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH":
+    "某個下載內容清點項目不是安全的相對路徑。",
+  "error.reason.IMPORT_DOWNLOAD_STATE_UNAVAILABLE":
+    "無法確定客戶端目前的下載狀態；請在其紀錄可用時再試一次。",
+  "error.reason.IMPORT_DOWNLOAD_STILL_BEING_IMPORTED":
+    "此下載仍在導入中；完成後再釋放其來源。",
+  "error.reason.IMPORT_DO_NOT_ACCESS_ANY_LIBRARIES":
+    "您沒有任何媒體庫的存取權。",
+  "error.reason.IMPORT_EPISODE_LOOKUP_FAILED": "無法載入此集。",
+  "error.reason.IMPORT_EPISODE_NOT_FOUND": "找不到此集。",
+  "error.reason.IMPORT_EPISODIC_DISCS_REQUIRE_PLAYBACK_TITLE_MAPPINGS":
+    "分集光碟需要播放標題對應；電影光碟無法對應集數。",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED":
+    "外部導入設定多次列出同一個項目。",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED":
+    "外部導入設定的 instanceId 重複。",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY":
+    "外部導入設定的密鑰草稿不能為空；請改為清除草稿。",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE":
+    "某個外部導入設定密鑰過長。",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED":
+    "外部導入設定密鑰不能為空。",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST":
+    "外部導入設定每種類型最多支援 500 個覆寫。",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS":
+    "外部導入設定最多支援 25 個執行個體 API 密鑰。",
+  "error.reason.IMPORT_EXTRACTED_ARCHIVE_WORKSPACE_UNAVAILABLE":
+    "無法存取解壓縮的壓縮檔工作區。",
+  "error.reason.IMPORT_FILE_NOT_FOUND": "找不到來源檔案。",
+  "error.reason.IMPORT_FILE_PAYLOAD_CHANGED_SINCE_IMPORT":
+    "檔案內容在導入後已變更；保留來源與客戶端項目。",
+  "error.reason.IMPORT_FILE_PAYLOAD_CLEANUP_REQUIRES_DURABLE_JOB_OWNERSHIP":
+    "檔案內容清理需要持久的工作歸屬。",
+  "error.reason.IMPORT_FILE_PAYLOAD_OWNERSHIP_UNVERIFIED":
+    "檔案內容歸屬未經驗證；保留來源與客戶端項目。",
+  "error.reason.IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED":
+    "無法解析此下載來自的抓取；可以解析後請再次釋放。",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_FILENAME_STEM":
+    "導入的影片沒有檔名主體。",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_PARENT_DIRECTORY":
+    "導入的影片沒有上層目錄。",
+  "error.reason.IMPORT_INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES":
+    "Scene 字幕的磁碟配額不足；已保留工作區。",
+  "error.reason.IMPORT_IO_FAILED": "檔案系統操作失敗。",
+  "error.reason.IMPORT_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_IDS_INVALID":
+    "手動導入候選 ID 必須是唯一的。",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_ID_REQUIRED":
+    "手動導入候選 ID 為必填。",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_REQUIRED":
+    "至少需要一個手動導入候選項目。",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE":
+    "某個手動導入集數目標不屬於此作品。",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE":
+    "手動導入集數目標無法使用。",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_INVALID":
+    "手動導入檔案必須有檔案名稱。",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "手動導入檔案位於受信任的來源根目錄之外。",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "手動導入檔案路徑位於受信任的來源根目錄之外。",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
+    "無法存取手動導入檔案。",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "手動導入對應只能指向一集或一部連結的電影，不能同時指向兩者。",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "手動導入對應必須指向一集或一部連結的電影。",
+  "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
+    "無法存取手動導入路徑。",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
+    "手動導入請求的執行者已不存在。",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
+    "手動導入請求缺少執行者。",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE":
+    "某個手動導入劇集電影目標不屬於此作品。",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE":
+    "手動導入劇集電影目標無法使用。",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_CONFLICTING_CANONICAL_DOWNLOAD_IDENTITY":
+    "手動導入來源的標準下載身分有衝突。",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_NOT_FILE": "手動導入來源不是檔案。",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY":
+    "手動導入來源根目錄不是檔案或目錄。",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED":
+    "手動導入來源根目錄為必填。",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
+    "無法存取手動導入來源根目錄。",
+  "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "手動導入的作品與抓取此下載的 Scryer 提交不符。",
+  "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
+    "手動選擇的作品不是此下載當初提交時的作品。",
+  "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
+    "某個已對應的光碟集數已不屬於導入的作品。",
+  "error.reason.IMPORT_MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "媒體檔案在導入中繼資料發布前已變更。",
+  "error.reason.IMPORT_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
+  "error.reason.IMPORT_MEDIA_ROOT_REQUIRED":
+    "無法安全升級此檔案，因為無法解析任何已設定的媒體根目錄。",
+  "error.reason.IMPORT_MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION":
+    "多個 Scene 字幕對應到相同目的地；已保留來源。",
+  "error.reason.IMPORT_NEWER_IMPORT_ATTEMPT_OWNS_DOWNLOAD":
+    "較新的導入嘗試擁有此下載；請重新整理其紀錄。",
+  "error.reason.IMPORT_NOT_HOLDING_SOURCES": "此導入並未保留其來源。",
+  "error.reason.IMPORT_NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE":
+    "沒有可重試的已完成導入嘗試；請使用手動導入。",
+  "error.reason.IMPORT_NZBGET_CLEANUP_IDENTITY_CHANGED":
+    "NZBGet 清理身分已變更。",
+  "error.reason.IMPORT_NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA":
+    "移除 NZBGet 紀錄會刪除保留或未驗證的資料。",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE":
+    "NZBGet 原生刪除的上層目錄無法使用。",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
+    "NZBGet 原生刪除路徑未經驗證。",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "此下載的 NZBGet 清理資訊已無法取得。",
+  "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
+    "拒絕升級，因為舊檔案位於目前的媒體根目錄之外；在現有檔案被移動、取代或刪除之前，請保留舊的根目錄設定。",
+  "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
+    "內容目錄的歸屬未經驗證；拒絕刪除共用目錄。",
+  "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
+    "內容與資源回收根目錄重疊。",
+  "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
+    "下載客戶端內容路徑不得為檔案系統根目錄，也不得往上層目錄移動。",
+  "error.reason.IMPORT_PERMISSION_DENIED": "檔案系統拒絕了導入的存取。",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "Prowlarr 導入檢查結果已無法取得。請重新開始檢查。",
+  "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
+    "導入紀錄與其已完成的來源身分衝突；請使用手動導入。",
+  "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
+    "拒絕升級，因為無法解析舊檔案根目錄的垃圾桶設定。",
+  "error.reason.IMPORT_REGULAR_FILE_REQUIRED":
+    "升級期間拒絕取代舊檔案，因為它不是一般檔案。",
+  "error.reason.IMPORT_RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS":
+    "釋放這些來源也會釋放某個您無權處理導入之作品的導入。",
+  "error.reason.IMPORT_RESOURCE_NOT_FOUND": "找不到導入。",
+  "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
+    "此導入重試已在執行中或正在等待核對。",
+  "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重試導入紀錄。",
+  "error.reason.IMPORT_RETRY_LIMIT_REACHED":
+    "已停止自動導入重試：多次嘗試都沒有進展。修正原因後請重試導入。",
+  "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "已儲存的光碟選取在導入中繼資料發布前已變更。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
+    "超過 Scene 字幕總大小上限；已保留工作區。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE":
+    "無法取得 Scene 字幕的傳遞內容。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS":
+    "Scene 字幕目的地已存在且內容不同；已保留來源。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED":
+    "超過 Scene 字幕目錄項目上限。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED":
+    "超過 Scene 字幕目錄巢狀上限。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED":
+    "超過 Scene 字幕檔案數量上限；已保留工作區。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT":
+    "Scene 字幕控制代碼位於其擁有的工作區之外，或是重新分析點。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16":
+    "Scene 字幕控制代碼路徑不是有效的 UTF-16。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE":
+    "Scene 字幕位於其擁有的工作區之外。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE":
+    "Scene 字幕不是大小受限的一般檔案。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_REGULAR_FILE":
+    "Scene 字幕不是一般檔案。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_COMPONENT_INVALID":
+    "Scene 字幕路徑元件無效。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK":
+    "Scene 字幕路徑包含符號連結。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_INVALID": "Scene 字幕路徑無效。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_NO_FILENAME":
+    "Scene 字幕路徑沒有檔案名稱。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED":
+    "超過 Scene 字幕大小上限。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE":
+    "暫存 Scene 字幕需要自有的壓縮檔工作區。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE":
+    "Scene 字幕暫存工作區無法使用。",
+  "error.reason.IMPORT_SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED":
+    "Scene 字幕工作區身分已變更。",
+  "error.reason.IMPORT_SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE":
+    "排程指令碼需要排程。",
+  "error.reason.IMPORT_SCRIPT_NOT_FOUND": "找不到指令碼。",
+  "error.reason.IMPORT_SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED":
+    "指令碼建立後無法變更其觸發條件。",
+  "error.reason.IMPORT_SOURCE_JOB_FAILED": "來源下載失敗。",
+  "error.reason.IMPORT_SOURCE_UNAVAILABLE": "手動導入來源無法使用。",
+  "error.reason.IMPORT_STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED":
+    "只有失敗或略過的導入可以重試。",
+  "error.reason.IMPORT_SYMLINK_REFUSED":
+    "升級期間拒絕取代舊檔案，因為它是符號連結。",
+  "error.reason.IMPORT_UNAVAILABLE": "此導入已無法取消。",
+  "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "壓縮檔項目路徑不安全。",
+  "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
+    "由於準備替換檔案失敗，已保留現有檔案。",
+  "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
+    "拒絕升級，因為垃圾桶路徑不安全。",
+  "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
+    "您沒有執行此動作的權限。",
+  "error.reason.INTEGRATION_API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY":
+    "API 密鑰看起來是遮罩後的預留位置－請輸入實際的密鑰。",
+  "error.reason.INTEGRATION_ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION":
+    "請指派一個索引器，以透過其目的地測試 HTTP/3 CONNECT。",
+  "error.reason.INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN":
+    "基礎 URL 不得包含內嵌的認證資訊。",
+  "error.reason.INTEGRATION_BASE_URL_HOST_REQUIRED": "基礎 URL 必須包含主機。",
+  "error.reason.INTEGRATION_BASE_URL_INVALID":
+    "基礎 URL 必須使用 http 或 https。",
+  "error.reason.INTEGRATION_CHALLENGE_SOLVER_PROXIES_DO_NOT_ACCEPT_USERNAME_PASSWORD":
+    "挑戰解決器 Proxy 不接受用戶名稱或密碼。",
+  "error.reason.INTEGRATION_CLIENT_ID_REQUIRED": "客戶端 ID 為必填。",
+  "error.reason.INTEGRATION_CLIENT_NAME_REQUIRED": "客戶端名稱不能為空。",
+  "error.reason.INTEGRATION_CLIENT_TYPE_REQUIRED": "客戶端類型為必填。",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_BEING_PROCESSED":
+    "此下載已在處理中。",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_RESOLVED":
+    "此下載已處理完畢；沒有可忽略的內容。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "下載客戶端設定無效。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "找不到下載客戶端設定。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_ALL_PROTOCOL_FAMILIES_REQUIRED_INDEXER":
+    "下載客戶端不支援索引器所需的所有協定類別。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_PASSWORD_RETRIES":
+    "此下載客戶端不支援密碼重試。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FIELD_REQUIRED":
+    "必須提供至少一個下載客戶端欄位。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "下載客戶端項目 ID 為必填。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED":
+    "下載客戶端名稱為必填。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "不支援此下載客戶端類型。",
+  "error.reason.INTEGRATION_DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW":
+    "此下載目前的狀態無法手動導入。",
+  "error.reason.INTEGRATION_DOWNLOAD_SUBMISSION_NOT_FOUND": "找不到下載提交。",
+  "error.reason.INTEGRATION_DOWNLOAD_UNAVAILABLE": "此下載已無法進行手動導入。",
+  "error.reason.INTEGRATION_ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE":
+    "測試對外路由前請先啟用此 Proxy。",
+  "error.reason.INTEGRATION_FIELD_REQUIRED": "某個必填欄位是空的。",
+  "error.reason.INTEGRATION_HELD_SOURCES_COULD_NOT_SETTLED":
+    "無法處理保留的來源。",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_ENDPOINT_INVALID":
+    "HTTP/3 CONNECT 端點必須是 https://host[:port]，不含路徑、查詢或片段。",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_REQUIRES_HTTPS_ENDPOINT":
+    "HTTP/3 CONNECT 需要 https 端點。",
+  "error.reason.INTEGRATION_HTTP_PROXY_BASE_URL_INVALID":
+    "HTTP Proxy 基礎 URL 必須使用 http 或 https。",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_ID_REQUIRED":
+    "索引器設定 ID 為必填。",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID": "索引器設定無效。",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "索引器設定必須是 JSON 物件。",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND": "找不到索引器設定。",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
+    "索引器連線測試未傳回有效的 Newznab caps 文件。",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_FAILED":
+    "索引器連線測試失敗。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
+    "下載客戶端連線測試失敗。",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
+    "無法連線到索引器。",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
+    "索引器連線 URL 為必填。",
+  "error.reason.INTEGRATION_INDEXER_DOES_NOT_SUPPORT_TORRENTS_SO_SEEDING_PROFILE_CANNOT_ASSIGNED":
+    "此索引器不支援 torrent，因此無法指派做種設定檔。",
+  "error.reason.INTEGRATION_INDEXER_FIELD_REQUIRED":
+    "必須提供至少一個索引器欄位。",
+  "error.reason.INTEGRATION_INDEXER_ID_REQUIRED": "索引器 ID 為必填。",
+  "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED": "索引器名稱不能為空。",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "索引器插件宣告了多個連線 URL 欄位。",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
+    "索引器提供者未宣告支援的協定類別。",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
+    "不支援此索引器提供者類型。",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE":
+    "索引器提供者無法使用。",
+  "error.reason.INTEGRATION_INDEXER_REQUEST_REJECTED": "索引器拒絕了請求。",
+  "error.reason.INTEGRATION_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "驗證期間索引器設定已變更；請重新載入後再測試一次。",
+  "error.reason.INTEGRATION_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY":
+    "受管理的下層索引器無法直接同步。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC":
+    "受管理的下層索引器由其上層同步控制。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY":
+    "受管理的下層索引器由其上層同步控制，無法直接編輯。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY":
+    "受管理的下層索引器需要下層鍵。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT":
+    "受管理的下層索引器需要上層。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
+    "受管理的下層計畫多次列出同一個下層鍵。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "每個受管理的子索引器項目都需要子鍵。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
+    "受管理的下層項目需要名稱。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
+    "受管理的下層項目需要提供者類型。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE":
+    "受管理的下層路由多次列出同一個範圍。",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED":
+    "不支援某個受管理的下層路由範圍。",
+  "error.reason.INTEGRATION_MANAGED_INDEXERS_CANNOT_USE_PROXY":
+    "受管理的索引器無法使用 Proxy；挑戰解決由管理應用程式負責。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE":
+    "手動導入候選項目無法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
+    "手動導入檔案已無法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
+    "手動導入選取已變更；請重新開啟導入對話框。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
+    "手動導入選取的作品無法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
+    "手動導入選取無法使用；請重新開啟導入對話框。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "手動導入的作品與抓取此下載的 Scryer 提交不符。",
+  "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
+    "某個已對應的下載客戶端已不存在。",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
+    "每分鐘最大查詢數必須至少為 1，或留空表示不限制。",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
+    "每分鐘最大查詢數是在每個受管理的索引器上設定，而不是在同步它們的索引器上。",
+  "error.reason.INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED":
+    "此索引器在本機設定的每月請求上限已達到。",
+  "error.reason.INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED":
+    "此索引器在本機設定的每月抓取上限已達到。",
+  "error.reason.INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "無法可靠地檢查每月索引器用量；已拒絕請求。",
+  "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
+    "每月請求與抓取上限必須是正整數，或留空表示不限制。",
+  "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
+    "最少做種者下限不能為負數。",
+  "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
+    "某個 DNS 項目不是 DNS 伺服器地址；`DNS` 行只接受 IP 地址。",
+  "error.reason.INTEGRATION_NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE":
+    "此提供者類型沒有可用的索引器管理客戶端。",
+  "error.reason.INTEGRATION_NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE":
+    "此提供者類型沒有可用的索引器提供者。",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNELS_TAKE_PRIVATE_KEY_PASSPHRASE":
+    "只有 SSH 通道使用私密密鑰複雜密碼。",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY":
+    "只有 SSH 通道 Proxy 會固定主機密鑰。",
+  "error.reason.INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY":
+    "只有通道使用私密密鑰。",
+  "error.reason.INTEGRATION_PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT":
+    "密碼重試需要明確的下載客戶端。",
+  "error.reason.INTEGRATION_PLUGIN_RETURNED_INVALID_CONFIG_FIELDS":
+    "插件傳回了無效的設定欄位。",
+  "error.reason.INTEGRATION_PRIVATE_KEY_INVALID":
+    "私密密鑰必須是以 -----BEGIN 開頭、以 ----- 結尾的 PEM 區塊。",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC":
+    "此提供者類型不支援受管理的下層同步。",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_REQUIRED": "提供者類型不能為空。",
+  "error.reason.INTEGRATION_PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS":
+    "Prowlarr 索引器無法使用挑戰解決器；挑戰處理由 Prowlarr 負責。",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_ASSIGNED_SEEDING_PROFILE":
+    "無法為 Prowlarr 管理上層指派做種設定檔。",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT":
+    "無法將 Prowlarr 管理上層對應到下載客戶端。",
+  "error.reason.INTEGRATION_PROXIES_DO_NOT_USE_CHALLENGE_SOLVER_PROTOCOL":
+    "此類型的 Proxy 不使用挑戰解決器協定。",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
+    "Proxy 基礎 URL 必須包含主機。",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "代理伺服器基礎 URL 無效。請輸入包含支援的協定、主機與連接埠的完整 URL。",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED": "Proxy 基礎 URL 為必填。",
+  "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
+    "找不到 Proxy 設定。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_DOWNLOAD_CLIENT_S":
+    "此 Proxy 已指派給已啟用的下載客戶端。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_INDEXER_S":
+    "此 Proxy 已指派給已啟用的索引器。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS":
+    "此 Proxy 設定已指派給一或多個下載客戶端。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_INDEXERS":
+    "此 Proxy 設定已指派給一或多個索引器。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ID_REQUIRED": "Proxy 設定 ID 為必填。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_NOT_FOUND": "找不到 Proxy 設定。",
+  "error.reason.INTEGRATION_PROXY_CREDENTIALS_INVALID": "Proxy 認證資訊無效。",
+  "error.reason.INTEGRATION_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "此下載客戶端的 Proxy 已停用。",
+  "error.reason.INTEGRATION_PROXY_DISABLED_INDEXER":
+    "此索引器的 Proxy 已停用。",
+  "error.reason.INTEGRATION_PROXY_FIELD_REQUIRED":
+    "必須提供至少一個 Proxy 欄位。",
+  "error.reason.INTEGRATION_PROXY_NAME_REQUIRED": "Proxy 名稱為必填。",
+  "error.reason.INTEGRATION_PROXY_PASSWORD_REQUIRES_USERNAME":
+    "Proxy 密碼需要搭配用戶名稱。",
+  "error.reason.INTEGRATION_PROXY_TIMEOUT_OUT_OF_RANGE":
+    "Proxy 逾時必須介於 1 至 120 秒之間。",
+  "error.reason.INTEGRATION_PROXY_URL_CREDENTIALS_FORBIDDEN":
+    "Proxy 基礎 URL 不得內嵌認證資訊；請使用用戶名稱與密碼欄位。",
+  "error.reason.INTEGRATION_REMOTE_DNS_APPLIES_ONLY_SOCKS_PROXIES":
+    "遠端 DNS 僅適用於 SOCKS Proxy。",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_FIELD_REQUIRED":
+    "必須提供至少一個做種設定檔欄位。",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_ID_REQUIRED":
+    "做種設定檔 ID 為必填。",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_NOT_FOUND": "找不到做種設定檔。",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_STILL_ASSIGNED":
+    "此做種設定檔仍指派給某個索引器或下載客戶端。",
+  "error.reason.INTEGRATION_SOCKS4_PROXIES_DO_NOT_CARRY_CREDENTIALS":
+    "SOCKS4 Proxy 不攜帶認證資訊；需要驗證的 Proxy 請使用 SOCKS5。",
+  "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
+    "SOCKS4 Proxy 基礎 URL 必須使用 socks4 或 socks4a。",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "socks5h:// 與 socks4a:// 協定會在代理伺服器端解析名稱。若要在本機解析，請使用 socks5:// 或 socks4://。",
+  "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
+    "SOCKS5 Proxy 基礎 URL 必須使用 socks5 或 socks5h。",
+  "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "無法讀取 SSH 私密密鑰。",
+  "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
+    "SSH 通道不接受密碼；請使用 Ed25519 私密密鑰。",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
+    "SSH 通道需要 Ed25519 私密密鑰。",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
+    "SSH 通道需要用戶名稱。",
+  "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
+    "SSH 通道基礎 URL 必須使用 ssh。",
+  "error.reason.INTEGRATION_STORED_PROXY_PROTOCOL_DOES_NOT_MATCH_PROVIDER":
+    "已儲存的 Proxy 協定與其提供者不符。",
+  "error.reason.INTEGRATION_TEST_URL_INVALID":
+    "測試 URL 必須使用 HTTP 或 HTTPS，且不得包含認證資訊。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_BUSY_PROCESSING":
+    "此追蹤中的下載正在處理中。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追蹤中的下載。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
+    "只有導入被封鎖或失敗的下載可以忽略。",
+  "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允許範圍。",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
+    "WireGuard 界面地址無效。",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_REQUIRED":
+    "WireGuard 通道至少需要一個界面地址；請從 WireGuard 設定複製 `Address` 行（例如 `10.6.0.2/32`）。",
+  "error.reason.INTEGRATION_WIREGUARD_BASE_URL_INVALID":
+    "WireGuard 基礎 URL 必須使用 wireguard。",
+  "error.reason.INTEGRATION_WIREGUARD_FIELDS_WRONG_TUNNEL_KIND":
+    "只有 WireGuard 通道使用對等端公開密鑰、預先共用密鑰、通道地址、DNS 伺服器、MTU 或 keepalive。",
+  "error.reason.INTEGRATION_WIREGUARD_KEYS_INVALID": "WireGuard 密鑰無效。",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD":
+    "WireGuard 通道以密鑰驗證，而非用戶名稱或密碼。",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_NO_HOST_KEY_RESET":
+    "WireGuard 通道沒有可重設的主機密鑰。",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PEER_S_PUBLIC_KEY_PEER_SECTION":
+    "WireGuard 通道需要 `[Peer]` 區段中對等端的公開密鑰。",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PRIVATE_KEY":
+    "WireGuard 通道需要私密密鑰；WireGuard 密鑰是 32 位元組的 base64，與 `wg genkey` 輸出完全相同（44 個字元，以 `=` 結尾）。",
+  "error.reason.JOB_RELEASE_GRAB_JOBS_INVALID":
+    "發行抓取工作必須從抓取 mutation 開始。",
+  "error.reason.JOB_TASK_FAILED": "要求的背景工作失敗。",
+  "error.reason.JOB_ACQUISITION_SEARCH_JOBS_INVALID":
+    "取得搜尋工作必須從取得搜尋 mutation 開始。",
+  "error.reason.JOB_ACTION_PERMISSION_DENIED": "您沒有執行此動作的權限。",
+  "error.reason.JOB_ALREADY_RUNNING": "此工作已在執行中。",
+  "error.reason.JOB_APPLICATION_UPGRADE_JOBS_INVALID":
+    "應用程式升級工作必須從應用程式升級 mutation 開始。",
+  "error.reason.JOB_ARTWORK_ENCODING_SHUTTING_DOWN": "圖片編碼正在關閉。",
+  "error.reason.JOB_BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED":
+    "背景媒體庫重新整理已暫時停用。",
+  "error.reason.JOB_CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT":
+    "自訂工作執行未指定指令碼。",
+  "error.reason.JOB_CUSTOM_JOB_RUN_NEEDS_ID_SCHEDULED_SCRIPT_RUN":
+    "自訂工作執行需要要執行之排程指令碼的 ID。",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION":
+    "探索增量更新需要有效的世代。",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT":
+    "探索增量更新需要先前的指紋。",
+  "error.reason.JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING":
+    "清空垃圾桶已在執行中。",
+  "error.reason.JOB_FULL_HASH_BACKFILL_SHUTTING_DOWN": "完整雜湊補齊正在關閉。",
+  "error.reason.JOB_LIBRARY_ACCESS_DENIED": "您沒有此媒體庫的存取權。",
+  "error.reason.JOB_LIBRARY_DELETION_JOBS_INVALID":
+    "媒體庫刪除工作必須透過刪除媒體庫開始。",
+  "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
+    "位置作業必須從位置作業 mutation 開始。",
+  "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
+    "媒體檔案刪除工作必須從媒體檔案刪除 mutation 開始。",
+  "error.reason.JOB_NO_LIBRARIES": "此工作沒有可執行的媒體庫。",
+  "error.reason.JOB_ONLY_RUN_CONFIGURED_SCHEDULE":
+    "此工作只能依其設定的排程執行。",
+  "error.reason.JOB_PATH_OUTSIDE_LIBRARY_ROOT":
+    "拒絕還原此垃圾桶項目，因為其原始路徑位於媒體庫根目錄之外。",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_CANNOT_INCLUDE_SAME_ITEM_MORE_ONCE":
+    "垃圾桶批次不能多次包含同一個項目。",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_LIMITED_ITEMS":
+    "垃圾桶批次最多 250 個項目。",
+  "error.reason.JOB_RECYCLE_BIN_ITEM_REQUIRED": "請至少選取一個垃圾桶項目。",
+  "error.reason.JOB_RECYCLE_ENTRY_NOT_FOUND": "找不到資源回收項目。",
+  "error.reason.JOB_RECYCLE_OPERATION_ALREADY_RUNNING":
+    "此垃圾桶項目已有作業正在執行。",
+  "error.reason.JOB_RECYCLE_PURGE_JOBS_INVALID":
+    "資源回收清除工作必須從垃圾桶 mutation 開始。",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING":
+    "此垃圾桶項目已有還原正在執行。",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS":
+    "所選目的地之一已有資源回收還原正在執行。",
+  "error.reason.JOB_RECYCLE_RESTORE_JOBS_INVALID":
+    "資源回收還原工作必須從資源回收還原 mutation 開始。",
+  "error.reason.JOB_RECYCLE_RESTORE_PREVIEW_STALE":
+    "資源回收還原預覽已過時；請重新檢視衝突選擇。",
+  "error.reason.JOB_REGULAR_FILE_REQUIRED":
+    "拒絕取代還原目的地，因為它不是一般檔案。",
+  "error.reason.JOB_REPLACE_RECYCLE_BIN_UNAVAILABLE":
+    "拒絕取代檔案，因為垃圾桶無法使用。",
+  "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
+    "確認後還原目的地已變更；請預覽後重試此項目。",
+  "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
+    "此排程指令碼已在執行中。",
+  "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED": "此排程指令碼已停用。",
+  "error.reason.JOB_SCHEDULED_SCRIPT_NO_LONGER_EXISTS":
+    "此排程指令碼已不存在。",
+  "error.reason.JOB_SCRIPT_NOT_FOUND": "找不到指令碼。",
+  "error.reason.JOB_SCRIPT_NOT_SCHEDULED_SCRIPT": "此指令碼不是排程指令碼。",
+  "error.reason.JOB_SELECTED_RECYCLE_ENTRIES_CANNOT_SHARE_SAME_RESTORE_DESTINATION":
+    "所選的資源回收項目不能共用同一個還原目的地。",
+  "error.reason.JOB_SELECT_FILES_SEASONS_TITLES_REFRESH_SCORES":
+    "請選取要重新整理分數的檔案、季或作品。",
+  "error.reason.JOB_SYMLINK_REFUSED": "拒絕取代還原目的地，因為它是符號連結。",
+  "error.reason.JOB_TITLE_DELETION_JOBS_INVALID":
+    "作品刪除工作必須從作品刪除 mutation 開始。",
+  "error.reason.JOB_TITLE_RENAME_JOBS_INVALID":
+    "作品重新命名工作必須從重新命名 mutation 開始。",
+  "error.reason.JOB_VIEW_RECYCLE_BIN_PERMISSION_DENIED":
+    "您沒有檢視垃圾桶的權限。",
+  "error.reason.LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED":
+    "已達自動作品探索深度上限。",
+  "error.reason.LIBRARY_BATCH_SIZE_OUT_OF_RANGE": "批次大小必須為正數。",
+  "error.reason.LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE":
+    "此系列不屬於此作品。",
+  "error.reason.LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID":
+    "某個已設定的根目錄無效。",
+  "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
+    "無法刪除預設媒體庫。",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "此媒體類型沒有預設媒體庫。",
+  "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
+    "請選擇此媒體庫支援的監控預設值。",
+  "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
+    "拒絕以單一檔案刪除來刪除目錄。",
+  "error.reason.LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS":
+    "拒絕刪除此路徑，因為它位於已設定的根目錄之外。",
+  "error.reason.LIBRARY_DELETE_TARGET_PARENT_REQUIRED":
+    "拒絕刪除此路徑，因為它沒有上層目錄。",
+  "error.reason.LIBRARY_DELETION_ALREADY_RUNNING": "此媒體庫正在刪除中。",
+  "error.reason.LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY":
+    "目的地資料夾包含獨立或未解析的作品邊界。",
+  "error.reason.LIBRARY_DESTINATION_OCCUPIED":
+    "拒絕還原此回收的檔案，因為其目的地已被佔用。",
+  "error.reason.LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID":
+    "集數資料夾的選用群組無效。",
+  "error.reason.LIBRARY_EPISODE_FOLDER_PATTERN_INVALID": "集數資料夾樣式無效。",
+  "error.reason.LIBRARY_EPISODE_ID_REQUIRED": "至少需要一個集數 ID。",
+  "error.reason.LIBRARY_EPISODE_SELECTION_REQUIRED": "至少必須選取一集。",
+  "error.reason.LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND": "找不到外部字幕。",
+  "error.reason.LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE":
+    "無法將待導入檔案附加到所選電影。",
+  "error.reason.LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES":
+    "無法將待導入檔案綁定到所選集數。",
+  "error.reason.LIBRARY_FOLDER_NOT_TITLE_BOUNDARY":
+    "目的地資料夾已包含其他作品資料夾；它是整理用資料夾，而不是作品資料夾。",
+  "error.reason.LIBRARY_FOLDER_OWNERSHIP_CONFLICT":
+    "資料夾歸屬衝突無法綁定或接管。",
+  "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
+    "已連結的資料夾在掃描前需要明確解決歸屬。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "生命週期要刪除的文件已變更；需要重新評估。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
     "生命週期刪除的指紋已變更。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED":
     "生命週期刪除的目標已變更；需要重新評估。",
+  "error.reason.LIBRARY_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
+  "error.reason.LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER":
+    "媒體身分與建議的作品資料夾衝突。",
+  "error.reason.LIBRARY_MEDIA_ROOT_REQUIRED":
+    "拒絕刪除或還原此檔案，因為沒有可用的已設定媒體根目錄。",
+  "error.reason.LIBRARY_NAME_REQUIRED": "媒體庫名稱為必填。",
+  "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
+    "沒有可用於安全刪除的已設定根目錄。",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "此作品已有檔案，因此其媒體庫編號只會隨著移動這些檔案的重新命名一起變更。",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "此待導入項目並未在等待媒體庫編號選擇。",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "部分檔案無法移到新的編號，因此未變更編號。",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "無法儲存此編號的劇集配置，因此編號與檔案都維持原狀。",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "編號已變更，但無法儲存其劇集配置，也無法還原先前的編號。未移動任何檔案。",
+  "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
+    "一或多個所選集數不屬於目標作品。",
+  "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
+    "只有由提供者下載的字幕可以加入封鎖清單。",
+  "error.reason.LIBRARY_OWNED_FOLDER_UNAVAILABLE": "擁有的資料夾無法使用。",
+  "error.reason.LIBRARY_PATH_CANNOT_ESCAPE_ROOT": "路徑不能超出其根目錄。",
+  "error.reason.LIBRARY_PATH_COMPONENT_INVALID":
+    "路徑或命名範本包含無效的路徑元件；只能使用相對且非空的元件，且不得為 . 或 ..",
+  "error.reason.LIBRARY_PATH_INVALID": "路徑必須是絕對路徑。",
+  "error.reason.LIBRARY_PATH_NOT_DIRECTORY": "媒體庫路徑不是目錄。",
+  "error.reason.LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT":
+    "拒絕刪除或還原此路徑，因為它位於已設定的媒體根目錄之外。",
+  "error.reason.LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED":
+    "此待導入項目正在處理中。",
+  "error.reason.LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH":
+    "待導入目錄中沒有可附加的檔案。",
+  "error.reason.LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE":
+    "待導入項目沒有已知的作品。",
+  "error.reason.LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE":
+    "待導入檔案無法使用。",
+  "error.reason.LIBRARY_PENDING_IMPORT_ID_REQUIRED": "待導入 ID 為必填。",
+  "error.reason.LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE":
+    "一次要忽略的待導入項目過多。",
+  "error.reason.LIBRARY_PENDING_IMPORT_NOT_FOUND": "找不到待導入項目。",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES":
+    "待導入路徑是資料夾而非檔案，因此無法綁定到集數；其過時的作品連結已清除，請重新載入待導入項目，並再次將資料夾附加到作品。",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_INVALID": "待導入路徑遺失或無效。",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE": "待導入路徑不是檔案。",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY":
+    "待導入路徑不是檔案或目錄。",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER":
+    "待導入路徑沒有上層資料夾。",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE":
+    "待導入路徑無法使用。",
+  "error.reason.LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING":
+    "待導入項目需要明確綁定集數。",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER":
+    "已記錄的媒體路徑沒有資料夾。",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "已記錄的媒體路徑位於其作品擁有的資料夾之外。",
+  "error.reason.LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "已記錄的字幕路徑位於其作品擁有的資料夾之外。",
+  "error.reason.LIBRARY_RECYCLE_BIN_PATH_UNSAFE":
+    "拒絕回收此檔案，因為垃圾桶路徑不安全。",
+  "error.reason.LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID":
+    "資源回收項目 ID 不是有效的不透明 ID。",
+  "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
+    "拒絕刪除或還原此檔案，因為它不是一般檔案。",
+  "error.reason.LIBRARY_RENAMER_DISABLED": "此媒體類型已關閉重新命名。",
+  "error.reason.LIBRARY_RENAME_ALREADY_RUNNING": "此作品已有重新命名正在執行。",
+  "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP": "所選的作品資料夾重疊。",
+  "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
+    "建議的重新命名路徑位於其媒體庫根目錄之外。",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "預覽重新命名後檔案已變更。請重新預覽重新命名。",
+  "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
+    "要求的媒體類型與作品的媒體類型不符。",
+  "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.LIBRARY_ROOTS_NOT_CONFIGURED":
+    "此媒體類型尚未設定任何媒體庫根目錄。",
+  "error.reason.LIBRARY_ROOT_ALREADY_ASSIGNED":
+    "此媒體庫根目錄已被另一個媒體庫使用。",
+  "error.reason.LIBRARY_ROOT_CANNOT_USED": "無法使用此媒體庫根目錄。",
+  "error.reason.LIBRARY_ROOT_DUPLICATED": "媒體庫中的根目錄必須唯一。",
+  "error.reason.LIBRARY_ROOT_ID_DUPLICATED":
+    "同一個根目錄列出了兩次。每個根目錄只保留一個項目。",
+  "error.reason.LIBRARY_ROOT_REMOVAL_MISMATCH":
+    "確認要移除的根目錄已與儲存內容不符。請重新載入媒體庫後再試一次。",
+  "error.reason.LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED":
+    "此次儲存會移除尚未確認的根目錄。請重新載入媒體庫，並在儲存前檢查根目錄。",
+  "error.reason.LIBRARY_ROOT_ID_REQUIRED":
+    "該資料夾已是此媒體庫的根目錄。請保留現有的根目錄，不要再次新增。",
+  "error.reason.LIBRARY_ROOT_REQUIRED": "媒體庫至少需要一個根目錄。",
+  "error.reason.LIBRARY_ROOT_TITLES_BUSY":
+    "要移除的根目錄下有作品正在移動或刪除。完成後請再試一次。",
+  "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒體庫掃描已在執行中。",
+  "error.reason.LIBRARY_SCAN_CANCEL_UNAVAILABLE":
+    "無法取消此媒體庫掃描工作階段。",
+  "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
+    "此資料夾不是可供掃描的有效作品邊界。",
+  "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND": "找不到媒體庫掃描工作階段。",
+  "error.reason.LIBRARY_SCAN_UNSUPPORTED": "此媒體類型不支援媒體庫掃描。",
+  "error.reason.LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES":
+    "範圍限定的原則刪除無法移除目錄。",
+  "error.reason.LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT":
+    "所選資料夾是整理用資料夾或混合作品配置；請選取包含其媒體的作品資料夾。",
+  "error.reason.LIBRARY_SYMLINK_REFUSED":
+    "拒絕刪除或還原此檔案，因為它是符號連結。",
+  "error.reason.LIBRARY_TEMPLATE_BRACES_UNBALANCED":
+    "命名範本包含不成對的大括號。",
+  "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
+    "命名範本必須包含身分代碼。",
+  "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
+    "範本的選用群組無效。",
+  "error.reason.LIBRARY_TEMPLATE_REQUIRED": "重新命名範本為必填。",
+  "error.reason.LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED":
+    "命名範本使用了不支援的代碼。",
+  "error.reason.LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY":
+    "此作品已存在於此媒體庫中。",
+  "error.reason.LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY": "作品目錄不是目錄。",
+  "error.reason.LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE":
+    "作品資料夾與另一個作品重疊；拒絕刪除媒體。",
+  "error.reason.LIBRARY_TITLE_IDENTITY_REQUIRED": "需要作品身分。",
+  "error.reason.LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED":
+    "重新命名請求中有重複的作品 ID。",
+  "error.reason.LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES":
+    "作品媒體庫掃描僅支援分集作品。",
+  "error.reason.LIBRARY_TITLE_NO_OWNED_FOLDER": "作品沒有擁有的資料夾。",
+  "error.reason.LIBRARY_TITLE_NO_RECORDED_MEDIA": "作品沒有已記錄的媒體。",
+  "error.reason.LIBRARY_TITLE_REQUIRED": "重新命名至少需要一個作品。",
+  "error.reason.LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN":
+    "集數資料夾代碼未關閉。",
+  "error.reason.LIST_ACCOUNT_DISABLED": "帳戶已停用。",
+  "error.reason.LIST_ACCOUNT_LINK_NOT_FOUND": "找不到清單帳戶連結。",
+  "error.reason.LIST_ACCOUNT_NOT_FOUND": "找不到清單帳戶。",
+  "error.reason.LIST_ADD_SEARCH_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "新增與搜尋需要作品管理權限。",
+  "error.reason.LIST_COULD_NOT_START_ACCOUNT_LINK": "無法開始帳戶連結。",
+  "error.reason.LIST_DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "變更離開處理需要作品管理權限。",
+  "error.reason.LIST_EXCLUSION_NOT_FOUND": "找不到清單排除項目。",
+  "error.reason.LIST_OWNER_DISABLED": "清單擁有者已停用。",
+  "error.reason.LIST_OWNER_NOT_FOUND": "找不到清單擁有者。",
+  "error.reason.LIST_PERSONAL_LISTS_NOT_ALLOWED_MEMBER":
+    "此成員不允許使用個人清單。",
+  "error.reason.LIST_PROVIDER_NOT_FOUND": "找不到清單提供者。",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "此清單的帳號在請求期間已變更。請重新整理頁面後再試一次。",
+  "error.reason.LIST_SUBSCRIPTION_NOT_FOUND": "找不到清單訂閱。",
+  "error.reason.LIST_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.LIST_USER_NOT_FOUND": "找不到用戶。",
+  "error.reason.LOCATION_CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER":
+    "目錄無法對應作品已記錄資料夾以外的檔案。請先修正其資料夾對應。",
+  "error.reason.LOCATION_CATALOG_PATH_AMBIGUOUS":
+    "此作品的目錄路徑不明確。移動前請先修正其資料夾對應。",
+  "error.reason.LOCATION_CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE":
+    "已確認的計畫中沒有此作品的指示。",
+  "error.reason.LOCATION_COULD_NOT_COMPARE":
+    "無法比較檔案。請確認檔案可讀取後再試一次；已保留來源。",
+  "error.reason.LOCATION_DESTINATION_CHANGED_DURING_COMPARISON":
+    "比較期間目的地已變更。已保留來源；請在檔案不再變動時再試一次。",
+  "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
+    "目的地副本已不再保有此次移動證實與來源相同的內容。已保留來源；請重試以再次比較檔案。",
+  "error.reason.LOCATION_DESTINATION_NO_SPACE":
+    "目的地沒有足夠的可用空間存放此檔案。已保留來源；請釋出空間後再試一次。",
+  "error.reason.LOCATION_DESTINATION_OCCUPIED":
+    "目的地暫存路徑被一個並非由此次移動寫入的檔案佔用。兩個檔案皆已保留；請移動或移除該檔案後再試一次。",
+  "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
+    "Scryer 無權在目的地寫入此檔案。已保留來源；請檢查資料夾權限後再試一次。",
+  "error.reason.LOCATION_DESTINATION_REQUIRED": "請選擇目的地媒體庫或根目錄。",
+  "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND": "找不到目的地作品。",
+  "error.reason.LOCATION_EXISTING_PATH_NOT_REGULAR_FILE":
+    "某個現有路徑不是一般檔案。請解決衝突的路徑後再試一次；已保留來源。",
+  "error.reason.LOCATION_FILE_CHANGED_BEFORE_SOURCE_CLEANUP":
+    "來源清理前有檔案變更。已保留來源；請重試以再次比較。",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_BEING_COMPARED":
+    "比較期間有檔案變更。已保留來源；請在檔案不再變動時再試一次。",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_HASHING": "計算雜湊時檔案已變更。",
+  "error.reason.LOCATION_FOLDER_ALREADY_OWNED_TITLE":
+    "此資料夾已歸另一個作品所有；請選擇交換或接管。",
+  "error.reason.LOCATION_FOLDER_NOT_INSIDE_ROOT_LIBRARY":
+    "此資料夾不在此媒體庫的根目錄內。",
+  "error.reason.LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE":
+    "此資料夾並非歸另一個作品所有，因此不適用此解決方式。",
+  "error.reason.LOCATION_FOLDER_NOT_TITLE_BOUNDARY":
+    "此資料夾是媒體庫根目錄，而不是作品資料夾。",
+  "error.reason.LOCATION_FOLDER_PATH_REQUIRED": "資料夾路徑為必填。",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_ALREADY_RUNNING":
+    "完整雜湊補齊已在執行中。",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_CANCELLED": "完整雜湊補齊已取消。",
+  "error.reason.LOCATION_LIBRARY_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.LOCATION_LIBRARY_ROOT_NOT_FOUND": "找不到媒體庫根目錄。",
+  "error.reason.LOCATION_MERGE_TITLE_INTO_BLOCKED": "已封鎖合併這些作品。",
+  "error.reason.LOCATION_MERGE_UNAVAILABLE": "此合併沒有有效的身分對應。",
+  "error.reason.LOCATION_MORE_ONE_CATALOG_RECORD_WOULD_POINT":
+    "會有多筆目錄紀錄指向同一路徑。請先解決該目錄衝突，再確認手動移動。",
+  "error.reason.LOCATION_OPERATION_NOT_FOUND": "找不到位置作業。",
+  "error.reason.LOCATION_OPERATION_SOURCE_LIBRARIES_UNAVAILABLE":
+    "位置作業的來源媒體庫無法使用。",
+  "error.reason.LOCATION_OPERATION_STILL_RUNNING":
+    "此位置作業仍在執行中；請先取消或等待它停止。",
+  "error.reason.LOCATION_OWNERSHIP_BUSY": "目前有位置作業擁有這些項目。",
+  "error.reason.LOCATION_PATH_COMPONENT_INVALID":
+    "資料夾不得包含 . 或 .. 元件。",
+  "error.reason.LOCATION_PATH_NOT_FOUND": "找不到路徑。",
+  "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
+    "所選資料夾解析後位於其媒體庫根目錄之外。",
+  "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":
+    "此作品已記錄的資料夾是媒體庫根目錄，不是可交換的資料夾；請改為接管資料夾。",
+  "error.reason.LOCATION_RECOVERY_ALREADY_RUNNING": "復原已在執行中。",
+  "error.reason.LOCATION_RECOVERY_COMMIT_RECEIPT_REQUIRED":
+    "復原已提交；遺失的收據無法授權再次複製。",
+  "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
+    "已達內容探索上限。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "復原目的地的上層資料夾都不存在。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
+    "復原目的地不是有效的作品資料夾。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
+    "內容探索期間目的地已變更。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CLAIM_FAILED":
+    "無法取得目的地；已保留原始與暫存檔案。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH":
+    "目的地內容不符；兩個檔案皆已保留。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
+    "有多個目的地檔案符合遺失來源的雜湊。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "沒有任何目的地檔案符合遺失來源的完整內容雜湊。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
+    "有多個目的地檔案與遺失來源的名稱和大小相同。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
+    "沒有目的地檔案與遺失來源的名稱和大小相同。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
+    "超過產生的目的地清查上限。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "復原計劃沒有目的地。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
+    "目的地位於作品媒體庫之外。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
+    "另一個作品擁有重疊的目的地資料夾。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY":
+    "復原目的地的上層不是目錄。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_REQUIRED":
+    "目的地沒有上層目錄。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PATH_INVALID":
+    "復原檔案的目的地互相衝突或超出作品資料夾。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_RECORD_CONFLICT":
+    "某個目的地已與另一筆媒體紀錄關聯。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ROOT_UNPROVEN":
+    "沒有已證實的目的地根目錄。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNPROVEN": "沒有已證實的目的地。",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNRELATED_CONTENT":
+    "產生的目的地包含無關內容；歸屬仍未解決。",
+  "error.reason.LOCATION_RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN":
+    "復原不會跟隨含點區段的路徑。",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNAVAILABLE":
+    "無法取得檔案系統身分。",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNSUPPORTED":
+    "不支援檔案系統身分。",
+  "error.reason.LOCATION_RECOVERY_FILE_NOT_IN_PLAN":
+    "復原檔案不在已保存的計畫中。",
+  "error.reason.LOCATION_RECOVERY_FILE_OWNERSHIP_CONFLICT":
+    "另一個作品追蹤了某個來源或目的地檔案。",
+  "error.reason.LOCATION_RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED":
+    "已達資料夾探索上限；不會自動修復。",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_AMBIGUOUS":
+    "有多個資料夾識別為此作品。",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED":
+    "確切的資料夾身分已變更；歸屬仍未解決。",
+  "error.reason.LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN":
+    "沒有媒體或確切 ID 的資料夾能確立歸屬。",
+  "error.reason.LOCATION_RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH":
+    "追蹤的資料夾身分與作品矛盾。",
+  "error.reason.LOCATION_RECOVERY_FULL_HASH_REQUIRED": "缺少完整雜湊。",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH":
+    "產生的目的地不是此復原已記錄的資料夾。",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY":
+    "產生的目的地不是目錄。",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_UNCLAIMED":
+    "產生的目的地已存在，但沒有歸屬證據。",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_EVIDENCE_CONFLICT":
+    "資料夾身分證據互相衝突。",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_SIDECAR_INVALID":
+    "身分附屬檔案不受支援或過大。",
+  "error.reason.LOCATION_RECOVERY_INDEPENDENT_COPY_REQUIRED":
+    "復原需要獨立的目的地副本，而非硬連結。",
+  "error.reason.LOCATION_RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR":
+    "媒體並未散置於損毀的上層目錄中。",
+  "error.reason.LOCATION_RECOVERY_MEDIA_PARENT_REQUIRED":
+    "媒體沒有上層資料夾。",
+  "error.reason.LOCATION_RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED":
+    "復原需要原生檔案系統的絕對路徑。",
+  "error.reason.LOCATION_RECOVERY_OWNERSHIP_CHANGED":
+    "作品歸屬已變更；已保留原始檔案。",
+  "error.reason.LOCATION_RECOVERY_PATH_UNAVAILABLE": "復原路徑無法使用。",
+  "error.reason.LOCATION_RECOVERY_PLAN_NOT_FOUND": "找不到復原計畫。",
+  "error.reason.LOCATION_RECOVERY_PLAN_UNSUPPORTED": "不支援的復原計畫。",
+  "error.reason.LOCATION_RECOVERY_RECYCLE_STORAGE_OVERLAP":
+    "復原目的地與已設定的資源回收儲存空間重疊。",
+  "error.reason.LOCATION_RECOVERY_REGULAR_FILE_REQUIRED": "復原需要一般檔案。",
+  "error.reason.LOCATION_RECOVERY_REPARSE_POINT_FORBIDDEN":
+    "復原不會跟隨重新分析點。",
+  "error.reason.LOCATION_RECOVERY_ROOTS_CHANGED":
+    "媒體庫根目錄已變更；復原需要新的計畫。",
+  "error.reason.LOCATION_RECOVERY_ROOTS_REQUIRED":
+    "作品媒體庫沒有已設定的根目錄。",
+  "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
+    "作品歸屬不屬於根目錄損毀的情況。",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "此復原所用的媒體庫根目錄已不再設定。",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
+    "找不到所選的根目錄。",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
+    "所選的根目錄不在損毀的上層目錄之下。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "來源與目的地都不存在。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED": "驗證期間來源已變更。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
+    "遺失的來源沒有完整內容證明。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FILENAME_REQUIRED":
+    "無法取得來源檔案名稱。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FULL_HASH_REQUIRED":
+    "遺失的來源沒有經證實的完整雜湊。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_LOCATION_UNPROVEN":
+    "追蹤的來源既不在已證實的資料夾中，也未散置於損毀的上層目錄中。",
+  "error.reason.LOCATION_RECOVERY_SOURCE_PARENT_UNAVAILABLE":
+    "來源的上層目錄無法使用。",
+  "error.reason.LOCATION_RECOVERY_SYMLINK_FORBIDDEN": "復原不會跟隨符號連結。",
+  "error.reason.LOCATION_RECOVERY_TITLE_CHANGED":
+    "復原期間作品已變更；已保留原始對應。",
+  "error.reason.LOCATION_RECOVERY_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.LOCATION_RECOVERY_TRACKED_MEDIA_CHANGED":
+    "追蹤的媒體已變更；已保留原始檔案。",
+  "error.reason.LOCATION_RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED":
+    "無法傳輸相關的媒體檔案。已保留其附屬檔案。",
+  "error.reason.LOCATION_RELATED_MEDIA_TRANSFER_INTERRUPTED":
+    "相關媒體的傳輸已中斷。已保留來源。",
+  "error.reason.LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY":
+    "根目錄移動僅限單一媒體庫；跨多個媒體庫的選取請選擇目的地媒體庫。",
+  "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED": "請為此根目錄選擇新路徑。",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "此根資料夾不是媒體庫已設定的根目錄。",
+  "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
+    "所選資料夾與另一個作品的資料夾重疊；未變更任何歸屬。",
+  "error.reason.LOCATION_SELECTION_NOTHING_MOVE": "此選取沒有可移動的內容。",
+  "error.reason.LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK":
+    "清理時曾將來源移到一旁以區分其副本，但無法以原名稱放回。它保留在移置的位置，且未移除任何內容。",
+  "error.setAsideSourceKeptNamed":
+    "清理時曾將來源移到一旁以區分其副本，但無法以原名稱放回。它保留在 {{leftBehindPath}}，且未移除任何內容。",
+  "error.reason.LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP":
+    "清理前來源已變更；已保留來源。",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT":
+    "放置檔案期間來源已變更。",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_TRANSFER":
+    "傳輸期間來源已變更。已保留來源；請在檔案不再變動時再試一次。",
+  "error.reason.LOCATION_SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP":
+    "清理前來源或目的地已變更。",
+  "error.reason.LOCATION_SOURCE_DESTINATION_SAME_PATH":
+    "來源與目的地是相同的路徑。",
+  "error.reason.LOCATION_STALE_PLAN": "計畫已變更。請再次預覽。",
+  "error.reason.LOCATION_TITLE_OWNS_NO_FOLDER_SWAP":
+    "此作品沒有可交換的資料夾；請改為接管資料夾。",
+  "error.reason.LOCATION_TITLE_SELECTION_REQUIRED":
+    "請至少選取一個要移動的作品。",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED":
+    "傳輸的檔案需要再次驗證，才能更新其目錄項目。",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION":
+    "傳輸的檔案尚未完成驗證。其目錄項目維持不變。",
+  "error.reason.LOCATION_UNPROVEN_LINK_NOT_REMOVED":
+    "在目的地建立的連結無法證實為來源，也無法移除，因此仍然存在。已保留來源；重試前請檢查該路徑。",
+  "error.reason.LOCATION_VERIFICATION_FAILED": "傳輸檔案的驗證失敗。",
+  "error.reason.LOCATION_VERIFICATION_MISMATCH": "目的地未通過驗證。",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY":
     "此規則已在您的媒體庫執行過動作，刪除它會抹去其所做事項的紀錄。請改為設為停用：規則會立即停止，紀錄也會保留。",
   "error.reason.LIFECYCLE_FILE_COVERAGE_AMBIGUOUS":
@@ -6433,20 +11068,964 @@ const zh_HK: LocaleDictionary = {
     "找不到生命週期主體，或它已不屬於此作品。",
   "error.reason.LIFECYCLE_CANDIDATE_TITLE_MISMATCH":
     "取消監控候選項目的身分與其作品不符。",
+  "error.reason.MEDIA_ANALYSIS_INVALID": "媒體分析結果無效。",
+  "error.reason.MEDIA_ARTWORK_WORKER_COUNT_INVALID":
+    "圖片工作者數量必須是 2 或 4。",
+  "error.reason.MEDIA_CACHED_AVIF_INVALID":
+    "快取的 JPEG 編碼器傳回了無效的 AVIF。",
+  "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "快取的圖片不是 JPEG。",
+  "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED": "無法解碼快取的 JPEG。",
+  "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":
+    "快取 JPEG 的尺寸或目標寬度無效。",
+  "error.reason.MEDIA_CACHED_JPEG_KIND_UNSUPPORTED": "不支援的快取 JPEG 類型。",
+  "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE": "快取的 JPEG 超過來源大小上限。",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE": "認領延長必須是未來的時間。",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
+    "認領延長必須延長仍有效的有限租約。",
+  "error.reason.MEDIA_COLLECTION_NOT_FOUND": "找不到系列。",
+  "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY": "必須提供至少一個系列欄位。",
+  "error.reason.MEDIA_DESTINATION_LIBRARY_NOT_FOUND": "找不到目的地媒體庫。",
+  "error.reason.MEDIA_DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE":
+    "光碟分析需經檢閱，集數才能變為可用。",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE":
+    "光碟集數對應需要 ISO 映像檔。",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_DUPLICATE": "光碟集數對應重複。",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_INVALID":
+    "光碟集數對應無效或不完整。",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_LIMIT_EXCEEDED":
+    "超過光碟集數對應上限。",
+  "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
+    "光碟集數屬於其他作品或已不存在。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
+    "光碟選取需要 ISO 映像檔。",
+  "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
+    "某個光碟標題的長度與其對應的集數不合理。",
+  "error.reason.MEDIA_EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING":
+    "每一集與每個不同的播放標題都只能出現在一個對應中。",
+  "error.reason.MEDIA_EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE":
+    "集數對應需要劇集作品。",
+  "error.reason.MEDIA_EPISODE_NOT_FOUND": "找不到該集。",
+  "error.reason.MEDIA_EPISODE_UPDATE_EMPTY": "必須提供至少一個集數欄位。",
+  "error.reason.MEDIA_EXTERNAL_ID_AMBIGUOUS": "外部 ID 已對應到多個作品。",
+  "error.reason.MEDIA_FACET_LIBRARY_NOT_FOUND": "找不到此媒體類型的媒體庫。",
+  "error.reason.MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
+  "error.reason.MEDIA_FILE_OWNERSHIP_CHANGED": "媒體檔案的歸屬已變更。",
+  "error.reason.MEDIA_IMAGE_DECODE_FAILED": "無法解碼圖片。",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_EMPTY": "圖片尺寸不得為零。",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_TOO_LARGE":
+    "此圖片的像素數超過圖片允許的上限。",
+  "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED": "無法偵測圖片格式。",
+  "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "不支援的圖片格式。",
+  "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
+    "映像檔中沒有可辨識的光碟標題。",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
+    "圖片代理回應的位元組與其圖片內容類型不符。",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_UNSUPPORTED":
+    "不支援的圖片代理內容類型。",
+  "error.reason.MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE": "圖片代理回應過大。",
+  "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED": "未批准的圖片代理來源。",
+  "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
+    "圖片來源未通過公開 HTTP URL 驗證。",
+  "error.reason.MEDIA_LIBRARY_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY": "媒體庫路徑必須是目錄。",
+  "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "媒體庫路徑錯誤。",
+  "error.reason.MEDIA_LIBRARY_ROOT_ALREADY_CONFIGURED":
+    "此媒體庫根目錄已設定。",
+  "error.reason.MEDIA_LIBRARY_ROOT_NOT_FOUND": "找不到媒體庫根目錄。",
+  "error.reason.MEDIA_LIBRARY_ROOT_ID_REQUIRED":
+    "該資料夾已是此媒體庫的根目錄。請保留現有的根目錄，不要再次新增。",
+  "error.reason.MEDIA_LIBRARY_ROOT_PATH_EMPTY": "媒體庫根目錄路徑不能為空。",
+  "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
+    "仍有作品參照此媒體庫根目錄時無法移除。",
   "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE": "生命週期認領已不再有效。",
+  "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND": "找不到清單帳戶。",
+  "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND": "找不到清單排除項目。",
+  "error.reason.MEDIA_LIST_MOVIE_SELECTION_MISSING": "缺少清單電影選取。",
+  "error.reason.MEDIA_LIST_SUBSCRIPTION_NOT_FOUND": "找不到清單訂閱。",
+  "error.reason.MEDIA_LOCATION_OPERATION_NOT_FOUND": "找不到位置作業。",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS":
+    "某個已對應的光碟標題分析不完整或不受支援。",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME":
+    "某個已對應的光碟標題沒有確定的長度。",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_LONGER_EXISTS":
+    "某個已對應的光碟標題已不存在；請檢查對應。",
+  "error.reason.MEDIA_MAPPED_EPISODE_DOES_NOT_BELONG_TITLE":
+    "已對應的集數不屬於此作品。",
+  "error.reason.MEDIA_MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE":
+    "每個完整的光碟標題請對應到一集；合併的集數需要各自製作的播放標題。",
+  "error.reason.MEDIA_MOST_SEARCH_LANGUAGES_ALLOWED":
+    "最多允許 16 種搜尋語言。",
+  "error.reason.MEDIA_MOVIE_IDENTITY_UNSUPPORTED": "所選電影沒有受支援的身分。",
+  "error.reason.MEDIA_NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET":
+    "此目標未編譯原生診斷功能。",
+  "error.reason.MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID":
+    "數字光碟標題身分無效。",
+  "error.reason.MEDIA_PENDING_IMPORT_UNRESOLVED": "無法為作品解決待導入項目。",
+  "error.reason.MEDIA_PLAYBACK_CONNECTION_MISMATCH":
+    "播放對應的連線 ID 與保存目標不符。",
+  "error.reason.MEDIA_RECOVERY_CANCELED_BEFORE_COMMIT":
+    "復原在目錄提交前已取消；已保留原始對應。",
+  "error.reason.MEDIA_RECOVERY_CATALOG_EVIDENCE_LIMIT_EXCEEDED":
+    "超過復原目錄證據上限；未進行任何變更。",
+  "error.reason.MEDIA_RECOVERY_IDENTITY_CHANGED": "復原身分已變更。",
+  "error.reason.MEDIA_RECOVERY_MEDIA_CHANGED": "復原期間媒體已變更。",
+  "error.reason.MEDIA_RECOVERY_NOT_REPLANNABLE": "目前狀態下無法重新規劃復原。",
+  "error.reason.MEDIA_RECOVERY_OPERATION_INVALID": "無效的復原作業。",
+  "error.reason.MEDIA_RECOVERY_OPERATION_NOT_FOUND": "找不到復原作業。",
+  "error.reason.MEDIA_RECOVERY_PLAN_UNRESOLVED": "復原計畫已變更或仍未解決。",
+  "error.reason.MEDIA_RECOVERY_ROOT_MISSING": "缺少復原根目錄。",
+  "error.reason.MEDIA_RECOVERY_STAGING_EVIDENCE_LIMIT_EXCEEDED":
+    "超過復原暫存證據上限。",
+  "error.reason.MEDIA_RECOVERY_TITLE_NOT_FOUND": "找不到復原作品。",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_MISMATCH":
+    "復原需要相符的完整驗證收據。",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_RECEIPT_REQUIRED":
+    "復原檔案沒有持久的驗證收據。",
+  "error.reason.MEDIA_REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION":
+    "已登記的媒體路徑在檢查前已變更。",
+  "error.reason.MEDIA_RENAME_TARGET_PATH_REQUIRED":
+    "移動動作需要重新命名目標路徑。",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED":
+    "無法確定要求的光碟標題；請檢查其檢查狀態。",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST":
+    "要求的光碟標題不存在。",
+  "error.reason.MEDIA_REQUEST_ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES":
+    "進階監控僅適用於劇集與動漫作品。",
+  "error.reason.MEDIA_REQUEST_APPROVAL_TITLE_CHANGED":
+    "批准期間請求作品已變更；請重試。",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_NAME_REQUIRED":
+    "批准的質素設定檔名稱為必填。",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
+    "批准的質素設定檔為必填。",
+  "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
+    "認領延長必須將有限租約延長至未來。",
+  "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
+    "您不是此媒體請求的擁有者。",
+  "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
+    "外部 ID 對應到多個作品。",
+  "error.reason.MEDIA_REQUEST_ID_REQUIRED": "媒體請求 ID 為必填。",
+  "error.reason.MEDIA_REQUEST_LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET":
+    "媒體庫的媒體類型與請求的媒體類型不符。",
+  "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND": "找不到媒體庫。",
   "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
     "找不到生命週期認領。",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
+    "清單電影的批准必須保留其所選電影。",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
+    "清單電影的請求必須保留其所選電影。",
+  "error.reason.MEDIA_REQUEST_MEDIA_REQUESTS_INVALID":
+    "媒體請求必須包含可搜尋的 SMG 識別碼。",
+  "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
+    "進階監控至少需要一季或一部劇集電影。",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG 沒有傳回此電影的元數據。",
+  "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
+    "只有已關閉的媒體請求可以重新開啟。",
+  "error.reason.MEDIA_REQUEST_NOT_FOUND": "找不到請求。",
+  "error.reason.MEDIA_REQUEST_NOT_PENDING": "請求已不再等待處理。",
+  "error.reason.MEDIA_REQUEST_NO_LONGER_PENDING": "媒體請求已不再等待處理。",
+  "error.reason.MEDIA_REQUEST_ONLY_DISMISSED_MEDIA_REQUEST_REOPENED":
+    "只有已關閉的媒體請求可以重新開啟。",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_ID_REQUIRED":
+    "質素設定檔 ID 為必填。",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "所選的質素設定檔不明。",
+  "error.reason.MEDIA_REQUEST_RELEASE_REASON_REQUIRED": "必須提供釋放原因。",
+  "error.reason.MEDIA_REQUEST_REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY":
+    "此媒體庫不允許請求的質素設定檔。",
+  "error.reason.MEDIA_REQUEST_REQUEST_MONITOR_TYPE_UNSUPPORTED":
+    "不支援請求的監控類型。",
+  "error.reason.MEDIA_REQUEST_REQUEST_TITLE_REQUIRED": "請求作品為必填。",
+  "error.reason.MEDIA_REQUEST_RESOURCE_NOT_FOUND": "找不到媒體請求。",
+  "error.reason.MEDIA_REQUEST_STATE_NOT_PENDING": "媒體請求已不再等待處理。",
+  "error.reason.MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY":
+    "此作品已存在於目標媒體庫中。",
+  "error.reason.MEDIA_REQUEST_TITLE_BEING_MODIFIED":
+    "作品正在修改中；請重試批准。",
+  "error.reason.MEDIA_REQUEST_TITLE_CHANGED_DURING_APPROVAL":
+    "批准期間作品已變更；請重試。",
+  "error.reason.MEDIA_REQUEST_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.MEDIA_SCAN_BATCH_SIZE_INVALID": "批次大小必須大於 0。",
+  "error.reason.MEDIA_SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN":
+    "某個搜尋語言不明；請從搜尋語言選擇器提供的語言中選擇。",
+  "error.reason.MEDIA_SELECTED_ROOT_CHANGED": "所選的根目錄已變更。",
+  "error.reason.MEDIA_SERIES_MOVIE_LINK_NOT_FOUND": "找不到劇集電影連結。",
+  "error.reason.MEDIA_SERVER_ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION":
+    "只能從 Jellyfin 或 Emby 伺服器選擇帳戶；Plex 帳戶透過以 Plex 登入來連結。",
+  "error.reason.MEDIA_SERVER_BASE_URL_INVALID":
+    "媒體伺服器基礎 URL 必須是 HTTP 或 HTTPS URL。",
+  "error.reason.MEDIA_SERVER_BASE_URL_QUERY_OR_FRAGMENT":
+    "媒體伺服器基礎 URL 不得包含查詢或片段。",
+  "error.reason.MEDIA_SERVER_BASE_URL_REQUIRED": "媒體伺服器基礎 URL 為必填。",
+  "error.reason.MEDIA_SERVER_BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED":
+    "Emby 管理員的用戶名稱與密碼皆為必填。",
+  "error.reason.MEDIA_SERVER_BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED":
+    "Jellyfin 管理員的用戶名稱與密碼皆為必填。",
+  "error.reason.MEDIA_SERVER_CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS":
+    "有已連結帳戶的連線無法變更提供者。",
+  "error.reason.MEDIA_SERVER_CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY":
+    "變更 Emby 伺服器 URL 需要已儲存的 API 密鑰。",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH":
+    "請選擇 Emby API 密鑰或本機管理員認證資訊其中之一，不能兩者都用。",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH":
+    "請選擇 Jellyfin API 密鑰或 Jellyfin 管理員登入認證資訊其中之一，不能兩者都用。",
+  "error.reason.MEDIA_SERVER_CONNECTION_ID_REQUIRED":
+    "媒體伺服器連線 ID 為必填。",
+  "error.reason.MEDIA_SERVER_CONNECTION_NOT_FOUND": "找不到伺服器連線。",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_LINKED_ACCOUNTS":
+    "媒體伺服器連線被已連結帳戶參照；請改為停用它。",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_NOTIFICATION_CHANNELS":
+    "媒體伺服器連線被通知管道參照；請改為停用它。",
+  "error.reason.MEDIA_SERVER_DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD":
+    "啟用登入、連結或自動新增前，請先探索並選取 Plex 伺服器。",
+  "error.reason.MEDIA_SERVER_EMBY_API_KEY_REQUIRED": "Emby API 密鑰為必填。",
+  "error.reason.MEDIA_SERVER_EMBY_AVATAR_NOT_FOUND": "找不到 Emby 頭像。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "Emby 連線沒有已驗證的伺服器身分。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY":
+    "Emby 連線需要已驗證的整合 API 密鑰。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "Emby 連線測試需要已儲存的整合 API 密鑰。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN":
+    "Emby Connect 設定不接受貼上的 API 密鑰或本機管理員認證資訊。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY":
+    "Emby Connect 登入需要已驗證的伺服器身分。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_PASSWORD_REQUIRED":
+    "Emby Connect 密碼為必填。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "此連線已停用 Emby Connect 登入。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION":
+    "Emby Connect 測試需要 Emby 連線。",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_USERNAME_EMAIL_REQUIRED":
+    "Emby Connect 用戶名稱或電子郵件為必填。",
+  "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
+    "Emby 伺服器身分與已儲存的連線不符。",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
+    "列出 Emby 用戶需要 Emby 連線。",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "列出 Emby 用戶需要已儲存的整合 API 密鑰。",
+  "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":
+    "已啟用的 Emby 連線必須保留已驗證的 API 密鑰。",
+  "error.reason.MEDIA_SERVER_EPISODE_NOT_FOUND": "找不到該集。",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_CREDENTIALS_FORBIDDEN":
+    "媒體伺服器外部 URL 不得包含認證資訊。",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_INVALID":
+    "媒體伺服器外部 URL 必須是 HTTP 或 HTTPS URL。",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT":
+    "媒體伺服器外部 URL 不得包含查詢或片段。",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION":
+    "列出 Jellyfin 用戶需要 Jellyfin 連線。",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY":
+    "列出 Jellyfin 用戶需要已儲存的 API 密鑰；請儲存 API 密鑰以載入 Jellyfin 用戶。",
+  "error.reason.MEDIA_SERVER_LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS":
+    "本機 Emby 設定不接受 Emby Connect 認證資訊。",
+  "error.reason.MEDIA_SERVER_PATH_MAPPINGS_INVALID":
+    "媒體伺服器路徑對應的來源路徑必須唯一。",
+  "error.reason.MEDIA_SERVER_PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER":
+    "Plex 帳戶沒有所選伺服器的存取權。",
+  "error.reason.MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT":
+    "Plex 未傳回該帳戶可存取的任何伺服器。",
+  "error.reason.MEDIA_SERVER_SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER":
+    "所選的 Emby Connect 伺服器身分與可連線的伺服器不符。",
+  "error.reason.MEDIA_SERVER_SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY":
+    "Plex 探索未傳回所選的 Plex 伺服器。",
+  "error.reason.MEDIA_SERVER_SELECT_EMBY_CONNECT_SERVER":
+    "請選取一個 Emby Connect 伺服器。",
+  "error.reason.MEDIA_SERVER_SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION":
+    "儲存此連線前請先選取 Plex 伺服器。",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER":
+    "選取 Plex 伺服器前請先以 Plex 登入。",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION":
+    "請以 Plex 登入以測試此連線。",
+  "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION":
+    "檢查期間媒體來源已變更。",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION":
+    "檢查期間媒體來源或選取已變更；請重新整理後重試。",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING":
+    "對應期間媒體來源或選取已變更；請重新整理後重試。",
+  "error.reason.MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED":
+    "不支援變更作品的媒體類型，因為作品無法在媒體庫之間移動。",
+  "error.reason.MEDIA_TITLE_IMAGE_CONTENT_TYPE_UNSUPPORTED":
+    "不支援的作品圖片內容類型。",
+  "error.reason.MEDIA_TITLE_IMAGE_HOST_UNAPPROVED":
+    "作品圖片主機不是批准的圖片提供者。",
+  "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
+    "不允許作品圖片重新導向。",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE": "作品圖片超過允許的大小上限。",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
+    "作品圖片 URL 不得包含認證資訊。",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY": "作品圖片 URL 不得為空。",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_HOST_REQUIRED":
+    "作品圖片 URL 必須包含主機。",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_INVALID": "無效的作品圖片 URL。",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_SCHEME_UNSUPPORTED":
+    "作品圖片 URL 必須使用 http 或 https。",
+  "error.reason.MEDIA_TITLE_MERGE_BLOCKED": "無法合併所選的作品。",
+  "error.reason.MEDIA_TITLE_NAME_EMPTY": "作品名稱不能為空。",
+  "error.reason.MEDIA_TITLE_SLUG_AMBIGUOUS": "作品代稱對應到多個作品。",
+  "error.reason.MEDIA_TITLE_TAG_LIMIT_EXCEEDED": "此作品已達標籤上限。",
+  "error.reason.MEDIA_TITLE_TAG_NOT_FOUND": "找不到作品標籤。",
+  "error.reason.MEDIA_TITLE_UPDATE_EMPTY": "必須提供至少一個作品欄位。",
+  "error.reason.MEDIA_TRANSFER_DESTINATION_REQUIRED":
+    "轉移需要目的地媒體庫與目的地根目錄。",
+  "error.reason.MEDIA_VIDEO_NOT_FOUND": "在所選媒體中找不到視像串流。",
+  "error.reason.NOTIFICATION_CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS":
+    "通知管道不能參照媒體伺服器連線。",
+  "error.reason.NOTIFICATION_CHANNEL_DISABLED": "通知管道已停用。",
+  "error.reason.NOTIFICATION_CHANNEL_MEDIA_SERVER_CONNECTION_PROVIDER_DOES_NOT_MATCH_CHANNEL_TYPE":
+    "通知管道的媒體伺服器連線提供者與管道類型不符。",
+  "error.reason.NOTIFICATION_CHANNEL_NAME_REQUIRED": "管道名稱不得為空。",
+  "error.reason.NOTIFICATION_CHANNEL_NOT_FOUND": "找不到管道。",
+  "error.reason.NOTIFICATION_CHANNEL_TYPE_INVALID": "無效的管道類型。",
+  "error.reason.NOTIFICATION_CONFIGURATION_INVALID":
+    "通知設定必須是 JSON 物件。",
+  "error.reason.NOTIFICATION_EVENT_TYPE_NOT_SUBSCRIBABLE":
+    "此通知事件類型無法訂閱。",
+  "error.reason.NOTIFICATION_EVENT_TYPE_UNKNOWN": "不明的通知事件類型。",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_DISABLED":
+    "媒體伺服器連線已停用。",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_NOT_FOUND":
+    "找不到媒體伺服器連線。",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID":
+    "媒體伺服器通知提供者必須透過媒體伺服器連線指定。",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID":
+    "媒體伺服器通知目標必須在「媒體伺服器」中管理。",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_PROVIDER_INVALID":
+    "媒體伺服器提供者無效。",
+  "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
+    "Plex 媒體伺服器基礎 URL 無效。",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "沒有已安裝的通知插件支援此頻道類型。",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
+    "此通知提供者不支援所選事件之一。",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
+    "此通知提供者不支援測試通知。",
+  "error.reason.NOTIFICATION_PROVIDER_REQUIRES": "此通知提供者缺少必要的設定。",
+  "error.reason.NOTIFICATION_PROVIDER_UNAVAILABLE": "此通知提供者無法使用。",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_NOT_FOUND": "找不到訂閱。",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_TARGET_REQUIRED":
+    "通知訂閱目標為必填。",
+  "error.reason.NOTIFICATION_TARGET_ID_REQUIRED_TARGET_KIND":
+    "此目標種類需要通知目標 ID。",
+  "error.reason.NOTIFICATION_TARGET_KIND_INVALID": "無效的通知目標種類。",
+  "error.reason.NOTIFICATION_TARGET_KIND_REQUIRED_WHEN_TARGET_ID_PROVIDED":
+    "提供目標 ID 時，通知目標種類為必填。",
+  "error.reason.OAUTH_AUTHLESS_AUTHORIZATION_CODE_NO_LONGER_ALLOWED":
+    "已不再允許免驗證的授權碼。",
+  "error.reason.OAUTH_AUTHLESS_REFRESH_GRANT_NO_LONGER_ALLOWED":
+    "已不再允許免驗證的重新整理授權。",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_BINDING_MISMATCH": "授權碼綁定不符。",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_EXPIRED_ALREADY_USED":
+    "授權碼已過期或已使用。",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_INVALID": "授權碼無效。",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_SESSION_UNAVAILABLE":
+    "授權碼工作階段已失效。",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_UNAVAILABLE": "授權碼已失效。",
+  "error.reason.OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "OAuth 客戶端已停用或無法使用。",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_REQUIRED":
+    "OAuth 客戶端顯示名稱為必填。",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
+    "OAuth 客戶端顯示名稱不得超過 120 個字元。",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "找不到 OAuth 客戶端。",
+  "error.reason.OAUTH_CLIENT_UNKNOWN": "不明的 OAuth 客戶端。",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "code_challenge 必須是有效的 S256 base64url 值。",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "code_challenge_method 必須是 S256。",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "code_verifier 必須是 43 到 128 個 RFC 7636 非保留字元。",
+  "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
+    "自訂 OAuth 重新導向 URI 必須是不含認證資訊的絕對 HTTPS URL。",
+  "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
+    "OAuth 授權已撤銷或無法使用。",
+  "error.reason.OAUTH_INVALID_SCOPE": "不支援要求的授權範圍。",
+  "error.reason.OAUTH_JELLYFIN_CONNECTION_AMBIGUOUS":
+    "有多個 Jellyfin 連線相符。請選擇一個連線。",
+  "error.reason.OAUTH_PKCE_VERIFICATION_FAILED": "PKCE 驗證失敗。",
+  "error.reason.OAUTH_REDIRECT_URIS_INVALID": "OAuth 重新導向 URI 必須唯一。",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "redirect_uri 不得包含片段。",
+  "error.reason.OAUTH_REDIRECT_URI_INVALID": "無效的 OAuth 重新導向 URI。",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "此 OAuth 客戶端不允許這個 redirect_uri。",
+  "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
+    "至少需要一個 OAuth 重新導向 URI。",
+  "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
+    "重新整理權杖的客戶端不符。",
+  "error.reason.OAUTH_REFRESH_TOKEN_INVALID": "重新整理權杖無效。",
+  "error.reason.OAUTH_REFRESH_TOKEN_REUSED": "重新整理權杖已被重複使用。",
+  "error.reason.OAUTH_REFRESH_TOKEN_REVOKED": "重新整理權杖已撤銷。",
+  "error.reason.OAUTH_REFRESH_TOKEN_SESSION_UNAVAILABLE":
+    "重新整理權杖的工作階段已失效。",
+  "error.reason.OAUTH_TOKEN_MALFORMED": "OAuth 權杖格式錯誤。",
+  "error.reason.OAUTH_USER_NO_LONGER_EXISTS": "OAuth 用戶已不存在。",
+  "error.reason.PLUGIN_ALREADY_INSTALLED": "此插件已安裝。",
+  "error.reason.PLUGIN_ALREADY_VERSION_SELECTED_RELEASE":
+    "此插件已是所選發行的版本。",
+  "error.reason.PLUGIN_ARCHIVE_EXTRACTOR_CONFLICT":
+    "有多個已啟用的壓縮檔解壓縮插件支援此格式。請在「設定 → 插件」中停用其中一個。",
+  "error.reason.PLUGIN_ARCHIVE_PATH_OUTSIDE_ROOT":
+    "壓縮檔插件路徑位於允許的根目錄之外。",
+  "error.reason.PLUGIN_ARCHIVE_PATH_UNSAFE":
+    "壓縮檔插件路徑不是安全的相對路徑。",
+  "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
+    "插件成品必須包含至少一個摘要。",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
+    "此插件成品不允許重新導向。",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
+    "插件成品的重新導向未包含 Location 標頭。",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER":
+    "插件成品的重新導向包含無效的 Location 標頭。",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL":
+    "插件成品的重新導向包含無效的 Location URL。",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "插件成品的下載被重新導向太多次。",
+  "error.reason.PLUGIN_ARTIFACT_UNTRUSTED": "無法信任此插件成品。",
+  "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
+    "此插件在此版本的 Scryer 上已被封鎖，因此無法測試。",
+  "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "此目標未編譯插件 brotli 解壓縮功能。",
+  "error.reason.PLUGIN_BUNDLED_PLUGIN":
+    "這是內建的插件；上傳本機建置前，請先解除安裝任何已下載的覆寫版本。",
+  "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
+    "無法還原此內建插件，因為沒有可用的內建定義。",
+  "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
+    "無法解除安裝內建插件；請改為停用。",
+  "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
+    "插件目錄重新導向未包含任何成品。",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "插件目錄重新導向的 catalog_version 必須大於零。",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
+    "插件目錄重新導向未產生可用的目錄。",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
+    "無效的插件目錄重新導向 JSON。",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_OUT_OF_RANGE":
+    "插件目錄重新導向必須包含至少一個成品。",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_SCHEMA_UNSUPPORTED":
+    "插件目錄重新導向使用了不支援的結構描述。",
+  "error.reason.PLUGIN_CATALOG_SCHEMA_UNSUPPORTED":
+    "插件目錄使用了不支援的結構描述。",
+  "error.reason.PLUGIN_CATALOG_V3_JSON_INVALID": "無效的插件目錄 v3 JSON。",
+  "error.reason.PLUGIN_CATALOG_VERSION_INVALID": "目錄版本無效。",
+  "error.reason.PLUGIN_CATALOG_VERSION_OUT_OF_RANGE":
+    "插件目錄版本必須大於零。",
+  "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
+    "插件在準備其執行環境時已變更。",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID": "下載客戶端設定無效。",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
+    "社群目錄來源的批准層級必須是 verified_community。",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
+    "社群目錄來源必須恰好發布一個插件。",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_PUBLISHED_PLUGIN":
+    "社群目錄來源發布了與其批准插件不同的插件。",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SIGNER_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "社群目錄來源的簽署者儲存庫與其批准的儲存庫不符。",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SOURCE_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "社群目錄來源的原始碼儲存庫與其批准的儲存庫不符。",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SUPPORT_TIER_DOES_NOT_MATCH_APPROVED_TIER":
+    "社群目錄來源的支援層級與其批准的層級不符。",
+  "error.reason.PLUGIN_COMMUNITY_RULE_PACK_PUBLISH_FORBIDDEN":
+    "社群目錄來源不得發布規則包。",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_ID_PLUGIN_CATALOG_DUPLICATED":
+    "插件目錄多次列出同一個社群來源 ID。",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_NESTING_FORBIDDEN":
+    "社群目錄來源不得發布巢狀的社群來源。",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_SUPPORT_TIER_INVALID":
+    "社群來源的支援層級必須是 verified_community。",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_DIFFERS_PERSISTED_METADATA":
+    "元件描述元與其保存的中繼資料不同。",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_MISMATCH":
+    "已初始化的元件描述元與內嵌的中繼資料不同。",
+  "error.reason.PLUGIN_COMPONENT_REPLACEMENT_CHANGED_PLUGIN_IDENTITY":
+    "元件取代變更了插件身分。",
+  "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
+    "插件升級被已安裝的元件封鎖。",
+  "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "解壓縮後的內容超過大小上限。",
+  "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
+    "解壓縮大小上限超過此平台的最大緩衝區大小。",
+  "error.reason.PLUGIN_DESCRIPTOR_ID_MISMATCH":
+    "下載的插件描述元 ID 與登錄 ID 不符。",
+  "error.reason.PLUGIN_DIGEST_ALGORITHM_REQUIRED": "缺少摘要演算法。",
+  "error.reason.PLUGIN_DIGEST_MISMATCH": "插件成品的 blake3 摘要不符。",
+  "error.reason.PLUGIN_DIGEST_STRING_INVALID": "摘要字串無效。",
+  "error.reason.PLUGIN_DIGEST_VALUE_INVALID": "摘要值必須是十六進位。",
+  "error.reason.PLUGIN_DIGEST_VALUE_REQUIRED": "缺少摘要值。",
+  "error.reason.PLUGIN_DOES_NOT_INCLUDE_BLAKE3_DIGEST":
+    "插件成品未包含 blake3 摘要。",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PLUGIN_TYPE_BUT_REGISTRY_EXPECTS":
+    "下載的插件類型與登錄預期的不符。",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PROVIDER_TYPE_BUT_REGISTRY_EXPECTS":
+    "下載的插件提供者類型與登錄預期的不符。",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_SDK_VERSION_BUT_SELECTED_RELEASE":
+    "下載的插件 SDK 版本與所選發行不符。",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_VERSION_BUT_SELECTED_RELEASE":
+    "下載的插件版本與所選發行不符。",
+  "error.reason.PLUGIN_FIELD_REQUIRED": "某個必填欄位是空的。",
+  "error.reason.PLUGIN_GITHUB_OWNER_REQUIRED": "缺少 GitHub 擁有者。",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_INVALID":
+    "GitHub 儲存庫必須包含擁有者與儲存庫名稱。",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_URL_INVALID":
+    "無效的 GitHub 儲存庫 URL。",
+  "error.reason.PLUGIN_GITHUB_REPO_NAME_REQUIRED": "缺少 GitHub 儲存庫名稱。",
+  "error.reason.PLUGIN_ID_PLUGIN_CATALOG_DUPLICATED":
+    "插件目錄多次列出同一個插件 ID。",
+  "error.reason.PLUGIN_INDEXER_HOST_FORBIDDEN":
+    "此執行個體不允許此索引器主機。",
+  "error.reason.PLUGIN_INSTALLED_PACK_VERSION_INVALID":
+    "無效的已安裝套件版本。",
+  "error.reason.PLUGIN_INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE":
+    "無法取得已安裝插件的設定描述元。",
+  "error.reason.PLUGIN_INSTALLED_VERSION_INVALID": "已安裝的版本無效。",
+  "error.reason.PLUGIN_INVALID_PERSISTED_DESCRIPTOR_JSON":
+    "此插件儲存的描述元無效。",
+  "error.reason.PLUGIN_LIST_LINKED_ACCOUNT_REQUIRED":
+    "清單提供者只會讀取成員自己的清單，且需要該成員已連結的帳戶。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_NOT_UTF_8":
+    "手動插件目錄不是 UTF-8。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_SOURCE_MISSING_GITHUB_REPO":
+    "手動插件目錄來源缺少其 GitHub 儲存庫。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_MISSING_SOURCE_REPO":
+    "手動插件缺少其原始碼儲存庫。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPOSITORIES_INVALID":
+    "手動插件儲存庫必須託管於 github.com。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_MUST_PUBLISH_EXACTLY_ONE_PLUGIN_ENTRY":
+    "手動插件儲存庫必須恰好發布一個插件項目。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_NO_SDK_COMPATIBLE_RELEASE":
+    "手動插件儲存庫沒有與 SDK 相容的發行。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_PUBLISHED_PLUGIN_SOURCE_REPO":
+    "手動插件儲存庫發布了來自其他原始碼儲存庫的插件。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED":
+    "手動插件上傳的檔案名稱為必填。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_INVALID":
+    "手動插件上傳必須是 .wasm 或 .wasm.zst 檔案。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID":
+    "手動插件上傳的內容不是有效的 base64。",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_REQUIRES_EXPLICIT_RISK_ACKNOWLEDGEMENT":
+    "手動插件上傳需要明確確認風險。",
+  "error.reason.PLUGIN_MISSING_PERSISTED_DESCRIPTOR_JSON":
+    "此插件缺少已儲存的描述元。",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_ALGORITHM":
+    "此插件缺少已儲存的 WASM 摘要演算法。",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_VALUE":
+    "此插件缺少已儲存的 WASM 摘要值。",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_PAYLOAD":
+    "此插件缺少已儲存的 WASM 內容。",
+  "error.reason.PLUGIN_MISSING_USABLE_BLAKE3_DIGEST":
+    "插件成品缺少可用的 blake3 摘要。",
+  "error.reason.PLUGIN_MUST_USE_SUPPORTED_ALGORITHM_HEX_DIGEST":
+    "摘要必須使用支援的 <algorithm>:<hex> 格式。",
+  "error.reason.PLUGIN_NETWORK_ENDPOINT_RESOLUTION_FAILED":
+    "無法解析索引器設定的端點。",
+  "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
+    "所選的 Newznab 提供者設定檔無效。",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "插件目錄中沒有此插件。",
+  "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
+    "此插件已沒有與此 Scryer 版本相容的發行。",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND": "此插件已不再安裝。",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "官方 NZBgeek 插件無法用於從內建索引器遷移。",
+  "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "內容超過大小上限。",
+  "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
+    "內容過大，無法驗證其解壓縮後的大小。",
+  "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
+    "此提供者類型保留給官方程式碼使用。",
+  "error.reason.PLUGIN_PROXY_CONFIGURATION_NOT_FOUND": "找不到 Proxy 設定。",
+  "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "此下載客戶端的 Proxy 已停用。",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE":
+    "插件發行成品的大小必須大於零。",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_INVALID":
+    "插件發行成品必須包含 wasm_digests。",
+  "error.reason.PLUGIN_RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS":
+    "插件發行中有重複的成品變體與編碼列。",
+  "error.reason.PLUGIN_RELEASE_INVALID_MAX_SCRYER_VERSION":
+    "插件發行的 max_scryer_version 無效。",
+  "error.reason.PLUGIN_RELEASE_INVALID_MIN_SCRYER_VERSION":
+    "插件發行的 min_scryer_version 無效。",
+  "error.reason.PLUGIN_RELEASE_MIN_SCRYER_VERSION_GREATER_MAX_SCRYER_VERSION":
+    "插件發行的 min_scryer_version 大於其 max_scryer_version。",
+  "error.reason.PLUGIN_RELEASE_OUT_OF_RANGE": "發行必須包含至少一個成品。",
+  "error.reason.PLUGIN_RELEASE_VERSION_INVALID": "插件發行版本無效。",
+  "error.reason.PLUGIN_RELEASE_VERSION_PLUGIN_DUPLICATED":
+    "某個插件多次列出同一個發行版本。",
+  "error.reason.PLUGIN_REQUESTS_HOST_PROCESS_CAPABILITY_WHICH_RESERVED_OFFICIAL_PLUGINS":
+    "此插件要求主機處理程序功能，而該功能僅保留給官方插件。",
+  "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
+    "缺少必要的插件設定。",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "此插件尚未安裝。",
+  "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
+    "下載期間規則包目錄已變更。",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
+    "規則包包含重複的規則 ID。",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_NO_RULES": "規則包中沒有任何規則。",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_RULE_REQUIRED_FIELDS_MISSING":
+    "規則包中有規則缺少必填欄位。",
+  "error.reason.PLUGIN_RULE_PACK_DOES_NOT_MATCH_CATALOG_ID_VERSION":
+    "規則包與目錄 ID 及版本不符。",
+  "error.reason.PLUGIN_RULE_PACK_EMPTY": "規則包有必填欄位是空的。",
+  "error.reason.PLUGIN_RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED":
+    "插件目錄多次列出同一個規則包 ID。",
+  "error.reason.PLUGIN_RULE_PACK_INVALID_MIN_SCRYER_VERSION":
+    "某個規則包的 min_scryer_version 無效。",
+  "error.reason.PLUGIN_RULE_PACK_NOT_FOUND": "找不到規則包。",
+  "error.reason.PLUGIN_RULE_PACK_NO_COMPATIBLE_ARTIFACT":
+    "規則包沒有相容的成品。",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_INVALID":
+    "規則包發行必須包含 rule_pack_digests。",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_VERSION_DUPLICATED":
+    "某個規則包多次列出同一個發行版本。",
+  "error.reason.PLUGIN_RULE_PACK_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "規則包所選成品的編碼不受支援。",
+  "error.reason.PLUGIN_RULE_PACK_USES_UNSUPPORTED_SCHEMA_VERSION":
+    "規則包使用了不支援的結構描述版本。",
+  "error.reason.PLUGIN_SDK_CONSTRAINT_PLUGIN_INVALID":
+    "某個插件的 sdk_constraint 無效。",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_BYTES_MISMATCH":
+    "插件所選成品的大小與目錄列出的不同。",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_TOO_LARGE_VALIDATE_BYTES":
+    "插件所選成品過大，無法驗證。",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "插件所選成品的編碼不受支援。",
+  "error.reason.PLUGIN_SETTING_UNKNOWN": "不明的插件設定。",
+  "error.reason.PLUGIN_SETTING_VALUE_INVALID": "無效的插件設定值。",
+  "error.reason.PLUGIN_SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET":
+    "此目標未編譯插件簽章驗證功能。",
+  "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
+    "插件的簽署者儲存庫與其原始碼儲存庫不符。",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "字幕提供者設定必須是 JSON 物件。",
+  "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
+    "字幕提供者缺少必要的主機綁定。",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
+    "字幕輸入路徑必須指定檔案。",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LARGE": "字幕輸入超過大小上限。",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LONG": "字幕輸入超過時長上限。",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_FILENAME_REQUIRED":
+    "字幕同步路徑必須指定檔案。",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE":
+    "字幕同步插件的輸出不是一般檔案。",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_OUTSIDE_DIRECTORY":
+    "字幕同步插件的輸出超出輸出目錄。",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH":
+    "字幕同步插件傳回了非預期的輸出路徑。",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_TOO_LARGE":
+    "字幕同步輸出超過大小上限。",
+  "error.reason.PLUGIN_TEST_CONNECTION_UNSUPPORTED":
+    "此客戶端類型不支援測試連線。",
+  "error.reason.PLUGIN_TYPE_BUILT_PREPARATION_UNSUPPORTED":
+    "此插件類型不支援內建準備。",
+  "error.reason.PLUGIN_TYPE_BUILT_RESTORE_UNSUPPORTED":
+    "此插件類型不支援內建還原。",
+  "error.reason.PLUGIN_TYPE_RUNTIME_REMOVAL_UNSUPPORTED":
+    "此插件類型不支援執行階段移除。",
+  "error.reason.PLUGIN_TYPE_RUNTIME_UPSERT_UNSUPPORTED":
+    "此插件類型不支援執行階段安裝或更新。",
+  "error.reason.PLUGIN_URL_INVALID": "URL 無效；必須使用 http 或 https。",
+  "error.reason.PLUGIN_USES_UNSUPPORTED_DIGEST_ALGORITHM":
+    "摘要使用了不支援的演算法。",
+  "error.reason.PLUGIN_WASM_ARTIFACT_TOO_LARGE":
+    "插件的 WASM 成品超過 128 MiB 上限。",
+  "error.reason.PLUGIN_ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "此目標未編譯插件 zstd 壓縮功能。",
+  "error.reason.PLUGIN_ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "此目標未編譯插件 zstd 解壓縮功能。",
+  "error.reason.PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED":
+    "此客戶端不支援成品下載。",
+  "error.reason.PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE":
+    "無法使用快取 JPEG 編碼。",
+  "error.reason.PORTS_CATEGORY_OUT_OF_RANGE":
+    "分類最多 255 個位元組，且不得包含控制字元。",
+  "error.reason.PORTS_CLIENT_ROUTING_DISCOVERY_UNSUPPORTED":
+    "不支援客戶端路由探索。",
+  "error.reason.PORTS_DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER":
+    "此分析器不支援光碟標題選取。",
+  "error.reason.PORTS_INDEXER_CONFIGURATION_NOT_FOUND": "找不到索引器設定。",
+  "error.reason.PORTS_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "驗證期間索引器設定已變更；請重新載入後再試一次。",
+  "error.reason.PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP":
+    "依代稱查詢找到多個作品。",
+  "error.reason.PORTS_SELECT_DOWNLOAD_CLIENT": "請選取一個下載客戶端。",
+  "error.reason.PORTS_STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER":
+    "此分析器不支援結構診斷。",
+  "error.reason.QUALITY_FILE_NOT_FOUND": "找不到所選的檔案。",
+  "error.reason.QUALITY_FILE_SCORE_EVALUATION_FAILED":
+    "檔案分數評估失敗；已保留先前的評估。",
+  "error.reason.QUALITY_FILE_SCORING_INPUTS_CHANGED":
+    "檔案評分輸入已變更；請再次重新整理。",
+  "error.reason.QUALITY_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
+  "error.reason.QUALITY_MEDIA_TITLE_NOT_FOUND": "找不到媒體作品。",
+  "error.reason.QUALITY_SCORE_REFRESH_BELONGS_ANOTHER_USER":
+    "此分數重新整理屬於其他用戶。",
+  "error.reason.QUALITY_SCORE_REFRESH_QUEUE_FULL": "分數重新整理隊列已滿。",
+  "error.reason.QUALITY_SCORE_REFRESH_USER_NO_LONGER_EXISTS":
+    "分數重新整理的用戶已不存在。",
+  "error.reason.QUALITY_SEASON_NOT_FOUND": "找不到所選的季。",
+  "error.reason.QUALITY_SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES":
+    "請選取 1 至 1000 個檔案、季或作品。",
+  "error.reason.QUALITY_TITLE_NOT_FOUND": "找不到所選的作品。",
+  "error.reason.RELEASE_TOKEN_EXPIRED": "搜尋結果已過期。請重新搜尋。",
+  "error.reason.RELEASE_TOKEN_INVALID": "無法驗證發行選取。請重新搜尋。",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS": "維護作業進行中。",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG 沒有傳回此電影的元數據。",
+  "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED": "需要作品身分。",
+  "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE": "作品 ID 必須為正數。",
+  "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
+    "取得輪詢間隔至少必須為 1 秒。",
+  "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
+    "取得門檻不能為負數。",
+  "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
+    "取得巡查間隔至少必須為 1 秒。",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
+    "動漫專用設定需要動漫媒體庫。",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
+    "動漫專用設定需要動漫範圍。",
   "error.reason.INTERFACE_LIFECYCLE_RULE_NOT_FOUND": "找不到生命週期規則。",
+  "error.reason.INTERFACE_METADATA_DATE_INVALID": "請輸入有效的中繼資料日期。",
+  "error.reason.INTERFACE_METADATA_ID_INVALID": "請輸入有效的中繼資料識別碼。",
+  "error.reason.INTERFACE_NOTIFICATION_CHANNEL_NOT_FOUND": "找不到通知管道。",
+  "error.reason.INTERFACE_PROXY_PROTOCOL_UNSUPPORTED":
+    "請選擇支援的 Proxy 協定。",
+  "error.reason.INTERFACE_PROXY_PROVIDER_UNSUPPORTED":
+    "請選擇支援的 Proxy 提供者。",
+  "error.reason.INTERFACE_PROXY_TIMEOUT_INVALID": "請求逾時必須為正數。",
+  "error.reason.INTERFACE_QUALITY_PROFILE_ID_REQUIRED":
+    "請輸入質素設定檔識別碼。",
+  "error.reason.INTERFACE_QUALITY_PROFILE_NAME_REQUIRED":
+    "請輸入質素設定檔名稱。",
+  "error.reason.INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID":
+    "套件的最少缺少集數請輸入至少 1。",
+  "error.reason.INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID":
+    "多季套件請輸入 0 至 100 的百分比。",
+  "error.reason.INTERFACE_QUALITY_PROFILE_TIERS_REQUIRED":
+    "請至少新增一個質素等級。",
+  "error.reason.INTERFACE_QUALITY_PROFILE_VALUE_INVALID":
+    "請輸入有效的質素設定檔值。",
+  "error.reason.INTERFACE_RELEASE_EXTRA_INVALID":
+    "發行額外資料必須是 JSON 物件。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE":
+    "請同時選擇季與集。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID":
+    "劇集電影搜尋不能包含季或集。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED":
+    "此搜尋需要作品，而非自由文字。請改用互動式搜尋執行自由文字搜尋。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED":
+    "請選擇要搜尋發行的作品。",
+  "error.reason.INTERFACE_REQUEST_LEASE_CONFLICT":
+    "請選擇租約期限或無限期租約，不能兩者都選。",
+  "error.reason.INTERFACE_RESERVED_TAG": "請使用作品選項變更保留標籤。",
+  "error.reason.INTERFACE_RESTORE_SETUP_REQUIRED": "還原只能在設定完成前使用。",
+  "error.reason.INTERFACE_RESTORE_UNAVAILABLE": "此安裝無法使用還原。",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_ID_INVALID":
+    "繼續前請再次檢查還原套件。",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_INVALID": "上傳的還原套件無效。",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_NOT_FOUND":
+    "找不到還原上傳。請再次檢查套件。",
+  "error.reason.INTERFACE_ROOT_FOLDER_REQUIRED": "請選擇根目錄。",
+  "error.reason.INTERFACE_RULE_EXCLUSION_SUBJECT_REQUIRED":
+    "請為集或季的排除項目選擇對象。",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_CONFLICT":
+    "請選擇已儲存的規則或未儲存的比對器，不能兩者都選。",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_REQUIRED":
+    "請選擇已儲存的規則，或提供含動作的草稿。",
+  "error.reason.INTERFACE_RULE_SCOPE_CONFLICT":
+    "請選擇作品或媒體庫，不能兩者都選。",
+  "error.reason.INTERFACE_RULE_SCOPE_REQUIRED": "請選擇要預覽的作品或媒體庫。",
+  "error.reason.INTERFACE_RULE_SOURCE_REQUIRED":
+    "請輸入規則原始碼以預覽此比對器。",
+  "error.reason.INTERFACE_RULE_SUBJECT_SELECTION_INVALID":
+    "選擇對象時請選取作品，且不要選取媒體庫。",
+  "error.reason.INTERFACE_SCRIPT_ACKNOWLEDGEMENT_REQUIRED":
+    "請確認執行內嵌的 Shell 指令碼。",
+  "error.reason.INTERFACE_SCRIPT_NOT_FOUND": "找不到指令碼。",
+  "error.reason.INTERFACE_SCRIPT_PATH_NOT_ABSOLUTE":
+    "指令碼路徑必須是絕對路徑。",
+  "error.reason.INTERFACE_SCRIPT_PATH_REQUIRED": "請輸入指令碼檔案路徑。",
+  "error.reason.INTERFACE_SCRIPT_SCHEDULE_INCOMPLETE":
+    "請完成此排程所需的欄位。",
+  "error.reason.INTERFACE_SCRIPT_TRIGGER_IMMUTABLE":
+    "若要使用不同的觸發條件，請建立新的指令碼。",
+  "error.reason.INTERFACE_SCRIPT_TYPE_INVALID":
+    "請選擇支援的後處理指令碼類型。",
+  "error.reason.INTERFACE_SUBTITLE_DELETE_CONFIRMATION_REQUIRED":
+    "刪除字幕檔案前請先預覽並確認。",
+  "error.reason.INTERFACE_TAG_NOT_FOUND": "找不到作品標籤。",
+  "error.reason.INTERFACE_TIMESTAMP_INVALID": "請輸入有效的時間戳記。",
+  "error.reason.INTERFACE_UPGRADE_INELIGIBLE": "此安裝不符合要求的升級資格。",
+  "error.libraryScanAlreadyRunning": "媒體庫掃描已在執行中。",
+  "error.externalImportSessionGone": "此導入工作階段已過期。請重新連線以繼續。",
+  "error.tagAlreadyExists": "已有同名的標籤。",
+  "error.ruleTargetsPerson": "在規則中使用請求者欄位需要權限管理權限。",
+  "error.rulePackUpToDate": "此規則包已是最新版本。",
   "error.lifecycleArmCountMismatch":
     "候選項目數量已變更。請再次檢查並確認目前的數量。",
+  "error.mfaStepUpRequired": "設定驗證已過期。請輸入驗證器代碼以繼續。",
+  "error.reauthenticationRequired": "請驗證您的身分以繼續。",
+  "error.rateLimited": "請求過多。請稍後再試。",
+  "error.authenticationRequired": "請登入以繼續。",
+  "error.internal": "內部伺服器錯誤",
+  "error.internalReference": "內部伺服器錯誤。參考 ID：{{id}}",
+  "error.disconnected": "已中斷連線",
   "setup.restoreRefusal.maintenanceActive":
     "還原或復原已在進行中。請等待其完成。",
+  "setup.restoreRefusal.interrupted": "還原在完成前被中斷。請再試一次。",
+  "setup.restoreRefusal.attemptNotFound":
+    "此還原嘗試已不存在。請重新開始還原。",
+  "setup.restoreRefusal.recoveryRequired":
+    "無法確認還原是否安全。請先檢查伺服器記錄再重試。",
+  "setup.restoreRefusal.operationInvalid":
+    "還原請求必須單獨傳送。請重新載入頁面後再試一次。",
+  "setup.restoreRefusal.restartFailed":
+    "還原已準備好，但 Scryer 無法重新啟動以套用它。「重試還原」會再次執行重新啟動而不重複暫存備份，或重新啟動 Scryer 以完成。",
   "jobs.builtin.LifecycleRuleEvaluation.name": "生命週期規則評估",
   "jobs.builtin.LifecycleRuleEvaluation.description":
     "依排程開始與結束請求租期。每條生命週期規則依自己的排程評估；立即執行會評估所有已啟用的規則，且永遠不會執行動作。",
+  "jobs.builtin.MediaServerSignalSync.name": "媒體伺服器訊號同步",
+  "jobs.builtin.MediaServerSignalSync.description":
+    "讀取已啟用媒體伺服器連線上經驗證連結帳戶的播放狀態，並儲存為正規化的觀看訊號。",
+  "jobs.builtin.ListSync.name": "清單同步",
+  "jobs.builtin.ListSync.description":
+    "讀取到期的清單訂閱，然後依各清單設定新增、請求或記錄其作品。",
+  "jobs.builtin.LocationOperation.name": "位置作業",
+  "jobs.builtin.LocationOperation.description":
+    "在根目錄或媒體庫之間移動作品內容與目錄位置。",
+  "jobs.builtin.ExternalRuleImport.name": "外部規則導入",
+  "jobs.builtin.ExternalRuleImport.description":
+    "將 Sonarr 或 Radarr 自訂格式，或 Maintainerr 規則群組，導入為已停用的規則。",
+  "jobs.builtin.CustomJob.name": "自訂工作",
+  "jobs.builtin.CustomJob.description": "依其自身排程執行用戶定義的指令碼。",
+  "jobs.builtinText.Manual_only": "僅限手動",
+  "jobs.builtinText.Every_2_hours": "每 2 小時",
+  "jobs.builtinText.Every_6_hours": "每 6 小時",
+  "jobs.builtinText.Every_8_hours": "每 8 小時",
+  "jobs.builtinText.Every_12_hours": "每 12 小時",
+  "jobs.builtinText.Every_24_hours": "每 24 小時",
+  "jobs.builtinText.Every_15_minutes": "每 15 分鐘",
+  "jobs.builtinText.Every_hour": "每小時",
+  "jobs.builtinText.Daily_at_configured_local_time": "每天於設定的本機時間",
+  "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
+    "動態探索評估，每日保底執行",
+  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
+    "每 30 分鐘，主機本機時間 02:00–06:00",
+  "jobs.builtinText.Re_evaluated_during_RSS_sync": "於 RSS 同步期間重新評估",
+  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
+    "由排程器依索引器調節（目標 15 分鐘）",
+  "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕設定的間隔",
+  "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
+    "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待待處理的圖片。",
+  "providerConfig.Known_provider": "已知提供者",
+  "providerConfig.Base_URL": "基礎 URL",
+  "providerConfig.API_Key": "API 密鑰",
+  "providerConfig.API_key": "API 密鑰",
+  "providerConfig.API_Path": "API 路徑",
+  "providerConfig.API_path": "API 路徑",
+  "providerConfig.Host": "主機",
+  "providerConfig.Hostname": "主機名稱",
+  "providerConfig.Port": "連接埠",
+  "providerConfig.Username": "用戶名稱",
+  "providerConfig.Password": "密碼",
+  "providerConfig.Category": "分類",
+  "providerConfig.Categories": "分類",
+  "providerConfig.Tags": "標籤",
+  "providerConfig.Priority": "優先順序",
+  "providerConfig.Default": "預設",
+  "providerConfig.Custom": "自訂",
+  "providerConfig.None": "無",
+  "providerConfig.Timeout": "逾時",
+  "providerConfig.Request_timeout": "請求逾時",
+  "providerConfig.Use_SSL": "使用 SSL",
+  "providerConfig.Verify_SSL": "驗證 SSL",
+  "providerConfig.Verify_SSL_certificate": "驗證 SSL 憑證",
+  "providerConfig.URL_Base": "URL 基礎路徑",
+  "providerConfig.URL_base": "URL 基礎路徑",
+  "providerConfig.URL_Path": "URL 路徑",
+  "providerConfig.Download_directory": "下載目錄",
+  "providerConfig.Completed_directory": "完成目錄",
+  "providerConfig.Polling_interval": "輪詢間隔",
+  "providerConfig.Rate_limit": "速率限制",
+  "providerConfig.Search_limit": "搜尋上限",
+  "providerConfig.Page_size": "每頁大小",
+  "providerConfig.Proxy": "Proxy",
+  "providerConfig.Enable_RSS": "啟用 RSS",
+  "providerConfig.Enable_search": "啟用搜尋",
+  "providerConfig.Seed_ratio": "做種比率",
+  "providerConfig.Seed_time": "做種時間",
+  "providerConfig.Minimum_seeders": "最少做種者",
+  "providerConfig.about": "關於 {{label}}",
+  "providerConfig.browse": "瀏覽 {{label}}",
+  "providerConfig.select": "選取 {{label}}",
+  "jobs.artworkWindow":
+    "每天主機本機時間 {{start}}–{{end}}；主機目前時間 {{clock}}",
+  "uiAttr.Replace_download": "取代下載",
+  "uiAttr.Keep_current": "保留目前項目",
+  "uiAttr.Revoke_key": "撤銷密鑰",
+  "uiAttr.Cancel": "取消",
+  "uiAttr.All": "全部",
+  "uiAttr.Global": "全域",
+  "uiAttr.Apply_update": "套用更新",
+  "uiAttr.Uninstall": "解除安裝",
+  "uiAttr.Back": "返回",
+  "permissions.MANAGE_USERS": "管理用戶",
+  "permissions.MANAGE_PERMISSIONS": "管理權限",
+  "permissions.MANAGE_SYSTEM_SETTINGS": "管理系統設定",
+  "permissions.MANAGE_CATALOG_SETTINGS": "管理目錄設定",
+  "permissions.MANAGE_LISTS": "管理清單",
+  "permissions.VIEW": "檢視",
+  "permissions.MANAGE_TITLES": "管理作品",
+  "permissions.RESOLVE_IMPORTS": "處理導入",
+  "permissions.MANAGE_LIBRARY": "管理媒體庫",
+  "permissions.REQUEST": "請求",
+  "permissions.AUTO_APPROVE_REQUESTS": "自動批准請求",
+  "permissions.MANAGE_SUBTITLES": "管理字幕",
+  "permissions.selectAll": "全選",
+  "permissions.unselectAll": "取消全選",
+  "permissions.facet.MOVIE": "電影",
+  "permissions.facet.SERIES": "劇集",
+  "permissions.facet.ANIME": "動漫",
+  "apiKeys.ui.Revoked": "已撤銷",
+  "apiKeys.ui.Expired": "已過期",
+  "apiKeys.ui.Policy_disabled": "已由政策停用",
+  "apiKeys.ui.Active": "有效",
+  "apiKeys.ui.Enter_a_name_for_this_API_key": "請為此 API 密鑰輸入名稱。",
+  "apiKeys.ui.API_key_copied": "已複製 API 密鑰",
+  "apiKeys.ui.Copy_API_key": "複製 API 密鑰",
+  "apiKeys.ui.30_days": "30 天",
+  "apiKeys.ui.90_days": "90 天",
+  "apiKeys.ui.1_year": "1 年",
+  "apiKeys.ui.Never": "永不",
+  "apiKeys.ui.Creating": "正在建立…",
+  "apiKeys.ui.Create_API_key": "建立 API 密鑰",
+  "apiKeys.ui.Revoking": "正在撤銷…",
+  "apiKeys.ui.Revoke": "撤銷",
+  "jobs.artworkWait.nightly":
+    "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待夜間時段。",
+  "jobs.artworkWait.scan":
+    "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待媒體庫掃描。",
+  "auth.mfaVerify": "驗證",
+  "auth.mfaVerifying": "正在驗證",
+  "oauth.authorizeClient": "授權 {{name}}",
+  "oauth.authorizeIntegration": "授權整合",
+  "oauth.ui.ready": "就緒",
+  "oauth.ui.exactCallback": "完整回呼：{{url}}",
+  "oauth.ui.editApplication": "編輯 {{name}}",
+  "apiKeys.ui.Action": "動作",
+  "apiKeys.ui.Managed": "受管理",
+  "apiKeys.ui.Actor": "執行者",
+  "apiKeys.ui.Created": "建立時間",
+  "apiKeys.ui.Last_used": "上次使用",
+  "apiKeys.ui.revokeDescription":
+    "「{{label}}」將立即停止運作。此動作無法復原。",
+  "routeError.serverStatusText":
+    "伺服器傳回錯誤（{{status}} {{statusText}}）。",
+  "routeError.technicalDetails": "技術詳細資料",
+  "routeError.retry": "重試",
+  "mediaFile.bitDepthValue": "{{depth}} 位元",
   "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
-    "已暫緩：自上次讀取最愛以來，媒體伺服器上有帳號將此項目，或所檢查集數的劇集或季，標為最愛。",
+    "已暫緩：自上次讀取最愛以來，媒體伺服器上有帳戶將此項目，或所檢查集數的劇集或季，標為最愛。",
   "settings.lifecycleExecutionReason.ruleNotEligible":
     "已暫緩：動作執行前，規則已停用、改為試執行或解除啟用，或其安全閘門已關閉。",
   "settings.lifecycleExecutionReason.noMatchAtExecution":
@@ -6454,9 +12033,9 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleExecutionReason.unknownAtExecution":
     "已暫緩：動作前重新檢查時，規則無法做出決定。下次執行時會再檢查。",
   "settings.lifecycleExecutionReason.activeAcquisition":
-    "已暫緩：此作品正在抓取、下載或匯入。",
+    "已暫緩：此作品正在抓取、下載或導入。",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "已暫緩：Scryer 無法確定此作品是否正在抓取、下載或匯入。",
+    "已暫緩：Scryer 無法確定此作品是否正在抓取、下載或導入。",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "已暫緩：儲存空間清理正在刪除文件。動作會等待其完成。",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -6492,6 +12071,9 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "此規則在一次執行中最多處理的作品數。會刪除文件或作品的規則必須設定此上限。",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "不限制",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "在海報上顯示刪除日期",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "此規則將刪除的作品、季和集，其海報會顯示刪除日期。只有會刪除內容且已啟用的規則才會顯示。這不會改變規則的行為。",
   "settings.lifecycleRuleLoadRefused": "此規則以目前儲存的形式無法執行。",
   "settings.lifecycleSequenceStepMonitor": "監控",
   "settings.lifecycleSequenceStepFetchSubtitles": "取得字幕",
@@ -6514,9 +12096,17 @@ const zh_HK: LocaleDictionary = {
     "已暫緩：此移動指定的根資料夾不屬於作品的媒體庫。",
   "settings.lifecycleExecutionReason.moveRefused":
     "已暫緩：移動遭拒，或其計畫已過時。文件保留在原處，移動會重試。",
+  "settings.lifecycleExecutionCause.staleMovePlan":
+    "移動計畫在開始前已變更。下一輪會重新規劃。",
+  "settings.lifecycleExecutionCause.blockedItems":
+    "部分檔案需要做出決定後才能移動。",
+  "settings.lifecycleExecutionCause.insufficientSpace":
+    "目的地沒有足夠空間容納這些檔案。",
   "error.ruleActionRequired":
     "請至少定義一個動作，例如 unmonitor、delete_files 或 add_tags，讓此規則能有所作為。",
   "error.ruleActionHeadFunction": "動作不能寫成函式，請改寫成規則。",
+  "error.ruleMixesReportAndRequestHeads":
+    "一條規則只能決定媒體請求或不良檔案回報，不能兩者兼具。請將回報規則頭（mark_bad、reject_report）移到獨立的規則中。",
   "error.ruleForeignDataReference":
     "此規則讀取了自身套件以外的 data，請改用 input。",
   "error.ruleWithTargetNotAllowed":
@@ -6524,9 +12114,9 @@ const zh_HK: LocaleDictionary = {
   "error.ruleHeadDefinedAsFunction":
     "{{path}} 對 Scryer 有特定意義，不能寫成函式。請改寫為規則。",
   "error.ruleQualityProfileUnknown":
-    "沒有品質設定檔使用此名稱，因此規則無法套用。",
+    "沒有質素設定檔使用此名稱，因此規則無法套用。",
   "error.ruleQualityProfileAmbiguous":
-    "有多個品質設定檔使用此名稱。請重新命名其中一個，讓規則只指向單一設定檔。",
+    "有多個質素設定檔使用此名稱。請重新命名其中一個，讓規則只指向單一設定檔。",
   "error.ruleMonitorUnsupported": "此規則適用的媒體庫都不接受這種監看類型。",
   "error.ruleAudioLanguageUnknown": "Scryer 不認得此音訊語言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
@@ -6559,21 +12149,269 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "任何帳戶最近一次播放的 RFC3339 時間戳;無人播放時以原因 never_watched 缺失,播放沒有記錄時間時以原因 play_time_missing(季和劇集為 episode_play_time_missing)未知,尚未讀取所有帳戶時以 audience_not_read 未知",
   "settings.lifecyclePreviewFacts": "規則讀取的事實",
-  "setup.sourceImportProgress": "正在匯入來源",
+  "uiText.tables": "資料表",
+  "uiText.table": "資料表",
+  "uiText.rows": "列",
+  "uiText.restoreWarnings": "還原警告",
+  "uiText.libraryTitle": "媒體庫作品",
+  "uiText.sizeGiBOptional": "大小（GiB，選填）",
+  "uiText.inputsChangedResultIsStale": "輸入已變更；結果已過時。",
+  "uiText.incompleteScoringPreview": "評分預覽不完整",
+  "uiText.thisResultIncludesEvaluationErrorsSoItCannotDetermineDownloadAdmission":
+    "此結果包含評估錯誤，因此無法判斷是否允許下載。",
+  "uiText.profile": "設定檔：",
+  "uiText.context": "情境：",
+  "uiText.tags": "標籤：",
+  "uiText.evaluationErrors": "評估錯誤",
+  "uiText.createAnIntegrationAPIKeyInWeaver": "在 Weaver 中建立整合 API 密鑰：",
+  "uiText.openWeaverSecuritySettings": "開啟 Weaver 安全性設定",
+  "uiText.finishTheWeaverURLAboveToGenerateTheLink":
+    "請完成上方的 Weaver URL 以產生連結。",
+  "uiText.discoveringProwlarrIndexers": "正在探索 Prowlarr 索引器…",
+  "uiText.sponsor": "贊助",
+  "uiText.social": "社群",
+  "uiText.kbps": "kbps",
+  "uiText.forced": "[強制]",
+  "uiText.default": "[預設]",
+  "uiText.matchFilesToEpisodesOrSeriesMoviesFor":
+    "將檔案比對到集數或系列電影：",
+  "uiText.openDownloadClientsSettings": "開啟下載客戶端設定",
+  "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles":
+    "此下載包含壓縮檔。請先解壓縮再對應媒體檔案。",
+  "uiText.extractArchivesPreview": "解壓縮並預覽",
+  "uiText.theVideoFilesInThisDownloadDoNotHaveARecognizedExtension":
+    "此下載中的影片檔案沒有可辨識的副檔名。",
+  "uiText.queueing": "正在加入隊列...",
+  "uiText.more": "更多",
+  "uiText.noSubs": "無字幕",
+  "uiText.mON": "監控",
+  "uiText.oAuthApplications": "OAuth 應用程式",
+  "uiText.jellyfinPluginOAuth": "Jellyfin 插件 OAuth",
+  "uiText.createAStandaloneOAuthClientForTheJellyfinPluginThisDoesNotRequireAJellyfinMediaServerConnectionOrAccountLinking":
+    "為 Jellyfin 插件建立獨立的 OAuth 客戶端。這不需要 Jellyfin 媒體伺服器連線或帳戶連結。",
+  "uiText.oAuthClient": "OAuth 客戶端：",
+  "uiText.automaticAccountLinking": "自動帳戶連結：",
+  "uiText.accountLinkingCannotUseThisPublicURL": "帳戶連結無法使用此公開 URL：",
+  "uiText.thePluginStillSignsInItGrantsLibraryAccessOnlyUntilThisIsFixed":
+    "插件仍可登入；在修正此問題前，它只會授予媒體庫存取權。",
+  "uiText.moreThanOneOAuthClientIsRegisteredAsTheJellyfinPluginDeleteAllButOneBeforeThePluginSignsIn":
+    "有多個 OAuth 客戶端註冊為 Jellyfin 插件。在插件登入前請只保留一個，刪除其餘的。",
+  "uiText.thisClientHasNoCallbackURLRegisteredEditItToAddThePluginCallback":
+    "此客戶端沒有註冊回呼 URL。請編輯它以新增插件回呼。",
+  "uiText.publicJellyfinBaseURL": "公開的 Jellyfin 基礎 URL",
+  "uiText.createJellyfinPluginClient": "建立 Jellyfin 插件客戶端",
+  "uiText.jellyfinPluginOAuthClientReconciliationPending":
+    "Jellyfin 插件 OAuth 客戶端核對待處理",
+  "uiText.retryClientList": "重試客戶端清單",
+  "uiText.managedApplications": "受管理的應用程式",
+  "uiText.managedByScryer": "由 Scryer 管理",
+  "uiText.customApplications": "自訂應用程式",
+  "uiText.noCustomOAuthApplicationsAreRegistered":
+    "未註冊任何自訂 OAuth 應用程式。",
+  "uiText.displayName": "顯示名稱",
+  "uiText.hTTPSCallbackURLs": "HTTPS 回呼 URL",
+  "uiText.oneExactHTTPSURLPerLine": "每行一個完整的 HTTPS URL。",
+  "uiText.multiFactorAuthentication": "多重要素驗證",
+  "uiText.local": "· 本機",
+  "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup":
+    "選取的 Emby Connect 用戶必須是本機管理員才能進行設定。",
+  "uiText.embyConnectUsernameOrEmail": "Emby Connect 用戶名稱或電子郵件",
+  "uiText.embyServer": "Emby 伺服器",
+  "uiText.remote": "· 遠端",
+  "uiText.allowUsersToSignInThroughEmbyConnect":
+    "允許用戶透過 Emby Connect 登入",
+  "uiText.testConnect": "測試 Connect",
+  "uiText.defaultPermissions": "預設權限",
+  "uiText.allowed": "允許",
+  "uiText.denied": "拒絕",
+  "uiText.aPIKeys": "API 密鑰",
+  "uiText.copyThisKeyNow": "請立即複製此密鑰",
+  "uiText.forYourSecurityScryerWillNotDisplayItAgain":
+    "為了您的安全，Scryer 不會再次顯示它。",
+  "uiText.copyKey": "複製密鑰",
+  "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
+    "目前的安全性政策已停用 API 密鑰建立。",
+  "uiText.loadingAPIKeys": "正在載入 API 密鑰…",
+  "uiText.noAPIKeysYet": "尚無 API 密鑰。",
+  "uiText.expires": "到期",
+  "uiText.sponsorButton": "贊助按鈕",
+  "uiText.showTheSponsorLinkInTheNavigationFooter": "在導覽頁尾顯示贊助連結。",
+  "uiText.connectedApps": "已連結的應用程式",
+  "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
+    "獲授權以您的身分存取 Scryer 的 OAuth 整合。",
+  "uiText.noConnectedApps": "沒有已連結的應用程式。",
+  "uiText.authorized": "授權時間：",
+  "uiText.lastUsed": "上次使用：",
+  "uiText.revoke": "撤銷",
+  "uiText.linkEmbyAccount": "連結 Emby 帳戶",
+  "uiText.verifyAccountSecurity": "驗證帳戶安全性",
+  "uiText.verifyACurrentFactorBeforeManagingPasskeysTOTPOrRecoveryCodes":
+    "管理通行密鑰、TOTP 或復原代碼前，請先驗證目前的一項驗證要素。",
+  "uiText.tOTPOrRecoveryCode": "TOTP 或復原代碼",
+  "uiText.verifyPassword": "驗證密碼",
+  "uiText.verifyWithPasskey": "以通行密鑰驗證",
+  "uiText.verifyCode": "驗證代碼",
+  "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
+    "此帳戶沒有可用的重新驗證要素。請登出後重新登入，再重試帳戶安全性變更。",
+  "uiText.managedByThePackAuthor": "由規則包作者管理。",
+  "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
+    "若要通知媒體伺服器（例如 Jellyfin），請先建立",
+  "uiText.mediaServerConnection": "媒體伺服器連線",
+  "uiText.enterDetailsManually": "手動輸入詳細資料",
+  "uiText.bundle": "套件",
+  "uiText.filesystem": "檔案系統",
+  "uiText.serviceHealth": "服務健康狀態",
+  "uiText.datastore": "資料存放區",
+  "uiText.migration": "移轉",
+  "uiText.indexerStatsLast24h": "索引器統計（過去 24 小時）",
+  "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
+    "計數涵蓋 Scryer 傳送的請求。Prowlarr 子項計數不包含 Prowlarr 內部發出的請求。",
+  "uiText.lastQuery": "上次查詢：",
+  "uiText.observedCallsToday": "今日觀察到的呼叫：",
+  "uiText.since": "(自",
+  "uiText.observedSince": "觀察起始",
+  "uiText.searchRuns": "搜尋執行：",
+  "uiText.failed": "失敗)",
+  "uiText.providerAPIUsage": "提供者 API 用量：",
+  "uiText.providerGrabUsage": "提供者抓取用量：",
+  "uiText.noIndexerActivityInTheLast24Hours": "過去 24 小時沒有索引器活動。",
+  "uiText.eventsLoaded": "個事件已載入",
+  "uiText.movie": "電影",
+  "uiText.wantedItem": "待尋項目",
+  "uiText.confirmItSYou": "確認是您本人",
+  "uiText.completeAnEnrolledAuthenticationFactorToFinishSigningIn":
+    "完成一項已註冊的驗證要素以完成登入。",
+  "uiText.useAnAuthenticatorOrRecoveryCodeInstead": "改用驗證器或復原代碼",
+  "uiText.canTUseYourPasskeyContactAnAdministratorToRecoverYourAccount":
+    "無法使用通行密鑰？請聯絡管理員以復原您的帳戶。",
+  "uiText.backToSignIn": "返回登入",
+  "uiText.protectYourAccountWithAPasskeyOrAnAuthenticatorApp":
+    "使用通行密鑰或驗證器應用程式保護您的帳戶。",
+  "uiText.createAPasskey": "建立通行密鑰",
+  "uiText.useAnAuthenticatorAppInstead": "改用驗證器應用程式",
+  "uiText.keepMeSignedIn": "保持登入",
+  "uiText.signInWithEmby": "以 Emby 登入",
+  "uiText.completingAuthorization": "正在完成授權…",
+  "uiText.scopes": "範圍",
+  "uiText.libraryAccess": "媒體庫存取權",
+  "uiText.jellyfinAccountLinking": "Jellyfin 帳戶連結",
+  "uiText.accountLinkingNotGrantedNoEligibleJellyfinConnection":
+    "未授予帳戶連結：沒有符合條件的 Jellyfin 連線。",
+  "uiText.retryValidation": "重試驗證",
+  "uiText.deny": "拒絕",
+  "uiText.isReadyToApply": "已可套用。",
+  "uiText.installedRulePacks": "已安裝的規則包",
+  "uiText.pack": "規則包",
+  "uiText.lastUpdated": "上次更新",
+  "uiText.autoUpdate": "自動更新",
+  "uiText.available": "可用",
+  "uiText.updateFailed": "更新失敗",
+  "uiText.check": "檢查",
+  "uiText.removedUpstream": "已從上游移除",
+  "uiText.serviceIsRestarting": "服務正在重新啟動…",
+  "uiText.noArt": "無圖片",
+  "uiText.loadingView": "正在載入檢視…",
+  "uiText.loadingLibrary": "正在載入媒體庫...",
+  "uiText.checkingYourTitlesAndLibrarySetup": "正在檢查您的作品與媒體庫設定。",
+  "uiText.currentDownload": "目前下載：",
+  "uiText.state": "狀態：",
+  "uiText.pageNotFound": "找不到頁面",
+  "uiText.thePageYouRequestedDoesNotExist": "您要求的頁面不存在。",
+  "uiText.goToHome": "前往首頁",
+  "uiText.liveServiceOutput": "即時服務輸出",
+  "uiText.buffered": "已緩衝",
+  "uiText.line": "行",
+  "uiText.shown": "已顯示 ·",
+  "uiText.matching": "符合",
+  "uiText.noLogsAvailableYet": "尚無可用的記錄。",
+  "uiText.thisLegacyTextLogLineHasNoJSONEventPayload":
+    "此舊版文字記錄行沒有 JSON 事件內容。",
+  "uiText.aPIExplorerIsUnavailable": "無法使用 API 瀏覽器。",
+  "uiText.home": "首頁",
+  "uiText.managedTRaSHGuides": "受管理的 TRaSH Guides",
+  "uiText.scoreOnlyLocalePackFor": "僅評分的語系規則包，適用於",
+  "routeError.notFoundDetail": "您要找的頁面不存在或已被移動。",
+  "routeError.requestFailed": "請求失敗",
+  "routeError.serverStatus": "伺服器傳回錯誤（{{status}}）。",
+  "routeError.somethingWrong": "發生錯誤",
+  "routeError.unexpected": "未預期的錯誤",
+  "routeError.unknownDetail": "載入此頁面時發生不明錯誤。",
+  "auth.embyConnectMode": "Emby Connect",
+  "rules.previewSavedSafety":
+    "僅為評分預覽。這不會儲存此規則、允許下載或建立紀錄。",
+  "rules.previewDraftSafety":
+    "僅為評分預覽。這不會儲存此草稿、允許下載或建立紀錄。",
+  "uiAttr.18_and_over": "18 歲以上",
+  "uiAttr.My_Indexer": "我的索引器",
+  "uiAttr.Select_provider": "選取提供者",
+  "uiAttr.My_Download_Client": "我的下載客戶端",
+  "uiAttr.Social_links": "社群連結",
+  "uiAttr.Cancel_import": "取消導入",
+  "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
+    "這會停止隊列中或進行中的導入。來源檔案會保留，只會移除暫時的導入輸出。",
+  "uiAttr.Calendar_monitoring_filter": "行事曆監控篩選",
+  "uiAttr.Calendar_media_types": "行事曆媒體類型",
+  "uiAttr.Refresh_requests": "重新整理請求",
+  "uiAttr.Request_filters": "請求篩選條件",
+  "uiAttr.Level": "層級",
+  "uiAttr.Filter_log_text": "篩選記錄文字...",
+  "uiAttr.App": "應用程式",
+  "uiAttr.Replace_in_progress_download": "要取代進行中的下載嗎？",
+  "uiAttr.API_explorer": "API 瀏覽器",
+  "uiAttr.Search_movies_shows_and_anime": "搜尋電影、節目與動漫",
+  "uiAttr.Library_title": "媒體庫作品",
+  "uiAttr.Episode": "集",
+  "uiAttr.Unknown": "不明",
+  "uiAttr.New_API_key": "新增 API 密鑰",
+  "uiAttr.e_g_Home_automation": "例如：智慧家庭",
+  "uiAttr.Expires": "到期",
+  "uiAttr.Revoke_API_key": "要撤銷 API 密鑰嗎？",
+  "uiAttr.Copy_Jellyfin_plugin_callback_URL": "複製 Jellyfin 插件回呼 URL",
+  "uiAttr.Example_integration": "範例整合",
+  "uiAttr.Enabled": "已啟用",
+  "uiAttr.Disabling_immediately_revokes_all_existing_grants_and_tokens_for_this_application":
+    "停用會立即撤銷此應用程式所有現有的授權與權杖。",
+  "uiAttr.Delete_OAuth_application": "要刪除 OAuth 應用程式嗎？",
+  "uiAttr.Deleting_this_application_immediately_revokes_its_existing_OAuth_grants_and_tokens_This_cannot_be_undone":
+    "刪除此應用程式會立即撤銷其現有的 OAuth 授權與權杖。此動作無法復原。",
+  "uiAttr.Copy_OAuth_client_ID": "複製 OAuth 客戶端 ID",
+  "uiAttr.Current_password": "目前的密碼",
+  "uiAttr.TOTP_or_recovery_code": "TOTP 或復原代碼",
+  "uiAttr.Restrict_API_keys_to_system_settings_users":
+    "僅限具系統設定權限的用戶使用 API 密鑰",
+  "uiAttr.Require_MFA_for_Emby_login": "Emby 登入需要 MFA",
+  "uiAttr.Show_Sponsor_button": "顯示贊助按鈕",
+  "uiAttr.Permissions": "權限",
+  "uiAttr.Block_releases_over_100_GiB": "封鎖超過 100 GiB 的發行",
+  "uiAttr.My_Webhook": "我的 Webhook",
+  "uiAttr.Installed_rule_packs": "已安裝的規則包",
+  "uiAttr.Apply_rule_pack_update": "套用規則包更新",
+  "uiAttr.Uninstall_rule_pack": "解除安裝規則包",
+  "uiAttr.Select_a_server": "選取伺服器",
+  "uiAttr.Preparing_authorization": "正在準備授權",
+  "uiAttr.Granted_scopes": "已授予的範圍",
+  "uiAttr.Authenticator_or_recovery_code": "驗證器或復原代碼",
+  "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
+    "請輸入驗證器應用程式中的代碼或復原代碼。",
+  "catalog.summary.movie": "{{formattedCount}} 個作品",
+  "catalog.summary.movies": "{{formattedCount}} 個作品",
+  "catalog.summary.series": "{{formattedCount}} 部劇集",
+  "catalog.summary.anime": "{{formattedCount}} 部動漫",
+  "setup.sourceImportProgress": "正在導入來源",
   "setup.sourceImportInvalidRequest":
     "所選來源無法使用。請重新整理來源偵測後再選擇。",
   "setup.sourceImportSelectionChanged":
     "已提交的來源選擇無法更改。請在摘要中重試失敗的來源。",
-  "setup.sourceImportNotOwned": "此來源匯入不適用於你的帳戶。",
-  "setup.sourceImportQueueFull": "來源匯入容量已滿。請在其他匯入完成後重試。",
-  "setup.sourceImportActive": "此來源匯入仍在進行中。",
+  "setup.sourceImportNotOwned": "此來源導入不適用於你的帳戶。",
+  "setup.sourceImportQueueFull": "來源導入容量已滿。請在其他導入完成後重試。",
+  "setup.sourceImportActive": "此來源導入仍在進行中。",
   "setup.sourceImportNotRetryable": "只有失敗或中斷的來源才能重試或略過。",
   "setup.sourceImportUnresolved": "完成設定前，請重試或明確略過未解決的來源。",
   "setup.sourceImportCredentialRequired": "繼續之前請輸入來源憑證。",
   "setup.sourceImportConfigConflict": "預留的設定已更改。重試前請檢查該來源。",
   "setup.sourceImportSourceNotReady": "繼續之前請等待來源偵測完成。",
   "setup.sourceImportResume": "重新連接進度",
-  "setup.sourceImportLoading": "正在載入來源匯入進度",
+  "setup.sourceImportLoading": "正在載入來源導入進度",
   "setup.sourceImportCredential": "{{name}} 的更正憑證",
   "setup.sourceImportRetry": "重試失敗的來源",
   "setup.sourceImportSkip": "略過此來源",
@@ -6582,16 +12420,16 @@ const zh_HK: LocaleDictionary = {
   "setup.sourceImportState.installing": "正在安裝提供者",
   "setup.sourceImportState.checking": "正在檢查連線",
   "setup.sourceImportState.saving": "正在儲存設定",
-  "setup.sourceImportState.succeeded": "已匯入",
+  "setup.sourceImportState.succeeded": "已導入",
   "setup.sourceImportState.failed": "失敗",
   "setup.sourceImportState.interrupted": "已中斷",
   "setup.sourceImportState.skipped": "已略過",
   "qualityProfile.decisionOrder": "判定次序",
   "qualityProfile.decisionOrderInfo":
     "當兩個發佈都符合此設定檔時，Scryer 會由上而下檢查這些步驟。第一個能區分它們的步驟作出決定。評分一律最後決定。",
-  "qualityProfile.decisionGateQualityTier": "品質等級",
+  "qualityProfile.decisionGateQualityTier": "質素等級",
   "qualityProfile.decisionGateQualityTierDescription":
-    "在此設定檔的品質偏好中排名較高之等級的發佈勝出。",
+    "在此設定檔的質素偏好中排名較高之等級的發佈勝出。",
   "qualityProfile.decisionGateRevision": "PROPER/REPACK",
   "qualityProfile.decisionGateRevisionDescription":
     "在同一等級及同一發佈組別內，較新的 PROPER 或 REPACK 勝出。",
@@ -6613,17 +12451,17 @@ const zh_HK: LocaleDictionary = {
   "qualityProfile.decisionAvailableSteps": "未使用的步驟",
   "qualityProfile.decisionAllStepsInUse": "所有步驟均已使用。",
   "qualityProfile.decisionWarningTierAbsent":
-    "沒有品質等級步驟時，較低等級的發佈可能取代較高等級的檔案，而截止等級亦不適用。只有截止評分會停止尋找升級；若也沒有截止評分，設定檔在有檔案後即視為滿足。",
+    "沒有質素等級步驟時，較低等級的發佈可能取代較高等級的檔案，而截止等級亦不適用。只有截止評分會停止尋找升級；若也沒有截止評分，設定檔在有檔案後即視為滿足。",
   "qualityProfile.decisionNoteTierBelowLanguage":
-    "語言步驟位於品質等級之前，因此偏好語言的較低等級發佈可能取代較高等級的檔案。",
+    "語言步驟位於質素等級之前，因此偏好語言的較低等級發佈可能取代較高等級的檔案。",
   "qualityProfile.decisionNoteRevisionAbsent":
     "沒有 PROPER/REPACK 步驟時，PROPER 及 REPACK 發佈不會自動獲得優先。評分規則仍可為其加分。",
   "qualityProfile.decisionNoteLanguageGates":
     "只有當媒體庫設定了偏好或選用音訊語言時，語言步驟才會生效。",
   "qualityProfile.cutoffTierNotApplicable":
-    "判定次序中沒有品質等級步驟時不適用。",
+    "判定次序中沒有質素等級步驟時不適用。",
   "error.reason.INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE":
-    "在品質設定檔的判定次序中，每個步驟只可出現一次。",
+    "在質素設定檔的判定次序中，每個步驟只可出現一次。",
   "qualityProfile.decidedBy": "決定步驟：{{step}}",
   "qualityProfile.cutoffScore": "截止評分",
   "qualityProfile.cutoffScoreInfo":
@@ -6708,7 +12546,7 @@ const zh_HK: LocaleDictionary = {
     "關注 Trakt 或你的 Plex 待看清單等來源的列表。Scryer 會保持同步，並為你加入或請求其中的影視。",
   "tours.onboarding.activity.title": "活動",
   "tours.onboarding.activity.body":
-    "即時顯示下載和匯入，以及需要你決定的事項。",
+    "即時顯示下載和導入，以及需要你決定的事項。",
   "tours.onboarding.indexers.title": "索引器和下載客戶端",
   "tours.onboarding.indexers.body":
     "Scryer 至少需要一個索引器來尋找發佈，亦需要一個下載客戶端來下載。下載客戶端就在下方。",
@@ -6721,10 +12559,10 @@ const zh_HK: LocaleDictionary = {
     "規則為發佈評分，讓 Scryer 優先選擇你想要的，略過你不想要的。",
   "tours.onboarding.mediaServers.title": "媒體伺服器",
   "tours.onboarding.mediaServers.body":
-    "連接 Jellyfin / Silo、Plex 或 Emby，Scryer 便能知道你看過甚麼。如要在 Scryer 匯入後重新整理伺服器，亦需在「插件」中安裝該伺服器的插件。",
+    "連接 Jellyfin / Silo、Plex 或 Emby，Scryer 便能知道你看過甚麼。如要在 Scryer 導入後重新整理伺服器，亦需在「插件」中安裝該伺服器的插件。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
-    "在你希望的地方得知擷取、匯入以及需要處理的事項。服務可從這個「插件」面板加入。Jellyfin / Silo、Plex 和 Emby 也在這裡：即使已在「媒體伺服器」中連接，亦需從這個面板安裝該伺服器的插件，匯入後伺服器才會重新整理。",
+    "在你希望的地方得知擷取、導入以及需要處理的事項。服務可從這個「插件」面板加入。Jellyfin / Silo、Plex 和 Emby 也在這裡：即使已在「媒體伺服器」中連接，亦需從這個面板安裝該伺服器的插件，導入後伺服器才會重新整理。",
   "tours.onboarding.plugins.title": "插件",
   "tours.onboarding.plugins.body":
     "插件可加入索引器、下載客戶端和通知服務。在這裏安裝和更新它們。",
@@ -6741,7 +12579,7 @@ const zh_HK: LocaleDictionary = {
     "{{names}} 會保留其名稱，檔案亦會留在磁碟上。",
   "deletePreview.linkedFilm.bothNames": "移除兩個名稱",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "同時刪除 {{names}} 及其檔案。檔案會從磁碟移除。",
+    "同時移除 {{names}} 的電影檔案，該項目會保留在媒體庫中。檔案會從磁碟移除。",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "同時刪除 {{names}} 的電影檔案。兩個項目都會保留。",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -6779,7 +12617,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.FILM_LINK_RECORD_FAILED":
     "檔案已在磁碟上共用，但其記錄無法儲存。新名稱已保留。",
   "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
-    "另一個項目的品質設定檔不接受此檔案，因此保留了自己的檔案。",
+    "另一個項目的質素設定檔不接受此檔案，因此保留了自己的檔案。",
   "error.reason.FILM_LINK_FACET_DISABLED":
     "另一個項目的類別已關閉，因此其檔案保持不變。",
   "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
@@ -6801,6 +12639,25 @@ const zh_HK: LocaleDictionary = {
     "由於意外錯誤，無法處理共用的電影檔案。",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "這會取代該標題中已標記為損壞的檔案，因此需等待審核。",
+  "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE": "此回報不適用所選的動作。",
+  "error.reason.MEDIA_RECYCLE_FAILED": "無法刪除檔案。",
+  "error.reason.MEDIA_DETAILS_TOO_LONG": "詳細資料過長。最多 4096 個字元。",
+  "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
+    "原因為「其他問題」時，請描述問題。",
+  "error.reason.MEDIA_REASON_UNKNOWN": "無法辨識該回報原因。",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
+    "此檔案還有其他硬連結，刪除它並不會釋放空間。請改為標記為不良。",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
+    "此檔案與其下載副本互為硬連結。請刪除兩個名稱，或取消。",
+  "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
+    "此平台不支援刪除被回報的檔案。請改為標記為不良。",
+  "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
+    "此項目是已被標記為其作品不良檔案的檔案。確認後會還原並取消標記。",
+  "settings.posterOverlays.pushItemSeasons": "季度海報：",
+  "settings.posterOverlays.pushItemEpisodes": "單集標題卡：",
+  "settings.posterOverlays.pushItemBadged": "附倒數：{{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "伺服器不支援：{{count}}",
+  "settings.posterOverlays.pushItemSkipped": "已略過：{{count}}",
 };
 
 export default zh_HK;

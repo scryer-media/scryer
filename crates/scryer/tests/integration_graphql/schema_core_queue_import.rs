@@ -3313,7 +3313,10 @@ async fn graphql_introspection_exposes_wanted_enums() {
         .iter()
         .filter_map(|value| value["name"].as_str())
         .collect();
-    assert_eq!(wanted_kind_names, vec!["MISSING", "CUTOFF_UPGRADE"]);
+    assert_eq!(
+        wanted_kind_names,
+        vec!["MISSING", "CUTOFF_UPGRADE", "AWAITING_AVAILABILITY"]
+    );
 }
 
 #[tokio::test]

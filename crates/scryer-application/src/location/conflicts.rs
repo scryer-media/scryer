@@ -3364,6 +3364,7 @@ impl AppUseCase {
                             replacement_path: None,
                             episode_ids: None,
                             media_row,
+                            link_target: None,
                         };
                         if linked {
                             let prepared = match disposal_index

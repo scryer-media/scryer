@@ -4,6 +4,8 @@
 @import "./palettes.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Devices without a hover pointer (touch): affordances hover would reveal stay visible. */
+@custom-variant no-hover (@media (hover: none));
 
 @theme {
   --radius: 0.625rem;

@@ -133,7 +133,7 @@ impl HttpTitleImageProcessor {
         }
     }
 
-    async fn fetch_source(
+    pub(crate) async fn fetch_source(
         &self,
         source_url: &str,
     ) -> AppResult<(String, Vec<u8>, Option<String>, Option<String>)> {
@@ -239,6 +239,62 @@ impl HttpTitleImageProcessor {
         Ok((source_url, bytes, etag, last_modified))
     }
 
+    /// One processor for the whole process, so title artwork and poster
+    /// overlays share the one artwork pool.
+    pub fn shared() -> Self {
+        static SHARED: std::sync::OnceLock<HttpTitleImageProcessor> = std::sync::OnceLock::new();
+        SHARED.get_or_init(Self::new).clone()
+    }
+
+    /// Whether AVIF variants are built. When off, no variants are stored
+    /// and the source is what gets served.
+    pub fn avif_enabled(&self) -> bool {
+        self.avif_enabled
+    }
+
+    /// Run CPU work on the artwork pool, starting it with two workers if
+    /// title artwork has not configured it yet. A panic fails only this job.
+    pub async fn run_on_artwork_pool<T, F>(&self, what: &'static str, work: F) -> AppResult<T>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> AppResult<T> + Send + 'static,
+    {
+        let existing = self.encoding_pool.read().await.clone();
+        let pool = match existing {
+            Some(pool) => pool,
+            None => {
+                let mut slot = self.encoding_pool.write().await;
+                match slot.clone() {
+                    Some(pool) => pool,
+                    None => {
+                        let pool = tokio::task::spawn_blocking(|| artwork_pool(2))
+                            .await
+                            .map_err(|error| {
+                                AppError::Repository(format!(
+                                    "artwork pool startup failed: {error}"
+                                ))
+                            })??;
+                        let pool = Arc::new(pool);
+                        *slot = Some(pool.clone());
+                        pool
+                    }
+                }
+            }
+        };
+        let (send, receive) = tokio::sync::oneshot::channel();
+        pool.spawn(move || {
+            if send.is_closed() {
+                return;
+            }
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
+                .unwrap_or_else(|_| Err(AppError::Repository(format!("{what} panicked"))));
+            let _ = send.send(result);
+        });
+        receive
+            .await
+            .map_err(|error| AppError::Repository(format!("{what} was dropped: {error}")))?
+    }
+
     fn process_bytes(
         &self,
         kind: TitleImageKind,
@@ -248,34 +304,8 @@ impl HttpTitleImageProcessor {
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let guessed_format = image::guess_format(bytes).map_err(|err| {
-            AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
-                format!("failed to detect image format: {err}"),
-            )
-        })?;
-        let source_format =
-            SupportedImageFormat::from_image_format(guessed_format).ok_or_else(|| {
-                AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
-                    "unsupported image format".to_string(),
-                )
-            })?;
-        let max_pixels = source_pixel_limit();
-        refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
-        let decoded = decode_source_image(bytes, guessed_format, max_pixels)?;
-        // Converting by value frees the decoded buffer as soon as the RGBA
-        // copy exists, and costs nothing when the decode is RGBA already.
-        let rgba =
-            apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
+        let (source_format, rgba) = decode_artwork_with_format(bytes)?;
         let (source_width, source_height) = rgba.dimensions();
-
-        if source_width == 0 || source_height == 0 {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
-                "image dimensions must be non-zero".to_string(),
-            ));
-        }
 
         let variants = if self.avif_enabled {
             build_requested_variants(&rgba, &variant_specs)?
@@ -307,6 +337,42 @@ impl HttpTitleImageProcessor {
         artwork_pool(2)?
             .install(|| self.process_bytes(kind, source_url, bytes, None, None, variant_specs))
     }
+}
+
+/// Decode artwork the way the poster pipeline does: detected format, the
+/// pixel limit checked before and during decoding, EXIF orientation
+/// applied, as RGBA.
+pub(crate) fn decode_artwork(bytes: &[u8]) -> AppResult<RgbaImage> {
+    decode_artwork_with_format(bytes).map(|(_, rgba)| rgba)
+}
+
+fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, RgbaImage)> {
+    let guessed_format = image::guess_format(bytes).map_err(|err| {
+        AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
+            format!("failed to detect image format: {err}"),
+        )
+    })?;
+    let source_format =
+        SupportedImageFormat::from_image_format(guessed_format).ok_or_else(|| {
+            AppError::validation_refused(
+                crate::error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
+                "unsupported image format".to_string(),
+            )
+        })?;
+    let max_pixels = source_pixel_limit();
+    refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
+    let decoded = decode_source_image(bytes, guessed_format, max_pixels)?;
+    // Converting by value frees the decoded buffer as soon as the RGBA
+    // copy exists, and costs nothing when the decode is RGBA already.
+    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
+    if rgba.width() == 0 || rgba.height() == 0 {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
+            "image dimensions must be non-zero".to_string(),
+        ));
+    }
+    Ok((source_format, rgba))
 }
 
 /// Reads a title image body, refusing it once it passes `max_source_bytes`
@@ -526,7 +592,7 @@ fn build_requested_variants(
     Ok(variants)
 }
 
-fn build_width_variant(
+pub(crate) fn build_width_variant(
     rgba: &RgbaImage,
     variant_key: &str,
     target_width: u32,
@@ -553,7 +619,11 @@ fn build_width_variant(
     })
 }
 
-fn resize_rgba_linear_box(image: &RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
+pub(crate) fn resize_rgba_linear_box(
+    image: &RgbaImage,
+    width: u32,
+    height: u32,
+) -> AppResult<RgbaImage> {
     let linear = rgba_to_premultiplied_linear(image);
     let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
         .map_err(|err| AppError::Repository(format!("failed to prepare resize source: {err}")))?;
@@ -629,7 +699,22 @@ fn linear_to_srgb_u8(value: f32) -> u8 {
     (channel.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
+/// AVIF at the poster pipeline's speed and quality, with `exif` attached
+/// when given. Runs on an artwork worker only.
+pub(crate) fn encode_artwork_avif(image: &RgbaImage, exif: Option<Vec<u8>>) -> AppResult<Vec<u8>> {
+    encode_avif_inner(image, AVIF_SPEED, AVIF_QUALITY, exif)
+}
+
 fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> {
+    encode_avif_inner(image, speed, quality, None)
+}
+
+fn encode_avif_inner(
+    image: &RgbaImage,
+    speed: u8,
+    quality: u8,
+    exif: Option<Vec<u8>>,
+) -> AppResult<Vec<u8>> {
     if !std::thread::current()
         .name()
         .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX))
@@ -639,9 +724,15 @@ fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> 
         ));
     }
     let mut bytes = Vec::new();
-    AvifEncoder::new_with_speed_quality(&mut bytes, speed, quality)
+    let mut encoder = AvifEncoder::new_with_speed_quality(&mut bytes, speed, quality)
         // None keeps ravif/rav1e's nested Rayon work in our current pool.
-        .with_num_threads(None)
+        .with_num_threads(None);
+    if let Some(exif) = exif {
+        encoder
+            .set_exif_metadata(exif)
+            .map_err(|err| AppError::Repository(format!("failed to attach AVIF EXIF: {err}")))?;
+    }
+    encoder
         .write_image(
             image.as_raw(),
             image.width(),
@@ -652,7 +743,7 @@ fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> 
     Ok(bytes)
 }
 
-fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
+pub(crate) fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
     if target_width >= source_width {
         source_height
     } else {

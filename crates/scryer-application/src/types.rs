@@ -56,6 +56,17 @@ pub enum MovieAvailabilityStatus {
     Unknown,
 }
 
+impl MovieAvailabilityStatus {
+    /// The status as the API reports it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Available => "available",
+            Self::Waiting => "waiting",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieAvailabilityDecision {
     pub status: MovieAvailabilityStatus,
@@ -1309,6 +1320,23 @@ pub enum DownloadHistorySortKey {
 pub enum SortDirection {
     Asc,
     Desc,
+}
+
+impl SortDirection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Asc => "asc",
+            Self::Desc => "desc",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim() {
+            "asc" => Some(Self::Asc),
+            "desc" => Some(Self::Desc),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4346,15 +4374,19 @@ pub struct CutoffUnmetQualitySummary {
     pub quality_tier: String,
 }
 
-/// The two derived acquisition-target kinds. `Missing` scopes have
-/// no primary file; `CutoffUpgrade` scopes have a file whose quality is strictly
-/// below the effective profile cutoff. Both converge the same way — they differ
-/// only in which derived query produces them and in recency lane (upgrades are
-/// always cold: the file already plays).
+/// The two derived acquisition-target kinds, and the movies search waits on.
+/// `Missing` scopes have no primary file; `CutoffUpgrade` scopes have a file
+/// whose quality is strictly below the effective profile cutoff. Both converge
+/// the same way — they differ only in which derived query produces them and in
+/// recency lane (upgrades are always cold: the file already plays).
+/// `AwaitingAvailability` lists the monitored movies with no file whose
+/// availability gate has not opened; they are not targets, so nothing searches
+/// them until they become `Missing`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WantedKind {
     Missing,
     CutoffUpgrade,
+    AwaitingAvailability,
 }
 
 impl WantedKind {
@@ -4362,6 +4394,7 @@ impl WantedKind {
         match self {
             Self::Missing => "missing",
             Self::CutoffUpgrade => "cutoff_upgrade",
+            Self::AwaitingAvailability => "awaiting_availability",
         }
     }
 
@@ -4369,6 +4402,7 @@ impl WantedKind {
         match value.trim().to_ascii_lowercase().as_str() {
             "missing" => Some(Self::Missing),
             "cutoff_upgrade" => Some(Self::CutoffUpgrade),
+            "awaiting_availability" => Some(Self::AwaitingAvailability),
             _ => None,
         }
     }
@@ -5129,11 +5163,21 @@ pub struct UiTableColumnSetting {
     pub visible: bool,
 }
 
+/// The order a catalog is listed in. The key names a title sort the web
+/// offers, kept as the web's identifier like a column id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiCatalogSort {
+    pub key: String,
+    pub direction: SortDirection,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiCatalogViewSetting {
     pub device_class: UiDeviceClass,
     pub facet: UiSettingsFacet,
     pub view_mode: UiCatalogViewMode,
+    /// `None` when no sort was saved; the web then uses its default.
+    pub sort: Option<UiCatalogSort>,
 }
 
 /// Saves one device class and facet's catalog layout without touching the others.
@@ -5143,6 +5187,9 @@ pub struct UiCatalogViewUpdate {
     pub facet: UiSettingsFacet,
     /// `None` keeps the stored view mode.
     pub view_mode: Option<UiCatalogViewMode>,
+    /// `None` keeps the stored sort. A sort alone updates a saved layout; a
+    /// layout is created with a view mode.
+    pub sort: Option<UiCatalogSort>,
     /// `None` keeps the stored columns; a list replaces every column row of this
     /// device class and facet.
     pub columns: Option<Vec<UiTableColumnSetting>>,

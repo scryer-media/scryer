@@ -440,62 +440,85 @@ fn request_covers_series_scopes(
     }
 }
 
-impl AppUseCase {
-    /// Reporting a file takes the access requesting does. Manage Titles
-    /// holds that access, though the strict Request check leaves it out
-    /// because a title manager adds titles instead of requesting them.
-    async fn require_media_issue_reporter(&self, actor: &User, library_id: &str) -> AppResult<()> {
-        let authorization = self.authorization_for_actor(actor).await?;
-        if [LibraryPermission::Request, LibraryPermission::ManageTitles]
-            .into_iter()
-            .any(|permission| {
-                crate::authorization::effective_library_permission(
-                    &authorization,
-                    library_id,
-                    permission,
-                )
-            })
-        {
-            Ok(())
-        } else {
-            Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
-                "You do not have access to this library".to_string(),
-            ))
-        }
-    }
+/// Reporting a file takes the access requesting does. Manage Titles holds
+/// that access, though the strict Request check leaves it out because a title
+/// manager adds titles instead of requesting them.
+fn can_report_in_library(
+    authorization: &scryer_domain::UserAuthorization,
+    library_id: &str,
+) -> bool {
+    [LibraryPermission::Request, LibraryPermission::ManageTitles]
+        .into_iter()
+        .any(|permission| {
+            crate::authorization::effective_library_permission(
+                authorization,
+                library_id,
+                permission,
+            )
+        })
+}
 
+/// Whether the actor can report a file in any library: one it is granted by
+/// name, or any other through its default library access.
+fn can_report_in_some_library(authorization: &scryer_domain::UserAuthorization) -> bool {
+    if authorization
+        .libraries
+        .keys()
+        .any(|library_id| can_report_in_library(authorization, library_id))
+    {
+        return true;
+    }
+    let unnamed = scryer_domain::UserAuthorization {
+        libraries: std::collections::HashMap::new(),
+        ..authorization.clone()
+    };
+    can_report_in_library(&unnamed, "")
+}
+
+impl AppUseCase {
+    /// The file the actor may report, its title, library and episodes.
+    ///
+    /// A caller who can report in no library is refused access whether or
+    /// not the file exists. A caller who can report somewhere is told a file
+    /// in a library they cannot report in is not found, the same answer a
+    /// missing file gets. Either way the answer never tells an existing file
+    /// from a missing one, and the check reads nothing per item.
     async fn resolve_media_issue_target(
         &self,
         actor: &User,
         media_file_id: &str,
     ) -> AppResult<(TitleMediaFile, Title, Library, Vec<String>)> {
+        let authorization = self.authorization_for_actor(actor).await?;
+        if !can_report_in_some_library(&authorization) {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+        let not_found = || {
+            AppError::not_found_reason(
+                crate::error_reasons::media::FILE_NOT_FOUND,
+                "media file not found",
+            )
+        };
         let file = self
             .services
             .library
             .media_files
             .get_media_file_by_id(media_file_id.trim())
             .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::media::FILE_NOT_FOUND,
-                    "media file not found",
-                )
-            })?;
+            .ok_or_else(not_found)?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&file.title_id)
             .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    "title not found",
-                )
-            })?;
-        self.require_media_issue_reporter(actor, &title.library_id)
-            .await?;
+            // A file whose title is gone answers as a missing file does.
+            .ok_or_else(not_found)?;
+        if !can_report_in_library(&authorization, &title.library_id) {
+            return Err(not_found());
+        }
         let library = self
             .services
             .catalog
@@ -870,25 +893,26 @@ impl AppUseCase {
         if !issue.reason.applies_title_wide() {
             return Ok(vec![reported.id.clone()]);
         }
+        let mut matched = vec![reported.id.clone()];
+        let Ok(size_bytes) = i64::try_from(issue.content.size_bytes) else {
+            return Ok(matched);
+        };
         let files = self
             .services
             .library
             .media_files
-            .list_media_files_for_title(&issue.title_id)
+            .list_title_media_file_paths_of_size(&issue.title_id, size_bytes)
             .await?;
-        let mut matched = vec![reported.id.clone()];
-        for file in files {
-            if file.id == reported.id
-                || u64::try_from(file.size_bytes).ok() != Some(issue.content.size_bytes)
-            {
+        for (file_id, file_path) in files {
+            if file_id == reported.id {
                 continue;
             }
-            let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
+            let path = crate::stored_paths::stored_path_to_path_buf(&file_path);
             let Ok(proof) = crate::fs_integrity::import_content_proof_async(&path).await else {
                 continue;
             };
             if content_matches_proof(&issue.content, &proof) {
-                matched.push(file.id);
+                matched.push(file_id);
             }
         }
         Ok(matched)
@@ -1452,20 +1476,8 @@ impl AppUseCase {
                     "the catalog now points to a different file; cleanup was not run",
                 ));
             }
-            let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
-            self.record_primary_promotion_candidate(
-                &mut promotions,
-                &issue.title_id,
-                &issue.media_file_id,
-            )
-            .await;
             self.delete_media_file_record_with_dependents(&file.id)
                 .await?;
-            self.finish_primary_promotion_batch(
-                &crate::domain_events::DomainEventActor::from(&actor),
-                promotions,
-            )
-            .await;
         }
         let outcome = self.queue_media_issue_replacement(&issue).await?;
         self.services
@@ -1476,7 +1488,7 @@ impl AppUseCase {
         Ok(())
     }
 
-    async fn queue_media_issue_replacement(
+    pub(crate) async fn queue_media_issue_replacement(
         &self,
         issue: &MediaIssue,
     ) -> AppResult<MediaIssueExecutionStatus> {
@@ -1493,15 +1505,15 @@ impl AppUseCase {
         };
         // Existing convergence rows carry the scheduler's download-target
         // configuration. Never create a target or resume a paused scope here.
+        // Every scope of the title is read: a long series holds more than
+        // any page, and the affected episodes can sit anywhere in it.
         let scope_states = self
             .services
             .workflow
             .acquisition_scope_states
-            .list_acquisition_scope_states(crate::AcquisitionScopeStatesQuery {
-                title_id: Some(issue.title_id.clone()),
-                limit: 500,
-                ..Default::default()
-            })
+            .list_acquisition_scope_states_for_title_ids_without_decisions(std::slice::from_ref(
+                &issue.title_id,
+            ))
             .await?;
         let wanted_episode_ids = if title.facet == MediaFacet::Movie {
             std::collections::HashSet::new()

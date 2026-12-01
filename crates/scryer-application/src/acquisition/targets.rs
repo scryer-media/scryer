@@ -130,12 +130,41 @@ pub struct AcquisitionTarget {
     pub hot_by_air_date: bool,
     /// Whether a primary file already occupies this scope.
     ///
-    /// The two derivations differ by exactly this: `derive_missing_targets`
+    /// The two derivations differ by exactly this: `derive_missing_targets_with_transitions`
     /// yields scopes with nothing on disk, `derive_cutoff_targets` yields scopes
     /// that have a file but sit below cutoff. Recording it here replaces reading
     /// `wanted_items.current_score.is_some()` as a proxy for "something landed",
     /// which was true in only one of that column's five lifecycle states.
     pub occupied: bool,
+}
+
+/// A monitored movie with no file that automatic search is waiting on: its
+/// availability gate has not opened. The Waiting view lists it with the reason
+/// it is held, but it is not a target, so no search acts on it.
+#[derive(Clone, Debug)]
+pub struct HeldMovie {
+    pub scope_key: String,
+    pub title_id: String,
+    pub library_id: String,
+    pub facet: MediaFacet,
+    pub availability: crate::types::MovieAvailabilityProjection,
+}
+
+/// Which side of the availability gate one missing derivation builds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MissingScopeSet {
+    /// The scopes search acts on: the walk, RSS and the Missing view.
+    Targets,
+    /// The movies held behind their availability gate, for the Waiting view.
+    HeldMovies,
+}
+
+/// The missing scopes of one derivation: the targets search acts on, or the
+/// movies it is waiting on, as its [`MissingScopeSet`] asks.
+#[derive(Clone, Debug, Default)]
+struct MissingScopes {
+    targets: Vec<AcquisitionTarget>,
+    held_movies: Vec<HeldMovie>,
 }
 
 /// Whether `date` (RFC3339 or `YYYY-MM-DD`) falls within the trailing
@@ -715,27 +744,30 @@ impl AppUseCase {
             .await
     }
 
+    /// The monitored, fileless movies held behind their availability gate,
+    /// across every library. They are not targets: the walk and RSS never
+    /// build them, and only the Waiting view asks for them.
+    pub(crate) async fn derive_held_movies(
+        &self,
+        now: &DateTime<Utc>,
+    ) -> AppResult<Vec<HeldMovie>> {
+        Ok(self
+            .derive_missing_scopes_with_transitions(
+                now,
+                None,
+                true,
+                &mut TargetTransitions::default(),
+                MissingScopeSet::HeldMovies,
+            )
+            .await?
+            .held_movies)
+    }
+
     /// The derived missing-target set (§D1): monitored scopes with no primary
     /// file that have crossed their availability gate — episodes inside the
     /// pre-air window, movies past `min_availability`, series-movie links with
     /// the filler opt-in honored.
-    pub(crate) async fn derive_missing_targets(
-        &self,
-        now: &DateTime<Utc>,
-    ) -> AppResult<Vec<AcquisitionTarget>> {
-        self.derive_missing_targets_for_title(now, None).await
-    }
-
-    async fn derive_missing_targets_for_title(
-        &self,
-        now: &DateTime<Utc>,
-        title_id: Option<&str>,
-    ) -> AppResult<Vec<AcquisitionTarget>> {
-        self.derive_missing_targets_for_search(now, title_id, true)
-            .await
-    }
-
-    async fn derive_missing_targets_for_search(
+    pub(crate) async fn derive_missing_targets_for_search(
         &self,
         now: &DateTime<Utc>,
         title_id: Option<&str>,
@@ -786,11 +818,35 @@ impl AppUseCase {
         respect_title_monitoring: bool,
         transitions: &mut TargetTransitions,
     ) -> AppResult<Vec<AcquisitionTarget>> {
+        Ok(self
+            .derive_missing_scopes_with_transitions(
+                now,
+                title_id,
+                respect_title_monitoring,
+                transitions,
+                MissingScopeSet::Targets,
+            )
+            .await?
+            .targets)
+    }
+
+    /// One pass over the fileless monitored scopes, building the side of the
+    /// availability gate `scope_set` names. The walk, RSS and the Missing view
+    /// build the targets and no held movie; the Waiting view builds the held
+    /// movies and no target.
+    async fn derive_missing_scopes_with_transitions(
+        &self,
+        now: &DateTime<Utc>,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        transitions: &mut TargetTransitions,
+        scope_set: MissingScopeSet,
+    ) -> AppResult<MissingScopes> {
         let movie_availability = self.movie_availability_policies().await?;
         // Read once per derivation: while the Movie facet is off, its titles
         // are frozen and a series movie paired with one searches for itself.
         let follow_linked_movies = !self.disabled_facets().await?.contains(&MediaFacet::Movie);
-        let candidates = self
+        let mut candidates = self
             .services
             .library
             .media_files
@@ -800,7 +856,13 @@ impl AppUseCase {
                 follow_linked_movies,
             )
             .await?;
+        if scope_set == MissingScopeSet::HeldMovies {
+            // Only a movie is held behind its availability gate.
+            candidates.episodes.clear();
+            candidates.series_movie_links.clear();
+        }
         let mut targets = Vec::new();
+        let mut held_movies = Vec::new();
 
         for episode in candidates.episodes {
             let Some(facet) = MediaFacet::parse(&episode.title_facet) else {
@@ -884,14 +946,13 @@ impl AppUseCase {
             {
                 continue;
             }
+            let settings = movie_availability.for_library(&title.library_id);
             let availability = movie_availability_decision(
                 title.movie_release_dates.as_ref(),
                 title.metadata_fetched,
                 title.first_aired.as_deref(),
                 title.digital_release_date.as_deref(),
-                movie_availability
-                    .for_library(&title.library_id)
-                    .policy(title.min_availability.as_deref()),
+                settings.policy(title.min_availability.as_deref()),
                 now,
             );
             if availability.status != MovieAvailabilityStatus::Available {
@@ -902,6 +963,31 @@ impl AppUseCase {
                     parse_schedule_baseline_date(availability.effective_date.as_deref()),
                     now,
                 );
+                // The Waiting view lists it with why it waits.
+                if scope_set == MissingScopeSet::HeldMovies
+                    && let Some(scope_key) =
+                        convergence_scope_key(&SubmissionScope::Title, &title.title_id)
+                {
+                    held_movies.push(HeldMovie {
+                        scope_key,
+                        title_id: title.title_id,
+                        library_id: title.library_id,
+                        facet,
+                        availability: crate::types::MovieAvailabilityProjection {
+                            status: availability.status.as_str().to_string(),
+                            effective_date: availability.effective_date,
+                            estimated: availability.estimated,
+                            reason: availability.reason,
+                            release_market: settings.release_market.clone(),
+                            minimum_availability: title
+                                .min_availability
+                                .unwrap_or_else(|| settings.default_availability.clone()),
+                        },
+                    });
+                }
+                continue;
+            }
+            if scope_set == MissingScopeSet::HeldMovies {
                 continue;
             }
             let Some(scope_key) = convergence_scope_key(&SubmissionScope::Title, &title.title_id)
@@ -1004,7 +1090,10 @@ impl AppUseCase {
             });
         }
 
-        Ok(targets)
+        Ok(MissingScopes {
+            targets,
+            held_movies,
+        })
     }
 
     /// Cutoff-upgrade targets across every library (§D1): scopes whose primary

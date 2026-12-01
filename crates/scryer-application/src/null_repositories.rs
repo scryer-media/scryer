@@ -1162,6 +1162,13 @@ impl MediaFileRepository for NullMediaFileRepository {
         Ok(Vec::new())
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     async fn list_title_media_size_summaries(
         &self,
         _title_ids: &[String],
@@ -1260,17 +1267,6 @@ impl MediaFileRepository for NullMediaFileRepository {
         _primary_file_id: &str,
         _additional_file_ids: &[String],
     ) -> AppResult<()> {
-        Err(AppError::Repository(
-            "media file repository is not configured".to_string(),
-        ))
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        _title_id: &str,
-        _file_id: &str,
-        _episode_ids: &[String],
-    ) -> AppResult<bool> {
         Err(AppError::Repository(
             "media file repository is not configured".to_string(),
         ))
@@ -1895,6 +1891,7 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _due_before: DateTime<Utc>,
         _stale_before: DateTime<Utc>,
         _held_after: Option<DateTime<Utc>>,
+        _excluded_facets: &[scryer_domain::MediaFacet],
         _after: Option<&crate::LifecycleDueCursor>,
         _limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>> {
@@ -4290,6 +4287,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
                 device_class: update.device_class,
                 facet: update.facet,
                 view_mode,
+                sort: update.sort,
             });
         }
         current.table_columns = update.columns.unwrap_or_default();

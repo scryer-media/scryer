@@ -2817,6 +2817,8 @@ mod tests {
             emby_server_id: (provider == scryer_domain::MediaServerProvider::Emby)
                 .then(|| "emby-server".to_string()),
             emby_connect_enabled: provider == scryer_domain::MediaServerProvider::Emby,
+            silo_api_url: None,
+            silo_server_id: None,
             path_mappings: Vec::new(),
             created_at: Utc::now(),
             updated_at: Utc::now(),

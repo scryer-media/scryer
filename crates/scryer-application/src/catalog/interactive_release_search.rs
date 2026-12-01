@@ -1970,7 +1970,7 @@ impl AppUseCase {
             http: None,
             title: stand_in_title.clone(),
             search_facet: None,
-            purpose: DownloadSubmissionPurpose::OperatorQueued,
+            purpose: DownloadSubmissionPurpose::OperatorUnlinked,
             download_id: Some(download_id),
             source_hint: Some(source_hint.clone()),
             staged_nzb: None,
@@ -2050,7 +2050,7 @@ impl AppUseCase {
             info_hash: info_hash_hint.clone(),
             release_size_bytes: result.size_bytes,
             request_signature: None,
-            purpose: DownloadSubmissionPurpose::OperatorQueued,
+            purpose: DownloadSubmissionPurpose::OperatorUnlinked,
             scope: SubmissionScope::Orphan,
             release_listing_json: ReleaseListingSnapshot::capture_json_from_search_result(
                 &result, now,

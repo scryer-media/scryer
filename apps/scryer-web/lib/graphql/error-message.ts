@@ -593,6 +593,21 @@ export function refusalReasonMessage(
     }
     return translate(key);
   }
+  if (reason === "ACQUISITION_WEAVER_VERSION_UNSUPPORTED") {
+    const { requiredVersion, reportedVersion } = facts;
+    if (
+      typeof requiredVersion === "string" &&
+      requiredVersion !== "" &&
+      typeof reportedVersion === "string" &&
+      reportedVersion !== ""
+    ) {
+      return translate("error.weaverVersionUnsupportedNamed", {
+        requiredVersion,
+        reportedVersion,
+      });
+    }
+    return translate(key);
+  }
   return translate(key);
 }
 

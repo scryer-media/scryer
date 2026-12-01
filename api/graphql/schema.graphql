@@ -2582,6 +2582,11 @@ input CreateLifecycleRuleSetInput {
 	limit otherwise.
 	"""
 	maxTitlesPerRun: Int
+	"""
+	Whether posters show the date the rule will delete a title, season
+	or episode. Omitted means off.
+	"""
+	showDeletionDateOnPosters: Boolean
 }
 
 """
@@ -2664,6 +2669,10 @@ input CreateMediaServerConnectionInput {
 	Whether Emby Connect is enabled.
 	"""
 	embyConnectEnabled: Boolean
+	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
 	"""
 	Emby Connect account name used to authenticate the connection.
 	"""
@@ -4180,11 +4189,11 @@ type DeleteTitlesPreviewPayload {
 	"""
 	linkedFilmTitleIds: [ID!]!
 	"""
-	The other titles a `BOTH_NAMES` delete also removes. `BOTH_NAMES` is offered only when every one is visible.
+	The other titles whose film file a `BOTH_NAMES` delete also removes; the other titles stay. `BOTH_NAMES` is offered only when every one is visible.
 	"""
 	linkedFilmOthers: [LinkedFilmOtherTitlePreviewPayload!]!
 	"""
-	Whether a `BOTH_NAMES` delete, counting the other titles' files, needs typed confirmation.
+	Whether a `BOTH_NAMES` delete, counting the other titles' film files, needs typed confirmation.
 	"""
 	bothNamesRequiresTypedConfirmation: Boolean!
 }
@@ -5603,6 +5612,11 @@ enum DomainEventTypeValue {
 	A lifecycle rule applied its actions and sent its own message.
 	"""
 	LIFECYCLE_RULE_NOTIFIED
+	"""
+	The dates lifecycle rules will delete titles, seasons or episodes on
+	may have moved, for posters that show them.
+	"""
+	LIFECYCLE_DELETION_DATES_CHANGED
 }
 
 """
@@ -11289,6 +11303,12 @@ type JobScheduleInfoPayload {
 	started.
 	"""
 	lastIdleCheckAt: DateTime
+	"""
+	Reason code when the stored schedule cannot be evaluated, so the job
+	never runs on its schedule: `SCRIPTS_SCHEDULE_INVALID`. Null for a
+	healthy schedule.
+	"""
+	errorReason: String
 }
 
 """
@@ -11691,6 +11711,10 @@ type LibraryRootPayload {
 	Titles in this library whose root is this root; removing the root takes them out of the catalog.
 	"""
 	titleCount: Int!
+	"""
+	Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+	"""
+	availableBytes: Long
 }
 
 """
@@ -13352,6 +13376,11 @@ type LifecycleRuleSet {
 	"""
 	maxTitlesPerRun: Int
 	"""
+	Whether posters show the date this rule will delete a title, season
+	or episode. Display only; it never changes what the rule does.
+	"""
+	showDeletionDateOnPosters: Boolean!
+	"""
 	UTC time of the next scheduled run. Null while the rule is disabled,
 	when its schedule is manual, or before the scheduler has loaded it.
 	"""
@@ -13602,7 +13631,7 @@ enum LinkedFilmChoiceValue {
 	"""
 	THIS_NAME_ONLY
 	"""
-	Remove the other title's name too: the other title for a title delete, its film file for a file delete.
+	Remove the other title's name too: the other title's film file goes and the other title stays.
 	"""
 	BOTH_NAMES
 }
@@ -13612,7 +13641,7 @@ The other side a both-names delete also removes, with its confirmed preview fing
 """
 input LinkedFilmOtherInput {
 	"""
-	The other title for a title delete, or the other film file for a file delete.
+	The other title for a title delete (its film file is removed), or the other film file for a file delete.
 	"""
 	id: ID!
 	"""
@@ -13638,7 +13667,7 @@ type LinkedFilmOtherPreviewPayload {
 	"""
 	otherVisible: Boolean!
 	"""
-	The other title's film file, for a file delete, or null when the actor cannot manage it.
+	The other title's film file that `BOTH_NAMES` removes, or null when the actor cannot manage the other title or it holds no single film file.
 	"""
 	fileId: ID
 	"""
@@ -13652,7 +13681,7 @@ type LinkedFilmOtherPreviewPayload {
 }
 
 """
-One other title a multi-title `BOTH_NAMES` delete also removes.
+One other title whose film file a multi-title `BOTH_NAMES` delete also removes. The title stays.
 """
 type LinkedFilmOtherTitlePreviewPayload {
 	"""
@@ -13664,19 +13693,19 @@ type LinkedFilmOtherTitlePreviewPayload {
 	"""
 	titleName: String
 	"""
-	Whether the actor can delete the other title. When false only `THIS_NAME_ONLY` is offered.
+	Whether the actor can remove the other title's film file. When false only `THIS_NAME_ONLY` is offered.
 	"""
 	otherVisible: Boolean!
 	"""
-	Files the other title's delete removes, or null when hidden or its preview failed.
+	Files removing the other title's film file takes from disk, or null when hidden, when it holds more than one film file, or when its preview failed.
 	"""
 	fileCount: Int
 	"""
-	Bytes of the other title's media files, or null when hidden.
+	Bytes of the other title's film file, or null when hidden or when it holds more than one film file.
 	"""
 	sizeBytes: Int
 	"""
-	Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other title cannot be removed.
+	Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
 	"""
 	previewFingerprint: String
 }
@@ -19643,6 +19672,15 @@ type MediaServerConnectionPayload {
 	"""
 	embyConnectEnabled: Boolean!
 	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
+	"""
+	Whether the server answered as Silo at that address when the
+	connection was last saved or tested.
+	"""
+	siloDetected: Boolean!
+	"""
 	Configured external-to-local path mappings.
 	"""
 	pathMappings: [MediaServerPathMappingPayload!]!
@@ -22382,7 +22420,12 @@ type MutationRoot {
 	move is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Both leave
 	the numbering unchanged. Otherwise the numbering is saved first and the
 	rename applied after it, so an error from the rename itself leaves the
-	new numbering saved. A title without files is saved with no rename.
+	new numbering saved. When the new numbering's episode layout cannot be
+	written, the previous numbering is put back, no file moves, and the call
+	is refused with `LIBRARY_LAYOUT_NOT_WRITTEN`. When putting it back fails
+	too, the new numbering stays saved without its layout, no file moves, and
+	the call is refused with `LIBRARY_NUMBERING_RESTORE_FAILED`. A title
+	without files is saved with no rename.
 	"""
 	switchLibraryNumbering(
 		"""
@@ -22948,7 +22991,11 @@ type MutationRoot {
 		"""
 		Current pack revision required for this mutation.
 		"""
-		expectedRevision: Long!
+		expectedRevision: Long!,
+		"""
+		Tag filter for each template whose filter changes; templates left out keep theirs.
+		"""
+		tagFilters: [TrackedRulePackTagFilterInput!]
 	): TrackedRulePackPayload!
 	"""
 	Copy one tracked rule to an editable custom rule and disable the source binding.
@@ -23072,6 +23119,21 @@ type MutationRoot {
 		Required when enabling a rule that can delete files.
 		"""
 		confirmation: LifecycleRuleArmingConfirmationInput
+	): LifecycleRuleSet!
+	"""
+	Show or hide the date this rule will delete a title, season or episode
+	on its poster. It changes only what posters show, never what the rule
+	does, so it leaves the rule's state alone and shipped rules accept it.
+	"""
+	setLifecycleRuleShowDeletionDateOnPosters(
+		"""
+		Rule-set ID.
+		"""
+		ruleSetId: ID!,
+		"""
+		Whether posters show the rule's deletion date.
+		"""
+		show: Boolean!
 	): LifecycleRuleSet!
 	"""
 	Fire one rule now instead of waiting for its next scheduled fire: it is
@@ -24099,6 +24161,143 @@ type MutationRoot {
 		"""
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
+	"""
+	Turn overlays on or off for a library and choose its template.
+	Enabling starts a render pass; disabling serves originals at once.
+	"""
+	setPosterOverlayLibrary(
+		"""
+		The library, whether overlays are on, and its template.
+		"""
+		input: SetPosterOverlayLibraryInput!
+	): Boolean!
+	"""
+	Change the safety-net reconcile interval.
+	"""
+	updatePosterOverlaySettings(
+		"""
+		The complete new settings.
+		"""
+		input: UpdatePosterOverlaySettingsInput!
+	): PosterOverlaySettings!
+	"""
+	Turn poster push on or off for one Plex, Jellyfin or Emby connection.
+	Turning it on starts a pass; turning it off puts back the server's
+	own posters on a later pass. Requires catalog settings management.
+	"""
+	setPosterPushConnection(
+		"""
+		The media-server connection.
+		"""
+		connectionId: ID!,
+		"""
+		Whether rendered posters are pushed to it.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Create a template, or replace one when `id` is given. Posters using
+	it are rebuilt.
+	"""
+	savePosterOverlayTemplate(
+		"""
+		The template to create or replace.
+		"""
+		input: SavePosterOverlayTemplateInput!
+	): PosterOverlayTemplate!
+	"""
+	Delete a template. Libraries using it fall back to the built-in one.
+	"""
+	deletePosterOverlayTemplate(
+		"""
+		The template to delete.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Start a pass over every enabled library. Posters whose inputs are
+	unchanged are skipped.
+	"""
+	rebuildPosterOverlays: Boolean!
+	"""
+	Disable overlays in every library and serve every original poster
+	again. Returns how many posters were reverted.
+	"""
+	revertAllPosterOverlays: Int!
+	"""
+	Mirror a public list into Plex as a collection named after it, or
+	stop. Stopping takes the list's items back out of the collection.
+	Requires list management permission.
+	"""
+	setPlexCollectionList(
+		"""
+		The public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Whether the list is mirrored into Plex.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Move a mirrored list one place up or down inside its provider's block
+	of Plex sort numbers. Requires list management permission.
+	"""
+	movePlexCollectionList(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Up towards the provider's first number, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Move a provider's whole block of collections one block up or down,
+	trading places with the provider there. Requires list management
+	permission.
+	"""
+	movePlexCollectionProvider(
+		"""
+		The list provider, such as `imdb`.
+		"""
+		provider: String!,
+		"""
+		Up towards `!1000_`, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Choose a mirrored list's collection poster, then sync it to Plex.
+	Requires list management permission.
+	"""
+	setPlexCollectionPoster(
+		"""
+		The poster design.
+		"""
+		input: PlexCollectionPosterInput!
+	): Boolean!
+	"""
+	Upload a PNG, JPEG or WebP image (at most 2 MB) as a mirrored list's
+	collection poster logo, replacing any earlier one, then sync. Choose
+	it with `logoSource: "custom"`. Requires list management permission.
+	"""
+	uploadPlexCollectionLogo(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		The image, base64-encoded.
+		"""
+		imageBase64: String!
+	): Boolean!
+	"""
+	Sync every mirrored list into its Plex collection now. Requires list
+	management permission.
+	"""
+	syncPlexCollections: Boolean!
 }
 
 """
@@ -25238,6 +25437,134 @@ type PendingReleasesPayload {
 }
 
 """
+A public list and its Plex collection, which carries the list's name.
+"""
+type PlexCollectionList {
+	"""
+	The list subscription.
+	"""
+	subscriptionId: ID!
+	"""
+	The list's name, used as the collection's name in Plex.
+	"""
+	name: String!
+	"""
+	Whether the list is mirrored into Plex.
+	"""
+	enabled: Boolean!
+	"""
+	Titles on the list that are in the library.
+	"""
+	titles: Int!
+	"""
+	Plex items currently in the collection.
+	"""
+	pushedItems: Int!
+	"""
+	Plex items whose last collection change failed.
+	"""
+	failedItems: Int!
+	"""
+	One of those failures, if any.
+	"""
+	lastError: String
+	"""
+	The list's provider, whose block of sort numbers it sits in.
+	"""
+	provider: String!
+	"""
+	The provider's block: 1 sorts as `!1000_`, 9 as `!9000_`.
+	"""
+	slot: Int
+	"""
+	Place inside the provider's block, from 0, while mirrored.
+	"""
+	position: Int
+	"""
+	The sort title Plex sorts the collection by, while mirrored.
+	"""
+	sortTitle: String
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	posterEnabled: Boolean!
+	"""
+	The poster's colour as `#rrggbb`: the chosen one, else the provider's.
+	"""
+	posterBackground: String!
+	"""
+	The poster's shortened label; null shows the list's name.
+	"""
+	posterText: String
+	"""
+	Whether the provider's logo is drawn.
+	"""
+	posterLogo: Boolean!
+	"""
+	Whether Scryer has a logo for the provider.
+	"""
+	posterLogoAvailable: Boolean!
+	"""
+	Which logo is drawn: `provider`, `custom` (the uploaded image) or
+	`none`.
+	"""
+	posterLogoSource: String!
+	"""
+	Whether an image has been uploaded for the list.
+	"""
+	posterCustomLogo: Boolean!
+}
+
+"""
+A collection poster design. `enabled` is ignored by the preview.
+"""
+input PlexCollectionPosterInput {
+	"""
+	The mirrored public list.
+	"""
+	subscriptionId: ID!
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	enabled: Boolean!
+	"""
+	`#rrggbb`; null or empty uses the provider's colour.
+	"""
+	background: String
+	"""
+	A shorter label; null or empty shows the list's name.
+	"""
+	text: String
+	"""
+	Whether the provider's logo is drawn; ignored when `logoSource` is
+	given.
+	"""
+	showLogo: Boolean!
+	"""
+	`provider`, `custom` (the uploaded image) or `none`.
+	"""
+	logoSource: String
+}
+
+"""
+A collection poster drawn for the editor.
+"""
+type PlexCollectionPosterPreview {
+	"""
+	`data:image/jpeg;base64,...`; null when the design was rejected.
+	"""
+	image: String
+	"""
+	Why the design was rejected; null on success.
+	"""
+	error: String
+	"""
+	The rejection's reason code, when it has one.
+	"""
+	errorReason: String
+}
+
+"""
 A media server discovered through Plex.
 """
 type PlexServerDiscoveryPayload {
@@ -25882,6 +26209,364 @@ type PostProcessingScriptRunPayload {
 }
 
 """
+Countdown badge totals of one kind on one media-server connection.
+"""
+type PosterItemBadgeCounts {
+	"""
+	Season posters or episode title cards.
+	"""
+	kind: PosterItemKind!
+	"""
+	Items showing a countdown badge Scryer uploaded.
+	"""
+	badged: Int!
+	"""
+	Items the server takes no image for, such as Silo episodes.
+	"""
+	unsupported: Int!
+	"""
+	Items with no image to draw on, or one too large to put back.
+	"""
+	skipped: Int!
+	"""
+	Items whose image was changed on the server and left alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last badge or restore failed.
+	"""
+	failed: Int!
+}
+
+"""
+The kind of media-server image a countdown badge is drawn on.
+"""
+enum PosterItemKind {
+	"""
+	A season poster.
+	"""
+	SEASON
+	"""
+	An episode title card.
+	"""
+	EPISODE
+}
+
+"""
+Progress across overlay-enabled libraries.
+"""
+type PosterOverlayCounts {
+	"""
+	Titles in libraries with overlays enabled.
+	"""
+	enabledTitles: Int!
+	"""
+	Of those, titles with a rendered poster.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose last render failed.
+	"""
+	failed: Int!
+	"""
+	Of those, titles with no poster artwork to draw on yet.
+	"""
+	noArtwork: Int!
+}
+
+"""
+Whether a library's posters carry overlays, and with which template.
+"""
+type PosterOverlayLibrary {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	The library's display name.
+	"""
+	libraryName: String!
+	"""
+	The library's media facet: `movie`, `series` or `anime`.
+	"""
+	facet: String!
+	"""
+	Whether posters in this library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Null when the library uses the built-in template.
+	"""
+	templateId: ID
+}
+
+"""
+Everything the poster overlay settings page shows.
+"""
+type PosterOverlayOverview {
+	"""
+	Render settings shared by every library.
+	"""
+	settings: PosterOverlaySettings!
+	"""
+	Overlay enablement and template for every library.
+	"""
+	libraries: [PosterOverlayLibrary!]!
+	"""
+	Custom templates, by name.
+	"""
+	templates: [PosterOverlayTemplate!]!
+	"""
+	Render progress across enabled libraries.
+	"""
+	counts: PosterOverlayCounts!
+	"""
+	The built-in template, a working example of the format.
+	"""
+	builtinTemplate: String!
+	"""
+	Highest `data-scryer-version` this server accepts.
+	"""
+	templateSpecVersion: Int!
+	"""
+	Every field a template may reference.
+	"""
+	templateFields: [String!]!
+	"""
+	Values the template preview can be set to.
+	"""
+	sampleOptions: PosterOverlaySampleOptions!
+	"""
+	The library-wide pass in progress or queued.
+	"""
+	pass: PosterOverlayPass!
+}
+
+"""
+A library-wide overlay pass, such as a requested rebuild.
+"""
+type PosterOverlayPass {
+	"""
+	A pass was requested and has not started yet.
+	"""
+	queued: Boolean!
+	"""
+	A pass is running now.
+	"""
+	running: Boolean!
+	"""
+	Titles the running pass covers.
+	"""
+	total: Int!
+	"""
+	Of those, titles checked so far.
+	"""
+	processed: Int!
+	"""
+	Of those, titles re-rendered so far; unchanged titles are skipped.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose render failed.
+	"""
+	failed: Int!
+}
+
+"""
+One value of a badge field: the token conditions match and the label
+placeholders show.
+"""
+type PosterOverlaySampleOption {
+	"""
+	The value conditions such as `data-scryer-if="hdr=dv"` match.
+	"""
+	token: String!
+	"""
+	The text the matching `_label` placeholder shows.
+	"""
+	label: String!
+}
+
+"""
+Every value each badge field can take, best first.
+"""
+type PosterOverlaySampleOptions {
+	"""
+	Values of `resolution` and `resolution_label`.
+	"""
+	resolutions: [PosterOverlaySampleOption!]!
+	"""
+	Values of `hdr` and `hdr_label`.
+	"""
+	hdr: [PosterOverlaySampleOption!]!
+	"""
+	Values of `audio_codec` and `audio_label`.
+	"""
+	audio: [PosterOverlaySampleOption!]!
+	"""
+	Common values of `audio_channels`.
+	"""
+	audioChannels: [String!]!
+	"""
+	Values of `series_status` and `series_status_label`.
+	"""
+	seriesStatus: [PosterOverlaySampleOption!]!
+	"""
+	Values of `video_codec` and `video_codec_label`.
+	"""
+	videoCodec: [PosterOverlaySampleOption!]!
+	"""
+	Values of `source` and `source_label`.
+	"""
+	source: [PosterOverlaySampleOption!]!
+}
+
+"""
+Render settings shared by every library.
+"""
+type PosterOverlaySettings {
+	"""
+	Seconds between safety-net passes that pick up missed changes and new
+	upstream artwork.
+	"""
+	reconcileIntervalSeconds: Int!
+}
+
+"""
+A custom overlay template: an SVG document with `{{field}}` placeholders
+and `data-scryer-*` conditions, checked by `validatePosterOverlayTemplate`.
+"""
+type PosterOverlayTemplate {
+	"""
+	The template's identifier.
+	"""
+	id: ID!
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG.
+	"""
+	svg: String!
+	"""
+	blake3 of the SVG; posters rebuild when it changes.
+	"""
+	contentHash: String!
+	"""
+	When the template was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When the template was last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A rendered template preview, or why it could not be rendered.
+"""
+type PosterOverlayTemplatePreview {
+	"""
+	`data:image/jpeg;base64,...`; null when the template or sample was
+	rejected.
+	"""
+	image: String
+	"""
+	True when drawn on a poster from the library rather than a neutral
+	placeholder.
+	"""
+	libraryPoster: Boolean!
+	"""
+	The title whose poster the preview is drawn on; pass it back as
+	`posterTitleId` to keep the same poster while editing.
+	"""
+	posterTitleId: ID
+	"""
+	That title's name.
+	"""
+	posterTitleName: String
+	"""
+	Why the template or sample was rejected; null on success.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_PREVIEW_FACET_UNKNOWN`;
+	null on success.
+	"""
+	errorReason: String
+}
+
+"""
+Result of checking a template without saving it.
+"""
+type PosterOverlayTemplateValidation {
+	"""
+	Whether the template can be saved.
+	"""
+	valid: Boolean!
+	"""
+	Why the template was rejected; null when valid.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_TEMPLATE_INVALID`;
+	null when valid.
+	"""
+	errorReason: String
+}
+
+"""
+A media-server connection rendered posters can be pushed to.
+"""
+type PosterPushTarget {
+	"""
+	The media-server connection.
+	"""
+	connectionId: ID!
+	"""
+	The connection's display name.
+	"""
+	displayName: String!
+	"""
+	The connection's server type.
+	"""
+	provider: MediaServerProviderValue!
+	"""
+	A Jellyfin connection detected as Silo; posters go through Silo's own
+	API.
+	"""
+	silo: Boolean!
+	"""
+	Whether rendered posters are pushed to this connection.
+	"""
+	enabled: Boolean!
+	"""
+	Whether Scryer can reach the connection now: it is enabled and holds
+	a credential, and a Plex connection has a server selected.
+	"""
+	available: Boolean!
+	"""
+	Items whose current overlay is their poster on the server.
+	"""
+	pushed: Int!
+	"""
+	Items whose poster was changed on the server after a push and left
+	alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last push or restore failed.
+	"""
+	failed: Int!
+	"""
+	Countdown badges on season posters and episode title cards, one
+	entry per kind that has any.
+	"""
+	itemBadges: [PosterItemBadgeCounts!]!
+}
+
+"""
 Backup filename to prepare for download.
 """
 input PrepareBackupDownloadInput {
@@ -25951,6 +26636,64 @@ input PreviewLifecycleRuleInput {
 	and is clamped to the preview cap.
 	"""
 	limit: Int
+}
+
+"""
+A draft template and the sample values to preview it with. Empty or
+absent values leave that field unset, as for a title without the data.
+"""
+input PreviewPosterOverlayTemplateInput {
+	"""
+	The draft template SVG.
+	"""
+	svg: String!
+	"""
+	A resolution token from `sampleOptions.resolutions`.
+	"""
+	resolution: String
+	"""
+	An HDR token from `sampleOptions.hdr`.
+	"""
+	hdr: String
+	"""
+	An audio token from `sampleOptions.audio`.
+	"""
+	audio: String
+	"""
+	A layout from `sampleOptions.audioChannels`.
+	"""
+	audioChannels: String
+	"""
+	Free text, as an edition would appear on a release.
+	"""
+	edition: String
+	"""
+	A status token from `sampleOptions.seriesStatus`.
+	"""
+	seriesStatus: String
+	"""
+	A codec token from `sampleOptions.videoCodec`.
+	"""
+	videoCodec: String
+	"""
+	A source token from `sampleOptions.source`.
+	"""
+	source: String
+	"""
+	Days until a lifecycle rule deletes the title, from 0 (today) up to
+	9999. No countdown when null.
+	"""
+	lifecycleDaysLeft: Int
+	"""
+	Draw on a poster from this kind of library: `movie`, `series` or
+	`anime`. Any library when null.
+	"""
+	posterFacet: String
+	"""
+	Keep drawing on this title's poster (from a previous preview's
+	`posterTitleId`); a random one is picked when null.
+	"""
+	posterTitleId: ID
 }
 
 """
@@ -28161,7 +28904,7 @@ type QueryRoot {
 	"""
 	me: UserPayload
 	"""
-	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
 	"""
 	wantedItems(
 		"""
@@ -28904,6 +29647,57 @@ type QueryRoot {
 	management permission.
 	"""
 	listMemberPolicies: [MemberListPolicyPayload!]!
+	"""
+	Overlay settings, libraries, templates and progress. Requires
+	catalog or library settings access.
+	"""
+	posterOverlays: PosterOverlayOverview!
+	"""
+	The library-wide overlay pass in progress or queued. Cheap enough to
+	poll while a rebuild runs. Requires catalog or library settings
+	access.
+	"""
+	posterOverlayPass: PosterOverlayPass!
+	"""
+	Media-server connections rendered posters can be pushed to, each with
+	its push switch and counts. Requires catalog or library settings
+	access.
+	"""
+	posterPushTargets: [PosterPushTarget!]!
+	"""
+	Public lists and whether each is mirrored into Plex as a collection.
+	Requires list management permission.
+	"""
+	plexCollectionLists: [PlexCollectionList!]!
+	"""
+	Draw a collection poster design without saving or pushing it.
+	Requires list management permission.
+	"""
+	previewPlexCollectionPoster(
+		"""
+		The design to draw.
+		"""
+		input: PlexCollectionPosterInput!
+	): PlexCollectionPosterPreview!
+	"""
+	Check a template against the format without saving it.
+	"""
+	validatePosterOverlayTemplate(
+		"""
+		The template SVG to check.
+		"""
+		svg: String!
+	): PosterOverlayTemplateValidation!
+	"""
+	Render a draft template with sample values for the editor. Nothing
+	is saved. Requires catalog settings management.
+	"""
+	previewPosterOverlayTemplate(
+		"""
+		The draft template and the sample values to show.
+		"""
+		input: PreviewPosterOverlayTemplateInput!
+	): PosterOverlayTemplatePreview!
 }
 
 """
@@ -31773,6 +32567,24 @@ type SaveExternalImportSetupSecretDraftPayload {
 }
 
 """
+A custom template to create or replace.
+"""
+input SavePosterOverlayTemplateInput {
+	"""
+	Null creates a new template.
+	"""
+	id: ID
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG; it must pass validation.
+	"""
+	svg: String!
+}
+
+"""
 Complete quality-profile and scoring-persona settings replacement.
 """
 input SaveQualityProfileSettingsInput {
@@ -32778,6 +33590,10 @@ input SetMyCatalogViewInput {
 	Optional complete column list for this device class and facet; null preserves the saved columns.
 	"""
 	columns: [UiCatalogColumnInput!]
+	"""
+	Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+	"""
+	sort: UiCatalogSortInput
 }
 
 """
@@ -32868,6 +33684,24 @@ input SetMyUiSettingsInput {
 	Optional complete table-column setting list; null preserves the saved columns and an empty list clears them.
 	"""
 	tableColumns: [UiTableColumnSettingInput!]
+}
+
+"""
+Overlay enablement and template for one library.
+"""
+input SetPosterOverlayLibraryInput {
+	"""
+	The library to change.
+	"""
+	libraryId: ID!
+	"""
+	Whether posters in the library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Null selects the built-in template.
+	"""
+	templateId: ID
 }
 
 """
@@ -35740,6 +36574,13 @@ type TitlePayload {
 	"""
 	mediaAudioCodec: String
 	"""
+	When a lifecycle rule will delete this title, for the countdown drawn
+	over its poster. Null when no rule deletes it, while lifecycle is off,
+	or while deletion dates are not shown on posters. Titles of one
+	request are read together.
+	"""
+	posterCountdown: TitlePosterCountdownPayload
+	"""
 	Name of the title's library when it is visible to the caller, otherwise null.
 	"""
 	libraryName: String
@@ -35928,6 +36769,28 @@ type TitlePayload {
 		"""
 		activityFilter: DownloadActivityFilterValue
 	): [DownloadQueueItemPayload!]!
+}
+
+"""
+When a lifecycle rule will delete a title, for the countdown drawn over its
+poster. Days count by the server's local calendar, as on the posters
+pushed to media servers.
+"""
+type TitlePosterCountdownPayload {
+	"""
+	The deletion date in the server's local calendar, `YYYY-MM-DD`.
+	"""
+	dueDate: String!
+	"""
+	Whole days from the server's local today to the deletion date when
+	the response was made: 0 is today, 1 is tomorrow.
+	"""
+	daysLeft: Int!
+	"""
+	The server's next local midnight, RFC 3339. Each one passed since the
+	response takes one day off `daysLeft`, down to 0.
+	"""
+	rolloverAt: String!
 }
 
 """
@@ -36335,6 +37198,16 @@ type TrackedRulePackMemberPayload {
 	Local facet scope; empty when the retained rule no longer exists.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Tags the rule is narrowed to, or null when it applies wherever its
+	facts match or the retained rule no longer exists.
+	"""
+	managedTagFilter: [String!]
+	"""
+	Whether the rule's source reads a tag filter. A filter set on a rule
+	that does not is kept but has no effect.
+	"""
+	tagFilterSupported: Boolean!
 }
 
 """
@@ -36436,6 +37309,21 @@ input TrackedRulePackPriorityInput {
 }
 
 """
+Tag filter to retain for one tracked source template.
+"""
+input TrackedRulePackTagFilterInput {
+	"""
+	Stable template ID from the source pack.
+	"""
+	templateId: String!
+	"""
+	Tags the rule is narrowed to. An empty list clears the filter so the
+	rule applies wherever its facts match.
+	"""
+	tags: [String!]!
+}
+
+"""
 Pasted Sonarr or Radarr custom-format JSON and the scores to apply.
 """
 input TranslateArrCustomFormatsInput {
@@ -36525,6 +37413,34 @@ input UiCatalogColumnInput {
 }
 
 """
+The order a catalog is listed in, saved with setMyCatalogView.
+"""
+input UiCatalogSortInput {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
+The order a catalog is listed in.
+"""
+type UiCatalogSortPayload {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
 Catalog presentation mode.
 """
 enum UiCatalogViewModeValue {
@@ -36562,6 +37478,10 @@ type UiCatalogViewSettingPayload {
 	Saved view mode.
 	"""
 	viewMode: UiCatalogViewModeValue!
+	"""
+	Saved sort; null when none was saved.
+	"""
+	sort: UiCatalogSortPayload
 }
 
 """
@@ -37610,6 +38530,10 @@ input UpdateMediaServerConnectionInput {
 	"""
 	embyConnectEnabled: Boolean
 	"""
+	Replacement Silo API address; omission preserves it and an empty value clears it.
+	"""
+	siloApiUrl: String
+	"""
 	Replacement Emby Connect username or email; omission preserves it.
 	"""
 	embyConnectUsernameOrEmail: String
@@ -37905,6 +38829,16 @@ input UpdatePostProcessingScriptInput {
 	Replacement startup-run setting, or null to leave unchanged.
 	"""
 	runOnStartup: Boolean
+}
+
+"""
+New render settings, shared by every library.
+"""
+input UpdatePosterOverlaySettingsInput {
+	"""
+	Seconds between safety-net passes.
+	"""
+	reconcileIntervalSeconds: Int!
 }
 
 """
@@ -38755,6 +39689,13 @@ type WantedItemPayload {
 	"""
 	updatedAt: DateTime!
 	"""
+	Why automatic search is waiting on this movie, when it is: the
+	availability state, effective date and reason. Null for an episode, a
+	series movie, a movie that is available, and a relation-field row.
+	Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
+	"""
+	movieAvailability: MovieAvailabilityPayload
+	"""
 	Title targeted by this wanted scope, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -38823,7 +39764,7 @@ type WantedItemsPagePayload {
 }
 
 """
-Derived acquisition-target set represented by a wanted view.
+Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 """
 enum WantedKindValue {
 	"""
@@ -38834,6 +39775,11 @@ enum WantedKindValue {
 	Scope has a file below the effective profile cutoff.
 	"""
 	CUTOFF_UPGRADE
+	"""
+	Monitored movie with no file whose availability gate has not opened.
+	It is not searched until it becomes Missing.
+	"""
+	AWAITING_AVAILABILITY
 }
 
 """

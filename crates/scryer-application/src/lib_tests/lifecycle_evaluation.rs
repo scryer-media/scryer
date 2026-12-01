@@ -75,6 +75,9 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     /// When set to a subject id, recording a continuing match for that
     /// subject's candidate fails, as a lost database write would.
     pub(super) fail_record_match_for_subject: std::sync::Mutex<Option<String>>,
+    /// When set to a subject id, creating a candidate for that subject
+    /// fails, as a lost database write would.
+    pub(super) fail_create_for_subject: std::sync::Mutex<Option<String>>,
     /// When set, the next evaluation run fails to start, failing that
     /// rule's evaluation.
     pub(super) fail_next_run_start: AtomicBool,
@@ -95,6 +98,15 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     /// precisely where a lost update would land, so a test needs a way to write
     /// into it.
     steal_lease_on_finish: Mutex<Option<String>>,
+    /// What the poster-date read answers, as the store would have computed
+    /// it; its SQL is covered against a real database.
+    pub(super) poster_dates: std::sync::Mutex<Vec<crate::LifecyclePosterDeletionDateRow>>,
+    /// How many times the poster dates were read.
+    pub(super) poster_date_reads: std::sync::atomic::AtomicUsize,
+    /// What the poster-date libraries read answers.
+    pub(super) poster_date_libraries: std::sync::Mutex<Vec<String>>,
+    /// How many times the poster-date libraries were read.
+    pub(super) poster_date_library_reads: std::sync::atomic::AtomicUsize,
 }
 
 impl InMemoryLifecycleEvaluationRepo {
@@ -395,6 +407,13 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
     }
 
     async fn create_candidate(&self, candidate: &LifecycleCandidate) -> AppResult<()> {
+        if self.fail_create_for_subject.lock().unwrap().as_deref()
+            == Some(candidate.subject_id.as_str())
+        {
+            return Err(AppError::Repository(
+                "injected candidate create failure".into(),
+            ));
+        }
         if candidate.action_kind == ACTION_SEQUENCE_KIND
             && self
                 .sequence_terminal_memberships
@@ -584,6 +603,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&crate::LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<LifecycleCandidate>> {
@@ -608,6 +628,9 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                             | LifecycleCandidateState::Blocked
                     ) || (candidate.state == LifecycleCandidateState::Executing
                         && candidate.updated_at < stale_before))
+                    && !excluded_facets
+                        .iter()
+                        .any(|facet| facet.as_str() == candidate.facet)
                     && !held_after.is_some_and(|held_after| {
                         candidate.state == LifecycleCandidateState::Blocked
                             && candidate.updated_at > held_after
@@ -644,6 +667,32 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         candidate.state_reason = "execution_leased".to_string();
         candidate.updated_at = updated_at;
         Ok(true)
+    }
+
+    async fn list_poster_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::LifecyclePosterDeletionDateRow>> {
+        self.poster_date_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .poster_dates
+            .lock()
+            .expect("poster dates")
+            .iter()
+            .filter(|row| title_ids.contains(&row.title_id))
+            .cloned()
+            .collect())
+    }
+
+    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
+        self.poster_date_library_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .poster_date_libraries
+            .lock()
+            .expect("poster date libraries")
+            .clone())
     }
 }
 
@@ -3088,4 +3137,721 @@ async fn a_rule_that_cannot_conflict_across_levels_writes_no_marker() {
             .all(|candidate| candidate.actions_conflict.is_none())
     );
     assert_eq!(conflict_writes(&fixture), 0);
+}
+
+// ── Poster deletion dates ───────────────────────────────────────────────────
+
+/// Every deletion-date announcement so far, oldest first.
+async fn deletion_date_announcements(
+    fixture: &EvaluationFixture,
+) -> Vec<scryer_domain::LifecycleDeletionDatesChangedEventData> {
+    fixture
+        .app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            event_types: Some(vec![DomainEventType::LifecycleDeletionDatesChanged]),
+            title_id: None,
+            facet: None,
+            stream_id: None,
+            media_request_ids: None,
+            after_sequence: Some(0),
+            before_sequence: None,
+            limit: 0,
+        })
+        .await
+        .expect("list events")
+        .into_iter()
+        .filter_map(|event| match event.payload {
+            DomainEventPayload::LifecycleDeletionDatesChanged(data) => Some(data),
+            _ => None,
+        })
+        .collect()
+}
+
+impl EvaluationFixture {
+    /// An enabled rule that deletes the titles it matches, with the poster
+    /// date set as given.
+    async fn deleting_rule(&self, show_on_posters: bool) -> String {
+        let created = self
+            .app
+            .create_lifecycle_rule_set(
+                &self.user,
+                LifecycleRuleDraft {
+                    rego_source: crate::lib_tests::heads_source(
+                        MONITORED_SOURCE,
+                        &[scryer_rules::lifecycle_actions::LifecycleActionHead::DeleteTitle],
+                    ),
+                    ..draft(MONITORED_SOURCE, 7)
+                },
+            )
+            .await
+            .expect("create rule set");
+        let id = created.rule_set.id;
+        super::lifecycle_rules::set_rule_state(
+            &self.app,
+            &self.user,
+            &id,
+            LifecycleRuleState::Enabled,
+            Some(0),
+        )
+        .await;
+        if show_on_posters {
+            self.app
+                .set_lifecycle_rule_show_deletion_date_on_posters(&self.user, &id, true)
+                .await
+                .expect("show deletion date");
+        }
+        id
+    }
+}
+
+#[tokio::test]
+async fn a_pass_that_moves_a_poster_date_announces_its_titles_once() {
+    let fixture = evaluation_app();
+    let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    fixture.deleting_rule(true).await;
+    fixture.open_evaluation_gate().await;
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    fixture.evaluate().await;
+
+    let announced = deletion_date_announcements(&fixture).await;
+    assert_eq!(
+        announced[before..],
+        [scryer_domain::LifecycleDeletionDatesChangedEventData {
+            library_id: Some(title.library_id.clone()),
+            title_ids: vec![title.id.clone()],
+        }],
+        "one announcement for the library, naming the new candidate's title"
+    );
+
+    // A pass that changes nothing says nothing.
+    fixture.evaluate().await;
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        announced.len()
+    );
+}
+
+#[tokio::test]
+async fn a_rule_that_does_not_show_dates_announces_nothing() {
+    let fixture = evaluation_app();
+    seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    fixture.deleting_rule(false).await;
+    fixture.open_evaluation_gate().await;
+
+    fixture.evaluate().await;
+
+    assert_eq!(fixture.evaluation.all_candidates().await.len(), 1);
+    assert!(deletion_date_announcements(&fixture).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_dry_run_rule_that_shows_dates_announces_nothing() {
+    let fixture = evaluation_app();
+    seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    let id = fixture.armed_rule(MONITORED_SOURCE, 7).await;
+    fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
+        .await
+        .expect("show deletion date");
+    fixture.open_evaluation_gate().await;
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    fixture.evaluate().await;
+
+    assert_eq!(fixture.evaluation.all_candidates().await.len(), 1);
+    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+}
+
+#[tokio::test]
+async fn the_poster_switch_announces_only_a_change() {
+    let fixture = evaluation_app();
+    let id = fixture.deleting_rule(false).await;
+    assert!(deletion_date_announcements(&fixture).await.is_empty());
+
+    let shown = fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
+        .await
+        .expect("show deletion date");
+    assert!(shown.show_deletion_date_on_posters);
+    let rule_wide = scryer_domain::LifecycleDeletionDatesChangedEventData {
+        library_id: None,
+        title_ids: Vec::new(),
+    };
+    assert_eq!(
+        deletion_date_announcements(&fixture).await,
+        [rule_wide.clone()]
+    );
+
+    fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
+        .await
+        .expect("show deletion date again");
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        1,
+        "setting the value it already has announces nothing"
+    );
+
+    let hidden = fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, false)
+        .await
+        .expect("hide deletion date");
+    assert!(!hidden.show_deletion_date_on_posters);
+    assert_eq!(
+        deletion_date_announcements(&fixture).await,
+        [rule_wide.clone(), rule_wide]
+    );
+}
+
+#[tokio::test]
+async fn a_global_exclusion_announces_only_when_an_enabled_rule_shows_dates() {
+    let fixture = evaluation_app();
+    let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    // Shows dates but only dry runs, so posters count none of its candidates.
+    let dry_run = fixture.armed_rule(MONITORED_SOURCE, 7).await;
+    fixture
+        .app
+        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &dry_run, true)
+        .await
+        .expect("show deletion date");
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    let quiet = fixture
+        .app
+        .exclude_lifecycle_subject(&fixture.user, &title.id, None, None)
+        .await
+        .expect("exclude title");
+    fixture
+        .app
+        .remove_lifecycle_exclusion(&fixture.user, &quiet.exclusion.id)
+        .await
+        .expect("remove exclusion");
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        before,
+        "no counted rule, so neither change moves a poster"
+    );
+
+    fixture.deleting_rule(true).await;
+    let before = deletion_date_announcements(&fixture).await.len();
+    let counted = fixture
+        .app
+        .exclude_lifecycle_subject(&fixture.user, &title.id, None, None)
+        .await
+        .expect("exclude title");
+    fixture
+        .app
+        .remove_lifecycle_exclusion(&fixture.user, &counted.exclusion.id)
+        .await
+        .expect("remove exclusion");
+    let named = scryer_domain::LifecycleDeletionDatesChangedEventData {
+        library_id: Some(title.library_id.clone()),
+        title_ids: vec![title.id.clone()],
+    };
+    assert_eq!(
+        deletion_date_announcements(&fixture).await[before..],
+        [named.clone(), named]
+    );
+}
+
+// ── Poster deletion badges ──────────────────────────────────────────────────
+
+/// Library mappings that answer only the batched read, counting it.
+#[derive(Default)]
+struct BadgeMappings {
+    items: Vec<scryer_domain::MediaServerPlaybackItem>,
+    batched_reads: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait]
+impl crate::MediaServerConnectionRepository for BadgeMappings {
+    async fn list(
+        &self,
+        _: Option<scryer_domain::MediaServerProvider>,
+    ) -> AppResult<Vec<scryer_domain::MediaServerConnection>> {
+        Ok(Vec::new())
+    }
+
+    async fn get_by_id(&self, _: &str) -> AppResult<Option<scryer_domain::MediaServerConnection>> {
+        Ok(None)
+    }
+
+    async fn create(
+        &self,
+        connection: scryer_domain::MediaServerConnection,
+    ) -> AppResult<scryer_domain::MediaServerConnection> {
+        Ok(connection)
+    }
+
+    async fn update(
+        &self,
+        connection: scryer_domain::MediaServerConnection,
+    ) -> AppResult<scryer_domain::MediaServerConnection> {
+        Ok(connection)
+    }
+
+    async fn list_playback_items_for_entity(
+        &self,
+        _: scryer_domain::MediaServerPlaybackEntityKind,
+        _: &str,
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
+        panic!("badges read every subject's items in one batch");
+    }
+
+    async fn list_playback_items_for_entities(
+        &self,
+        entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
+        self.batched_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .items
+            .iter()
+            .filter(|item| {
+                entities
+                    .iter()
+                    .any(|(kind, id)| item.entity_kind == *kind && item.entity_id == *id)
+            })
+            .cloned()
+            .collect())
+    }
+
+    async fn replace_playback_items_for_connection(
+        &self,
+        _: &str,
+        _: Vec<scryer_domain::MediaServerPlaybackItem>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn delete(&self, _: &str) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn has_external_accounts(&self, _: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn has_notification_channels(&self, _: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+}
+
+fn badge_item(
+    connection_id: &str,
+    entity_kind: scryer_domain::MediaServerPlaybackEntityKind,
+    entity_id: &str,
+    provider_item_id: &str,
+) -> scryer_domain::MediaServerPlaybackItem {
+    scryer_domain::MediaServerPlaybackItem {
+        connection_id: connection_id.to_string(),
+        entity_kind,
+        entity_id: entity_id.to_string(),
+        provider_item_id: provider_item_id.to_string(),
+        last_seen_at: Utc::now(),
+    }
+}
+
+fn poster_date_row(
+    title_id: &str,
+    subject_kind: &str,
+    subject_id: &str,
+    season_index: Option<&str>,
+    due_at: &str,
+) -> crate::LifecyclePosterDeletionDateRow {
+    crate::LifecyclePosterDeletionDateRow {
+        title_id: title_id.to_string(),
+        subject_kind: subject_kind.to_string(),
+        subject_id: subject_id.to_string(),
+        season_index: season_index.map(str::to_string),
+        due_at: DateTime::parse_from_rfc3339(due_at)
+            .expect("due date")
+            .with_timezone(&Utc),
+    }
+}
+
+async fn open_lifecycle(app: &AppUseCase) {
+    super::lifecycle_rules::store_lifecycle_gates(
+        app,
+        LifecycleGates {
+            evaluation_enabled: true,
+            result_display_enabled: true,
+            ..Default::default()
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn badge_targets_put_each_date_on_its_own_subjects_items_only() {
+    use crate::lifecycle_rules::poster_badges::LifecyclePosterBadgeTarget;
+    use crate::lifecycle_rules::poster_dates::LifecycleDeletionSubject;
+    use chrono_tz::America::New_York;
+    use scryer_domain::MediaServerPlaybackEntityKind as Kind;
+
+    let fixture = evaluation_app();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T15:00:00Z"),
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-05T15:00:00Z",
+        ),
+        // No server recorded an item for this season.
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-2",
+            Some("2"),
+            "2026-03-06T15:00:00Z",
+        ),
+        // The same episode twice: the earlier date wins.
+        poster_date_row(
+            "title-1",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-07T15:00:00Z",
+        ),
+        poster_date_row(
+            "title-1",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-04T15:00:00Z",
+        ),
+        // Not asked for.
+        poster_date_row("title-2", "title", "title-2", None, "2026-03-04T15:00:00Z"),
+    ];
+    let mappings = Arc::new(BadgeMappings {
+        items: vec![
+            badge_item("server-a", Kind::Title, "title-1", "a-title"),
+            badge_item("server-a", Kind::Season, "season-1", "a-season-1"),
+            badge_item("server-a", Kind::Episode, "episode-1", "a-episode-1"),
+            // Another season and episode of the title, with no date of
+            // their own: the title's date is not fanned out to them.
+            badge_item("server-a", Kind::Season, "season-3", "a-season-3"),
+            badge_item("server-a", Kind::Episode, "episode-9", "a-episode-9"),
+            badge_item("server-b", Kind::Title, "title-1", "b-title"),
+            badge_item("server-b", Kind::Episode, "episode-1", "b-episode-1"),
+            // A row without the server's id names no item.
+            badge_item("server-b", Kind::Season, "season-2", " "),
+            badge_item("server-b", Kind::Title, "title-2", "b-title-2"),
+        ],
+        ..Default::default()
+    });
+    let app = fixture.app.with_test_overrides(|services| {
+        services.with_media_server_connection_store(mappings.clone())
+    });
+    // Monday 2 March, 08:00 in New York.
+    let now = DateTime::parse_from_rfc3339("2026-03-02T13:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+
+    let badges = app
+        .lifecycle_poster_badge_targets_for_titles_in(
+            &New_York,
+            &["title-1".to_string()],
+            None,
+            now,
+        )
+        .await
+        .expect("badge targets");
+
+    let summary: Vec<(&str, &str, Kind, u32)> = badges
+        .targets
+        .iter()
+        .map(|target: &LifecyclePosterBadgeTarget| {
+            let kind = match target.subject {
+                LifecycleDeletionSubject::Title => Kind::Title,
+                LifecycleDeletionSubject::Season { .. } => Kind::Season,
+                LifecycleDeletionSubject::Episode { .. } => Kind::Episode,
+            };
+            (
+                target.connection_id.as_str(),
+                target.provider_item_id.as_str(),
+                kind,
+                target.days_left,
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("server-a", "a-title", Kind::Title, 7),
+            ("server-a", "a-season-1", Kind::Season, 3),
+            ("server-a", "a-episode-1", Kind::Episode, 2),
+            ("server-b", "b-title", Kind::Title, 7),
+            ("server-b", "b-episode-1", Kind::Episode, 2),
+        ]
+    );
+    let season = &badges.targets[1];
+    assert_eq!(
+        season.subject,
+        LifecycleDeletionSubject::Season {
+            collection_id: "season-1".to_string(),
+            season_number: Some(1),
+        }
+    );
+    assert_eq!(
+        badges.targets[2].due_at,
+        DateTime::parse_from_rfc3339("2026-03-04T15:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc),
+        "the earliest date of the episode"
+    );
+    assert_eq!(
+        badges.targets[2].state_key, badges.targets[4].state_key,
+        "one subject shows the same badge on every server"
+    );
+    assert_eq!(badges.unmapped_seasons, 1);
+    assert_eq!(badges.unmapped_subjects, 1);
+    assert_eq!(
+        mappings
+            .batched_reads
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+
+    let on_b = app
+        .lifecycle_poster_badge_targets_for_titles_in(
+            &New_York,
+            &["title-1".to_string()],
+            Some("server-b"),
+            now,
+        )
+        .await
+        .expect("badge targets on one server");
+    assert!(
+        on_b.targets
+            .iter()
+            .all(|target| target.connection_id == "server-b")
+    );
+    assert_eq!(on_b.targets.len(), 2);
+    // Season 1 has no item on this server either.
+    assert_eq!(on_b.unmapped_seasons, 2);
+}
+
+#[tokio::test]
+async fn badge_targets_are_empty_while_lifecycle_is_off() {
+    let fixture = evaluation_app();
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![poster_date_row(
+        "title-1",
+        "title",
+        "title-1",
+        None,
+        "2026-03-09T15:00:00Z",
+    )];
+    let badges = fixture
+        .app
+        .lifecycle_poster_badge_targets_for_titles(&["title-1".to_string()], None, Utc::now())
+        .await
+        .expect("badge targets");
+    assert_eq!(badges, Default::default());
+}
+
+#[tokio::test]
+async fn the_rollover_announces_only_libraries_with_dates() {
+    let fixture = evaluation_app();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_date_libraries
+        .lock()
+        .expect("libraries") = vec!["library-a".to_string(), "library-b".to_string()];
+    let reads = || {
+        fixture
+            .evaluation
+            .poster_date_library_reads
+            .load(std::sync::atomic::Ordering::SeqCst)
+    };
+
+    // No rule shows dates: nothing is read past that, nothing is said.
+    fixture.deleting_rule(false).await;
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    assert_eq!(reads(), 0);
+    assert!(deletion_date_announcements(&fixture).await.is_empty());
+
+    fixture.deleting_rule(true).await;
+    let before = deletion_date_announcements(&fixture).await.len();
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    assert_eq!(reads(), 1);
+    let library = |id: &str| scryer_domain::LifecycleDeletionDatesChangedEventData {
+        library_id: Some(id.to_string()),
+        title_ids: Vec::new(),
+    };
+    assert_eq!(
+        deletion_date_announcements(&fixture).await[before..],
+        [library("library-a"), library("library-b")]
+    );
+
+    // Nothing dated: read, but nothing said.
+    fixture
+        .evaluation
+        .poster_date_libraries
+        .lock()
+        .expect("libraries")
+        .clear();
+    let before = deletion_date_announcements(&fixture).await.len();
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+
+    // Lifecycle off: nothing past the gates.
+    super::lifecycle_rules::store_lifecycle_gates(&fixture.app, LifecycleGates::default()).await;
+    let reads_before = reads();
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    assert_eq!(reads(), reads_before);
+    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+}
+
+#[tokio::test]
+async fn overlay_passes_read_title_dates_only_while_a_rule_shows_them() {
+    use std::sync::atomic::Ordering;
+
+    let fixture = evaluation_app();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T15:00:00Z"),
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-08T15:00:00Z"),
+        // Seasons and episodes badge their own posters, not the title's.
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-05T15:00:00Z",
+        ),
+        poster_date_row(
+            "title-2",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-04T15:00:00Z",
+        ),
+    ];
+    let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
+
+    // No rule shows dates: the pass has no source of dates at all.
+    let pass = fixture.app.overlay_pass().await.expect("overlay pass");
+    assert!(pass.deletion_dates.is_none());
+
+    fixture.deleting_rule(true).await;
+    let pass = fixture.app.overlay_pass().await.expect("overlay pass");
+    let dates = pass
+        .deletion_dates
+        .expect("dates are read while a rule shows them");
+    let due = dates
+        .title_deletion_dates(&["title-1".to_string(), "title-2".to_string()])
+        .await
+        .expect("dates");
+    assert_eq!(reads(), 1, "one read for every title asked about");
+    assert_eq!(
+        due,
+        HashMap::from([(
+            "title-1".to_string(),
+            DateTime::parse_from_rfc3339("2026-03-08T15:00:00Z")
+                .unwrap()
+                .with_timezone(&Utc)
+        )]),
+        "the earliest title-level date only"
+    );
+
+    // Lifecycle off: no badges, and no reads.
+    super::lifecycle_rules::store_lifecycle_gates(&fixture.app, LifecycleGates::default()).await;
+    let pass = fixture.app.overlay_pass().await.expect("overlay pass");
+    assert!(pass.deletion_dates.is_none());
+    assert_eq!(reads(), 1);
+}
+
+#[tokio::test]
+async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden() {
+    use std::sync::atomic::Ordering;
+
+    let fixture = evaluation_app();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T15:00:00Z"),
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-08T15:00:00Z"),
+        // A season's date is its own poster's, not the title's.
+        poster_date_row(
+            "title-2",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-05T15:00:00Z",
+        ),
+    ];
+    let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
+    let page = (1..=50).map(|n| format!("title-{n}")).collect::<Vec<_>>();
+    let now = DateTime::parse_from_rfc3339("2026-03-06T12:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+
+    // No rule shows dates: nothing, and no candidate read.
+    let none = fixture
+        .app
+        .title_poster_countdowns_at(&page, now)
+        .await
+        .expect("countdowns");
+    assert!(none.is_empty());
+    assert_eq!(reads(), 0);
+
+    fixture.deleting_rule(true).await;
+    let countdowns = fixture
+        .app
+        .title_poster_countdowns_at(&page, now)
+        .await
+        .expect("countdowns");
+    assert_eq!(reads(), 1, "one read for the whole page");
+    assert_eq!(countdowns.len(), 1, "{countdowns:?}");
+    let due = DateTime::parse_from_rfc3339("2026-03-08T15:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let expected = crate::overlays::OverlayCountdown::until(due, now);
+    let countdown = countdowns["title-1"];
+    assert_eq!(countdown.due_date, expected.date);
+    assert_eq!(countdown.days_left, expected.days_left);
+    assert_eq!(
+        countdown.rollover_at,
+        crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover(now)
+    );
+
+    // Lifecycle off: nothing, and no read.
+    super::lifecycle_rules::store_lifecycle_gates(&fixture.app, LifecycleGates::default()).await;
+    assert!(
+        fixture
+            .app
+            .title_poster_countdowns_at(&page, now)
+            .await
+            .expect("countdowns")
+            .is_empty()
+    );
+    assert_eq!(reads(), 1);
 }

@@ -1,0 +1,71 @@
+//! Poster overlays: quality badges rendered over title posters from local
+//! probe data. The template contract lives with the renderer, in
+//! `scryer-infrastructure-library` (`media::overlays::template`).
+
+mod collection_order;
+mod collections;
+mod fields;
+mod item_artwork;
+mod item_badges;
+mod plex;
+mod ports;
+mod push;
+mod push_format;
+pub mod reasons;
+mod runtime;
+mod service;
+mod silo;
+#[cfg(test)]
+mod tests;
+
+pub use collection_order::{
+    MAX_LISTS_PER_PROVIDER, PROVIDER_SLOTS, sort_number, sort_title as collection_sort_title,
+};
+pub use collections::{
+    LogoChoice, MAX_COLLECTION_POSTER_TEXT, PlexCollectionCounts, PlexCollectionListStatus,
+    PlexCollectionSource, parse_poster_colour, provider_poster_colour, provider_poster_logo,
+};
+pub use fields::{
+    CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,
+    MAX_SAMPLE_EDITION_CHARS, OverlayAudio, OverlayCountdown, OverlayFields, OverlayHdr,
+    OverlayMediaFacts, OverlayRatingSource, OverlayResolution, OverlaySampleValues,
+    OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, RENDERER_REVISION, TEMPLATE_FIELDS,
+    TEMPLATE_SPEC_VERSION, change_key_countdown, condition_value_set, condition_values,
+    countdown_stamp, edition_from_file_name, edition_token, input_hash,
+    is_possible_condition_value, output_digest, push_change_key, pushed_bytes_digest,
+    source_digest, template_digest, template_version,
+};
+pub use item_artwork::{
+    ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload,
+    ItemBadgeCounts, PlexPosterUpload, SeenImage,
+};
+pub use item_badges::{
+    ItemBadgeDate, ItemBadgePassCounts, ItemBadgePlan, ItemBadgeSource, ItemBadgeTarget, ItemBadges,
+};
+pub use plex::maintenance_remaining;
+pub use ports::{
+    CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, ItemBadgeRenderRequest,
+    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PlexCollectionList, PlexCollectionMember,
+    PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PosterOverlayDeletionDates, PosterOverlayEngine,
+    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
+    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
+    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
+    PushComposeRequest, PushComposeSource, PushPixels,
+};
+pub use push::PosterPushCounts;
+pub use push_format::{
+    LANDSCAPE_PUSH_BOUNDS, MAX_PUSH_BYTES, MAX_PUSH_SIZE_STEPS, PORTRAIT_PUSH_BOUNDS,
+    PUSH_SIZE_STEP_PERCENT, PushImageFormat, PushServer, PushShape, fit_within, image_content_type,
+};
+pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
+pub(crate) use service::earliest_title_dates;
+pub use service::{
+    AppPosterOverlayServices, OverlayPass, PosterOverlayImage, PosterOverlayOutcome,
+    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPassSummary,
+    PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget,
+    overlay_title_for_proxy_source,
+};
+pub use silo::{silo_content_ids, silo_season_content_id};

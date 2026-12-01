@@ -19,6 +19,7 @@ import type {
   IndexerErrorSummary,
 } from "@/lib/types";
 import { formatUiDate, formatUiTime } from "@/lib/utils/date-format";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   decodeIndexerErrorBody,
@@ -36,10 +37,8 @@ function humanizeEnum(value: string): string {
     .join(" ");
 }
 
-function formatByteCount(value: number): string {
-  if (value < 1024) return `${value} B`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KiB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MiB`;
+function formatBodySize(value: number): string {
+  return formatByteCount(value, { fractionDigits: 1, maxUnit: "MiB" });
 }
 
 function downloadResponseBody(
@@ -118,7 +117,7 @@ function IndexerHttpResponseDetail({
             {t("indexerErrors.response")}
           </h4>
           <p className="mt-1 text-xs text-muted-foreground">
-            HTTP {response.status} · {formatByteCount(presentation.byteLength)}
+            HTTP {response.status} · {formatBodySize(presentation.byteLength)}
           </p>
         </div>
         <Button
@@ -197,7 +196,7 @@ function IndexerHttpResponseDetail({
         {presentation.truncated ? (
           <p className="mb-2 text-xs text-muted-foreground">
             {t("indexerErrors.previewTruncated", {
-              size: formatByteCount(presentation.byteLength),
+              size: formatBodySize(presentation.byteLength),
             })}
           </p>
         ) : null}
@@ -218,7 +217,7 @@ function IndexerHttpResponseDetail({
           <div className="flex items-center gap-2 rounded-md border border-border/60 p-3 text-sm text-muted-foreground">
             <FileWarning className="h-4 w-4" />
             {t("indexerErrors.binaryBody", {
-              size: formatByteCount(presentation.byteLength),
+              size: formatBodySize(presentation.byteLength),
             })}
           </div>
         )}

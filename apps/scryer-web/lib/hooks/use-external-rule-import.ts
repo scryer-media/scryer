@@ -62,8 +62,18 @@ function sameInput(
   );
 }
 
+// Browsers expose `crypto.randomUUID` only on secure origins, and an instance
+// opened over plain HTTP is not one; `getRandomValues` is available everywhere.
 function newRequestKey(): string {
-  return globalThis.crypto.randomUUID();
+  const crypto = globalThis.crypto;
+  if (typeof crypto?.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 /**
@@ -139,15 +149,17 @@ export function useExternalRuleImport(
 
   const start = React.useCallback(
     async (input: ExternalRuleImportInput) => {
-      const pending = pendingRequestRef.current;
-      const requestKey =
-        pending && sameInput(pending.input, input)
-          ? pending.key
-          : newRequestKey();
-      pendingRequestRef.current = { key: requestKey, input };
       setStarting(true);
       setError(null);
       try {
+        // Inside the try so a browser that cannot mint a key reports it in
+        // the dialog instead of rejecting a promise nobody awaits.
+        const pending = pendingRequestRef.current;
+        const requestKey =
+          pending && sameInput(pending.input, input)
+            ? pending.key
+            : newRequestKey();
+        pendingRequestRef.current = { key: requestKey, input };
         const { data, error: mutationError } = await client
           .mutation<{ startExternalRuleImport?: unknown }>(
             startExternalRuleImportMutation,

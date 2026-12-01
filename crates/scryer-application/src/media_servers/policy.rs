@@ -348,6 +348,31 @@ pub(super) fn normalize_media_server_external_url(
     Ok(Some(parsed.as_str().trim_end_matches('/').to_string()))
 }
 
+/// Silo's native API address: an HTTP or HTTPS URL with no credentials,
+/// query or fragment, without a trailing slash.
+pub(super) fn normalize_silo_api_url(value: Option<String>) -> AppResult<Option<String>> {
+    let Some(value) = normalize_optional_string(value) else {
+        return Ok(None);
+    };
+    let invalid = || {
+        AppError::validation_refused(
+            crate::error_reasons::media_servers::SILO_API_URL_INVALID,
+            "the Silo API address must be an HTTP or HTTPS URL without credentials, query or fragment",
+        )
+    };
+    let parsed = url::Url::parse(&value).map_err(|_| invalid())?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(invalid());
+    }
+    Ok(Some(parsed.as_str().trim_end_matches('/').to_string()))
+}
+
 pub(super) fn normalize_optional_string(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())

@@ -5479,6 +5479,57 @@ fn a_dotted_channel_layout_after_a_multi_part_codec_is_not_an_episode() {
     }
 }
 
+/// A number that belongs to the series name (`4-1-1`) is part of the title,
+/// never an absolute-episode companion, even when a hyphen precedes it and the
+/// catalog holds an episode with that absolute number.
+#[test]
+fn a_number_inside_the_series_title_is_never_an_absolute_companion() {
+    for facet in [ContextFacetHint::Series, ContextFacetHint::Anime] {
+        let target = catalog_with_absolutes(facet, "4-1-1");
+        for (raw, season, number) in [
+            (
+                "4-1-1.2018.S02E01.1080p.WEB-DL.H265.SDR.AAC.2.0.English-GRP.mkv",
+                2,
+                1,
+            ),
+            (
+                "4-1-1 (2018) S03E01 Some Title REPACK (1080p WEBRip x265 10bit EAC3 5.1 English - GRP)[Grp].mkv",
+                3,
+                1,
+            ),
+            (
+                "4-1-1.2018.S01E01.1080p.WEB-DL.H265.SDR.AAC.2.0.English-GRP.mkv",
+                1,
+                1,
+            ),
+        ] {
+            let analysis = analyze_release_for_target(raw, &target);
+            let candidate = analysis.best_candidate().expect("candidate");
+            let episode = candidate.projected.episode.as_ref().expect("episode");
+
+            assert_eq!(episode.season, Some(season), "{facet:?} {raw}: {episode:?}");
+            assert_eq!(episode.episode_numbers, vec![number], "{facet:?} {raw}");
+            assert!(
+                episode.absolute_episode_numbers.is_empty(),
+                "{facet:?} {raw}: {episode:?}"
+            );
+            assert_eq!(episode.absolute_episode, None, "{facet:?} {raw}");
+        }
+    }
+
+    // A real companion after the title still counts.
+    let target = catalog_with_absolutes(ContextFacetHint::Anime, "4-1-1");
+    let analysis = analyze_release_for_target(
+        "4-1-1 (2018) - S02E06 - 018 - Some Title [WEBDL-1080p]",
+        &target,
+    );
+    let candidate = analysis.best_candidate().expect("candidate");
+    let episode = candidate.projected.episode.as_ref().expect("episode");
+    assert_eq!(episode.season, Some(2), "{episode:?}");
+    assert_eq!(episode.episode_numbers, vec![6]);
+    assert_eq!(episode.absolute_episode_numbers, vec![18], "{episode:?}");
+}
+
 #[test]
 fn enrichment_flags_multi_audio_markers_without_naming_a_language() {
     let projected_for_anime = |raw: &str| {
@@ -5734,6 +5785,168 @@ fn localized_season_words_without_their_own_number_stay_as_written() {
     let episode = parsed.episode.expect("episode");
     assert_eq!(episode.absolute_episode_numbers, vec![11]);
     assert!(!episode.full_season);
+}
+
+fn anime_context_with_absolutes(title: &str, count: u32) -> ReleaseParseContext {
+    let mut target = context(ContextFacetHint::Anime, title);
+    target.episodes = (1..=count)
+        .map(|number| ContextEpisode {
+            season: Some(1),
+            episode: Some(number),
+            absolute_number: Some(number),
+            ..Default::default()
+        })
+        .collect();
+    target
+}
+
+/// The parse of `raw` with its raw text blanked, so two spellings of one name
+/// compare field for field.
+fn parse_without_raw(raw: &str, target: &ReleaseParseContext) -> crate::ParsedReleaseMetadata {
+    let mut parsed = crate::best_parse_for_target(raw, target);
+    parsed.raw_title = String::new();
+    parsed
+}
+
+#[test]
+fn a_bracketed_4k_tag_reads_exactly_as_2160p() {
+    let anime = anime_context_with_absolutes("Show A", 200);
+    let targets = [
+        anime.clone(),
+        context(ContextFacetHint::Anime, "Show A"),
+        context(ContextFacetHint::Series, "Show A"),
+        context(ContextFacetHint::Movie, "Show A"),
+        context(ContextFacetHint::Unknown, "Show A"),
+    ];
+    let names = [
+        "[Grp][4K] Show A / 影 / Alias B - EP167",
+        "[Grp][4k] Show A / 影 / Alias B - EP167",
+        "[Grp][4K] Show A - S01E09",
+        "[Grp][4K] Show A - 167",
+        "[Grp][4K] Show A - EP167 [E1234567]",
+        "[Grp][4K] Show A - EP167 [5F72041A]",
+        "[Grp][4K] Show A - 1080",
+        "[Grp] Show A - 167 [4K]",
+        "[Grp] Show A - S01E09 [4K][HEVC]",
+        "[Grp][4K] Show A (Book 6) - Episodes 104-132",
+        "Show.A.2024.[4K].WEB-DL.x265-Grp",
+    ];
+    for target in &targets {
+        for name in names {
+            let with_tag = parse_without_raw(name, target);
+            let spelled = name.replace("[4K]", "[2160p]").replace("[4k]", "[2160p]");
+            assert_eq!(
+                with_tag,
+                parse_without_raw(&spelled, target),
+                "{name} reads as {spelled} for {:?}",
+                target.facet_hint
+            );
+            assert_eq!(with_tag.quality.as_deref(), Some("2160p"), "{name}");
+            if let Some(episode) = &with_tag.episode {
+                assert!(
+                    !episode.episode_numbers.contains(&4)
+                        && !episode.absolute_episode_numbers.contains(&4)
+                        && episode.season != Some(4),
+                    "{name}: the tag is never an episode or season: {episode:?}"
+                );
+            }
+        }
+    }
+
+    for (raw, episode_number) in [
+        ("[Grp][4K] Show A / 影 / Alias B - EP167", 167),
+        ("[Grp][4k] Show A / 影 / Alias B - EP167", 167),
+        ("[Grp][4K] Show A - S01E09", 9),
+    ] {
+        let parsed = crate::best_parse_for_target(raw, &targets[1]);
+        assert_eq!(parsed.quality.as_deref(), Some("2160p"), "{raw}");
+        assert_eq!(parsed.release_group.as_deref(), Some("Grp"), "{raw}");
+        assert_eq!(parsed.normalized_title, "SHOW A", "{raw}");
+        let episode = parsed.episode.expect(raw);
+        assert_eq!(episode.season, Some(1), "{raw}");
+        assert_eq!(episode.episode_numbers, vec![episode_number], "{raw}");
+        assert_eq!(
+            episode.release_type,
+            ParsedEpisodeReleaseType::SingleEpisode,
+            "{raw}"
+        );
+    }
+
+    // The episode side reads as the `[2160p]` spelling does, with an episode.
+    for name in [
+        "[Grp][4K] Show A - 167",
+        "[Grp][4K] Show A - EP167 [E1234567]",
+    ] {
+        let parsed = crate::best_parse_for_target(name, &anime);
+        let episode = parsed.episode.expect(name);
+        assert!(
+            episode.episode_numbers == vec![167] || episode.absolute_episode_numbers == vec![167],
+            "{name}: {episode:?}"
+        );
+    }
+    let analysis = analyze_release_for_target("[Grp] Show A - 167 [4K]", &anime);
+    assert!(
+        analysis
+            .parse_hints
+            .iter()
+            .any(|hint| hint == "lex:bracketed_4k_resolution")
+    );
+}
+
+#[test]
+fn a_bracketed_4k_tag_never_overrides_a_named_resolution_or_reads_bare_4k() {
+    let target = context(ContextFacetHint::Anime, "Show A");
+    for name in [
+        "[Grp][4K] Show A - S01E09 [1080p]",
+        "[Grp] Show A - S01E09 (1920x1080) [4K]",
+        "[Grp][4K][720p] Show A - S01E09",
+    ] {
+        let analysis = analyze_release_for_target(name, &target);
+        assert!(
+            !analysis
+                .parse_hints
+                .iter()
+                .any(|hint| hint == "lex:bracketed_4k_resolution"),
+            "{name}"
+        );
+        let parsed = crate::best_parse_for_target(name, &target);
+        let untagged = crate::best_parse_for_target(&name.replace("[4K]", ""), &target);
+        assert_eq!(parsed.quality, untagged.quality, "{name}");
+        assert_ne!(parsed.quality.as_deref(), Some("2160p"), "{name}");
+    }
+    assert_eq!(
+        crate::best_parse_for_target("[Grp][4K] Show A - S01E09 [1080p]", &target)
+            .quality
+            .as_deref(),
+        Some("1080p")
+    );
+
+    // `4K` outside a tag of its own, in the title or beside other words in one
+    // bracket group, is left exactly as before.
+    for name in [
+        "[Grp] Show A 4K - S01E09",
+        "[Grp][4K HDR] Show A - S01E09",
+        "[Grp] Show A (4K) - S01E09",
+    ] {
+        let analysis = analyze_release_for_target(name, &target);
+        assert!(
+            !analysis
+                .parse_hints
+                .iter()
+                .any(|hint| hint == "lex:bracketed_4k_resolution"),
+            "{name}"
+        );
+        assert!(
+            !analysis
+                .best_candidate()
+                .expect(name)
+                .projected
+                .normalized_tokens
+                .iter()
+                .any(|token| token == "2160P"),
+            "{name}"
+        );
+    }
 }
 
 #[test]

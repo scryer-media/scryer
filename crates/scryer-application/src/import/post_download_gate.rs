@@ -2152,7 +2152,7 @@ pub(crate) fn resolve_truth_verdict_action_for_origin(
             if !landed_tier_is_worse(criteria, announced, landed) {
                 return TruthVerdictAction::Import;
             }
-            if origin == crate::import_decide::ImportOrigin::OperatorQueued || scope_is_occupied {
+            if origin.is_operator_grab() || scope_is_occupied {
                 quality_mismatch_hold(criteria, announced, landed, codes)
             } else {
                 TruthVerdictAction::ImportAndBlocklist {

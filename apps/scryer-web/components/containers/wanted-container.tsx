@@ -38,6 +38,7 @@ import type {
   ReleaseDecisionItem,
   TitleRecord,
   WantedItem,
+  WantedKind,
 } from "@/lib/types";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -128,8 +129,14 @@ export const WantedContainer = memo(function WantedContainer({
     useDownloadConflictConfirmation();
 
   // --- Wanted items state ---
+  // Missing and Waiting share the list; the section picks the wanted kind.
+  const listedKind: WantedKind =
+    wantedSection === "waiting" ? "AWAITING_AVAILABILITY" : "MISSING";
   const [items, setItems] = useState<WantedItem[]>([]);
   const [total, setTotal] = useState(() => lastNavigationCounts.wanted);
+  const [waitingTotal, setWaitingTotal] = useState(
+    () => lastNavigationCounts.waiting,
+  );
   const [loading, setLoading] = useState(false);
   const [selectedTitle, setSelectedTitle] = useState<TitleRecord | null>(null);
   const [libraries, setLibraries] = useState<LibraryRecord[]>([]);
@@ -199,9 +206,10 @@ export const WantedContainer = memo(function WantedContainer({
 
   useEffect(() => {
     lastNavigationCounts.wanted = total;
+    lastNavigationCounts.waiting = waitingTotal;
     lastNavigationCounts.cutoff = cutoffTotal;
     lastNavigationCounts.pending = pendingTotal;
-  }, [lastNavigationCounts, total, cutoffTotal, pendingTotal]);
+  }, [lastNavigationCounts, total, waitingTotal, cutoffTotal, pendingTotal]);
 
   const refreshWantedNavigationCounts = useCallback(async () => {
     try {
@@ -366,7 +374,11 @@ export const WantedContainer = memo(function WantedContainer({
   // --- Shared library filters ---
 
   useEffect(() => {
-    if (wantedSection !== "wanted" && wantedSection !== "cutoff") {
+    if (
+      wantedSection !== "wanted" &&
+      wantedSection !== "waiting" &&
+      wantedSection !== "cutoff"
+    ) {
       return;
     }
     let cancelled = false;
@@ -412,11 +424,11 @@ export const WantedContainer = memo(function WantedContainer({
   const refreshItems = useCallback(async () => {
     setLoading(true);
     try {
-      // The derived Missing view: the state-row status/media-type
+      // The derived Missing or Waiting view: the state-row status/media-type
       // filters are gone; the title picker narrows via the name-based titleSearch.
       const { data, error } = await client
         .query(wantedItemsQuery, {
-          wantedKind: "MISSING",
+          wantedKind: listedKind,
           facet: null,
           libraryIds: selectedLibraryIdsToQueryValue(selectedLibraryIds),
           titleSearch: selectedTitle?.name?.trim() || null,
@@ -426,7 +438,12 @@ export const WantedContainer = memo(function WantedContainer({
         .toPromise();
       if (error) throw error;
       setItems(data?.wantedItems?.items ?? []);
-      setTotal(data?.wantedItems?.totalCount ?? 0);
+      const nextTotal = data?.wantedItems?.totalCount ?? 0;
+      if (listedKind === "AWAITING_AVAILABILITY") {
+        setWaitingTotal(nextTotal);
+      } else {
+        setTotal(nextTotal);
+      }
     } catch (error) {
       const message = userFacingGraphQlErrorMessage(
         error,
@@ -437,10 +454,18 @@ export const WantedContainer = memo(function WantedContainer({
     } finally {
       setLoading(false);
     }
-  }, [client, selectedTitle, selectedLibraryIds, offset, t, setGlobalStatus]);
+  }, [
+    client,
+    listedKind,
+    selectedTitle,
+    selectedLibraryIds,
+    offset,
+    t,
+    setGlobalStatus,
+  ]);
 
   useEffect(() => {
-    if (wantedSection === "wanted") {
+    if (wantedSection === "wanted" || wantedSection === "waiting") {
       void refreshItems();
     }
   }, [refreshItems, wantedSection]);
@@ -616,7 +641,7 @@ export const WantedContainer = memo(function WantedContainer({
 
   const startAcquisitionSearch = useCallback(
     async (input: {
-      wantedKind?: "MISSING" | "CUTOFF_UPGRADE";
+      wantedKind?: Exclude<WantedKind, "AWAITING_AVAILABILITY">;
       facet?: string | null;
       libraryIds?: string[] | null;
       wantedItemId?: string;
@@ -970,7 +995,8 @@ export const WantedContainer = memo(function WantedContainer({
           onOpenOverview={onOpenOverview}
           wantedState={{
             items,
-            total,
+            total:
+              listedKind === "AWAITING_AVAILABILITY" ? waitingTotal : total,
             loading,
             selectedTitle,
             setSelectedTitle: handleSelectedTitleChange,

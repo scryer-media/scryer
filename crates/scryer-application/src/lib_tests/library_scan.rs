@@ -3147,16 +3147,17 @@ async fn series_library_scan_marks_duplicate_episode_files_as_additional() {
     );
 }
 
+/// Neither a library scan nor a one-off title scan makes an episode's stored
+/// Additional file Primary.
 #[tokio::test]
-async fn series_library_scan_does_not_promote_additional_file_but_title_scan_does() {
+async fn series_scans_never_promote_an_additional_only_episode_file() {
     assert_eq!(
         series_scan_roles_of_an_additional_only_episode(false).await,
-        (MediaFileRole::Additional, MediaFileRole::Primary)
+        (MediaFileRole::Additional, MediaFileRole::Additional)
     );
 }
 
-/// The one-off title scan promotes only an ordinary episode file: the
-/// linked episode of a series movie keeps its Additional file.
+/// The linked episode of a series movie keeps its Additional file too.
 #[tokio::test]
 async fn series_title_scan_leaves_a_series_movie_episode_additional_only() {
     assert_eq!(
@@ -3232,6 +3233,19 @@ impl LanternValeSeries {
             .await
             .expect("remove catalog row");
         std::fs::remove_file(&path).expect("remove file from disk");
+        self.publish_files().await;
+    }
+
+    /// Writes a new file named `name` into the series folder, where the next
+    /// scan finds it.
+    async fn add_file(&mut self, name: &str, size: usize) {
+        let path = self.paths[0].parent().expect("series folder").join(name);
+        std::fs::write(&path, vec![0_u8; size]).expect("write file");
+        self.paths.push(path);
+        self.publish_files().await;
+    }
+
+    async fn publish_files(&self) {
         self.library_scanner
             .set_library_files(build_test_library_files(
                 &self.paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
@@ -3742,13 +3756,72 @@ async fn scans_elect_a_series_movie_file_stored_before_its_episode_was_linked() 
     }
 }
 
-/// A regular episode's losing file is still promoted by a later scan.
+/// A regular episode's losing file is not promoted by a later scan of any
+/// mode either: the episode is left without a Primary until the operator
+/// picks one or a new file arrives.
 #[tokio::test]
-async fn scans_promote_a_regular_episodes_losing_file() {
+async fn scans_never_promote_a_regular_episodes_losing_file() {
     for full_scan in [true, false] {
         assert_eq!(
             episode_role_after_elected_file_goes(REGULAR_EPISODE_FILES, 1, full_scan).await,
-            (MediaFileRole::Primary, true),
+            (MediaFileRole::Additional, false),
+            "full scan: {full_scan}"
+        );
+    }
+}
+
+/// An episode left without a Primary still gets one by a first election: a
+/// new file the scan finds becomes Primary, even when it is smaller, and the
+/// stored file stays Additional.
+#[tokio::test]
+async fn scans_elect_a_new_file_for_an_episode_left_without_a_primary() {
+    for full_scan in [true, false] {
+        let mut series = lantern_vale_series(&[
+            (REGULAR_EPISODE_FILES[0], 1024),
+            (REGULAR_EPISODE_FILES[1], 256),
+        ])
+        .await;
+        series
+            .app
+            .scan_title_library(&series.user, &series.title.id)
+            .await
+            .expect("first scan");
+        series.remove_file(0).await;
+        series
+            .app
+            .scan_title_library(&series.user, &series.title.id)
+            .await
+            .expect("scan after the elected file goes");
+        let episode_id = series.episode_ids[1].clone();
+        assert!(
+            !series.episode_has_primary(&episode_id).await,
+            "the stored losing file is not promoted"
+        );
+
+        series
+            .add_file("Lantern Vale - 1x01 - Pilot HDTV-480p.mkv", 128)
+            .await;
+        if full_scan {
+            series
+                .app
+                .scan_library(&series.user, MediaFacet::Series)
+                .await
+                .expect("library scan");
+        } else {
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id)
+                .await
+                .expect("title scan");
+        }
+
+        assert_eq!(
+            series.roles().await,
+            vec![MediaFileRole::Additional, MediaFileRole::Primary],
+            "full scan: {full_scan}"
+        );
+        assert!(
+            series.episode_has_primary(&episode_id).await,
             "full scan: {full_scan}"
         );
     }
@@ -13914,10 +13987,10 @@ async fn series_library_scan_roles_after_primary_vanishes_for(
 }
 
 #[tokio::test]
-async fn series_library_scan_promotes_the_sole_additional_file_when_the_primary_vanishes() {
+async fn series_library_scan_leaves_the_sole_additional_file_when_the_primary_vanishes() {
     assert_eq!(
         series_library_scan_roles_after_primary_vanishes(1).await,
-        (vec![MediaFileRole::Primary], MediaFileRole::Additional)
+        (vec![MediaFileRole::Additional], MediaFileRole::Additional)
     );
 }
 
@@ -13932,18 +14005,18 @@ async fn series_library_scan_leaves_a_series_movie_additional_file_when_the_prim
 }
 
 #[tokio::test]
-async fn series_library_scan_keeps_coverage_for_an_episode_whose_additional_file_was_promoted() {
+async fn series_library_scan_reopens_coverage_when_only_an_additional_file_remains() {
     let (roles, _, coverage_kept) =
         series_library_scan_roles_after_primary_vanishes_for(1, false).await;
-    assert_eq!(roles, vec![MediaFileRole::Primary]);
+    assert_eq!(roles, vec![MediaFileRole::Additional]);
     assert!(
-        coverage_kept,
-        "an episode that still has a Primary file is not reopened for search"
+        !coverage_kept,
+        "an episode left with only an Additional file has no Primary and is searched again"
     );
 }
 
 #[tokio::test]
-async fn series_library_scan_reopens_coverage_when_no_additional_file_was_promoted() {
+async fn series_library_scan_reopens_coverage_when_two_additional_files_remain() {
     let (roles, _, coverage_kept) =
         series_library_scan_roles_after_primary_vanishes_for(2, false).await;
     assert_eq!(

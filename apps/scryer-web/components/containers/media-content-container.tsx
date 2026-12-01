@@ -973,6 +973,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     setViewMode,
     visibleColumns: visibleTitleTableColumns,
     setColumnVisible: setTitleTableColumnVisible,
+    sort: savedTitleCatalogSort,
+    setSort: setTitleCatalogSort,
   } = useCatalogViewPreferences(view, t);
   const [selectedTitleIds, setSelectedTitleIds] = React.useState<Set<string>>(
     () => new Set(),
@@ -1005,8 +1007,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     selectedOverviewExternalSubtitleState.titleId === selectedOverviewTitleId
       ? selectedOverviewExternalSubtitleState.entries
       : [];
-  const [titleCatalogSort, setTitleCatalogSort] =
-    React.useState<TitleCatalogSortState>(defaultTitleCatalogSortState);
+  const titleCatalogSort: TitleCatalogSortState =
+    savedTitleCatalogSort ?? defaultTitleCatalogSortState;
   const effectiveTitleCatalogSort = React.useMemo<TitleCatalogSortState>(() => {
     if (effectiveViewMode === "graph") {
       return defaultTitleCatalogSortState;
@@ -1039,6 +1041,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               sort: effectiveTitleCatalogSort,
             }),
             includeSettings: effectiveViewMode !== "poster",
+            posterCountdown: true,
           },
     [
       activeFacet,
@@ -3927,21 +3930,19 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
 
   const updateTitleCatalogSort = React.useCallback(
     (nextKey: TitleTableSortKey) => {
-      setTitleCatalogSort((current) => {
-        if (current.key === nextKey) {
-          return {
-            key: nextKey,
-            direction: current.direction === "asc" ? "desc" : "asc",
-          };
-        }
-
-        return {
-          key: nextKey,
-          direction: defaultSortDirectionForTitleKey(nextKey),
-        };
-      });
+      setTitleCatalogSort(
+        titleCatalogSort.key === nextKey
+          ? {
+              key: nextKey,
+              direction: titleCatalogSort.direction === "asc" ? "desc" : "asc",
+            }
+          : {
+              key: nextKey,
+              direction: defaultSortDirectionForTitleKey(nextKey),
+            },
+      );
     },
-    [],
+    [setTitleCatalogSort, titleCatalogSort],
   );
 
   const selectAllRequestSeqRef = React.useRef(0);
