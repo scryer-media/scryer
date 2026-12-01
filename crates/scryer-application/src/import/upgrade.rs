@@ -38,6 +38,8 @@ pub struct UpgradeOutcome {
     /// Path of the replaced file when the replacement landed at a different
     /// path; `None` when the old file was replaced in place.
     pub previous_path: Option<String>,
+    /// How the replacement file was placed, for the import's record.
+    pub placement: scryer_domain::ImportFilePlacement,
     pub(crate) destination_permit: crate::import_workflow::ImportDestinationPermit,
 }
 
@@ -291,7 +293,13 @@ pub(crate) async fn execute_upgrade(
     import_mode: ImportMode,
     announced_size_bytes: Option<i64>,
     completed: Option<&scryer_domain::CompletedDownload>,
+    bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<UpgradeResult> {
+    // A file marked bad leaves the library only through the operator's
+    // confirmed recycle, never as an upgrade's incumbent.
+    if let Some(rejection) = bad_files.upgrade_refusal(app, &[existing_file]).await {
+        return Ok(UpgradeResult::Rejected(rejection));
+    }
     let audit_actor = DomainEventActor::from(actor);
 
     let old_path = stored_path_to_path_buf(&existing_file.file_path);
@@ -335,7 +343,7 @@ pub(crate) async fn execute_upgrade(
     )
     .await?;
 
-    let recycle_entry_committed = finalize_prepared_upgrade(
+    let finalized = finalize_prepared_upgrade(
         app,
         title,
         existing_file,
@@ -346,6 +354,7 @@ pub(crate) async fn execute_upgrade(
         old_file_media_root,
     )
     .await?;
+    let recycle_entry_committed = finalized.recycled;
 
     append_upgrade_event(
         app,
@@ -376,6 +385,15 @@ pub(crate) async fn execute_upgrade(
         .await;
     }
 
+    crate::import_workflow::film_link::follow_placed_film_file_into_paired_title(
+        app,
+        actor,
+        import_id,
+        title,
+        &finalized.replacement,
+    )
+    .await;
+
     let previous_path = (existing_file.file_path != replacement.final_path_string)
         .then(|| existing_file.file_path.clone());
 
@@ -388,8 +406,154 @@ pub(crate) async fn execute_upgrade(
         source_cleanup: replacement.source_cleanup.map(Box::new),
         final_path_string: replacement.final_path_string,
         previous_path,
+        placement: replacement.placement,
         destination_permit: replacement.destination_permit,
     }))
+}
+
+/// Replace `paired_old`, the film file of the paired title `other`, with a
+/// hard link to `new_file`, under the old name with the new file's extension,
+/// and name it by `other`'s library when its renamer is on. Returns the new
+/// row's id.
+///
+/// The link is placed, proven and recorded before the old name is touched,
+/// and the old name then goes through the same finalization and recycle an
+/// upgrade uses. A link that cannot be made leaves `other` as it was.
+pub(crate) async fn replace_paired_film_file(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    other: &Title,
+    paired_old: &TitleMediaFile,
+    new_file: &TitleMediaFile,
+) -> AppResult<String> {
+    let final_score = new_file.acquisition_score.unwrap_or_default();
+    use crate::import_workflow::film_link;
+    let _title_guard = film_link::admit_follow_into(app, other).await?;
+    let new_source = stored_path_to_path_buf(&new_file.file_path);
+    let old_path = stored_path_to_path_buf(&paired_old.file_path);
+    let recycle = resolve_old_file_recycle_context(app, other, paired_old).await?;
+    ensure_old_file_disposition_ready(&recycle.recycle_config, &old_path)?;
+    let dest_path = match new_source.extension() {
+        Some(extension) => old_path.with_extension(extension),
+        None => old_path.clone(),
+    };
+    let same_final_path = dest_path == old_path;
+    let import_path = if same_final_path {
+        sibling_guard_path(&dest_path, UPGRADE_REPLACEMENT_PREFIX)
+    } else {
+        dest_path.clone()
+    };
+    let destination_permit =
+        std::sync::Arc::new(film_link::try_follow_destination(app, &dest_path).await?);
+    // Placed and proven before anything is written or recycled: a link that
+    // cannot be made leaves the paired title exactly as it was.
+    film_link::place_film_link(&new_source, &import_path).await?;
+
+    let input = film_link::linked_row_input(new_file, &other.id, &import_path);
+    let associations = crate::MediaFileAssociations {
+        episode_ids: paired_old.episode_id.iter().cloned().collect(),
+        series_movie_link_ids: paired_old.series_movie_link_ids.clone(),
+    };
+    let claimed = app
+        .services
+        .library
+        .media_files
+        .claim_import_destination(&input, &associations, None)
+        .await
+        .map_err(|error| {
+            AppError::validation_refused_with_facts(
+                crate::error_reasons::film_link::RECORD_FAILED,
+                format!(
+                    "the link at {} was made but could not be recorded: {error}",
+                    import_path.display()
+                ),
+                vec![crate::RefusalFact::new(
+                    crate::error_reasons::location::LEFT_BEHIND_PATH_FACT,
+                    path_to_stored_string(&import_path),
+                )],
+            )
+        })?;
+    let final_path_string = path_to_stored_string(&dest_path);
+    let replacement = PreparedUpgradeReplacement {
+        new_file_id: claimed.media_file_id,
+        reused_existing: matches!(
+            claimed.disposition,
+            crate::MediaFileCatalogDisposition::Reused
+        ),
+        destination_created: true,
+        new_size_bytes: new_file.size_bytes,
+        import_path,
+        placement: scryer_domain::ImportFilePlacement {
+            path: final_path_string.clone(),
+            placement: scryer_domain::ImportPlacement::HardLink,
+            link_fallback: None,
+        },
+        final_path_string,
+        same_final_path,
+        source_cleanup: None,
+        destination_permit,
+        replaced_episode_ids: replaced_episode_ids(&[], paired_old),
+    };
+    let recycled = finalize_prepared_upgrade(
+        app,
+        other,
+        paired_old,
+        &replacement,
+        &recycle.recycle_config,
+        &old_path,
+        Some(&recycle.media_root),
+        Some(&recycle.media_root),
+    )
+    .await?
+    .recycled;
+
+    let audit_actor = DomainEventActor::from(actor);
+    if let Err(error) = append_upgrade_event(
+        app,
+        audit_actor.clone(),
+        other,
+        paired_old,
+        UpgradeEventDetails {
+            new_file_id: &replacement.new_file_id,
+            new_size_bytes: replacement.new_size_bytes,
+            dest_path_string: &replacement.final_path_string,
+            old_score: paired_old.acquisition_score.unwrap_or_default(),
+            final_score,
+            episode_ids: &replacement.replaced_episode_ids,
+            import_id,
+            source_ref: None,
+        },
+    )
+    .await
+    {
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the paired film file was replaced but its upgrade event could not be recorded");
+    }
+    if recycled {
+        append_upgrade_recycle_event(
+            app,
+            audit_actor,
+            other,
+            paired_old,
+            &replacement.replaced_episode_ids,
+        )
+        .await;
+    }
+    if app.resolve_rename_enabled(&other.facet).await? {
+        match app
+            .rename_reassigned_episode_file_without_follow(actor, other, &replacement.new_file_id)
+            .await
+        {
+            Ok(crate::library::rename::ReassignedFileRename::Placed { .. }) => {}
+            Ok(outcome) => {
+                tracing::warn!(file_id = %replacement.new_file_id, outcome = ?outcome, "the paired film file kept the name it was linked under");
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the paired film file kept the name it was linked under");
+            }
+        }
+    }
+    Ok(replacement.new_file_id)
 }
 
 pub async fn finalize_upgrade_source_cleanup(
@@ -422,6 +586,13 @@ pub async fn finalize_upgrade_source_cleanup(
         .await
 }
 
+/// A finalized upgrade: whether the old file's recycle entry was committed,
+/// and the replacement row as validated after the swap.
+struct FinalizedUpgrade {
+    recycled: bool,
+    replacement: TitleMediaFile,
+}
+
 struct PreparedUpgradeReplacement {
     new_file_id: String,
     reused_existing: bool,
@@ -433,6 +604,8 @@ struct PreparedUpgradeReplacement {
     final_path_string: String,
     same_final_path: bool,
     source_cleanup: Option<ImportSourceCleanupGuard>,
+    /// How the replacement file was placed.
+    placement: scryer_domain::ImportFilePlacement,
     destination_permit: crate::import_workflow::ImportDestinationPermit,
     /// The episodes the replaced file covered, as its recycle entry records
     /// them; empty for a movie.
@@ -460,6 +633,11 @@ enum OldFileDisposition {
     Noop,
     PendingRecycle(recycle_bin::RecycleResult),
     Backup(PathBuf),
+    /// With the recycle bin off, the old library file was a symbolic link,
+    /// set aside at this path. Only the link is ever removed; what it names
+    /// belongs to whoever made it. With the bin on, a link is recycled as a
+    /// link instead.
+    LinkSetAside(PathBuf),
 }
 
 const SAME_PATH_UPGRADE_GUARD_SCHEMA: &str = "scryer.same-path-upgrade-guard.v1";
@@ -849,7 +1027,10 @@ async fn current_upgrade_entry_kind(path: &Path) -> std::io::Result<Option<Entry
     }
 }
 
-async fn same_path_guard_regular_file_exists(path: &Path, role: &str) -> AppResult<bool> {
+/// Whether a same-path upgrade's `role` entry is at `path`: a regular file,
+/// or a library link, which is moved, recycled and removed as the link
+/// alone, never followed. Anything else is refused.
+async fn same_path_guard_entry_exists(path: &Path, role: &str) -> AppResult<bool> {
     let kind = match current_upgrade_entry_kind(path).await {
         Ok(Some(kind)) => kind,
         Ok(None) => return Ok(false),
@@ -861,16 +1042,7 @@ async fn same_path_guard_regular_file_exists(path: &Path, role: &str) -> AppResu
             )));
         }
     };
-    if kind == EntryKind::Symlink {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::import::SYMLINK_REFUSED,
-            format!(
-                "refusing same-path upgrade recovery because {role} is a symlink: {}",
-                path.display()
-            ),
-        ));
-    }
-    if kind != EntryKind::File {
+    if kind != EntryKind::File && kind != EntryKind::Symlink {
         return Err(AppError::validation_refused(
             crate::error_reasons::import::REGULAR_FILE_REQUIRED,
             format!(
@@ -924,7 +1096,7 @@ async fn reconcile_same_path_upgrade_guard(
 
     match validated.manifest.phase.as_str() {
         UPGRADE_GUARD_PHASE_PLANNED => {
-            if !same_path_guard_regular_file_exists(&validated.backup_path, "backup").await? {
+            if !same_path_guard_entry_exists(&validated.backup_path, "backup").await? {
                 remove_same_path_upgrade_guard_file(guard_path).await;
                 return Ok(true);
             }
@@ -1015,7 +1187,7 @@ async fn restore_same_path_guard_before_db_swap(
     final_path: &Path,
     backup_path: &Path,
 ) -> AppResult<bool> {
-    if !same_path_guard_regular_file_exists(backup_path, "backup").await? {
+    if !same_path_guard_entry_exists(backup_path, "backup").await? {
         tracing::warn!(
             guard = %guard_path.display(),
             backup = %backup_path.display(),
@@ -1097,7 +1269,7 @@ async fn dispose_same_path_guard_after_confirmed_db_swap(
         );
         return Ok(false);
     }
-    if !same_path_guard_regular_file_exists(backup_path, "backup").await? {
+    if !same_path_guard_entry_exists(backup_path, "backup").await? {
         remove_same_path_upgrade_guard_file(guard_path).await;
         return Ok(true);
     }
@@ -1341,6 +1513,7 @@ async fn prepare_replacement_before_old_removal(
         destination_created,
         new_size_bytes: file_result.size_bytes as i64,
         import_path: import_path.to_path_buf(),
+        placement: file_result.file_placement(final_path_string.clone()),
         final_path_string,
         same_final_path,
         source_cleanup: file_result.source_cleanup.clone(),
@@ -1362,7 +1535,7 @@ async fn finalize_prepared_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
-) -> AppResult<bool> {
+) -> AppResult<FinalizedUpgrade> {
     if replacement.same_final_path {
         finalize_same_path_upgrade(
             app,
@@ -1403,7 +1576,7 @@ async fn finalize_distinct_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
-) -> AppResult<bool> {
+) -> AppResult<FinalizedUpgrade> {
     // The user's depth, read once for this upgrade's recycle and rollback.
     let depth = app.resolve_verification_depth().await;
     let old_disposition = match prepare_old_file_disposition_for_upgrade(
@@ -1463,7 +1636,7 @@ async fn finalize_distinct_path_upgrade(
             ))),
         };
     }
-    validate_replacement_media_file(
+    let validated = validate_replacement_media_file(
         app,
         &replacement.new_file_id,
         &replacement.final_path_string,
@@ -1490,12 +1663,16 @@ async fn finalize_distinct_path_upgrade(
     })?;
 
     let replacement_physical_path = stored_path_to_path_buf(&replacement.final_path_string);
-    commit_old_file_disposition_after_db_success(
+    let recycled = commit_old_file_disposition_after_db_success(
         old_disposition,
         &replacement.new_file_id,
         &replacement_physical_path,
     )
-    .await
+    .await?;
+    Ok(FinalizedUpgrade {
+        recycled,
+        replacement: validated,
+    })
 }
 
 #[expect(
@@ -1524,6 +1701,8 @@ async fn prepare_old_file_disposition_for_upgrade(
             )),
             episode_ids: replaced_episode_ids.to_vec(),
         };
+        // The bin takes a library link as a link, so a rollback puts the
+        // identical link back.
         return recycle_bin::recycle_replaced_media_file(
             recycle_config,
             old_file_source_path,
@@ -1552,13 +1731,9 @@ async fn prepare_old_file_disposition_for_upgrade(
         }
     };
     if kind == EntryKind::Symlink {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::import::SYMLINK_REFUSED,
-            format!(
-                "refusing to dispose old upgrade file {} because it is a symlink",
-                old_file_source_path.display()
-            ),
-        ));
+        return set_old_link_aside(old_file_source_path)
+            .await
+            .map(OldFileDisposition::LinkSetAside);
     }
     if kind != EntryKind::File {
         return Err(AppError::validation_refused(
@@ -1601,7 +1776,123 @@ async fn commit_old_file_disposition_after_db_success(
             remove_old_file_after_verified_upgrade(&backup_path).await?;
             Ok(false)
         }
+        OldFileDisposition::LinkSetAside(aside) => {
+            remove_set_aside_link(&aside).await?;
+            Ok(false)
+        }
     }
+}
+
+/// Move the symbolic link at `path` to an upgrade guard name beside it. The
+/// rename moves the link itself and never follows it. What landed at the
+/// guard name is read once: if another writer replaced the link with
+/// something else in between, that is put back and the upgrade refused.
+async fn set_old_link_aside(path: &Path) -> AppResult<PathBuf> {
+    let aside = sibling_guard_path(path, UPGRADE_OLD_PREFIX);
+    Disk::process()
+        .move_replacing(path, &aside)
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!(
+                "failed to set old library link aside before upgrade: {} -> {}: {}",
+                path.display(),
+                aside.display(),
+                error
+            ))
+        })?;
+    if set_aside_entry_is_link(&aside).await? {
+        return Ok(aside);
+    }
+    let restored = restore_link_to_absent_path(path, &aside).await;
+    Err(AppError::Repository(format!(
+        "old library file {} stopped being a symlink while it was set aside for an upgrade{}",
+        path.display(),
+        match restored {
+            Ok(()) => String::new(),
+            Err(error) => format!("; it is kept at {}: {error}", aside.display()),
+        }
+    )))
+}
+
+async fn set_aside_entry_is_link(aside: &Path) -> AppResult<bool> {
+    match current_upgrade_entry_kind(aside).await {
+        Ok(kind) => Ok(kind == Some(EntryKind::Symlink)),
+        Err(error) => Err(AppError::Repository(format!(
+            "failed to stat set-aside library link {}: {}",
+            aside.display(),
+            error
+        ))),
+    }
+}
+
+/// Remove a link [`set_old_link_aside`] moved, and only a link: anything
+/// else found at the name is left where it is.
+async fn remove_set_aside_link(aside: &Path) -> AppResult<()> {
+    match current_upgrade_entry_kind(aside).await {
+        Ok(Some(EntryKind::Symlink)) => {}
+        Ok(None) => return Ok(()),
+        Ok(Some(_)) => {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::REGULAR_FILE_REQUIRED,
+                format!(
+                    "refusing to remove set-aside library link {} because it is no longer a symlink",
+                    aside.display()
+                ),
+            ));
+        }
+        Err(error) => {
+            return Err(AppError::Repository(format!(
+                "failed to stat set-aside library link {}: {}",
+                aside.display(),
+                error
+            )));
+        }
+    }
+    remove_old_file_after_verified_upgrade(aside).await
+}
+
+/// Put a set-aside link back at `final_path`, which must be free.
+async fn restore_link_to_absent_path(final_path: &Path, aside: &Path) -> AppResult<()> {
+    match current_upgrade_entry_kind(final_path).await {
+        Ok(None) => {}
+        Ok(Some(_)) => {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::DESTINATION_OCCUPIED,
+                format!(
+                    "refusing to restore old library link {} because destination is occupied: {}",
+                    aside.display(),
+                    final_path.display()
+                ),
+            ));
+        }
+        Err(error) => {
+            return Err(AppError::Repository(format!(
+                "failed to stat old library link restore destination {}: {}",
+                final_path.display(),
+                error
+            )));
+        }
+    }
+    Disk::process()
+        .move_replacing(aside, final_path)
+        .await
+        .map(drop)
+        .map_err(|error| {
+            AppError::Repository(format!(
+                "failed to restore old library link: {} -> {}: {}",
+                aside.display(),
+                final_path.display(),
+                error
+            ))
+        })
+}
+
+/// Remove a superseded library file that is a symbolic link: the link only,
+/// never what it names. For a caller whose recycle bin is off, which refuses
+/// to delete a link inside the media roots itself.
+pub(crate) async fn remove_superseded_library_link(path: &Path) -> AppResult<()> {
+    let aside = set_old_link_aside(path).await?;
+    remove_set_aside_link(&aside).await
 }
 
 async fn rollback_old_file_disposition(
@@ -1627,6 +1918,9 @@ async fn rollback_old_file_disposition(
         }
         OldFileDisposition::Backup(backup_path) => {
             restore_backup_to_absent_path(original_path, backup_path).await
+        }
+        OldFileDisposition::LinkSetAside(aside) => {
+            restore_link_to_absent_path(original_path, aside).await
         }
     }
 }
@@ -1680,7 +1974,7 @@ async fn finalize_same_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
-) -> AppResult<bool> {
+) -> AppResult<FinalizedUpgrade> {
     let _guard = app
         .runtime
         .imports
@@ -1814,7 +2108,7 @@ async fn finalize_same_path_upgrade(
     }
     update_same_path_upgrade_guard_phase(&guard_path, UPGRADE_GUARD_PHASE_DB_SWAPPED).await?;
 
-    if let Err(reason) = validate_replacement_media_file(
+    let validated = match validate_replacement_media_file(
         app,
         &replacement.new_file_id,
         &replacement.final_path_string,
@@ -1823,11 +2117,14 @@ async fn finalize_same_path_upgrade(
     )
     .await
     {
-        return Err(AppError::Repository(format!(
-            "replacement validation failed after same-path swap; old file kept at {}: {reason}",
-            backup_path.display()
-        )));
-    }
+        Ok(validated) => validated,
+        Err(reason) => {
+            return Err(AppError::Repository(format!(
+                "replacement validation failed after same-path swap; old file kept at {}: {reason}",
+                backup_path.display()
+            )));
+        }
+    };
     validate_original_inactive_for_delete(
         app,
         &existing_file.id,
@@ -1858,7 +2155,10 @@ async fn finalize_same_path_upgrade(
     .await?;
     update_same_path_upgrade_guard_phase(&guard_path, UPGRADE_GUARD_PHASE_DISPOSED).await?;
     remove_same_path_upgrade_guard_file(&guard_path).await;
-    Ok(recycled)
+    Ok(FinalizedUpgrade {
+        recycled,
+        replacement: validated,
+    })
 }
 
 #[expect(
@@ -1928,7 +2228,7 @@ async fn validate_replacement_media_file(
     replacement_path: &str,
     title_id: &str,
     media_root: Option<&str>,
-) -> Result<(), String> {
+) -> Result<TitleMediaFile, String> {
     let replacement = app
         .services
         .library
@@ -1969,7 +2269,7 @@ async fn validate_replacement_media_file(
         ));
     }
 
-    Ok(())
+    Ok(replacement)
 }
 
 async fn validate_original_inactive_for_delete(
@@ -2044,16 +2344,14 @@ fn sibling_guard_path(path: &Path, kind: &str) -> PathBuf {
 
 async fn restore_same_path_backup(final_path: &Path, backup_path: &Path) -> AppResult<()> {
     let disk = Disk::process();
-    if !same_path_guard_regular_file_exists(backup_path, "backup").await? {
+    if !same_path_guard_entry_exists(backup_path, "backup").await? {
         return Err(AppError::Repository(format!(
             "failed to restore old file after guarded same-path upgrade failure because backup is missing: {}",
             backup_path.display()
         )));
     }
 
-    let moved_occupant = if same_path_guard_regular_file_exists(final_path, "final occupant")
-        .await?
-    {
+    let moved_occupant = if same_path_guard_entry_exists(final_path, "final occupant").await? {
         let moved_aside = sibling_guard_path(final_path, UPGRADE_ROLLBACK_OCCUPANT_PREFIX);
         disk.move_replacing(final_path, &moved_aside)
             .await
@@ -2137,7 +2435,7 @@ async fn restore_backup_to_absent_path(final_path: &Path, backup_path: &Path) ->
             )));
         }
     }
-    if !same_path_guard_regular_file_exists(backup_path, "backup").await? {
+    if !same_path_guard_entry_exists(backup_path, "backup").await? {
         return Err(AppError::Repository(format!(
             "failed to restore old upgrade backup because backup is missing: {}",
             backup_path.display()
@@ -2363,6 +2661,257 @@ mod long_name_tests {
                 "{name}"
             );
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod old_link_tests {
+    use super::*;
+
+    /// A library folder holding `name` as a link to a payload outside it.
+    fn linked_fixture(name: &str) -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let library = dir.path().join("library");
+        let mount = dir.path().join("mount");
+        std::fs::create_dir_all(&library).expect("library");
+        std::fs::create_dir_all(&mount).expect("mount");
+        let payload = mount.join("payload.mkv");
+        std::fs::write(&payload, b"quiet harbour payload").expect("payload");
+        let link = library.join(name);
+        std::os::unix::fs::symlink(&payload, &link).expect("link");
+        (dir, link, payload)
+    }
+
+    fn is_link(path: &Path) -> bool {
+        std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
+    }
+
+    #[tokio::test]
+    async fn a_set_aside_link_is_removed_without_touching_its_target() {
+        let (_dir, link, payload) = linked_fixture("Quiet Harbour.mkv");
+
+        let aside = set_old_link_aside(&link).await.expect("set aside");
+        assert!(std::fs::symlink_metadata(&link).is_err());
+        assert!(is_link(&aside));
+        remove_set_aside_link(&aside).await.expect("remove link");
+
+        assert!(std::fs::symlink_metadata(&aside).is_err());
+        assert_eq!(
+            std::fs::read(&payload).expect("payload"),
+            b"quiet harbour payload"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_set_aside_link_is_restored_as_the_same_link() {
+        let (_dir, link, payload) = linked_fixture("Quiet Harbour.mkv");
+
+        let aside = set_old_link_aside(&link).await.expect("set aside");
+        rollback_old_file_disposition(
+            &OldFileDisposition::LinkSetAside(aside.clone()),
+            &link,
+            VerificationDepth::Full,
+        )
+        .await
+        .expect("restore link");
+
+        assert!(std::fs::symlink_metadata(&aside).is_err());
+        assert_eq!(std::fs::read_link(&link).expect("link"), payload);
+    }
+
+    #[tokio::test]
+    async fn a_regular_file_at_the_set_aside_name_is_kept() {
+        let (_dir, link, _payload) = linked_fixture("Quiet Harbour.mkv");
+        let aside = sibling_guard_path(&link, UPGRADE_OLD_PREFIX);
+        std::fs::write(&aside, b"someone else's file").expect("file");
+
+        let error = remove_set_aside_link(&aside)
+            .await
+            .expect_err("only a link is removed");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::REGULAR_FILE_REQUIRED)
+        );
+        assert_eq!(std::fs::read(&aside).expect("kept"), b"someone else's file");
+    }
+
+    #[tokio::test]
+    async fn a_link_is_not_restored_over_an_occupied_path() {
+        let (_dir, link, _payload) = linked_fixture("Quiet Harbour.mkv");
+        let aside = set_old_link_aside(&link).await.expect("set aside");
+        std::fs::write(&link, b"new occupant").expect("occupant");
+
+        let error = restore_link_to_absent_path(&link, &aside)
+            .await
+            .expect_err("an occupied path is not replaced");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::DESTINATION_OCCUPIED)
+        );
+        assert_eq!(std::fs::read(&link).expect("occupant"), b"new occupant");
+        assert!(is_link(&aside));
+    }
+
+    fn assert_payload_untouched(payload: &Path, bytes: &[u8]) {
+        let metadata = std::fs::symlink_metadata(payload).expect("payload kept");
+        assert!(metadata.is_file(), "the payload is still a regular file");
+        assert_eq!(std::fs::read(payload).expect("payload"), bytes);
+    }
+
+    fn assert_no_upgrade_names(folder: &Path) {
+        let leftovers: Vec<_> = std::fs::read_dir(folder)
+            .expect("read folder")
+            .map(|entry| entry.expect("entry").file_name())
+            .filter(|name| name.to_string_lossy().starts_with(".scry-u"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+    }
+
+    /// A same-path upgrade of a link over a link that fails after the swap
+    /// puts the old link back and removes only the new one; neither payload
+    /// is touched.
+    #[tokio::test]
+    async fn a_same_path_rollback_of_a_link_over_a_link_restores_the_old_link() {
+        let (dir, link, payload) = linked_fixture("Quiet Harbour.mkv");
+        let new_payload = dir.path().join("mount").join("new-payload.mkv");
+        std::fs::write(&new_payload, b"new harbour payload").expect("new payload");
+        let backup = sibling_guard_path(&link, UPGRADE_OLD_PREFIX);
+        Disk::process()
+            .move_replacing(&link, &backup)
+            .await
+            .expect("set the old link aside");
+        std::os::unix::fs::symlink(&new_payload, &link).expect("the replacement link lands");
+
+        restore_same_path_backup(&link, &backup)
+            .await
+            .expect("the old link is restored");
+
+        assert_eq!(std::fs::read_link(&link).expect("old link back"), payload);
+        assert!(std::fs::symlink_metadata(&backup).is_err());
+        assert_no_upgrade_names(link.parent().expect("library"));
+        assert_payload_untouched(&payload, b"quiet harbour payload");
+        assert_payload_untouched(&new_payload, b"new harbour payload");
+    }
+
+    /// Guard recovery puts a link backup back at an empty final path as the
+    /// same link, dead or alive.
+    #[tokio::test]
+    async fn a_dead_link_backup_is_restored_to_an_absent_final_path() {
+        let (_dir, link, payload) = linked_fixture("Quiet Harbour.mkv");
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+        let backup = sibling_guard_path(&link, UPGRADE_OLD_PREFIX);
+        Disk::process()
+            .move_replacing(&link, &backup)
+            .await
+            .expect("set the old link aside");
+
+        restore_backup_to_absent_path(&link, &backup)
+            .await
+            .expect("the backup link is restored");
+
+        assert_eq!(std::fs::read_link(&link).expect("link back"), payload);
+        assert!(std::fs::symlink_metadata(&backup).is_err());
+        assert!(std::fs::symlink_metadata(&payload).is_err());
+    }
+
+    /// Guard recovery accepts a file or a link at a guarded name and refuses
+    /// anything else.
+    #[tokio::test]
+    async fn guard_entries_are_files_or_links_only() {
+        let (dir, link, payload) = linked_fixture("Quiet Harbour.mkv");
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+        let folder = dir.path().join("library").join("a folder.mkv");
+        std::fs::create_dir(&folder).expect("folder");
+
+        assert!(
+            same_path_guard_entry_exists(&link, "backup")
+                .await
+                .expect("a dead link")
+        );
+        assert!(
+            !same_path_guard_entry_exists(&dir.path().join("absent.mkv"), "backup")
+                .await
+                .expect("an absent name")
+        );
+        let error = same_path_guard_entry_exists(&folder, "backup")
+            .await
+            .expect_err("a folder is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::REGULAR_FILE_REQUIRED)
+        );
+        assert!(folder.is_dir());
+    }
+
+    /// The same-path backup of a relative link goes into the bin under the
+    /// library file's own name and still names its payload; restoring it
+    /// puts the identical link back at the library path.
+    #[tokio::test]
+    async fn a_same_path_backup_link_is_recycled_under_the_library_name() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder = dir.path().join("library").join("Quiet Harbour");
+        let mount = dir.path().join("mount");
+        std::fs::create_dir_all(&folder).expect("folder");
+        std::fs::create_dir_all(&mount).expect("mount");
+        let payload = mount.join("payload.mkv");
+        std::fs::write(&payload, b"quiet harbour payload").expect("payload");
+        let link_text = PathBuf::from("../../mount/payload.mkv");
+        let library_file = folder.join("Quiet Harbour.mkv");
+        let backup = sibling_guard_path(&library_file, UPGRADE_OLD_PREFIX);
+        std::os::unix::fs::symlink(&link_text, &backup).expect("backup link");
+        let config = RecycleBinConfig {
+            enabled: true,
+            base_path: dir.path().join("bin"),
+            retention_days: 7,
+            cleanup_enabled: true,
+            validation_error: None,
+            source_roots: vec![dir.path().join("library")],
+        };
+        let original_path = library_file.to_string_lossy().into_owned();
+
+        let recycled = recycle_bin::recycle_replaced_media_file(
+            &config,
+            &backup,
+            recycle_bin::ReplacedMediaRecycleMetadata {
+                original_path: &original_path,
+                original_file_id: "old-file",
+                size_bytes: 21,
+                title_id: "title",
+                media_root: None,
+                media_row: None,
+                episode_ids: Vec::new(),
+            },
+            true,
+            VerificationDepth::Full,
+        )
+        .await
+        .expect("the backup link is recycled")
+        .expect("the backup link was there");
+
+        assert!(std::fs::symlink_metadata(&backup).is_err());
+        assert_eq!(recycled.recycled_path.file_name(), library_file.file_name());
+        assert_eq!(
+            std::fs::read(&recycled.recycled_path).expect("the bin link names the payload"),
+            b"quiet harbour payload"
+        );
+        assert_eq!(recycled.link_target.as_deref(), Some(link_text.as_path()));
+        assert_payload_untouched(&payload, b"quiet harbour payload");
+
+        recycle_bin::restore_recycled_file_exact(
+            &recycled.recycled_path,
+            &library_file,
+            VerificationDepth::Full,
+        )
+        .await
+        .expect("the link is restored");
+        assert_eq!(
+            std::fs::read_link(&library_file).expect("restored link"),
+            link_text
+        );
+        assert!(std::fs::symlink_metadata(&recycled.recycled_path).is_err());
+        assert_payload_untouched(&payload, b"quiet harbour payload");
     }
 }
 

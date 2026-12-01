@@ -56,7 +56,7 @@ pub fn download_client_feedback_timeout() -> Duration {
 }
 
 /// Read a staged NZB back out of its zstd frame, for handing to a browser.
-async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResult<Vec<u8>> {
+pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResult<Vec<u8>> {
     let input = Disk::process()
         .open(&staged_nzb.compressed_path, Open::read())
         .await
@@ -282,6 +282,14 @@ fn download_client_remote_path_mappings(
     }
 }
 
+/// Whether a completed row of this client may name the parent of its release
+/// folder, so the release folder is looked for on disk. TorBox reports the
+/// engine's own job folder, so probing for it decides nothing. Weaver reports
+/// each job's own folder too, for NZBs as before torrents and for torrents.
+fn completed_import_dir_may_be_parent(client_type: &str) -> bool {
+    client_type != super::torbox::client::CLIENT_TYPE && client_type != "weaver"
+}
+
 fn normalize_completed_download_import_dir(item: &mut scryer_domain::CompletedDownload) {
     let reported_dir = Path::new(item.dest_dir.trim());
     // An empty path would join to a relative one. Any other reported path
@@ -339,6 +347,9 @@ pub struct PrioritizedDownloadClientRouter {
     /// Durable per-client failure record. `None` routes without it, which is
     /// the pre-status behaviour.
     download_client_status: Option<Arc<dyn DownloadClientStatusRepository>>,
+    /// The versions Weavers reported, shared by every Weaver client built
+    /// here so each Weaver's version is not read with every request.
+    weaver_versions: Arc<super::weaver::WeaverVersionCache>,
 }
 
 #[derive(Clone)]
@@ -387,6 +398,10 @@ impl DownloadClient for FeedbackTimeoutDownloadClient {
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
         self.inner.submit_download(request).await
+    }
+
+    async fn torrent_refusal(&self) -> Option<AppError> {
+        self.inner.torrent_refusal().await
     }
 
     async fn submit_to_download_queue(
@@ -899,6 +914,7 @@ impl PrioritizedDownloadClientRouter {
             category_snapshot_store: DownloadClientCategorySnapshotStore::default(),
             feedback_read_backoff: Arc::new(Mutex::new(HashMap::new())),
             download_client_status: None,
+            weaver_versions: Arc::default(),
         }
     }
 
@@ -1203,6 +1219,7 @@ impl PrioritizedDownloadClientRouter {
                     self.plugin_provider.as_ref(),
                     self.feedback_read_timeout,
                     proxy_config.as_ref(),
+                    &self.weaver_versions,
                 ) {
                     Ok(client) => client,
                     Err(error) => {
@@ -1462,6 +1479,10 @@ impl PrioritizedDownloadClientRouter {
     ) -> bool {
         if Self::is_native_nzb_client_type(&config.client_type) {
             return artifact_kind == DownloadArtifactKind::NzbBytes;
+        }
+        if Self::is_native_two_family_client_type(&config.client_type) {
+            // Torrents and NZBs alike: TorBox and Weaver take both.
+            return true;
         }
         let Some(provider) = plugin_provider else {
             return false;
@@ -1827,6 +1848,7 @@ impl PrioritizedDownloadClientRouter {
         if seed_goals.is_resolved() {
             effective_request.seed_goal_ratio = seed_goals.seed_goal_ratio;
             effective_request.seed_goal_seconds = seed_goals.seed_goal_seconds;
+            effective_request.seed_never_remove = seed_goals.never_remove;
         }
 
         Ok((effective_request, seed_goals))
@@ -1950,10 +1972,18 @@ impl PrioritizedDownloadClientRouter {
             failure_reason = reason.as_str(),
             "indexer download-client routing failed"
         );
-        AppError::download_submit_unavailable(format!(
-            "indexer '{}' ({}) mapped to download client '{}' ({client_id}) is unavailable in {scope} routing: {reason}",
-            indexer.name, indexer.id, client_name
-        ))
+        // The ids stay in the log line above; the sentence names the route
+        // by the names the operator gave it.
+        match client {
+            Some(config) => AppError::download_submit_unavailable(format!(
+                "indexer '{}' mapped to download client '{}' is unavailable in {scope} routing: {reason}",
+                indexer.name, config.name
+            )),
+            None => AppError::download_submit_unavailable(format!(
+                "the download client indexer '{}' is mapped to is unavailable in {scope} routing: {reason}",
+                indexer.name
+            )),
+        }
     }
 
     async fn mapped_routing_failure_with_cleanup(
@@ -1971,7 +2001,14 @@ impl PrioritizedDownloadClientRouter {
     }
 
     fn is_native_nzb_client_type(client_type: &str) -> bool {
-        matches!(client_type, "nzbget" | "sabnzbd" | "weaver")
+        matches!(client_type, "nzbget" | "sabnzbd")
+    }
+
+    /// Native clients that take both families: torrents and NZBs alike.
+    /// Whether one Weaver instance has torrents is its own client's check at
+    /// submit; a Weaver without them refuses the torrent as unavailable.
+    fn is_native_two_family_client_type(client_type: &str) -> bool {
+        client_type == super::torbox::client::CLIENT_TYPE || client_type == "weaver"
     }
 
     fn request_uses_nzb_payload(request: &DownloadClientAddRequest) -> bool {
@@ -2039,6 +2076,30 @@ impl PrioritizedDownloadClientRouter {
         Ok(Some(proxy_config))
     }
 
+    /// Whether a client that takes torrents by type cannot take one now (a
+    /// Weaver older than torrents need). Only Weavers are asked; a client
+    /// that cannot be built is left for the submit path to report.
+    async fn client_refuses_torrents(&self, config: &DownloadClientConfig) -> bool {
+        if !config.client_type.eq_ignore_ascii_case("weaver") {
+            return false;
+        }
+        let Ok(proxy_config) = self.proxy_for_download_client(config).await else {
+            return false;
+        };
+        let Ok(client) = Self::client_from_config(
+            config,
+            self.staged_nzb_store.clone(),
+            self.staged_nzb_pipeline_limit.clone(),
+            self.plugin_provider.as_ref(),
+            self.feedback_read_timeout,
+            proxy_config.as_ref(),
+            &self.weaver_versions,
+        ) else {
+            return false;
+        };
+        client.torrent_refusal().await.is_some()
+    }
+
     fn client_from_config(
         config: &DownloadClientConfig,
         staged_nzb_store: Arc<dyn StagedNzbStore>,
@@ -2046,6 +2107,7 @@ impl PrioritizedDownloadClientRouter {
         plugin_provider: Option<&Arc<dyn DownloadClientPluginProvider>>,
         feedback_read_timeout: Duration,
         proxy_config: Option<&ProxyConfig>,
+        weaver_versions: &Arc<super::weaver::WeaverVersionCache>,
     ) -> AppResult<Arc<dyn DownloadClient>> {
         if let Some(provider) = plugin_provider
             && let Some(client) = provider.client_for_config_with_proxy(config, proxy_config)
@@ -2122,11 +2184,20 @@ impl PrioritizedDownloadClientRouter {
                     staged_nzb_store,
                     staged_nzb_pipeline_limit,
                 )?
-                .with_http_client(http_client);
+                .with_http_client(http_client)
+                .with_version_cache(weaver_versions.clone());
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             "http" => {
                 let client = HttpDownloadClient::for_config(config, proxy_config, http_client)?;
+                Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
+            }
+            super::torbox::client::CLIENT_TYPE => {
+                let client = super::torbox::TorboxDownloadClient::for_config(
+                    config,
+                    proxy_config,
+                    http_client,
+                )?;
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             _ => {
@@ -2175,6 +2246,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             ) {
                 Ok(client) => clients.push((config, client)),
                 Err(error) => {
@@ -2255,6 +2327,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             )
             .map(Some);
         }
@@ -2289,6 +2362,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             )
             .map(Some);
         }
@@ -2348,6 +2422,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     source_kind,
                     self.plugin_provider.as_ref(),
                 )
+            {
+                continue;
+            }
+            if matches!(
+                source_kind,
+                DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri
+            ) && self.client_refuses_torrents(config).await
             {
                 continue;
             }
@@ -2467,6 +2548,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let started = Instant::now();
         let mut observation = match client.observe_download(locator, offset).await {
@@ -2960,6 +3042,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
+                &self.weaver_versions,
             ) {
                 Ok(client) => client,
                 Err(error) => {
@@ -2992,12 +3075,35 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 }
             };
 
+            // A client that takes torrents by type but cannot now (a Weaver
+            // older than torrents need) is not selected for a torrent: the
+            // next client is tried. A mapped one answers with its refusal.
+            if matches!(
+                Self::request_artifact_kind(request),
+                Some(DownloadArtifactKind::MagnetUri | DownloadArtifactKind::TorrentBytes)
+            ) && let Some(refusal) = client.torrent_refusal().await
+            {
+                warn!(
+                    client_id = config.id.as_str(),
+                    client_name = config.name.as_str(),
+                    client_type = config.client_type.as_str(),
+                    reason = refusal.validation_reason().unwrap_or_default(),
+                    "download client skipped for a torrent it cannot take"
+                );
+                if mapped_client_id.is_some() {
+                    return Err(refusal);
+                }
+                last_error = Some(refusal);
+                continue;
+            }
+
             let (effective_request, resolved_seed_goals) = match self
                 .apply_selected_client_routing(request, &config.id)
                 .await
             {
                 Ok((mut effective_request, resolved_seed_goals)) => {
-                    if Self::is_native_nzb_client_type(&config.client_type)
+                    if (Self::is_native_nzb_client_type(&config.client_type)
+                        || Self::is_native_two_family_client_type(&config.client_type))
                         && Self::request_uses_nzb_payload(&effective_request)
                         && let Some(staged_nzb) = staged_nzb.as_ref()
                     {
@@ -3156,6 +3262,25 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                             "mapped_submit_failure",
                         )
                         .await;
+                        // The mapped client was reached and answered under a
+                        // named condition: a refusal, a limit that clears
+                        // with time, a missing item or a rejected key. The
+                        // caller gets that answer, code and facts intact, as
+                        // an automatic route returns it; the route is in the
+                        // log line above.
+                        if error.validation_reason().is_some()
+                            || matches!(
+                                error,
+                                AppError::NotFoundReason { .. }
+                                    | AppError::UnauthorizedReason { .. }
+                                    | AppError::TemporaryUnavailable {
+                                        reason: Some(_),
+                                        ..
+                                    }
+                            )
+                        {
+                            return Err(error);
+                        }
                         let indexer = indexer_config
                             .as_ref()
                             .expect("mapped client requires indexer configuration");
@@ -3510,7 +3635,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                                 if let Some(mappings) = mappings.as_deref() {
                                     apply_remote_path_mappings_to_completed_download(row, mappings);
                                 }
-                                if accepts_torrents {
+                                if accepts_torrents
+                                    && completed_import_dir_may_be_parent(&config.client_type)
+                                {
                                     normalize_completed_download_import_dir(row);
                                 }
                             }
@@ -3736,7 +3863,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                         if let Some(mappings) = mappings.as_deref() {
                             apply_remote_path_mappings_to_completed_download(item, mappings);
                         }
-                        if accepts_torrents {
+                        if accepts_torrents
+                            && completed_import_dir_may_be_parent(&config.client_type)
+                        {
                             normalize_completed_download_import_dir(item);
                         }
                         accepted_items.push(item.clone());
@@ -3869,7 +3998,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                         if let Some(mappings) = mappings.as_deref() {
                             apply_remote_path_mappings_to_completed_download(item, mappings);
                         }
-                        if accepts_torrents {
+                        if accepts_torrents
+                            && completed_import_dir_may_be_parent(&config.client_type)
+                        {
                             normalize_completed_download_import_dir(item);
                         }
                         accepted_items.push(item.clone());
@@ -3924,6 +4055,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let Some(mut payload) = client
             .get_cleanup_payload_for_source(&config.id, &config.client_type, reference)
@@ -3980,6 +4112,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let started_at = Instant::now();
         match client
@@ -4006,7 +4139,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                         DownloadSourceKind::MagnetUri,
                         self.plugin_provider.as_ref(),
                     );
-                    if accepts_torrents {
+                    if accepts_torrents && completed_import_dir_may_be_parent(&config.client_type) {
                         normalize_completed_download_import_dir(&mut item);
                     }
                     item
@@ -4184,6 +4317,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
+            &self.weaver_versions,
         )?;
         let mut status = client.get_client_status().await?;
         let mappings = download_client_remote_path_mappings(&config);
@@ -4467,6 +4601,7 @@ mod tests {
             info_hash_hint: None,
             seed_goal_ratio: None,
             seed_goal_seconds: None,
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,
@@ -4729,6 +4864,14 @@ mod tests {
         Rejected,
         Repository,
         SubmitUnavailable,
+        /// A reached client's refusal under a named condition.
+        Refused(&'static str),
+        /// A reached client's limit that clears with time.
+        TemporaryLimit(&'static str),
+        /// A reached client's answer that an item it needs does not exist.
+        Missing(&'static str),
+        /// A reached client's rejection of its key.
+        KeyRejected(&'static str),
     }
 
     #[async_trait]
@@ -4751,6 +4894,31 @@ mod tests {
                 }
                 Some(MockSubmitError::Repository) => {
                     return Err(AppError::Repository("client enqueue failed".to_string()));
+                }
+                Some(MockSubmitError::Refused(reason)) => {
+                    return Err(AppError::validation_refused(
+                        reason,
+                        "the client refused the release",
+                    ));
+                }
+                Some(MockSubmitError::TemporaryLimit(reason)) => {
+                    return Err(AppError::temporary_unavailable_reason(
+                        reason,
+                        "the client asks to wait",
+                        None,
+                    ));
+                }
+                Some(MockSubmitError::Missing(reason)) => {
+                    return Err(AppError::not_found_reason(
+                        reason,
+                        "the client has no such item",
+                    ));
+                }
+                Some(MockSubmitError::KeyRejected(reason)) => {
+                    return Err(AppError::unauthorized_reason(
+                        reason,
+                        "the client rejected its key",
+                    ));
                 }
                 Some(MockSubmitError::SubmitUnavailable) => {
                     return Err(AppError::download_submit_unavailable(
@@ -4916,6 +5084,7 @@ mod tests {
                 .unwrap()
                 .push((client_ids.to_vec(), client_types.to_vec()));
             Ok(vec![scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: "default".to_string(),
@@ -5787,8 +5956,8 @@ mod tests {
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
-                    test_config("other", "Other", "weaver", 0),
-                    test_config("mapped", "Mapped", "weaver", 1),
+                    test_config("other", "Other", "sabnzbd", 0),
+                    test_config("mapped", "Mapped", "sabnzbd", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -6250,8 +6419,9 @@ mod tests {
         assert!(matches!(
             error,
             AppError::DownloadSubmitUnavailable(message)
-                if message.contains("indexer-1")
-                    && message.contains("mapped")
+                if message.contains("Indexer")
+                    && message.contains("Mapped")
+                    && !message.contains("indexer-1")
                     && message.contains("download submission failed")
         ));
         assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
@@ -6314,6 +6484,132 @@ mod tests {
         assert!(fallback.submissions.lock().unwrap().is_empty());
     }
 
+    /// A router whose indexer is mapped to `mapped`, with `fallback` next in
+    /// priority, both built from the given mock clients.
+    fn mapped_router(
+        mapped: Arc<MockDownloadClient>,
+        fallback: Arc<MockDownloadClient>,
+    ) -> PrioritizedDownloadClientRouter {
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["nzb_url".to_string(), "nzb_file".to_string()],
+                clients: vec![
+                    ("mapped".to_string(), mapped),
+                    ("fallback".to_string(), fallback),
+                ],
+            });
+        let mut indexer = test_indexer_config("https://indexer.example/api");
+        indexer.download_client_id = Some("mapped".to_string());
+        PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![
+                    test_config("mapped", "Mapped", "qbittorrent", 0),
+                    test_config("fallback", "Fallback", "qbittorrent", 1),
+                ],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(plugin_provider),
+        )
+        .with_indexer_config_repositories(
+            Arc::new(RoutingIndexerConfigRepository {
+                configs: vec![indexer],
+            }),
+            Arc::new(EmptyProxyConfigRepository),
+        )
+    }
+
+    fn mapped_request(release: &str) -> DownloadClientAddRequest {
+        let mut request = DownloadClientAddRequest::from_legacy(
+            &test_title(),
+            Some("https://indexer.example/release.nzb".to_string()),
+            Some(DownloadSourceKind::NzbUrl),
+            Some(release.to_string()),
+            None,
+            None,
+        );
+        request.resolved_download_artifact = Some(resolved_nzb_fixture());
+        request.indexer_id = Some("indexer-1".to_string());
+        request
+    }
+
+    #[tokio::test]
+    async fn mapped_client_refusal_keeps_its_reason_code() {
+        for reason in [
+            scryer_application::torbox_refusal::NOT_CACHED,
+            scryer_application::torbox_refusal::DUPLICATE_ITEM,
+        ] {
+            let mapped = Arc::new(MockDownloadClient {
+                submit_error: Mutex::new(Some(MockSubmitError::Refused(reason))),
+                ..Default::default()
+            });
+            let fallback = Arc::new(MockDownloadClient::default());
+            let router = mapped_router(mapped.clone(), fallback.clone());
+
+            let error = router
+                .submit_download(&mapped_request("Refused Mapped Release"))
+                .await
+                .expect_err("a refused mapped submission fails");
+            assert_eq!(error.validation_reason(), Some(reason), "{error}");
+            assert!(!error.is_retryable_download_submit_failure());
+            assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
+            assert!(
+                fallback.submissions.lock().unwrap().is_empty(),
+                "a refusal never falls back"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_mapped_client_answer_under_a_named_condition_keeps_its_code() {
+        use scryer_application::torbox_refusal::{ACTIVE_LIMIT, ITEM_NOT_FOUND, TOKEN_REJECTED};
+        for (failure, reason) in [
+            (MockSubmitError::TemporaryLimit(ACTIVE_LIMIT), ACTIVE_LIMIT),
+            (MockSubmitError::Missing(ITEM_NOT_FOUND), ITEM_NOT_FOUND),
+            (MockSubmitError::KeyRejected(TOKEN_REJECTED), TOKEN_REJECTED),
+        ] {
+            let mapped = Arc::new(MockDownloadClient {
+                submit_error: Mutex::new(Some(failure)),
+                ..Default::default()
+            });
+            let fallback = Arc::new(MockDownloadClient::default());
+            let router = mapped_router(mapped.clone(), fallback.clone());
+
+            let error = router
+                .submit_download(&mapped_request("Named Mapped Release"))
+                .await
+                .expect_err("the mapped client's answer fails the grab");
+            assert_eq!(error.reason(), Some(reason), "{error}");
+            assert!(!error.is_download_submit_unavailable(), "{error}");
+            assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
+            assert!(fallback.submissions.lock().unwrap().is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn mapped_client_failures_without_a_refusal_stay_unavailable() {
+        for failure in [
+            MockSubmitError::Repository,
+            MockSubmitError::SubmitUnavailable,
+        ] {
+            let mapped = Arc::new(MockDownloadClient {
+                submit_error: Mutex::new(Some(failure)),
+                ..Default::default()
+            });
+            let fallback = Arc::new(MockDownloadClient::default());
+            let router = mapped_router(mapped.clone(), fallback.clone());
+
+            let error = router
+                .submit_download(&mapped_request("Unavailable Mapped Release"))
+                .await
+                .expect_err("an unavailable mapped client fails");
+            assert!(error.is_download_submit_unavailable(), "{error}");
+            assert_eq!(error.reason(), None);
+            assert!(fallback.submissions.lock().unwrap().is_empty());
+        }
+    }
+
     #[tokio::test]
     async fn missing_mapped_client_cleans_staged_nzb_without_fallback() {
         let fallback = Arc::new(MockDownloadClient::default());
@@ -6365,7 +6661,7 @@ mod tests {
             error,
             AppError::DownloadSubmitUnavailable(message)
                 if message.contains("Indexer")
-                    && message.contains("deleted-client")
+                    && !message.contains("deleted-client")
                     && message.contains("does not exist")
         ));
         assert_eq!(
@@ -6499,8 +6795,8 @@ mod tests {
         assert!(matches!(
             error,
             AppError::DownloadSubmitUnavailable(message)
-                if message.contains("indexer-1")
-                    && message.contains("mapped")
+                if message.contains("Indexer")
+                    && message.contains("Mapped")
                     && message.contains("disabled in the effective scope")
         ));
         assert_eq!(
@@ -6581,6 +6877,9 @@ mod tests {
 
     fn test_queue_item(id: &str) -> DownloadQueueItem {
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
+            client_job_protocol: None,
             attention_reason_code: None,
             id: format!("queue-{id}"),
             title_id: None,
@@ -6734,6 +7033,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -6815,6 +7115,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -6915,6 +7216,7 @@ mod tests {
             info_hash_hint: None,
             seed_goal_ratio: None,
             seed_goal_seconds: None,
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,
@@ -7103,6 +7405,7 @@ mod tests {
             info_hash_hint: None,
             seed_goal_ratio: None,
             seed_goal_seconds: None,
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,
@@ -7216,6 +7519,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7285,6 +7589,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7356,6 +7661,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7427,6 +7733,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7502,6 +7809,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7584,6 +7892,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7617,6 +7926,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7684,6 +7994,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7751,6 +8062,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -7896,6 +8208,7 @@ mod tests {
             info_hash_hint: Some("ABCDEF0123456789ABCDEF0123456789ABCDEF01".to_string()),
             seed_goal_ratio: None,
             seed_goal_seconds: None,
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,
@@ -7942,6 +8255,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn submit_download_carries_never_remove_without_a_numeric_goal() {
+        let primary = Arc::new(MockDownloadClient::default());
+        let router = seeding_router(
+            primary.clone(),
+            "qbittorrent",
+            vec!["torrent_file".to_string()],
+            r#"{"primary": {"enabled": true}}"#,
+        )
+        .with_seed_goal_resolution(Arc::new(MockSeedingProfileRepository {
+            profiles: vec![scryer_domain::SeedingProfile {
+                ratio: None,
+                seed_time_minutes: None,
+                never_remove: true,
+                ..test_seeding_profile("indexer-profile")
+            }],
+        }));
+        let grab = router
+            .submit_download(&torrent_add_request(Some("indexer-1")))
+            .await
+            .expect("routes");
+        let sent = primary.submissions.lock().unwrap();
+        assert!(sent[0].seed_never_remove);
+        assert_eq!(sent[0].seed_goal_ratio, None);
+        assert_eq!(sent[0].seed_goal_seconds, None);
+        assert!(grab.seed_goals.expect("resolved").never_remove);
+    }
+
+    #[tokio::test]
     async fn submit_download_resolves_and_persists_seeding_goals_for_torrents() {
         let primary = Arc::new(MockDownloadClient::default());
         let router = seeding_router(
@@ -7967,6 +8308,7 @@ mod tests {
         // clamps the ratio up.
         assert_eq!(sent.seed_goal_ratio, Some(3.0));
         assert_eq!(sent.seed_goal_seconds, Some(3600));
+        assert!(!sent.seed_never_remove);
 
         let recorded = grab.seed_goals.as_ref().expect("goals should be returned");
         assert_eq!(
@@ -8133,6 +8475,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -8195,6 +8538,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -8282,6 +8626,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -8363,6 +8708,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -8432,6 +8778,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -8496,6 +8843,7 @@ mod tests {
                 info_hash_hint: None,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_never_remove: false,
                 tracker_min_seed_ratio: None,
                 tracker_min_seed_time_minutes: None,
                 season_pack_seed_ratio: None,
@@ -8797,6 +9145,7 @@ mod tests {
                     .lock()
                     .unwrap()
                     .push(scryer_domain::CompletedDownload {
+                        client_job_protocol: None,
                         subtitle_paths: Vec::new(),
                         client_type: "qbittorrent".to_string(),
                         client_id: String::new(),
@@ -8913,6 +9262,7 @@ mod tests {
 
         client_a.completed_downloads.lock().unwrap().extend([
             scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),
@@ -8928,6 +9278,7 @@ mod tests {
                 posted_file_names: Vec::new(),
             },
             scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),
@@ -8945,6 +9296,7 @@ mod tests {
         ]);
         client_b.completed_downloads.lock().unwrap().extend([
             scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),
@@ -8960,6 +9312,7 @@ mod tests {
                 posted_file_names: Vec::new(),
             },
             scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),
@@ -9026,6 +9379,7 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),
@@ -9088,6 +9442,7 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),
@@ -9182,6 +9537,7 @@ mod tests {
             let release_dir = root.path().join(release_name);
             std::fs::create_dir(&release_dir).unwrap();
             let mut item = scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
                 client_id: "client-a".to_string(),
@@ -9213,6 +9569,7 @@ mod tests {
             "missing.7z",
         ] {
             let mut item = scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
                 client_id: "client-a".to_string(),
@@ -9234,6 +9591,193 @@ mod tests {
         }
     }
 
+    #[test]
+    fn weaver_accepts_both_families_and_the_usenet_clients_nzbs_only() {
+        let weaver = test_config("weaver", "Weaver", "weaver", 0);
+        let sabnzbd = test_config("sab", "SABnzbd", "sabnzbd", 1);
+        for kind in [
+            DownloadArtifactKind::NzbBytes,
+            DownloadArtifactKind::MagnetUri,
+            DownloadArtifactKind::TorrentBytes,
+        ] {
+            assert!(
+                PrioritizedDownloadClientRouter::config_accepts_artifact_kind(&weaver, kind, None),
+                "{kind:?}"
+            );
+            assert_eq!(
+                PrioritizedDownloadClientRouter::config_accepts_artifact_kind(&sabnzbd, kind, None),
+                kind == DownloadArtifactKind::NzbBytes,
+                "{kind:?}"
+            );
+        }
+        for kind in [
+            DownloadSourceKind::NzbUrl,
+            DownloadSourceKind::NzbFile,
+            DownloadSourceKind::MagnetUri,
+            DownloadSourceKind::TorrentFile,
+        ] {
+            assert!(
+                PrioritizedDownloadClientRouter::config_accepts_source_kind(&weaver, kind, None),
+                "{kind:?}"
+            );
+        }
+    }
+
+    fn weaver_config_for(
+        server: &wiremock::MockServer,
+        id: &str,
+        priority: i64,
+    ) -> DownloadClientConfig {
+        let address = server.address();
+        let mut config = test_config(id, "Weaver", "weaver", priority);
+        config.config_json = format!(
+            r#"{{"host":"{}","port":"{}"}}"#,
+            address.ip(),
+            address.port()
+        );
+        config
+    }
+
+    fn magnet_add_request() -> DownloadClientAddRequest {
+        DownloadClientAddRequest {
+            http: None,
+            title: test_title(),
+            search_facet: None,
+            purpose: scryer_application::DownloadSubmissionPurpose::Standard,
+            download_id: None,
+            source_hint: None,
+            staged_nzb: None,
+            resolved_download_artifact: Some(ResolvedDownloadArtifact::Magnet {
+                uri: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567".to_string(),
+                info_hash_hint: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
+            }),
+            source_kind: Some(DownloadSourceKind::MagnetUri),
+            source_title: Some("Test Release".to_string()),
+            source_password: None,
+            category: None,
+            queue_priority: None,
+            download_directory: None,
+            release_title: None,
+            indexer_name: None,
+            indexer_id: None,
+            info_hash_hint: None,
+            seed_goal_ratio: None,
+            seed_goal_seconds: None,
+            seed_never_remove: false,
+            tracker_min_seed_ratio: None,
+            tracker_min_seed_time_minutes: None,
+            season_pack_seed_ratio: None,
+            season_pack_seed_time_minutes: None,
+            is_recent: None,
+            season_pack: None,
+            pinned_download_client_id: None,
+        }
+    }
+
+    // A torrent goes to a Weaver that takes torrents. An older Weaver, or one
+    // whose version cannot be read, is passed over before anything is sent:
+    // the next torrent client takes it, and the grab picker does not offer
+    // that Weaver for torrents. It is still offered for NZBs.
+    #[tokio::test]
+    async fn a_torrent_routes_to_weaver_and_past_a_weaver_without_torrents() {
+        for version in [Some("0.17.6"), Some("0.17.5"), None] {
+            let weaver_has_torrents = version == Some("0.17.6");
+            let server = wiremock::MockServer::start().await;
+            let answer = match version {
+                Some(version) => serde_json::json!({"data": {"version": version}}),
+                None => serde_json::json!({"errors": [{
+                    "message": "Cannot query field \"version\" on type \"QueryRoot\"."
+                }]}),
+            };
+            wiremock::Mock::given(wiremock::matchers::method("POST"))
+                .and(wiremock::matchers::body_string_contains(
+                    "query VersionCompat",
+                ))
+                .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(answer))
+                .mount(&server)
+                .await;
+            wiremock::Mock::given(wiremock::matchers::method("POST"))
+                .and(wiremock::matchers::body_string_contains(
+                    "mutation SubmitTorrent",
+                ))
+                .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({"data": {"submitTorrent": {
+                        "accepted": true, "status": "ACCEPTED", "clientRequestId": null,
+                        "torrent": { "id": 91, "infohashV1": null }
+                    }}}),
+                ))
+                .expect(u64::from(weaver_has_torrents))
+                .mount(&server)
+                .await;
+            let fallback = Arc::new(MockDownloadClient::default());
+            let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+                Arc::new(MockDownloadClientPluginProvider {
+                    accepted_inputs: vec!["magnet_uri".to_string(), "nzb_file".to_string()],
+                    clients: vec![("fallback".to_string(), fallback.clone())],
+                });
+            let router = PrioritizedDownloadClientRouter::new(
+                Arc::new(MockDownloadClientConfigRepository {
+                    configs: vec![
+                        weaver_config_for(&server, "weaver", 0),
+                        test_config("fallback", "Fallback", "qbittorrent", 1),
+                    ],
+                }),
+                Arc::new(MockSettingsRepository::default()),
+                null_staged_nzb_store(),
+                test_pipeline_limit(),
+                Some(plugin_provider),
+            );
+
+            let torrent_choices: Vec<String> = router
+                .indexer_grab_clients(&test_title(), None, DownloadSourceKind::MagnetUri)
+                .await
+                .expect("a torrent client is offered")
+                .into_iter()
+                .map(|client| client.id)
+                .collect();
+            let nzb_choices: Vec<String> = router
+                .indexer_grab_clients(&test_title(), None, DownloadSourceKind::NzbUrl)
+                .await
+                .expect("an NZB client is offered")
+                .into_iter()
+                .map(|client| client.id)
+                .collect();
+            assert!(nzb_choices.contains(&"weaver".to_string()), "{version:?}");
+
+            let result = router
+                .submit_download(&magnet_add_request())
+                .await
+                .expect("a client takes the torrent");
+
+            let fallback_submissions = fallback.submissions.lock().unwrap().len();
+            if weaver_has_torrents {
+                assert_eq!(torrent_choices, vec!["weaver", "fallback"]);
+                assert_eq!(result.client_type, "weaver");
+                assert_eq!(result.job_id, "91");
+                assert_eq!(fallback_submissions, 0);
+            } else {
+                assert_eq!(torrent_choices, vec!["fallback"], "{version:?}");
+                assert_eq!(fallback_submissions, 1, "{version:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_torbox_and_weaver_rows_skip_the_release_folder_probe() {
+        assert!(!completed_import_dir_may_be_parent(
+            super::super::torbox::client::CLIENT_TYPE
+        ));
+        // Weaver reports each job's own folder, NZB and torrent alike, and its
+        // NZB rows were never probed before it took torrents.
+        assert!(!completed_import_dir_may_be_parent("weaver"));
+        for client_type in ["qbittorrent", "transmission", "any-torrent-client"] {
+            assert!(
+                completed_import_dir_may_be_parent(client_type),
+                "{client_type}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn torrent_client_completed_parent_is_resolved_before_import() {
         let root = tempfile::tempdir().unwrap();
@@ -9247,6 +9791,7 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "torrent-client".to_string(),
                 client_id: String::new(),
@@ -9325,6 +9870,7 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),
@@ -9377,6 +9923,7 @@ mod tests {
         // recent activity, so they arrive on the snapshot, unconditioned.
         *client.prefetched_completed.lock().unwrap() =
             Some(vec![scryer_domain::CompletedDownload {
+                client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
                 client_id: String::new(),

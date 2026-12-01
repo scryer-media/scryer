@@ -815,6 +815,21 @@ pub(crate) async fn transfer_file(
     context: &TransferContext<'_>,
     file: &mut HttpJobFile,
 ) -> Result<(), TransferError> {
+    transfer_file_from(context, file, None).await
+}
+
+/// [`transfer_file`], fetching from `link` instead of the resource's own URL
+/// when one is given.
+///
+/// A link is a URL resolved for this one transfer. It is only read here and
+/// never written into `file`, so no checkpoint records it. A refusal of a
+/// link (`403` or another 4xx) is returned at once: the caller resolves a
+/// new link rather than asking the refused one again.
+pub(crate) async fn transfer_file_from(
+    context: &TransferContext<'_>,
+    file: &mut HttpJobFile,
+    link: Option<&reqwest::Url>,
+) -> Result<(), TransferError> {
     if file.complete {
         return Ok(());
     }
@@ -834,7 +849,7 @@ pub(crate) async fn transfer_file(
     }
     // Recorded before an interruption: the resource already used up its
     // retries, so it is not asked again.
-    if file.forbidden_answers > MAX_FORBIDDEN_RETRIES {
+    if link.is_none() && file.forbidden_answers > MAX_FORBIDDEN_RETRIES {
         return Err(TransferError::Forbidden(format!(
             "the server answered {} to all {} requests",
             StatusCode::FORBIDDEN,
@@ -844,8 +859,11 @@ pub(crate) async fn transfer_file(
     if has_expired(&file.resource, (context.clock)()) {
         return Err(TransferError::Permanent(EXPIRED_URL.into()));
     }
-    let resource_url = reqwest::Url::parse(&file.resource.url)
-        .map_err(|error| TransferError::Permanent(format!("invalid resource URL: {error}")))?;
+    let resource_url = match link {
+        Some(link) => link.clone(),
+        None => reqwest::Url::parse(&file.resource.url)
+            .map_err(|error| TransferError::Permanent(format!("invalid resource URL: {error}")))?,
+    };
 
     let mut transient_failures = 0u32;
     let mut restarts = 0u32;
@@ -914,6 +932,12 @@ pub(crate) async fn transfer_file(
             ResponseVerdict::Failed(TransferError::Permanent(message)) => {
                 return Err(TransferError::Permanent(message));
             }
+            // A refused link is replaced by the caller, not asked again.
+            ResponseVerdict::Failed(
+                error @ (TransferError::Rejected(_) | TransferError::Forbidden(_)),
+            ) if link.is_some() => {
+                return Err(error);
+            }
             // A refusal after the URL expired is the expiry, not the
             // resource: it is neither retried nor counted against the
             // variant, and no other variant is tried.
@@ -952,6 +976,9 @@ pub(crate) async fn transfer_file(
             Ok(()) => return finish_file(context, file).await,
             Err(StreamError::Cancelled) => return Err(TransferError::Cancelled),
             Err(StreamError::Permanent(message)) => return Err(TransferError::Permanent(message)),
+            Err(StreamError::Refused(reason, message)) => {
+                return Err(TransferError::Refused(reason, message));
+            }
             Err(StreamError::Restart(reason)) => {
                 restarts += 1;
                 if restarts > MAX_RESTARTS {
@@ -1264,12 +1291,17 @@ enum StreamError {
     Transient(String),
     Restart(String),
     Permanent(String),
+    /// Retrying cannot help, for a reason persisted beside the explanation.
+    Refused(&'static str, String),
     Cancelled,
 }
 
 fn disk_error(path: &Path, error: &std::io::Error) -> StreamError {
     if error.kind() == std::io::ErrorKind::StorageFull {
-        StreamError::Permanent(format!("the disk is full writing {}", path.display()))
+        StreamError::Refused(
+            http_release_refusal::DISK_FULL,
+            format!("the disk is full writing {}", path.display()),
+        )
     } else {
         StreamError::Permanent(format!("writing {} failed: {error}", path.display()))
     }
@@ -1787,4 +1819,24 @@ pub(crate) fn check_final_size(
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod disk_error_tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_carries_its_own_reason() {
+        let path = Path::new("synthetic/Synthetic.Movie.2001.mkv.part");
+        let full = std::io::Error::from(std::io::ErrorKind::StorageFull);
+        assert!(matches!(
+            disk_error(path, &full),
+            StreamError::Refused(http_release_refusal::DISK_FULL, _)
+        ));
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert!(matches!(
+            disk_error(path, &denied),
+            StreamError::Permanent(_)
+        ));
+    }
 }

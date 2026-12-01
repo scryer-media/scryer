@@ -11,6 +11,8 @@ import {
   BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS,
   BUILT_IN_DOWNLOAD_CLIENT_TYPES,
   HOSTLESS_DOWNLOAD_CLIENT_TYPES,
+  SETUP_WIZARD_HOSTLESS_DOWNLOAD_CLIENT_TYPES,
+  BETA_DOWNLOAD_CLIENT_TYPES,
   DEFAULT_DOWNLOAD_CLIENT_TYPE,
   DEFAULT_DOWNLOAD_CLIENT_DRAFT,
   WEAVER_API_KEY_SETUP_PATH,
@@ -33,9 +35,43 @@ export function isBuiltInDownloadClientType(
   );
 }
 
+/**
+ * Download clients whose routing takes a seeding profile: every torrent
+ * client, and the clients that take torrents beside NZBs.
+ */
+export function supportsRoutingSeedingProfile(clientType: string): boolean {
+  return [
+    "qbittorrent",
+    "deluge",
+    "transmission",
+    "rtorrent",
+    "torbox",
+    "weaver",
+  ].includes(clientType.trim().toLowerCase());
+}
+
 /// A built-in client with no server address (Scryer's own HTTP downloader).
 export function isHostlessDownloadClientType(value: string): boolean {
   return HOSTLESS_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
+}
+
+/// A built-in client still in beta.
+export function isBetaDownloadClientType(value: string): boolean {
+  return BETA_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
+}
+
+/// The type options the setup wizard offers: every server client, and of the
+/// hostless ones only those it can set up.
+export function setupWizardDownloadClientTypeOptions(
+  options: DownloadClientTypeOption[],
+): DownloadClientTypeOption[] {
+  return options.filter(
+    (option) =>
+      !isHostlessDownloadClientType(option.value) ||
+      SETUP_WIZARD_HOSTLESS_DOWNLOAD_CLIENT_TYPES.has(
+        option.value.trim().toLowerCase(),
+      ),
+  );
 }
 
 /// Whether a field's label and help text are translation keys rather than
@@ -51,6 +87,65 @@ export function isBuiltInDownloadClientConfigField(
       (builtIn) => builtIn.key === field.key && builtIn.label === field.label,
     ) ?? false
   );
+}
+
+/// The fields a form renders for a type, beside its fixed address fields,
+/// with a built-in field's label and help text translated.
+export function localizedDownloadClientConfigFields(
+  clientType: string,
+  fields: ConfigFieldDef[],
+  t: (key: string) => string,
+): ConfigFieldDef[] {
+  return fields
+    .filter((field) => !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key))
+    .map((field) =>
+      isBuiltInDownloadClientConfigField(clientType, field)
+        ? {
+            ...field,
+            label: t(field.label),
+            helpText: field.helpText ? t(field.helpText) : null,
+          }
+        : field,
+    );
+}
+
+/// Whether a required field other than a checkbox is still blank in a new
+/// client's draft.
+export function hasMissingRequiredDownloadClientConfigValue(
+  draft: DownloadClientDraft,
+  fields: ConfigFieldDef[],
+): boolean {
+  return fields.some(
+    (field) =>
+      field.required &&
+      field.fieldType !== "BOOL" &&
+      !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key) &&
+      (draft.configValues[field.key] ?? "").trim().length === 0,
+  );
+}
+
+/// The name, type and config a save sends, from the draft as normalized on
+/// save. Settings and the setup wizard both build their inputs from this.
+export function buildDownloadClientSaveFields(
+  rawDraft: DownloadClientDraft,
+  fields: ConfigFieldDef[],
+  storedSecretKeys: ReadonlySet<string> = new Set(),
+  savedConfigValues: Readonly<Record<string, string>> = {},
+) {
+  const draft = normalizeDownloadClientDraft(rawDraft);
+  return {
+    draft,
+    name: draft.name.trim(),
+    clientType: normalizeDownloadClientType(draft.clientType),
+    host: draft.host.trim(),
+    port: draft.port.trim(),
+    config: buildDownloadClientConfigValues(
+      draft,
+      fields,
+      storedSecretKeys,
+      savedConfigValues,
+    ),
+  };
 }
 
 export function normalizeDownloadClientType(
@@ -164,13 +259,9 @@ function descriptorOwnsAnyField(
   );
 }
 
-function configValueInput(
-  key: string,
-  value: unknown,
-  field: ConfigFieldDef | undefined,
-): ProviderConfigValueInput {
+function looksLikeSecretConfigKey(key: string): boolean {
   const normalizedKey = key.trim().toLowerCase();
-  const isSecretKey =
+  return (
     normalizedKey === "api_key" ||
     normalizedKey === "apikey" ||
     normalizedKey === "username" ||
@@ -178,7 +269,57 @@ function configValueInput(
     normalizedKey.includes("api_key") ||
     normalizedKey.includes("password") ||
     normalizedKey.includes("secret") ||
-    normalizedKey.includes("token");
+    normalizedKey.includes("token")
+  );
+}
+
+/** Field types whose empty value is a choice the plugin can read as "none". */
+const CLEARABLE_TEXT_FIELD_TYPES = new Set([
+  "STRING",
+  "MULTILINE",
+  "SELECT",
+  "FILTERED_SELECT",
+  "PATH",
+  "TAG",
+]);
+
+/**
+ * Descriptor text fields the operator cleared: a saved non-empty value that
+ * is now blank. They are sent as an empty string so the host stores the
+ * choice; omitting them would keep the saved value. A key with no saved
+ * value, including every key of a new client, is omitted as before, so the
+ * plugin still falls back to its own default. Secret fields keep their own
+ * clear path.
+ */
+function clearedTextConfigValues(
+  draft: DownloadClientDraft,
+  fields: ConfigFieldDef[],
+  sentKeys: ReadonlySet<string>,
+  savedConfigValues: Readonly<Record<string, string>>,
+): ProviderConfigValueInput[] {
+  return fields
+    .filter(
+      (field) =>
+        CLEARABLE_TEXT_FIELD_TYPES.has(field.fieldType) &&
+        !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key) &&
+        !looksLikeSecretConfigKey(field.key) &&
+        !sentKeys.has(field.key) &&
+        Object.hasOwn(draft.configValues, field.key) &&
+        String(draft.configValues[field.key] ?? "").trim() === "" &&
+        String(savedConfigValues[field.key] ?? "").trim() !== "",
+    )
+    .map((field): ProviderConfigValueInput => ({
+      key: field.key,
+      stringValue: "",
+    }));
+}
+
+function configValueInput(
+  key: string,
+  value: unknown,
+  field: ConfigFieldDef | undefined,
+): ProviderConfigValueInput {
+  const isSecretKey = looksLikeSecretConfigKey(key);
 
   if (field?.fieldType === "BOOL") {
     return { key, boolValue: String(value).trim().toLowerCase() === "true" };
@@ -465,6 +606,7 @@ export function buildDownloadClientConfigValues(
   rawDraft: DownloadClientDraft,
   fields: ConfigFieldDef[] = [],
   storedSecretKeys: ReadonlySet<string> = new Set(),
+  savedConfigValues: Readonly<Record<string, string>> = {},
 ) {
   const draft = normalizeDownloadClientDraft(rawDraft);
   const normalizedClientType = normalizeDownloadClientType(draft.clientType);
@@ -514,7 +656,13 @@ export function buildDownloadClientConfigValues(
       key: field.key,
       clearSecret: true,
     }));
-  return [...values, ...explicitSecretClears];
+  const clearedText = clearedTextConfigValues(
+    draft,
+    fields,
+    new Set(Object.keys(cleaned)),
+    savedConfigValues,
+  );
+  return [...values, ...clearedText, ...explicitSecretClears];
 }
 
 export function buildDownloadClientDraftFromRecord(

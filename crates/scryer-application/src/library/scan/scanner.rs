@@ -39,6 +39,9 @@ pub struct LibraryScanSummary {
     /// Tracked files whose episode links a scan replaced because a confident
     /// fresh parse of the filename contradicted the stored links.
     pub relinked: usize,
+    pub arr_files_direct: usize,
+    pub arr_files_from_history: usize,
+    pub arr_files_conflicted: usize,
 }
 
 impl LibraryScanSummary {
@@ -49,6 +52,13 @@ impl LibraryScanSummary {
         self.skipped = self.skipped.saturating_add(delta.skipped);
         self.unmatched = self.unmatched.saturating_add(delta.unmatched);
         self.relinked = self.relinked.saturating_add(delta.relinked);
+        self.arr_files_direct = self.arr_files_direct.saturating_add(delta.arr_files_direct);
+        self.arr_files_from_history = self
+            .arr_files_from_history
+            .saturating_add(delta.arr_files_from_history);
+        self.arr_files_conflicted = self
+            .arr_files_conflicted
+            .saturating_add(delta.arr_files_conflicted);
     }
 }
 
@@ -585,6 +595,15 @@ pub struct DiscoveryTitle {
     pub resolved_title_id: String,
     pub display_title: String,
     pub original_title: String,
+    /// The target's original language as SMG reports it. Only the public
+    /// feed, context snapshot and context changes documents request it; the
+    /// other documents sharing this struct leave it absent.
+    #[serde(default)]
+    pub original_language: Option<String>,
+    /// The target's origin country (ISO 3166-1 alpha-2). Same contract and
+    /// same absence rule as `original_language`.
+    #[serde(default)]
+    pub origin_country: Option<String>,
     pub year: Option<i32>,
     pub poster_path: String,
     pub poster_url: String,

@@ -17,6 +17,7 @@
 //! job's progress revision; on load it replaces the document's file fields
 //! only when it is newer than the revision the document recorded.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
@@ -111,6 +112,12 @@ pub(crate) struct HttpJobFile {
     pub skipped_error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skipped_reason: Option<String>,
+    /// The owner's opaque key for a file whose URL a link source resolves
+    /// each time the file starts, resumes or is refused. Such a file's
+    /// `resource.url` stays empty: the resolved URL is held in memory for
+    /// the one transfer that uses it and is never recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link_key: Option<String>,
 }
 
 fn is_zero(value: &u32) -> bool {
@@ -230,6 +237,20 @@ impl HttpJob {
         self.files
             .iter()
             .find(|file| file.role == HttpFileRole::Media)
+    }
+
+    /// Whether the finished job is reported as its folder, the way a torrent
+    /// client reports a completed multi-file download, rather than as its one
+    /// media file. Jobs whose files come from a link source, and jobs with
+    /// more than one media file, are folders.
+    pub(crate) fn reports_folder(&self) -> bool {
+        self.files.iter().any(|file| file.link_key.is_some())
+            || self
+                .files
+                .iter()
+                .filter(|file| file.role == HttpFileRole::Media)
+                .nth(1)
+                .is_some()
     }
 
     /// Bytes written so far, counting finished files at their full length.
@@ -571,6 +592,59 @@ impl HttpStateStore {
         }
     }
 
+    /// Remove one job's progress file once the job has left the queue: the
+    /// regular file at that job's own name in the progress directory and
+    /// nothing else. A missing file is fine; a failure is logged.
+    pub(crate) async fn remove_progress(&self, job_id: &str) {
+        let disk = Disk::process();
+        let path = self.progress_path(job_id);
+        if !disk.uncached(&path).await.is(EntryKind::File) {
+            return;
+        }
+        if let Err(error) = disk.remove(&path, Remove::File).await
+            && error.reason() != reason::DISK_PATH_MISSING
+        {
+            tracing::warn!(path = %path.display(), error = %error, "HTTP downloader could not remove a removed download's progress file");
+        }
+    }
+
+    /// Drop jobs a successor now holds from a queue no engine runs any more:
+    /// their entries and their progress files. The document itself goes
+    /// once no job is left in it. Regular files only, by their own names; a
+    /// failure is logged and leaves the rest as it was.
+    pub(crate) async fn forget_jobs(&self, document: &HttpQueueDocument, ids: &HashSet<String>) {
+        let kept: Vec<HttpJob> = document
+            .jobs
+            .iter()
+            .filter(|job| !ids.contains(&job.id))
+            .cloned()
+            .collect();
+        if kept.is_empty() || kept.len() < document.jobs.len() {
+            let written = if kept.is_empty() {
+                remove_regular_file(&self.path).await
+            } else {
+                self.save(&HttpQueueDocument {
+                    version: document.version,
+                    jobs: kept.clone(),
+                })
+                .await
+                .map_err(|error| {
+                    tracing::warn!(path = %self.path.display(), error = %error, "HTTP downloader could not record a queue without its moved jobs");
+                })
+            };
+            if written.is_err() {
+                return;
+            }
+        }
+        let kept_stems: HashSet<String> = kept.iter().map(|job| safe_file_stem(&job.id)).collect();
+        for id in ids {
+            if !kept_stems.contains(&safe_file_stem(id)) {
+                self.remove_progress(id).await;
+            }
+        }
+        remove_empty_dir(&self.progress_dir).await;
+    }
+
     /// Remove the staging files earlier versions left beside this client's
     /// queue and beside the progress documents: regular files only, as a
     /// reading that does not follow links shows them. A failure is logged.
@@ -625,7 +699,7 @@ impl HttpStateStore {
 }
 
 /// A file-name stem that cannot leave its directory.
-fn safe_file_stem(raw: &str) -> String {
+pub(crate) fn safe_file_stem(raw: &str) -> String {
     let safe: String = raw
         .chars()
         .map(|ch| {
@@ -641,5 +715,94 @@ fn safe_file_stem(raw: &str) -> String {
         "default".to_string()
     } else {
         safe
+    }
+}
+
+/// Remove the regular file at `path`, as a reading that does not follow
+/// links shows it. Anything else there, or nothing, is left alone. A
+/// failure is logged.
+pub(crate) async fn remove_regular_file(path: &Path) -> Result<(), ()> {
+    let disk = Disk::process();
+    if !disk.uncached(path).await.is(EntryKind::File) {
+        return Ok(());
+    }
+    match disk.remove(path, Remove::File).await {
+        Ok(_) => Ok(()),
+        Err(error) if error.reason() == reason::DISK_PATH_MISSING => Ok(()),
+        Err(error) => {
+            tracing::warn!(path = %path.display(), error = %error, "could not remove a file Scryer made");
+            Err(())
+        }
+    }
+}
+
+/// Remove the directory at `path` when it is a directory, not a link, and
+/// holds nothing. A failure is logged.
+pub(crate) async fn remove_empty_dir(path: &Path) {
+    let disk = Disk::process();
+    if !disk.uncached(path).await.is(EntryKind::Directory) {
+        return;
+    }
+    match disk.list(path).await {
+        Ok(entries) if entries.is_empty() => {}
+        Ok(_) => return,
+        Err(error) if error.reason() == reason::DISK_PATH_MISSING => return,
+        Err(error) => {
+            tracing::warn!(path = %path.display(), error = %error, "could not list a folder Scryer made");
+            return;
+        }
+    }
+    if let Err(error) = disk.remove(path, Remove::EmptyDir).await
+        && error.reason() != reason::DISK_PATH_MISSING
+    {
+        tracing::warn!(path = %path.display(), error = %error, "could not remove an empty folder Scryer made");
+    }
+}
+
+/// Remove the partial files of a job that will not be resumed here: the
+/// recorded `.part` name of each unfinished file, as a regular file, and
+/// then each folder from that file up to the job folder that is left
+/// empty. Only paths inside the job folder, itself strictly inside `root`,
+/// are touched, and nothing below a link. Finished files stay.
+pub(crate) async fn remove_job_partials(job: &HttpJob, root: &Path) {
+    let output_dir = job.output_dir.as_path();
+    if output_dir == root || !output_dir.starts_with(root) {
+        return;
+    }
+    let disk = Disk::process();
+    for file in job.files.iter().filter(|file| !file.complete) {
+        let part = file.part_path();
+        let Ok(relative) = part.strip_prefix(output_dir) else {
+            continue;
+        };
+        if relative
+            .components()
+            .any(|component| !matches!(component, std::path::Component::Normal(_)))
+        {
+            continue;
+        }
+        // Every folder from the job folder down to the file is a real
+        // folder, not a link to somewhere else.
+        let mut folders = vec![output_dir.to_path_buf()];
+        let mut at = output_dir.to_path_buf();
+        if let Some(parent) = relative.parent() {
+            for component in parent.components() {
+                at = at.join(component);
+                folders.push(at.clone());
+            }
+        }
+        let mut real = true;
+        for folder in &folders {
+            if !disk.uncached(folder).await.is(EntryKind::Directory) {
+                real = false;
+                break;
+            }
+        }
+        if !real || remove_regular_file(&part).await.is_err() {
+            continue;
+        }
+        for folder in folders.iter().rev() {
+            remove_empty_dir(folder).await;
+        }
     }
 }

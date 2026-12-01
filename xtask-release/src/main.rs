@@ -58,7 +58,6 @@ const SCRYER_PROD_PACKAGES: &[&str] = &[
     "scryer-infrastructure-sql",
     "scryer-infrastructure-workflow",
     "scryer-interface",
-    "scryer-mediainfo",
     "scryer-outbound-http",
     "scryer-plugins",
     "scryer-release-parser",
@@ -4345,6 +4344,60 @@ fn webpki_roots_compat_audit_exception(lockfile: &str) -> Result<bool> {
         }))
 }
 
+/// RUSTSEC-2026-0620 excludes the x-only multiplication used by x25519-dalek.
+/// Keep auditing any other vulnerable version or consumer of curve25519-dalek.
+fn curve25519_x25519_audit_exception(lockfile: &str) -> Result<bool> {
+    const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
+    let lock: TomlValue = toml::from_str(lockfile).context("parse audit lockfile")?;
+    let Some(packages) = lock.get("package").and_then(TomlValue::as_array) else {
+        return Ok(false);
+    };
+
+    let patched_versions = semver::VersionReq::parse(">=5.1.0").expect("valid patched dalek range");
+    let mut has_known_version = false;
+    for package in packages.iter().filter(|package| {
+        package.get("name").and_then(TomlValue::as_str) == Some("curve25519-dalek")
+    }) {
+        if package.get("source").and_then(TomlValue::as_str) != Some(CRATES_IO) {
+            return Ok(false);
+        }
+        let version = package.get("version").and_then(TomlValue::as_str);
+        if version == Some("4.1.3") && !has_known_version {
+            has_known_version = true;
+        } else if !version
+            .and_then(|version| Version::parse(version).ok())
+            .is_some_and(|version| patched_versions.matches(&version))
+        {
+            return Ok(false);
+        }
+    }
+
+    let mut has_x25519_consumer = false;
+    for package in packages {
+        let consumes_v4 = package
+            .get("dependencies")
+            .and_then(TomlValue::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(TomlValue::as_str)
+            .any(|dependency| {
+                let mut parts = dependency.split_ascii_whitespace();
+                parts.next() == Some("curve25519-dalek")
+                    && matches!(parts.next(), None | Some("4.1.3"))
+            });
+        if consumes_v4 {
+            if package.get("name").and_then(TomlValue::as_str) != Some("x25519-dalek")
+                || package.get("version").and_then(TomlValue::as_str) != Some("2.0.1")
+                || package.get("source").and_then(TomlValue::as_str) != Some(CRATES_IO)
+            {
+                return Ok(false);
+            }
+            has_x25519_consumer = true;
+        }
+    }
+    Ok(has_known_version && has_x25519_consumer)
+}
+
 fn run_scryer_rust_fmt(ctx: &TaskContext, prefix: &'static str) -> Result<()> {
     prefixed_step(prefix, "Running cargo fmt --all");
     let mut fmt_fix = ctx.release_command_in("cargo", &ctx.repo_root);
@@ -4406,11 +4459,18 @@ fn run_scryer_rust_audit(ctx: &TaskContext, prefix: &'static str) -> Result<()> 
         for advisory in ignores {
             audit.args(["--ignore", advisory]);
         }
-        if webpki_roots_compat_audit_exception(&fs::read_to_string(cargo_lock)?)? {
+        let lockfile = fs::read_to_string(cargo_lock)?;
+        if webpki_roots_compat_audit_exception(&lockfile)? {
             warn(format!(
                 "{display_path}: RUSTSEC-2026-0381 compatibility-wrapper false positive; verified crates.io 0.26.11 delegates to patched roots"
             ));
             audit.args(["--ignore", "RUSTSEC-2026-0381"]);
+        }
+        if curve25519_x25519_audit_exception(&lockfile)? {
+            warn(format!(
+                "{display_path}: RUSTSEC-2026-0620 does not affect the verified X25519-only use of curve25519-dalek 4.1.3"
+            ));
+            audit.args(["--ignore", "RUSTSEC-2026-0620"]);
         }
         run_streaming(&mut audit, prefix)?;
         prefixed_ok(prefix, format!("cargo audit passed ({display_path})"));
@@ -4843,6 +4903,46 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
     #[test]
     fn audit_webpki_compat_rejects_malformed_lockfiles() {
         assert!(webpki_roots_compat_audit_exception("[[package]").is_err());
+    }
+
+    #[test]
+    fn audit_curve25519_exception_requires_x25519_only() {
+        let lockfile = r#"
+[[package]]
+name = "curve25519-dalek"
+version = "4.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "curve25519-dalek"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "x25519-dalek"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = ["curve25519-dalek 4.1.3"]
+
+[[package]]
+name = "ed25519-dalek"
+version = "3.0.0"
+dependencies = ["curve25519-dalek 5.1.0"]
+"#;
+        assert!(curve25519_x25519_audit_exception(lockfile).unwrap());
+
+        for changed in [
+            lockfile.replace(
+                "dependencies = [\"curve25519-dalek 5.1.0\"]",
+                "dependencies = [\"curve25519-dalek 4.1.3\"]",
+            ),
+            lockfile.replace("version = \"5.1.0\"", "version = \"5.0.0\""),
+            lockfile.replace("version = \"5.1.0\"", "version = \"5.2.0-alpha.1\""),
+            lockfile.replace("version = \"2.0.1\"", "version = \"2.0.2\""),
+            lockfile.replace("dependencies = [\"curve25519-dalek 4.1.3\"]", ""),
+        ] {
+            assert!(!curve25519_x25519_audit_exception(&changed).unwrap());
+        }
     }
 
     fn write_upgrade_manifest_fixture(artifacts_dir: &Path) {

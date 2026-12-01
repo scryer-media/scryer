@@ -94,7 +94,9 @@ import {
 import type { JobRun } from "@/lib/types/jobs";
 import {
   episodeIdsCoveredByEpisodeFileDelete,
+  linkedFilmDeleteInput,
   type DeleteEpisodeFilesPreview,
+  type LinkedFilmChoice,
 } from "@/lib/types/delete-preview";
 import {
   assertNoReplaceConflict,
@@ -110,7 +112,7 @@ import {
   hasAppPermission,
 } from "@/lib/utils/permissions";
 import { exclusionInputFromTitle } from "@/lib/utils/lists";
-import type { Facet } from "@/lib/types/titles";
+import type { Facet, SameFilmPairing } from "@/lib/types/titles";
 import { useTitleMoreLikeThisActions } from "@/lib/hooks/use-title-more-like-this-actions";
 import { useTitleOverviewReactiveRefresh } from "@/lib/hooks/use-title-overview-reactive-refresh";
 import {
@@ -177,10 +179,13 @@ export type TitleDetail = {
   fillerPolicy?: string | null;
   recapPolicy?: string | null;
   releaseNumbering?: string | null;
+  libraryNumbering?: string | null;
+  communityLayoutAvailable?: boolean;
   effectiveFillerPolicy?: string | null;
   effectiveRecapPolicy?: string | null;
   renameEnabled?: boolean;
   seriesMovieLinks?: SeriesMovieLink[];
+  sameFilmElsewhere?: SameFilmPairing[];
   ratings?: TitleRatings | null;
   credits?: TitleCreditRecord[] | null;
   moreLikeThis?: CatalogDiscoveryItem[];
@@ -203,6 +208,8 @@ export type TitleCollection = {
   episodesOwned: number | null;
   episodesMonitored: number | null;
   episodesTotal: number | null;
+  episodesOnDisk: number | null;
+  episodesExpected: number | null;
   episodeRecordsTotal: number | null;
   createdAt: string;
 };
@@ -260,12 +267,8 @@ export type SeriesMovieLink = {
 import type { TitleHistoryEvent } from "@/lib/types";
 export type { TitleHistoryEvent };
 
-export type TitleReleaseBlocklistEntry = {
-  id: string;
-  releaseName: string;
-  errorMessage: string | null;
-  attemptedAt: string;
-};
+import type { TitleReleaseBlocklistEntry } from "@/lib/types/titles";
+export type { TitleReleaseBlocklistEntry };
 
 export type CollectionEpisode = {
   id: string;
@@ -283,6 +286,10 @@ export type CollectionEpisode = {
   isFiller: boolean;
   isRecap: boolean;
   absoluteNumber: string | null;
+  /** Library layout position; set only when the title uses community numbering. */
+  layoutSeasonNumber?: number | null;
+  layoutEpisodeNumber?: number | null;
+  layoutSeasonName?: string | null;
   imageUrl?: string | null;
   monitored: boolean;
   playbackLinks?: import("@/components/common/watch-in-media-server-menu").MediaServerPlaybackLink[];
@@ -371,6 +378,11 @@ type SeriesOverviewContainerProps = {
   heroLeadingAction?: React.ReactNode;
   onTitleNotFound?: () => void;
   onBackToList?: () => void;
+  /** Tells the list behind this overview that a deletion was queued. */
+  onTitleDeletionQueued?: (
+    acceptedTitleIds: readonly string[],
+    run: JobRun,
+  ) => void;
   onTitleResolved?: (title: OverviewTitleTarget) => void;
   initialEpisodeId?: string | null;
 };
@@ -425,6 +437,7 @@ export const SeriesOverviewContainer = React.memo(
     heroLeadingAction,
     onTitleNotFound,
     onBackToList,
+    onTitleDeletionQueued,
     onTitleResolved,
     initialEpisodeId,
   }: SeriesOverviewContainerProps) {
@@ -506,6 +519,8 @@ export const SeriesOverviewContainer = React.memo(
     const [deleteLoading, setDeleteLoading] = React.useState(false);
     const [titleDeleteTypedConfirmation, setTitleDeleteTypedConfirmation] =
       React.useState("");
+    const [titleLinkedFilmChoice, setTitleLinkedFilmChoice] =
+      React.useState<LinkedFilmChoice | null>(null);
     const [primaryMovieFileUpdatingId, setPrimaryMovieFileUpdatingId] =
       React.useState<string | null>(null);
     const [episodeFilesToDelete, setEpisodeFilesToDelete] = React.useState<
@@ -1564,6 +1579,7 @@ export const SeriesOverviewContainer = React.memo(
     const handleRequestDeleteTitle = React.useCallback(() => {
       setDeleteFilesOnDisk(false);
       setTitleDeleteTypedConfirmation("");
+      setTitleLinkedFilmChoice(null);
       setDeleteDialogOpen(true);
     }, []);
 
@@ -1591,6 +1607,7 @@ export const SeriesOverviewContainer = React.memo(
     React.useEffect(() => {
       if (!deleteFilesOnDisk) {
         setTitleDeleteTypedConfirmation("");
+        setTitleLinkedFilmChoice(null);
       }
     }, [deleteFilesOnDisk]);
 
@@ -1630,14 +1647,23 @@ export const SeriesOverviewContainer = React.memo(
               ],
               deleteFilesOnDisk: payload.deleteFilesOnDisk,
               typedConfirmation: payload.typedConfirmation,
+              ...(payload.deleteFilesOnDisk
+                ? linkedFilmDeleteInput(
+                    titleDeletePreview?.linkedFilm,
+                    titleLinkedFilmChoice,
+                    "title",
+                  )
+                : {}),
             },
           })
           .toPromise();
         if (error) throw error;
         const run = normalizeJobRun(data?.deleteTitles?.jobRun);
-        if (!run || !data?.deleteTitles?.acceptedTitleIds?.includes(title.id)) {
+        const acceptedTitleIds = data?.deleteTitles?.acceptedTitleIds ?? [];
+        if (!run || !acceptedTitleIds.includes(title.id)) {
           throw new Error(t("status.apiError"));
         }
+        onTitleDeletionQueued?.(acceptedTitleIds, run);
         setDeleteDialogOpen(false);
         setDeleteFilesOnDisk(false);
 
@@ -1694,10 +1720,12 @@ export const SeriesOverviewContainer = React.memo(
       client,
       deleteFilesOnDisk,
       onBackToList,
+      onTitleDeletionQueued,
       onTitleNotFound,
       registerInteractiveJobRun,
       titleDeletePreview,
       titleDeleteTypedConfirmation,
+      titleLinkedFilmChoice,
       setGlobalStatus,
       t,
       title,
@@ -1967,6 +1995,8 @@ export const SeriesOverviewContainer = React.memo(
       (titleDeletePreviewLoading ||
         !!titleDeletePreviewError ||
         !titleDeletePreview ||
+        (Boolean(titleDeletePreview.linkedFilm) &&
+          titleLinkedFilmChoice === null) ||
         (titleDeletePreview.requiresTypedConfirmation &&
           titleDeleteTypedConfirmation.trim() !== "DELETE"));
     // Selected episodes without any media file contribute nothing to the delete,
@@ -2168,8 +2198,9 @@ export const SeriesOverviewContainer = React.memo(
       async (collection: TitleCollection, release: Release) => {
         if (!title) return;
         if (!release.candidateToken) {
-          setGlobalStatus(t("status.releaseMissingCandidateToken"));
-          return;
+          const message = t("status.releaseMissingCandidateToken");
+          setGlobalStatus(message);
+          throw new Error(message);
         }
         try {
           const input = {
@@ -2243,6 +2274,8 @@ export const SeriesOverviewContainer = React.memo(
           setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
             level: "ERROR",
           });
+          // The release row stays queueable only if it hears of the failure.
+          throw error;
         }
       },
       [
@@ -2419,6 +2452,11 @@ export const SeriesOverviewContainer = React.memo(
                 onTypedConfirmationChange={setTitleDeleteTypedConfirmation}
                 typedConfirmationPromptId="title-delete-typed-confirmation-prompt"
                 typedConfirmationInputId="title-delete-typed-confirmation"
+                linkedFilm={{
+                  target: "title",
+                  choice: titleLinkedFilmChoice,
+                  onChoiceChange: setTitleLinkedFilmChoice,
+                }}
               />
             ) : null}
           </div>

@@ -387,6 +387,13 @@ export const deleteTitlesMutation = `mutation DeleteTitles($input: DeleteTitlesI
   }
 }`;
 
+export const switchLibraryNumberingMutation = `mutation SwitchLibraryNumbering($input: SwitchLibraryNumberingInput!) {
+  switchLibraryNumbering(input: $input) {
+    title { id }
+    rename { applied failed }
+  }
+}`;
+
 export const renameTitlesMutation = `mutation RenameTitles($input: RenameTitlesInput!) {
   renameTitles(input: $input) {
     acceptedTitleIds
@@ -621,6 +628,8 @@ export const addTitleMutation = `mutation AddTitle($input: AddTitleInput!) {
   addTitle(input: $input) {
       title {${TITLE_MUTATION_RESULT_FIELDS}
     }
+    fileLink { state reason linkedAt }
+    linkRefusal
     metadataHydrationState
     reusedExistingTitle
     reusedQueuedDownload
@@ -881,6 +890,15 @@ export const bindPendingImportMutation = `mutation BindPendingImport($input: Bin
   }
 }`;
 
+export const choosePendingImportLibraryNumberingMutation = `mutation ChoosePendingImportLibraryNumbering($input: ChoosePendingImportLibraryNumberingInput!) {
+  choosePendingImportLibraryNumbering(input: $input) {
+    title {
+      id
+      name
+    }
+  }
+}`;
+
 export const ignorePendingImportsMutation = `mutation IgnorePendingImports($pendingImportIds: [ID!]!) {
   ignorePendingImports(pendingImportIds: $pendingImportIds) {
     ignored {
@@ -952,6 +970,7 @@ export const updateMovieAvailabilitySettingsMutation = `mutation UpdateMovieAvai
 
 export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
   updateGeneralSettings(input: $input) {
+    disabledFacets
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
@@ -985,6 +1004,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
     density
     sidebarMode
     defaultLandingView
+    hiddenFacets
     language
     tableColumns {
       deviceClass
@@ -1033,6 +1053,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
     density
     sidebarMode
     defaultLandingView
+    hiddenFacets
     language
     tableColumns {
       deviceClass
@@ -1080,6 +1101,7 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
     density
     sidebarMode
     defaultLandingView
+    hiddenFacets
     language
     tableColumns {
       deviceClass
@@ -1807,6 +1829,14 @@ export const setEpisodeMonitoredMutation = `mutation SetEpisodeMonitored($input:
   setEpisodeMonitored(input: $input) { id monitored }
 }`;
 
+export const linkSameFilmFilesMutation = `mutation LinkSameFilmFiles($input: LinkSameFilmFilesInput!) {
+  linkSameFilmFiles(input: $input) { state reason linkedAt }
+}`;
+
+export const unlinkSameFilmFilesMutation = `mutation UnlinkSameFilmFiles($input: UnlinkSameFilmFilesInput!) {
+  unlinkSameFilmFiles(input: $input)
+}`;
+
 export const setSeriesMovieMonitoredMutation = `mutation SetSeriesMovieMonitored($input: SetSeriesMovieMonitoredInput!) {
   setSeriesMovieMonitored(input: $input) { id monitored }
 }`;
@@ -2013,6 +2043,7 @@ function startInteractiveReleaseSearchMutationWith(
       elapsedMs
       failureReason
       failureReasonCode
+      retryAfterSeconds
       skipReason
       skippedUntil
       rateLimited
@@ -2063,6 +2094,7 @@ function continueInteractiveReleaseSearchMutationWith(
       elapsedMs
       failureReason
       failureReasonCode
+      retryAfterSeconds
       skipReason
       skippedUntil
       rateLimited
@@ -2326,8 +2358,8 @@ export const installUploadedPluginMutation = `mutation InstallUploadedPlugin($in
 
 // ── Recycle Bin ─────────────────────────────────────────────────────────
 
-export const restoreRecycledItemMutation = `mutation RestoreRecycledItem($id: ID!) {
-  restoreRecycledItem(id: $id) {
+export const restoreRecycledItemMutation = `mutation RestoreRecycledItem($id: ID!, $clearBadFile: Boolean) {
+  restoreRecycledItem(id: $id, clearBadFile: $clearBadFile) {
     id
     jobRun {
       id
@@ -2904,6 +2936,8 @@ export const previewRequestRuleMutation = `mutation PreviewRequestRule($input: P
     metadataPartial
     undefinedTags
     inputDocument
+    reportVote
+    reportOutcome
     decision {${REQUEST_RULE_DECISION_FIELDS}
       shaping {${REQUEST_SHAPING_FIELDS}
       }
@@ -3023,6 +3057,9 @@ export const previewExternalImportMutation = `mutation PreviewExternalImport($in
       version
       status
       error
+      fileEvidenceDirect
+      fileEvidenceFromHistory
+      fileEvidencePartial
     }
     rootFolders {
       sourceWarmupSessionId
@@ -3259,6 +3296,41 @@ export const blocklistExternalSubtitleMutation = `mutation BlocklistExternalSubt
   blocklistExternalSubtitle(input: $input) {
     id
     blocklisted
+  }
+}`;
+
+export const submitMediaIssueMutation = `mutation SubmitMediaIssue($input: SubmitMediaIssueInput!) {
+  submitMediaIssue(input: $input) {
+    id
+  }
+}`;
+
+export const approveMediaIssueMutation = `mutation ApproveMediaIssue($issueId: ID!) {
+  approveMediaIssue(issueId: $issueId) {
+    id
+    status
+    authorizedRemediation
+    executionStatus
+  }
+}`;
+
+export const approveMediaIssueRecycleSearchMutation = `mutation ApproveMediaIssueRecycleSearch($issueId: ID!, $previewFingerprint: String!, $recycleBothNames: Boolean) {
+  approveMediaIssueRecycleSearch(
+    issueId: $issueId
+    previewFingerprint: $previewFingerprint
+    recycleBothNames: $recycleBothNames
+  ) {
+    id
+    status
+    authorizedRemediation
+    executionStatus
+  }
+}`;
+
+export const rejectMediaIssueMutation = `mutation RejectMediaIssue($issueId: ID!) {
+  rejectMediaIssue(issueId: $issueId) {
+    id
+    status
   }
 }`;
 

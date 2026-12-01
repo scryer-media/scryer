@@ -109,6 +109,8 @@ export const ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
     "error.reason.INTERFACE_SEASON_FOLDERS_FACET_UNSUPPORTED",
   INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED:
     "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED",
+  INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED:
+    "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED",
   INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED:
     "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED",
   INTERFACE_MONITOR_SELECTION_REQUIRED:
@@ -283,6 +285,8 @@ export const ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
     "error.reason.INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE",
   INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID:
     "error.reason.INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID",
+  INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED:
+    "error.reason.INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED",
   INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED:
     "error.reason.INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED",
   INTERFACE_REQUEST_LEASE_CONFLICT:
@@ -585,6 +589,21 @@ export function refusalReasonMessage(
       });
       return translate("error.lifecycleMaxTitlesPerRunRequiredNamed", {
         actions: labels.join(", "),
+      });
+    }
+    return translate(key);
+  }
+  if (reason === "ACQUISITION_WEAVER_VERSION_UNSUPPORTED") {
+    const { requiredVersion, reportedVersion } = facts;
+    if (
+      typeof requiredVersion === "string" &&
+      requiredVersion !== "" &&
+      typeof reportedVersion === "string" &&
+      reportedVersion !== ""
+    ) {
+      return translate("error.weaverVersionUnsupportedNamed", {
+        requiredVersion,
+        reportedVersion,
       });
     }
     return translate(key);

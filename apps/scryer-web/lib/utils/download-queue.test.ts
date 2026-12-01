@@ -20,6 +20,8 @@ function queueItem(
     state: "DOWNLOADING",
     displayState: "DOWNLOADING",
     progressPercent: 42,
+    supportsPause: true,
+    supportsResume: true,
     importTransferPhase: null,
     importTransferBytes: null,
     importTransferTotalBytes: null,
@@ -97,6 +99,19 @@ test("media queue refusals translate the code and suppress duplicated server pro
     downloadQueue
       .buildQueueStatusDetail(item)
       .includes("changed server wording"),
+  );
+});
+
+test("TorBox queue reasons translate the code instead of the client's status lines", () => {
+  const item = queueItem({
+    clientType: "torbox",
+    attentionReasonCode: "TORBOX_STALLED",
+    attentionReason: "changed server wording",
+    trackedStatusMessages: ["changed server wording"],
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item, (key) => key),
+    "error.reason.TORBOX_STALLED",
   );
 });
 

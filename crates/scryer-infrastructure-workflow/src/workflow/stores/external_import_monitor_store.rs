@@ -48,32 +48,47 @@ impl ExternalImportMonitorSnapshotRepository for ExternalImportMonitorStore {
         &self,
         chunk: &ExternalImportMonitorSnapshotChunk,
     ) -> AppResult<()> {
-        let chunk = chunk.clone();
+        self.append_external_import_monitor_snapshot_chunks(std::slice::from_ref(chunk))
+            .await
+    }
+
+    async fn append_external_import_monitor_snapshot_chunks(
+        &self,
+        chunks: &[ExternalImportMonitorSnapshotChunk],
+    ) -> AppResult<()> {
+        if chunks.is_empty() {
+            return Ok(());
+        }
+        let chunks = std::sync::Arc::from(chunks);
         SqlRuntime::run_in_transaction(
             &self.datastore,
-            "append_external_import_monitor_snapshot_chunk",
+            "append_external_import_monitor_snapshot_chunks",
             move |tx| {
-                let chunk = chunk.clone();
+                let chunks = std::sync::Arc::<[ExternalImportMonitorSnapshotChunk]>::clone(&chunks);
                 Box::pin(async move {
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "INSERT INTO external_import_monitor_snapshot_chunks
-                         (session_id, facet, entry_kind, chunk_index, payload_ndjson, created_at)
-                         VALUES ({}, {}, {}, {}, {}, {})
-                         ON CONFLICT(session_id, facet, entry_kind, chunk_index) DO UPDATE SET
-                             payload_ndjson = excluded.payload_ndjson,
-                             created_at = excluded.created_at",
-                        &[
-                            SqlArg::Text(chunk.session_id),
+                    for batch in chunks.chunks(128) {
+                        let values = vec!["({}, {}, {}, {}, {}, {})"; batch.len()].join(", ");
+                        let args = batch.iter().flat_map(|chunk| [
+                            SqlArg::Text(chunk.session_id.clone()),
                             SqlArg::Text(chunk.facet.as_str().to_string()),
                             SqlArg::Text(chunk.entry_kind.as_str().to_string()),
                             SqlArg::I32(chunk.chunk_index),
-                            SqlArg::Text(chunk.payload_ndjson),
+                            SqlArg::Text(chunk.payload_ndjson.clone()),
                             SqlArg::Timestamp(parse_datetime_or_now(Some(&chunk.created_at))),
-                        ],
-                    )
-                    .await
-                    .map_err(map_snapshot_chunk_error)?;
+                        ]).collect::<Vec<_>>();
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "INSERT INTO external_import_monitor_snapshot_chunks
+                                 (session_id, facet, entry_kind, chunk_index, payload_ndjson, created_at)
+                                 VALUES {values}
+                                 ON CONFLICT(session_id, facet, entry_kind, chunk_index) DO UPDATE SET
+                                     payload_ndjson = excluded.payload_ndjson,
+                                     created_at = excluded.created_at"
+                            ),
+                            &args,
+                        ).await.map_err(map_snapshot_chunk_error)?;
+                    }
                     Ok(())
                 })
             },
@@ -104,6 +119,36 @@ impl ExternalImportMonitorSnapshotRepository for ExternalImportMonitorStore {
                 SqlArg::OptI32(after_chunk_index),
                 SqlArg::I32(limit),
             ],
+        )
+        .await
+    }
+
+    async fn list_external_import_monitor_snapshot_chunks_by_index(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+        entry_kind: ExternalImportMonitorSnapshotEntryKind,
+        indices: &[i32],
+    ) -> AppResult<Vec<ExternalImportMonitorSnapshotChunk>> {
+        if indices.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut args = vec![
+            SqlArg::Text(session_id.to_string()),
+            SqlArg::Text(facet.as_str().to_string()),
+            SqlArg::Text(entry_kind.as_str().to_string()),
+        ];
+        args.extend(indices.iter().copied().map(SqlArg::I32));
+        let placeholders = vec!["{}"; indices.len()].join(", ");
+        fetch_snapshot_chunks(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT session_id, facet, entry_kind, chunk_index, payload_ndjson, created_at
+                 FROM external_import_monitor_snapshot_chunks
+                 WHERE session_id = {{}} AND facet = {{}} AND entry_kind = {{}}
+                 AND chunk_index IN ({placeholders})"
+            ),
+            &args,
         )
         .await
     }

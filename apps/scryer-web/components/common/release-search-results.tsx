@@ -37,6 +37,10 @@ import {
 } from "@/lib/utils/dom-ids";
 import { DecidedByBadge } from "@/components/common/decided-by-badge";
 import type { Release } from "@/lib/types";
+import {
+  runReleaseQueueAction,
+  type ReleaseQueueState,
+} from "@/lib/utils/release-queue-request";
 
 import {
   sortReleaseSearchResults as sortBy,
@@ -149,6 +153,34 @@ function audioLanguageBadge(
   );
 }
 
+/** The seeder count a torrent indexer reported; nothing when it gave none. */
+function ReleaseSeeders({
+  seeders,
+  separator = <span aria-hidden="true">•</span>,
+}: {
+  seeders: number | null | undefined;
+  separator?: React.ReactNode;
+}) {
+  const t = useTranslate();
+  if (seeders == null) return null;
+  return (
+    <>
+      {separator}
+      <span
+        data-ui="release-search-result-seeders"
+        className={cn(
+          "font-semibold tabular-nums",
+          seeders > 0
+            ? "text-[var(--scry-success-text)]"
+            : "text-[var(--scry-danger-text)]",
+        )}
+      >
+        {t("wanted.standbySeeders")}: {seeders.toLocaleString()}
+      </span>
+    </>
+  );
+}
+
 function SearchResultRow({
   result,
   currentFile = false,
@@ -170,9 +202,15 @@ function SearchResultRow({
 }) {
   const t = useTranslate();
   const [expanded, setExpanded] = React.useState(false);
-  const [queueRequested, setQueueRequested] = React.useState(false);
-  const [additionalQueueRequested, setAdditionalQueueRequested] =
-    React.useState(false);
+  const [queueState, setQueueState] = React.useState<ReleaseQueueState>("idle");
+  const [additionalQueueState, setAdditionalQueueState] =
+    React.useState<ReleaseQueueState>("idle");
+  // Asked: the button is disabled while the grab runs and after it succeeds.
+  // Queued: only once the grab succeeded; a refused grab returns to idle.
+  const queueRequested = queueState !== "idle";
+  const queueQueued = queueState === "queued";
+  const additionalQueueRequested = additionalQueueState !== "idle";
+  const additionalQueueQueued = additionalQueueState === "queued";
   const decision = result.qualityProfileDecision;
   const hasLog = decision && decision.scoringLog.length > 0;
   const blockReason =
@@ -328,21 +366,7 @@ function SearchResultRow({
       return;
     }
 
-    setQueueRequested(true);
-
-    try {
-      const maybePromise = onQueue(result);
-      if (
-        maybePromise &&
-        typeof (maybePromise as Promise<void>).then === "function"
-      ) {
-        void (maybePromise as Promise<void>).catch(() => {
-          setQueueRequested(false);
-        });
-      }
-    } catch {
-      setQueueRequested(false);
-    }
+    void runReleaseQueueAction(() => onQueue(result), setQueueState);
   }, [onQueue, queueDisabled, result]);
 
   const handleQueueAdditionalClick = React.useCallback(() => {
@@ -350,21 +374,10 @@ function SearchResultRow({
       return;
     }
 
-    setAdditionalQueueRequested(true);
-
-    try {
-      const maybePromise = onQueueAdditional(result);
-      if (
-        maybePromise &&
-        typeof (maybePromise as Promise<void>).then === "function"
-      ) {
-        void (maybePromise as Promise<void>).catch(() => {
-          setAdditionalQueueRequested(false);
-        });
-      }
-    } catch {
-      setAdditionalQueueRequested(false);
-    }
+    void runReleaseQueueAction(
+      () => onQueueAdditional(result),
+      setAdditionalQueueState,
+    );
   }, [additionalQueueDisabled, onQueueAdditional, result]);
 
   if (presentation === "selected-title") {
@@ -411,6 +424,15 @@ function SearchResultRow({
                   <span>{result.publishedAt}</span>
                 </>
               ) : null}
+              <ReleaseSeeders
+                seeders={result.seeders}
+                separator={
+                  <span
+                    aria-hidden="true"
+                    className="h-[3px] w-[3px] rounded-full bg-[var(--scry-faint4)]"
+                  />
+                }
+              />
               {approvedBadge}
               {currentFileBadge}
               {packBadge}
@@ -492,7 +514,7 @@ function SearchResultRow({
                   : "bg-[var(--scry-success-solid)] hover:bg-[var(--scry-success-solid-hover)]",
               )}
             >
-              {queueRequested ? (
+              {queueQueued ? (
                 <>
                   <Check className="h-[15px] w-[15px]" />
                   {t("queue.state.queued")}
@@ -515,11 +537,11 @@ function SearchResultRow({
                 disabled={additionalQueueDisabled}
                 className={cn(
                   "h-[34px] justify-center gap-[7px] rounded-[10px] border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[11.5px] font-semibold text-[var(--scry-accent-text)] shadow-none hover:border-[var(--scry-accent)] hover:bg-[rgba(var(--scry-accent-rgb),0.26)] hover:text-[var(--scry-accent-text)]",
-                  additionalQueueRequested &&
+                  additionalQueueQueued &&
                     "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)] hover:border-[var(--scry-success-border-strong)] hover:bg-[var(--scry-success-bg-strong)] hover:text-[var(--scry-success-text)]",
                 )}
               >
-                {additionalQueueRequested ? (
+                {additionalQueueQueued ? (
                   <>
                     <Check className="h-3.5 w-3.5" />
                     {t("queue.state.queued")}
@@ -567,6 +589,7 @@ function SearchResultRow({
             <span className="font-[family-name:var(--font-code)] font-medium text-foreground/80">
               {bytesToWholeReadable(result.sizeBytes)}
             </span>
+            <ReleaseSeeders seeders={result.seeders} />
             {decision ? (
               <>
                 <span aria-hidden="true">•</span>
@@ -658,13 +681,13 @@ function SearchResultRow({
               className={
                 queueButtonMuted
                   ? "min-w-24 flex-1"
-                  : queueRequested
+                  : queueQueued
                     ? "min-w-24 flex-1 border border-[var(--scry-success-border-strong)] bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]"
                     : "min-w-24 flex-1 border border-[var(--scry-success-border-strong)] bg-[var(--scry-success-solid)] text-[var(--scry-success-on-solid)] hover:bg-[var(--scry-success-solid-hover)] focus-visible:ring-[var(--scry-success-border-strong)]"
               }
               variant={queueButtonMuted ? "ghost" : "default"}
             >
-              {queueRequested ? (
+              {queueQueued ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5" />
                   {t("queue.state.queued")}
@@ -684,11 +707,11 @@ function SearchResultRow({
                 disabled={additionalQueueDisabled}
                 className={cn(
                   "flex-1 border-[rgba(var(--scry-accent-rgb),0.30)] bg-[rgba(var(--scry-accent-rgb),0.08)] text-[var(--scry-accent-text)] shadow-none hover:bg-[rgba(var(--scry-accent-rgb),0.13)] hover:text-[var(--scry-accent-text)] focus-visible:ring-[rgba(var(--scry-accent-rgb),0.25)]",
-                  additionalQueueRequested &&
+                  additionalQueueQueued &&
                     "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)] hover:border-[var(--scry-success-border-strong)] hover:bg-[var(--scry-success-bg-strong)] hover:text-[var(--scry-success-text)]",
                 )}
               >
-                {additionalQueueRequested ? (
+                {additionalQueueQueued ? (
                   <span className="inline-flex items-center gap-1.5">
                     <Check className="h-3.5 w-3.5" />
                     {t("queue.state.queued")}
@@ -731,6 +754,7 @@ function SearchResultRow({
                   <span>{result.publishedAt}</span>
                 </>
               ) : null}
+              <ReleaseSeeders seeders={result.seeders} />
               {currentFileBadge}
               {packBadge}
               {languageBadge}
@@ -815,13 +839,13 @@ function SearchResultRow({
               className={
                 queueButtonMuted
                   ? "h-9 text-sm"
-                  : queueRequested
+                  : queueQueued
                     ? "h-9 border border-[var(--scry-success-border-strong)] bg-[var(--scry-success-bg-strong)] text-sm text-[var(--scry-success-text)]"
                     : "h-9 border border-[var(--scry-success-border-strong)] bg-[var(--scry-success-solid)] text-sm text-[var(--scry-success-on-solid)] hover:bg-[var(--scry-success-solid-hover)] focus-visible:ring-[var(--scry-success-border-strong)]"
               }
               variant={queueButtonMuted ? "ghost" : "default"}
             >
-              {queueRequested ? (
+              {queueQueued ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5" />
                   {t("queue.state.queued")}
@@ -841,11 +865,11 @@ function SearchResultRow({
                 disabled={additionalQueueDisabled}
                 className={cn(
                   "h-8 border-[rgba(var(--scry-accent-rgb),0.30)] bg-[rgba(var(--scry-accent-rgb),0.08)] text-xs text-[var(--scry-accent-text)] shadow-none hover:bg-[rgba(var(--scry-accent-rgb),0.13)] hover:text-[var(--scry-accent-text)] focus-visible:ring-[rgba(var(--scry-accent-rgb),0.25)]",
-                  additionalQueueRequested &&
+                  additionalQueueQueued &&
                     "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)] hover:border-[var(--scry-success-border-strong)] hover:bg-[var(--scry-success-bg-strong)] hover:text-[var(--scry-success-text)]",
                 )}
               >
-                {additionalQueueRequested ? (
+                {additionalQueueQueued ? (
                   <span className="inline-flex items-center gap-1.5">
                     <Check className="h-3.5 w-3.5" />
                     {t("queue.state.queued")}

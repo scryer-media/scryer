@@ -43,6 +43,7 @@ import type { EpisodePanelTab } from "./episode-panel-reducer";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import {
+  episodeDisplayNumber,
   episodeDisplayTitle,
   formatDate,
   seasonHeading,
@@ -207,6 +208,12 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   primaryMovieFileUpdatingId = null,
 }: EpisodeRowProps) {
   const t = useTranslate();
+  const displayNumber = episodeDisplayNumber(episode);
+  const officialNumberTooltip = displayNumber.official
+    ? t("seriesOverview.officialEpisodeNumber", {
+        number: displayNumber.official,
+      })
+    : undefined;
   const [isPanelOpen, setIsPanelOpen] = React.useState(initiallyOpen);
   const [activeTab, setActiveTab] = React.useState<EpisodePanelTab>("details");
   const [episodeToggling, setEpisodeToggling] = React.useState(false);
@@ -438,8 +445,11 @@ export const EpisodeRow = React.memo(function EpisodeRow({
               onClick={handleToggleEpisodeDetails}
             >
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="rounded bg-accent px-2 py-0.5 font-[family-name:var(--font-code)] text-card-foreground">
-                  {episode.episodeNumber ?? episode.episodeLabel ?? "—"}
+                <span
+                  className="rounded bg-accent px-2 py-0.5 font-[family-name:var(--font-code)] text-card-foreground"
+                  title={officialNumberTooltip}
+                >
+                  {displayNumber.shown}
                 </span>
                 {episode.absoluteNumber && facet === "anime" ? (
                   <span>#{episode.absoluteNumber}</span>
@@ -595,7 +605,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           )}
         >
           <div className="flex flex-col items-center gap-0.5">
-            <span>{episode.episodeNumber ?? episode.episodeLabel ?? "—"}</span>
+            <span title={officialNumberTooltip}>{displayNumber.shown}</span>
             {episode.absoluteNumber && facet === "anime" ? (
               <span className="text-[10px] text-muted-foreground">
                 #{episode.absoluteNumber}

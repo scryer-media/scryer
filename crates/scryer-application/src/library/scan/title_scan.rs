@@ -1,4 +1,10 @@
+use std::sync::Arc;
+
+use super::scan_title_finalize::ScannedArrAdoptions;
 use super::*;
+use crate::arr_file_snapshot::{
+    ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
+};
 use crate::disk::{Disk, EntryKind};
 use crate::domain_events::DomainEventActor;
 use crate::library::movie_scan_scope::MovieScanScope;
@@ -9,8 +15,8 @@ use crate::library_filename_parser::{
 };
 use crate::library_scan_unmatched::{
     ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-    LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE, build_title_bound_unmatched_scan_item,
-    persist_ignored_library_scan_item,
+    LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+    build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 
@@ -578,40 +584,21 @@ async fn normalize_movie_file_roles_after_scan(
     }
 }
 
-/// What an episode's election may draw on when no file is Primary for it.
-struct EpisodeElectionGate<'a> {
-    /// Files the automatic-promotion allow-list accepts as ordinary episode
-    /// files. Empty when the title's rows or series movie links could not be
-    /// read, which promotes nothing.
-    ordinary_file_ids: &'a HashSet<String>,
-    /// Files that had at least one stored episode link before this scan. A
-    /// file without one has never been through an episode election: either
-    /// this scan inserted it, or an earlier scan stored it before it could be
-    /// linked (a series movie with no linked episode yet, or a failed link
-    /// write). Electing among such files is a first election, not a
-    /// promotion. A file that lost an election always has a stored link, and
-    /// relinking it is no evidence either way: a new link row starts
-    /// Additional.
-    previously_linked_file_ids: &'a HashSet<String>,
-    /// Whether a file with no Primary role at all may be promoted (one-off
-    /// title scans only).
-    allow_additional_promotion: bool,
-}
-
-impl EpisodeElectionGate<'_> {
-    /// Whether the scan may make `file_id` Primary for an episode that has no
-    /// Primary: an ordinary episode file, or a file never linked to an
-    /// episode before this scan.
-    fn may_elect(&self, file_id: &str) -> bool {
-        self.ordinary_file_ids.contains(file_id)
-            || !self.previously_linked_file_ids.contains(file_id)
-    }
-}
-
+/// The file the scan keeps or makes Primary for `episode_id`.
+///
+/// Several Primaries resolve to the best of them. When the episode has no
+/// Primary, only a first election may fill it: a file with title role Primary
+/// that had no stored episode link before this scan
+/// (`previously_linked_file_ids`). Such a file has never been through an
+/// episode election: either this scan inserted it, or an earlier scan stored
+/// it before it could be linked (a series movie with no linked episode yet,
+/// or a failed link write). A file that already had a link and is Additional
+/// for the episode is never made Primary by a scan; only the operator does
+/// that.
 fn select_primary_episodic_media_file(
     files: &[&crate::EpisodeScopedMediaFile],
     episode_id: &str,
-    gate: &EpisodeElectionGate<'_>,
+    previously_linked_file_ids: &HashSet<String>,
 ) -> Option<String> {
     let association_primary_files = files
         .iter()
@@ -629,30 +616,19 @@ fn select_primary_episodic_media_file(
     let mut ranked = if association_primary_files.is_empty() {
         // A file that lost an earlier election keeps its title role Primary
         // and is only Additional for the episode, so the title role alone
-        // never qualifies it: a series movie's episode keeps that file
-        // Additional until the operator picks.
-        let title_primary_files = files
+        // never qualifies it.
+        let first_election_files = files
             .iter()
             .copied()
-            .filter(|file| file.title_role.is_primary() && gate.may_elect(&file.media_file.id))
+            .filter(|file| {
+                file.title_role.is_primary()
+                    && !previously_linked_file_ids.contains(&file.media_file.id)
+            })
             .collect::<Vec<_>>();
-        if title_primary_files.is_empty() {
-            if !gate.allow_additional_promotion {
-                return None;
-            }
-            // Only an ordinary episode file may be promoted out of Additional.
-            let promotable = files
-                .iter()
-                .copied()
-                .filter(|file| gate.ordinary_file_ids.contains(&file.media_file.id))
-                .collect::<Vec<_>>();
-            if promotable.is_empty() {
-                return None;
-            }
-            promotable
-        } else {
-            title_primary_files
+        if first_election_files.is_empty() {
+            return None;
         }
+        first_election_files
     } else {
         association_primary_files
     };
@@ -669,50 +645,11 @@ fn select_primary_episodic_media_file(
     Some(ranked[0].media_file.id.clone())
 }
 
-/// The title's files that automatic promotion may make Primary: ordinary
-/// episode files only. A failed read promotes nothing.
-async fn promotable_episode_file_ids(app: &AppUseCase, title: &Title) -> HashSet<String> {
-    let title_rows = match app
-        .services
-        .library
-        .media_files
-        .list_media_files_for_title(&title.id)
-        .await
-    {
-        Ok(rows) => rows,
-        Err(error) => {
-            warn!(
-                error = %error,
-                title_id = %title.id,
-                "skipping scan promotion: could not read the title's media files"
-            );
-            return HashSet::new();
-        }
-    };
-    let series_movie_episode_ids = app.series_movie_linked_episode_ids(&title.id).await;
-    title_rows
-        .iter()
-        .map(|row| row.id.as_str())
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .filter(|file_id| {
-            crate::catalog::workflow::ordinary_episode_file_rows(
-                &title_rows,
-                series_movie_episode_ids.as_ref(),
-                file_id,
-            )
-            .is_some()
-        })
-        .map(str::to_string)
-        .collect()
-}
-
 async fn normalize_episodic_file_roles_after_scan(
     app: &AppUseCase,
     title: &Title,
     episode_ids: &HashSet<String>,
     previously_linked_file_ids: &HashSet<String>,
-    allow_existing_additional_role_promotion: bool,
 ) -> bool {
     if episode_ids.is_empty() {
         return false;
@@ -742,11 +679,6 @@ async fn normalize_episodic_file_roles_after_scan(
         return false;
     }
 
-    // The automatic-promotion allow-list, read once and only when an episode
-    // without a Primary has a file that was linked to an episode before this
-    // scan.
-    let mut ordinary_file_ids: Option<HashSet<String>> = None;
-
     let mut title_updated = false;
     for episode_id in episode_ids {
         let candidates = scoped_files
@@ -757,27 +689,11 @@ async fn normalize_episodic_file_roles_after_scan(
             continue;
         }
 
-        let has_episode_primary = candidates.iter().any(|file| {
-            file.primary_episode_ids
-                .iter()
-                .any(|primary_episode_id| primary_episode_id == &episode_id)
-        });
-        let has_previously_linked_file = candidates
-            .iter()
-            .any(|file| previously_linked_file_ids.contains(&file.media_file.id));
-        if !has_episode_primary && has_previously_linked_file && ordinary_file_ids.is_none() {
-            ordinary_file_ids = Some(promotable_episode_file_ids(app, title).await);
-        }
-        let no_ordinary_files = HashSet::new();
-        let gate = EpisodeElectionGate {
-            ordinary_file_ids: ordinary_file_ids.as_ref().unwrap_or(&no_ordinary_files),
+        let Some(selected_primary_id) = select_primary_episodic_media_file(
+            &candidates,
+            &episode_id,
             previously_linked_file_ids,
-            allow_additional_promotion: allow_existing_additional_role_promotion,
-        };
-
-        let Some(selected_primary_id) =
-            select_primary_episodic_media_file(&candidates, &episode_id, &gate)
-        else {
+        ) else {
             continue;
         };
         let additional_file_ids = candidates
@@ -1119,6 +1035,7 @@ struct LibraryScanTitleWalkTaskOutput {
     coverage: LibraryScanWorkCoverage,
     absorb_walk_summary: bool,
     created_in_scan: bool,
+    arr_files_conflicted: usize,
     result: AppResult<LibraryTitleWalkResult>,
 }
 
@@ -1160,6 +1077,7 @@ pub(super) struct LibraryScanMediaAnalysisPool {
     file_total_mode: LibraryScanFileTotalMode,
     summary_mode: LibraryScanTitleWorkSummaryMode,
     analysis_profile: LibraryScanMediaAnalysisProfile,
+    arr_files: Option<Arc<ArrFileSnapshot>>,
     input_closed: bool,
     reserved: HashMap<String, LibraryScanWorkCoverage>,
     pending_full: HashMap<String, LibraryScanTitleWork>,
@@ -1300,6 +1218,8 @@ struct LibraryScanTitleWalkOptions<'a> {
     file_total_mode: LibraryScanFileTotalMode,
     full_folder_scan: bool,
     file_analysis_concurrency: usize,
+    judge_library_layout: bool,
+    arr_files: HashMap<String, ArrSnapshotFileMatch>,
 }
 
 impl LibraryScanMediaAnalysisPool {
@@ -1321,6 +1241,7 @@ impl LibraryScanMediaAnalysisPool {
             file_total_mode: policy.file_total_mode,
             summary_mode: policy.summary_mode,
             analysis_profile: policy.analysis_profile,
+            arr_files: None,
             input_closed: false,
             reserved: HashMap::new(),
             pending_full: HashMap::new(),
@@ -1336,6 +1257,10 @@ impl LibraryScanMediaAnalysisPool {
 
     pub(super) fn analysis_profile(&self) -> LibraryScanMediaAnalysisProfile {
         self.analysis_profile
+    }
+
+    pub(super) fn set_arr_files(&mut self, arr_files: Option<Arc<ArrFileSnapshot>>) {
+        self.arr_files = arr_files;
     }
 
     pub(super) fn diagnostics(&self) -> LibraryScanMediaAnalysisPoolDiagnostics {
@@ -1435,6 +1360,11 @@ impl LibraryScanMediaAnalysisPool {
             coordinator
                 .mark_file_failed_and_publish(reservation.file_count)
                 .await;
+        }
+        if let Some(snapshot) = self.arr_files.as_ref()
+            && let Some(files) = reservation.work.discovered_files()
+        {
+            self.summary.arr_files_conflicted += snapshot.matching_path_count(files);
         }
     }
 
@@ -1638,6 +1568,7 @@ impl LibraryScanMediaAnalysisPool {
         let file_analysis_concurrency = self.analysis_profile.file_analysis_concurrency_per_title;
         let folder_roots = self.folder_roots.clone();
         let ownership_context = self.ownership_context.clone();
+        let arr_files = self.arr_files.clone();
         self.work_set.spawn(async move {
             let walk = hydrate_enumerate_and_walk_title_work(
                 &app,
@@ -1652,20 +1583,23 @@ impl LibraryScanMediaAnalysisPool {
                     metadata_language,
                     hydration_source,
                     file_analysis_concurrency,
+                    arr_files,
                 },
             );
-            let (discovered_file_count, result) = crate::folder_ownership::SCAN_FOLDER_ROOTS
-                .scope(
-                    folder_roots,
-                    crate::folder_ownership::with_scan_ownership(ownership_context, walk),
-                )
-                .await;
+            let (discovered_file_count, arr_files_conflicted, result) =
+                crate::folder_ownership::SCAN_FOLDER_ROOTS
+                    .scope(
+                        folder_roots,
+                        crate::folder_ownership::with_scan_ownership(ownership_context, walk),
+                    )
+                    .await;
             LibraryScanTitleWalkTaskOutput {
                 title_id,
                 discovered_file_count,
                 coverage,
                 absorb_walk_summary,
                 created_in_scan,
+                arr_files_conflicted,
                 result,
             }
         });
@@ -1747,12 +1681,18 @@ impl LibraryScanMediaAnalysisPool {
                         summary.imported = summary.imported.saturating_sub(1);
                     }
                     self.summary.absorb(&summary);
+                } else {
+                    self.summary.arr_files_direct += walk_result.summary.arr_files_direct;
+                    self.summary.arr_files_from_history +=
+                        walk_result.summary.arr_files_from_history;
+                    self.summary.arr_files_conflicted += walk_result.summary.arr_files_conflicted;
                 }
             }
             Err(error) => {
                 if self.summary_mode == LibraryScanTitleWorkSummaryMode::OneOff {
                     return Err(error);
                 }
+                self.summary.arr_files_conflicted += output.arr_files_conflicted;
                 warn!(
                     error = %error,
                     title_id = %output.title_id,
@@ -1787,6 +1727,7 @@ struct LibraryScanTitleWalkTaskContext {
     metadata_language: String,
     hydration_source: crate::catalog_workflow::HydrationSource,
     file_analysis_concurrency: usize,
+    arr_files: Option<Arc<ArrFileSnapshot>>,
 }
 
 /// One media-analysis task: per-title hydration guard, inline folder
@@ -1798,11 +1739,11 @@ async fn hydrate_enumerate_and_walk_title_work(
     actor: &User,
     mut work: LibraryScanTitleWork,
     ctx: LibraryScanTitleWalkTaskContext,
-) -> (usize, AppResult<LibraryTitleWalkResult>) {
+) -> (usize, usize, AppResult<LibraryTitleWalkResult>) {
     let mut known_file_count = work.discovered_file_count();
 
-    match title_requires_scan_hydration(app, &work.title, &ctx.metadata_language).await {
-        Ok(true) => {
+    let hydration = async {
+        if title_requires_scan_hydration(app, &work.title, &ctx.metadata_language).await? {
             let target = crate::catalog_workflow::HydrationTarget {
                 title: work.title.clone(),
                 requested_tvdb_id: None,
@@ -1810,31 +1751,34 @@ async fn hydrate_enumerate_and_walk_title_work(
                 sync_wanted_after_completion: false,
                 source: ctx.hydration_source,
             };
-            match app
+            let outcome = app
                 .hydrate_titles_bulk_cancellable(vec![target], ctx.cancel_token.as_ref())
-                .await
+                .await?;
+            if let Some((_, reason)) = outcome
+                .failed_titles
+                .into_iter()
+                .find(|(title_id, _)| title_id == &work.title.id)
             {
-                Ok(outcome) => {
-                    if let Some((_, reason)) = outcome
-                        .failed_titles
-                        .into_iter()
-                        .find(|(title_id, _)| title_id == &work.title.id)
-                    {
-                        return (known_file_count, Err(reason.into_app_error()));
-                    }
-                    if let Some((_, hydrated)) = outcome
-                        .hydrated_titles
-                        .into_iter()
-                        .find(|(title_id, _)| title_id == &work.title.id)
-                    {
-                        work.title = hydrated;
-                    }
-                }
-                Err(error) => return (known_file_count, Err(error)),
+                return Err(reason.into_app_error());
+            }
+            if let Some((_, hydrated)) = outcome
+                .hydrated_titles
+                .into_iter()
+                .find(|(title_id, _)| title_id == &work.title.id)
+            {
+                work.title = hydrated;
             }
         }
-        Ok(false) => {}
-        Err(error) => return (known_file_count, Err(error)),
+        Ok(())
+    }
+    .await;
+    if let Err(error) = hydration {
+        let conflicts = ctx
+            .arr_files
+            .as_ref()
+            .zip(work.discovered_files())
+            .map_or(0, |(snapshot, files)| snapshot.matching_path_count(files));
+        return (known_file_count, conflicts, Err(error));
     }
 
     if work.requires_folder_enumeration() {
@@ -1851,10 +1795,20 @@ async fn hydrate_enumerate_and_walk_title_work(
                         .await;
                 }
             }
-            Err(error) => return (known_file_count, Err(error)),
+            Err(error) => return (known_file_count, 0, Err(error)),
         }
     }
 
+    let arr_files = if let Some(snapshot) = ctx.arr_files {
+        let paths = work
+            .discovered_files()
+            .into_iter()
+            .flatten()
+            .map(|file| file.path.as_str());
+        snapshot.lookup(paths).await
+    } else {
+        HashMap::new()
+    };
     let result = app
         .walk_library_title(
             actor,
@@ -1865,10 +1819,11 @@ async fn hydrate_enumerate_and_walk_title_work(
                 file_total_mode: ctx.file_total_mode,
                 full_folder_scan: ctx.full_folder_scan,
                 file_analysis_concurrency: ctx.file_analysis_concurrency,
+                arr_files,
             },
         )
         .await;
-    (known_file_count, result)
+    (known_file_count, 0, result)
 }
 
 async fn enumerate_library_scan_title_work(
@@ -2023,7 +1978,7 @@ async fn finalize_title_scan_analysis_task_result(
         ctx.external_subtitle_cache,
         ctx.episode_completions,
     )
-    .await;
+    .await?;
     if outcome.progress.failed == 0 {
         ctx.cleared_unmatched
             .push(&ctx.title.facet, &ctx.title.library_id, &file_path);
@@ -2054,6 +2009,7 @@ async fn finalize_failed_title_scan_analysis(
     analysis_duration: Duration,
 ) -> AppResult<Duration> {
     let file_path = plan.file.path.clone();
+    let guarded_insert = plan.arr_file.is_some();
     let outcome = finalize_title_scan_file(
         ctx.app,
         ctx.title,
@@ -2066,23 +2022,25 @@ async fn finalize_failed_title_scan_analysis(
         ctx.external_subtitle_cache,
         ctx.episode_completions,
     )
-    .await;
+    .await?;
 
-    match ctx
-        .app
-        .services
-        .library
-        .media_files
-        .get_media_file_by_path(&file_path)
-        .await
-    {
-        Ok(Some(record)) => {
+    let files = &ctx.app.services.library.media_files;
+    let file_id = if guarded_insert {
+        Ok(outcome.file_id)
+    } else {
+        files
+            .get_media_file_by_path(&file_path)
+            .await
+            .map(|file| file.map(|file| file.id))
+    };
+    match file_id {
+        Ok(Some(file_id)) => {
             if let Err(mark_error) = ctx
                 .app
                 .services
                 .library
                 .media_files
-                .mark_scan_failed(&record.id, &error.to_string())
+                .mark_scan_failed(&file_id, &error.to_string())
                 .await
             {
                 warn!(
@@ -2319,6 +2277,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::ScopedFiles(files),
             mode: LibraryScanTitleWalkMode::FolderReconciliation,
             created_in_scan: false,
+            judge_library_layout: true,
         };
         let result = self
             .walk_library_title(
@@ -2330,6 +2289,7 @@ impl AppUseCase {
                     file_total_mode: LibraryScanFileTotalMode::MarkKnownAfterThisWalk,
                     full_folder_scan: true,
                     file_analysis_concurrency: 1,
+                    arr_files: HashMap::new(),
                 },
             )
             .await;
@@ -2372,6 +2332,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::FullFolder,
             mode: LibraryScanTitleWalkMode::OneOff,
             created_in_scan: false,
+            judge_library_layout: true,
         };
 
         let summary = self.execute_user_title_refresh_work(actor, work).await?;
@@ -2447,6 +2408,30 @@ impl AppUseCase {
         title: Title,
         discovered_files: Vec<LibraryFile>,
     ) -> AppResult<LibraryScanSummary> {
+        self.scan_title_library_with_discovered_files_judged(actor, title, discovered_files, true)
+            .await
+    }
+
+    /// Links a file Scryer itself put back, such as a restored recycled file.
+    /// Its name is Scryer's own, so the scan does not judge the title's
+    /// Library numbering from it.
+    pub(crate) async fn scan_title_library_with_restored_files(
+        &self,
+        actor: &User,
+        title: Title,
+        discovered_files: Vec<LibraryFile>,
+    ) -> AppResult<LibraryScanSummary> {
+        self.scan_title_library_with_discovered_files_judged(actor, title, discovered_files, false)
+            .await
+    }
+
+    pub(crate) async fn scan_title_library_with_discovered_files_judged(
+        &self,
+        actor: &User,
+        title: Title,
+        discovered_files: Vec<LibraryFile>,
+        judge_library_layout: bool,
+    ) -> AppResult<LibraryScanSummary> {
         if let Err(error) = self
             .require_library_management_permission(actor, &title.library_id)
             .await
@@ -2470,6 +2455,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::ScopedFiles(discovered_files),
             mode: LibraryScanTitleWalkMode::OneOff,
             created_in_scan: false,
+            judge_library_layout,
         };
         self.execute_scoped_media_scan_work(actor, work).await
     }
@@ -2486,6 +2472,7 @@ impl AppUseCase {
             file_total_mode,
             full_folder_scan,
             file_analysis_concurrency,
+            arr_files,
         } = request;
         let session_id = session_id.as_deref();
         let LibraryScanTitleWork {
@@ -2494,6 +2481,7 @@ impl AppUseCase {
             scope,
             mode,
             created_in_scan: _,
+            judge_library_layout,
         } = work;
         let pre_scanned_files = scope.into_discovered_files();
         match facet_plan {
@@ -2506,6 +2494,8 @@ impl AppUseCase {
                     file_total_mode,
                     full_folder_scan,
                     file_analysis_concurrency,
+                    judge_library_layout,
+                    arr_files,
                 };
                 self.walk_movie_library_title(title, cleanup, options).await
             }
@@ -2518,6 +2508,8 @@ impl AppUseCase {
                     file_total_mode,
                     full_folder_scan,
                     file_analysis_concurrency,
+                    judge_library_layout,
+                    arr_files,
                 };
                 // Rows the walk cleared are removed together when it ends, and
                 // its file progress gets a final flush, on every way out of it.
@@ -2555,6 +2547,8 @@ impl AppUseCase {
             file_total_mode,
             full_folder_scan,
             file_analysis_concurrency: _,
+            judge_library_layout: _,
+            mut arr_files,
         } = options;
         let started_at = Instant::now();
         let session_coordinator =
@@ -2634,6 +2628,7 @@ impl AppUseCase {
             .or(title.folder_path.as_deref())
             .unwrap_or_default();
 
+        let mut arr_adoptions = ScannedArrAdoptions::default();
         for file in &discovered_files {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
@@ -2647,8 +2642,10 @@ impl AppUseCase {
                 title_scan_root,
                 cancel_token.as_ref(),
                 mode,
+                arr_files.remove(&file.path),
+                &mut arr_adoptions,
             )
-            .await;
+            .await?;
             if let Some(coordinator) = session_coordinator.as_ref() {
                 coordinator.mark_file_completed(1).await;
             }
@@ -2658,12 +2655,13 @@ impl AppUseCase {
         }
 
         if !library_scan_cancel_requested(cancel_token.as_ref()) {
+            let (_, arr_updated) = arr_adoptions.apply(self, &title, &mut summary).await;
             let cleanup_updated =
                 cleanup_missing_movie_title_records(self, &title, &cleanup, &movie_scope).await;
             let roles_updated =
                 normalize_movie_file_roles_after_scan(self, &title, &movie_scope, summary.imported)
                     .await;
-            if cleanup_updated || roles_updated {
+            if cleanup_updated || roles_updated || arr_updated {
                 self.emit_title_updated_activity(None, &title).await;
             }
         }
@@ -2700,6 +2698,8 @@ impl AppUseCase {
             file_total_mode,
             full_folder_scan,
             file_analysis_concurrency,
+            judge_library_layout,
+            mut arr_files,
         } = options;
         let started_at = Instant::now();
         let session_coordinator =
@@ -2959,7 +2959,7 @@ impl AppUseCase {
         }
         let collections = collections.unwrap_or_default();
         let series_movie_links = series_movie_links.unwrap_or_default();
-        let title_episodes = title_episodes.unwrap_or_default();
+        let mut title_episodes = title_episodes.unwrap_or_default();
         let anime_numbering_bridge = anime_numbering_bridge.unwrap_or_default();
         db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
         debug!(
@@ -3070,6 +3070,105 @@ impl AppUseCase {
         let mut pending_analysis_plans = std::collections::VecDeque::new();
         let mut title_updated_since_emit = false;
 
+        // The first scan of a title that has a community layout settles which
+        // numbering its files were named in, from the names alone. Files that
+        // agree adopt their numbering and link; files that could follow either
+        // wait, unlinked, for a person to choose. "First" means the title has
+        // no linked files: the stored setting and its mark describe files
+        // that are not there, so the names decide.
+        if judge_library_layout
+            && existing_files.is_empty()
+            && !discovered_files.is_empty()
+            && catalog_context_complete
+        {
+            match self
+                .judge_first_scan_library_layout(
+                    &title,
+                    &title_episodes,
+                    anime_numbering_bridge.as_ref(),
+                    &discovered_files,
+                )
+                .await
+            {
+                scryer_domain::LibraryLayoutEvidence::Unchanged => {}
+                scryer_domain::LibraryLayoutEvidence::Adopt(numbering) => {
+                    let db_started = Instant::now();
+                    match self
+                        .adopt_first_scan_library_numbering(actor_event.clone(), &title, numbering)
+                        .await
+                    {
+                        Ok((adopted, episodes)) => {
+                            title = adopted;
+                            if let Some(episodes) = episodes {
+                                title_episodes = episodes;
+                            }
+                        }
+                        Err(error) => {
+                            warn!(
+                                title_id = %title.id,
+                                numbering = numbering.as_str(),
+                                error = %error,
+                                "could not save the library numbering the title's files follow; linking them under the current one"
+                            );
+                        }
+                    }
+                    db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
+                }
+                scryer_domain::LibraryLayoutEvidence::Ambiguous => {
+                    let held = std::mem::take(&mut discovered_files);
+                    for file in &held {
+                        if !file.path.trim().is_empty() {
+                            seen_paths.insert(file.path.clone());
+                        }
+                    }
+                    // The held files are one pending item: one row, one choice.
+                    summary.scanned += held.len();
+                    summary.unmatched += 1;
+                    warn!(
+                        title_id = %title.id,
+                        title_name = %title.name,
+                        title_dir = %title_dir_str,
+                        held_files = held.len(),
+                        "title scan: the files could follow either library numbering; holding them until one is chosen"
+                    );
+                    if let Some(anchor) =
+                        held.iter().min_by(|left, right| left.path.cmp(&right.path))
+                    {
+                        let unmatched_item = build_title_bound_unmatched_scan_item(
+                            &title.facet,
+                            &title.library_id,
+                            &title.id,
+                            session_id,
+                            &title_dir_str,
+                            &anchor.path,
+                            &anchor.display_name,
+                            &title.name,
+                            title.year.map(|value| value as u32),
+                            LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED,
+                            anchor.size_bytes,
+                        );
+                        cleared_unmatched
+                            .clear_before_persist(&title.facet, &title.library_id, &anchor.path)
+                            .await;
+                        if let Err(error) =
+                            persist_library_scan_unmatched_item(self, &unmatched_item).await
+                        {
+                            warn!(
+                                error = %error,
+                                title_id = %title.id,
+                                file_path = %anchor.path,
+                                "failed to persist the library numbering choice"
+                            );
+                        }
+                    }
+                    pending_progress.absorb(TitleScanProgressDelta::failed(held.len()));
+                    flush_title_scan_progress_batch(self, session_id, &mut *pending_progress).await;
+                }
+            }
+        }
+
+        let arr_episodes = (!arr_files.is_empty()).then(|| ArrEpisodeLookup::new(&title_episodes));
+        let mut arr_adoptions = ScannedArrAdoptions::default();
         'file_chunks: for file_chunk in discovered_files.chunks(TITLE_SCAN_FILE_BATCH_SIZE) {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
@@ -3227,12 +3326,47 @@ impl AppUseCase {
                     }
                 }
                 matching_elapsed = matching_elapsed.saturating_add(matching_started.elapsed());
+                let matched = arr_files.remove(&file.path).filter(|_| !is_disc_image);
+                let arr_match = match (existing, matched) {
+                    (Some(existing), Some(matched)) => {
+                        arr_adoptions.consider(
+                            &title,
+                            existing,
+                            snapshot.size_bytes,
+                            matched,
+                            &mut summary,
+                        );
+                        None
+                    }
+                    (_, matched) => matched,
+                };
+                let (arr_file, arr_targets) = if let Some(arr_match) = arr_match {
+                    let verified = arr_match
+                        .verified(&title, snapshot.size_bytes)
+                        .ok()
+                        .and_then(|record| {
+                            let ArrSnapshotFileOwner::Series { episodes, .. } = &record.owner
+                            else {
+                                return None;
+                            };
+                            let targets = arr_episodes.as_ref()?.targets(episodes)?;
+                            Some((record, targets))
+                        });
+                    if let Some((record, targets)) = verified {
+                        (Some(Ok(record)), Some(targets))
+                    } else {
+                        summary.arr_files_conflicted += 1;
+                        (Some(Err(())), None)
+                    }
+                } else {
+                    (None, None)
+                };
                 let target_episodes = if is_disc_image {
                     Vec::new()
                 } else {
-                    filename_parse.target_episodes()
+                    arr_targets.unwrap_or_else(|| filename_parse.target_episodes())
                 };
-                let series_movie_link_id = if is_disc_image {
+                let series_movie_link_id = if is_disc_image || matches!(arr_file, Some(Ok(_))) {
                     None
                 } else {
                     filename_parse
@@ -3305,18 +3439,33 @@ impl AppUseCase {
                 for episode_id in replaced_episode_ids.iter().flatten() {
                     role_normalization_episode_ids.insert(episode_id.clone());
                 }
-                let configured_folder_name =
-                    crate::library::workflow::scan_title_files::infer_target_season_number(
+                // A file the library layout places sits in its layout season's
+                // folder, so that is the folder the scan expects it in.
+                let layout_targets = target_episodes.iter().collect::<Vec<_>>();
+                let configured_folder_name = match scryer_domain::layout_placement(
+                    scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+                    &layout_targets,
+                ) {
+                    Some(placement) => Some(crate::render_episode_folder_name(
+                        &title,
+                        placement.season_number,
+                        placement.season_name,
+                        &import_paths.season_folder_template,
+                        &import_paths.specials_folder_template,
+                    )),
+                    None => crate::library::workflow::scan_title_files::infer_target_season_number(
                         &target_episodes,
                     )
                     .map(|season| {
                         crate::render_episode_folder_name(
                             &title,
                             season,
+                            None,
                             &import_paths.season_folder_template,
                             &import_paths.specials_folder_template,
                         )
-                    });
+                    }),
+                };
                 let layout_observation = classify_title_scan_layout(
                     &title_dir,
                     &source_path,
@@ -3355,6 +3504,7 @@ impl AppUseCase {
                     series_movie_link_id,
                     snapshot,
                     record,
+                    arr_file,
                     original_file_path: None,
                 };
 
@@ -3396,7 +3546,7 @@ impl AppUseCase {
                         &mut external_subtitle_cache,
                         &mut episode_completions,
                     )
-                    .await;
+                    .await?;
                     if outcome.progress.failed == 0 {
                         cleared_unmatched.push(&title.facet, &title.library_id, &file_path);
                     }
@@ -3524,7 +3674,9 @@ impl AppUseCase {
         cleared_unmatched.clear().await;
 
         if !library_scan_cancel_requested(cancel_token.as_ref()) {
-            let mut title_updated_after_scan = false;
+            let (elapsed, mut title_updated_after_scan) =
+                arr_adoptions.apply(self, &title, &mut summary).await;
+            db_elapsed = db_elapsed.saturating_add(elapsed);
 
             if let Some(anchor_dir) = stale_cleanup_anchor.as_deref() {
                 reconcile_library_scan_unmatched_items(
@@ -3535,7 +3687,6 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
-                let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
                 for stale_path in remaining_existing_paths {
                     let Some(record) = existing_records_by_path.get(&stale_path).cloned() else {
                         continue;
@@ -3548,8 +3699,6 @@ impl AppUseCase {
                         continue;
                     }
                     let db_started = Instant::now();
-                    self.record_primary_promotion_candidate(&mut promotions, &title.id, &record.id)
-                        .await;
                     let delete_result = self
                         .delete_media_file_record_with_dependents(&record.id)
                         .await;
@@ -3570,21 +3719,6 @@ impl AppUseCase {
                         ));
                     }
                 }
-                let promoted_episode_ids = self
-                    .finish_primary_promotion_batch(&actor_event, promotions)
-                    .await;
-                // An episode whose Additional file just became its Primary
-                // still has a file: its coverage stays as it is.
-                let promoted_scope_keys = promoted_episode_ids
-                    .into_iter()
-                    .filter_map(|episode_id| {
-                        crate::acquisition::convergence::convergence_scope_key(
-                            &SubmissionScope::Episode { episode_id },
-                            &title.id,
-                        )
-                    })
-                    .collect::<std::collections::HashSet<_>>();
-                lost_scope_keys.retain(|scope_key| !promoted_scope_keys.contains(scope_key));
                 lost_scope_keys.sort_unstable();
                 lost_scope_keys.dedup();
                 reopen_lost_file_coverage(self, &title.id, lost_scope_keys).await;
@@ -3647,7 +3781,6 @@ impl AppUseCase {
                 &title,
                 &role_normalization_episode_ids,
                 &previously_linked_file_ids,
-                mode.allows_existing_additional_role_promotion(),
             )
             .await
             {
@@ -3682,6 +3815,68 @@ impl AppUseCase {
         );
 
         Ok(LibraryTitleWalkResult { summary })
+    }
+}
+
+struct ArrEpisodeLookup<'a> {
+    by_tvdb: HashMap<i64, Option<&'a Episode>>,
+    by_number: HashMap<(i32, i32), Option<&'a Episode>>,
+}
+
+impl<'a> ArrEpisodeLookup<'a> {
+    fn new(episodes: &'a [Episode]) -> Self {
+        let mut by_tvdb = HashMap::new();
+        let mut by_number = HashMap::new();
+        for episode in episodes {
+            if let Some(id) = episode.tvdb_id.as_deref().and_then(|id| id.parse().ok()) {
+                by_tvdb
+                    .entry(id)
+                    .and_modify(|seen| *seen = None)
+                    .or_insert(Some(episode));
+            }
+            if let (Some(season), Some(number)) = (
+                episode
+                    .season_number
+                    .as_deref()
+                    .and_then(|number| number.parse().ok()),
+                episode
+                    .episode_number
+                    .as_deref()
+                    .and_then(|number| number.parse().ok()),
+            ) {
+                by_number
+                    .entry((season, number))
+                    .and_modify(|seen| *seen = None)
+                    .or_insert(Some(episode));
+            }
+        }
+        Self { by_tvdb, by_number }
+    }
+
+    fn targets(&self, identities: &[ArrSnapshotEpisode]) -> Option<Vec<Episode>> {
+        let mut targets = Vec::with_capacity(identities.len());
+        let mut seen = HashSet::new();
+        for identity in identities {
+            let external_id = identity.tvdb_id.as_deref().and_then(|id| id.parse().ok());
+            let numbered = || {
+                self.by_number
+                    .get(&(identity.season_number, identity.episode_number))
+                    .copied()
+                    .flatten()
+            };
+            let target = if let Some(external_id) = external_id {
+                match self.by_tvdb.get(&external_id) {
+                    Some(target) => *target,
+                    None => numbered().filter(|episode| episode.tvdb_id.is_none()),
+                }
+            } else {
+                numbered()
+            }?;
+            if seen.insert(target.id.as_str()) {
+                targets.push(target.clone());
+            }
+        }
+        (!targets.is_empty()).then_some(targets)
     }
 }
 
@@ -3741,6 +3936,7 @@ pub(crate) struct LibraryScanTitleWalkRequest {
     pub(crate) file_total_mode: LibraryScanFileTotalMode,
     pub(crate) full_folder_scan: bool,
     pub(crate) file_analysis_concurrency: usize,
+    arr_files: HashMap<String, ArrSnapshotFileMatch>,
 }
 
 #[cfg(test)]
@@ -3759,6 +3955,7 @@ impl AppUseCase {
             scope: LibraryScanTitleWorkScope::PreEnumeratedFullFolder(files),
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
+            judge_library_layout: true,
         };
         self.walk_library_title(
             actor,
@@ -3769,6 +3966,7 @@ impl AppUseCase {
                 file_total_mode: LibraryScanFileTotalMode::FullScanAggregate,
                 full_folder_scan: true,
                 file_analysis_concurrency: 1,
+                arr_files: HashMap::new(),
             },
         )
         .await
@@ -3830,6 +4028,7 @@ mod tests {
 
     fn numeric_series_episode(season: &str, episode: &str) -> Episode {
         Episode {
+            layout: None,
             id: format!("episode-{season}-{episode}"),
             title_id: "title-13".into(),
             collection_id: None,
@@ -3882,6 +4081,7 @@ mod tests {
             scope,
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
+            judge_library_layout: true,
         };
         let coverage = LibraryScanWorkCoverage::from_work(&work);
         QueuedLibraryScanTitleAnalysisWork { work, coverage }
@@ -3948,6 +4148,7 @@ mod tests {
             scope: LibraryScanTitleWorkScope::PreEnumeratedFullFolder(Vec::new()),
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
+            judge_library_layout: true,
         };
 
         let coverage = LibraryScanWorkCoverage::from_work(&work);

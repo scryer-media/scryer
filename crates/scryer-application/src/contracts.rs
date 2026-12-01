@@ -20,6 +20,11 @@ pub enum DownloadSubmissionPurpose {
     /// download token). It still runs import guards, but a guard failure is
     /// held for manual import instead of burning the release.
     OperatorQueued,
+    /// A release an operator grabbed without a title, matched to one only
+    /// at import. It is an operator grab like `OperatorQueued`, but nobody
+    /// chose it for the title it lands on, whatever title the row records
+    /// later.
+    OperatorUnlinked,
     /// A manually-queued release chosen by the operator to replace the existing
     /// primary file. On import it bypasses the required-audio gate (like a manual
     /// file-pick) and forces the upgrade/replace path regardless of score, so a
@@ -33,6 +38,7 @@ impl DownloadSubmissionPurpose {
             Self::Standard => "standard",
             Self::AdditionalFile => "additional_file",
             Self::OperatorQueued => "operator_queued",
+            Self::OperatorUnlinked => "operator_unlinked",
             Self::ManualReplacement => "manual_replacement",
         }
     }
@@ -41,6 +47,7 @@ impl DownloadSubmissionPurpose {
         match raw.trim().to_ascii_lowercase().as_str() {
             "additional_file" => Self::AdditionalFile,
             "operator_queued" => Self::OperatorQueued,
+            "operator_unlinked" => Self::OperatorUnlinked,
             "manual_replacement" => Self::ManualReplacement,
             _ => Self::Standard,
         }
@@ -55,9 +62,15 @@ impl DownloadSubmissionPurpose {
         self == Self::ManualReplacement
     }
 
-    /// A release selected by an operator rather than a convergence lane.
+    /// A release selected by an operator rather than a convergence lane,
+    /// with or without a title.
     pub fn is_operator_queued(self) -> bool {
-        self == Self::OperatorQueued
+        matches!(self, Self::OperatorQueued | Self::OperatorUnlinked)
+    }
+
+    /// An operator grab made without a title.
+    pub fn is_operator_unlinked(self) -> bool {
+        self == Self::OperatorUnlinked
     }
 }
 
@@ -1184,7 +1197,7 @@ pub struct PendingReleasesPageQuery {
 }
 
 /// Parsed media properties from media analysis — application-layer DTO.
-/// A single audio stream, mirroring `scryer_mediainfo::AudioStreamDetail`.
+/// One audio stream of the stored summary, built by `media::analysis_summary`.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AudioStreamDetail {
     pub codec: Option<String>,
@@ -1195,7 +1208,7 @@ pub struct AudioStreamDetail {
     pub bitrate_kbps: Option<i32>,
 }
 
-/// A single subtitle stream, mirroring `scryer_mediainfo::SubtitleStreamDetail`.
+/// One subtitle stream of the stored summary, built by `media::analysis_summary`.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SubtitleStreamDetail {
     pub codec: Option<String>,
@@ -1205,7 +1218,8 @@ pub struct SubtitleStreamDetail {
     pub default: bool,
 }
 
-/// Mirrors `scryer_mediainfo::MediaAnalysis` without depending on that crate.
+/// Scryer's stored media summary: the parser's details plus the flat fields
+/// `media::analysis_summary` derives from them.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct MediaFileAnalysis {
@@ -1284,6 +1298,178 @@ impl MediaAnalysisOutcome {
     pub const NO_VIDEO_MESSAGE: &'static str = "file is not a valid video";
 }
 
+/// The Arr application that supplied an exact-file match.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArrFileOrigin {
+    #[default]
+    Sonarr,
+    Radarr,
+}
+
+/// Revision of the matched file's release, normalized to the release parser's
+/// numbering (zero denotes the original release).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ArrReleaseRevision {
+    pub version: i32,
+    pub reported_version: Option<i32>,
+    pub real: Option<i32>,
+    pub is_proper: bool,
+    pub is_repack: bool,
+}
+
+impl ArrReleaseRevision {
+    /// A PROPER or REPACK claim in the name. Anime `v2` has its own parser
+    /// semantics and should never be recorded as an Arr PROPER claim.
+    pub(crate) fn has_explicit_named_revision(parsed: &crate::ParsedReleaseMetadata) -> bool {
+        parsed.revision > 0
+            && parsed.normalized_tokens.iter().any(|token| {
+                let token = token.to_ascii_uppercase();
+                token == "RERIP"
+                    || ["PROPER", "REPACK"].into_iter().any(|marker| {
+                        token.strip_prefix(marker).is_some_and(|suffix| {
+                            suffix.is_empty()
+                                || (suffix.bytes().all(|byte| byte.is_ascii_digit())
+                                    && suffix.parse::<i32>().is_ok_and(|version| version > 0))
+                        })
+                    })
+            })
+    }
+}
+
+/// Sonarr's description of the release that delivered an episode file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArrFileReleaseType {
+    Unknown,
+    SingleEpisode,
+    MultiEpisode,
+    SeasonPack,
+    MultiSeasonPack,
+}
+
+/// Supplemental facts for one matched Arr library file. Media properties here
+/// describe what Arr reported. Scryer's measurements are stored independently.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct ArrFileEvidence {
+    pub origin: ArrFileOrigin,
+    pub scene_name: Option<String>,
+    pub grabbed_release_title: Option<String>,
+    pub original_file_name: Option<String>,
+    pub date_added: Option<chrono::DateTime<chrono::Utc>>,
+    pub indexer_flags: Option<i64>,
+    pub release_type: Option<ArrFileReleaseType>,
+    pub release_group: Option<String>,
+    pub edition: Option<String>,
+    pub quality: Option<String>,
+    pub source: Option<crate::release_parser::ReleaseSource>,
+    pub is_remux: Option<bool>,
+    pub revision: Option<ArrReleaseRevision>,
+    pub atmos: Option<bool>,
+    pub media: MediaFileAnalysis,
+}
+
+impl ArrFileEvidence {
+    pub(crate) fn direct_release_names(&self) -> impl Iterator<Item = &str> {
+        let original = self.original_file_name.as_deref().and_then(|name| {
+            let path = std::path::Path::new(name);
+            if scryer_domain::is_video_file(path) {
+                path.file_stem()?.to_str()
+            } else {
+                Some(name)
+            }
+        });
+        [self.scene_name.as_deref(), original].into_iter().flatten()
+    }
+
+    pub(crate) fn usable_release_parse(parsed: &crate::ParsedReleaseMetadata) -> bool {
+        use crate::release_parser::ParseDisposition;
+
+        match parsed.disposition {
+            ParseDisposition::Parsed => {
+                parsed.source.is_some()
+                    || parsed.quality.is_some()
+                    || parsed.video_codec.is_some()
+                    || parsed.audio.is_some()
+                    || (parsed.release_group.is_some()
+                        && (parsed.year.is_some() || parsed.episode.is_some()))
+            }
+            // An ambiguous episode span can still carry clear technical facts.
+            // The matched Arr associations determine which episodes use it.
+            ParseDisposition::Ambiguous => {
+                parsed.source.is_some()
+                    && parsed.quality.is_some()
+                    && (parsed.episode.is_some() || parsed.release_group.is_some())
+            }
+            ParseDisposition::Unparseable => false,
+        }
+    }
+
+    pub(crate) fn preferred_member_release(&self) -> Option<crate::ParsedReleaseMetadata> {
+        let mut names = self
+            .direct_release_names()
+            .map(crate::release_parser::parse_release_metadata);
+        let first = names.next()?;
+        let rank = |parsed: &crate::ParsedReleaseMetadata| {
+            let usable = Self::usable_release_parse(parsed);
+            (
+                usable,
+                usable && (self.release_group.is_some() || parsed.release_group.is_some()),
+            )
+        };
+        let first_rank = rank(&first);
+        if first_rank == (true, true) {
+            return Some(first);
+        }
+        names
+            .next()
+            .filter(|other| rank(other) > first_rank)
+            .or(Some(first))
+    }
+
+    /// Whether this match supplied any file or release evidence beyond its origin.
+    pub fn has_facts(&self) -> bool {
+        let media = &self.media;
+        self.scene_name.is_some()
+            || self.grabbed_release_title.is_some()
+            || self.original_file_name.is_some()
+            || self.date_added.is_some()
+            || self.indexer_flags.is_some()
+            || self.release_type.is_some()
+            || self.release_group.is_some()
+            || self.edition.is_some()
+            || self.quality.is_some()
+            || self.source.is_some()
+            || self.is_remux.is_some()
+            || self.revision.is_some()
+            || self.atmos.is_some()
+            || media.video_codec.is_some()
+            || media.video_width.is_some()
+            || media.video_height.is_some()
+            || media.video_bitrate_kbps.is_some()
+            || media.video_bit_depth.is_some()
+            || media.video_hdr_format.is_some()
+            || media.dovi_profile.is_some()
+            || media.dovi_bl_compat_id.is_some()
+            || media.video_frame_rate.is_some()
+            || media.video_profile.is_some()
+            || media.audio_codec.is_some()
+            || media.audio_profile.is_some()
+            || media.audio_channels.is_some()
+            || media.audio_bitrate_kbps.is_some()
+            || !media.audio_languages.is_empty()
+            || !media.audio_streams.is_empty()
+            || !media.subtitle_languages.is_empty()
+            || !media.subtitle_codecs.is_empty()
+            || !media.subtitle_streams.is_empty()
+            || media.has_multiaudio
+            || media.duration_seconds.is_some()
+            || media.num_chapters.is_some()
+            || media.container_format.is_some()
+    }
+}
+
 /// Input for inserting a media file record with rich metadata.
 #[derive(Clone, Debug, Default)]
 pub struct InsertMediaFileInput {
@@ -1315,6 +1501,79 @@ pub struct InsertMediaFileInput {
     /// The frozen indexer listing snapshot the grab read, carried from the
     /// submission so later scoring reads the same values. `None` otherwise.
     pub release_listing_json: Option<String>,
+    pub arr_file_evidence: Option<Box<ArrFileEvidence>>,
+}
+
+impl InsertMediaFileInput {
+    /// Attach evidence for an exact match while keeping the established row
+    /// fields populated for consumers that read release labels directly.
+    #[must_use]
+    pub fn with_arr_file_evidence(mut self, mut evidence: ArrFileEvidence) -> Self {
+        let member = evidence.preferred_member_release();
+        let parsed = if member
+            .as_ref()
+            .is_some_and(ArrFileEvidence::usable_release_parse)
+        {
+            member
+        } else {
+            evidence
+                .grabbed_release_title
+                .as_deref()
+                .map(crate::release_parser::parse_release_metadata)
+                .or(member)
+        };
+        let parsed = parsed.as_ref();
+        if let Some(parsed) =
+            parsed.filter(|parsed| ArrReleaseRevision::has_explicit_named_revision(parsed))
+            && evidence
+                .revision
+                .is_none_or(|revision| revision.version == 0)
+        {
+            let revision = evidence.revision.get_or_insert_default();
+            revision.version = parsed.revision;
+            revision.is_proper = parsed.is_proper_upload && !parsed.is_repack;
+            revision.is_repack = parsed.is_repack;
+        }
+        self.scene_name = evidence.scene_name.clone().or(self.scene_name);
+        self.grabbed_release_title = evidence
+            .grabbed_release_title
+            .clone()
+            .or(self.grabbed_release_title);
+        self.release_group = evidence
+            .release_group
+            .clone()
+            .or_else(|| parsed.and_then(|parsed| parsed.release_group.clone()))
+            .or(self.release_group);
+        self.edition = evidence
+            .edition
+            .clone()
+            .or_else(|| parsed.and_then(|parsed| parsed.edition.clone()))
+            .or(self.edition);
+        let quality = evidence
+            .quality
+            .clone()
+            .or_else(|| parsed.and_then(|parsed| parsed.quality.clone()));
+        self.quality_label = quality.clone().or(self.quality_label);
+        let labels = evidence.media.derived_labels();
+        self.resolution = labels.resolution.or(quality).or(self.resolution);
+        self.video_codec_parsed = labels
+            .video_codec
+            .or_else(|| parsed.and_then(|parsed| parsed.video_codec))
+            .or(self.video_codec_parsed);
+        evidence.source = evidence
+            .source
+            .or_else(|| parsed.and_then(|parsed| parsed.source));
+        evidence.is_remux = evidence
+            .is_remux
+            .or_else(|| parsed.filter(|parsed| parsed.is_remux).map(|_| true));
+        self.source_type = match evidence.is_remux {
+            Some(true) => Some("Remux".to_string()),
+            _ => evidence.source.map(|source| source.to_string()),
+        }
+        .or(self.source_type);
+        self.arr_file_evidence = Some(Box::new(evidence));
+        self
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1493,6 +1752,60 @@ pub struct NewBlocklistEntry {
     pub reason: Option<String>,
 }
 
+/// A bad-file report to record.
+#[derive(Clone, Debug)]
+pub struct NewMediaIssue {
+    pub library_id: String,
+    pub title_id: String,
+    pub media_file_id: String,
+    pub file_path_snapshot: String,
+    pub file_version: String,
+    pub content: scryer_domain::BlocklistContentIdentity,
+    pub reporter_user_id: String,
+    pub reason: scryer_domain::MediaIssueReason,
+    pub details: Option<String>,
+    pub remediation: scryer_domain::MediaIssueRemediation,
+    pub affected_episode_ids: Vec<String>,
+    pub affected_series_movie_link_ids: Vec<String>,
+}
+
+/// Mark a reported file bad.
+pub struct ConfirmMediaIssue<'a> {
+    pub issue_id: &'a str,
+    /// `None` when a rule confirmed the report.
+    pub reviewer_user_id: Option<&'a str>,
+    /// What the confirmation authorizes.
+    pub remediation: scryer_domain::MediaIssueRemediation,
+    pub title_id: &'a str,
+    pub content: &'a scryer_domain::BlocklistContentIdentity,
+    /// The grab the file came from, when known. Its entry gains the content
+    /// identity instead of a second entry being written.
+    pub release: Option<&'a NewBlocklistEntry>,
+    pub reason: &'a str,
+    /// Whether the import gate refuses this content for the title. False for
+    /// a wrong-content report, whose content may be right elsewhere.
+    pub blocks_imports: bool,
+    pub recycle_fingerprint: Option<&'a str>,
+    /// The title's files whose content matches. Each is stamped.
+    pub matching_media_file_ids: &'a [String],
+}
+
+/// A report whose bad-file mark was taken off.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnmarkedMediaIssue {
+    pub issue_id: String,
+    pub library_id: String,
+    pub title_id: String,
+}
+
+/// An operator-confirmed recycle to resume after a restart.
+#[derive(Clone, Debug)]
+pub struct MediaIssueRecycleIntent {
+    pub issue_id: String,
+    pub actor_id: String,
+    pub preview_fingerprint: String,
+}
+
 /// The key of one blocklist row, as a search-time exclusion reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlocklistMatch {
@@ -1574,6 +1887,10 @@ pub struct DownloadClientAddRequest {
     pub info_hash_hint: Option<String>,
     pub seed_goal_ratio: Option<f64>,
     pub seed_goal_seconds: Option<i64>,
+    /// The resolved seeding profile never lets the torrent be removed. Set by
+    /// the router beside the goals; `false` when no profile resolved. Host
+    /// side only: it is not sent to plugin download clients.
+    pub seed_never_remove: bool,
     /// Tracker-declared minimums carried by the release (`minimum_seed_ratio` /
     /// `minimum_seed_time_minutes` and the season-pack twins in the indexer
     /// `extra` map). The grab-time resolver clamps profile goals up to these
@@ -1710,6 +2027,7 @@ impl DownloadClientAddRequest {
             info_hash_hint: None,
             seed_goal_ratio: None,
             seed_goal_seconds: None,
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,

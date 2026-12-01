@@ -1556,6 +1556,76 @@ async fn graphql_scheduled_script_round_trips_and_schedules_validate() {
 }
 
 #[tokio::test]
+async fn graphql_jobs_report_a_stored_schedule_that_no_longer_parses() {
+    let ctx = TestContext::new().await;
+    let create = r#"mutation($input: CreatePostProcessingScriptInput!) {
+        createPostProcessingScript(input: $input) { id }
+    }"#;
+    let create_scheduled = |name: &'static str| {
+        json!({
+            "input": {
+                "name": name,
+                "scriptType": "file",
+                "scriptContent": "/bin/true",
+                "trigger": "SCHEDULE",
+                "schedule": { "kind": "CRON", "expression": "30 1 * * *" }
+            }
+        })
+    };
+
+    let stale = gql(&ctx, create, create_scheduled("Stale schedule fixture")).await;
+    assert_no_errors(&stale);
+    let stale_id = stale["data"]["createPostProcessingScript"]["id"]
+        .as_str()
+        .expect("script id")
+        .to_string();
+
+    // A form an earlier release accepted and the current parser refuses.
+    sqlx::query("UPDATE post_processing_scripts SET schedule_json = ? WHERE id = ?")
+        .bind(r#"{"kind":"cron","expression":"MON TUE * * *"}"#)
+        .bind(&stale_id)
+        .execute(ctx.db.pool())
+        .await
+        .expect("store an unparseable schedule");
+
+    // Saving another scheduled script reloads the schedule set from the store.
+    let healthy = gql(&ctx, create, create_scheduled("Healthy schedule fixture")).await;
+    assert_no_errors(&healthy);
+    let healthy_id = healthy["data"]["createPostProcessingScript"]["id"]
+        .as_str()
+        .expect("script id")
+        .to_string();
+
+    let jobs = gql(
+        &ctx,
+        r#"query { jobs { key customJobId schedule { nextRunAt errorReason } } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&jobs);
+    let jobs = jobs["data"]["jobs"].as_array().expect("job list");
+    let custom = |id: &str| {
+        jobs.iter()
+            .find(|job| job["customJobId"] == id)
+            .unwrap_or_else(|| panic!("custom job {id} listed: {jobs:?}"))
+    };
+
+    let stale = custom(&stale_id);
+    assert_eq!(stale["schedule"]["errorReason"], "SCRIPTS_SCHEDULE_INVALID");
+    assert!(stale["schedule"]["nextRunAt"].is_null(), "{stale}");
+
+    let healthy = custom(&healthy_id);
+    assert!(healthy["schedule"]["errorReason"].is_null(), "{healthy}");
+    assert!(healthy["schedule"]["nextRunAt"].is_string(), "{healthy}");
+    assert!(
+        jobs.iter()
+            .filter(|job| job["customJobId"].is_null())
+            .all(|job| job["schedule"]["errorReason"].is_null()),
+        "built-in jobs carry no schedule reason"
+    );
+}
+
+#[tokio::test]
 async fn graphql_config_step_up_token_satisfies_protected_settings_mutation() {
     let ctx = TestContext::new().await;
     let (_admin, token, totp_code) =
@@ -1868,6 +1938,149 @@ async fn graphql_users_auth_factor_status_matches_the_single_user_read() {
             .expect("single-user factor status");
         assert_eq!(batched[id], single, "factor status for {id}");
     }
+}
+
+#[tokio::test]
+async fn graphql_users_list_only_active_verified_media_server_links() {
+    let ctx = TestContext::new().await;
+    let now = Utc::now();
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let mut created = Vec::new();
+    for username in ["emberfall_linked", "cinderwake_pending", "ashgrove_local"] {
+        created.push(
+            ctx.app
+                .create_user(
+                    &admin,
+                    username.to_string(),
+                    "s3cr3t!!".to_string(),
+                    AppPermissionMask::NONE,
+                    vec![],
+                )
+                .await
+                .expect("create user"),
+        );
+    }
+    let media_servers =
+        MediaServerConnectionStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
+    for (id, provider) in [
+        ("jellyfin-emberfall", MediaServerProvider::Jellyfin),
+        ("plex-emberfall", MediaServerProvider::Plex),
+        ("plex-cinderwake", MediaServerProvider::Plex),
+    ] {
+        MediaServerConnectionRepository::create(
+            &media_servers,
+            MediaServerConnection {
+                id: id.to_string(),
+                provider,
+                display_name: id.to_string(),
+                base_url: ctx.smg_server.uri(),
+                external_url: None,
+                enabled: true,
+                login_enabled: true,
+                linking_enabled: true,
+                auto_add_enabled: false,
+                default_app_permissions: AppPermissionMask::NONE,
+                default_library_grants: Vec::new(),
+                machine_id: None,
+                api_key: Some(format!("{id}-api-key")),
+                emby_server_id: None,
+                emby_connect_enabled: false,
+                path_mappings: Vec::new(),
+                created_at: now,
+                updated_at: now,
+            },
+        )
+        .await
+        .expect("seed media server connection");
+    }
+    // One user is linked to Plex first, then Jellyfin, then a second Plex
+    // server, so creation order differs from alphabetical order; another has
+    // only a pending and a disabled link.
+    for (id, user, provider, connection, status, verified, minutes_ago) in [
+        (
+            "link-1",
+            &created[0],
+            "plex",
+            "plex-emberfall",
+            "active",
+            true,
+            30,
+        ),
+        (
+            "link-2",
+            &created[0],
+            "jellyfin",
+            "jellyfin-emberfall",
+            "active",
+            true,
+            20,
+        ),
+        (
+            "link-3",
+            &created[0],
+            "plex",
+            "plex-cinderwake",
+            "active",
+            true,
+            10,
+        ),
+        (
+            "link-4",
+            &created[1],
+            "jellyfin",
+            "jellyfin-emberfall",
+            "pending_claim",
+            false,
+            5,
+        ),
+        (
+            "link-5",
+            &created[1],
+            "plex",
+            "plex-emberfall",
+            "disabled",
+            true,
+            1,
+        ),
+    ] {
+        sqlx::query(
+            "INSERT INTO user_external_accounts
+                (id, user_id, provider, connection_id, external_user_id, username,
+                 status, verified_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(&user.id)
+        .bind(provider)
+        .bind(connection)
+        .bind(format!("{id}-external"))
+        .bind(format!("{id}-name"))
+        .bind(status)
+        .bind(verified.then(|| now.to_rfc3339()))
+        .bind((now - chrono::Duration::minutes(minutes_ago)).to_rfc3339())
+        .bind(now.to_rfc3339())
+        .execute(ctx.db.pool())
+        .await
+        .expect("seed external account");
+    }
+
+    let body = schema_exec(
+        &ctx,
+        "{ users { id linkedMediaServers } }",
+        Some(manage_users_actor("link-status-manager")),
+    )
+    .await;
+    assert_no_errors(&body);
+    let rows = body["data"]["users"].as_array().expect("users");
+    let linked = |user: &User| {
+        rows.iter()
+            .find(|row| row["id"].as_str() == Some(user.id.as_str()))
+            .map(|row| row["linkedMediaServers"].clone())
+            .expect("created user listed")
+    };
+    assert_eq!(linked(&created[0]), json!(["PLEX", "JELLYFIN"]));
+    assert_eq!(linked(&created[1]), json!([]));
+    assert_eq!(linked(&created[2]), json!([]));
 }
 
 #[tokio::test]

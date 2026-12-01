@@ -20,7 +20,7 @@ use chrono::Utc;
 use scryer_domain::{
     Id, Library, LibraryPermission, RequestDecisionOutcome, RequestRuleDecisionRecord, User,
 };
-use scryer_rules::request::{REQUEST_INPUT_SCHEMA_VERSION, RequestVote};
+use scryer_rules::request::{REQUEST_INPUT_SCHEMA_VERSION, RequestReportVote, RequestVote};
 use serde::Serialize;
 
 use crate::helpers::{HashDomain, blake3_identity_hex};
@@ -120,6 +120,9 @@ pub struct ResolvedShaping {
     pub lease_days: Option<Option<i64>>,
     /// The normalized monitor type.
     pub monitor_type: Option<String>,
+    /// The seasons to monitor, sorted and without repeats. An approval writes
+    /// them as an `advanced` selection in place of the requester's own pick.
+    pub monitor_seasons: Option<Vec<i32>>,
     pub required_audio_languages: Option<Vec<String>>,
     pub preferred_audio_languages: Option<Vec<String>>,
 }
@@ -170,8 +173,21 @@ pub struct RecordedVote {
     pub shaping: RequestShaping,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notify: Option<String>,
+    /// What a report rule said about a bad-file report: `mark_bad`,
+    /// `reject_report` or `conflict`. Absent when it said nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub report_vote: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+}
+
+const fn report_vote_name(vote: RequestReportVote) -> Option<&'static str> {
+    match vote {
+        RequestReportVote::Abstain => None,
+        RequestReportVote::MarkBad => Some("mark_bad"),
+        RequestReportVote::Reject => Some("reject_report"),
+        RequestReportVote::Conflict => Some("conflict"),
+    }
 }
 
 const fn vote_name(vote: RequestVote) -> &'static str {
@@ -183,7 +199,7 @@ const fn vote_name(vote: RequestVote) -> &'static str {
     }
 }
 
-fn recorded_votes(votes: &[ScopedVote], errors: &[ScopedError]) -> Vec<RecordedVote> {
+pub(crate) fn recorded_votes(votes: &[ScopedVote], errors: &[ScopedError]) -> Vec<RecordedVote> {
     let mut recorded: Vec<RecordedVote> = votes
         .iter()
         .map(|vote| RecordedVote {
@@ -197,6 +213,7 @@ fn recorded_votes(votes: &[ScopedVote], errors: &[ScopedError]) -> Vec<RecordedV
             tags: vote.decision.tags.clone(),
             shaping: vote.decision.shaping.clone(),
             notify: vote.decision.notify.clone(),
+            report_vote: report_vote_name(vote.decision.report_vote),
             error: None,
         })
         .collect();
@@ -211,6 +228,7 @@ fn recorded_votes(votes: &[ScopedVote], errors: &[ScopedError]) -> Vec<RecordedV
         tags: Vec::new(),
         shaping: RequestShaping::default(),
         notify: None,
+        report_vote: None,
         error: Some(error.message.clone()),
     }));
     recorded
@@ -477,6 +495,15 @@ impl AppUseCase {
                         None => false,
                     }
                 }
+                (RequestActionHead::SetMonitorSeasons, RequestHeadValue::Numbers(seasons)) => {
+                    match shaped_monitor_seasons(draft, &seasons) {
+                        Some(seasons) => {
+                            resolved.monitor_seasons = Some(seasons);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 (RequestActionHead::SetRequiredAudioLanguages, RequestHeadValue::List(list)) => {
                     match crate::settings::runtime::validated_preference_languages(
                         "required audio language",
@@ -668,6 +695,26 @@ pub(crate) fn shaped_monitor_type(draft: &RequestDraft, monitor: &str) -> Option
         return None;
     }
     crate::request_rules::service::shaping_monitor_for_facet(&draft.facet, monitor)
+}
+
+/// The seasons a rule's `set_monitor_seasons` value gives this draft, or
+/// `None` when it cannot apply: a movie has no seasons, and a list movie's
+/// approval must keep the movie it selected. Season numbers the title does
+/// not have are kept; monitoring simply never matches them.
+pub(crate) fn shaped_monitor_seasons(draft: &RequestDraft, seasons: &[i64]) -> Option<Vec<i32>> {
+    if matches!(draft.facet, scryer_domain::MediaFacet::Movie)
+        || (draft.origin.subscription_id().is_some()
+            && draft.identity_fingerprint.starts_with("list-movie:"))
+    {
+        return None;
+    }
+    let mut seasons = seasons
+        .iter()
+        .map(|season| i32::try_from(*season).ok().filter(|season| *season >= 0))
+        .collect::<Option<Vec<i32>>>()?;
+    seasons.sort_unstable();
+    seasons.dedup();
+    (!seasons.is_empty()).then_some(seasons)
 }
 
 /// Reasons, narrowed to what a requester may see. Pre-flight returns exactly

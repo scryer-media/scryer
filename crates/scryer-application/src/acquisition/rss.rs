@@ -1869,12 +1869,22 @@ impl AppUseCase {
         // The scopes that hold monitored titles, as one grouped read. This
         // used to be every title row in the catalog, kept for the whole cycle
         // so a bank could be indexed over it.
-        let library_scopes = self
+        let mut library_scopes = self
             .services
             .catalog
             .titles
             .monitored_library_scopes()
             .await?;
+        // A facet turned off for the instance is frozen: its scopes take no
+        // part in the cycle, so none of its titles can match a feed item.
+        let disabled_facets = self.disabled_facets().await?;
+        if !disabled_facets.is_empty() {
+            library_scopes.retain(|(_, scope)| {
+                !disabled_facets
+                    .iter()
+                    .any(|facet| facet.as_str() == scope.as_str())
+            });
+        }
 
         // Union each monitored library's effective routing. Its overrides have
         // already replaced facet defaults and must not be re-enabled by them.
@@ -2162,7 +2172,10 @@ impl AppUseCase {
         // Snapshot download client state
         let dl_snapshot = super::acquisition_workflow::DownloadClientSnapshot::fetch(self).await;
         let delay_profiles = self.load_delay_profiles().await;
-        let mut pass = RssPassState::default();
+        let mut pass = RssPassState {
+            movie_facet_disabled: disabled_facets.contains(&MediaFacet::Movie),
+            ..RssPassState::default()
+        };
         let mut report = RssSyncReport {
             releases_fetched: total_new,
             releases_matched: matched_count,
@@ -3049,11 +3062,36 @@ impl AppUseCase {
             }
         };
 
+        let is_target = |link: &scryer_domain::SeriesMovieLink| {
+            link.monitored && (link.metadata_active || link.monitoring_override == Some(true))
+        };
+        // A series movie that shares its file with a monitored movie title
+        // follows that title's imports instead of grabbing, as the wanted
+        // walk leaves it out.
+        let following = if pass.movie_facet_disabled || !links.iter().any(is_target) {
+            HashSet::new()
+        } else {
+            match crate::import_workflow::film_link::following_series_movie_link_ids(
+                self, &title.id,
+            )
+            .await
+            {
+                Ok(following) => following,
+                Err(err) => {
+                    warn!(
+                        title_id = title.id.as_str(),
+                        error = %err,
+                        "RSS sync: failed to load the film links of series movies"
+                    );
+                    return;
+                }
+            }
+        };
+
         for link in links {
             // Target-ness (§D5): a monitored link. Missing vs below-cutoff vs
             // satisfied is decided by the cutoff/upgrade gate downstream.
-            if !link.monitored || (!link.metadata_active && link.monitoring_override != Some(true))
-            {
+            if !is_target(&link) || following.contains(&link.id) {
                 continue;
             }
             let wanted = match self
@@ -4116,6 +4154,7 @@ impl AppUseCase {
                     info_hash_hint: info_hash_hint.clone(),
                     seed_goal_ratio: None,
                     seed_goal_seconds: None,
+                    seed_never_remove: false,
                     tracker_min_seed_ratio: seed_minimums.min_seed_ratio,
                     tracker_min_seed_time_minutes: seed_minimums.min_seed_time_minutes,
                     season_pack_seed_ratio: seed_minimums.season_pack_seed_ratio,
@@ -4546,6 +4585,10 @@ pub(crate) struct RssPassState {
     /// Indexers whose monthly limit refuses a grab. Their remaining releases
     /// are passed over for the rest of the pass and stay eligible.
     limit_refused_indexers: HashSet<String>,
+    /// Whether the Movie facet is off for the instance. A series movie paired
+    /// with a monitored movie title then grabs for itself, as the wanted walk
+    /// does.
+    pub(crate) movie_facet_disabled: bool,
 }
 
 impl RssPassState {

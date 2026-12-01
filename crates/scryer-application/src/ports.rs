@@ -12,7 +12,7 @@ use crate::location::ownership_guard::{OwnedEntity, OwnershipConflict};
 use crate::types::{
     ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
     IndexerSearchPlanCapability, IndexerSearchPlanRequest, IndexerSearchPlanSummary,
-    IndexerSearchStrategyEventSink, LoginVerificationChallengeRecord,
+    IndexerSearchStrategyEventSink, LibraryManagedBytes, LoginVerificationChallengeRecord,
     OAuthClientRegistrationRecord, PendingReleaseObservation, PendingReleaseRole,
     TitleCatalogFilterCounts,
 };
@@ -140,6 +140,10 @@ pub struct TitleOptionsPatch {
     /// (`auto`/`official`/`alternate`/`dvd`). `Some(None)` clears it back to
     /// the `auto` default.
     pub release_numbering: Option<Option<String>>,
+    /// How this title's episodes are laid out in the library
+    /// (`official`/`community`). `Some(None)` clears it back to the
+    /// `official` default.
+    pub library_numbering: Option<Option<String>>,
     /// Explicit season/series-movie picks for the `advanced` monitor type.
     /// `Some(None)` clears the stored selection.
     pub monitor_selection: Option<Option<MonitorSelection>>,
@@ -208,6 +212,53 @@ pub struct TitleExternalIdLookupMatch {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SeriesMovieExternalIdLookupMatch {
     pub lookup_index: usize,
+}
+
+/// A series-movie link whose movie carries one of the TMDB ids asked about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeriesMovieTmdbMatch {
+    pub series_movie_link_id: String,
+    pub series_title_id: String,
+    pub tmdb_id: String,
+}
+
+/// A series movie that shares one file with a movie title of the same film
+/// through a hard link, as recorded on the series movie.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilmFileLink {
+    pub series_movie_link_id: String,
+    pub series_title_id: String,
+    pub movie_title_id: String,
+    pub state: FilmFileLinkState,
+    /// Why a broken pair stopped following, as a reason code.
+    pub reason: Option<String>,
+    pub linked_at: Option<String>,
+}
+
+/// Whether a film file link still follows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FilmFileLinkState {
+    /// Both sides hold the same bytes, or the first import will link them.
+    Linked,
+    /// The pair stopped following; each side keeps the file it holds.
+    Broken,
+}
+
+impl FilmFileLinkState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Linked => "linked",
+            Self::Broken => "broken",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "linked" => Some(Self::Linked),
+            "broken" => Some(Self::Broken),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -860,6 +911,14 @@ pub struct DiscoveryItemRecord {
     pub resolved_title_id: Option<String>,
     pub display_title: String,
     pub original_title: Option<String>,
+    /// The target's original language as SMG reported it, unnormalized.
+    /// Absent on rows stored before SMG served it and on cards from documents
+    /// that do not request it.
+    #[serde(default)]
+    pub original_language: Option<String>,
+    /// The target's origin country (ISO 3166-1 alpha-2) as SMG reported it.
+    #[serde(default)]
+    pub origin_country: Option<String>,
     pub sort_title: Option<String>,
     pub year: Option<i32>,
     pub poster_path: Option<String>,
@@ -953,6 +1012,18 @@ pub struct DiscoveryFacetRecord {
 pub struct EpisodeImageUrlUpdate {
     pub episode_id: String,
     pub image_url: Option<String>,
+}
+
+/// One episode's library layout as [`ShowRepository::apply_episode_layouts`]
+/// writes it; `None` clears it back to the official numbers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLayoutWrite {
+    pub episode_id: String,
+    pub layout: Option<scryer_domain::EpisodeLayout>,
+    /// The entry key the layout's season is frozen under. When that entry's
+    /// freeze loses to another entry already holding the season number, the
+    /// store writes the episode back to official numbers instead.
+    pub entry_key: Option<String>,
 }
 
 /// One write of a batch handed to [`ShowRepository::apply_episode_writes`].
@@ -1821,6 +1892,10 @@ pub struct DiscoveryAffinityTitle {
     pub id: String,
     pub facet: MediaFacet,
     pub canonical_tags: Vec<CanonicalMediaTag>,
+    /// The title's original language as hydrated, unnormalized.
+    pub language: Option<String>,
+    /// The title's origin country as hydrated, unnormalized.
+    pub country: Option<String>,
 }
 
 /// A deleted title whose recycle-bin entries housekeeping still has to remove
@@ -1865,6 +1940,8 @@ pub trait TitleRepository: Send + Sync {
                 id: title.id,
                 facet: title.facet,
                 canonical_tags: title.canonical_tags,
+                language: title.language,
+                country: title.country,
             })
             .collect())
     }
@@ -2010,6 +2087,15 @@ pub trait TitleRepository: Send + Sync {
     ) -> AppResult<Title> {
         let _ = (title_id, add, remove);
         Err(title_tag_registry_unsupported())
+    }
+
+    /// Record that a title's files now follow its current library layout,
+    /// by adding [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]. Writes nothing
+    /// when the tag is already there. Returns whether the title carries the
+    /// tag afterwards.
+    async fn set_library_layout_applied(&self, title_id: &str) -> AppResult<bool> {
+        let _ = title_id;
+        Ok(false)
     }
 
     async fn list_without_external_ids(
@@ -2313,6 +2399,17 @@ pub trait TitleRepository: Send + Sync {
             // Non-SQL test repositories do not expose media-file aggregates.
             managed_bytes: 0,
         })
+    }
+    /// The managed bytes of each library in `library_ids`, read in one pass
+    /// over the catalog: the same figure each library's unfiltered catalog
+    /// reports. A library with no tracked media file is left out.
+    async fn list_library_managed_bytes(
+        &self,
+        library_ids: &[String],
+    ) -> AppResult<Vec<LibraryManagedBytes>> {
+        // Non-SQL test repositories do not expose media-file aggregates.
+        let _ = library_ids;
+        Ok(Vec::new())
     }
     async fn title_catalog_filter_options(
         &self,
@@ -3016,6 +3113,10 @@ pub trait TitleRepository: Send + Sync {
         }
         Ok(())
     }
+    /// A write that changes the Library numbering of a title with files is
+    /// refused with `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`, decided in the
+    /// same transaction as the write; such a title changes it only through
+    /// [`Self::update_metadata_for_numbering_switch`].
     async fn update_metadata(
         &self,
         id: &str,
@@ -3024,6 +3125,20 @@ pub trait TitleRepository: Send + Sync {
         tags: Option<Vec<String>>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title>;
+    /// [`Self::update_metadata`] for the Library numbering switch, which
+    /// renames the title's files with it and so may change the numbering of
+    /// a title that has files.
+    async fn update_metadata_for_numbering_switch(
+        &self,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<String>,
+    ) -> AppResult<Title> {
+        self.update_metadata(id, name, facet, tags, root_folder_id)
+            .await
+    }
     async fn update_title_hydrated_metadata(
         &self,
         id: &str,
@@ -3193,16 +3308,18 @@ pub trait TitleRepository: Send + Sync {
             .collect();
         Ok(filtered)
     }
-    /// [`Self::list_page_after_id`] restricted to titles in `library_ids`:
-    /// the same titles in the same id order as filtering every page, with
-    /// full pages. An empty `library_ids` pages every library.
+    /// [`Self::list_page_after_id`] restricted to titles in `library_ids`
+    /// and outside `excluded_facets`: the same titles in the same id order as
+    /// filtering every page, with full pages. An empty `library_ids` pages
+    /// every library; an empty `excluded_facets` leaves out no facet.
     async fn list_page_after_id_in_libraries(
         &self,
         after_id: Option<String>,
         library_ids: &[String],
+        excluded_facets: &[MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<Title>> {
-        if library_ids.is_empty() {
+        if library_ids.is_empty() && excluded_facets.is_empty() {
             return self.list_page_after_id(after_id, limit).await;
         }
         let mut selected = Vec::new();
@@ -3213,10 +3330,10 @@ pub trait TitleRepository: Send + Sync {
                 break;
             };
             after_id = Some(last.id.clone());
-            selected.extend(
-                page.into_iter()
-                    .filter(|title| library_ids.contains(&title.library_id)),
-            );
+            selected.extend(page.into_iter().filter(|title| {
+                (library_ids.is_empty() || library_ids.contains(&title.library_id))
+                    && !excluded_facets.contains(&title.facet)
+            }));
         }
         selected.truncate(limit);
         Ok(selected)
@@ -3737,6 +3854,8 @@ pub struct MediaRequestQuery {
     pub library_ids: Option<Vec<String>>,
     pub status: Option<scryer_domain::MediaRequestStatus>,
     pub requester_user_id: Option<String>,
+    /// Only requests that created this title.
+    pub created_title_id: Option<String>,
     pub order: MediaRequestOrder,
     /// The most rows to return, taken after `offset` in the list order. `None`
     /// reads every matching row, for the internal passes that need them all.
@@ -4453,10 +4572,47 @@ pub trait ShowRepository: Send + Sync {
         library_ids: &[String],
         lookups: &[TitleExternalIdLookup],
     ) -> AppResult<Vec<SeriesMovieExternalIdLookupMatch>>;
+    /// The series-movie links, in every library, whose movie has one of
+    /// `tmdb_ids`. The default holds no links; SQL stores override it with a
+    /// read served by the movie TMDB id index.
+    async fn list_series_movie_links_by_movie_tmdb_ids(
+        &self,
+        tmdb_ids: &[String],
+    ) -> AppResult<Vec<SeriesMovieTmdbMatch>> {
+        let _ = tmdb_ids;
+        Ok(Vec::new())
+    }
     async fn get_series_movie_link_by_id(
         &self,
         link_id: &str,
     ) -> AppResult<Option<scryer_domain::SeriesMovieLink>>;
+    /// The film file links that involve any of `title_ids`, as the series or
+    /// as the movie title. The default holds none.
+    async fn list_film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<FilmFileLink>> {
+        let _ = title_ids;
+        Ok(Vec::new())
+    }
+    /// Record `link` on its series movie, replacing any link it had.
+    async fn set_film_file_link(&self, link: &FilmFileLink) -> AppResult<()> {
+        let _ = link;
+        Err(AppError::Repository(
+            "film file links are not stored by this repository".into(),
+        ))
+    }
+    /// Clear the film file link of each series movie in
+    /// `series_movie_link_ids`, and every link to a movie title in
+    /// `movie_title_ids`.
+    async fn clear_film_file_links(
+        &self,
+        series_movie_link_ids: &[String],
+        movie_title_ids: &[String],
+    ) -> AppResult<()> {
+        let _ = (series_movie_link_ids, movie_title_ids);
+        Ok(())
+    }
     async fn list_movie_entity_credits(
         &self,
         movie_entity_id: &str,
@@ -4545,10 +4701,13 @@ pub trait ShowRepository: Send + Sync {
         collection_id: &str,
         update: CollectionUpdate,
     ) -> AppResult<Collection>;
+    /// Sets every episode of the collection to `monitored`, except the ones
+    /// `skips` leaves unmonitored, which keep their flag.
     async fn set_collection_episodes_monitored(
         &self,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<()>;
     async fn set_collections_monitored(
         &self,
@@ -4602,6 +4761,32 @@ pub trait ShowRepository: Send + Sync {
         &self,
         _title_id: &str,
         _bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    /// The layout seasons `title_id` froze for its `numbering` layout
+    /// entries. Defaulted like the bridge: a store that keeps none reports
+    /// none.
+    async fn list_layout_season_assignments(
+        &self,
+        _title_id: &str,
+        _numbering: &str,
+    ) -> AppResult<Vec<scryer_domain::LayoutSeasonAssignment>> {
+        Ok(Vec::new())
+    }
+    /// Re-key `rekeyed` frozen rows, freeze `new_assignments` for
+    /// `title_id`'s `numbering` layout, and write each episode layout in
+    /// `layouts`, all in one transaction. An entry already frozen keeps its
+    /// number, and an entry offered a season number another entry already
+    /// holds is not frozen: the episodes of that entry are written back to
+    /// official numbers. Callers pass only what changed.
+    async fn apply_episode_layouts(
+        &self,
+        _title_id: &str,
+        _numbering: &str,
+        _rekeyed: &[scryer_domain::LayoutSeasonRekey],
+        _new_assignments: &[scryer_domain::LayoutSeasonAssignment],
+        _layouts: &[EpisodeLayoutWrite],
     ) -> AppResult<()> {
         Ok(())
     }
@@ -8455,6 +8640,23 @@ pub trait ImportArtifactRepository: Send + Sync {
         self.count_by_result_for_source_identity(identity, result)
             .await
     }
+
+    /// The import and the download-relative source path of the newest
+    /// artifact that imported `media_file_id`, when both were recorded.
+    async fn imported_source_for_media_file(
+        &self,
+        _media_file_id: &str,
+    ) -> AppResult<Option<ImportedMediaFileSource>> {
+        Ok(None)
+    }
+}
+
+/// Where an imported library file came from in its download folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportedMediaFileSource {
+    pub import_id: String,
+    /// The source path relative to the download folder.
+    pub relative_path: String,
 }
 
 /// Outcome of the Search-specific durable job boundary. An existing accepted
@@ -8683,6 +8885,17 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
     async fn delete_for_library(&self, library_id: &str) -> AppResult<u32>;
     /// Remove every row bound to `title_id`; the title they point at is gone.
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
+
+    /// Remove the pending rows bound to `title_id` whose reason is
+    /// `reason_code`, and return how many went. Only catalog rows; no file is
+    /// touched. Stores without the rows remove nothing.
+    async fn delete_pending_for_title_with_reason(
+        &self,
+        _title_id: &str,
+        _reason_code: &str,
+    ) -> AppResult<u32> {
+        Ok(0)
+    }
 
     /// Pending duplicate folders for one title, bounded independently of unrelated imports.
     async fn list_pending_folder_conflicts_for_title(
@@ -9675,6 +9888,17 @@ pub trait ExternalImportMonitorSnapshotRepository: Send + Sync {
         chunk: &crate::ExternalImportMonitorSnapshotChunk,
     ) -> AppResult<()>;
 
+    async fn append_external_import_monitor_snapshot_chunks(
+        &self,
+        chunks: &[crate::ExternalImportMonitorSnapshotChunk],
+    ) -> AppResult<()> {
+        for chunk in chunks {
+            self.append_external_import_monitor_snapshot_chunk(chunk)
+                .await?;
+        }
+        Ok(())
+    }
+
     async fn list_external_import_monitor_snapshot_chunk_batch(
         &self,
         session_id: &str,
@@ -9683,6 +9907,16 @@ pub trait ExternalImportMonitorSnapshotRepository: Send + Sync {
         after_chunk_index: Option<i32>,
         limit: i32,
     ) -> AppResult<Vec<crate::ExternalImportMonitorSnapshotChunk>>;
+
+    async fn list_external_import_monitor_snapshot_chunks_by_index(
+        &self,
+        _session_id: &str,
+        _facet: MediaFacet,
+        _entry_kind: crate::ExternalImportMonitorSnapshotEntryKind,
+        _indices: &[i32],
+    ) -> AppResult<Vec<crate::ExternalImportMonitorSnapshotChunk>> {
+        Ok(Vec::new())
+    }
 
     async fn delete_external_import_monitor_snapshot_chunks(
         &self,
@@ -10254,6 +10488,30 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn insert_media_file(&self, input: &InsertMediaFileInput) -> AppResult<String>;
 
+    /// Insert a new file and its verified episode links atomically. A path
+    /// already in the catalog returns None without changing any rows.
+    async fn insert_scanned_media_file_if_missing(
+        &self,
+        _input: &InsertMediaFileInput,
+        _verified_episode_ids: &[String],
+    ) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "atomic scanned media file insertion is unavailable".into(),
+        ))
+    }
+
+    /// Fill missing release labels and evidence on the verified existing file
+    /// rows of one title. Returns the IDs updated by the guarded write.
+    async fn attach_arr_evidence_to_scanned_media_files(
+        &self,
+        _title_id: &str,
+        _files: &[(String, InsertMediaFileInput)],
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "attaching Arr evidence to scanned media files is unavailable".into(),
+        ))
+    }
+
     async fn score_evaluation_episode_ids(&self, file: &TitleMediaFile) -> AppResult<Vec<String>> {
         let mut ids: Vec<_> = self
             .list_media_files_for_title(&file.title_id)
@@ -10334,6 +10592,14 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
 
+    /// Whether the title owns any live media file, the files
+    /// [`Self::list_media_files_for_title`] would list. SQL stores answer
+    /// with one indexed existence read; the default supports in-memory
+    /// repositories.
+    async fn title_has_media_files(&self, title_id: &str) -> AppResult<bool> {
+        Ok(!self.list_media_files_for_title(title_id).await?.is_empty())
+    }
+
     /// Compact ownership/cutoff facts for live primary links. SQL stores select
     /// only these columns; the default supports in-memory repositories.
     async fn list_primary_file_cutoffs_for_title(
@@ -10398,6 +10664,27 @@ pub trait MediaFileRepository: Send + Sync {
         &self,
         title_id: &str,
     ) -> AppResult<Vec<String>>;
+
+    /// The files of `title_id` that may hold a film: with
+    /// `Some(series_movie_link_id)`, the files mapped to that series movie;
+    /// with `None`, the files mapped to no series movie. Callers still check
+    /// the role. The default filters the title's files; SQL stores read only
+    /// the matching ones.
+    async fn list_film_files_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| match series_movie_link_id {
+                Some(link_id) => file.series_movie_link_ids.iter().any(|id| id == link_id),
+                None => file.series_movie_link_ids.is_empty(),
+            })
+            .collect())
+    }
 
     /// [`Self::list_series_movie_link_ids_with_files_for_title`] for several
     /// titles: every link id any of them answers, each once. Any number of
@@ -10489,18 +10776,26 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// Explicit title searches may override title monitoring without changing it.
-    /// Episode and series-movie monitoring still apply.
+    /// Episode and series-movie monitoring still apply. With
+    /// `follow_linked_movies`, a series movie whose film file is linked to a
+    /// monitored movie title is left out: it follows that title's imports.
+    /// Callers pass false while the Movie facet is off for the instance, so
+    /// the series movie searches for itself.
     async fn list_missing_scope_candidates_for_search(
         &self,
         title_id: Option<&str>,
         _respect_title_monitoring: bool,
+        _follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
         self.list_missing_scope_candidates_for_title(title_id).await
     }
 
+    /// Episode progress per title. An episode counts as aired when its air
+    /// date is on or before `aired_through`.
     async fn list_title_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>>;
 
     /// Compact row data for episode availability. Implementations must not
@@ -10522,9 +10817,12 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// Episode progress per collection of these titles, counting aired
+    /// episodes the way [`Self::list_title_episode_progress_summaries`] does.
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<CollectionEpisodeProgressSummary>>;
 
     async fn update_media_file_analysis(
@@ -10725,18 +11023,6 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
-    /// Make `file_id` Primary for every episode in `episode_ids`, but only
-    /// while, at write time, no file is Primary for any of them and `file_id`
-    /// is the one file linked to each, as Additional. Returns whether it
-    /// promoted. Never demotes another file and never touches anything but
-    /// the role of `file_id`'s episode links.
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool>;
-
     async fn replace_media_file_for_upgrade(
         &self,
         old_file_id: &str,
@@ -10779,6 +11065,25 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(paths)
+    }
+
+    /// `(file id, stored path)` of each live file of the title whose size is
+    /// `size_bytes`, each file once: the files
+    /// [`Self::list_media_files_for_title`] lists with that size. SQL stores
+    /// read only the two columns; the default reads the title's files.
+    async fn list_title_media_file_paths_of_size(
+        &self,
+        title_id: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut seen = std::collections::HashSet::new();
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| file.size_bytes == size_bytes && seen.insert(file.id.clone()))
+            .map(|file| (file.id, file.file_path))
+            .collect())
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>>;
@@ -11033,6 +11338,20 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn delete_acquisition_scope_states_for_episode(&self, episode_id: &str) -> AppResult<()>;
+
+    /// [`Self::delete_acquisition_scope_states_for_episode`] for every episode
+    /// in `episode_ids`. The default issues one call per episode and stops at
+    /// the first failure; SQL stores delete the rows in one transaction.
+    async fn delete_acquisition_scope_states_for_episodes(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<()> {
+        for episode_id in episode_ids {
+            self.delete_acquisition_scope_states_for_episode(episode_id)
+                .await?;
+        }
+        Ok(())
+    }
 
     async fn insert_release_decision(&self, decision: &ReleaseDecision) -> AppResult<String>;
 
@@ -11555,6 +11874,170 @@ pub trait BlocklistRepository: Send + Sync {
     /// Drops every block recorded against one indexer. Called when the indexer
     /// is deleted: its rows can never match again, but they would still render.
     async fn delete_for_indexer(&self, indexer_id: &str) -> AppResult<()>;
+
+    // ── Bad files ───────────────────────────────────────────────────────────
+
+    /// The content identities of the title's bad-file entries, with each
+    /// entry's id. One read serves a whole import unit of work.
+    async fn list_content_identities_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<(String, scryer_domain::BlocklistContentIdentity)>> {
+        Ok(Vec::new())
+    }
+
+    /// The content identities the import gate refuses for the title: every
+    /// bad-file entry except those only wrong-content reports confirmed.
+    async fn list_import_blocking_identities_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<(String, scryer_domain::BlocklistContentIdentity)>> {
+        self.list_content_identities_for_title(title_id).await
+    }
+
+    /// The title's bad-file entry with this content identity that the import
+    /// gate refuses, if any.
+    async fn find_content_block(
+        &self,
+        _title_id: &str,
+        _identity: &scryer_domain::BlocklistContentIdentity,
+    ) -> AppResult<Option<BlocklistEntry>> {
+        Ok(None)
+    }
+
+    /// Which of these files are marked bad.
+    async fn marked_bad_file_ids(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Ok(std::collections::HashSet::new())
+    }
+
+    /// The stored path of the reported file behind each of these bad-file
+    /// entries, where a report is still kept.
+    async fn bad_file_paths(
+        &self,
+        _entry_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, String>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// Delete one entry, clear the bad-file stamp from the files it marked
+    /// and name the reports it confirmed, in one transaction.
+    async fn remove_and_unmark(&self, _id: &str) -> AppResult<Vec<crate::UnmarkedMediaIssue>> {
+        Err(AppError::Repository(
+            "bad-file entries are not supported by this repository".into(),
+        ))
+    }
+
+    /// Record a report. A reporter sending the same report again gets the
+    /// first one back, with `false` because no row was written.
+    async fn submit_media_issue(
+        &self,
+        _issue: &crate::NewMediaIssue,
+    ) -> AppResult<(scryer_domain::MediaIssue, bool)> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// One report, read with the same `ReplacementImported` rule as
+    /// [`BlocklistRepository::list_media_issues`].
+    async fn get_media_issue(&self, _id: &str) -> AppResult<Option<scryer_domain::MediaIssue>> {
+        Ok(None)
+    }
+
+    /// Link a pending report to the rule decision trace evaluated for it.
+    async fn set_media_issue_rule_decision(&self, _id: &str, _decision_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// One page of the library's reports, newest first. A report whose
+    /// replacement search ran reads as `ReplacementImported` once a file not
+    /// marked bad was imported for its media after the report last changed.
+    async fn list_media_issues(
+        &self,
+        _library_id: &str,
+        _status: Option<scryer_domain::MediaIssueStatus>,
+        _limit: usize,
+        _offset: usize,
+    ) -> AppResult<Vec<scryer_domain::MediaIssue>> {
+        Ok(Vec::new())
+    }
+
+    /// Mark the reported file bad: write or extend the title's blocklist
+    /// entry, stamp the matching files and approve the report, in one
+    /// transaction. `Ok(false)` when the report was no longer pending.
+    async fn confirm_media_issue(&self, _confirm: crate::ConfirmMediaIssue<'_>) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    async fn reject_media_issue(
+        &self,
+        _id: &str,
+        _reviewer_user_id: Option<&str>,
+    ) -> AppResult<Option<scryer_domain::MediaIssue>> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// Set the execution status. `Ok(false)` when nothing changed.
+    async fn set_media_issue_execution_status(
+        &self,
+        _id: &str,
+        _status: scryer_domain::MediaIssueExecutionStatus,
+        _error_code: Option<&str>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// Operator-confirmed recycles a restart interrupted, oldest first.
+    async fn interrupted_media_issue_recycles(
+        &self,
+        _limit: usize,
+    ) -> AppResult<Vec<crate::MediaIssueRecycleIntent>> {
+        Ok(Vec::new())
+    }
+
+    async fn save_media_issue_recycle_receipt(
+        &self,
+        _id: &str,
+        _receipt_json: &str,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    async fn get_media_issue_recycle_receipt(&self, _id: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
+
+    /// Start a failed removal again under a newly confirmed fingerprint, and
+    /// drop the receipt of the removal it replaces. The caller has proven the
+    /// reported file is still in place. `Ok(false)` when the removal was no
+    /// longer a failed one.
+    async fn restart_media_issue_recycle(
+        &self,
+        _id: &str,
+        _preview_fingerprint: &str,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media issues are not supported by this repository".into(),
+        ))
+    }
+
+    /// The preview fingerprint the operator confirmed for the report's recycle.
+    async fn get_media_issue_recycle_fingerprint(&self, _id: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
 }
 
 #[async_trait]
@@ -12067,12 +12550,17 @@ pub trait LifecycleCandidateRepository: Send + Sync {
     /// examined again by every pass before it. An evaluation's own writes
     /// carry its start time, so a row it holds or refreshes is never left out.
     /// `None` leaves out nothing.
+    ///
+    /// `excluded_facets` leaves out candidates of those facets, which stay
+    /// due and untouched until the facet is turned on. Empty leaves out none.
+    #[allow(clippy::too_many_arguments)]
     async fn list_due_candidates(
         &self,
         rule_set_id: &str,
         due_before: DateTime<Utc>,
         stale_before: DateTime<Utc>,
         held_after: Option<DateTime<Utc>>,
+        excluded_facets: &[scryer_domain::MediaFacet],
         after: Option<&LifecycleDueCursor>,
         limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>>;
@@ -14495,6 +14983,15 @@ pub trait DownloadClient: Send + Sync {
     fn supports_native_data_removal(&self) -> bool {
         false
     }
+
+    /// Why a client that takes torrents by type cannot take one now (a
+    /// Weaver older than torrents need), as a coded refusal. The router
+    /// skips such a client for torrent grabs and offers it for NZBs as
+    /// before. `None`, the default, is a client whose type says it all.
+    async fn torrent_refusal(&self) -> Option<AppError> {
+        None
+    }
+
     /// An absence verdict requires an adapter that can prove a complete read.
     /// The conservative default can discover retained items but never turns
     /// an unsupported or truncated history into permission to replace them.
@@ -15132,8 +15629,13 @@ pub enum PlayingMedia {
     /// A movie or an episode, normalized exactly as a watch-signal item is:
     /// the provider's item id, its external ids, the series' provider item
     /// id and the season and episode numbers of an episode, and its file
-    /// paths. Play-state fields carry nothing.
-    Video(ProviderPlayedItem),
+    /// paths. Play-state fields carry nothing. `account_id` is the server
+    /// account playing it, in the id the connection's verified accounts use,
+    /// or `None` when the server names none.
+    Video {
+        item: ProviderPlayedItem,
+        account_id: Option<String>,
+    },
     /// Music or another audio item. Scryer manages no audio, so a session
     /// playing one is not playing any Scryer title.
     Audio,
@@ -15146,6 +15648,21 @@ pub enum PlayingMedia {
         name: Option<String>,
         file_paths: Vec<String>,
     },
+}
+
+impl PlayingMedia {
+    /// A video session with no account named.
+    pub fn video(item: ProviderPlayedItem) -> Self {
+        Self::Video {
+            item,
+            account_id: None,
+        }
+    }
+
+    /// A video session played by `account_id`.
+    pub fn video_by(item: ProviderPlayedItem, account_id: Option<String>) -> Self {
+        Self::Video { item, account_id }
+    }
 }
 
 /// One enabled media-server connection's contribution to a playback snapshot.

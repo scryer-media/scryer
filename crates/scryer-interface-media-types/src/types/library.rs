@@ -2,9 +2,10 @@ use super::{
     DownloadClientRoutingEntryInput, DownloadClientRoutingEntryPayload, DownloadSourceKindValue,
     FillerPolicyValue, ImportDecisionValue, ImportModeValue, ImportSkipReasonValue,
     ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput, IndexerRoutingEntryPayload,
-    JobRunPayload, Long, ManualImportCandidateMappingInput, MediaFacetValue, MonitorSelectionInput,
-    MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue, ReleaseNumberingValue,
-    RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue, ScoringPersonaValue,
+    JobRunPayload, LibraryNumberingValue, Long, ManualImportCandidateMappingInput, MediaFacetValue,
+    MonitorSelectionInput, MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue,
+    ReleaseNumberingValue, RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue,
+    ScoringPersonaValue,
 };
 use async_graphql::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -64,6 +65,8 @@ pub struct LibrarySettingsPayload {
     pub default_monitor_type: String,
     /// Saved library choice; null uses the built-in facet default.
     pub default_monitor_type_override: Option<String>,
+    /// Tag labels every title added to this library is given; empty when none.
+    pub default_title_tags: Vec<String>,
     /// Library override quality-profile ID; null means inherit.
     pub quality_profile_id_override: Option<ID>,
     /// Effective quality-profile ID.
@@ -505,6 +508,12 @@ pub struct LibraryScanSummaryPayload {
     pub skipped: i32,
     /// Number left unmatched.
     pub unmatched: i32,
+    /// New files enriched from the current Arr file record.
+    pub arr_files_direct: i32,
+    /// New files enriched with linked Arr history.
+    pub arr_files_from_history: i32,
+    /// Files whose Arr evidence was skipped because it conflicted.
+    pub arr_files_conflicted: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -558,6 +567,11 @@ pub struct StorageRootUsagePayload {
     pub used_bytes: Option<Long>,
     /// Total bytes on the backing filesystem; null when it cannot be inspected.
     pub total_bytes: Option<Long>,
+    /// Bytes of the tracked media files of the library that owns this root
+    /// folder, across all of its root folders: the managed bytes its catalog
+    /// reports. Read from the catalog, not the filesystem, and only when
+    /// selected.
+    pub library_bytes: Option<Long>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -712,6 +726,15 @@ pub struct BindPendingImportInput {
     pub episode_ids: Vec<ID>,
 }
 
+#[derive(InputObject)]
+/// Chooses the Library numbering a title's held first-scan files follow.
+pub struct ChoosePendingImportLibraryNumberingInput {
+    /// Pending-import item ID; its reason is `library_layout_choice_required`.
+    pub pending_import_id: ID,
+    /// The Library numbering the files were named in.
+    pub library_numbering: LibraryNumberingValue,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Result of ignoring one pending import.
 pub struct IgnorePendingImportPayload {
@@ -763,6 +786,21 @@ pub struct CancelLibraryScanPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// What approving a bad-file report's delete-and-search would remove.
+pub struct MediaIssueRecyclePreviewPayload {
+    /// The files that are removed, and the fingerprint approval must send.
+    pub preview: DeletePreviewPayload,
+    /// `MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY` when the reported file's only
+    /// other name is its copy in the download folder: approval must then set
+    /// `recycleBothNames` to remove both names, or be cancelled. Null
+    /// otherwise.
+    pub hard_link_reason: Option<String>,
+    /// True when the recycle bin is turned off, so the files are deleted for
+    /// good. False when they go to the recycle bin.
+    pub permanent: bool,
+}
+
+#[derive(SimpleObject, Clone)]
 /// Read-only media deletion preview with confirmation and sample-path details.
 pub struct DeletePreviewPayload {
     /// Stable preview fingerprint required to apply the same plan.
@@ -787,6 +825,65 @@ pub struct DeletePreviewPayload {
     pub target_label: String,
     /// Sample paths from the selected files and directories.
     pub sample_paths: Vec<String>,
+    /// Set when what this delete removes shares a film file with another
+    /// title. A delete from disk then needs a `linkedFilmChoice`.
+    pub linked_film: Option<LinkedFilmPreviewPayload>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a delete of a film file shared with another title does with the other title's name.
+pub enum LinkedFilmChoiceValue {
+    /// Remove this title's name only. The other title keeps its name and the bytes stay on disk.
+    ThisNameOnly,
+    /// Remove the other title's name too: the other title's film file goes and the other title stays.
+    BothNames,
+}
+
+#[derive(InputObject, Clone)]
+/// The other side a both-names delete also removes, with its confirmed preview fingerprint.
+pub struct LinkedFilmOtherInput {
+    /// The other title for a title delete (its film file is removed), or the other film file for a file delete.
+    pub id: ID,
+    /// Fingerprint of that side's own delete preview.
+    pub preview_fingerprint: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A film file shared with other titles, as a delete preview shows it.
+pub struct LinkedFilmPreviewPayload {
+    /// The other titles of the pairs.
+    pub others: Vec<LinkedFilmOtherPreviewPayload>,
+    /// What `THIS_NAME_ONLY` removes.
+    pub this_name_only: LinkedFilmRemovalPayload,
+    /// What `BOTH_NAMES` removes.
+    pub both_names: LinkedFilmRemovalPayload,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One other title of a pair in a delete preview.
+pub struct LinkedFilmOtherPreviewPayload {
+    /// The other title, or null when the actor cannot manage it.
+    pub title_id: Option<ID>,
+    /// The other title's name, or null when the actor cannot manage it.
+    pub title_name: Option<String>,
+    /// Whether the actor can remove the other title's name. When false only `THIS_NAME_ONLY` is offered.
+    pub other_visible: bool,
+    /// The other title's film file that `BOTH_NAMES` removes, or null when the actor cannot manage the other title or it holds no single film file.
+    pub file_id: Option<ID>,
+    /// Whether the two names hold one file right now, or null when the actor cannot manage the other title or it could not be read.
+    pub bytes_shared: Option<bool>,
+    /// Fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other side cannot be removed.
+    pub preview_fingerprint: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The titles and paths one choice removes. A file delete keeps its titles.
+pub struct LinkedFilmRemovalPayload {
+    /// Titles deleted.
+    pub title_ids: Vec<ID>,
+    /// Paths removed (sampled for a title delete).
+    pub paths: Vec<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -809,6 +906,29 @@ pub struct DeleteTitlesPreviewPayload {
     pub items: Vec<DeleteTitlePreviewResultPayload>,
     /// Number of title targets that failed preview generation.
     pub failed_count: i32,
+    /// Requested titles that share a film file with a title outside the request. When any is listed, a delete from disk needs one `linkedFilmChoice`.
+    pub linked_film_title_ids: Vec<ID>,
+    /// The other titles whose film file a `BOTH_NAMES` delete also removes; the other titles stay. `BOTH_NAMES` is offered only when every one is visible.
+    pub linked_film_others: Vec<LinkedFilmOtherTitlePreviewPayload>,
+    /// Whether a `BOTH_NAMES` delete, counting the other titles' film files, needs typed confirmation.
+    pub both_names_requires_typed_confirmation: bool,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One other title whose film file a multi-title `BOTH_NAMES` delete also removes. The title stays.
+pub struct LinkedFilmOtherTitlePreviewPayload {
+    /// The other title, or null when the actor cannot manage it.
+    pub title_id: Option<ID>,
+    /// The other title's name, or null when the actor cannot manage it.
+    pub title_name: Option<String>,
+    /// Whether the actor can remove the other title's film file. When false only `THIS_NAME_ONLY` is offered.
+    pub other_visible: bool,
+    /// Files removing the other title's film file takes from disk, or null when hidden, when it holds more than one film file, or when its preview failed.
+    pub file_count: Option<i32>,
+    /// Bytes of the other title's film file, or null when hidden or when it holds more than one film file.
+    pub size_bytes: Option<i64>,
+    /// Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
+    pub preview_fingerprint: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -882,6 +1002,12 @@ pub struct MediaRenamePlanItemPayload {
     pub source_size_bytes: Option<Long>,
     /// Source modification time as Unix milliseconds, or null when unavailable.
     pub source_mtime_unix_ms: Option<Long>,
+    /// Episodes of this file, set when the item is skipped because another
+    /// episode's file of the same title sits at its destination.
+    pub collision_episode_ids: Vec<ID>,
+    /// Episodes of the file already at the destination, set with
+    /// `collisionEpisodeIds`.
+    pub collision_occupant_episode_ids: Vec<ID>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1035,6 +1161,8 @@ pub struct TitleOptionsInput {
     pub recap_policy: MaybeUndefined<RecapPolicyValue>,
     /// Which episode numbering this title's releases are read in; omission preserves the current value, null clears it (back to `AUTO`), and a value replaces it. Movies reject this field.
     pub release_numbering: MaybeUndefined<ReleaseNumberingValue>,
+    /// How this title's episodes are laid out in the library; omission preserves the current value, null clears it (back to `OFFICIAL`), and a value replaces it. Independent of `releaseNumbering`, which only governs how release names are read. Movies reject this field with `INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED`.
+    pub library_numbering: MaybeUndefined<LibraryNumberingValue>,
     /// Seasons and series movies to monitor under `ADVANCED`; omission preserves the current selection, null clears it, and a value replaces it. Required with `ADVANCED`, and rejected for movies.
     pub monitor_selection: MaybeUndefined<MonitorSelectionInput>,
     /// The title's own required audio languages; omission preserves them, null clears them so the title inherits its library's and then its facet's, an empty list requires no language, and a value replaces them. The `original` token stands for the title's original language. An unknown code is refused with `SETTINGS_AUDIO_LANGUAGE_UNKNOWN`. Needs the Manage titles grant, as `setTitleRequiredAudio` does.
@@ -1092,6 +1220,10 @@ pub struct AddTitleInput {
     pub language: Option<String>,
     /// Provider content-status label.
     pub content_status: Option<String>,
+    /// For a movie: a series movie of the same film to share one file with
+    /// through a hard link once the title exists. A refusal does not undo the
+    /// add; it comes back in `linkRefusal`.
+    pub link_same_film: Option<ID>,
 }
 
 #[derive(InputObject)]
@@ -1178,6 +1310,37 @@ pub struct MediaRenameApplyInput {
 }
 
 #[derive(InputObject, Clone)]
+/// A title and the Library numbering it would switch to, for previewing the
+/// rename that switch applies.
+pub struct LibraryNumberingSwitchPreviewInput {
+    /// Facet containing the title; series or anime.
+    pub facet: MediaFacetValue,
+    /// Title whose numbering would change.
+    pub title_id: ID,
+    /// The Library numbering to preview.
+    pub library_numbering: LibraryNumberingValue,
+    /// Whether to return only the items counted by `renamable`; counts and fingerprint still describe the whole plan.
+    pub renamable_only: Option<bool>,
+    /// Maximum number of `items` returned; counts and fingerprint still describe the whole plan.
+    pub max_items: Option<i32>,
+}
+
+#[derive(InputObject, Clone)]
+/// Change a title's Library numbering together with the rename that moves its
+/// files to it.
+pub struct SwitchLibraryNumberingInput {
+    /// Facet containing the title; series or anime.
+    pub facet: MediaFacetValue,
+    /// Title whose numbering changes.
+    pub title_id: ID,
+    /// The Library numbering to save.
+    pub library_numbering: LibraryNumberingValue,
+    /// Fingerprint of the `libraryNumberingSwitchPreview` plan being applied.
+    /// Ignored for a title without files, which is saved with no rename.
+    pub fingerprint: String,
+}
+
+#[derive(InputObject, Clone)]
 /// Idempotent request to apply a bulk rename plan.
 pub struct MediaRenameBulkApplyInput {
     /// Facet containing the titles.
@@ -1199,6 +1362,10 @@ pub struct DeleteTitleInput {
     pub preview_fingerprint: Option<String>,
     /// Required typed confirmation for destructive deletion.
     pub typed_confirmation: Option<String>,
+    /// What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+    pub linked_film_choice: Option<LinkedFilmChoiceValue>,
+    /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+    pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1217,6 +1384,10 @@ pub struct DeleteTitlesInput {
     pub delete_files_on_disk: Option<bool>,
     /// Required typed confirmation for destructive deletion.
     pub typed_confirmation: Option<String>,
+    /// What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+    pub linked_film_choice: Option<LinkedFilmChoiceValue>,
+    /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+    pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
 }
 
 #[derive(InputObject)]
@@ -1351,6 +1522,46 @@ pub struct SetEpisodeMonitoredInput {
 }
 
 #[derive(InputObject, Clone)]
+/// Monitoring state change for several episodes at once.
+pub struct SetEpisodesMonitoredInput {
+    /// Episode identities to update. A repeated id counts once.
+    pub episode_ids: Vec<ID>,
+    /// Whether the episodes are monitored.
+    pub monitored: bool,
+}
+
+#[derive(InputObject, Clone)]
+/// Pair a series movie with the movie title of the same film so the two share one file through a hard link.
+pub struct LinkSameFilmFilesInput {
+    /// Series movie that tracks the film inside the show.
+    pub series_movie_link_id: ID,
+    /// Movie title of the same film.
+    pub movie_title_id: ID,
+}
+
+#[derive(InputObject, Clone)]
+/// Stop pairing a series movie with its movie title. Both names and the bytes stay.
+pub struct UnlinkSameFilmFilesInput {
+    /// Series movie whose pair is stopped.
+    pub series_movie_link_id: ID,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A series movie a movie about to be added could share its film file with.
+pub struct FilmLinkAddCandidatePayload {
+    /// Series movie that tracks the film.
+    pub series_movie_link_id: ID,
+    /// Show that holds the series movie.
+    pub series_title_id: ID,
+    /// Name of the show.
+    pub series_title_name: String,
+    /// Facet of the show.
+    pub series_facet: MediaFacetValue,
+    /// Whether the show and the chosen root sit on one volume, where a hard link can be made.
+    pub shares_volume: bool,
+}
+
+#[derive(InputObject, Clone)]
 /// Monitoring state change for a series-movie link.
 pub struct SetSeriesMovieMonitoredInput {
     /// Series-movie link identity to update.
@@ -1439,6 +1650,11 @@ pub struct LibrarySettingsInput {
     pub use_season_folders: Option<bool>,
     /// Initial monitoring choice for new Add/Request dialogs; null restores the built-in default.
     pub default_monitor_type: Option<String>,
+    /// Defined tag labels every title added to this library is given, by hand,
+    /// from a list or by approving a request; null or empty clears them. A
+    /// label the registry does not define is refused with
+    /// `CATALOG_NOT_DEFINED_TAG`.
+    pub default_title_tags: Option<Vec<String>>,
     /// Default quality profile identity.
     pub quality_profile_id: Option<ID>,
     /// Quality profile identities allowed for requests.
@@ -1505,6 +1721,10 @@ pub struct DeleteMediaFileInput {
     pub preview_fingerprint: Option<String>,
     /// Required typed confirmation for destructive deletion.
     pub typed_confirmation: Option<String>,
+    /// What to do with another title's name for a shared film file. Required to delete from disk when the preview has `linkedFilm`.
+    pub linked_film_choice: Option<LinkedFilmChoiceValue>,
+    /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
+    pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
 }
 
 #[derive(InputObject)]

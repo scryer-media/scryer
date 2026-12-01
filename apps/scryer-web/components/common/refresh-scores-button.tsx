@@ -3,7 +3,6 @@ import { useClient } from "urql";
 import { Calculator } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { TextActionButton } from "@/components/ui/text-action-button";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useJobRunToasts } from "@/components/root/job-run-provider";
 import { JOB_RUN_FIELDS } from "@/lib/graphql/queries";
@@ -23,9 +22,8 @@ const refresh = `mutation RefreshFileScores($selection: FileScoreSelectionInput!
 const cancel = `mutation CancelFileScoreRefresh($id: ID!) { cancelFileScoreRefresh(runId: $id) }`;
 
 /**
- * `text` is the bulk-selection button, `icon` sits among a header's icon
- * actions, `action` sits among a file row's actions, and `menu` is a row in an
- * actions menu.
+ * `text` is the bulk-selection button, `icon` sits among a header's or a
+ * file row's icon actions, and `menu` is a row in an actions menu.
  */
 export function RefreshScoresButton({
   selection,
@@ -39,7 +37,7 @@ export function RefreshScoresButton({
   selection: Selection;
   disabled?: boolean;
   single?: boolean;
-  appearance?: "text" | "icon" | "action" | "menu";
+  appearance?: "text" | "icon" | "menu";
   size?: "sm" | "default";
   id?: string;
   className?: string;
@@ -94,27 +92,6 @@ export function RefreshScoresButton({
         >
           {icon}
         </IconButton>
-      ) : appearance === "action" ? (
-        <TextActionButton
-          type="button"
-          size="sm"
-          tone="search"
-          id={id}
-          className={className}
-          disabled={blocked}
-          onClick={() => void submit()}
-          title={label}
-          aria-label={label}
-          leadingIcon={
-            pending || active ? (
-              <LoadingMark className="h-3.5 w-3.5" />
-            ) : (
-              <Calculator className="h-3.5 w-3.5" />
-            )
-          }
-        >
-          {label}
-        </TextActionButton>
       ) : (
         <Button
           size={size}

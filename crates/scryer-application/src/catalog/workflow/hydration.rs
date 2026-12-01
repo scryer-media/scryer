@@ -233,6 +233,14 @@ impl IntoIterator for HydrationFailures {
     }
 }
 
+/// Serializes every library layout write with the saves that change Library
+/// numbering, so a layout planned under one setting is never written after
+/// the setting changed. Held only for the short read-plan-write of one title.
+pub(crate) fn library_layout_write_lock() -> &'static tokio::sync::Mutex<()> {
+    static LAYOUT_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    &LAYOUT_WRITES
+}
+
 pub(crate) fn is_non_retryable_hydration_failure(failure: &HydrationFailure) -> bool {
     failure.repository_kind == Some(crate::RepositoryErrorKind::TitleExternalIdConflict)
 }
@@ -669,12 +677,34 @@ impl AppUseCase {
             .new_title_for_library(actor, request, library_id)
             .await?;
 
+        // A re-add that sets Library numbering on an existing title is a
+        // setting change: it waits for layout writes in flight, the store
+        // clears the layout when it leaves Community, and Community is laid
+        // out below.
+        let layout_writes = if options_patch.library_numbering.is_some() {
+            Some(library_layout_write_lock().lock().await)
+        } else {
+            None
+        };
         let created = self
             .services
             .catalog
             .titles
             .create_or_get_existing_with_options_patch(title, options_patch.clone())
             .await?;
+        drop(layout_writes);
+        if created.reused_existing
+            && options_patch.library_numbering.is_some()
+            && let Err(error) = self
+                .reconcile_library_layout_after_setting_change(&created.title, false)
+                .await
+        {
+            warn!(
+                title_id = %created.title.id,
+                error = %error,
+                "failed to write the community library layout after a library numbering change"
+            );
+        }
         // Must land before the caller notifies the hydration worker: season and
         // episode monitoring is decided from this selection.
         self.apply_title_monitor_selection_patch(&created.title, &options_patch)
@@ -1621,6 +1651,332 @@ impl AppUseCase {
         });
     }
 
+    /// Lay out a title set to Library numbering = Community from the bridge
+    /// this hydration carried. The bridge comes from the hydration result,
+    /// single-title or bulk, and never from the stored bridge row, which
+    /// follows Release numbering. A title on the default does nothing here.
+    /// A failure is logged and left to the next hydration.
+    pub(crate) async fn write_library_layout_after_hydration(
+        &self,
+        title: &Title,
+        bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) {
+        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+            != scryer_domain::LibraryNumbering::Community
+        {
+            return;
+        }
+        if let Err(error) = self.write_community_layout(title, bridge).await {
+            warn!(
+                title_id = %title.id,
+                error = %error,
+                "failed to write the community library layout"
+            );
+        }
+    }
+
+    /// Bring the episode layout in line with a `library_numbering` setting the
+    /// operator just changed. Leaving Community needs nothing here: the store
+    /// clears the layout in the transaction that saves the setting. Community
+    /// writes the layout at once from the stored bridge when that is the
+    /// community bridge SMG numbered; otherwise a single-title hydration in
+    /// the background writes it, unless `hydration_queued` says the caller
+    /// already started one. A failure to read the stored bridge or write the
+    /// layout is returned, so a caller about to record that the files follow
+    /// the layout can stop instead.
+    pub(crate) async fn reconcile_library_layout_after_setting_change(
+        &self,
+        title: &Title,
+        hydration_queued: bool,
+    ) -> AppResult<()> {
+        use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
+        if LibraryNumbering::from_title_tags(&title.tags) != LibraryNumbering::Community {
+            return Ok(());
+        }
+        let stored = self
+            .services
+            .catalog
+            .shows
+            .get_anime_numbering_bridge(&title.id)
+            .await?
+            .filter(|bridge| {
+                bridge.source == NumberingBridgeSource::AnimeCommunity
+                    && bridge.has_community_layout()
+            });
+        if let Some(bridge) = stored {
+            return self.write_community_layout(title, Some(&bridge)).await;
+        }
+        if hydration_queued || series_title_ref(title).is_none() {
+            return Ok(());
+        }
+        let app = self.clone();
+        let target = HydrationTarget {
+            title: title.clone(),
+            requested_tvdb_id: None,
+            requested_movie_ref: None,
+            sync_wanted_after_completion: false,
+            source: HydrationSource::Interactive,
+        };
+        self.restore_coordinator().spawn_task(async move {
+            let title_id = target.title.id.clone();
+            if let Err(error) = app.hydrate_title_single_apq(target).await {
+                warn!(
+                    title_id = %title_id,
+                    error = %error,
+                    "failed to hydrate after a library numbering change"
+                );
+            }
+        });
+        Ok(())
+    }
+
+    /// Write the layout for the Library numbering just saved on `title`
+    /// before recording that its files follow it. This is the only layout
+    /// write for that save. On failure the numbering `previous` held is put
+    /// back, so the title is left as it was, and the call is refused with
+    /// `LIBRARY_LAYOUT_NOT_WRITTEN`; when putting it back fails too, it is
+    /// refused with `LIBRARY_NUMBERING_RESTORE_FAILED` instead.
+    pub(crate) async fn require_library_layout_written(
+        &self,
+        actor: impl Into<crate::DomainEventActor>,
+        title: &Title,
+        previous: &Title,
+    ) -> AppResult<()> {
+        let Err(error) = self
+            .reconcile_library_layout_after_setting_change(title, false)
+            .await
+        else {
+            return Ok(());
+        };
+        let refusal = library_layout_not_written(title, &error);
+        self.restore_library_numbering(actor, previous).await?;
+        Err(refusal)
+    }
+
+    /// Put back the Library numbering `previous` held, and its record that
+    /// the files follow the layout, after a layout write failed. Only the
+    /// numbering tag changes; any other tag saved since is kept. A restore
+    /// records the title update like the save it undoes; a failed one is
+    /// refused with `LIBRARY_NUMBERING_RESTORE_FAILED`.
+    async fn restore_library_numbering(
+        &self,
+        actor: impl Into<crate::DomainEventActor>,
+        previous: &Title,
+    ) -> AppResult<()> {
+        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&previous.tags);
+        let titles = &self.services.catalog.titles;
+        let restored = async {
+            let layout_writes = library_layout_write_lock().lock().await;
+            let Some(current) = titles.get_by_id(&previous.id).await? else {
+                return Ok(None);
+            };
+            let tags =
+                crate::library::rename::tags_with_library_numbering(&current.tags, numbering);
+            // The switch allowance: the files are still named for `previous`.
+            let restored = titles
+                .update_metadata_for_numbering_switch(&previous.id, None, None, Some(tags), None)
+                .await?;
+            drop(layout_writes);
+            AppResult::Ok(Some(restored))
+        }
+        .await;
+        self.invalidate_monitored_title_matcher().await;
+        match restored {
+            Ok(Some(mut restored)) => {
+                // The numbering is back; a failure to put back the record
+                // that the files follow it leaves the record off, which only
+                // makes matching and renames more careful.
+                if scryer_domain::library_layout_applied(&previous.tags) {
+                    match titles.set_library_layout_applied(&previous.id).await {
+                        Ok(true) => {
+                            if let Ok(Some(reread)) = titles.get_by_id(&previous.id).await {
+                                restored = reread;
+                            }
+                        }
+                        Ok(false) => {}
+                        Err(error) => warn!(
+                            title_id = %previous.id,
+                            error = %error,
+                            "restored the library numbering but not the record that the files follow its layout"
+                        ),
+                    }
+                }
+                self.emit_title_updated_activity(actor, &restored).await;
+                Ok(())
+            }
+            Ok(None) => Ok(()),
+            Err(error) => {
+                warn!(
+                    title_id = %previous.id,
+                    error = %error,
+                    "failed to restore the library numbering after its layout could not be written"
+                );
+                Err(AppError::validation_refused(
+                    crate::error_reasons::library::NUMBERING_RESTORE_FAILED,
+                    "the library numbering was changed, but its episode layout could not be written and the previous numbering could not be put back; no file moved",
+                ))
+            }
+        }
+    }
+
+    /// Write the community layout `bridge` gives the title's episodes,
+    /// freezing each entry's season the first time it is laid out. Only what
+    /// differs from the stored rows is written; an unchanged layout writes
+    /// nothing.
+    ///
+    /// Runs under [`library_layout_write_lock`] and re-reads the title's
+    /// setting first, so a hydration that started before a switch away from
+    /// Community never writes a layout after the switch cleared it. Without a
+    /// community bridge to read, the stored layout is left as it is: frozen
+    /// seasons never shift because SMG served nothing this time.
+    async fn write_community_layout(
+        &self,
+        title: &Title,
+        bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) -> AppResult<()> {
+        let Some(bridge) = bridge.filter(|bridge| !bridge.source.is_tvdb_alternate_order()) else {
+            return Ok(());
+        };
+        let _layout_writes = library_layout_write_lock().lock().await;
+        let Some(current) = self.services.catalog.titles.get_by_id(&title.id).await? else {
+            return Ok(());
+        };
+        if scryer_domain::LibraryNumbering::from_title_tags(&current.tags)
+            != scryer_domain::LibraryNumbering::Community
+        {
+            return Ok(());
+        }
+        let numbering = scryer_domain::LibraryNumbering::Community.as_str();
+        let shows = &self.services.catalog.shows;
+        let episodes = shows.list_episodes_for_title(&title.id).await?;
+        let frozen = shows
+            .list_layout_season_assignments(&title.id, numbering)
+            .await?;
+        let planned = episodes
+            .iter()
+            .map(|episode| scryer_domain::CommunityLayoutEpisode {
+                id: &episode.id,
+                season_number: episode.season_number.as_deref(),
+                episode_number: episode.episode_number.as_deref(),
+            })
+            .collect::<Vec<_>>();
+        let mut plan = scryer_domain::plan_community_layout(Some(bridge), &planned, &frozen);
+        for drift in &plan.drift {
+            // The frozen season stays; the folder already exists under it.
+            warn!(
+                title_id = %title.id,
+                entry_key = %drift.entry_key,
+                frozen_season = drift.frozen_season_number,
+                served_season = drift.served_season_number,
+                "a frozen community season differs from the season SMG now serves"
+            );
+        }
+        let writes = episodes
+            .iter()
+            .filter_map(|episode| {
+                let layout = plan.layouts.remove(&episode.id).flatten();
+                (episode.layout != layout).then(|| crate::EpisodeLayoutWrite {
+                    episode_id: episode.id.clone(),
+                    entry_key: layout
+                        .as_ref()
+                        .and_then(|_| plan.episode_entry_keys.get(&episode.id).cloned()),
+                    layout,
+                })
+            })
+            .collect::<Vec<_>>();
+        if writes.is_empty() && plan.new_assignments.is_empty() && plan.rekeyed.is_empty() {
+            return Ok(());
+        }
+        shows
+            .apply_episode_layouts(
+                &title.id,
+                numbering,
+                &plan.rekeyed,
+                &plan.new_assignments,
+                &writes,
+            )
+            .await?;
+        debug!(
+            title_id = %title.id,
+            episodes_written = writes.len(),
+            seasons_frozen = plan.new_assignments.len(),
+            seasons_rekeyed = plan.rekeyed.len(),
+            "wrote the community library layout"
+        );
+        Ok(())
+    }
+
+    /// The episode layouts saving `numbering` on `title` would leave, computed
+    /// in memory from the stored bridge, episodes and frozen seasons, exactly
+    /// as the save and [`Self::write_community_layout`] would write them.
+    /// Official leaves no layout. Community without a stored community bridge
+    /// keeps the stored layout, as the save does until hydration serves one.
+    /// Writes nothing.
+    pub(crate) async fn proposed_library_layouts(
+        &self,
+        title: &Title,
+        numbering: scryer_domain::LibraryNumbering,
+    ) -> AppResult<crate::library::rename::ProposedEpisodeLayouts> {
+        use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
+        if numbering != LibraryNumbering::Community {
+            return Ok(Default::default());
+        }
+        let shows = &self.services.catalog.shows;
+        let episodes = shows.list_episodes_for_title(&title.id).await?;
+        let bridge = shows
+            .get_anime_numbering_bridge(&title.id)
+            .await?
+            .filter(|bridge| {
+                bridge.source == NumberingBridgeSource::AnimeCommunity
+                    && bridge.has_community_layout()
+                    && !bridge.source.is_tvdb_alternate_order()
+            });
+        let Some(bridge) = bridge else {
+            return Ok(episodes
+                .into_iter()
+                .map(|episode| (episode.id, episode.layout))
+                .collect());
+        };
+        let frozen = shows
+            .list_layout_season_assignments(&title.id, numbering.as_str())
+            .await?;
+        let planned = episodes
+            .iter()
+            .map(|episode| scryer_domain::CommunityLayoutEpisode {
+                id: &episode.id,
+                season_number: episode.season_number.as_deref(),
+                episode_number: episode.episode_number.as_deref(),
+            })
+            .collect::<Vec<_>>();
+        Ok(scryer_domain::plan_community_layout(Some(&bridge), &planned, &frozen).layouts)
+    }
+
+    /// Whether the title keeps frozen community seasons, which keeps its
+    /// community layout available even after SMG stops numbering any entry.
+    /// A failed read answers yes, so the choice is never withdrawn by mistake.
+    async fn title_holds_frozen_community_layout(&self, title_id: &str) -> bool {
+        match self
+            .services
+            .catalog
+            .shows
+            .list_layout_season_assignments(
+                title_id,
+                scryer_domain::LibraryNumbering::Community.as_str(),
+            )
+            .await
+        {
+            Ok(frozen) => !frozen.is_empty(),
+            Err(error) => {
+                warn!(
+                    title_id = %title_id,
+                    error = %error,
+                    "failed to read the frozen community seasons"
+                );
+                true
+            }
+        }
+    }
+
     /// Apply a [`HydrationResult`] to a title: persist metadata, create
     /// seasons/episodes, and enrich with anime mapping data.
     async fn apply_hydration_result(
@@ -1672,6 +2028,30 @@ impl AppUseCase {
                 metadata_update
                     .extra_tags
                     .push(format!("scryer:anime-status:{}", primary.status));
+            }
+        }
+        // Whether a community layout exists is read off the bridge this
+        // hydration carried, so the Library numbering choice can be offered
+        // whatever Release numbering did to the stored bridge row. Frozen
+        // seasons keep it available after SMG stops numbering the entries:
+        // the library is still laid out by them.
+        if has_episodes {
+            if result
+                .anime_numbering_bridge
+                .as_ref()
+                .is_some_and(scryer_domain::AnimeNumberingBridge::has_community_layout)
+            {
+                metadata_update.extra_tags.push(format!(
+                    "{}{}",
+                    scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX,
+                    scryer_domain::COMMUNITY_LAYOUT_AVAILABLE
+                ));
+            } else if scryer_domain::title_has_community_layout(&title.tags)
+                && !self.title_holds_frozen_community_layout(&title.id).await
+            {
+                metadata_update
+                    .removed_tag_prefixes
+                    .push(scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX.to_string());
             }
         }
         let recommendation_external_ids =
@@ -1773,6 +2153,10 @@ impl AppUseCase {
             &result.episode_orders,
         )
         .await;
+        if has_episodes {
+            self.write_library_layout_after_hydration(&title, result.anime_numbering_bridge.as_ref())
+                .await;
+        }
 
         tracing::debug!(
             hydration_source = source.as_str(),
@@ -2735,4 +3119,17 @@ mod numbering_bridge_replacement_tests {
             "a dvd pin must not keep reading the alternate bridge"
         );
     }
+}
+
+/// The refusal for a layout that could not be written, logging the cause.
+pub(crate) fn library_layout_not_written(title: &Title, error: &AppError) -> AppError {
+    warn!(
+        title_id = %title.id,
+        error = %error,
+        "failed to write the community library layout"
+    );
+    AppError::validation_refused(
+        crate::error_reasons::library::LAYOUT_NOT_WRITTEN,
+        "the episode layout for this library numbering could not be written; the numbering and the files were left as they are",
+    )
 }

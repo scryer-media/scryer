@@ -15,6 +15,9 @@ query LibraryScanSession($sessionId: ID!) {
       imported
       skipped
       unmatched
+      arrFilesDirect
+      arrFilesFromHistory
+      arrFilesConflicted
     }
   }
 }

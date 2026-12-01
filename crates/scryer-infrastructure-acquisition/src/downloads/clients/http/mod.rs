@@ -17,12 +17,40 @@
 //! on disk and the next attempt writes a fresh `.part` name.
 
 mod engine;
+mod job_folder;
+mod linked;
 mod selection;
 mod state;
 mod transfer;
 
 #[cfg(test)]
+mod linked_tests;
+#[cfg(test)]
 mod tests;
+
+/// What another client needs to run its own jobs on this engine: plan them
+/// with [`linked::LinkedJobRequest`], resolve their links with a
+/// [`linked::LinkSource`], and report them with [`queue_item_for`] and
+/// [`completed_download_for`].
+pub(crate) mod owned {
+    pub(crate) use super::engine::{HttpEngine, LiveSnapshot, MAX_RETAINED_FINISHED_JOBS};
+    #[cfg(test)]
+    pub(crate) use super::job_folder::unique_job_folder;
+    pub(crate) use super::job_folder::unused_job_folder;
+    pub(crate) use super::linked::{
+        CONNECTIONS_PER_LINK, LinkOutcome, LinkRequest, LinkSource, LinkedFile, LinkedJobRequest,
+        ResolvedLink,
+    };
+    pub(crate) use super::state::{
+        HttpFileRole, HttpJob, HttpJobState, HttpQueueDocument, HttpStateStore, STATE_DIR_NAME,
+        remove_empty_dir, remove_job_partials, remove_regular_file, safe_file_stem,
+    };
+    pub(crate) use super::transfer::Egress;
+    pub(crate) use super::{
+        HttpClientSettings, check_download_dir, completed_download_for, egress_for, egress_key,
+        queue_item_for, test_http_download_dir,
+    };
+}
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -286,12 +314,47 @@ impl HttpDownloadClient {
     fn queue_item(&self, job: &HttpJob, live: Option<LiveSnapshot>) -> DownloadQueueItem {
         job_to_queue_item(job, live)
     }
+
+    /// The plan moved into a folder named after its own that no job of the
+    /// engine uses and that does not exist yet, so a job never writes into
+    /// a folder it did not make. Each file keeps its name.
+    async fn in_unused_folder(
+        &self,
+        plan: selection::PlannedDownload,
+    ) -> AppResult<selection::PlannedDownload> {
+        let download_dir = &self.engine.download_dir;
+        let Some(base) = plan
+            .output_dir
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+        else {
+            return Ok(plan);
+        };
+        let prefix = base.to_lowercase();
+        let folder_of = |job: &HttpJob| {
+            job.output_dir
+                .file_name()
+                .map(|name| name.to_string_lossy().to_lowercase())
+        };
+        let taken: std::collections::HashSet<String> = self
+            .engine
+            .jobs_where(|job| folder_of(job).is_some_and(|folder| folder.starts_with(&prefix)))
+            .await?
+            .iter()
+            .filter_map(|(job, _)| folder_of(job))
+            .collect();
+        let folder = job_folder::unused_job_folder(download_dir, &base, taken).await?;
+        if folder == base {
+            return Ok(plan);
+        }
+        Ok(plan.rebased(download_dir.join(folder)))
+    }
 }
 
 /// What an egress client is built from: nothing for the direct path, else
 /// the proxy's revision and the endpoint it egresses through. A restarted
 /// tunnel front changes the endpoint even when the settings did not.
-fn egress_key(proxy_config: Option<&ProxyConfig>) -> AppResult<String> {
+pub(crate) fn egress_key(proxy_config: Option<&ProxyConfig>) -> AppResult<String> {
     let Some(proxy) = proxy_config.filter(|proxy| !proxy.is_challenge_solver()) else {
         return Ok("direct".to_string());
     };
@@ -315,7 +378,7 @@ fn egress_key(proxy_config: Option<&ProxyConfig>) -> AppResult<String> {
 /// The proxied client follows no redirects: the transfer follows them one
 /// hop at a time, so the hop limit, the https downgrade refusal and the
 /// origin scoping of the resource's headers hold through a proxy too.
-fn egress_for(proxy_config: Option<&ProxyConfig>) -> AppResult<Egress> {
+pub(crate) fn egress_for(proxy_config: Option<&ProxyConfig>) -> AppResult<Egress> {
     let Some(proxy) = proxy_config.filter(|proxy| !proxy.is_challenge_solver()) else {
         return Ok(Egress::Direct);
     };
@@ -367,7 +430,7 @@ pub(crate) async fn test_http_download_dir(config_json: &str) -> AppResult<()> {
 
 const WRITE_CHECK_FILE_NAME: &str = "write-check";
 
-async fn check_download_dir(dir: &Path) -> AppResult<()> {
+pub(crate) async fn check_download_dir(dir: &Path) -> AppResult<()> {
     let reading = Disk::process().follow(dir).await;
     let Some(kind) = reading.kind() else {
         return Err(AppError::validation_refused(
@@ -416,11 +479,13 @@ impl DownloadClient for HttpDownloadClient {
             )
         })?;
         check_download_dir(&self.engine.download_dir).await?;
+        let plan = selection::plan_download(source, &self.engine.download_dir)?;
+        let plan = self.in_unused_folder(plan).await?;
         let selection::PlannedDownload {
             output_dir,
             files: planned,
             mut media_fallbacks,
-        } = selection::plan_download(source, &self.engine.download_dir)?;
+        } = plan;
         if let Some(file) = planned.iter().find(|file| file.resource.auth_ref.is_some()) {
             return Err(AppError::validation_refused(
                 scryer_application::http_release_refusal::UNSUPPORTED_AUTH,
@@ -497,6 +562,7 @@ impl DownloadClient for HttpDownloadClient {
                     forbidden_answers: 0,
                     skipped_error: None,
                     skipped_reason: None,
+                    link_key: None,
                 })
                 .collect(),
             state: HttpJobState::Queued,
@@ -649,6 +715,15 @@ fn map_state(state: HttpJobState) -> DownloadQueueState {
 }
 
 fn job_to_queue_item(job: &HttpJob, live: Option<LiveSnapshot>) -> DownloadQueueItem {
+    queue_item_for(job, live, CLIENT_TYPE)
+}
+
+/// A job as a queue item of the client `client_type`.
+pub(crate) fn queue_item_for(
+    job: &HttpJob,
+    live: Option<LiveSnapshot>,
+    client_type: &str,
+) -> DownloadQueueItem {
     let state = map_state(job.state);
     let total = job.known_total_bytes();
     let done = live
@@ -669,6 +744,9 @@ fn job_to_queue_item(job: &HttpJob, live: Option<LiveSnapshot>) -> DownloadQueue
     };
     let failed = job.state == HttpJobState::Failed;
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         attention_reason_code: if failed {
             job.error_reason.clone()
         } else {
@@ -682,7 +760,7 @@ fn job_to_queue_item(job: &HttpJob, live: Option<LiveSnapshot>) -> DownloadQueue
         category: job.category.clone(),
         client_id: String::new(),
         client_name: String::new(),
-        client_type: CLIENT_TYPE.to_string(),
+        client_type: client_type.to_string(),
         state,
         progress_percent,
         import_transfer_phase: None,
@@ -720,7 +798,22 @@ fn job_to_queue_item(job: &HttpJob, live: Option<LiveSnapshot>) -> DownloadQueue
 }
 
 fn job_to_completed_download(job: &HttpJob) -> Option<CompletedDownload> {
+    completed_download_for(job, CLIENT_TYPE)
+}
+
+/// A finished job as a completed download of the client `client_type`. A
+/// single-file job is reported as its media file; a job that reports a
+/// folder ([`HttpJob::reports_folder`]) is reported as its job folder.
+pub(crate) fn completed_download_for(
+    job: &HttpJob,
+    client_type: &str,
+) -> Option<CompletedDownload> {
     let media = job.media_file()?;
+    let dest_dir = if job.reports_folder() {
+        &job.output_dir
+    } else {
+        &media.final_path
+    };
     let mut parameters = vec![
         ("*scryer_title_id".to_string(), job.title_id.clone()),
         ("*scryer_facet".to_string(), job.facet.clone()),
@@ -734,13 +827,14 @@ fn job_to_completed_download(job: &HttpJob) -> Option<CompletedDownload> {
         .map(|file| file.total_bytes.unwrap_or(file.bytes_done))
         .sum::<u64>();
     Some(CompletedDownload {
-        client_type: CLIENT_TYPE.to_string(),
+        client_job_protocol: None,
+        client_type: client_type.to_string(),
         client_id: String::new(),
         download_client_item_id: job.id.clone(),
         download_id: job.download_id.clone(),
         name: job.output_basename.clone(),
         release_name: Some(job.release_name.clone()),
-        dest_dir: media.final_path.to_string_lossy().into_owned(),
+        dest_dir: dest_dir.to_string_lossy().into_owned(),
         category: job.category.clone(),
         size_bytes: i64::try_from(size).ok(),
         completed_at: job.completed_at,

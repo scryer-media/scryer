@@ -138,6 +138,8 @@ const PREVIEW_MONITOR_TYPES = [
   "FUTURE_EPISODES",
   "MISSING_AND_FUTURE_EPISODES",
   "ALL_EPISODES",
+  "PILOT",
+  "ALL_SEASON_PILOTS",
   "NONE",
 ];
 
@@ -212,6 +214,13 @@ type SettingsRequestRulesSectionProps = {
 type RefField = { field: string; type: string; descKey: string };
 type RefSectionDef = { titleKey: string; path: string; fields: RefField[] };
 const REF_SECTIONS = requestInputContract.sections as RefSectionDef[];
+
+/// What submitting the sample report would do, for a report rule's preview.
+const REPORT_OUTCOME_KEYS = {
+  REVIEW: "settings.requestPreviewReportReview",
+  REJECT: "settings.requestPreviewReportReject",
+  MARK_BAD: "settings.requestPreviewReportMarkBad",
+} as const;
 
 function OutcomeBadge({ outcome }: { outcome: string }) {
   const t = useTranslate();
@@ -309,6 +318,7 @@ function RequestContextReference() {
             <li>{t("settings.refReqOutputSetQualityProfile")}</li>
             <li>{t("settings.refReqOutputSetLeaseDays")}</li>
             <li>{t("settings.refReqOutputSetMonitor")}</li>
+            <li>{t("settings.refReqOutputSetMonitorSeasons")}</li>
             <li>{t("settings.refReqOutputSetAudioLanguages")}</li>
             <li>{t("settings.refReqOutputTags")}</li>
             <li>{t("settings.refReqOutputNotify")}</li>
@@ -862,6 +872,14 @@ function RequestPreviewPanel({
 
         {previewResult && decision ? (
           <div id="settings-request-preview-result" className="space-y-2">
+            {previewResult.reportOutcome ? (
+              <p
+                id="settings-request-preview-report-outcome"
+                className="text-sm font-medium"
+              >
+                {t(REPORT_OUTCOME_KEYS[previewResult.reportOutcome])}
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <OutcomeBadge outcome={decision.policyOutcome} />
               {decision.votes[0]?.held ? (
@@ -1254,7 +1272,7 @@ export function SettingsRequestRulesSection({
               ruleKind="request decision"
               inputContract={requestInputContract}
               outputContract={
-                'At least one vote or change. Votes: approve, deny, manual if { ... }. Changes, literals only: set_quality_profile := "name"; set_lease_days := 30 (0 forever, else 1-3650); set_monitor := MONITORED|UNMONITORED (movies), FUTURE_EPISODES|MISSING_AND_FUTURE_EPISODES|ALL_EPISODES|NONE (series, anime); set_required_audio_languages, set_preferred_audio_languages := ["eng"] (ISO 639-2); add_tags := ["tag"]; notify := "text". Optional reasons contains "id" if { ... }. Only reasons or notify is refused. No schedule.'
+                'At least one vote or change. Votes: approve, deny, manual if { ... }. Changes, literals only: set_quality_profile := "name"; set_lease_days := 30 (0 forever, else 1-3650); set_monitor := MONITORED|UNMONITORED (movies), FUTURE_EPISODES|MISSING_AND_FUTURE_EPISODES|ALL_EPISODES|PILOT|ALL_SEASON_PILOTS|NONE (series, anime); set_monitor_seasons := [1] (series, anime; not with set_monitor); set_required_audio_languages, set_preferred_audio_languages := ["eng"] (ISO 639-2); add_tags := ["tag"]; notify := "text". Optional reasons contains "id" if { ... }. Only reasons or notify is refused. No schedule.'
               }
             />
           </div>

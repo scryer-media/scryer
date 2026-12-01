@@ -1,5 +1,1196 @@
 use super::*;
 
+#[tokio::test]
+async fn media_issue_graphql_permissions_and_stale_identity() {
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Bad Media Fixture", "97108").await;
+    let (file_id, path) =
+        seed_primary_file(&ctx, &fixture, "synthetic.mkv", &fixture.episodes[0]).await;
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store));
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let admin = app.find_or_create_default_user().await.expect("operator");
+    let mut requester = admin.clone();
+    requester.authorization = scryer_domain::UserAuthorization {
+        app: scryer_domain::AppPermissionMask::NONE,
+        libraries: std::collections::HashMap::from([(
+            fixture.title.library_id.clone(),
+            scryer_domain::LibraryPermissionMask::from_permissions([
+                LibraryPermission::View,
+                LibraryPermission::Request,
+            ]),
+        )]),
+        loaded: true,
+        ..Default::default()
+    };
+    let execute = |query, variables, actor: User| {
+        schema.execute(
+            async_graphql::Request::new(query)
+                .variables(async_graphql::Variables::from_json(variables))
+                .data(actor),
+        )
+    };
+    let report = execute(
+        "mutation($input: SubmitMediaIssueInput!) {
+            submitMediaIssue(input: $input) { id status affectedEpisodeIds authorizedRemediation }
+        }",
+        json!({"input": {"mediaFileId": file_id, "reasonCode": "corrupted", "remediation": "MARK_BAD"}}),
+        requester.clone(),
+    ).await;
+    let report = serde_json::to_value(report).unwrap();
+    assert_no_errors(&report);
+    let issue = &report["data"]["submitMediaIssue"];
+    assert_eq!(issue["status"], "PENDING");
+    assert_eq!(issue["affectedEpisodeIds"], json!([fixture.episodes[0].id]));
+    assert!(issue["authorizedRemediation"].is_null());
+
+    let approve = "mutation($id: ID!) { approveMediaIssue(issueId: $id) { status } }";
+    let variables = json!({"id": issue["id"]});
+    assert!(
+        !execute(approve, variables.clone(), requester)
+            .await
+            .errors
+            .is_empty()
+    );
+
+    let len = std::fs::metadata(&path).unwrap().len() as usize;
+    std::fs::write(&path, vec![b'x'; len]).unwrap();
+    let stale = serde_json::to_value(execute(approve, variables, admin).await).unwrap();
+    assert_eq!(
+        stale["errors"][0]["extensions"]["reason"], "MEDIA_SOURCE_CHANGED_DURING_INSPECTION",
+        "{stale}"
+    );
+    assert_eq!(std::fs::read(path).unwrap(), vec![b'x'; len]);
+}
+
+/// A Manage Titles operator recycles a report that asked only to mark the
+/// file bad, whether it is still pending or was already marked bad and kept.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_manager_can_recycle_a_mark_only_report() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_domain::{MediaIssueRemediation, MediaIssueStatus};
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Recycle Override Fixture", "97111").await;
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let mut requester = operator.clone();
+    requester.authorization = scryer_domain::UserAuthorization {
+        app: scryer_domain::AppPermissionMask::NONE,
+        libraries: std::collections::HashMap::from([(
+            fixture.title.library_id.clone(),
+            scryer_domain::LibraryPermissionMask::from_permissions([
+                LibraryPermission::View,
+                LibraryPermission::Request,
+            ]),
+        )]),
+        loaded: true,
+        ..Default::default()
+    };
+    for (index, mark_first) in [false, true].into_iter().enumerate() {
+        let (file_id, path) = seed_primary_file(
+            &ctx,
+            &fixture,
+            &format!("synthetic-{index}.mkv"),
+            &fixture.episodes[index],
+        )
+        .await;
+        let content = std::fs::read(&path).expect("read fixture");
+        let issue = app
+            .submit_media_issue(
+                &requester,
+                SubmitMediaIssueInput {
+                    media_file_id: file_id,
+                    reason: scryer_domain::MediaIssueReason::WrongContent,
+                    details: None,
+                    remediation: MediaIssueRemediation::MarkBad,
+                },
+            )
+            .await
+            .expect("submit report");
+        assert_eq!(issue.status, MediaIssueStatus::Pending);
+        if mark_first {
+            let marked = app
+                .approve_media_issue(&operator, &issue.id)
+                .await
+                .expect("mark bad");
+            assert_eq!(
+                marked.authorized_remediation,
+                Some(MediaIssueRemediation::MarkBad)
+            );
+        }
+        // Only Manage Titles may override the report.
+        app.preview_media_issue_recycle(&requester, &issue.id)
+            .await
+            .expect_err("the reporter cannot preview a recycle");
+        let preview = app
+            .preview_media_issue_recycle(&operator, &issue.id)
+            .await
+            .expect("preview");
+        let stale = app
+            .approve_media_issue_recycle_search(&operator, &issue.id, "stale", false)
+            .await
+            .expect_err("a stale preview is refused");
+        assert_eq!(stale.validation_reason(), Some("DELETE_PREVIEW_STALE"));
+        assert_eq!(std::fs::read(&path).expect("file kept"), content);
+
+        let recycled = app
+            .approve_media_issue_recycle_search(
+                &operator,
+                &issue.id,
+                &preview.preview.fingerprint,
+                false,
+            )
+            .await
+            .expect("confirm recycle");
+        assert_eq!(recycled.status, MediaIssueStatus::Approved);
+        assert_eq!(recycled.remediation, MediaIssueRemediation::MarkBad);
+        assert_eq!(
+            recycled.authorized_remediation,
+            Some(MediaIssueRemediation::RecycleAndSearch)
+        );
+    }
+}
+
+/// The recycle bin setting the fixture turns on and off.
+#[cfg(unix)]
+async fn seed_recycle_bin_setting(ctx: &TestContext) {
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "media".into(),
+            scope: scryer_application::SETTINGS_SCOPE_MEDIA.into(),
+            key_name: scryer_application::RECYCLE_BIN_ENABLED_KEY.into(),
+            data_type: "boolean".into(),
+            default_value_json: "true".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed the recycle bin setting");
+}
+
+/// Turn the recycle bin on or off.
+#[cfg(unix)]
+async fn set_recycle_bin(app: &scryer_application::AppUseCase, operator: &User, enabled: bool) {
+    app.update_recycle_bin_settings(
+        operator,
+        scryer_application::UpdateRecycleBinSettings {
+            enabled: Some(enabled),
+            path: None,
+            retention_days: None,
+        },
+    )
+    .await
+    .expect("set the recycle bin");
+}
+
+/// The report once its removal is no longer running, waited for by its id.
+#[cfg(unix)]
+async fn settled_media_issue(
+    store: &scryer_infrastructure_library::media::libraries::state_store::BlocklistStore,
+    issue_id: &str,
+) -> scryer_domain::MediaIssue {
+    use scryer_application::BlocklistRepository;
+
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let issue = store
+                .get_media_issue(issue_id)
+                .await
+                .expect("read report")
+                .expect("report exists");
+            if issue.execution_status != scryer_domain::MediaIssueExecutionStatus::Recycling {
+                return issue;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("the removal settles")
+}
+
+/// How many files under `dir` hold `content`, at any depth.
+#[cfg(unix)]
+fn files_holding(dir: &std::path::Path, content: &[u8]) -> usize {
+    std::fs::read_dir(dir)
+        .expect("read folder")
+        .map(|entry| entry.expect("entry").path())
+        .map(|path| {
+            if path.is_dir() {
+                files_holding(&path, content)
+            } else {
+                usize::from(std::fs::read(&path).expect("read file") == content)
+            }
+        })
+        .sum()
+}
+
+/// With the recycle bin on, the reported file goes to the bin; with it off,
+/// the file is deleted outright. Either way its neighbours stay, and a
+/// preview from before the bin was turned on or off removes nothing.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_reported_file_is_recycled_or_deleted_outright_by_the_recycle_bin_setting() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Delete Mode Fixture", "97112").await;
+    seed_recycle_bin_setting(&ctx).await;
+    let root = fixture.season_dir.parent().unwrap().parent().unwrap();
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store.clone()));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let neighbour = fixture.season_dir.join("synthetic-neighbour.mkv");
+    std::fs::write(&neighbour, b"synthetic neighbour").expect("neighbour");
+
+    for (index, bin_on) in [true, false].into_iter().enumerate() {
+        set_recycle_bin(&app, &operator, bin_on).await;
+        let (file_id, path) = seed_primary_file(
+            &ctx,
+            &fixture,
+            &format!("synthetic-mode-{index}.mkv"),
+            &fixture.episodes[index],
+        )
+        .await;
+        let content = std::fs::read(&path).expect("read fixture");
+        let issue = app
+            .submit_media_issue(
+                &operator,
+                SubmitMediaIssueInput {
+                    media_file_id: file_id.clone(),
+                    reason: scryer_domain::MediaIssueReason::WrongContent,
+                    details: None,
+                    remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+                },
+            )
+            .await
+            .expect("submit report");
+        let preview = app
+            .preview_media_issue_recycle(&operator, &issue.id)
+            .await
+            .expect("preview");
+        assert_eq!(preview.permanent, !bin_on);
+
+        set_recycle_bin(&app, &operator, !bin_on).await;
+        let stale = app
+            .approve_media_issue_recycle_search(
+                &operator,
+                &issue.id,
+                &preview.preview.fingerprint,
+                false,
+            )
+            .await
+            .expect_err("the bin changed after the preview");
+        assert_eq!(stale.validation_reason(), Some("DELETE_PREVIEW_STALE"));
+        assert_eq!(std::fs::read(&path).expect("file kept"), content);
+        set_recycle_bin(&app, &operator, bin_on).await;
+
+        app.approve_media_issue_recycle_search(
+            &operator,
+            &issue.id,
+            &preview.preview.fingerprint,
+            false,
+        )
+        .await
+        .expect("confirm");
+        let settled = settled_media_issue(&store, &issue.id).await;
+        assert_eq!(settled.execution_error_code, None, "{settled:?}");
+        assert!(!path.exists());
+        assert_eq!(files_holding(root, &content), usize::from(bin_on));
+        assert!(
+            ctx.media_files
+                .get_media_file_by_id(&file_id)
+                .await
+                .expect("read file row")
+                .is_none()
+        );
+        assert_eq!(
+            std::fs::read(&neighbour).expect("neighbour kept"),
+            b"synthetic neighbour"
+        );
+    }
+}
+
+/// A recycle bin that is on but whose folder sits inside the library cannot
+/// be used: the preview refuses, and the file is not deleted outright instead.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_reported_file_is_kept_while_the_recycle_bin_is_on_but_unusable() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Unusable Bin Fixture", "97114").await;
+    seed_recycle_bin_setting(&ctx).await;
+    let root = fixture.season_dir.parent().unwrap().parent().unwrap();
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "media".into(),
+            scope: scryer_application::SETTINGS_SCOPE_MEDIA.into(),
+            key_name: scryer_application::RECYCLE_BIN_PATH_KEY.into(),
+            data_type: "string".into(),
+            default_value_json: json!(root.join("bin").to_string_lossy()).to_string(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed an unusable recycle bin path");
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let (file_id, path) = seed_primary_file(
+        &ctx,
+        &fixture,
+        "synthetic-unusable-bin.mkv",
+        &fixture.episodes[0],
+    )
+    .await;
+    let content = std::fs::read(&path).expect("read fixture");
+    let issue = app
+        .submit_media_issue(
+            &operator,
+            SubmitMediaIssueInput {
+                media_file_id: file_id,
+                reason: scryer_domain::MediaIssueReason::WrongContent,
+                details: None,
+                remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+            },
+        )
+        .await
+        .expect("submit report");
+
+    let refused = app
+        .preview_media_issue_recycle(&operator, &issue.id)
+        .await
+        .expect_err("the bin cannot be used");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("LIBRARY_RECYCLE_BIN_PATH_UNSAFE")
+    );
+    assert_eq!(std::fs::read(&path).expect("file kept"), content);
+}
+
+/// A permanent delete a restart interrupted keeps the file when the recycle
+/// bin was turned on meanwhile, can be confirmed again as a recycle, and
+/// finishes from its receipt when the file was already deleted.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_interrupted_permanent_delete_follows_its_receipt_and_the_bin_setting() {
+    use scryer_application::BlocklistRepository;
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_domain::{MediaIssueExecutionStatus, MediaIssueRemediation};
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Interrupted Delete Fixture", "97113").await;
+    seed_recycle_bin_setting(&ctx).await;
+    let root = fixture.season_dir.parent().unwrap().parent().unwrap();
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store.clone()));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+
+    #[derive(PartialEq)]
+    enum After {
+        BinTurnedOn,
+        AlreadyDeleted,
+        ConfirmedAgain,
+    }
+    for (index, after) in [
+        After::BinTurnedOn,
+        After::AlreadyDeleted,
+        After::ConfirmedAgain,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        set_recycle_bin(&app, &operator, false).await;
+        let (file_id, path) = seed_primary_file(
+            &ctx,
+            &fixture,
+            &format!("synthetic-interrupted-{index}.mkv"),
+            &fixture.episodes[index],
+        )
+        .await;
+        let content = std::fs::read(&path).expect("read fixture");
+        let issue = app
+            .submit_media_issue(
+                &operator,
+                SubmitMediaIssueInput {
+                    media_file_id: file_id.clone(),
+                    reason: scryer_domain::MediaIssueReason::WrongContent,
+                    details: None,
+                    remediation: MediaIssueRemediation::MarkBad,
+                },
+            )
+            .await
+            .expect("submit report");
+        let preview = app
+            .preview_media_issue_recycle(&operator, &issue.id)
+            .await
+            .expect("preview");
+        assert!(preview.permanent);
+        // The state a restart finds: confirmed, its receipt saved, and the
+        // file deleted or not yet.
+        assert!(
+            store
+                .confirm_media_issue(scryer_application::ConfirmMediaIssue {
+                    issue_id: &issue.id,
+                    reviewer_user_id: Some(&operator.id),
+                    remediation: MediaIssueRemediation::RecycleAndSearch,
+                    title_id: &issue.title_id,
+                    content: &issue.content,
+                    release: None,
+                    reason: issue.reason.as_str(),
+                    blocks_imports: false,
+                    recycle_fingerprint: Some(&preview.preview.fingerprint),
+                    matching_media_file_ids: std::slice::from_ref(&file_id),
+                })
+                .await
+                .expect("confirm")
+        );
+        store
+            .save_media_issue_recycle_receipt(
+                &issue.id,
+                &json!({
+                    "deleted_path": issue.file_path_snapshot,
+                    "source_operation_id": issue.id,
+                })
+                .to_string(),
+            )
+            .await
+            .expect("save receipt");
+        match after {
+            After::BinTurnedOn => {
+                set_recycle_bin(&app, &operator, true).await;
+                app.resume_interrupted_media_issue_recycles()
+                    .await
+                    .expect("resume");
+                let settled = settled_media_issue(&store, &issue.id).await;
+                assert_eq!(
+                    settled.execution_status,
+                    MediaIssueExecutionStatus::RecycleFailed
+                );
+                assert_eq!(
+                    settled.execution_error_code.as_deref(),
+                    Some("DELETE_PREVIEW_STALE")
+                );
+                assert_eq!(std::fs::read(&path).expect("file kept"), content);
+                continue;
+            }
+            After::AlreadyDeleted => {
+                std::fs::remove_file(&path).expect("delete before the restart");
+                app.resume_interrupted_media_issue_recycles()
+                    .await
+                    .expect("resume");
+            }
+            After::ConfirmedAgain => {
+                store
+                    .set_media_issue_execution_status(
+                        &issue.id,
+                        MediaIssueExecutionStatus::RecycleFailed,
+                        None,
+                    )
+                    .await
+                    .expect("failed removal");
+                set_recycle_bin(&app, &operator, true).await;
+                let preview = app
+                    .preview_media_issue_recycle(&operator, &issue.id)
+                    .await
+                    .expect("preview again");
+                assert!(!preview.permanent);
+                app.approve_media_issue_recycle_search(
+                    &operator,
+                    &issue.id,
+                    &preview.preview.fingerprint,
+                    false,
+                )
+                .await
+                .expect("confirm as a recycle");
+            }
+        }
+        let settled = settled_media_issue(&store, &issue.id).await;
+        assert_eq!(settled.execution_error_code, None, "{settled:?}");
+        assert!(!path.exists());
+        assert_eq!(
+            files_holding(root, &content),
+            usize::from(after == After::ConfirmedAgain)
+        );
+        assert!(
+            ctx.media_files
+                .get_media_file_by_id(&file_id)
+                .await
+                .expect("read file row")
+                .is_none()
+        );
+    }
+}
+
+/// A member with Manage Titles reports a file wherever a member with Request
+/// can; a member who can only view the library still cannot.
+#[tokio::test]
+async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Manager Report Fixture", "97110").await;
+    let (file_id, _path) =
+        seed_primary_file(&ctx, &fixture, "synthetic.mkv", &fixture.episodes[0]).await;
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store));
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let member = |permissions: &[LibraryPermission]| {
+        let mut actor = operator.clone();
+        actor.authorization = scryer_domain::UserAuthorization {
+            app: scryer_domain::AppPermissionMask::NONE,
+            libraries: std::collections::HashMap::from([(
+                fixture.title.library_id.clone(),
+                scryer_domain::LibraryPermissionMask::from_permissions(permissions.iter().copied()),
+            )]),
+            loaded: true,
+            ..Default::default()
+        };
+        actor
+    };
+    let submit = |actor: User| {
+        schema.execute(
+            async_graphql::Request::new(
+                "mutation($input: SubmitMediaIssueInput!) {
+                    submitMediaIssue(input: $input) { id status }
+                }",
+            )
+            .variables(async_graphql::Variables::from_json(json!({
+                "input": {"mediaFileId": file_id, "reasonCode": "corrupted", "remediation": "MARK_BAD"}
+            })))
+            .data(actor),
+        )
+    };
+
+    let viewer = serde_json::to_value(submit(member(&[LibraryPermission::View])).await).unwrap();
+    assert_eq!(
+        viewer["errors"][0]["extensions"]["reason"], "AUTHORIZATION_LIBRARY_ACCESS_DENIED",
+        "{viewer}"
+    );
+
+    let manager = serde_json::to_value(
+        submit(member(&[
+            LibraryPermission::View,
+            LibraryPermission::ManageTitles,
+        ]))
+        .await,
+    )
+    .unwrap();
+    assert_no_errors(&manager);
+    assert_eq!(manager["data"]["submitMediaIssue"]["status"], "PENDING");
+}
+
+/// A caller who cannot report a file gets the same answer whether or not it
+/// exists: refused access when they can report nowhere, not found when they
+/// can report only in another library.
+#[tokio::test]
+async fn reporting_a_file_never_tells_an_existing_file_from_a_missing_one() {
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Report Probe Fixture", "97111").await;
+    let (file_id, _path) =
+        seed_primary_file(&ctx, &fixture, "synthetic.mkv", &fixture.episodes[0]).await;
+    let schema = scryer_interface::build_schema(ctx.app.clone(), ctx.auth_runtime.clone());
+    let operator = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("operator");
+    let member = |library_id: &str, permissions: &[LibraryPermission]| {
+        let mut actor = operator.clone();
+        actor.authorization = scryer_domain::UserAuthorization {
+            app: scryer_domain::AppPermissionMask::NONE,
+            libraries: std::collections::HashMap::from([(
+                library_id.to_string(),
+                scryer_domain::LibraryPermissionMask::from_permissions(permissions.iter().copied()),
+            )]),
+            loaded: true,
+            ..Default::default()
+        };
+        actor
+    };
+    let reason = |actor: User, media_file_id: String| {
+        let schema = schema.clone();
+        async move {
+            let response = serde_json::to_value(
+                schema
+                    .execute(
+                        async_graphql::Request::new(
+                            "mutation($input: SubmitMediaIssueInput!) {
+                                submitMediaIssue(input: $input) { id }
+                            }",
+                        )
+                        .variables(async_graphql::Variables::from_json(json!({
+                            "input": {
+                                "mediaFileId": media_file_id,
+                                "reasonCode": "corrupted",
+                                "remediation": "MARK_BAD"
+                            }
+                        })))
+                        .data(actor),
+                    )
+                    .await,
+            )
+            .unwrap();
+            response["errors"][0]["extensions"]["reason"]
+                .as_str()
+                .unwrap_or_else(|| panic!("refused: {response}"))
+                .to_string()
+        }
+    };
+
+    let viewer = member(&fixture.title.library_id, &[LibraryPermission::View]);
+    let elsewhere = member(
+        "synthetic-other-library",
+        &[LibraryPermission::View, LibraryPermission::ManageTitles],
+    );
+    for (actor, expected) in [
+        (viewer, "AUTHORIZATION_LIBRARY_ACCESS_DENIED"),
+        (elsewhere, "MEDIA_FILE_NOT_FOUND"),
+    ] {
+        assert_eq!(reason(actor.clone(), file_id.clone()).await, expected);
+        assert_eq!(
+            reason(actor, "synthetic-missing-file".to_string()).await,
+            expected
+        );
+    }
+
+    // A file whose title row is gone answers as a missing file does.
+    let mut conn = ctx.db.pool().acquire().await.expect("connection");
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *conn)
+        .await
+        .expect("suspend foreign keys");
+    sqlx::query("UPDATE media_files SET title_id = 'synthetic-gone-title' WHERE id = ?")
+        .bind(&file_id)
+        .execute(&mut *conn)
+        .await
+        .expect("orphan the file");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *conn)
+        .await
+        .expect("restore foreign keys");
+    drop(conn);
+    let manager = member(
+        &fixture.title.library_id,
+        &[LibraryPermission::View, LibraryPermission::ManageTitles],
+    );
+    assert_eq!(
+        reason(manager.clone(), file_id.clone()).await,
+        "MEDIA_FILE_NOT_FOUND"
+    );
+    assert_eq!(
+        reason(manager, "synthetic-missing-file".to_string()).await,
+        "MEDIA_FILE_NOT_FOUND"
+    );
+}
+
+/// A file marked bad stays the scope's file: the wanted pass does not count
+/// the scope as missing, and an upgrade import for the scope is held rather
+/// than recycling the marked file.
+#[tokio::test]
+async fn a_file_marked_bad_survives_the_wanted_pass_and_an_upgrade_import() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_application::testing::{UpgradeForTestInput, execute_upgrade_for_test};
+    use scryer_application::upgrade::UpgradeResult;
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Marked Bad Fixture", "97109").await;
+    let episode = &fixture.episodes[0];
+    let (file_id, path) = seed_primary_file(&ctx, &fixture, "synthetic.mkv", episode).await;
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_blocklist_repo(store.clone())
+            .with_media_files(std::sync::Arc::new(ctx.media_files.clone()))
+            .with_file_importer(std::sync::Arc::new(
+                scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter::new(),
+            ))
+    });
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let with_library_permissions = |permissions: &[LibraryPermission]| {
+        let mut actor = operator.clone();
+        actor.authorization = scryer_domain::UserAuthorization {
+            libraries: std::collections::HashMap::from([(
+                fixture.title.library_id.clone(),
+                scryer_domain::LibraryPermissionMask::from_permissions(permissions.iter().copied()),
+            )]),
+            loaded: true,
+            ..Default::default()
+        };
+        actor
+    };
+    let requester =
+        with_library_permissions(&[LibraryPermission::View, LibraryPermission::Request]);
+    let admin =
+        with_library_permissions(&[LibraryPermission::View, LibraryPermission::ManageTitles]);
+    let issue = app
+        .submit_media_issue(
+            &requester,
+            SubmitMediaIssueInput {
+                media_file_id: file_id.clone(),
+                reason: scryer_domain::MediaIssueReason::Corrupted,
+                details: None,
+                remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+            },
+        )
+        .await
+        .expect("submit report");
+    if issue.status == scryer_domain::MediaIssueStatus::Pending {
+        app.approve_media_issue(&admin, &issue.id)
+            .await
+            .expect("approve report");
+    }
+    let marked = scryer_application::BlocklistRepository::marked_bad_file_ids(
+        store.as_ref(),
+        std::slice::from_ref(&file_id),
+    )
+    .await
+    .expect("read marked files");
+    assert!(marked.contains(&file_id), "the file is marked bad");
+
+    let missing = ctx
+        .media_files
+        .list_missing_scope_candidates_for_title(Some(&fixture.title.id))
+        .await
+        .expect("wanted pass candidates");
+    let missing_episodes: Vec<&str> = missing
+        .episodes
+        .iter()
+        .map(|candidate| candidate.episode_id.as_str())
+        .collect();
+    assert!(
+        missing_episodes.contains(&fixture.episodes[1].id.as_str()),
+        "an episode without a file is missing: {missing_episodes:?}"
+    );
+    assert!(
+        !missing_episodes.contains(&episode.id.as_str()),
+        "the marked file still covers its episode"
+    );
+
+    let existing = ctx
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .expect("list files")
+        .into_iter()
+        .find(|file| file.id == file_id)
+        .expect("marked file row");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let source = source_dir.path().join("synthetic.upgrade.mkv");
+    std::fs::write(&source, b"synthetic upgrade content").expect("write source");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let media_root = fixture._media_root.path().to_string_lossy().into_owned();
+    let recycle_config = scryer_application::recycle_bin::RecycleBinConfig {
+        enabled: true,
+        base_path: recycle_dir.path().to_path_buf(),
+        retention_days: 7,
+        cleanup_enabled: true,
+        validation_error: None,
+        source_roots: vec![fixture._media_root.path().to_path_buf()],
+    };
+    let result = execute_upgrade_for_test(
+        &app,
+        UpgradeForTestInput {
+            actor: &admin,
+            title: &fixture.title,
+            existing_file: &existing,
+            source_path: &source,
+            dest_path: &fixture.season_dir.join("synthetic.upgrade.mkv"),
+            parsed: scryer_application::parse_release_metadata("Synthetic.S01E01.2160p.WEB-DL"),
+            final_score: 900,
+            target_episode_ids: std::slice::from_ref(&episode.id),
+            media_root: Some(&media_root),
+            recycle_config: &recycle_config,
+        },
+    )
+    .await
+    .expect("upgrade attempt");
+    let UpgradeResult::Rejected(rejection) = result else {
+        panic!("an upgrade over a marked file is held");
+    };
+    assert_eq!(rejection.recycle_reason, "MEDIA_UPGRADE_REPLACES_BAD_FILE");
+    assert!(path.exists(), "the marked file stays on disk");
+    assert!(source.exists(), "the upgrade source is left in place");
+    assert!(
+        ctx.media_files
+            .list_media_files_for_title(&fixture.title.id)
+            .await
+            .expect("list files")
+            .iter()
+            .any(|file| file.id == file_id),
+        "the marked file stays in the catalog"
+    );
+}
+
+/// A wrong-content report marks only the reported file and blocks only its
+/// release. The same content in a sibling file stays unmarked, and the import
+/// gate lets it through, so it can import for the episode it belongs to. A
+/// corrupted report on that content then marks it and gates it title-wide.
+#[tokio::test]
+async fn a_wrong_content_report_marks_only_its_file_and_blocks_only_its_release() {
+    use scryer_application::BlocklistRepository;
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_application::testing::{
+        bad_file_gate_refuses_for_test, bad_file_upgrade_refused_for_test,
+    };
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Wrong Content Fixture", "97110").await;
+    let bytes = b"synthetic shared episode content".to_vec();
+    let seed = |name: &str, release: &str, episode: usize| {
+        let path = fixture.season_dir.join(name);
+        std::fs::write(&path, &bytes).expect("write synthetic file");
+        let input = InsertMediaFileInput {
+            title_id: fixture.title.id.clone(),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as i64,
+            quality_label: Some("1080p".to_string()),
+            indexer_source: Some("synthetic-indexer".to_string()),
+            grabbed_release_title: Some(release.to_string()),
+            release_listing_json: Some(
+                r#"{"v":1,"captured_at":"2024-02-01T12:00:00Z"}"#.to_string(),
+            ),
+            ..Default::default()
+        };
+        (input, path, fixture.episodes[episode].id.clone())
+    };
+    let mut files = Vec::new();
+    for (name, release, episode) in [
+        ("synthetic.e01.mkv", "Synthetic.S01E01.1080p.WEB-DL-GRP", 0),
+        ("synthetic.e02.mkv", "Synthetic.S01E02.1080p.WEB-DL-GRP", 1),
+    ] {
+        let (input, path, episode_id) = seed(name, release, episode);
+        let file_id = ctx
+            .media_files
+            .insert_media_file(&input)
+            .await
+            .expect("insert media file");
+        ctx.link_primary_file_to_episode(&fixture.title.id, &file_id, &episode_id)
+            .await
+            .expect("link primary file");
+        files.push((file_id, path));
+    }
+    let (reported_id, reported_path) = files[0].clone();
+    let (sibling_id, _) = files[1].clone();
+
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_blocklist_repo(store.clone())
+            .with_media_files(std::sync::Arc::new(ctx.media_files.clone()))
+    });
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let with_library_permissions = |permissions: &[LibraryPermission]| {
+        let mut actor = operator.clone();
+        actor.authorization = scryer_domain::UserAuthorization {
+            libraries: std::collections::HashMap::from([(
+                fixture.title.library_id.clone(),
+                scryer_domain::LibraryPermissionMask::from_permissions(permissions.iter().copied()),
+            )]),
+            loaded: true,
+            ..Default::default()
+        };
+        actor
+    };
+    let requester =
+        with_library_permissions(&[LibraryPermission::View, LibraryPermission::Request]);
+    let admin =
+        with_library_permissions(&[LibraryPermission::View, LibraryPermission::ManageTitles]);
+    let report = |file_id: String, reason: scryer_domain::MediaIssueReason| {
+        let app = &app;
+        let requester = &requester;
+        let admin = &admin;
+        async move {
+            let issue = app
+                .submit_media_issue(
+                    requester,
+                    SubmitMediaIssueInput {
+                        media_file_id: file_id,
+                        reason,
+                        details: None,
+                        remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+                    },
+                )
+                .await
+                .expect("submit report");
+            if issue.status == scryer_domain::MediaIssueStatus::Pending {
+                app.approve_media_issue(admin, &issue.id)
+                    .await
+                    .expect("approve report");
+            }
+        }
+    };
+    let both = vec![reported_id.clone(), sibling_id.clone()];
+
+    report(
+        reported_id.clone(),
+        scryer_domain::MediaIssueReason::WrongContent,
+    )
+    .await;
+    let marked = store
+        .marked_bad_file_ids(&both)
+        .await
+        .expect("marked files");
+    assert!(marked.contains(&reported_id), "the reported file is marked");
+    assert!(
+        !marked.contains(&sibling_id),
+        "a sibling holding the same content is not marked"
+    );
+    assert!(
+        !bad_file_gate_refuses_for_test(&app, &fixture.title.id, &reported_path)
+            .await
+            .expect("gate check"),
+        "the same content still imports for another episode"
+    );
+    // The mark holds an upgrade even though its report blocks no content.
+    let stored = ctx
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .expect("title files");
+    let stored_file = |id: &str| {
+        stored
+            .iter()
+            .find(|file| file.id == id)
+            .expect("stored file")
+    };
+    assert!(
+        bad_file_upgrade_refused_for_test(&app, stored_file(&reported_id)).await,
+        "an upgrade must not retire the file marked wrong content"
+    );
+    assert!(
+        !bad_file_upgrade_refused_for_test(&app, stored_file(&sibling_id)).await,
+        "an upgrade of the unmarked sibling goes ahead"
+    );
+    assert!(
+        store
+            .is_blocked(
+                &fixture.title.id,
+                "synthetic-indexer",
+                "Synthetic.S01E01.1080p.WEB-DL-GRP",
+                None,
+            )
+            .await
+            .expect("reported release"),
+        "the reported release is blocked"
+    );
+    assert!(
+        !store
+            .is_blocked(
+                &fixture.title.id,
+                "synthetic-indexer",
+                "Synthetic.S01E02.1080p.WEB-DL-GRP",
+                None,
+            )
+            .await
+            .expect("other release"),
+        "a different release of the title is not blocked"
+    );
+
+    report(
+        sibling_id.clone(),
+        scryer_domain::MediaIssueReason::Corrupted,
+    )
+    .await;
+    let marked = store
+        .marked_bad_file_ids(&both)
+        .await
+        .expect("marked files");
+    assert!(marked.contains(&sibling_id), "the corrupted file is marked");
+    assert!(
+        bad_file_gate_refuses_for_test(&app, &fixture.title.id, &reported_path)
+            .await
+            .expect("gate check"),
+        "corrupted content is refused anywhere in the title"
+    );
+}
+
+/// A series movie and a movie title that share one film file through a hard
+/// link each keep their own bad-file marks. A title-wide report on the series
+/// movie's name marks and gates only the series title, and a wrong-content
+/// report on the movie's name marks only that row. The pair stays as it was.
+#[tokio::test]
+async fn a_bad_file_mark_on_one_name_of_a_shared_film_leaves_the_paired_title_alone() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_application::testing::bad_file_gate_refuses_for_test;
+    use scryer_application::{
+        BlocklistRepository, FilmFileLink, FilmFileLinkState, MediaFileRepository, ShowRepository,
+    };
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Shared Film Fixture", "97111").await;
+    let movie_root = tempfile::tempdir().expect("movie root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, movie_root.path()).await;
+    let movie = create_catalog_title(
+        &ctx,
+        "Shared Film Movie",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tmdb".to_string(), "97111".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+    let movie_dir = movie_root.path().join("Shared Film Movie (2024)");
+    std::fs::create_dir_all(&movie_dir).expect("create movie dir");
+    set_title_folder_path(&ctx, &movie.id, &movie_dir).await;
+    let link = create_test_series_movie_link(
+        &ctx,
+        &fixture.title,
+        "Shared Film Movie",
+        "97111",
+        None,
+        None,
+    )
+    .await;
+
+    let bytes = b"synthetic shared film content".to_vec();
+    let series_path = fixture.season_dir.join("synthetic.film.mkv");
+    std::fs::write(&series_path, &bytes).expect("write the film");
+    let movie_path = movie_dir.join("synthetic.film.mkv");
+    std::fs::hard_link(&series_path, &movie_path).expect("hard link the film");
+    let catalog = |title_id: &str, path: &std::path::Path| InsertMediaFileInput {
+        title_id: title_id.to_string(),
+        file_path: path.to_string_lossy().into_owned(),
+        size_bytes: bytes.len() as i64,
+        quality_label: Some("1080p".to_string()),
+        ..Default::default()
+    };
+    let series_file = ctx
+        .media_files
+        .insert_media_file(&catalog(&fixture.title.id, &series_path))
+        .await
+        .expect("catalog the series movie's film");
+    MediaFileRepository::link_file_to_series_movie(&ctx.media_files, &series_file, &link.id)
+        .await
+        .expect("attach the film to the series movie");
+    let movie_file = ctx
+        .media_files
+        .insert_media_file(&catalog(&movie.id, &movie_path))
+        .await
+        .expect("catalog the movie's film");
+    let pair = FilmFileLink {
+        series_movie_link_id: link.id.clone(),
+        series_title_id: fixture.title.id.clone(),
+        movie_title_id: movie.id.clone(),
+        state: FilmFileLinkState::Linked,
+        reason: None,
+        linked_at: Some(chrono::Utc::now().to_rfc3339()),
+    };
+    ShowRepository::set_film_file_link(&ctx.shows, &pair)
+        .await
+        .expect("record the pair");
+
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_blocklist_repo(store.clone())
+            .with_media_files(std::sync::Arc::new(ctx.media_files.clone()))
+    });
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let report = |file_id: String, reason: scryer_domain::MediaIssueReason| {
+        let app = &app;
+        let operator = &operator;
+        async move {
+            let issue = app
+                .submit_media_issue(
+                    operator,
+                    SubmitMediaIssueInput {
+                        media_file_id: file_id,
+                        reason,
+                        details: None,
+                        remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+                    },
+                )
+                .await
+                .expect("submit report");
+            if issue.status == scryer_domain::MediaIssueStatus::Pending {
+                app.approve_media_issue(operator, &issue.id)
+                    .await
+                    .expect("approve report");
+            }
+        }
+    };
+    let both = vec![series_file.clone(), movie_file.clone()];
+
+    report(
+        series_file.clone(),
+        scryer_domain::MediaIssueReason::Corrupted,
+    )
+    .await;
+    let marked = store
+        .marked_bad_file_ids(&both)
+        .await
+        .expect("marked files");
+    assert!(marked.contains(&series_file), "the reported name is marked");
+    assert!(
+        !marked.contains(&movie_file),
+        "the paired title's name for the same bytes is not marked"
+    );
+    assert!(
+        bad_file_gate_refuses_for_test(&app, &fixture.title.id, &series_path)
+            .await
+            .expect("series gate"),
+        "the series title refuses the content"
+    );
+    assert!(
+        !bad_file_gate_refuses_for_test(&app, &movie.id, &movie_path)
+            .await
+            .expect("movie gate"),
+        "the movie title's import gate is untouched"
+    );
+
+    report(
+        movie_file.clone(),
+        scryer_domain::MediaIssueReason::WrongContent,
+    )
+    .await;
+    let marked = store
+        .marked_bad_file_ids(&both)
+        .await
+        .expect("marked files");
+    assert!(marked.contains(&movie_file), "the movie's name is marked");
+    assert!(
+        !bad_file_gate_refuses_for_test(&app, &movie.id, &movie_path)
+            .await
+            .expect("movie gate"),
+        "a wrong-content mark gates nothing"
+    );
+    let records = ShowRepository::list_film_file_links_for_titles(
+        &ctx.shows,
+        &[fixture.title.id.clone(), movie.id.clone()],
+    )
+    .await
+    .expect("read the pair");
+    assert_eq!(records.len(), 1, "the pair is kept");
+    assert_eq!(records[0].state, FilmFileLinkState::Linked);
+    assert_eq!(records[0].movie_title_id, movie.id);
+}
+
 /// One synthetic series with three episodes in season one, a recorded title
 /// folder under a temp library root, and the season folder that holds files.
 struct ReassignFixture {
@@ -61,7 +1252,10 @@ async fn series_with_three_episodes(
 
 async fn reassign_fixture(ctx: &TestContext, name: &str, tvdb_id: &str) -> ReassignFixture {
     seed_typed_settings_definitions(ctx).await;
-    let media_root = tempfile::tempdir().expect("media root tempdir");
+    // Removing a reported file refuses symlinked ancestors, and macOS links
+    // its temp folder.
+    let base = std::fs::canonicalize(std::env::temp_dir()).expect("temp dir");
+    let media_root = tempfile::tempdir_in(base).expect("media root tempdir");
     configure_default_library_root(ctx, MediaFacet::Series, media_root.path()).await;
     let (title, episodes) = series_with_three_episodes(ctx, name, tvdb_id).await;
     let title_dir = media_root.path().join(format!("{name} (2024)"));

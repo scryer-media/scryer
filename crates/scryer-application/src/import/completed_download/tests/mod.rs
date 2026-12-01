@@ -385,7 +385,12 @@ impl ShowRepository for TestShowRepo {
         Err(AppError::Repository("not needed in test".into()))
     }
 
-    async fn set_collection_episodes_monitored(&self, _: &str, _: bool) -> AppResult<()> {
+    async fn set_collection_episodes_monitored(
+        &self,
+        _: &str,
+        _: bool,
+        _: scryer_domain::EpisodeSkipPolicy,
+    ) -> AppResult<()> {
         Ok(())
     }
 
@@ -1926,6 +1931,7 @@ fn build_episode_with_details(
     absolute_number: Option<&str>,
 ) -> Episode {
     Episode {
+        layout: None,
         id: id.to_string(),
         title_id: title_id.to_string(),
         collection_id: Some(collection_id.to_string()),
@@ -1998,6 +2004,9 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         client_id: "client-1".to_string(),
         client_type: "nzbget".to_string(),
         client_item: DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
+            client_job_protocol: None,
             id: Id::new().0,
             title_id: Some(title_id.to_string()),
             episode_id: None,
@@ -2046,6 +2055,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         facet: Some(facet.to_string()),
         source_title: Some(release_title.to_string()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: TitleMatchType::Submission,
@@ -2063,6 +2073,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         burned_by_import_gate: false,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     }
 }
 
@@ -2072,6 +2083,7 @@ fn build_completed_download(
     category: Option<&str>,
 ) -> CompletedDownload {
     CompletedDownload {
+        client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
         client_id: "client-1".to_string(),

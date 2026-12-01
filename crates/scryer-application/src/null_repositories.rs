@@ -1201,6 +1201,7 @@ impl MediaFileRepository for NullMediaFileRepository {
     async fn list_title_episode_progress_summaries(
         &self,
         _title_ids: &[String],
+        _aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>> {
         Ok(Vec::new())
     }
@@ -1208,6 +1209,7 @@ impl MediaFileRepository for NullMediaFileRepository {
     async fn list_collection_episode_progress_summaries(
         &self,
         _title_ids: &[String],
+        _aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<CollectionEpisodeProgressSummary>> {
         Ok(Vec::new())
     }
@@ -1258,17 +1260,6 @@ impl MediaFileRepository for NullMediaFileRepository {
         _primary_file_id: &str,
         _additional_file_ids: &[String],
     ) -> AppResult<()> {
-        Err(AppError::Repository(
-            "media file repository is not configured".to_string(),
-        ))
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        _title_id: &str,
-        _file_id: &str,
-        _episode_ids: &[String],
-    ) -> AppResult<bool> {
         Err(AppError::Repository(
             "media file repository is not configured".to_string(),
         ))
@@ -1893,6 +1884,7 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _due_before: DateTime<Utc>,
         _stale_before: DateTime<Utc>,
         _held_after: Option<DateTime<Utc>>,
+        _excluded_facets: &[scryer_domain::MediaFacet],
         _after: Option<&crate::LifecycleDueCursor>,
         _limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>> {
@@ -4271,6 +4263,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;
         current.default_landing_view = settings.default_landing_view;
+        current.hidden_facets = settings.hidden_facets;
         current.language = settings.language.flatten();
         current.table_columns = settings.table_columns.unwrap_or_default();
         Ok(current)
@@ -4754,7 +4747,12 @@ pub mod test_nulls {
         async fn update_collection(&self, _: &str, _: CollectionUpdate) -> AppResult<Collection> {
             Err(AppError::Repository("not configured".into()))
         }
-        async fn set_collection_episodes_monitored(&self, _: &str, _: bool) -> AppResult<()> {
+        async fn set_collection_episodes_monitored(
+            &self,
+            _: &str,
+            _: bool,
+            _: scryer_domain::EpisodeSkipPolicy,
+        ) -> AppResult<()> {
             Ok(())
         }
         async fn set_collections_monitored(&self, _: &[String], _: bool) -> AppResult<()> {

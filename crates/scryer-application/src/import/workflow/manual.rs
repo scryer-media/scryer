@@ -546,12 +546,20 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
             }
         }
     }
+    let job_protocol = crate::seeding_gate::job_protocol_for_client_item(
+        app,
+        None,
+        &locator,
+        completed.client_job_protocol,
+    )
+    .await;
     let _ = reconcile_terminal_download_cleanup(
         app,
         None,
         &completed.client_id,
         &completed.client_type,
         &completed.download_client_item_id,
+        job_protocol,
         library_id.as_deref(),
         Some(&facet),
         TrackedDownloadState::Imported,
@@ -1012,7 +1020,10 @@ fn followed_manual_import_entry(reading: PathReading) -> std::io::Result<(EntryK
 }
 
 /// The canonical path of a manual import source that must lie under
-/// `trusted_root`, with the size it read for that file. The root is read only
+/// `trusted_root`, with the size it read for that file. A link under the root
+/// whose target is a regular file outside it answers with the link's own
+/// location (its canonical parent joined with its name) instead, so the link
+/// is what gets imported. The root is read only
 /// when the source lies outside
 /// it: a source strictly under the resolved root proves the root is a
 /// directory, and a source that is the root is answered by its own reading.
@@ -1073,9 +1084,10 @@ fn canonical_manual_import_source_with_metadata(
             ),
         )
     };
-    let entry_inside_root = || -> AppResult<()> {
-        if source_entry_location_under_parent(source_path)?.starts_with(&canonical_trusted_root) {
-            return Ok(());
+    let entry_inside_root = || -> AppResult<PathBuf> {
+        let entry = source_entry_location_under_parent(source_path)?;
+        if entry.starts_with(&canonical_trusted_root) {
+            return Ok(entry);
         }
         Err(AppError::validation_refused(
             import_reason::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT,
@@ -1091,7 +1103,7 @@ fn canonical_manual_import_source_with_metadata(
             .map_err(root_error)?
         {
             (EntryKind::File, len) => Ok((canonical, len)),
-            (EntryKind::Directory, _) => entry_inside_root().and_then(|()| Err(not_file())),
+            (EntryKind::Directory, _) => entry_inside_root().and_then(|_| Err(not_file())),
             _ => Err(not_file_or_directory()),
         };
     }
@@ -1101,7 +1113,21 @@ fn canonical_manual_import_source_with_metadata(
             .0
         {
             EntryKind::File => Err(outside()),
-            EntryKind::Directory => entry_inside_root().and_then(|()| Err(outside())),
+            EntryKind::Directory => {
+                // An entry that sits under the root while its resolved path
+                // does not is a link out of the root, as mount-style download
+                // clients leave in their completed folder. A link to a regular
+                // file is accepted under the link's own location, so the
+                // importer receives the link and places it the way automatic
+                // import does. Every other target stays outside the root.
+                let entry = entry_inside_root()?;
+                match followed_manual_import_entry(disk.follow_blocking(&canonical))
+                    .map_err(file_error)?
+                {
+                    (EntryKind::File, len) => Ok((entry, len)),
+                    _ => Err(outside()),
+                }
+            }
             _ => Err(not_file_or_directory()),
         };
     }
@@ -1450,6 +1476,20 @@ async fn preview_manual_import(
         Vec::new()
     };
 
+    // A title laid out by community seasons names its files by the layout;
+    // index the laid-out episodes once so a file named that way is suggested
+    // directly.
+    let layout_episodes = if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        == scryer_domain::LibraryNumbering::Community
+    {
+        manual_import_layout_index(
+            available_episodes,
+            scryer_domain::library_layout_applied(&title.tags),
+        )
+    } else {
+        HashMap::new()
+    };
+
     // For each file, parse and attempt auto-match
     let mut previews = Vec::new();
     for candidate in &video_files {
@@ -1478,14 +1518,22 @@ async fn preview_manual_import(
         // Translate community anime numbering into the catalog's own before the
         // suggestion lookups, so a file named in per-cour numbering points at
         // the episode the user actually has. Inert without a bridge.
+        let layout_match = parsed
+            .episode
+            .as_ref()
+            .and_then(|episode| manual_import_layout_match(episode, &layout_episodes));
         let literal_parsed = parsed.clone();
-        let mut numbering = crate::anime_numbering::translate_release_numbering(
-            anime_numbering_bridge.as_ref(),
-            title,
-            available_episodes,
-            &mut parsed,
-            file_reference_date(path),
-        );
+        let mut numbering = if layout_match.is_some() {
+            crate::anime_numbering::NumberingResolution::Unchanged
+        } else {
+            crate::anime_numbering::translate_release_numbering(
+                anime_numbering_bridge.as_ref(),
+                title,
+                available_episodes,
+                &mut parsed,
+                file_reference_date(path),
+            )
+        };
         // A community season index can collide with an official season. The
         // recorded grab disambiguates that collision when every literal member
         // is inside its scope and the community reading is wholly outside it.
@@ -1530,8 +1578,8 @@ async fn preview_manual_import(
         // name.
         let quality = release_evidence_quality_for_title(path, release_evidence, title);
 
-        let mut suggested_episode_id = None;
-        let mut suggested_episode_label = None;
+        let mut suggested_episode_id = layout_match.map(|episode| episode.id.clone());
+        let mut suggested_episode_label = layout_match.map(manual_import_episode_label);
         let mut parsed_season = None;
         let mut parsed_episodes = Vec::new();
 
@@ -1546,7 +1594,7 @@ async fn preview_manual_import(
             if let Some(ep_num) = ep_meta
                 .episode_numbers
                 .first()
-                .filter(|_| !numbering_ambiguous)
+                .filter(|_| !numbering_ambiguous && suggested_episode_id.is_none())
             {
                 let ep_str = ep_num.to_string();
                 if let Ok(Some(episode)) = app
@@ -1960,6 +2008,79 @@ fn manual_import_absolute_match_label(episode: &scryer_domain::Episode, matched:
     }
 }
 
+/// Laid-out episodes by their layout season and episode. A pair two episodes
+/// claim is left out, so it never suggests either. Until `layout_applied`, a
+/// pair the official numbering gives to a different episode is left out too:
+/// a file may still carry its official numbers, so it goes through the usual
+/// translation and ambiguity handling instead.
+fn manual_import_layout_index(
+    episodes: &[scryer_domain::Episode],
+    layout_applied: bool,
+) -> HashMap<(u32, u32), &scryer_domain::Episode> {
+    let mut index = HashMap::new();
+    let mut ambiguous = HashSet::new();
+    for episode in episodes {
+        let Some(layout) = episode.layout.as_ref() else {
+            continue;
+        };
+        let (Ok(season), Ok(number)) = (
+            u32::try_from(layout.season_number),
+            u32::try_from(layout.episode_number),
+        ) else {
+            continue;
+        };
+        if season == 0 || number == 0 {
+            continue;
+        }
+        if index.insert((season, number), episode).is_some() {
+            ambiguous.insert((season, number));
+        }
+    }
+    for key in ambiguous {
+        index.remove(&key);
+    }
+    if !layout_applied && !index.is_empty() {
+        for episode in episodes {
+            if let Some(pair) = scryer_domain::official_episode_pair(episode)
+                && index
+                    .get(&pair)
+                    .is_some_and(|laid_out| laid_out.id != episode.id)
+            {
+                index.remove(&pair);
+            }
+        }
+    }
+    index
+}
+
+/// The laid-out episode a file name points at: its first episode, when every
+/// episode number the name carries is laid out. A file naming one number
+/// that is not laid out goes through the usual translation instead, so a
+/// multi-episode file is never matched on its first number alone.
+fn manual_import_layout_match<'a>(
+    parsed: &crate::ParsedEpisodeMetadata,
+    index: &HashMap<(u32, u32), &'a scryer_domain::Episode>,
+) -> Option<&'a scryer_domain::Episode> {
+    if index.is_empty()
+        || parsed.full_season
+        || parsed.is_partial_season
+        || parsed.is_multi_season
+        || parsed.is_series_pack
+        || parsed.special_kind.is_some()
+    {
+        return None;
+    }
+    let season = parsed.season.filter(|season| *season > 0)?;
+    let (first, rest) = parsed.episode_numbers.split_first()?;
+    if rest
+        .iter()
+        .any(|number| !index.contains_key(&(season, *number)))
+    {
+        return None;
+    }
+    index.get(&(season, *first)).copied()
+}
+
 fn manual_import_episode_label(episode: &scryer_domain::Episode) -> String {
     if let Some(absolute) = episode
         .absolute_number
@@ -2277,6 +2398,7 @@ pub async fn begin_manual_import_selection(
         candidates.push(crate::ManualImportSelectionCandidate {
             id: candidate_id.clone(),
             canonical_path: canonical_path.clone(),
+            size_bytes: Some(file.size_bytes),
         });
         files.push(ManualImportSelectionFilePreview {
             candidate_id,
@@ -3177,6 +3299,7 @@ async fn execute_manual_series_movie_import(
         crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
         mapping.disc_selection.as_ref(),
         release_evidence.release_listing_json(),
+        &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
     )
     .await
     {
@@ -3219,6 +3342,7 @@ async fn execute_manual_series_movie_import(
         season_folder_template,
         specials_folder_template,
         0,
+        None,
     )
     .join(rendered_filename);
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
@@ -3861,8 +3985,13 @@ async fn execute_manual_import_with_release_evidence_inner(
     // Indexes into `results` of files whose importer already emitted Import
     // Complete for them; the manual-level event covers only the rest.
     let mut self_notified_results: HashSet<usize> = HashSet::new();
+    // How each file this manual import landed was placed, by its index into
+    // `results`.
+    let mut result_placements: HashMap<usize, scryer_domain::ImportFilePlacement> =
+        HashMap::new();
     let placed_files =
         DownloadPlacedFiles::load_for_manual_import(app, import_id, completed).await?;
+    let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&title.id);
 
     for (mapping_index, mapping) in files.iter().enumerate() {
         let source = stored_path_to_path_buf(&mapping.file_path);
@@ -4192,6 +4321,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             false,
             mapping.disc_selection.as_ref(),
             &placed_files,
+            &bad_files,
         )
         .await
         {
@@ -4202,6 +4332,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 size_bytes,
                 source_cleanup,
                 previous_path,
+                placement,
                 destination_permit: _destination_permit,
                 ..
             }) => {
@@ -4255,6 +4386,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                     imported_size_bytes =
                         Some(imported_size_bytes.unwrap_or(0).saturating_add(size_bytes));
                 }
+                result_placements.insert(results.len(), placement);
                 results.push(manual_import_file_result(
                     mapping,
                     true,
@@ -4464,6 +4596,12 @@ async fn execute_manual_import_with_release_evidence_inner(
                 episode_ids,
                 size_bytes: imported_size_bytes,
                 upgrade: upgrade_imported,
+                file_placements: (0..results.len())
+                    .filter(|index| {
+                        results[*index].success && !self_notified_results.contains(index)
+                    })
+                    .filter_map(|index| result_placements.remove(&index))
+                    .collect(),
             }),
         ))
         .await?;
@@ -4882,6 +5020,7 @@ impl QueuedManualImportOutcome {
             link_type: None,
             error_message: None,
             release_burned: false,
+            release_refused: false,
             started_at: now,
             completed_at: now,
             upgrade: false,
@@ -5232,6 +5371,7 @@ mod manual_preview_suggestion_tests {
 
     fn episode_for_label(absolute_number: Option<&str>) -> scryer_domain::Episode {
         scryer_domain::Episode {
+            layout: None,
             id: "episode-19".to_string(),
             title_id: "title-1".to_string(),
             collection_id: Some("season-1".to_string()),
@@ -5948,33 +6088,100 @@ mod manual_source_validation_tests {
         let error = validate_manual_import_source_under_trusted_root(&link, &trusted_root)
             .expect_err("symlink path outside root should be rejected");
 
-        assert!(
-            error
-                .to_string()
-                .contains("file path is outside the trusted source root")
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT)
+        );
+    }
+
+    /// A mount-style download client leaves a link in its completed folder
+    /// that points into a separate mount. The link sits under the root, so it
+    /// is accepted, and it answers with the link's own location rather than
+    /// the target, so the link is what reaches the importer.
+    #[test]
+    fn manual_import_source_validation_accepts_link_under_root_to_file_outside_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().join("downloads");
+        let mount = dir.path().join("mount");
+        std::fs::create_dir_all(&root).expect("create root");
+        std::fs::create_dir_all(&mount).expect("create mount");
+        let target = mount.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::fs::write(&target, b"video").expect("write target");
+        let link = root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+        let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
+
+        let (path, len) = canonical_manual_import_source_with_metadata(&link, &trusted_root)
+            .expect("link under root to a file outside it should validate");
+
+        assert_eq!(path, trusted_root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv"));
+        assert_eq!(len, 5);
+        // The returned location validates again, as it does when a stored
+        // selection is executed.
+        assert_eq!(
+            canonical_manual_import_source_with_metadata(&path, &trusted_root)
+                .expect("returned location revalidates")
+                .0,
+            path
         );
     }
 
     #[test]
-    fn manual_import_source_validation_rejects_symlink_target_outside_root() {
+    fn manual_import_source_validation_rejects_regular_file_outside_root() {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path().join("downloads");
         let outside = dir.path().join("outside");
         std::fs::create_dir_all(&root).expect("create root");
         std::fs::create_dir_all(&outside).expect("create outside");
-        let target = outside.join("movie.mkv");
-        std::fs::write(&target, b"video").expect("write target");
-        let link = root.join("linked.mkv");
-        std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+        let file = outside.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::fs::write(&file, b"video").expect("write file");
+        let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
+
+        let error = validate_manual_import_source_under_trusted_root(&file, &trusted_root)
+            .expect_err("regular file outside root should be rejected");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT)
+        );
+    }
+
+    #[test]
+    fn manual_import_source_validation_rejects_link_under_root_to_directory_outside_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().join("downloads");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(&root).expect("create root");
+        std::fs::create_dir_all(&outside).expect("create outside");
+        let link = root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::os::unix::fs::symlink(&outside, &link).expect("create symlink");
         let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
 
         let error = validate_manual_import_source_under_trusted_root(&link, &trusted_root)
-            .expect_err("symlink target outside root should be rejected");
+            .expect_err("link to a directory outside root should be rejected");
 
-        assert!(
-            error
-                .to_string()
-                .contains("file is outside the trusted source root")
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT)
+        );
+    }
+
+    #[test]
+    fn manual_import_source_validation_rejects_dangling_link() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().join("downloads");
+        std::fs::create_dir_all(&root).expect("create root");
+        let link = root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
+        std::os::unix::fs::symlink(dir.path().join("missing.mkv"), &link)
+            .expect("create symlink");
+        let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
+
+        let error = validate_manual_import_source_under_trusted_root(&link, &trusted_root)
+            .expect_err("dangling link should be rejected");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::FILE_NOT_FOUND)
         );
     }
 }

@@ -1959,6 +1959,7 @@ pub(super) fn empty_library_settings_override() -> LibrarySettingsOverrideDraft 
         metadata_language: None,
         use_season_folders: None,
         default_monitor_type: None,
+        default_title_tags: None,
         quality_profile_id: None,
         request_quality_profile_ids: None,
         scoring_persona: None,
@@ -2079,6 +2080,9 @@ pub(super) fn queue_history_fixture_item(
     last_updated_at: i64,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: download_client_item_id.to_string(),
         title_id: Some("title-1".to_string()),
         episode_id: None,
@@ -2128,6 +2132,7 @@ pub(super) fn completed_download_fixture_item(
     dest_dir: &str,
 ) -> CompletedDownload {
     CompletedDownload {
+        client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
         client_id: "primary".to_string(),
@@ -2235,6 +2240,9 @@ pub(super) fn failed_history_item(
     title_name: &str,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: download_client_item_id.to_string(),
         title_id: None,
         episode_id: None,
@@ -2436,6 +2444,7 @@ pub(super) async fn seed_anime_season_wanted_for_acquisition(
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),

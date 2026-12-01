@@ -2,6 +2,7 @@ import { Check, Download, X } from "lucide-react";
 import { DownloadClientConfigField } from "@/components/common/download-client-config-field";
 import { DownloadClientRemotePathMappingsField } from "@/components/common/download-client-remote-path-mappings-field";
 import { PluginVisualLabel } from "@/components/common/plugin-visual";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   SetupBackButton,
@@ -31,16 +32,22 @@ import type {
 import {
   buildWeaverApiKeyUrl,
   downloadClientConfigFieldValue,
-  FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS,
+  downloadClientConnectionTestBlocker,
+  hasMissingRequiredDownloadClientConfigValue,
+  isBetaDownloadClientType,
+  isHostlessDownloadClientType,
+  localizedDownloadClientConfigFields,
 } from "@/lib/utils/download-clients";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import * as React from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 function DownloadClientTypeOptionContent({
+  t,
   typeValue,
   label,
 }: {
+  t: (key: string) => string;
   typeValue: string;
   label: string;
 }) {
@@ -48,7 +55,18 @@ function DownloadClientTypeOptionContent({
     <PluginVisualLabel
       providerType={typeValue}
       pluginType="download_client"
-      label={label}
+      label={
+        isBetaDownloadClientType(typeValue) ? (
+          <span className="inline-flex items-center gap-2">
+            {label}
+            <Badge tone="warning" className="text-[11px]">
+              {t("settings.pluginBeta")}
+            </Badge>
+          </span>
+        ) : (
+          label
+        )
+      }
     />
   );
 }
@@ -93,8 +111,12 @@ export function SetupDownloadClientView({
   const [isFilesystemPathMappingOpen, setIsFilesystemPathMappingOpen] =
     React.useState(() => draft.remotePathMappings.trim().length > 0);
   const normalizedClientType = draft.clientType.trim().toLowerCase();
-  const dynamicConfigFields = configFields.filter(
-    (field) => !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key),
+  // Rendered as Settings renders them; a hostless client has no address.
+  const isHostless = isHostlessDownloadClientType(normalizedClientType);
+  const dynamicConfigFields = localizedDownloadClientConfigFields(
+    normalizedClientType,
+    configFields,
+    t,
   );
   const selectedFieldKeys = new Set(configFields.map((field) => field.key));
   const hasDescriptorApiKeyField =
@@ -132,8 +154,8 @@ export function SetupDownloadClientView({
   }, [areRemotePathMappingsValid, draft.remotePathMappings]);
 
   const canTest =
-    draft.name.trim().length > 0 &&
-    draft.host.trim().length > 0 &&
+    downloadClientConnectionTestBlocker(draft) === null &&
+    !hasMissingRequiredDownloadClientConfigValue(draft, configFields) &&
     areRemotePathMappingsValid;
   const canProceed = saved && areRemotePathMappingsValid;
 
@@ -163,6 +185,7 @@ export function SetupDownloadClientView({
             <SelectTrigger id="setup-download-client-type" className="w-full">
               <SelectValue aria-label={selectedDownloadClientLabel}>
                 <DownloadClientTypeOptionContent
+                  t={t}
                   typeValue={draft.clientType}
                   label={selectedDownloadClientLabel}
                 />
@@ -176,6 +199,7 @@ export function SetupDownloadClientView({
                   textValue={option.label}
                 >
                   <DownloadClientTypeOptionContent
+                    t={t}
                     typeValue={option.value}
                     label={option.label}
                   />
@@ -184,46 +208,50 @@ export function SetupDownloadClientView({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2 md:col-span-2 md:grid-cols-[minmax(0,1fr)_8rem]">
-          <div className="space-y-2">
-            <Label htmlFor="setup-download-client-host">
-              {t("settings.host")}
-            </Label>
-            <Input
-              id="setup-download-client-host"
-              value={draft.host}
-              onChange={(e) => onDraftChange({ host: e.target.value })}
-              placeholder="192.168.1.100"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="setup-download-client-port">
-              {t("settings.port")}
-            </Label>
-            <Input
-              id="setup-download-client-port"
-              {...integerInputProps}
-              className="w-24"
-              value={draft.port}
-              onChange={(e) =>
-                onDraftChange({ port: sanitizeDigits(e.target.value) })
-              }
-              placeholder="8080"
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2 md:col-span-2">
-          <Checkbox
-            id="setup-download-client-ssl"
-            checked={draft.useSsl}
-            onCheckedChange={(checked) =>
-              onDraftChange({ useSsl: checked === true })
-            }
-          />
-          <Label htmlFor="setup-download-client-ssl" className="text-sm">
-            SSL
-          </Label>
-        </div>
+        {isHostless ? null : (
+          <>
+            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2 md:col-span-2 md:grid-cols-[minmax(0,1fr)_8rem]">
+              <div className="space-y-2">
+                <Label htmlFor="setup-download-client-host">
+                  {t("settings.host")}
+                </Label>
+                <Input
+                  id="setup-download-client-host"
+                  value={draft.host}
+                  onChange={(e) => onDraftChange({ host: e.target.value })}
+                  placeholder="192.168.1.100"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="setup-download-client-port">
+                  {t("settings.port")}
+                </Label>
+                <Input
+                  id="setup-download-client-port"
+                  {...integerInputProps}
+                  className="w-24"
+                  value={draft.port}
+                  onChange={(e) =>
+                    onDraftChange({ port: sanitizeDigits(e.target.value) })
+                  }
+                  placeholder="8080"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2 md:col-span-2">
+              <Checkbox
+                id="setup-download-client-ssl"
+                checked={draft.useSsl}
+                onCheckedChange={(checked) =>
+                  onDraftChange({ useSsl: checked === true })
+                }
+              />
+              <Label htmlFor="setup-download-client-ssl" className="text-sm">
+                SSL
+              </Label>
+            </div>
+          </>
+        )}
         {showApiKey && (
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="setup-download-client-api-key">

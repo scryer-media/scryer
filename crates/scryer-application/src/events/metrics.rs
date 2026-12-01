@@ -281,6 +281,9 @@ fn payload_title(payload: &DomainEventPayload) -> Option<&TitleContextSnapshot> 
         DomainEventPayload::MediaFileAnalyzed(data) => Some(&data.title),
         DomainEventPayload::MediaFileRenamed(data) => Some(&data.title),
         DomainEventPayload::MediaFileReassigned(data) => Some(&data.title),
+        DomainEventPayload::FilmFileLinked(data)
+        | DomainEventPayload::FilmFileLinkBroken(data)
+        | DomainEventPayload::FilmFileLinkCleared(data) => Some(&data.title),
         DomainEventPayload::MediaFileDeleted(data) => Some(&data.title),
         DomainEventPayload::MediaFileRestored(data) => Some(&data.title),
         DomainEventPayload::MediaFileUpgraded(data) => Some(&data.title),
@@ -496,6 +499,7 @@ mod tests {
             episode_ids: Vec::new(),
             size_bytes,
             upgrade: false,
+            file_placements: Vec::new(),
         }
     }
 
@@ -513,6 +517,7 @@ mod tests {
             reason: None,
             skip_reason,
             episode_ids: Vec::new(),
+            reason_code: None,
         }
     }
 
@@ -557,6 +562,9 @@ mod tests {
             skipped: 2,
             unmatched: 3,
             relinked: 0,
+            arr_files_direct: 0,
+            arr_files_from_history: 0,
+            arr_files_conflicted: 0,
         }
     }
 
@@ -581,6 +589,9 @@ mod tests {
 
     fn queue_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            supports_pause: true,
+            supports_resume: true,
+            client_job_protocol: None,
             id: "queue-1".to_string(),
             title_id: None,
             episode_id: None,
@@ -1023,6 +1034,10 @@ mod tests {
                     subtitle_path: None,
                     language: None,
                     provider: None,
+                    media_file_id: None,
+                    episode_ids: Vec::new(),
+                    sync_applied: None,
+                    sync_offset_ms: None,
                 },
             )),
             event(DomainEventPayload::SubtitleSearchFailed(
@@ -1030,6 +1045,8 @@ mod tests {
                     title: title_snapshot(MediaFacet::Series),
                     language: None,
                     reason: None,
+                    media_file_id: None,
+                    episode_ids: Vec::new(),
                 },
             )),
             event(DomainEventPayload::ReleaseBlocklisted(
@@ -1293,11 +1310,17 @@ mod tests {
                 subtitle_path: None,
                 language: None,
                 provider: None,
+                media_file_id: None,
+                episode_ids: Vec::new(),
+                sync_applied: None,
+                sync_offset_ms: None,
             }),
             DomainEventPayload::SubtitleSearchFailed(SubtitleSearchFailedEventData {
                 title: title.clone(),
                 language: None,
                 reason: None,
+                media_file_id: None,
+                episode_ids: Vec::new(),
             }),
             DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
                 session_id: "session-1".to_string(),

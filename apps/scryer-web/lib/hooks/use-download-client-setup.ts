@@ -14,14 +14,17 @@ import {
   DEFAULT_PORT_FOR_CLIENT_TYPE,
 } from "@/lib/constants/download-clients";
 import {
-  buildDownloadClientConfigValues,
   buildDownloadClientTypeOptions,
   defaultDownloadClientConfigValuesForFields,
   ensureDownloadClientTypeOption,
-  isHostlessDownloadClientType,
   normalizeDownloadClientType,
+  setupWizardDownloadClientTypeOptions,
 } from "@/lib/utils/download-clients";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
+import {
+  setupDownloadClientCreateInput,
+  setupDownloadClientTestInput,
+} from "@/lib/utils/setup-download-client-input";
 import type {
   DownloadClientDraft,
   DownloadClientTypeOption,
@@ -43,9 +46,7 @@ export function useDownloadClientSetup({
   const [dcTypeOptions, setDcTypeOptions] = useState<
     DownloadClientTypeOption[]
   >(() =>
-    buildDownloadClientTypeOptions([]).filter(
-      (option) => !isHostlessDownloadClientType(option.value),
-    ),
+    setupWizardDownloadClientTypeOptions(buildDownloadClientTypeOptions([])),
   );
   const [dcLocalPathStyle, setDcLocalPathStyle] = useState<
     LocalPathStyle | undefined
@@ -56,6 +57,7 @@ export function useDownloadClientSetup({
   );
   const [dcSaving, setDcSaving] = useState(false);
   const [dcSaved, setDcSaved] = useState(false);
+  const [dcSavedName, setDcSavedName] = useState<string | null>(null);
   const [dcError, setDcError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -141,6 +143,7 @@ export function useDownloadClientSetup({
 
       setDcDraft(next);
       setDcSaved(false);
+      setDcSavedName(null);
       setDcTestResult(null);
       setDcError(null);
     },
@@ -155,13 +158,7 @@ export function useDownloadClientSetup({
     try {
       const { data, error } = await client
         .mutation(testDownloadClientConnectionMutation, {
-          input: {
-            clientType: dcDraft.clientType,
-            config: buildDownloadClientConfigValues(
-              dcDraft,
-              selectedDcConfigFields,
-            ),
-          },
+          input: setupDownloadClientTestInput(dcDraft, selectedDcConfigFields),
         })
         .toPromise();
       if (error) throw error;
@@ -181,24 +178,18 @@ export function useDownloadClientSetup({
   const saveDownloadClient = useCallback(async () => {
     setDcSaving(true);
     setDcError(null);
-    const name = dcDraft.name.trim();
-    const config = buildDownloadClientConfigValues(
+    const input = setupDownloadClientCreateInput(
       dcDraft,
       selectedDcConfigFields,
     );
+    const { name } = input;
     try {
       const { error } = await client
-        .mutation(createDownloadClientMutation, {
-          input: {
-            name,
-            clientType: dcDraft.clientType,
-            config,
-            isEnabled: true,
-          },
-        })
+        .mutation(createDownloadClientMutation, { input })
         .toPromise();
       if (!error) {
         setDcSaved(true);
+        setDcSavedName(name);
         return;
       }
 
@@ -224,17 +215,12 @@ export function useDownloadClientSetup({
 
       const { error: updateError } = await client
         .mutation(updateDownloadClientMutation, {
-          input: {
-            id: match.id,
-            name,
-            clientType: dcDraft.clientType,
-            config,
-            isEnabled: true,
-          },
+          input: { id: match.id, ...input },
         })
         .toPromise();
       if (updateError) throw updateError;
       setDcSaved(true);
+      setDcSavedName(name);
     } catch (err) {
       setDcError(
         userFacingGraphQlErrorMessage(err, t("error.fallback.failedToSave"), t),
@@ -251,13 +237,7 @@ export function useDownloadClientSetup({
     try {
       const { data, error } = await client
         .mutation(testDownloadClientConnectionMutation, {
-          input: {
-            clientType: dcDraft.clientType,
-            config: buildDownloadClientConfigValues(
-              dcDraft,
-              selectedDcConfigFields,
-            ),
-          },
+          input: setupDownloadClientTestInput(dcDraft, selectedDcConfigFields),
         })
         .toPromise();
       if (error) throw error;
@@ -293,6 +273,7 @@ export function useDownloadClientSetup({
     dcTestResult,
     dcSaving,
     dcSaved,
+    dcSavedName,
     dcError,
     handleDcDraftChange,
     testDownloadClient,

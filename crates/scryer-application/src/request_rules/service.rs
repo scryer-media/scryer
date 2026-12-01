@@ -15,8 +15,8 @@ use scryer_domain::{
     AppPermission, ExternalId, Id, MediaFacet, RequestRuleRevision, RequestRuleSet, User,
 };
 use scryer_rules::diagnostic_codes::{
-    RULE_AUDIO_LANGUAGE_UNKNOWN, RULE_MONITOR_UNSUPPORTED, RULE_QUALITY_PROFILE_AMBIGUOUS,
-    RULE_QUALITY_PROFILE_UNKNOWN,
+    RULE_AUDIO_LANGUAGE_UNKNOWN, RULE_MONITOR_SEASONS_UNSUPPORTED, RULE_MONITOR_UNSUPPORTED,
+    RULE_QUALITY_PROFILE_AMBIGUOUS, RULE_QUALITY_PROFILE_UNKNOWN,
 };
 use scryer_rules::policy::{MAX_TAGS, TagProblem, tag_problem};
 use scryer_rules::request::{
@@ -90,6 +90,35 @@ pub struct RequestRuleSample {
     pub required_audio_languages: Option<Vec<String>>,
     /// `None` leaves it to the library.
     pub preferred_audio_languages: Option<Vec<String>>,
+    /// The sample bad-file report a report rule is previewed against. A
+    /// request rule ignores it; a report rule without one sees
+    /// [`RequestRuleReportSample::default`].
+    pub report: Option<RequestRuleReportSample>,
+}
+
+/// A hypothetical bad-file report for previewing a report rule. Nothing is
+/// read from a real file.
+#[derive(Clone, Debug)]
+pub struct RequestRuleReportSample {
+    pub reason: scryer_domain::MediaIssueReason,
+    pub remediation: scryer_domain::MediaIssueRemediation,
+    /// True for a file from a known grab.
+    pub grabbed: bool,
+    pub has_details: bool,
+    /// `None` previews the fact as unknown.
+    pub reporter_requested_media: Option<bool>,
+}
+
+impl Default for RequestRuleReportSample {
+    fn default() -> Self {
+        Self {
+            reason: scryer_domain::MediaIssueReason::Corrupted,
+            remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+            grabbed: true,
+            has_details: true,
+            reporter_requested_media: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -160,6 +189,12 @@ pub struct RequestRulePreviewResult {
     pub input_json: String,
     /// True when the sample's metadata could not be fully established.
     pub metadata_partial: bool,
+    /// What a report rule said about the sample report; `None` for a request
+    /// rule.
+    pub report_vote: Option<scryer_rules::request::RequestReportVote>,
+    /// What submitting the sample report would do with this rule alone;
+    /// `None` for a request rule.
+    pub report_outcome: Option<crate::request_rules::ReportVerdict>,
 }
 
 /// A rule set with its current revision; a missing revision is a repository
@@ -580,6 +615,19 @@ impl AppUseCase {
                 )
             })?;
 
+        if crate::request_rules::RequestRuleKind::of_source(&policy.rego_source, &policy.id)
+            == crate::request_rules::RequestRuleKind::Report
+        {
+            return self
+                .preview_report_rule(
+                    &policy,
+                    &requester,
+                    &library,
+                    sample.report.unwrap_or_default(),
+                )
+                .await;
+        }
+
         let external_ids =
             crate::media_requests::normalize_media_request_external_ids(sample.external_ids)?;
         let (snapshot, enriched_ids) = if external_ids.is_empty() {
@@ -732,6 +780,131 @@ impl AppUseCase {
             error,
             input_json,
             metadata_partial,
+            report_vote: None,
+            report_outcome: None,
+        })
+    }
+
+    /// Preview a report rule against a sample report: the vote, and what
+    /// submitting that report would do if this were the only report rule.
+    async fn preview_report_rule(
+        &self,
+        policy: &RequestPolicy,
+        requester: &User,
+        library: &scryer_domain::Library,
+        sample: RequestRuleReportSample,
+    ) -> AppResult<RequestRulePreviewResult> {
+        use crate::request_rules::arbitration::{ScopedError, ScopedVote, arbitrate_report};
+
+        let evaluated_at = Utc::now();
+        let requester_doc = self
+            .request_requester_doc(requester, &library.id, evaluated_at)
+            .await?;
+        let report = scryer_rules::request::RequestReportDoc {
+            reason: sample.reason.as_str().to_string(),
+            remediation: sample.remediation.as_str().to_string(),
+            provenance: if sample.grabbed { "grabbed" } else { "unknown" }.to_string(),
+            has_details: sample.has_details,
+            title_id: "sample-title".to_string(),
+            media_file_id: "sample-media-file".to_string(),
+            affected_episode_ids: Vec::new(),
+            affected_series_movie_link_ids: Vec::new(),
+            facts: scryer_rules::request::RequestReportFactsDoc {
+                reporter_requested_media: match sample.reporter_requested_media {
+                    Some(value) => scryer_rules::request::Observation::known(value),
+                    None => scryer_rules::request::Observation::unknown(
+                        crate::request_rules::facts::fact_reason::NOT_YET_COLLECTED,
+                    ),
+                },
+            },
+        };
+        let input = crate::request_rules::report::build_report_input(
+            evaluated_at,
+            requester_doc,
+            library,
+            report,
+        );
+        let input_json = serde_json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
+
+        let source_content_hash = content_hash(&policy.rego_source);
+        let engine = RequestRulesEngine::build(std::slice::from_ref(policy)).map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::request_rules::COMPILE_FAILED,
+                format!("rule failed to compile: {error}"),
+            )
+        })?;
+        let mut evaluator = engine.evaluator();
+        let outcome = evaluator.evaluate(&input).map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::request_rules::RULE_EVALUATION_FAILED,
+                format!("rule evaluation failed: {error}"),
+            )
+        })?;
+
+        let votes: Vec<ScopedVote> = outcome
+            .records
+            .iter()
+            .map(|record| ScopedVote {
+                rule_set_id: record.rule_set_id.clone(),
+                rule_set_name: record.rule_set_name.clone(),
+                revision_number: 0,
+                content_hash: source_content_hash.clone(),
+                decision: record.decision.clone(),
+            })
+            .collect();
+        let mut errors: Vec<ScopedError> = outcome
+            .errors
+            .iter()
+            .map(|failure| ScopedError {
+                rule_set_id: failure.rule_set_id.clone(),
+                rule_set_name: failure.rule_set_name.clone(),
+                revision_number: 0,
+                content_hash: source_content_hash.clone(),
+                message: failure.message.clone(),
+            })
+            .collect();
+        if votes.is_empty() && errors.is_empty() {
+            errors.push(ScopedError {
+                rule_set_id: policy.id.clone(),
+                rule_set_name: policy.name.clone(),
+                revision_number: 0,
+                content_hash: source_content_hash.clone(),
+                message: "rule produced no decision".to_string(),
+            });
+        }
+        let verdict = arbitrate_report(&votes, &errors).verdict;
+        let record = outcome.records.first();
+        Ok(RequestRulePreviewResult {
+            rule_set_id: policy.id.clone(),
+            source_content_hash,
+            evaluated_at,
+            vote: record.map(|record| record.decision.vote),
+            held: record.is_some_and(|record| record.decision.held),
+            reasons: record
+                .map(|record| {
+                    record
+                        .decision
+                        .reason_codes
+                        .iter()
+                        .map(|code| RequestDecisionReason {
+                            code: code.clone(),
+                            rule_name: record.rule_set_name.clone(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            tags: Vec::new(),
+            undefined_tags: Vec::new(),
+            shaping: RequestShaping::default(),
+            notify: record.and_then(|record| record.decision.notify.clone()),
+            error: record
+                .is_none()
+                .then(|| errors.first().map(|error| error.message.clone()))
+                .flatten(),
+            input_json,
+            metadata_partial: false,
+            report_vote: record.map(|record| record.decision.report_vote),
+            report_outcome: Some(verdict),
         })
     }
 
@@ -848,8 +1021,26 @@ impl AppUseCase {
         }
 
         let monitors = scan.literals(RequestActionHead::SetMonitor);
+        let seasons = scan.numbers(RequestActionHead::SetMonitorSeasons);
+        let facets = if monitors.is_empty() && seasons.is_empty() {
+            Vec::new()
+        } else {
+            self.request_rule_scope_facets(library_ids).await?
+        };
+        if let Some(first) = seasons.first()
+            && !facets
+                .iter()
+                .any(|facet| !matches!(facet, MediaFacet::Movie))
+        {
+            diagnostics.push(ValidationDiagnostic {
+                code: RULE_MONITOR_SEASONS_UNSUPPORTED,
+                message: "no library this rule applies to has seasons; set_monitor_seasons only applies to series and anime".to_string(),
+                line: Some(first.line),
+                column: Some(first.column),
+                path: Some(RequestActionHead::SetMonitorSeasons.rule_name().to_string()),
+            });
+        }
         if !monitors.is_empty() {
-            let facets = self.request_rule_scope_facets(library_ids).await?;
             for literal in monitors {
                 if !facets
                     .iter()
@@ -990,9 +1181,10 @@ pub(crate) fn quality_profiles_named<'a>(
 /// the facet does not accept it. The accepted values are the monitoring
 /// choices a library of that facet may hold as its default, so a movie takes
 /// only `monitored` or `unmonitored` and a series or anime takes only the
-/// episode choices. A rule never selects seasons or movies, so `advanced` is
-/// refused for every facet. A requester's own pick is checked elsewhere and
-/// is not narrowed by this.
+/// episode choices. `advanced` is refused for every facet: a rule picks
+/// seasons only through `set_monitor_seasons`, which carries the selection
+/// `advanced` needs. A requester's own pick is checked elsewhere and is not
+/// narrowed by this.
 pub(crate) fn shaping_monitor_for_facet(facet: &MediaFacet, monitor: &str) -> Option<String> {
     let normalized =
         crate::media_requests::normalize_requested_monitor_type(facet, Some(monitor.to_string()))

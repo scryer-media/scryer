@@ -4,6 +4,9 @@ const ru: LocaleDictionary = {
   "settings.defaultMonitorType": "Отслеживание новых тайтлов по умолчанию",
   "settings.defaultMonitorTypeHelp":
     "Начальный выбор при добавлении или запросе тайтла. Существующие тайтлы и подписки на списки не меняются.",
+  "settings.libraryDefaultTitleTags": "Теги для новых тайтлов",
+  "settings.libraryDefaultTitleTagsHelp":
+    "Добавляются к каждому тайтлу, добавленному в эту библиотеку вручную, из списка или при одобрении запроса. Тайтлы, найденные сканированием библиотеки, и уже добавленные тайтлы не меняются.",
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Эта версия Prowlarr не поддерживается. Обновите Prowlarr до версии 2.0 или новее.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -61,6 +64,28 @@ const ru: LocaleDictionary = {
     "Структура медиафайла повреждена. Проверьте исходный файл перед импортом.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Медиафайл зашифрован, и его не удалось проверить.",
+  "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
+    "Этот файл помечен плохим для тайтла, поэтому он не импортирован.",
+  "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
+    "Не удалось проверить плохие файлы тайтла, поэтому импорт ждёт проверки.",
+  "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
+    "Это заменило бы файл, помеченный плохим для тайтла, поэтому действие ждёт проверки.",
+  "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
+    "Этот отчёт не подходит для выбранного действия.",
+  "error.reason.MEDIA_RECYCLE_FAILED": "Не удалось удалить файл.",
+  "error.reason.MEDIA_DETAILS_TOO_LONG":
+    "Описание слишком длинное. Не более 4096 символов.",
+  "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
+    "Опишите проблему, если выбрана причина «Другое».",
+  "error.reason.MEDIA_REASON_UNKNOWN": "Эта причина отчёта не распознана.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
+    "У файла есть другие жёсткие ссылки, поэтому удаление его не освободит. Пометьте его плохим.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
+    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки. Удалите оба имени или отмените.",
+  "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
+    "Удаление файла по отчёту не поддерживается на этой платформе. Пометьте его плохим.",
+  "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
+    "Этот элемент — файл, помеченный плохим для своего тайтла. Подтвердите, чтобы восстановить его и снять пометку.",
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer не может подключиться к шлюзу метаданных, поскольку системные часы расходятся более чем на 5 минут. Синхронизируйте системные часы и перезапустите Scryer.",
@@ -109,9 +134,72 @@ const ru: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "Соединений на хост",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "Сколько загрузок могут одновременно получать данные с одного сервера (от 1 до 8).",
-  "settings.downloadClientHttpBandwidthLimit": "Ограничение скорости (КБ/с)",
+  "settings.downloadClientHttpBandwidthLimit": "Ограничение скорости (КиБ/с)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
+    "Ограничивает загрузку на этот компьютер; общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
+  "settings.downloadClientTorboxApiKey": "API-токен",
+  "settings.downloadClientTorboxApiKeyHelp": "API-токен учётной записи TorBox.",
+  "settings.downloadClientTorboxCachedOnly": "Только из кэша",
+  "settings.downloadClientTorboxCachedOnlyHelp":
+    "Отклонять загрузки, которых ещё нет в кэше TorBox.",
+  "httpRelease.refusal.filePathInvalid":
+    "У файла этой загрузки путь, который нельзя сохранить в её папке загрузки.",
+  "httpRelease.refusal.tooManyFiles":
+    "В этой загрузке больше файлов, чем может содержать одна загрузка.",
+  "httpRelease.refusal.linkKeyInvalid":
+    "У файла этой загрузки нет пригодной ссылки.",
+  "httpRelease.refusal.linkSourceUnavailable":
+    "Файлу этой загрузки нужна ссылка, которую этот загрузчик не может получить.",
+  "httpRelease.refusal.linkRefused":
+    "Сервер раз за разом отклонял ссылки на загрузку файла.",
+  "httpRelease.refusal.linkUnavailable":
+    "Для файла так и не появилась ссылка на загрузку.",
+  "httpRelease.refusal.diskFull":
+    "Во время загрузки файла на диске закончилось место.",
+  "error.reason.TORBOX_TOKEN_REJECTED": "TorBox отклонил API-токен.",
+  "error.reason.TORBOX_PLAN_RESTRICTED":
+    "Тариф TorBox не включает эту функцию.",
+  "error.reason.TORBOX_ACTIVE_LIMIT":
+    "Учётная запись TorBox достигла предела активных загрузок.",
+  "error.reason.TORBOX_COOLDOWN_LIMIT":
+    "Учётная запись TorBox находится в периоде ожидания и пока не принимает новые загрузки.",
+  "error.reason.TORBOX_MONTHLY_LIMIT":
+    "Учётная запись TorBox достигла месячного предела загрузок.",
+  "error.reason.TORBOX_HOURLY_LIMIT":
+    "Достигнут почасовой предел новых загрузок TorBox.",
+  "error.reason.TORBOX_DOWNLOAD_TOO_LARGE":
+    "Эта загрузка больше, чем позволяет тариф TorBox.",
+  "error.reason.TORBOX_NOT_CACHED":
+    "Этой загрузки нет в кэше TorBox, а этот клиент принимает только загрузки из кэша.",
+  "error.reason.TORBOX_INVALID_TORRENT": "TorBox не смог прочитать торрент.",
+  "error.reason.TORBOX_INVALID_NZB": "Не удалось прочитать NZB.",
+  "error.reason.TORBOX_DUPLICATE_ITEM":
+    "Эта загрузка уже есть в учётной записи TorBox.",
+  "error.reason.TORBOX_ITEM_NOT_FOUND": "У TorBox нет этого элемента.",
+  "error.reason.TORBOX_LINK_OFFLINE": "Ссылка на загрузку TorBox недоступна.",
+  "error.reason.TORBOX_RATE_LIMITED":
+    "TorBox ограничивает частоту приёма запросов.",
+  "error.reason.TORBOX_UNAVAILABLE": "TorBox недоступен.",
+  "error.reason.TORBOX_FILE_INFECTED":
+    "TorBox пометил файл этой загрузки как заражённый.",
+  "error.reason.TORBOX_FILE_ZIPPED":
+    "TorBox предлагает файл этой загрузки только в виде zip-архива.",
+  "error.reason.TORBOX_NO_VIDEO_FILE": "В этой загрузке TorBox нет видеофайла.",
+  "error.reason.TORBOX_REMOTE_FAILED":
+    "TorBox сообщает, что эта загрузка завершилась ошибкой.",
+  "error.reason.TORBOX_ITEM_MISSING": "У TorBox больше нет этой загрузки.",
+  "error.reason.TORBOX_STALLED": "Эта загрузка остановилась на TorBox.",
+  "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
+    "Имена файлов этой загрузки TorBox нельзя сохранить в этой системе.",
+  "error.reason.TORBOX_SOURCE_MISSING":
+    "У этого релиза нет magnet-ссылки, торрент-файла или NZB для отправки в TorBox.",
+  "error.reason.TORBOX_ACTION_UNSUPPORTED":
+    "TorBox не поддерживает это действие для этой загрузки.",
+  "error.reason.TORBOX_JOB_NOT_FOUND":
+    "У этого клиента TorBox нет такой загрузки.",
+  "error.reason.TORBOX_TOKEN_REQUIRED": "У клиента TorBox нет API-токена.",
+  "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
+    "В аккаунте TorBox больше элементов, чем Scryer проверяет для новой загрузки. Удалите часть элементов в TorBox.",
   "settings.publicUrlTitle": "Публичный URL",
   "settings.publicUrlHelp":
     "Адрес, по которому люди и сервисы обращаются к Scryer, например https://scryer.example.com. Привязка аккаунтов и OAuth применяют изменение сразу, а ключи доступа — после перезапуска Scryer.",
@@ -174,9 +262,6 @@ const ru: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningConfirm": "Всё равно сохранить",
   "scoring.mandatoryRejection": "Обязательное требование не выполнено",
   "scoring.finalScoreRejection": "Итоговая оценка отклонена",
-  "settings.arrImportBlockScoreHelp":
-    "Итоговая оценка должна быть выше -9000 и не ниже минимума профиля. Обязательные требования сохраняются.",
-  brand: "scryer",
   "label.ready": "Готово",
   "label.search": "Поиск",
   "label.autoSearch": "Автопоиск",
@@ -190,12 +275,10 @@ const ru: LocaleDictionary = {
   "series.searchSeason": "Искать сезонный пакет",
   "help.seasonSearchTooltip":
     "Искать сезонный пакет для этого сезона в индексаторах.",
-  "label.searchingWithQuery": "Поиск {{query}}",
   "label.refresh": "Обновить",
   "label.refreshing": "Обновление…",
   "label.save": "Сохранить",
   "label.saving": "Сохранение…",
-  "label.saveOrder": "Сохранить порядок",
   "label.loading": "Загрузка…",
   "label.moveUp": "Переместить вверх",
   "label.moveDown": "Переместить вниз",
@@ -204,7 +287,6 @@ const ru: LocaleDictionary = {
   "label.load": "Загрузить",
   "label.edit": "Редактировать",
   "label.delete": "Удалить",
-  "label.dismissActivityToast": "Закрыть уведомление об активности",
   "label.actions": "Действия",
   "label.create": "Создать",
   "label.cancel": "Отмена",
@@ -265,13 +347,10 @@ const ru: LocaleDictionary = {
   "label.clear": "Очистить",
   "label.add": "Добавить",
   "label.remove": "Удалить",
-  "label.or": "или",
   "label.yes": "Да",
   "label.no": "Нет",
-  "label.category": "Категория",
   "label.filter": "Фильтр",
   "label.filters": "Фильтры",
-  "label.for": "для",
   "label.enabled": "Включено",
   "label.disabled": "Отключено",
   "label.createEnabled": "Создать включённым",
@@ -284,13 +363,10 @@ const ru: LocaleDictionary = {
   "label.title": "Название",
   "label.status": "Статус",
   "label.testConnection": "Проверить соединение",
-  "label.activityStream": "Лента активности",
   "external.openOn": "Открыть на {{site}}",
   "label.unknown": "Неизвестно",
   "label.unchanged": "Без изменений",
   "label.deleting": "Удаление…",
-  "label.configured": "Настроено",
-  "label.missing": "Отсутствует",
   "label.default": "по умолчанию",
   "label.language": "Язык",
   "label.movies": "Фильмы",
@@ -299,7 +375,6 @@ const ru: LocaleDictionary = {
   "label.unknownType": "неизвестный тип",
   "label.yearUnknown": "год неизвестен",
   "label.noArt": "нет изображения",
-  "label.emptyPermissions": "Нет разрешений",
   "label.none": "Нет",
   "nav.movies": "Фильмы",
   "nav.series": "Сериалы",
@@ -307,18 +382,15 @@ const ru: LocaleDictionary = {
   "nav.discovery": "Обзор",
   "nav.activity": "Активность",
   "nav.calendar": "Календарь",
-  "nav.history": "История",
   "nav.settings": "Настройки",
   "nav.library": "Библиотека",
   "nav.catalog": "Каталог",
   "nav.import": "Импорт",
-  "nav.system": "Система",
   "nav.logs": "Журналы",
   "nav.serviceLogs": "Журналы служб",
   "nav.auditLogs": "Журналы аудита",
   "nav.users": "Пользователи",
   "nav.securityAccess": "Безопасность и доступ",
-  "nav.group": "Навигация",
   "nav.mobileTitle": "Навигация Scryer",
   "nav.mobileDescription": "Основная навигация Scryer",
   "nav.mobileTrigger": "Открыть навигацию",
@@ -326,26 +398,16 @@ const ru: LocaleDictionary = {
   "nav.group.discover": "Обзор",
   "nav.group.requests": "Запросы",
   "nav.group.automation": "Автоматизация",
-  "nav.group.configuration": "Конфигурация",
   "nav.group.integrations": "Интеграции",
   "nav.group.system": "Система",
   "nav.group.more": "Дополнительно",
   "discovery.failedToLoad": "Не удалось загрузить раздел рекомендаций",
   "discovery.featured": "Рекомендуемое",
-  "discovery.inLibrary": "В библиотеке",
   "discovery.add": "Добавить",
   "discovery.request": "Запросить",
   "discovery.requested": "Запрошено",
-  "discovery.trailer": "Трейлер",
-  "discovery.trailerUnavailable":
-    "Трейлер недоступен в данных раздела рекомендаций",
   "discovery.openFilters": "Открыть фильтры",
   "discovery.closeFilters": "Закрыть фильтры",
-  "discovery.tab.forYou": "Для вас",
-  "discovery.tab.trending": "В тренде",
-  "discovery.tab.popular": "Популярное",
-  "discovery.tab.upcoming": "Скоро",
-  "discovery.tab.topRated": "С высоким рейтингом",
   "discovery.filters": "Фильтры",
   "discovery.contentType": "Тип контента",
   "discovery.type.movies": "Фильмы",
@@ -355,17 +417,12 @@ const ru: LocaleDictionary = {
   "discovery.selectGenres": "Выберите жанры...",
   "discovery.tags": "Теги",
   "discovery.selectTags": "Выберите теги...",
-  "discovery.browseByGenre": "Просмотр по жанрам",
-  "discovery.genreCount": "{{count}} произведений",
   "discovery.emptyTitle": "Пока нет рекомендаций",
   "discovery.emptyDescription":
     "После синхронизации здесь появятся рекомендации.",
-  "discovery.trendingThisWeek": "В тренде на этой неделе",
-  "discovery.viewAll": "Показать всё",
   "discovery.clearAll": "Очистить всё",
   "discovery.releaseYear": "Год выпуска",
   "discovery.minimumRating": "Минимальный рейтинг",
-  "discovery.relationship": "Связь",
   "discovery.studio": "Студия",
   "discovery.section.newOnStreaming": "Новинки стриминговых сервисов",
   "discovery.section.newOnPhysical": "Новинки на Blu-ray",
@@ -382,40 +439,16 @@ const ru: LocaleDictionary = {
   "discovery.section.topRatedForYou": "Лучшее для вас",
   "discovery.section.topRated": "С высоким рейтингом",
   "discovery.section.recommended": "Рекомендуемое",
-  "discovery.recency.newThisWeek": "Новинки этой недели",
-  "discovery.recency.newThisMonth": "Новинки этого месяца",
-  "discovery.recency.new": "Новинка",
-  "discovery.relation.sequel": "Продолжение",
-  "discovery.relation.prequel": "Предыстория",
-  "discovery.relation.sideStory": "Побочная история",
-  "discovery.relation.spinOff": "Спин-офф",
-  "discovery.relation.adaptation": "Адаптация",
-  "discovery.relation.sharedUniverse": "Общая вселенная",
-  "discovery.relation.alternative": "Альтернативная версия",
   "discovery.notInterested": "Не интересует",
   "discovery.hiddenTitles": "Скрытые произведения",
   "discovery.showHidden": "Показать скрытые",
-  "discovery.updatedRelative": "Обновлено {{relative}}",
   "discovery.updatePending": "Ожидается обновление",
   "discovery.updatePendingHint":
     "Изменения в библиотеке появятся после следующей синхронизации.",
-  "command.paletteTitle": "Перейти",
-  "command.paletteDescription":
-    "Поиск по разделам, настройкам и названиям каталога",
-  "command.palettePlaceholder": "Введите название страницы или элемента",
-  "command.paletteNoResults": "Подходящие разделы или элементы не найдены",
-  "command.paletteGroup": "Навигация",
-  settings: "Настройки",
-  "settings.navGroup.account": "Учётная запись",
-  "settings.navGroup.catalogs": "Каталоги",
-  "settings.navGroup.integrations": "Интеграции",
-  "settings.navGroup.system": "Система",
   "settings.profile": "Профиль",
   "settings.general": "Общие",
   "settings.backups": "Резервные копии",
   "settings.securityLoginSettings": "Настройки входа",
-  "settings.securityEnableFormLoginHelp":
-    "Если параметр включён, Scryer требует аутентифицированный сеанс пользователя. Если параметр отключён, запросы выполняются от имени администратора по умолчанию.",
   "settings.securityMcpEnabled": "Разрешить MCP-сервер",
   "settings.securityMcpEnabledHelp":
     "Позволяет агентам для программирования использовать навыки Scryer через MCP по адресу /mcp с ключом API. Если выключено, каждый запрос MCP отклоняется; ключи API продолжают работать с GraphQL API.",
@@ -437,17 +470,10 @@ const ru: LocaleDictionary = {
     "Запросы, которым доверяют по адресу, должны указывать IP-адрес, localhost, хост публичного URL или одно из этих имён. Это блокирует DNS rebinding. По одному имени на строку; оставьте пустым, чтобы отключить проверку.",
   "settings.securityPasswordMinLength": "Минимальная длина пароля",
   "settings.securitySessionDuration": "Вход действителен",
-  "settings.securitySessionDurationHelp":
-    "Применяется к новым входам всех пользователей этого экземпляра. Если включено сохранение входа, сеансы сохраняются после перезапуска браузера до истечения срока. Срок существующих сеансов не меняется.",
   "settings.securitySessionDurationInvalid":
     "Длительность сеанса должна быть целым числом от 1 до 365 дней.",
-  "settings.securityPasswordMinLengthHelp":
-    "Применяется только к новым или изменённым паролям Scryer. Существующие более короткие пароли продолжат работать. Минимум: {{min}}.",
   "settings.securityPasswordMinLengthInvalid":
     "Минимальная длина пароля должна быть не менее {{min}}.",
-  "settings.manageMediaServerLogins": "Управление входом на медиасервер",
-  "settings.manageMediaServerLoginsDescription":
-    "Настройка входа в Jellyfin, привязки учётных записей и автоматического создания пользователей при подключении к медиасерверам.",
   "settings.openMediaServers": "Открыть медиасерверы",
   "settings.securitySkipLocalIps": "Пропускать локальные IP-адреса",
   "settings.securitySkipLocalIpsHelp":
@@ -476,11 +502,6 @@ const ru: LocaleDictionary = {
     "Введите пароль, прежде чем Scryer начнёт требовать вход в систему.",
   "settings.securityConfirmPassword": "Пароль",
   "settings.securityConfirmAction": "Включить",
-  "settings.securityAdminPasswordRequiredTitle":
-    "Сначала задайте пароль администратора",
-  "settings.securityAdminPasswordRequiredDescription":
-    "Для входа через форму у учётной записи администратора должен быть установлен пароль. Откройте свой профиль, чтобы задать первоначальный пароль, а затем вернитесь сюда и включите вход через форму.",
-  "settings.securityAdminPasswordRequiredAction": "Открыть профиль",
   "settings.securityDisableConfirmTitle": "Отключить вход через форму?",
   "settings.securityDisableConfirmDescription":
     "После перезагрузки Scryer вернётся в открытый режим администратора.",
@@ -513,13 +534,6 @@ const ru: LocaleDictionary = {
     "Включите вход через форму перед активацией входа через медиасервер.",
   "settings.openSecuritySettings": "Открыть настройки безопасности",
   "settings.externalAuthLinkingEnabled": "Связывание включено",
-  "settings.addConnection": "Добавить",
-  "settings.removeConnection": "Удалить подключение",
-  "settings.noConnectionsConfigured": "Подключения не настроены.",
-  "settings.connectionId": "Идентификатор подключения",
-  "settings.connectionName": "Название",
-  "settings.connectionBaseUrl": "Базовый URL",
-  "settings.plexMachineId": "Идентификатор устройства",
   "settings.externalAccountInvites": "Приглашения для внешних учётных записей",
   "settings.externalAccountInviteRequired":
     "Выберите пользователя и учётную запись медиасервера.",
@@ -536,9 +550,6 @@ const ru: LocaleDictionary = {
     "Пользователи медиасервера не найдены.",
   "settings.mediaServerUserPickerServerEmpty":
     "На этом сервере пользователи не найдены.",
-  "settings.jellyfinUserSearchFailed": "Ошибка поиска пользователей Jellyfin.",
-  "settings.jellyfinUserPickerEmpty": "Пользователи Jellyfin не найдены.",
-  "settings.jellyfinUserPickerManualEntry": 'Использовать "{{value}}"',
   "settings.previousExternalAccountInvites": "Предыдущие приглашения",
   "settings.noExternalAccountInvites":
     "Приглашений для внешних учётных записей пока нет.",
@@ -550,8 +561,6 @@ const ru: LocaleDictionary = {
   "settings.externalAccountInviteCreatedAt": "Создано",
   "settings.externalAccountInviteLastLogin": "Последний вход",
   "settings.provider": "Поставщик",
-  "settings.jellyfinUsername": "Имя пользователя Jellyfin",
-  "settings.plexUserId": "Идентификатор пользователя Plex",
   "settings.createInvite": "Создать приглашение",
   "settings.users": "Пользователи",
   "settings.indexers": "Индексаторы",
@@ -694,22 +703,16 @@ const ru: LocaleDictionary = {
   "settings.moviesSettings": "Настройки фильмов",
   "settings.seriesSettings": "Настройки сериалов",
   "settings.animeSettings": "Настройки аниме",
-  "settings.mediaSettings": "Настройки медиаконтента",
   "facetSettings.general": "Общие",
   "facetSettings.quality": "Качество",
   "facetSettings.renaming": "Переименование",
   "facetSettings.routing": "Маршрутизация",
-  "facetSettings.generalPolicies": "Политики",
-  "facetSettings.sidecarFiles": "Сопутствующие файлы",
   "facetSettings.scoringPersona": "Профиль оценки",
   "facetSettings.scoringPersonaOverrideLabel": "Переопределение профиля",
   "facetSettings.scoringPersonaUseDefault": "Использовать профиль по умолчанию",
   "facetSettings.scoringBehavior": "Поведение оценки",
   "facetSettings.scoringBehaviorHint":
     "Определяет способ оценки релизов во время поиска. Зависит от выбранного профиля. Для более точной настройки измените профиль качества.",
-  "facetSettings.effectiveScoringOverrides": "Переопределения оценки",
-  "facetSettings.effectiveScoringOverridesHint":
-    "Дополнительные параметры, применяемые поверх выбранного профиля. Измените профиль качества, чтобы настроить их.",
   "persona.trait.balanced.source":
     "Источник: стандартные предпочтения (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio": "Аудио: сбалансированная оценка кодеков",
@@ -756,10 +759,7 @@ const ru: LocaleDictionary = {
   "settings.librariesLabel": "Библиотеки",
   "settings.libraryNameLabel": "Название библиотеки",
   "settings.libraryNamePlaceholder": "Детские",
-  "settings.libraryNew": "Новая библиотека",
   "settings.libraryNewButton": "Новая библиотека",
-  "settings.libraryCreateButton": "Создать библиотеку",
-  "settings.librarySaveButton": "Сохранить библиотеку",
   "settings.librarySaveAndScanButton": "Сохранить и сканировать",
   "settings.librarySaveOnlyButton": "Только сохранить",
   "settings.libraryDeleteButton": "Удалить библиотеку",
@@ -809,7 +809,6 @@ const ru: LocaleDictionary = {
   "settings.rootFolderEdit": "Изменить корневую папку",
   "settings.rootFolderConflict":
     "Эта корневая папка уже используется в {{libraries}}.",
-  "settings.rootFolderAddPlaceholder": "/data/movies",
   "settings.rootFolderSetDefault": "Использовать по умолчанию",
   "settings.rootFolderInvalid": "Недействительна",
   "settings.rootFolderInvalidTooltip":
@@ -820,34 +819,26 @@ const ru: LocaleDictionary = {
   "settings.unsavedLibraryChangesConfirm":
     "Отменить несохранённые изменения библиотеки и покинуть эту страницу?",
   "settings.libraryScanTitle": "Сканирование библиотеки",
-  "settings.libraryScanHelp":
-    "Просканируйте папку с фильмами и импортируйте отсутствующие материалы.",
   "settings.libraryScanButton": "Сканировать библиотеку",
   "settings.libraryScanRunning": "Сканирование библиотеки…",
   "settings.libraryScanSummary":
     "{{imported}} импортировано, {{skipped}} пропущено, {{unmatched}} не сопоставлено.",
-  "settings.libraryScanSuccess":
-    "Сканирование библиотеки завершено. Импортировано: {{imported}}, пропущено: {{skipped}}, не сопоставлено: {{unmatched}}.",
   "settings.libraryScanFailed": "Ошибка сканирования библиотеки.",
   "settings.libraryScanCancel": "Отмена",
   "settings.libraryScanRunInBackground": "Выполнить в фоновом режиме",
   "settings.libraryScanCancelFailed":
     "Не удалось отменить сканирование библиотеки.",
-  "settings.libraryScanCanceled": "Сканирование библиотеки отменено.",
   "settings.libraryScanCanceledSummary":
     "Сканирование библиотеки отменено. Импортировано: {{imported}}, пропущено: {{skipped}}, не сопоставлено: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Сканирование библиотеки {{facet}}",
-  "settings.libraryScanFoundTitles": "Найдено материалов: {{count}}",
   "settings.libraryScanDiscovering": "Поиск материалов…",
   "settings.libraryScanProgressPending": "Ожидание обнаружения…",
   "settings.libraryScanProgressCalculatingTotal": "Подсчёт общего количества…",
   "settings.libraryScanProgressScannedCount": "Просканировано: {{count}}",
   "settings.libraryScanTitleMatch": "Сопоставление названий",
-  "settings.libraryScanFetchingMetadata": "Получение метаданных",
   "settings.libraryScanFilesScanned": "Анализ медиафайлов",
   "settings.libraryScanNoTitleMatchNeeded":
     "Сопоставление названий не требуется",
-  "settings.libraryScanNoMetadataNeeded": "Получение метаданных не требуется",
   "settings.libraryScanNoFilesToScan": "Анализ медиафайлов не требуется",
   "settings.libraryScanAlreadyRunning":
     "Сканирование библиотеки {{facet}} уже выполняется.",
@@ -867,17 +858,9 @@ const ru: LocaleDictionary = {
   "settings.libraryScanViewTitles": "Показать материалы: {{count}}",
   "settings.libraryScanReviewUnmatched":
     "Проверить несопоставленные: {{count}}",
-  "settings.libraryScanCompleted": "Сканирование библиотеки завершено.",
-  "settings.libraryScanCompletedWithWarnings":
-    "Сканирование библиотеки завершено с предупреждениями.",
   "jobs.title": "Задания",
-  "jobs.activeRuns": "Активные задания",
-  "jobs.primary": "Основные задания",
-  "jobs.maintenance": "Обслуживание",
   "jobs.schedule": "Расписание",
   "jobs.never": "Никогда",
-  "jobs.completed": "Завершено",
-  "jobs.running": "Выполняется",
   "jobs.runSummaryCompleted": "Завершено",
   "jobs.runSummaryRunning": "Выполняется",
   "jobs.recentRuns": "Недавние запуски",
@@ -893,19 +876,20 @@ const ru: LocaleDictionary = {
   "jobs.completedAt": "Завершено {{value}}",
   "jobs.failedToTrigger": "Не удалось запустить задание",
   "jobs.column.name": "Название",
-  "jobs.column.category": "Категория",
   "jobs.column.schedule": "Расписание",
   "jobs.column.nextRun": "Следующий запуск",
   "jobs.column.lastRun": "Последний запуск",
   "jobs.column.status": "Статус",
-  "jobs.column.trigger": "Запуск",
   "jobs.action.run": "Запустить",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "Это расписание больше недействительно, поэтому скрипт не будет по нему запускаться. Измените скрипт и выберите новое расписание.",
+  "jobs.scheduleReason.unknown":
+    "Это расписание невозможно вычислить, поэтому скрипт не будет по нему запускаться.",
   "jobs.action.runNow": "Запустить сейчас",
   "jobs.cancelSearchRequested":
     "Запрошена отмена. Текущий шаг поиска завершится, после чего остальные шаги остановятся.",
   "jobs.cancelSearchNotRunning": "Этот поиск уже не выполняется.",
   "jobs.cancelSearchFailed": "Не удалось отменить поиск.",
-  "jobs.action.running": "Выполняется…",
   "jobs.status.idle": "Ожидание",
   "jobs.status.queued": "В очереди",
   "jobs.status.discovering": "Поиск",
@@ -919,11 +903,6 @@ const ru: LocaleDictionary = {
     "Загрузок, архивы которых не удалось распаковать ни с одной попытки: {{blocked}}; повторите их импорт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Объектов в папках .scry-ex корней библиотек, созданных не Scryer и оставленных на месте: {{unmarked}}",
-  "jobs.category.library": "Библиотека",
-  "jobs.category.acquisition": "Получение",
-  "jobs.category.maintenance": "Обслуживание",
-  "jobs.category.subtitles": "Субтитры",
-  "jobs.category.system": "Система",
   "jobs.triggerSource.manual": "Вручную",
   "jobs.triggerSource.scheduledStartup": "Запуск по расписанию при старте",
   "jobs.triggerSource.scheduledInterval": "Запуск по интервалу",
@@ -943,25 +922,9 @@ const ru: LocaleDictionary = {
   "deletePreview.folders": "Папки",
   "deletePreview.samplePaths": "Примеры путей",
   "deletePreview.confirmPrompt": "Введите DELETE для подтверждения удаления.",
-  "settings.saveButton": "Сохранить",
-  "settings.comingSoon":
-    "Этот раздел станет доступен в одном из следующих выпусков.",
-  "settings.moviesPathLabel": "Путь к папке с фильмами",
-  "settings.moviesPathHelp":
-    "Используется как место назначения для выбранных релизов фильмов.",
-  "settings.moviesPathPlaceholder": "/data/movies",
-  "settings.moviesPathRequired": "Необходимо указать путь к папке с фильмами.",
-  "settings.seriesPathLabel": "Путь к папке с сериалами",
-  "settings.seriesPathHelp":
-    "Используется как место назначения для выбранных релизов сериалов и аниме.",
-  "settings.seriesPathPlaceholder": "/data/series",
-  "settings.seriesPathRequired": "Необходимо указать путь к папке с сериалами.",
   "settings.movieSettingsSaved": "Настройки фильмов сохранены.",
   "settings.seriesSettingsSaved": "Настройки сериалов сохранены.",
   "settings.qualityProfileSection": "Профиль качества",
-  "settings.qualityProfileCatalogLabel": "JSON-каталог профилей качества",
-  "settings.qualityProfileCatalogHelp":
-    "Определите поведение профилей в формате JSON. Сохраняйте только корректный JSON и список профилей с уникальными значениями `id`.",
   "settings.qualityProfileGlobalLabel":
     "Профиль качества по умолчанию (глобальный)",
   "settings.qualityProfileNameRequired":
@@ -1068,9 +1031,6 @@ const ru: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Задержка торрентов (минуты)",
   "settings.delayProfileTorrentDelayHelp":
     "Как долго удерживать торрент-релизы перед загрузкой. 0 — загрузка выполняется немедленно.",
-  "settings.delayProfilePreferred": "Предпочтительный протокол",
-  "settings.delayProfilePreferredHelp":
-    "Обход ограничений по оценке применяется только к релизам, использующим предпочтительный протокол.",
   "settings.delayProfileProtocolModeLabel": "Режим протокола",
   "settings.delayProfileProtocolModeHelp":
     "Задержки отсчитываются с момента публикации релиза индексатором. Предпочтительный протокол выбирает между равнозначными релизами и определяет возможность обхода задержки.",
@@ -1117,12 +1077,15 @@ const ru: LocaleDictionary = {
     "Отменить текущие изменения медиасервера?",
   "settings.mediaServerConfirmDiscardDescription":
     "Текущие изменения настроек медиасервера будут потеряны.",
-  "settings.mediaServerEnabled": "Включить подключение к медиасерверу",
   "settings.mediaServerAuthCapabilities": "Разрешения",
   "settings.mediaServerAutoAddEnabled":
     "Автоматически добавлять новых подтверждённых пользователей",
-  "settings.defaultAppPermissions": "Разрешения приложения по умолчанию",
-  "settings.defaultLibraryPermissions": "Разрешения библиотеки по умолчанию",
+  "settings.mediaServerRefreshOffer":
+    "Обновлять библиотеку этого сервера, когда Scryer импортирует, переименовывает, удаляет или перемещает медиа",
+  "settings.mediaServerRefreshOfferHelp":
+    "Подписывает это подключение в разделе «Уведомления» на: {{events}}. Изменить или удалить подписку можно там.",
+  "settings.mediaServerRefreshPluginMissing":
+    "Для обновления библиотеки после импорта нужен плагин уведомлений этого сервера, но он не установлен. Чтобы установить его, откройте",
   "settings.mediaServerPathMappings": "Сопоставление путей",
   "settings.mediaServerPathMappingsHelp":
     "Каждое правило сохраняется в формате: путь сервера => путь Scryer.",
@@ -1146,10 +1109,6 @@ const ru: LocaleDictionary = {
   "settings.clearSavedApiKey": "Удалить сохранённый API-ключ",
   "settings.adminUsername": "Имя пользователя администратора",
   "settings.adminPassword": "Пароль администратора",
-  "settings.plexMachineIdPlaceholder": "Plex machineIdentifier",
-  "settings.mediaServerConnection": "Подключение к медиасерверу",
-  "settings.manualConfiguration": "Ручная настройка",
-  "settings.downloadClientSection": "Настройки клиента загрузки",
   "settings.downloadClientCreate": "Подключить клиент загрузки",
   "settings.downloadClientCreateNew": "Подключить клиент загрузки",
   "settings.downloadClientUpdate": "Обновить клиент загрузки",
@@ -1169,19 +1128,13 @@ const ru: LocaleDictionary = {
   "settings.downloadClientPriorityNormal": "Обычный",
   "settings.downloadClientPriorityLow": "Низкий",
   "settings.downloadClientPriorityVeryLow": "Очень низкий",
-  "settings.downloadClientClientPriority": "Приоритет клиента",
   "settings.downloadClientPriority": "Приоритет",
   "settings.downloadClientRemoveCompleted": "Удалять завершённые",
   "settings.downloadClientRemoveFailed": "Удалять неудачные",
+  "settings.downloadClientRemoveFailedTorrentHelp":
+    "«Удалять неудачные» относится к загрузкам, завершившимся ошибкой в клиенте. Торрент, импорт которого Scryer отклонил, всегда обрабатывается как импортированный: он раздаётся до цели, после чего клиент его удаляет.",
   "settings.downloadClientUseSslInfo":
     "Использовать SSL/TLS при подключении к этому клиенту загрузки.",
-  "settings.downloadClientRemoveCompletedInfo":
-    "Завершённые загрузки будут удаляться из истории клиента загрузки.",
-  "settings.downloadClientRemoveFailedInfo":
-    "Неудачные загрузки будут удаляться из истории клиента загрузки.",
-  "settings.downloadClientEnabledInfo":
-    "Если параметр отключён, этот клиент будет пропускаться при маршрутизации загрузок.",
-  "settings.downloadClientEnabledLabel": "Включить клиент загрузки",
   "settings.downloadClientFilesystemPathMapping":
     "Сопоставление путей файловой системы (расширенные настройки)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -1189,14 +1142,6 @@ const ru: LocaleDictionary = {
   "settings.downloadClientRemotePathMappings": "Сопоставление удалённых путей",
   "settings.downloadClientRemotePathMappingsHelp":
     "Каждое правило сохраняется в формате УДАЛЁННЫЙ ПУТЬ => ЛОКАЛЬНЫЙ ПУТЬ.",
-  "settings.downloadClientArtifactMode": "Режим обработки завершённых загрузок",
-  "settings.downloadClientArtifactModeHelp":
-    "Выберите, как Scryer должен обрабатывать завершённые загрузки, совместимые с SAB. Используйте NZBDAV .strm для подключённых артефактов .strm или NZBDAV Plex Symlink, если completed-symlinks подключён локально через rclone --links.",
-  "settings.downloadClientArtifactModePlain":
-    "Обычная загрузка в файловую систему",
-  "settings.downloadClientArtifactModeNzbdavStrm": "NZBDAV .strm",
-  "settings.downloadClientArtifactModeNzbdavSymlink":
-    "Символическая ссылка NZBDAV Plex",
   "settings.downloadClientRemotePathMappingsRemoteLabel": "Удалённый путь",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
     "Путь, сообщаемый клиентом загрузки.",
@@ -1227,26 +1172,20 @@ const ru: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "например, api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientPriorityPlaceholder": "По умолчанию",
   "settings.downloadClientCategoryPlaceholder": "series",
   "settings.downloadClientStatus": "Статус",
   "settings.downloadClientLastError": "Ошибка",
   "settings.downloadClientLastSeen": "Последняя активность: {{time}}",
   "settings.downloadClientNoActivity": "Нет активности",
-  "settings.existingDownloadClients": "Существующие клиенты загрузки",
   "settings.downloadClientRoutingScope":
     "Метаданные клиента загрузки для {{scope}}",
   "settings.downloadClientRoutingGloballyEnabled": "Глобально включено",
   "settings.downloadClientRoutingEnabled": "Включено",
-  "settings.downloadClientRoutingNoNzbClients":
-    "Клиенты NZBGet не настроены. Добавьте хотя бы один клиент в разделе «Клиенты загрузки», чтобы настроить маршрутизацию медиакатегорий.",
   "settings.noDownloadClientsFound": "Клиенты загрузки не найдены.",
   "settings.indexerRoutingScope": "Метаданные индексатора для {{scope}}",
-  "settings.indexerRoutingPriority": "Приоритет",
   "settings.indexerRoutingCategories": "Категории",
   "settings.indexerRoutingGloballyEnabled": "Глобально включено",
   "settings.indexerRoutingEnabled": "Включено",
-  "settings.indexerRoutingNoCategories": "Категории не выбраны.",
   "settings.indexerRoutingCategoriesPlaceholder": "Выберите категории",
   "settings.indexerRoutingNoIndexers": "Индексаторы не найдены.",
   "settings.indexerRoutingCustomCategories": "Свои коды",
@@ -1272,8 +1211,6 @@ const ru: LocaleDictionary = {
     "Необходимо указать название и адрес хоста.",
   "settings.downloadClientBaseUrlRequired":
     "Необходимо указать корректные адрес хоста и порт.",
-  "settings.qualitySource": "Источник",
-  "settings.renameSection": "Переименование",
   "settings.folderTemplateLabel": "Шаблон папки",
   "settings.folderTemplatePlaceholder": "Заполнитель",
   "settings.folderTemplateRequired": "Необходимо указать шаблон папки.",
@@ -1289,7 +1226,6 @@ const ru: LocaleDictionary = {
     "Шаблон папки сезона должен содержать {season}.",
   "settings.seasonFolderValidationUnknownToken":
     "Шаблоны папок сезонов поддерживают токены {season}, {title}, {year} и идентификаторы внешних сервисов. Недопустимый токен: {{token}}",
-  "settings.folderAvailableTokens": "Доступные токены папок",
   "settings.folderRenameSectionTitle": "Переименование папок",
   "settings.folderValidationUnknownToken":
     "Шаблоны папок поддерживают токены {title}, {year} и идентификаторы внешних сервисов. Недопустимый токен: {{token}}",
@@ -1299,9 +1235,11 @@ const ru: LocaleDictionary = {
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки содержит недопустимый символ файловой системы: {{character}}",
   "settings.renameTemplateLabel": "Шаблон переименования",
+  "settings.renameTemplateNoExtensionTitle": "Сохранить без {ext}?",
+  "settings.renameTemplateNoExtensionDescription":
+    "В этом шаблоне переименования нет токена {ext}. Scryer добавит расширение каждого файла в конец имени.",
+  "settings.renameTemplateNoExtensionConfirm": "Всё равно сохранить",
   "settings.renameTemplatePlaceholder": "Заполнитель",
-  "settings.renameTemplateHelp":
-    "Токены шаблона основаны на метаданных (например: {title}, {year}, {quality}, {ext}).",
   "settings.renameTemplateRequired":
     "Необходимо указать шаблон переименования.",
   "settings.renameCollisionPolicyLabel": "Политика обработки конфликтов",
@@ -1319,9 +1257,7 @@ const ru: LocaleDictionary = {
   "settings.renameReferenceFunctions": "Функции",
   "settings.renameReferenceFiles": "Файлы",
   "settings.renameReferenceFolders": "Папки",
-  "settings.renameAvailableTokens": "Доступные токены",
   "settings.renameLiteralBracesLabel": "Литеральные фигурные скобки",
-  "settings.renameSpaceFilterLabel": "Заменять пробелы",
   "settings.renameFunctionTruncateTitle": "Длина",
   "settings.renameFunctionWhitespaceTitle": "Пробелы",
   "settings.renameFunctionWhitespaceDescription":
@@ -1361,6 +1297,7 @@ const ru: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
   "settings.renameTokenSeason": "Номер сезона",
   "settings.renameTokenSeasonOrder": "Порядок сезона (позиция в сюжете)",
+  "settings.renameTokenSeasonName": "Название сезона при нумерации сообщества",
   "settings.renameTokenEpisode": "Номер эпизода",
   "settings.renameTokenAbsoluteEpisode": "Абсолютный номер эпизода",
   "settings.renameTokenEpisodeTitle": "Название эпизода",
@@ -1376,8 +1313,6 @@ const ru: LocaleDictionary = {
     "Недопустимый фильтр токена: {{filter}}",
   "settings.renameValidationEmpty":
     "Шаблон переименования не может быть пустым.",
-  "settings.renameComingSoon":
-    "Правила переименования появятся в ближайших версиях.",
   "settings.mediaSettingsSaved": "Настройки медиаконтента сохранены.",
   "rename.previewButton": "Предварительный просмотр",
   "rename.previewing": "Подготовка предпросмотра…",
@@ -1387,7 +1322,6 @@ const ru: LocaleDictionary = {
   "rename.proposedPath": "Предлагаемый",
   "rename.planSummary":
     "{{total}} элементов, {{renamable}} можно переименовать, {{noop}} без изменений, {{conflicts}} конфликтов, {{errors}} ошибок",
-  "settings.title": "Настройки",
   "settings.sectionTitle": "Настройки • {{section}}",
   "settings.generalText": "Общие настройки приложения.",
   "settings.verificationDepthHelp":
@@ -1419,6 +1353,11 @@ const ru: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Персонализированные рекомендации",
   "settings.personalizedDiscoveryHelp":
     "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Отключите, чтобы ограничить рекомендации только публичными лентами.",
+  "settings.disabledFacetsLabel": "Типы медиа",
+  "settings.disabledFacetsHelp":
+    "Отключите тип медиа для всех. Он пропадёт из навигации, подборок, поиска и списков выбора, а его поиски, сканирования и обновления остановятся. Уже добавленные тайтлы остаются доступны.",
+  "settings.disabledFacetsLastEnabled":
+    "Хотя бы один тип медиа должен оставаться включённым.",
   "settings.srrdbFilenameRecoveryLabel":
     "Восстанавливать запутанные имена файлов через srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -1510,8 +1449,6 @@ const ru: LocaleDictionary = {
   "settings.historyRetentionDaysHeader": "Хранить историю",
   "settings.historyRetentionDaysSuffix": "дней",
   "settings.securitySessionDurationSuffix": "дней",
-  "settings.historyRetentionDaysLabel": "Хранить историю в течение N дней",
-  "settings.historyRetentionSaved": "Настройки хранения истории сохранены.",
   "settings.generalSaved": "Общие настройки сохранены.",
   "settings.uiSaved": "Настройки отображения сохранены.",
   "settings.historyRetentionValidation":
@@ -1549,29 +1486,15 @@ const ru: LocaleDictionary = {
     "Не удалось обработать загруженный сертификат.",
   "settings.pluginHttpTrustUploadReadError":
     "Не удалось обработать загруженный файл сертификата.",
-  "settings.tlsTitle": "TLS / SSL",
-  "settings.tlsCertPathLabel": "Путь к TLS-сертификату",
-  "settings.tlsCertPathHelp":
-    "Абсолютный путь к файлу сертификата в формате PEM. Для применения изменений требуется перезапуск.",
-  "settings.tlsCertPathPlaceholder": "/etc/scryer/cert.pem",
-  "settings.tlsKeyPathLabel": "Путь к закрытому TLS-ключу",
-  "settings.tlsKeyPathHelp":
-    "Абсолютный путь к файлу закрытого ключа в формате PEM. Для применения изменений требуется перезапуск.",
-  "settings.tlsKeyPathPlaceholder": "/etc/scryer/key.pem",
-  "settings.tlsSaved":
-    "Настройки TLS сохранены. Перезапустите службу, чтобы изменения вступили в силу.",
   "settings.languageChangeTitle": "Изменение языка",
   "settings.languageChangeWarning":
     "После переключения на язык {{language}} будут повторно загружены метаданные для всех материалов в вашей библиотеке (названия, описания и заголовки для сортировки). Интерфейс изменится сразу, но обновление всего содержимого может занять до 24 часов.",
   "settings.languageChangeConfirm": "Изменить язык",
   "settings.metadataRehydrationStarted":
     "Обновление метаданных запущено. Материалы будут обновляться в фоновом режиме.",
-  "settings.tlsRestartNote":
-    "Изменения параметров TLS требуют перезапуска службы.",
   "theme.light": "Светлая",
   "theme.dark": "Тёмная",
   "theme.system": "Системная",
-  "theme.switchLabel": "Сменить тему (текущая: {{theme}})",
   "search.globalPlaceholder":
     "Поиск фильмов, сериалов, аниме, действий и настроек…",
   "search.globalPlaceholderNoLibrary":
@@ -1595,13 +1518,9 @@ const ru: LocaleDictionary = {
   "search.statusNoResults": "По запросу «{{query}}» ничего не найдено",
   "search.tabAll": "Все",
   "search.tabLibrary": "В библиотеке",
-  "search.tabActions": "Действия",
-  "search.catalog": "Каталог",
   "search.inLibrary": "В библиотеке",
-  "search.goToHint": "навигация и действия",
   "search.actionsAndSettings": "Действия и настройки",
   "search.alreadyInCollection": "уже находится в вашей коллекции",
-  "search.everywhereElse": "Другие разделы",
   "search.resultCountOne": "1 результат",
   "search.resultCountOther": "{{count}} результатов",
   "search.monitored": "Отслеживается",
@@ -1649,7 +1568,6 @@ const ru: LocaleDictionary = {
   "search.addConfigRootFolder": "Корневая папка",
   "search.addConfigSeasonFolder": "Папка сезона",
   "search.addConfigMonitorType": "Тип отслеживания",
-  "search.addConfigSelectQualityProfile": "Выберите профиль качества",
   "search.addConfigNoQualityProfiles": "Профили качества не настроены.",
   "search.seasonFolder.enabled": "Включено",
   "search.seasonFolder.disabled": "Отключено",
@@ -1659,6 +1577,8 @@ const ru: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Отсутствующие и будущие эпизоды",
   "search.monitorType.allEpisodes": "Все эпизоды",
+  "search.monitorType.pilot": "Пилотный эпизод",
+  "search.monitorType.allSeasonPilots": "Первый эпизод каждого сезона",
   "search.monitorType.none": "Нет",
   "search.adding": "Добавление…",
   "search.request": "Запрос",
@@ -1707,25 +1627,24 @@ const ru: LocaleDictionary = {
   "title.addedAt": "Добавлено {{date}}",
   "title.monitorAction": "Отслеживать",
   "title.unmonitorAction": "Прекратить отслеживание",
-  "title.markWantedAction": "Отметить как желаемое",
-  "title.searchMonitoredAction": "Искать отслеживаемые",
-  "title.refreshAndScanAction": "Обновить и просканировать",
   "title.filterPlaceholder": "Фильтр управляемых материалов",
   "title.loading": "Данные не загружены",
   "title.noManaged": "В этом разделе материалы не найдены.",
   "title.statusTemplate": "Загружено материалов: {{count}}.",
   "title.contextPanelTitle": "Сведения о материале",
-  "title.contextWorkspaceTitle": "Рабочая область материала",
   "title.contextTitleList": "Список материалов",
   "title.contextListDisclosure": "Список",
   "title.showTitleList": "Показать список",
+  "title.sortBy": "Сортировка",
+  "title.sortAscending": "По возрастанию",
+  "title.sortDescending": "По убыванию",
+  "title.sameFilmAsSeriesMovie":
+    "Также отслеживается как фильм сериала {{titles}}.",
+  "title.sameFilmAsMovieTitle": "Также отслеживается как фильм: {{titles}}.",
+  "title.sameFilmBeforeAdd": "Уже отслеживается как фильм сериала {{titles}}.",
+  "title.sameFilmMarker": "Также отслеживается как фильм",
   "title.hideTitleList": "Скрыть список",
-  "title.contextEmptyTitle": "Материал не выбран",
-  "title.contextEmptyBody": "Нет данных для предварительного просмотра.",
   "title.contextForYouTitle": "Рекомендации",
-  "title.contextForYouSubtitle": "Рекомендации на основе вашей библиотеки",
-  "title.contextForYouBody":
-    "Откройте рабочую область материала или изучите рекомендации, подобранные на основе вашей коллекции.",
   "title.contextForYouTop": "Лучшее",
   "title.contextPopular": "Популярное",
   "title.contextForYouTopMoviesThisWeek": "Лучшие фильмы недели",
@@ -1735,7 +1654,6 @@ const ru: LocaleDictionary = {
   "title.contextForYouTag": "Потому что вам нравится тег {{tag}}",
   "title.contextForYouAcclaimed": "Высоко оценённые — отсутствуют в библиотеке",
   "title.contextForYouCompleteCollection": "Дополните коллекцию",
-  "title.contextForYouRecent": "Недавно добавленные",
   "title.contextForYouReasonTop": "Максимальное соответствие вашей библиотеке",
   "title.contextForYouReasonWeekly":
     "Популярно на этой неделе в вашей библиотеке",
@@ -1745,44 +1663,12 @@ const ru: LocaleDictionary = {
     "Высокий рейтинг и отсутствует в вашей библиотеке",
   "title.contextForYouReasonCollection":
     "Входит в коллекцию, которая у вас уже есть",
-  "title.contextForYouReasonRecent": "Недавно добавлено в вашу библиотеку",
-  "title.contextForYouMatch": "Совпадение: {{match}}",
   "title.contextForYouEmptyTitle": "Рекомендаций пока нет",
   "title.contextForYouEmptyBody":
     "Добавьте материалы или просканируйте библиотеку, чтобы сформировать рекомендации.",
   "title.contextMoreLikeThis": "Похожие материалы",
-  "title.contextMoreLikeThisScope": "Из текущего раздела",
   "title.contextBlockedReleases": "Заблокированные релизы",
-  "title.contextBlockedReleasesEmpty":
-    "Для этого материала заблокированные релизы отсутствуют.",
-  "title.contextOverview": "Обзор",
-  "title.contextLibrary": "Библиотека",
-  "title.contextQuality": "Качество",
-  "title.contextRootFolder": "Корневая папка",
-  "title.contextSize": "Размер",
-  "title.contextEpisodes": "Эпизоды",
   "title.contextAdded": "Добавлено",
-  "title.contextStorage": "Хранилище",
-  "title.contextPrimary": "Основное",
-  "title.contextMetadata": "Метаданные",
-  "title.contextMonitoring": "Мониторинг",
-  "title.contextStatus": "Статус",
-  "title.contextRuntime": "Продолжительность",
-  "title.contextStudio": "Студия",
-  "title.contextNetwork": "Телеканал",
-  "title.contextLanguage": "Язык",
-  "title.contextCountry": "Страна",
-  "title.contextReleased": "Дата выхода",
-  "title.contextFirstAired": "Первая трансляция",
-  "title.contextMetadataFetched": "Метаданные получены",
-  "title.contextSortTitle": "Название для сортировки",
-  "title.contextMonitorType": "Тип мониторинга",
-  "title.contextSeasonFolders": "Папки сезонов",
-  "title.contextSpecials": "Спецвыпуски",
-  "title.contextFiller": "Филлеры",
-  "title.contextRecaps": "Краткие пересказы",
-  "title.contextInterSeasonMovies": "Фильмы между сезонами",
-  "title.openOverview": "Открыть обзор",
   "title.columns": "Столбцы",
   "title.toggleColumns": "Настроить столбцы",
   "title.table.groupCore": "Основное",
@@ -1792,7 +1678,6 @@ const ru: LocaleDictionary = {
   "title.table.facet": "Категория",
   "title.table.library": "Библиотека",
   "title.table.monitored": "Отслеживается",
-  "title.table.poster": "Постер",
   "title.table.qualityTier": "Качество",
   "title.table.profile": "Профиль",
   "title.table.episodes": "Эпизоды",
@@ -1800,8 +1685,8 @@ const ru: LocaleDictionary = {
   "title.table.runtime": "Продолжительность",
   "title.table.avgRuntime": "Средняя продолжительность",
   "title.table.episodeProgressTooltip": "{{owned}} / {{total}} эпизодов",
-  "title.table.episodeProgressTooltipWithTotal":
-    "{{owned}} / {{total}} эпизодов (отслеживается: {{monitored}})",
+  "title.table.episodeProgressExpectedTooltip":
+    "{{onDisk}} / {{expected}} эпизодов (всего: {{total}})",
   "title.table.status": "Статус",
   "title.table.root": "Корневая папка",
   "title.table.popularity": "Популярность",
@@ -1812,20 +1697,14 @@ const ru: LocaleDictionary = {
   "title.viewModeToggle": "Режим отображения",
   "title.viewModeCompact": "Компактный",
   "title.viewModePosterTable": "Список",
-  "title.viewModeTable": "Таблица",
   "title.viewModePoster": "Постеры",
   "title.viewModeGraph": "Граф",
   "libraryGraph.regionLabel": "Граф библиотеки",
-  "libraryGraph.sizeByLabel": "Размер по",
-  "libraryGraph.sizeBy.ratingEvidence": "Объём оценок",
-  "libraryGraph.sizeBy.rating": "Рейтинг",
-  "libraryGraph.sizeBy.popularity": "Популярность",
   "libraryGraph.resetView": "Вместить граф",
   "libraryGraph.clustersLabel": "Кластеры",
   "libraryGraph.clusterAroundTitle": "Вокруг «{{title}}»",
   "libraryGraph.unplaced": "Без кластера",
   "libraryGraph.collapsedCluster": "{{name}} (тайтлов: {{count}})",
-  "libraryGraph.collapseCluster": "Свернуть {{name}}",
   "libraryGraph.linkedBy": "Связь",
   "libraryGraph.empty":
     "Ни один тайтл в этом представлении пока не входит в граф библиотеки.",
@@ -1852,8 +1731,6 @@ const ru: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "Группы рекомендаций",
   "libraryGraph.notInLibrary": "Нет в вашей библиотеке",
   "libraryGraph.inLibrary": "В вашей библиотеке",
-  "libraryGraph.openTitle": "Открыть тайтл",
-  "libraryGraph.exploredGroup": "Исследовано",
   "libraryGraph.focusedOutsideLibrary": "{{title}}, нет в вашей библиотеке",
   "libraryGraph.trailLabel": "Исследовано",
   "libraryGraph.canvasLabel":
@@ -1863,15 +1740,11 @@ const ru: LocaleDictionary = {
   "title.bulkEditTitle": "Изменить выбранные материалы",
   "title.bulkEditDescription":
     "Применить изменения к {{count}} выбранным материалам.",
-  "title.editOptionsTitle": "Изменение параметров",
-  "title.editOptionsDescription": "Изменить параметры для {{name}}.",
   "title.bulkDeleteTitle": "Удалить выбранные материалы",
   "title.bulkDeleteDescription":
     "Удалить из каталога {{count}} выбранных материалов.",
   "title.selectTitle": "Выбрать {{name}}",
   "title.selectAllTitles": "Выбрать все отображаемые материалы",
-  "title.interactiveSearchComingSoon":
-    "Интерактивный поиск появится в ближайшее время.",
   "title.seasonMonitored": "Сезон отслеживается",
   "title.episodeMonitored": "Эпизод отслеживается",
   "title.seriesMovieMonitored": "Фильм из сериала отслеживается",
@@ -1880,8 +1753,6 @@ const ru: LocaleDictionary = {
   "title.noTrackedSeasons":
     "Для этого сериала пока не отслеживается ни один сезон.",
   "title.fetchingData": "Получение данных",
-  "title.filesOnDisk": "Файлы на диске",
-  "title.searchSubtitles": "Поиск субтитров",
   "title.noFilesTracked": "Файлы не отслеживаются.",
   "title.noFilesTrackedHint":
     "Запустите сканирование библиотеки, чтобы обнаружить файлы на диске.",
@@ -1900,15 +1771,6 @@ const ru: LocaleDictionary = {
   "title.episodeRange": "Эпизоды {{start}}–{{end}}",
   "title.episodeCountOne": "{{count}} эпизод",
   "title.episodeCountOther": "{{count}} эпизодов",
-  "title.contextMoreEpisodesOne": "Ещё {{count}} эпизод",
-  "title.contextMoreEpisodesOther": "Ещё {{count}} эпизодов",
-  "title.contextMoreSeasonsOne": "Ещё {{count}} сезон",
-  "title.contextMoreSeasonsOther": "Ещё {{count}} сезонов",
-  "title.specialCountOne": "{{count}} спецвыпуск",
-  "title.specialCountOther": "{{count}} спецвыпусков",
-  "title.movieCountOne": "{{count}} фильм",
-  "title.movieCountOther": "{{count}} фильмов",
-  "title.movieDetails": "Сведения о фильме",
   "title.contextReleaseSearchSummary":
     "{{releaseCount}} релизов · выполнен поиск по {{indexerCount}} индексаторам",
   "title.contextReleaseSearchProgress":
@@ -1919,16 +1781,16 @@ const ru: LocaleDictionary = {
     "Ошибка в {{count}} индексаторах: {{names}}",
   "title.contextReleaseSearchIndexerSkipped":
     "Пропущено индексаторов: {{count}} ({{names}})",
+  "title.contextReleaseSearchIndexerPartlySearched":
+    "Индексаторов, опрошенных частично из-за лимита запросов: {{count}} ({{names}})",
+  "title.contextReleaseSearchIndexerRetryAfter":
+    "{{name}}: следующий запрос возможен через {{seconds}} с",
   "title.noReleasesFound": "Для {{name}} релизы не найдены.",
   "title.searchNeedsDownloadClientTitle":
     "Для поиска требуется клиент загрузки",
   "title.searchNeedsDownloadClientDescription":
     "Настройте хотя бы один клиент загрузки, прежде чем использовать поиск или интерактивный поиск на этой странице.",
   "title.searchNeedsDownloadClientAction": "Открыть раздел «Клиенты загрузки»",
-  "title.blockedReleases": "Заблокированные релизы",
-  "title.noBlockedReleases":
-    "Для этого фильма нет записей о заблокированных релизах.",
-  "title.settings": "Настройки материала",
   "title.qualityProfile": "Профиль качества",
   "title.rootFolder": "Корневая папка",
   "title.catalogFilters.allRootFolders": "Все корневые папки",
@@ -1940,7 +1802,6 @@ const ru: LocaleDictionary = {
   "title.defaultRootFolder": "По умолчанию ({{path}})",
   "title.inheritDefault": "Наследовать значение по умолчанию",
   "title.monitoredSection": "Отслеживаемые материалы: {{facet}}",
-  "title.noWantedItem": "Нет активных желаемых материалов.",
   "title.searchReleasesAction": "Искать релизы",
   "title.queueLatest": "Добавить последний релиз в очередь",
   "search.addConfigRequiredAudio": "Обязательный язык аудио",
@@ -1960,8 +1821,6 @@ const ru: LocaleDictionary = {
     "Язык оригинала (для каждого произведения)",
   "title.requiredAudioLanguagesFacetInfo":
     "Эти языки учитываются при выборе релиза и проверке импортируемых файлов для данной категории.",
-  "title.requiredAudioInherited": "Наследуется из настроек категории {{facet}}",
-  "title.requiredAudioResetInherit": "Сбросить и наследовать",
   "title.fixMatchHeading": "Исправить соответствие метаданных",
   "title.fixMatchAction": "Исправить соответствие",
   "title.fixMatchDescriptionMovie":
@@ -2057,7 +1916,6 @@ const ru: LocaleDictionary = {
   "pendingImports.loadFailed": "Не удалось загрузить ожидающие импорты.",
   "pendingImports.empty": "Для этой категории нет ожидающих импортов.",
   "pendingImports.path": "Путь",
-  "pendingImports.folderPath": "Папка",
   "pendingImports.searchPlaceholder": "Поиск материалов в метаданных",
   "pendingImports.searching": "Поиск метаданных…",
   "pendingImports.searchFailed": "Не удалось выполнить поиск по метаданным.",
@@ -2065,8 +1923,6 @@ const ru: LocaleDictionary = {
   "pendingImports.searchAction": "Найти и сопоставить",
   "pendingImports.match": "Сопоставить",
   "pendingImports.ignoredSection": "Игнорируемые импорты",
-  "pendingImports.ignoredEmpty":
-    "Для этой категории нет игнорируемых импортов.",
   "pendingImports.ignore": "Игнорировать",
   "pendingImports.ignoreConfirmTitle": "Игнорировать импорт?",
   "pendingImports.selectItem": "Выбрать {{name}}",
@@ -2078,7 +1934,6 @@ const ru: LocaleDictionary = {
     "Проигнорировано: {{ignored}}; ошибок: {{failed}}.",
   "pendingImports.ignoreSuccess": "Импорт для {{name}} был проигнорирован.",
   "pendingImports.ignoreFailed": "Не удалось проигнорировать ожидающий импорт.",
-  "pendingImports.resolving": "Обработка…",
   "pendingImports.resolveSuccess":
     "Ожидающий импорт для {{name}} успешно обработан.",
   "pendingImports.resolveFailed": "Не удалось обработать ожидающий импорт.",
@@ -2113,15 +1968,7 @@ const ru: LocaleDictionary = {
   "pendingImports.episodeNumberLabel": "Эпизод {{number}}",
   "tvdb.searchResults": "Результаты поиска TVDB",
   "tvdb.searchPrompt": "Введите название выше, чтобы выполнить поиск в TVDB.",
-  "tvdb.searching": "Поиск метаданных TVDB для «{{query}}»",
-  "tvdb.foundMatches": "Найдено совпадений в TVDB: {{count}}.",
-  "tvdb.noMatches": "Совпадений в TVDB не найдено.",
-  "tvdb.selectPrompt": "Выберите результат из TVDB, чтобы продолжить.",
   "tvdb.searchByTvdb": "Поиск в TVDB",
-  "tvdb.searchButton": "Поиск",
-  "tvdb.select": "Выбрать",
-  "tvdb.popularity": "Популярность",
-  "nzb.searchResults": "Результаты поиска в NZBGeek",
   "nzb.searchResultsFor": "Результаты NZB для {{name}}",
   "nzb.audioLanguagePreferred": "Предпочтительный язык",
   "nzb.audioLanguagePreferredRank": "Предпочтительный язык №{{rank}}",
@@ -2129,16 +1976,11 @@ const ru: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} доп.",
   "nzb.audioLanguageHint":
     "Положение этого релиза относительно предпочтений языка аудио",
-  "nzb.selectTvdbFirst":
-    "Сначала выберите результат из TVDB, чтобы выполнить поиск в NZBGeek.",
   "nzb.noResultsYet": "Совпадений среди релизов пока нет.",
   "nzb.searchFailed": "Ошибка поиска релизов.",
-  "nzb.blockedByProfile": "Заблокировано профилем: {{reason}}",
   "nzb.queue": "Добавить в очередь",
   "nzb.queueAdditionalFile": "Добавить в очередь как дополнительный файл",
-  "nzb.blocked": "Заблокировано",
   "nzb.noConsideredResults": "Ни один релиз не соответствует профилю качества.",
-  "nzb.blockedResults": "{{count}} заблокированных релизов",
   "nzb.showScoringLog": "Показать журнал оценки",
   "nzb.hideScoringLog": "Скрыть журнал оценки",
   "nzb.score": "Оценка",
@@ -2146,46 +1988,25 @@ const ru: LocaleDictionary = {
   "nzb.scoringLog": "Журнал оценки",
   "nzb.total": "Итого",
   "media.posterAlt": "Постер: {{name}}",
-  "activity.title": "Активность",
-  "activity.loading": "Загрузка активности…",
-  "activity.noActivity": "Данные об активности не загружены.",
-  "activity.actor": "пользователь {{actor}}",
-  "activity.actorUnknown": "пользователь неизвестен",
-  "activity.timeUnknown": "время неизвестно",
-  "activity.loadedTemplate": "Загружено {{count}} записей активности.",
-  "activity.rowActor": "{{actor}}",
-  "activity.noSystemActor": "пользователь неизвестен",
-  "activity.noSystemTime": "время неизвестно",
-  "activity.tabToggleLabel": "Вкладка активности загрузок",
   "activity.filterBarLabel": "Фильтр активности загрузок",
   "activity.import": "Импорт",
   "activity.activity": "Активность",
-  "activity.allActivity": "Вся активность",
   "activity.history": "История",
-  "activity.manualImportRequired": "Требуется ручной импорт",
-  "activity.manualImportRequiredDescription":
-    "Этим загрузкам требуется быстрое сопоставление с материалом или ручной импорт, прежде чем они будут завершены.",
-  "activity.importFilter.all": "Все",
-  "activity.importFilter.importing": "Импортируется",
   "activity.importFilter.pending": "Ожидание",
   "activity.importFilter.blocked": "Заблокировано",
   "activity.importFilter.failed": "Ошибка",
-  "activity.activityFilter.all": "Все",
   "activity.activityFilter.downloading": "Загружается",
   "activity.activityFilter.queued": "В очереди",
   "activity.activityFilter.paused": "Приостановлено",
   "activity.activityFilter.postProcessing": "Постобработка",
   "activity.activityFilter.seeding": "Раздаётся",
   "activity.historyFilter.all": "Все",
-  "activity.historyFilter.success": "Успешно",
-  "activity.historyFilter.failed": "Ошибка",
   "activity.scryerSubmitted": "Отправлено Scryer",
   "activity.selectAllImportItems": "Выбрать все элементы импорта",
   "activity.selectImportItem": "Выбрать элемент импорта",
   "activity.selectedImportCount": "Выбрано: {{count}}",
   "activity.importEmpty": "Нет элементов для импорта.",
   "activity.activityEmpty": "Нет активных загрузок.",
-  "activity.historyEmpty": "История пуста.",
   "activity.queueStale":
     "Данные очереди устарели. Отображаются результаты последнего успешного обновления.",
   "queue.title": "Название",
@@ -2208,12 +2029,6 @@ const ru: LocaleDictionary = {
   "queue.state.failed": "Ошибка",
   "queue.state.ignored": "Игнорируется",
   "queue.state.unknown": "Неизвестно",
-  "queue.empty": "Нет активных или ожидающих загрузок.",
-  "queue.error": "Не удалось загрузить очередь загрузок.",
-  "queue.refresh": "Обновить",
-  "queue.lastRefresh": "Последнее обновление: {{time}}",
-  "queue.summary":
-    "{{downloading}} загружается, {{waiting}} ожидают импорта, {{attention}} требуют внимания",
   "queue.manualImport": "Ручной импорт",
   "queue.manualImporting": "Постановка в очередь…",
   "queue.transfer.copying": "Копирование",
@@ -2225,6 +2040,21 @@ const ru: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Назначить этому файлу несколько эпизодов",
   "queue.manualImportApplySuggestions": "Применить предложения ко всем",
+  "queue.manualImportApplySuggestionsSelected":
+    "Применить предложения к выбранным",
+  "queue.manualImportSelectAll": "Выбрать все",
+  "queue.manualImportSelectNone": "Снять выбор",
+  "queue.manualImportSelectInvert": "Инвертировать выбор",
+  "queue.manualImportSelectMatching": "Выбрать совпадающие",
+  "queue.manualImportSelectMatchingLabel": "Имя файла содержит…",
+  "queue.manualImportSelectedCount": "Выбрано: {{count}}",
+  "queue.manualImportSkipSelected": "Пропустить выбранные",
+  "queue.manualImportAssignSelected": "Назначить цель выбранным…",
+  "queue.manualImportVerdict.UPGRADE": "Улучшение",
+  "queue.manualImportVerdict.EQUAL": "То же качество",
+  "queue.manualImportVerdict.DOWNGRADE": "Ухудшение",
+  "queue.manualImportVerdict.NO_CURRENT_FILE": "Новый файл",
+  "queue.manualImportVerdictEstimated": "оценка",
   "queue.removeFailed": "Удалить ошибочные",
   "queue.manualImportTooltip":
     "Ручной импорт доступен для элементов очереди, требующих внимания.",
@@ -2332,15 +2162,12 @@ const ru: LocaleDictionary = {
     "Проигнорировано загрузок: {{count}}, ошибок: {{failed}}.",
   "queue.bulkIgnoreFailed": "Не удалось проигнорировать выбранные загрузки.",
   "queue.pause": "Приостановить",
-  "queue.pausing": "Приостановка…",
   "queue.pauseSuccess": "Загрузка приостановлена.",
   "queue.pauseFailed": "Не удалось приостановить загрузку.",
   "queue.resume": "Продолжить",
-  "queue.resuming": "Возобновление…",
   "queue.resumeSuccess": "Загрузка возобновлена.",
   "queue.resumeFailed": "Не удалось возобновить загрузку.",
   "queue.deleting": "Удаление…",
-  "queue.deleteSuccess": "Загрузка удалена.",
   "queue.deleteQueued": "Удаление из клиента загрузки поставлено в очередь.",
   "queue.deleteFailed": "Не удалось удалить загрузку из клиента загрузки.",
   "queue.removeFromDownloader": "Удалить из клиента загрузки",
@@ -2357,17 +2184,9 @@ const ru: LocaleDictionary = {
     "Удалить {{count}} выбранных загрузок из клиента? После успешного удаления они будут проигнорированы.",
   "queue.manualUnavailableForResult":
     "Ручная обработка недоступна для этого результата.",
-  "importHistory.title": "История импорта",
-  "importHistory.empty": "Записи об импорте не найдены.",
-  "importHistory.status": "Статус",
-  "importHistory.sourceRef": "Источник",
-  "importHistory.decision": "Решение",
-  "importHistory.error": "Ошибка",
-  "importHistory.createdAt": "Дата",
   "importHistory.retry": "Повторить импорт",
   "importHistory.retryHelp":
     "Повторно проверяет уже загруженные файлы с текущим назначением и профилем качества. Не запускает повторную загрузку.",
-  "importHistory.retrying": "Повторная попытка...",
   "importHistory.retryWithPassword": "Повторить импорт с паролем",
   "importHistory.passwordRequired": "Требуется пароль",
   "importHistory.passwordPlaceholder": "Пароль архива",
@@ -2391,18 +2210,9 @@ const ru: LocaleDictionary = {
   "system.auditEmpty": "События аудита не найдены.",
   "system.auditTarget": "Объект",
   "system.auditStream": "Поток",
-  "system.notLoaded": "Состояние системы не загружено.",
-  "system.refreshing": "Обновление",
   "system.loaded": "Состояние системы загружено.",
   "system.notReady": "Служба не готова.",
   "system.serviceReady": "Служба готова",
-  "system.dbPath": "Путь к базе данных",
-  "system.totalTitles": "Всего материалов",
-  "system.monitoredTitles": "Отслеживаемые материалы",
-  "system.users": "Пользователи",
-  "system.facetBreakdown": "Категории",
-  "system.recentEvents": "Примеры последних событий",
-  "system.loadedTemplate": "Обзор системы загружен.",
   "system.monitoredTitlesLabel": "Отслеживаемые материалы",
   "system.dbPathLabel": "Путь к базе данных",
   "system.totalTitlesLabel": "Всего материалов",
@@ -2413,24 +2223,9 @@ const ru: LocaleDictionary = {
   "system.sourcesSupport":
     "Если эти сервисы помогают поддерживать работу вашей библиотеки, рассмотрите возможность поддержать их пожертвованием.",
   "system.sourceTvdbName": "TheTVDB",
-  "system.sourceTvdbDescription":
-    "Основной источник метаданных о телесериалах и эпизодах.",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceTmdbDescription":
-    "Дополнительный источник метаданных о фильмах и сериалах.",
-  "system.sourceJikanName": "Jikan API",
-  "system.sourceJikanDescription":
-    "API для работы с аниме, используемый для синхронизации метаданных MAL, связанных с филлерами и краткими пересказами.",
   "system.sourceMalName": "MyAnimeList",
-  "system.sourceMalDescription":
-    "Основной набор данных об аниме, предоставляемый через Jikan.",
   "system.sourceAniBridgeName": "AniBridge",
-  "system.sourceAniBridgeDescription":
-    "Набор данных для сопоставления аниме, используемый для синхронизации идентификаторов из разных источников и соответствия эпизодов.",
-  "settings.description":
-    "Заполнители разделов для индексаторов, клиентов и уведомлений.",
-  "settings.description2":
-    "Этот интерфейс готов к добавлению новых форм настроек и может быть расширен без изменения навигации.",
   "settings.knownUsers": "Известные пользователи",
   "settings.user": "Пользователь",
   "settings.createUser": "Создать пользователя",
@@ -2438,14 +2233,9 @@ const ru: LocaleDictionary = {
   "settings.password": "Пароль",
   "settings.permissions": "Разрешения",
   "settings.noUsers": "Пользователи не загружены.",
-  "settings.savePermissions": "Сохранить разрешения",
-  "settings.updatePassword": "Обновить",
-  "settings.currentPermissions": "Текущие разрешения",
   "settings.apiKey": "API-ключ",
-  "settings.indexerProviderSection": "Провайдеры индексаторов",
   "settings.existingIndexers": "Существующие индексаторы",
   "settings.indexerProvider": "Провайдер",
-  "settings.indexerLimits": "Ограничения",
   "settings.indexerInteractiveSearch": "Интерактивный",
   "settings.indexerAutoSearch": "Автоматический",
   "settings.indexerStatus": "Статус",
@@ -2457,7 +2247,6 @@ const ru: LocaleDictionary = {
   "settings.indexerLastSearched": "Последний поиск: {{time}}",
   "settings.indexerNoActivity": "Нет активности",
   "settings.indexerSyncNow": "Синхронизировать",
-  "settings.indexerAdd": "Добавить индексатор",
   "settings.indexerUpdate": "Обновить индексатор",
   "settings.indexerCreate": "Подключить индексатор",
   "settings.indexerCreateNew": "Подключить индексатор",
@@ -2492,7 +2281,6 @@ const ru: LocaleDictionary = {
   "settings.managesIndexerCount": "Управляет {{count}} индексаторами",
   "settings.managedIndexerReadOnly":
     "Управляемые индексаторы контролируются родительской синхронизацией и не могут быть изменены напрямую.",
-  "settings.managedIndexerReadOnlyShort": "Только чтение",
   "settings.indexerDownloadClient": "Клиент загрузки",
   "settings.indexerDownloadClientLabel": "Клиент загрузки для {{name}}",
   "settings.indexerDownloadClientAutomatic": "Автоматически",
@@ -2516,13 +2304,8 @@ const ru: LocaleDictionary = {
     "Связанный клиент загрузки несовместим с этим индексатором.",
   "settings.indexerDownloadClientInvalidUnavailable":
     "Связанный клиент загрузки недоступен. Выберите действительный клиент или автоматический режим.",
-  "settings.downloadClientsSection": "Клиенты загрузки",
   "settings.downloadClientDeleteConfirmDescription":
     "Удалить {{name}}? Все связанные с ним индексаторы будут переведены в автоматический режим.",
-  "settings.downloadClientFilterPlaceholder":
-    "Фильтр по названию или типу клиента",
-  "settings.newPassword": "Новый пароль",
-  "settings.passwordManagedExternally": "Управляется внешней системой",
   "settings.mfa": "MFA",
   "settings.passkey": "Ключ доступа",
   "settings.setUp": "Настроить",
@@ -2532,25 +2315,21 @@ const ru: LocaleDictionary = {
     "Сбросить MFA для пользователя {{name}}? При следующем входе ему потребуется повторно настроить MFA.",
   "settings.loginEnabled": "Вход разрешён",
   "settings.loginDisabled": "Вход запрещён",
+  "settings.accountOrigin.scryer": "Учётная запись Scryer",
+  "settings.accountOrigin.mediaServerLogin":
+    "Создана при входе через {{provider}}",
+  "settings.accountOrigin.mediaServerLoginUnknown":
+    "Создана при входе через медиасервер",
+  "settings.linkedMediaServer": "Связана с {{provider}}",
   "settings.enableLogin": "Разрешить вход",
   "settings.disableLogin": "Запретить вход",
   "settings.disableLoginConfirm":
     "Отключить вход для пользователя {{name}}? Его учётные данные и методы аутентификации будут сохранены, но все активные сеансы будут завершены.",
-  "settings.save": "Сохранить",
-  "settings.noPermissions": "Нет разрешений",
-  "settings.filter": "Фильтр",
   "settings.rules": "Пользовательские правила",
-  "settings.rulesSection": "Пользовательские правила оценки",
-  "settings.existingRules": "Существующие правила",
   "settings.noRulesFound": "Пользовательские правила не настроены.",
   "settings.trashPacksTitle": "Языковые пакеты TRaSH Guides",
   "settings.trashPacksHelp":
     "Пакеты оценки, основанные на рекомендациях TRaSH Guides. Выберите пакет, чтобы применить заранее настроенную языковую политику.",
-  "settings.trashPackFilterLabel": "Фильтр тегов",
-  "settings.trashPackFilterPlaceholder": "locale:french, locale:vf",
-  "settings.trashPackFilterHelp":
-    "Оставьте поле пустым, чтобы применять этот пакет ко всем материалам.",
-  "settings.trashPackFilterSaved": "Фильтр тегов для {{name}} обновлён.",
   "settings.trashPackFrenchConflict":
     "Пакет «{{name}}» уже включён. Отключите его перед включением другого французского пакета.",
   "settings.ruleCreate": "Создать правило",
@@ -2563,12 +2342,10 @@ const ru: LocaleDictionary = {
     "Все внесённые изменения будут потеряны.",
   "settings.ruleDescription": "Описание",
   "settings.ruleRegoSource": "Исходный код Rego",
-  "settings.rulePriority": "Приоритет",
   "settings.ruleAppliedFacets": "Применяемые категории",
   "settings.ruleAppliedFacetsHelp":
     "Оставьте поле пустым, чтобы применять правило ко всем типам медиаконтента.",
 
-  "settings.ruleValidate": "Проверить",
   "settings.ruleValidating": "Проверка…",
   "settings.ruleValid": "Правило корректно.",
   "settings.ruleValidationRequired":
@@ -2587,11 +2364,6 @@ const ru: LocaleDictionary = {
   "settings.rulePackInstalling": "Установка…",
   "settings.ruleLibraryCommunityEmpty":
     "Пакеты правил сообщества отсутствуют. Обновите реестр плагинов, чтобы проверить наличие новых пакетов.",
-  "settings.rulesFacetSection":
-    "Пользовательские правила для категории {{facet}}",
-  "settings.ruleGlobal": "Глобальные",
-  "settings.ruleNoFacetRules":
-    "Пользовательские правила отсутствуют. Создайте их в разделе «Настройки → Пользовательские правила».",
   "settings.refTitle": "Справочник входного контекста",
   "settings.refSubtitle":
     "Нажмите, чтобы развернуть полный справочник всех полей, доступных в правилах Rego.",
@@ -2614,8 +2386,6 @@ const ru: LocaleDictionary = {
     "Основной аудиокодек (например, DDP, AAC, TRUEHD, DTSMA)",
   "settings.refReleaseAudioCodecs":
     "Все обнаруженные аудиокодеки в виде массива",
-  "settings.refReleaseGuideFacts":
-    "Факты и метки, обнаруженные в метаданных релиза",
   "settings.refReleaseAudioChannels":
     "Конфигурация аудиоканалов (например, 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
@@ -2848,8 +2618,6 @@ const ru: LocaleDictionary = {
   "settings.subtitles": "Субтитры",
   "settings.subtitlesDescription":
     "Настройка языков субтитров, порогов сопоставления, поведения синхронизации и подключений к провайдерам.",
-  "settings.subtitlesSaved": "Настройки субтитров сохранены.",
-  "settings.subtitleProviders": "Провайдеры субтитров",
   "settings.existingSubtitleProviders": "Настроенные провайдеры субтитров",
   "settings.subtitleProviderType": "Провайдер",
   "settings.subtitleProviderStatus": "Статус",
@@ -2875,28 +2643,7 @@ const ru: LocaleDictionary = {
     "Этот тип провайдера установлен, но схема его полей пока недоступна.",
   "settings.subtitleProviderSecretStored":
     "Сохранённое значение останется без изменений, если его не заменить",
-  "settings.subtitleProviderBindingManaged": "Предоставляется хостом",
-  "settings.subtitleProviderBindingAvailable": "Доступно",
-  "settings.subtitleProviderBindingMissing": "Отсутствует",
-  "settings.sub.enabled": "Включить управление субтитрами",
-  "settings.sub.credentials": "Учётные данные OpenSubtitles",
-  "settings.sub.username": "Имя пользователя",
-  "settings.sub.usernameEmailWarning":
-    "Используйте имя пользователя OpenSubtitles, а не адрес электронной почты.",
-  "settings.sub.password": "Пароль",
-  "settings.sub.apiKey": "API-ключ",
-  "settings.sub.apiKeyRequiredTitle": "Сервис субтитров недоступен",
-  "settings.sub.apiKeyRequiredBody":
-    "Поиск и загрузка субтитров будут отключены, пока сервис субтитров не станет доступен.",
-  "settings.sub.credentialsRequiredTitle":
-    "Требуются учётные данные для субтитров",
-  "settings.sub.credentialsRequiredBody":
-    "Укажите здесь имя пользователя и пароль для сервиса субтитров перед поиском или загрузкой субтитров.",
-  "settings.sub.credentialsVerified":
-    "Учётные данные для субтитров подтверждены",
   "settings.sub.languages": "Языки субтитров",
-  "settings.sub.languagesHelp":
-    "Коды ISO 639-2 через запятую (например, eng, spa, fre, deu, jpn)",
   "settings.sub.languagePickerAriaLabel": "Выбрать языки субтитров",
   "settings.sub.languagePickerSelect": "Выберите языки...",
   "settings.sub.languagePickerSearch": "Поиск языков...",
@@ -2942,11 +2689,7 @@ const ru: LocaleDictionary = {
   "settings.sub.syncPluginLoadFailed": "Не удалось загрузить каталог плагинов.",
   "settings.sub.syncPluginInstallFailed":
     "Не удалось установить {{plugin}}: {{error}}",
-  "settings.sub.serviceStatus": "Сервис субтитров",
-  "settings.sub.serviceStatusAvailable": "Доступен",
-  "settings.sub.serviceStatusUnavailable": "Недоступен",
   "settings.postProcessing": "Постобработка",
-  "settings.postProcessingSaved": "Скрипт постобработки сохранён.",
   "settings.pp.title": "Скрипты постобработки",
   "settings.pp.description":
     "Скрипты запускаются автоматически после импорта медиафайлов. Блокирующие скрипты выполняются по порядку приоритета. Скрипты без ожидания завершения запускаются параллельно и не задерживают процесс импорта.",
@@ -2956,18 +2699,11 @@ const ru: LocaleDictionary = {
   "settings.pp.descriptionLabel": "Описание",
   "settings.pp.descriptionPlaceholder": "Что делает этот скрипт?",
   "settings.pp.scriptType": "Тип скрипта",
-  "settings.pp.inline": "Встроенная shell-команда",
   "settings.pp.filePath": "Путь к файлу",
-  "settings.pp.inlineHelp":
-    "Введите shell-команду для выполнения через командную оболочку сервера.",
   "settings.pp.filePathHelp":
     "Абсолютный путь к исполняемому скрипту на сервере. Аргументы, перенаправление и подстановка командной оболочки не применяются.",
   "settings.pp.blocking": "Блокирующий",
   "settings.pp.fireAndForget": "Запустить без ожидания",
-  "settings.pp.blockingHelp":
-    "Выполняется в порядке приоритета. Следующий скрипт ожидает завершения текущего.",
-  "settings.pp.fireAndForgetHelp":
-    "Запускается в фоне, не блокируя импорт. Вывод при этом всё равно может сохраняться, если эта функция включена.",
   "settings.pp.executionMode": "Режим выполнения",
   "settings.pp.timeout": "Тайм-аут (секунды)",
   "settings.pp.timeoutLabel": "Тайм-аут",
@@ -2975,8 +2711,6 @@ const ru: LocaleDictionary = {
   "settings.pp.priorityHelp": "Меньшее число выполняется раньше.",
   "settings.pp.facets": "Применяется к",
   "settings.pp.debug": "Сохранять вывод скрипта",
-  "settings.pp.debugHelp":
-    "Если включено, stdout и stderr сохраняются для каждого запуска, включая фоновые. Полезно для диагностики.",
   "settings.pp.runHistory": "История запусков",
   "settings.pp.noRuns": "Запусков пока не было.",
   "settings.pp.outputNotCaptured":
@@ -2999,7 +2733,6 @@ const ru: LocaleDictionary = {
   "settings.pp.inlineShellConfirm": "Разрешить встроенный shell-скрипт",
   "settings.plugins": "Плагины",
   "settings.scripts": "Скрипты",
-  "settings.pluginsSection": "Управление плагинами",
   "settings.pluginRuntimeMemoryEstimate":
     "Оценочное использование памяти плагинами во время выполнения",
   "settings.pluginsRefresh": "Обновить каталог",
@@ -3033,12 +2766,11 @@ const ru: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Вернуться к встроенной версии",
   "settings.pluginRevert": "Вернуть",
   "settings.pluginUninstallWarning":
-    "Удаление этого плагина приведёт к удалению всех связанных с ним конфигураций.",
+    "Удаление этого плагина безвозвратно удалит все его настройки. Чтобы сохранить настройки, лучше отключите плагин.",
   "settings.pluginRevertToBundledWarning":
     "Загруженное переопределение для «{{name}}» будет удалено, после чего будет восстановлена встроенная версия плагина.",
   "settings.pluginBuiltin": "Встроенный",
   "settings.pluginInstalled": "Установлен",
-  "settings.pluginNotInstalled": "Не установлен",
   "settings.pluginOfficial": "Официальный",
   "settings.pluginVerifiedCommunity": "Проверенный сообществом",
   "settings.pluginUnverified": "Непроверенный",
@@ -3071,24 +2803,13 @@ const ru: LocaleDictionary = {
   "settings.pluginInspectManual": "Проверить репозиторий",
   "settings.pluginOverride": "Переопределение",
   "settings.pluginVersion": "v{{version}}",
-  "settings.pluginBytes": "WASM {{bytes}}",
   "settings.pluginUpdateAvailable": "Обновление: v{{version}}",
   "settings.pluginUpgrade": "Обновить до v{{version}}",
   "settings.pluginOptimizedBuildAvailable": "Доступна оптимизированная сборка",
   "settings.pluginInstallOptimizedBuild": "Установить оптимизированную сборку",
-  "settings.pluginNoCompatibleRelease":
-    "Нет совместимой версии для этой версии Scryer",
-  "settings.pluginNewerReleaseRequiresNewerScryer":
-    "Для более новой версии плагина требуется более новая версия Scryer",
-  "settings.pluginNewerReleaseRequiresNewerScryerVersion":
-    "Для версии плагина v{{version}} требуется более новая версия Scryer",
   "status.pluginInstalled": "Плагин «{{name}}» установлен.",
   "status.pluginInstallAlreadyInProgress":
     "Плагин «{{name}}» уже устанавливается или обновляется.",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Не удалось установить плагин «{{name}}»: опубликованный файл больше не соответствует контрольной сумме из реестра. Обновите реестр или повторите попытку позже.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Не удалось установить плагин «{{name}}»: опубликованный файл не соответствует данным о совместимости SDK из реестра. Обновите реестр или повторите попытку позже.",
   "status.pluginInstallFailedWithReason":
     "Не удалось установить плагин «{{name}}»: {{reason}}",
   "status.pluginRevertedToBundled":
@@ -3098,45 +2819,20 @@ const ru: LocaleDictionary = {
   "status.pluginsUpgradeQueued":
     "Обновление поставлено в очередь для {{count}} плагинов.",
   "status.pluginToggled": "Плагин «{{name}}» {{state}}.",
-  "status.registryRefreshed": "Реестр плагинов обновлён.",
   "status.catalogRefreshed": "Каталог плагинов обновлён.",
-  "form.namePlaceholder": "Название",
   "form.indexerNamePlaceholder": "Мой индексатор Newznab",
   "form.providerTypePlaceholder": "Тип провайдера",
-  "form.providerTypePlaceholderValue": "nzbgeek",
   "form.subtitleProviderValidation":
     "Необходимо указать название и тип провайдера.",
-  "form.baseUrlPlaceholder": "Базовый URL",
-  "form.baseUrlPlaceholderValue": "https://api.nzbgeek.info/api",
-  "form.apiKeyPlaceholder": "API-ключ",
   "form.apiKeyInputPlaceholder": "api-ключ",
-  "form.rateLimitSeconds": "Ограничение запросов (секунды)",
-  "form.rateLimitBurst": "Пакетный лимит запросов",
-  "form.defaultPlaceholder": "По умолчанию из сервиса",
   "form.usernamePlaceholder": "имя пользователя",
   "form.passwordPlaceholder": "пароль",
   "form.newPasswordPlaceholder": "новый пароль",
   "form.indexerValidation":
     "Необходимо указать название, тип провайдера и базовый URL.",
-  "form.indexerApiKeyRequired": "Для этого индексатора требуется API-ключ.",
-  "form.indexerRateLimitValidation":
-    "Значения ограничения запросов должны быть числовыми.",
-  "form.rateLimitPlaceholder": "По умолчанию из сервиса",
-  "form.enabled": "Включено",
-  "qualityProfile.existingProfiles": "Существующие профили качества",
   "qualityProfile.noProfilesFound": "Профили не найдены.",
-  "qualityProfile.createProfile": "Создать профиль качества",
   "qualityProfile.createNewProfile": "Создать новый профиль качества",
-  "qualityProfile.defaultProfileName": "По умолчанию",
-  "qualityProfile.idGeneratedDescription":
-    "Идентификатор профиля будет создан на основе названия.",
-  "qualityProfile.createProfileDescription":
-    "Названия профилей можно изменять после создания; идентификаторы генерируются автоматически и должны оставаться уникальными.",
   "qualityProfile.editProfile": "Редактировать профиль качества",
-  "qualityProfile.confirmCreateFromEditTitle":
-    "Отменить текущие изменения профиля качества?",
-  "qualityProfile.confirmCreateFromEditDescription":
-    "Текущие изменения профиля качества будут потеряны и заменены новой пустой формой профиля.",
   "qualityProfile.confirmDiscardTitle":
     "Отменить текущие изменения профиля качества?",
   "qualityProfile.confirmDiscardDescription":
@@ -3144,7 +2840,6 @@ const ru: LocaleDictionary = {
   "qualityProfile.profileNameLabel": "Название профиля",
   "qualityProfile.qualityTiersAndArchival":
     "Уровни качества и архивное качество",
-  "qualityProfile.allowedQualityTiers": "Разрешённые уровни качества (выбрано)",
   "qualityProfile.noQualityTiersSelected": "Уровни качества не выбраны.",
   "qualityProfile.removeQualityTier": "Удалить уровень качества {{value}}",
   "qualityProfile.addQualityTier": "Добавить {{value}} в выбранные",
@@ -3155,7 +2850,6 @@ const ru: LocaleDictionary = {
   "qualityProfile.archivalQualityInfo":
     "Уровень качества, который будет сохраняться для долгосрочного хранения. Scryer может сначала загрузить версию более высокого качества, если архивная версия ещё недоступна, а затем заменить её, когда будет найден архивный релиз.",
   "qualityProfile.qualityTiers": "Уровни качества",
-  "qualityProfile.otherOptions": "Другие параметры",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Разрешить HDR",
   "qualityProfile.detectedHdrAllowedInfo":
@@ -3177,60 +2871,32 @@ const ru: LocaleDictionary = {
   "qualityProfile.allowUpgradesInfo":
     "Разрешить замену существующих копий более качественными версиями, но не выше выбранного архивного качества.",
   "qualityProfile.sourceAllowlist": "Источники",
-  "qualityProfile.sourceBlocklist": "Чёрный список источников",
   "qualityProfile.videoCodecAllowlist": "Видеокодеки",
-  "qualityProfile.videoCodecBlocklist": "Чёрный список видеокодеков",
   "qualityProfile.audioCodecAllowlist": "Аудиокодеки",
-  "qualityProfile.audioCodecBlocklist": "Чёрный список аудиокодеков",
-  "qualityProfile.sourceAllowlistDefault":
-    "По умолчанию разрешены все источники.",
   "qualityProfile.sourceAllowlistInfo":
     "Разрешать только релизы, соответствующие одному из выбранных источников (например, WEB-DL или HDTV).",
   "qualityProfile.sourceBlocklistDefault":
     "По умолчанию источники не блокируются.",
-  "qualityProfile.sourceBlocklistInfo":
-    "Явно блокировать релизы из этих источников, даже если они соответствуют другим критериям.",
-  "qualityProfile.videoCodecAllowlistDefault":
-    "По умолчанию разрешены все видеокодеки.",
   "qualityProfile.videoCodecAllowlistInfo":
     "Разрешать только релизы, закодированные с использованием одного из выбранных видеокодеков.",
   "qualityProfile.videoCodecBlocklistDefault":
     "По умолчанию видеокодеки не блокируются.",
-  "qualityProfile.videoCodecBlocklistInfo":
-    "Всегда отклонять релизы, использующие эти видеокодеки.",
-  "qualityProfile.audioCodecAllowlistDefault":
-    "По умолчанию разрешены все аудиокодеки.",
   "qualityProfile.audioCodecAllowlistInfo":
     "Разрешать только релизы с соответствующими аудиокодеками.",
   "qualityProfile.audioCodecBlocklistDefault":
     "По умолчанию аудиокодеки не блокируются.",
-  "qualityProfile.audioCodecBlocklistInfo":
-    "Отклонять релизы, содержащие любой аудиокодек из этого списка.",
-  "qualityProfile.selectedItemsLabel": "Выбрано",
-  "qualityProfile.availableItemsLabel": "Доступно",
   "qualityProfile.noSelectedItems": "Ничего не выбрано.",
-  "qualityProfile.noAvailableItems": "Нет подходящих элементов.",
   "qualityProfile.aboutSection": "О профиле {{title}}",
-  "qualityProfile.removeItem": "Удалить {{value}} из выбранных",
-  "qualityProfile.addItem": "Добавить {{value}} в выбранные",
   "qualityProfile.useDefaultQualityFallback":
     "Использовать качество по умолчанию",
   "qualityProfile.defaultCategoryProfiles": "Профили категорий по умолчанию",
-  "qualityProfile.scoringSection": "Оценка",
-  "qualityProfile.scoringSectionInfo":
-    "Управляйте способом ранжирования релизов. Выберите готовый профиль и при необходимости переопределите отдельные параметры оценки.",
   "qualityProfile.scoringAndPreferences": "Оценка и предпочтения",
   "qualityProfile.scoringAndPreferencesInfo":
     "Управляйте ранжированием и фильтрацией релизов. Настройте профиль оценки, предпочтения и правила обновления.",
-  "qualityProfile.facetPersonaOverrides": "Профили для отдельных категорий",
-  "qualityProfile.facetPersonaOverridesInfo":
-    "Переопределите профиль оценки для определённых типов медиа. Например, используйте Audiophile для аниме, а Efficient — для фильмов.",
   "qualityProfile.facetPersonaUseDefault": "Использовать значение по умолчанию",
   "qualityProfile.scoringPersona": "Профиль оценки",
   "qualityProfile.scoringPersonaInfo":
     "Готовые наборы весов оценки, отдающие приоритет различным характеристикам релизов. Для большинства пользователей рекомендуется профиль Balanced.",
-  "qualityProfile.scoringPersonaMovedInfo":
-    "Профиль оценки теперь находится в настройках качества, а не внутри сохранённых профилей качества. Переопределения оценки профиля по-прежнему применяются поверх текущего профиля.",
   "qualityProfile.personaBalanced": "Сбалансированный",
   "qualityProfile.personaAudiophile": "Аудиофил",
   "qualityProfile.personaEfficient": "Эффективный",
@@ -3238,7 +2904,6 @@ const ru: LocaleDictionary = {
   "qualityProfile.scoringOverrides": "Переопределение параметров оценки",
   "qualityProfile.scoringOverridesInfo":
     "Переопределите отдельные параметры оценки независимо от выбранного профиля. Оставьте значение «По умолчанию», чтобы использовать настройки профиля.",
-  "qualityProfile.overrideDefault": "По умолчанию",
   "qualityProfile.overrideAllowX265Non4k": "Разрешить x265 ниже 4K",
   "qualityProfile.overrideAllowX265Non4kInfo":
     "Разрешить релизы, закодированные с использованием x265/HEVC, при разрешении ниже 4K. Некоторые устройства плохо работают с x265 при более низких разрешениях.",
@@ -3277,32 +2942,105 @@ const ru: LocaleDictionary = {
   "episode.numberLabel": "Эпизод",
   "episode.quality": "Качество",
   "episode.missing": "Отсутствует",
-  "episode.noFile": "Этот эпизод ещё не был загружен.",
   "episode.noBlockedReleases": "Для этого эпизода нет заблокированных релизов.",
   "episode.untitledRelease": "Релиз без названия",
   "episode.filler": "Филлер",
   "episode.recap": "Рекап",
-  "episode.absoluteNumber": "Абс. №{{number}}",
   "episode.titleTba": "Будет объявлено",
   "episode.special": "Спецвыпуск",
   "episode.ova": "OVA",
   "episode.ona": "ONA",
   "episode.alternate": "Альтернативный",
-  "episode.multiAudio": "Две аудиодорожки",
   "seasonSection.noEpisodeRecords": "Для этого сезона нет записей об эпизодах.",
   "mediaFile.pendingScan": "Ожидает сканирования",
   "mediaFile.scanFailed": "Ошибка сканирования",
-  "mediaFile.score": "Оценка: {{score}}",
   "mediaFile.primary": "Основной",
   "mediaFile.additional": "Дополнительный",
   "mediaFile.makePrimary": "Сделать основным",
-  "mediaFile.video": "Видео",
-  "mediaFile.audioTracks": "Аудио",
   "mediaFile.audioCount": "{{count}} аудиодорожек",
-  "mediaFile.subtitles": "Субтитры",
   "mediaFile.subtitleCount": "{{count}} субтитров",
   "mediaFile.delete": "Удалить файл",
-  "mediaFile.pathNotRecorded": "Путь не сохранён",
+  "mediaFile.markBad": "Пометить как плохое",
+  "mediaFile.markBadFile": "Пометить файл {{file}}",
+  "mediaFile.numberedVersion": "Версия {{number}}",
+  "mediaFile.markBadDescription":
+    "Сообщить, что {{file}} плохой. Дальше решают правила отчётов или оператор.",
+  "mediaFile.markBadOnly": "Только пометить",
+  "mediaFile.markBadOnlyHint":
+    "Оставить файл на диске и пометить его как плохой, чтобы тот же файл больше не импортировался для этого тайтла.",
+  "mediaFile.markBadDeleteSearch": "Пометить, удалить и искать замену",
+  "mediaFile.markBadDeleteSearchHint":
+    "Также попросить оператора удалить файл и найти замену.",
+  "mediaFile.markBadReason": "Что не так с этим файлом?",
+  "mediaIssue.reasonLabel": "Причина",
+  "mediaIssue.reason.corrupted":
+    "Не воспроизводится или воспроизводится с повреждениями",
+  "mediaIssue.reason.wrongContent": "Не тот фильм или эпизод",
+  "mediaIssue.reason.wrongLanguage": "Не тот язык аудио",
+  "mediaIssue.reason.audioOutOfSync": "Звук не синхронизирован",
+  "mediaIssue.reason.poorQuality": "Намного хуже заявленного качества",
+  "mediaIssue.reason.other": "Другое",
+  "mediaFile.submitBadReport": "Отправить жалобу",
+  "mediaFile.markBadSubmitted": "Сообщение о плохом медиа отправлено",
+  "mediaFile.markBadSubmitFailed": "Не удалось отправить сообщение",
+  "mediaIssue.reviewTitle": "Проверка проблем с медиа",
+  "mediaIssue.reviewHint":
+    "Снять пометку с плохого файла можно в заблокированных релизах его тайтла.",
+  "mediaIssue.library": "Библиотека",
+  "mediaIssue.reviewStatus": "Состояние проверки",
+  "mediaIssue.pending": "Ожидает",
+  "mediaIssue.approved": "Принято",
+  "mediaIssue.rejected": "Отклонено",
+  "mediaIssue.canceled": "Отменено",
+  "mediaIssue.allReports": "Все сообщения",
+  "mediaIssue.noPending": "Нет ожидающих сообщений",
+  "mediaIssue.noReports": "Сообщения отсутствуют",
+  "mediaIssue.reportsFailed": "Не удалось загрузить сообщения",
+  "mediaIssue.previousPage": "Предыдущая",
+  "mediaIssue.nextPage": "Следующая",
+  "mediaIssue.viewReport": "Просмотреть сообщение",
+  "mediaIssue.hideReport": "Скрыть сообщение",
+  "mediaIssue.episodes": "Эпизоды",
+  "mediaIssue.requestedAction": "Запрошенное действие",
+  "mediaIssue.approvedAction": "Выполненное действие",
+  "mediaIssue.executionError": "Ошибка выполнения",
+  "mediaIssue.notStarted": "Не начато",
+  "mediaIssue.blocked": "Помечен плохим",
+  "mediaIssue.deleting": "Удаление",
+  "mediaIssue.deleteFailed": "Удаление не выполнено",
+  "mediaIssue.noEligibleRelease": "Нет подходящего релиза",
+  "mediaIssue.downloadQueued": "Загрузка поставлена в очередь",
+  "mediaIssue.replacementImported": "Замена импортирована",
+  "mediaIssue.searching": "Поиск замены",
+  "mediaIssue.delete": "Удалить",
+  "mediaIssue.deleteTitle": "Удалить файл и искать замену?",
+  "mediaIssue.deleteHint":
+    "Файл помечается плохим и удаляется вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+  "mediaIssue.deleteRecycleHint":
+    "Файл помечается плохим и перемещается в корзину вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+  "mediaIssue.deletePermanentHint":
+    "Корзина отключена. Файл помечается плохим и удаляется безвозвратно вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+  "mediaIssue.deleteAndSearch": "Удалить и искать",
+  "mediaIssue.markBadKeepFile": "Пометить и оставить файл",
+  "mediaIssue.markBadTitle": "Пометить этот файл плохим?",
+  "mediaIssue.markBadHint":
+    "Файл остаётся на диске. Тот же файл больше не импортируется для этого тайтла.",
+  "mediaIssue.rejectTitle": "Отклонить этот отчёт?",
+  "mediaIssue.hardLinkedPair":
+    "Этот файл связан жёсткой ссылкой со своей копией в папке загрузки: оба имени указывают на одни и те же данные. Место освободится, только если удалить оба имени. Удалите оба имени или отмените.",
+  "mediaIssue.deleteBothNames": "Удалить оба имени",
+  "mediaIssue.unexpectedPreviewScope":
+    "Предварительный просмотр затрагивает неожидаемый набор файлов.",
+  "mediaIssue.reviewSaved": "Проверка сохранена",
+  "mediaIssue.recycleBinUnavailable":
+    "Корзина включена, но недоступна, поэтому ничего не удалено. Проверьте её настройки или пометьте файл плохим и оставьте.",
+  "mediaIssue.remediationUnavailable":
+    "Этот отчёт не подходит для выбранного действия.",
+  "mediaIssue.reportedFileChanged":
+    "Заявленный файл изменился; повторите проверку",
+  "mediaIssue.reject": "Отклонить",
+  "mediaIssue.rejectHint":
+    "Файл не помечается плохим, на диске ничего не меняется.",
   "subtitle.batchProgress":
     "Поиск субтитров: обработано {{completed}} из {{total}}.",
   "subtitle.batchCompleted":
@@ -3326,13 +3064,10 @@ const ru: LocaleDictionary = {
   "subtitle.noResults": "Субтитры не найдены",
   "subtitle.score": "Оценка",
   "subtitle.scoreWithValue": "Оценка: {{score}}",
-  "subtitle.hashMatch": "Совпадение по хэшу",
   "subtitle.hearingImpaired": "Для слабослышащих",
   "subtitle.forced": "Принудительные",
   "subtitle.aiTranslated": "ИИ",
   "subtitle.machineTranslated": "Машинный перевод",
-  "subtitle.subtitles": "Субтитры",
-  "subtitle.embedded": "Встроенные",
   "subtitle.external": "Внешние",
   "subtitle.manualSearch": "Ручной поиск",
   "subtitle.providersRequiredTitle": "Требуется провайдер субтитров",
@@ -3342,33 +3077,14 @@ const ru: LocaleDictionary = {
   "subtitle.providerUnavailableTitle": "Сервис субтитров недоступен",
   "subtitle.providerUnavailableBody":
     "Сервис субтитров в данный момент недоступен для этого файла.",
-  "subtitle.credentialsRequiredTitle": "Требуются учётные данные",
-  "subtitle.credentialsRequiredBody":
-    "Настройте имя пользователя и пароль в разделе «Настройки → Субтитры», прежде чем выполнять поиск субтитров для этого файла.",
-  "subtitle.credentialsRequiredAction": "Открыть настройки субтитров",
   "subtitle.blocklist": "Список блокировок",
   "subtitle.blocklisted": "Субтитры добавлены в список блокировок",
   "subtitle.deleted": "Субтитры удалены",
   "subtitle.onDisk": "На диске",
   "subtitle.releaseInfo": "Релиз",
   "subtitle.provider": "Провайдер",
-  "subtitle.language": "Язык",
-  "subtitle.downloadCount": "Количество загрузок",
-  "subtitle.selectLanguage": "Выберите язык",
   "subtitle.flags": "Метки",
-  "subtitle.noneDownloaded": "Внешние субтитры не загружены.",
   "subtitle.synced": "Синхронизированы",
-  "anime.malLink": "MyAnimeList",
-  "anime.anilistLink": "AniList",
-  "anime.anidbLink": "AniDB",
-  "anime.fillerCount": "{{count}} филлерных эпизодов",
-  "anime.metadataPanel": "Информация об аниме",
-  "anime.malScore": "Оценка MAL",
-  "anime.mediaType": "Тип",
-  "anime.status": "Статус",
-  "anime.fillerSummary":
-    "{{fillerCount}} из {{totalCount}} эпизодов являются филлерами ({{percent}}%)",
-  "anime.noFiller": "Филлерные эпизоды отсутствуют",
   "settings.fillerPolicyLabel": "Политика обработки филлерных эпизодов",
   "settings.fillerPolicyDownloadAll": "Загружать все эпизоды",
   "settings.fillerPolicySkipFiller": "Пропускать филлерные эпизоды",
@@ -3395,8 +3111,6 @@ const ru: LocaleDictionary = {
   "settings.fileChmodLabel": "Права доступа для файлов",
   "settings.folderChmodLabel": "Права доступа для папок",
   "settings.chownGroupLabel": "Группа-владелец",
-  "settings.chmodValidation":
-    "Используйте 3 или 4 цифры в восьмеричном формате.",
   "settings.fileChmodDeriveFromFolder": "Наследовать права доступа от папки",
   "settings.chmodPresetOwnerWriteEveryoneRead":
     "Владелец - запись, остальные - чтение",
@@ -3443,34 +3157,19 @@ const ru: LocaleDictionary = {
   "status.catalogAddSuccessAutoSearch":
     "{{name}} добавлено в каталог. Автоматический поиск поставлен в очередь.",
   "status.requestSubmitted": "Запрос для {{name}} отправлен.",
-  "status.selectedTvdb":
-    "Выбрано совпадение TVDB: {{name}}. Теперь нажмите «Поиск NZBGeek».",
-  "status.noReleaseSource":
-    "Релиз не содержит источника, который можно добавить в очередь.",
   "status.queueSuccess": "{{name}} добавлено в очередь",
   "status.primaryMovieFileUpdated": "Основной файл фильма обновлён",
-  "status.noSource": "Нет источника для добавления {{name}} в очередь",
-  "status.noReleaseForTitle": "Для {{name}} релиз не найден",
   "status.queuedLatest": "Последний релиз для {{name}} добавлен в очередь",
-  "status.queuedForTitle": "Релизы {{name}} добавлены в очередь.",
   "status.nothingFound": "Результаты не найдены.",
-  "status.searchingByQuery": "Поиск по запросу «{{query}}».",
-  "status.searchingNzb": "Поиск NZB по запросу «{{query}}»{{category}}.",
   "status.searchingTvdb": "Поиск метаданных TVDB для «{{query}}».",
   "status.foundTvdb": "Найдено результатов TVDB: {{count}}.",
   "status.foundNzb": "Найдено результатов NZBGeek: {{count}}.",
   "status.renamePreviewGenerated":
     "Предварительный просмотр готов: можно переименовать {{renamable}} из {{total}} файлов.",
-  "status.renameApplied":
-    "Переименование завершено: применено — {{applied}}, пропущено — {{skipped}}, ошибок — {{failed}}.",
-  "status.nzbFoundForTitle":
-    "Найдено NZB-элементов для {{name}}: {{count}}{{source}}.",
-  "status.noNzbFound": "Результаты NZB не найдены.",
   "status.releaseMissingCandidateToken":
     "В выбранном релизе отсутствует подтверждённый токен кандидата.",
   "status.deleteCatalogConfirm":
     "Удалить {{name}} из каталога? Используйте параметр ниже, чтобы также удалить локальные файлы.",
-  "status.titleDeleted": "{{name}} удалено из каталога.",
   "status.bulkMonitorSuccess":
     "Включено отслеживание для {{count}} материалов.",
   "status.bulkMonitorPartial":
@@ -3489,24 +3188,9 @@ const ru: LocaleDictionary = {
   "status.bulkTitleUpdateFailed": "Не удалось обновить выбранные материалы.",
   "status.bulkDeletePreviewFailed":
     "Не удалось подготовить предварительный просмотр удаления для {{failed}} выбранных материалов.",
-  "status.bulkTitleDeleteSuccess": "Удалено материалов: {{count}}.",
-  "status.bulkTitleDeletePartial":
-    "Удалено материалов: {{count}}; ошибок: {{failed}}.",
   "status.bulkTitleDeleteFailed": "Не удалось удалить выбранные материалы.",
   "status.titleMatchUpdated": "Соответствие для {{name}} обновлено.",
-  "status.qualityProfileBlocked":
-    "Пропущено: заблокировано профилем качества ({{reason}})",
-  "status.tvdbRequiredImdb":
-    "У выбранного фильма отсутствует подходящий идентификатор IMDb.",
-  "status.tvdbNoValidId":
-    "У выбранного совпадения TVDB отсутствует корректный идентификатор TVDB.",
-  "status.tvdbNeedsTitle":
-    "У выбранного совпадения TVDB отсутствует название для поиска.",
-  "status.tvdbQueueTip": "Выберите совпадение TVDB, чтобы продолжить.",
-  "status.nzbQueueTip":
-    "Результаты NZB отсутствуют. Попробуйте выполнить поиск по другому названию.",
   "status.languageChanged": "Язык интерфейса изменён на {{language}}.",
-  "status.editingUser": "Редактирование пользователя {{name}}",
   "status.editingIndexer": "Редактирование индексатора {{name}}",
   "status.editingDownloadClient": "Редактирование клиента загрузки {{name}}",
   "status.editingSubtitleProvider":
@@ -3517,10 +3201,7 @@ const ru: LocaleDictionary = {
   "status.userLoginEnabled": "Вход для пользователя {{name}} включён.",
   "status.userLoginDisabled": "Вход для пользователя {{name}} отключён.",
   "status.deletingIndexer": "Удалить индексатор {{name}}?",
-  "status.deletingDownloadClient": "Удалить клиент загрузки {{name}}?",
   "status.deletingSubtitleProvider": "Удалить провайдера субтитров {{name}}?",
-  "status.showingActivityStream": "Показать ленту активности",
-  "status.hidingActivityStream": "Скрыть ленту активности",
   "status.userRequired": "Необходимо указать имя пользователя и пароль.",
   "status.passwordRequired": "Необходимо указать пароль.",
   "status.failedToCreate": "Не удалось создать элемент.",
@@ -3604,6 +3285,8 @@ const ru: LocaleDictionary = {
   "status.editingRule": "Редактирование правила {{name}}",
   "status.deletingRule": "Удалить правило {{name}}?",
   "status.mediaServerCreated": "Подключение к медиасерверу сохранено.",
+  "status.mediaServerRefreshSubscriptionFailed":
+    "Подключение к медиасерверу сохранено, но эти подписки на обновление библиотеки не созданы: {{events}}. {{reason}}",
   "status.mediaServerUpdated": "Подключение к медиасерверу обновлено.",
   "status.mediaServerDeleted": "Медиасервер {{name}} удалён.",
   "status.plexServersDiscovered": "Серверы Plex загружены.",
@@ -3616,26 +3299,17 @@ const ru: LocaleDictionary = {
     "Не удалось проверить подключение к {{server}}.",
   "status.downloadClientCreated": "Клиент загрузки сохранён.",
   "status.downloadClientUpdated": "Клиент загрузки обновлён.",
-  "status.downloadClientDeleted": "Клиент загрузки {{name}} удалён.",
   "status.downloadClientDeletedWithMappings":
     "Клиент загрузки {{name}} удалён. {{count}} индексаторов переключены в режим «Автоматически».",
   "status.indexerDownloadClientMappingSaving":
     "Сохранение маршрутизации клиента загрузки...",
   "status.indexerDownloadClientMappingSaved":
     "Маршрутизация клиента загрузки для {{name}} сохранена.",
-  "status.downloadClientOrderSaved":
-    "Порядок приоритетов клиентов загрузки сохранён.",
   "status.testingDownloadClient": "Проверка подключения к {{client}}...",
   "status.downloadClientConnectionTestPassed":
     "Подключение к {{client}} успешно проверено.",
   "status.downloadClientConnectionTestFailed":
     "Не удалось проверить подключение к {{client}}.",
-  "status.testingJellyfinConnection":
-    "Проверка подключения к {{connection}}...",
-  "status.jellyfinConnectionTestPassed":
-    "Подключение к {{connection}} успешно проверено.",
-  "status.jellyfinConnectionTestFailed":
-    "Не удалось проверить подключение к {{connection}}.",
   "status.autoSearchNoCandidates":
     "Релиз для {{name}} не найден: ни один индексатор не вернул кандидатов. Проверьте категории маршрутизации и состояние индексаторов.",
   "status.autoSearchAllRejected":
@@ -3648,19 +3322,20 @@ const ru: LocaleDictionary = {
     "Не удалось дождаться окончания отправки релиза на загрузку. Проверьте очередь загрузок.",
   "status.apiError": "Ошибка запроса.",
   "status.permissionDenied": "У вас нет прав для выполнения этого действия.",
-  "status.generic": "{{message}}",
-  "system.notReadyTemplate": "Система не готова.",
-  "system.recentEventsLabel": "Примеры последних событий",
   "user.created": "Пользователь {{name}} создан.",
   "user.permissionsUpdated": "Разрешения для пользователя {{name}} обновлены.",
   "user.passwordUpdated": "Пароль пользователя {{name}} обновлён.",
   "user.mfaReset": "MFA для пользователя {{name}} сброшена.",
   "profile.accountInfo": "Учётная запись",
-  "profile.operator": "Оператор",
-  "profile.member": "Участник",
-  "profile.localAccount": "Локальная",
-  "profile.externalAccount": "Внешняя",
   "profile.appearance": "Внешний вид",
+  "profile.facetVisibility": "Типы медиа",
+  "profile.facetVisibilityDescription":
+    "Выберите, какие типы медиа показывать в навигации, подборках, поиске и списках выбора. Уже добавленные тайтлы остаются доступны.",
+  "profile.facetVisibilityLastVisible":
+    "Хотя бы один тип медиа должен оставаться видимым.",
+  "profile.facetVisibilityDisabledByAdmin":
+    "Администратор отключил этот тип медиа для всех.",
+  "profile.facetVisibilitySaved": "Настройка типов медиа сохранена.",
   "profile.appearanceDescription":
     "Настройте внешний вид Scryer для своей учётной записи.",
   "profile.highlightColor": "Цвет выделения",
@@ -3678,7 +3353,6 @@ const ru: LocaleDictionary = {
   "color.teal": "Бирюзовый",
   "color.emerald": "Изумрудный",
   "color.green": "Зелёный",
-  "color.amber": "Янтарный",
   "color.cyan": "Циан",
   "color.rose": "Розовый",
   "color.red": "Красный",
@@ -3694,7 +3368,6 @@ const ru: LocaleDictionary = {
   "profile.passkeys": "Ключи доступа",
   "profile.passkeysDescription":
     "Добавляйте и удаляйте ключи доступа для более быстрого входа на ваших устройствах.",
-  "profile.passkeysEmpty": "Ключи доступа ещё не добавлены.",
   "profile.passkeyAdd": "Добавить ключ доступа",
   "profile.passkeyAdding": "Добавление ключа доступа…",
   "profile.passkeyLabel": "Ключ доступа",
@@ -3725,12 +3398,6 @@ const ru: LocaleDictionary = {
   "profile.totpRegenerateRecoveryCodes": "Создать новые коды восстановления",
   "profile.totpRecoveryCodesRegenerated": "Коды восстановления обновлены.",
   "profile.totpOperationFailed": "Ошибка запроса аутентификатора.",
-  "profile.externalConnections": "Внешние подключения",
-  "profile.externalConnectionsPlaceholder":
-    "Здесь будут доступны ключи доступа и подключения внешних учётных записей.",
-  "profile.linkedAccounts": "Связанные учётные записи",
-  "profile.linkedAccountsDescription":
-    "Управляйте учётными записями Jellyfin, связанными с этой учётной записью Scryer.",
   "profile.linkedAccountsEmpty": "Внешние учётные записи ещё не связаны.",
   "profile.linkedAccountsLoadFailed":
     "Не удалось загрузить связанные учётные записи.",
@@ -3739,7 +3406,7 @@ const ru: LocaleDictionary = {
   "profile.linkedAccountConnection": "Подключение",
   "profile.linkedAccountUnknownConnection": "Неизвестное подключение",
   "profile.linkedAccountStatus": "Статус",
-  "profile.linkJellyfinAccount": "Подключить Jellyfin",
+  "profile.linkJellyfinAccount": "Подключить Jellyfin / Silo",
   "profile.linkPlexAccount": "Подключить Plex",
   "profile.linkAccountConnection": "Подключение",
   "profile.linkAccountUsername": "Имя пользователя",
@@ -3757,25 +3424,17 @@ const ru: LocaleDictionary = {
   "profile.unlinkAccount": "Отвязать",
   "profile.linkedAccountUnlinked": "Связанная учётная запись удалена.",
   "profile.linkedAccountUnlinkFailed": "Не удалось отвязать учётную запись.",
-  "auth.loginTitle": "Вход",
   "auth.signIn": "Войти",
   "auth.signingIn": "Выполняется вход…",
-  "auth.usernamePlaceholder": "Имя пользователя",
   "auth.username": "Имя пользователя",
-  "auth.passwordPlaceholder": "Пароль",
   "auth.password": "Пароль",
   "auth.totpCode": "Одноразовый код",
-  "auth.loginButton": "Войти",
-  "auth.loggingIn": "Выполняется вход…",
-  "auth.loginFailed": "Неверное имя пользователя или пароль.",
-  "auth.invalidCredentials": "Неверное имя пользователя или пароль.",
   "auth.signInFailedGeneric":
     "Не удалось выполнить вход. Проверьте введённые данные и попробуйте снова.",
   "auth.signInRateLimited":
     "Слишком много попыток входа. Подождите немного и повторите попытку.",
   "auth.signInWithScryerPassword": "Войти с помощью пароля Scryer",
-  "auth.signInWithPasskey": "Войти с помощью ключа доступа",
-  "auth.signInWithJellyfin": "Войти через Jellyfin",
+  "auth.signInWithJellyfin": "Войти через Jellyfin / Silo",
   "auth.jellyfinFailed": "Не удалось выполнить вход через Jellyfin.",
   "auth.signInWithPlex": "Войти через Plex",
   "auth.plexFailed": "Не удалось выполнить вход через Plex.",
@@ -3783,7 +3442,6 @@ const ru: LocaleDictionary = {
   "auth.passkeySigningIn": "Выполняется вход с помощью ключа доступа…",
   "auth.passkeyUnsupported": "Этот браузер не поддерживает ключи доступа.",
   "auth.passkeyCancelled": "Запрос ключа доступа был отменён.",
-  "auth.passkeyFailed": "Ошибка при использовании ключа доступа.",
   "auth.totpCodeRequired":
     "Введите одноразовый код Scryer, чтобы завершить вход.",
   "auth.mfaSetupTitle": "Настройка MFA в Scryer",
@@ -3792,13 +3450,10 @@ const ru: LocaleDictionary = {
   "auth.mfaSetupStartFailed": "Не удалось начать настройку MFA.",
   "auth.mfaSetupCompleteFailed": "Не удалось завершить настройку MFA.",
   "auth.mfaSetupCancel": "Вернуться к входу",
-  "auth.mfaSetupRestart": "Начать настройку MFA заново",
   "auth.mfaRecoveryCodesDescription":
     "Сохраните эти коды восстановления в безопасном месте. Каждый код можно использовать один раз, если у вас не будет доступа к приложению-аутентификатору.",
   "auth.continue": "Продолжить",
   "auth.logoutButton": "Выйти",
-  "auth.sessionExpired":
-    "Срок действия сеанса истёк. Пожалуйста, войдите снова.",
   "nav.wanted": "Разыскиваемое",
   "nav.requests": "Запросы",
   "requests.empty": "Для этого фильтра нет ожидающих запросов.",
@@ -3825,7 +3480,6 @@ const ru: LocaleDictionary = {
   "requests.updated": "Обновлено",
   "requests.status.pending": "Ожидает",
   "requests.status.approved": "Одобрено",
-  "requests.status.rejected": "Отклонено",
   "requests.status.canceled": "Отменено",
   "status.requestApproved": "{{name}} одобрено.",
   "status.requestApprovedSearchFailed":
@@ -3908,17 +3562,12 @@ const ru: LocaleDictionary = {
   "wanted.decSize": "Размер",
   "wanted.decDate": "Дата",
   "wanted.scoreBreakdown": "Подробности оценки",
-  "wanted.scoreCode": "Код",
   "wanted.tabWanted": "Разыскиваемые элементы",
   "wanted.tabCutoff": "Порог качества не достигнут",
-  "wanted.tabCalendar": "Календарь",
   "cutoff.title": "Обновления",
   "cutoff.searchAll": "Искать всё",
-  "cutoff.searching": "Поиск…",
   "cutoff.searchProgress": "Поиск {{current}} из {{total}}…",
-  "cutoff.colTitle": "Название",
   "cutoff.colTitleEpisode": "Название / Эпизод",
-  "cutoff.colFacet": "Тип",
   "cutoff.colCurrentQuality": "Текущее качество",
   "cutoff.colTargetQuality": "Целевое качество",
   "cutoff.noItems":
@@ -3926,13 +3575,7 @@ const ru: LocaleDictionary = {
   "cutoff.totalCount": "{{count}} элементов ниже порогового уровня",
   "cutoff.filterFacet": "Тип",
   "cutoff.allFacets": "Все типы",
-  "cutoff.searchTriggered": "Поиск обновлений для {{name}} запущен",
-  "narrative.movie": "Фильм",
-  "narrative.canonMovieInstallment":
-    "Каноническая часть фильма. Расположена в соответствии с порядком просмотра сюжета.",
   "settings.notifications": "Уведомления",
-  "settings.notificationsSection":
-    "Управление каналами уведомлений и подписками",
   "settings.notificationChannels": "Каналы",
   "settings.notificationSubscriptions": "Подписки",
   "settings.notificationChannelCreate": "Добавить канал",
@@ -3958,11 +3601,9 @@ const ru: LocaleDictionary = {
   "settings.notificationScope.facet": "Категория",
   "settings.notificationScope.title": "Название",
   "settings.notificationScopeId": "Идентификатор области",
-  "settings.notificationScopeIdPlaceholderFacet": "movie, series, anime",
   "settings.notificationScopeIdPlaceholderTitle": "Идентификатор названия",
   "settings.notificationChannel": "Канал",
   "settings.notificationTest": "Проверить",
-  "settings.notificationTesting": "Проверка…",
   "settings.notificationTestSuccess":
     "Тестовое уведомление успешно отправлено.",
   "settings.notificationTestFailed":
@@ -3970,10 +3611,8 @@ const ru: LocaleDictionary = {
   "settings.notificationProviderType": "Тип провайдера",
   "settings.notificationNoProviders":
     "Плагины уведомлений не установлены. Сначала установите плагин уведомлений на странице «Плагины».",
-  "settings.notificationJellyfinChannelHint":
-    "Сопоставления путей должны связывать папки Scryer с путями к папкам, доступным Jellyfin. Оставьте их пустыми, если оба сервиса используют одинаковые пути.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Завершение импорта — стандартный триггер для запуска сканирования Jellyfin после импорта. Здесь доступны только события Jellyfin, способные обновить библиотеку.",
+    "Завершение импорта — стандартный триггер для запуска сканирования Jellyfin / Silo после импорта. Здесь доступны только события Jellyfin / Silo, способные обновить библиотеку.",
   "settings.notificationEvent.grab": "Релиз получен",
   "settings.notificationEvent.download": "Ошибка загрузки",
   "settings.notificationEvent.upgrade": "Обновление импортировано",
@@ -4041,12 +3680,6 @@ const ru: LocaleDictionary = {
   "pending.grabRejected":
     "Загрузка отклонена — релиз заблокирован или недоступен.",
   "pending.dismissed": "Релиз отклонён.",
-  "pending.timeRemaining": "Осталось: {{time}}",
-  "system.rssSync": "Синхронизация RSS",
-  "system.rssSyncTrigger": "Запустить синхронизацию RSS",
-  "system.rssSyncing": "Синхронизация…",
-  "system.rssSyncComplete":
-    "Синхронизация RSS: получено — {{fetched}}, совпадений — {{matched}}, загружено — {{grabbed}}, отложено — {{held}}.",
   "setup.welcomeTitle": "Добро пожаловать в Scryer",
   "setup.welcomeDescription":
     "Давайте настроим основные параметры, чтобы начать работу.",
@@ -4066,18 +3699,9 @@ const ru: LocaleDictionary = {
   "setup.stepIndexer": "Индексатор",
   "setup.stepSummary": "Сводка",
   "setup.stepConnect": "Подключение",
-  "setup.stepReview": "Проверка",
   "setup.stepRestore": "Восстановление",
   "setup.restoreTitle": "Восстановление из резервной копии",
-  "setup.restoreDescription":
-    "Загрузите резервную копию Scryer, просмотрите её содержимое и восстановите данные в этот новый экземпляр.",
-  "setup.restoreSelectBundle": "Файл резервной копии",
   "setup.restoreDropTargetTitle": "Перетащите файл резервной копии сюда",
-  "setup.restoreDropTargetDescription":
-    "Выберите файл резервной копии на устройстве или перетащите его сюда, чтобы просмотреть содержимое перед восстановлением.",
-  "setup.restoreDropTargetSelected": "Файл выбран и готов к проверке.",
-  "setup.restoreDropTargetEncryptedSelected":
-    "Выбран зашифрованный архив. Введите пароль, указанный при создании резервной копии.",
   "setup.restoreDropTargetFormats":
     "Поддерживаются только зашифрованные резервные копии .enc.",
   "setup.restoreSelectFile": "Выбрать файл",
@@ -4118,14 +3742,10 @@ const ru: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "Уже включено",
   "setup.pluginsBuiltInDescription":
     "NZBGet и SABnzbd уже доступны и не требуют дополнительной установки.",
-  "setup.pluginsAvailableHeading": "Официальные плагины",
   "setup.pluginsAvailableHint":
     "Установите официальные плагины, которые планируете использовать на этом сервере. Позже их можно изменить в настройках.",
-  "setup.pluginsInstalledHeading": "Установлено на этом сервере",
-  "setup.pluginsAvailable": "Доступные плагины",
   "setup.pluginsNoneFound":
     "Плагины не найдены. Обновите реестр или продолжайте использовать встроенные провайдеры.",
-  "setup.pluginsNoneAvailable": "Все плагины из реестра уже установлены.",
   "setup.mediaPathsTitle": "Где хранятся ваши медиафайлы?",
   "setup.mediaPathsDescription":
     "Укажите корневые папки, в которых Scryer будет организовывать ваши фильмы и сериалы.",
@@ -4154,7 +3774,6 @@ const ru: LocaleDictionary = {
   "setup.summaryMediaPaths": "Пути к медиафайлам",
   "setup.summaryDownloadClient": "Клиент загрузки",
   "setup.summaryIndexer": "Индексатор",
-  "setup.summaryConfigured": "Настроено",
   "setup.next": "Далее",
   "setup.back": "Назад",
   "setup.finish": "Завершить настройку",
@@ -4167,42 +3786,12 @@ const ru: LocaleDictionary = {
   "setup.skip": "Пропустить",
   "setup.skipSetup": "Полностью пропустить настройку",
   "setup.skipping": "Пропуск…",
-  "setup.connectTitle": "Подключение к Sonarr, Radarr и Prowlarr",
-  "setup.connectDescription":
-    "Введите URL-адрес и API-ключ для Sonarr, Radarr и/или Prowlarr. Необходимо настроить хотя бы один сервис.",
-  "setup.sonarrUrl": "URL-адрес Sonarr",
-  "setup.sonarrApiKey": "API-ключ Sonarr",
-  "setup.radarrUrl": "URL-адрес Radarr",
-  "setup.radarrApiKey": "API-ключ Radarr",
-  "setup.prowlarrUrl": "URL-адрес Prowlarr",
-  "setup.prowlarrApiKey": "API-ключ Prowlarr",
   "setup.findApiKey": "Найти API-ключ",
   "setup.connectAndScan": "Подключить и просканировать",
   "setup.connectError": "Ошибка подключения",
-  "setup.atLeastOneRequired":
-    "Укажите хотя бы один сервис: Sonarr, Radarr или Prowlarr.",
-  "setup.urlPlaceholder": "http://localhost:8989",
-  "setup.reviewTitle": "Проверка и импорт",
-  "setup.reviewDescription":
-    "Выберите конфигурации, которые нужно перенести в Scryer.",
   "setup.connected": "подключено",
-  "setup.mediaPathsSection": "Пути к медиафайлам",
-  "setup.moviesPathFrom": "Путь к фильмам (из Radarr)",
-  "setup.seriesPathFrom": "Путь к сериалам (из Sonarr)",
-  "setup.downloadClientsSection": "Клиенты загрузки",
-  "setup.indexersSection": "Индексаторы",
   "setup.notSupported": "Не поддерживается",
-  "setup.fromSonarr": "Sonarr",
-  "setup.fromRadarr": "Radarr",
-  "setup.fromProwlarr": "Prowlarr",
-  "setup.importSelected": "Импортировать выбранное",
   "setup.importing": "Импорт…",
-  "setup.noneSelected": "Выберите хотя бы один элемент для импорта.",
-  "setup.noItemsFound": "Элементы не найдены.",
-  "setup.animePathFrom": "Путь к аниме (из Sonarr, необязательно)",
-  "setup.none": "Нет",
-  "setup.customFormatsHint":
-    "Используете пользовательские форматы? Многие из этих возможностей доступны в разделе «Профиль». Дополнительные настройки можно выполнить после первоначальной настройки.",
   "setup.summaryImportedClients": "Импортировано клиентов загрузки",
   "setup.summaryImportedIndexers": "Импортировано индексаторов",
   "setup.monitorWarmupTitle": "Подготовка импорта состояния отслеживания",
@@ -4223,16 +3812,6 @@ const ru: LocaleDictionary = {
     "Scryer не удалось завершить подготовку состояния отслеживания для этого импорта.",
   "setup.apiKeyMasked":
     "Sonarr/Radarr скрывает этот API-ключ. Введите его вручную, чтобы продолжить импорт:",
-  "setup.apiKeyPlaceholder": "Вставьте API-ключ…",
-  "setup.apiKeyHelpLink": "Найдите его в SABnzbd → Config → General",
-  "setup.prowlarrManagedChildren": "Управляемые индексаторы",
-  "setup.prowlarrManagedChildrenReadOnly":
-    "Управляемые индексаторы отображаются только для проверки и создаются при синхронизации родительской конфигурации Prowlarr.",
-  "setup.prowlarrApiKeyMasked":
-    "Sonarr/Radarr скрывает API-ключ Prowlarr или обнаруженные ключи конфликтуют. Введите API-ключ Prowlarr из раздела Settings → General:",
-  "setup.prowlarrApiKeyRequired":
-    "Введите API-ключ Prowlarr для {{name}} перед импортом.",
-  "setup.prowlarrApiKeyHelpLink": "Найдите его в Prowlarr → Settings → General",
   "setup.stepLibraries": "Библиотеки",
   "setup.stepQuality": "Качество",
   "setup.stepSources": "Источники",
@@ -4241,8 +3820,6 @@ const ru: LocaleDictionary = {
   "setup.connectMultiTitle": "Подключение к Sonarr, Radarr и Prowlarr",
   "setup.connectMultiDescription":
     "Добавьте URL-адрес и API-ключ для каждого экземпляра, из которого Scryer должен импортировать данные. Можно подключить несколько экземпляров каждого сервиса, но требуется как минимум один.",
-  "setup.connectReadOnlyNote":
-    "Scryer только считывает существующую конфигурацию — никакие изменения не будут записаны в Sonarr, Radarr или Prowlarr.",
   "setup.librariesTitle": "Библиотеки и сопоставление",
   "setup.librariesDescription":
     "Создайте отдельную библиотеку для каждого способа организации контента, а затем сопоставьте с ней все корневые каталоги источников.",
@@ -4255,9 +3832,6 @@ const ru: LocaleDictionary = {
   "setup.importReadyTitle": "Всё готово к импорту",
   "setup.importReadyDescription":
     "Проверьте настройки перед тем, как Scryer выполнит импорт.",
-  "setup.productSonarr": "Sonarr",
-  "setup.productRadarr": "Radarr",
-  "setup.productProwlarr": "Prowlarr",
   "setup.addInstance": "Добавить {{product}}",
   "setup.instanceName": "Имя экземпляра",
   "setup.unnamedInstance": "Безымянный экземпляр",
@@ -4268,8 +3842,6 @@ const ru: LocaleDictionary = {
   "setup.apiKeyHelpHint": "Настройки → Основные",
   "setup.secretDraftOtherUserWarning":
     "У другого пользователя сохранён черновик импорта. Ввод собственных ключей заменит сохранённые учётные данные.",
-  "setup.instanceCountOne": "1 экземпляр",
-  "setup.instanceCountMany": "{{count}} экземпляров",
   "setup.sourceRoots": "Корневые каталоги источников",
   "setup.addSourceRoot": "Добавить корневой каталог",
   "setup.chooseFolder": "Выбрать папку…",
@@ -4317,7 +3889,6 @@ const ru: LocaleDictionary = {
   "setup.invalidMappedPathsHelp":
     "Эти каталоги назначены, но их пути недоступны для Scryer. Перед продолжением переназначьте каждый каталог на соответствующую папку на сервере Scryer.",
   "setup.remapInvalidRootAria": "Переназначить {{name}} из {{path}}",
-  "setup.noPath": "(путь отсутствует)",
   "setup.library": "Библиотека",
   "setup.qualityProfile": "Профиль качества",
   "setup.persona": "Персона",
@@ -4337,7 +3908,6 @@ const ru: LocaleDictionary = {
   "setup.downloadClients": "Клиенты загрузки",
   "setup.indexers": "Индексаторы",
   "setup.merged": "ОБЪЕДИНЕНО",
-  "setup.imported": "Импортировано",
   "setup.from": "ИЗ",
   "setup.passwordRequired": "Требуется пароль.",
   "setup.indexerApiKeyHelpLink": "Найти API-ключ индексатора",
@@ -4378,7 +3948,6 @@ const ru: LocaleDictionary = {
   "setup.importReconnect": "Подключиться снова",
   "setup.importUnmappedRootsNotice":
     "Некоторые обнаруженные каталоги источников ещё не привязаны к библиотеке. Вернитесь к шагу «Библиотеки» и сопоставьте их перед завершением импорта.",
-  "settings.manageConfiguration": "Управление конфигурацией",
   "settings.runSetupWizard": "Запустить мастер настройки",
   "history.title": "История",
   "history.empty": "История событий пуста",
@@ -4386,11 +3955,8 @@ const ru: LocaleDictionary = {
   "history.retry": "Повторить",
   "history.event": "Событие",
   "history.titleColumn": "Название",
-  "history.sourceTitle": "Исходное название",
-  "history.quality": "Качество",
   "history.date": "Дата",
   "history.actor": "Пользователь",
-  "history.filterByEventType": "Фильтр по типу события",
   "history.allEvents": "Все события",
   "history.grabbed": "Захвачено",
   "history.downloadFailed": "Ошибка загрузки",
@@ -4409,7 +3975,6 @@ const ru: LocaleDictionary = {
   "history.rematched": "Повторно сопоставлено",
   "history.downloadIgnored": "Проигнорировано",
   "history.downloadMissing": "Не видна в клиенте",
-  "history.facet": "Тип",
   "history.actions": "Действия",
   "history.expandDetails": "Показать подробности события",
   "history.collapseDetails": "Скрыть подробности события",
@@ -4420,10 +3985,18 @@ const ru: LocaleDictionary = {
   "history.noMore": "Больше событий нет",
   "history.pageRange": "{{start}}–{{end}}",
   "history.loadMore": "Загрузить ещё",
-  "convenience.title": "Упрощённые правила",
-  "convenience.requiredAudioLabel": "Обязательные языки аудиодорожек",
-  "convenience.requiredAudioHelp":
-    "Релизы без указанных языков аудио будут заблокированы. Будет создано управляемое правило, которое можно найти в разделе «Настройки → Правила».",
+  "history.placement": "Размещение",
+  "history.placementHardLink": "Жёсткая ссылка",
+  "history.placementCopy": "Скопирован",
+  "history.placementSymlink": "Символическая ссылка",
+  "history.placementRenamed": "Перемещён на место",
+  "history.placementAlreadyPresent": "Уже в библиотеке",
+  "history.linkFallbackFailed": "Скопирован, так как жёсткая ссылка не удалась",
+  "history.linkFallbackNotPossible":
+    "Скопирован, так как жёсткая ссылка здесь невозможна",
+  "history.linkFallbackUnverifiable":
+    "Скопирован, так как жёсткую ссылку не удалось проверить",
+  "history.linkFallbackError": "ошибка {{code}}",
   "settings.autoBackupsTitle": "Автоматические резервные копии",
   "settings.autoBackupsDisabledMissingKeyToastTitle":
     "Автоматическое резервное копирование отключено",
@@ -4431,8 +4004,6 @@ const ru: LocaleDictionary = {
     "Теперь для автоматического резервного копирования требуется сохранённый ключ. Откройте раздел «Резервные копии», задайте ключ и снова включите эту функцию.",
   "settings.autoBackupsDisabledMissingKeyToastAction":
     "Открыть резервные копии",
-  "settings.autoBackupsEnabledHelp":
-    "Этот планировщик действует для всей системы и запускается один раз в день в указанное время.",
   "settings.autoBackupsTime": "Время ежедневного резервного копирования",
   "settings.autoBackupsHour": "Часы",
   "settings.autoBackupsMinute": "Минуты",
@@ -4443,16 +4014,8 @@ const ru: LocaleDictionary = {
     "О ключе автоматического резервного копирования",
   "settings.autoBackupsSetKey":
     "Установить ключ автоматического резервного копирования",
-  "settings.autoBackupsReplaceKey":
-    "Заменить ключ автоматического резервного копирования",
   "settings.autoBackupsKeyAlreadySetHint":
     "(ключ резервного копирования уже задан)",
-  "settings.autoBackupsKeyPresent":
-    "Ключ автоматического резервного копирования сохранён.",
-  "settings.autoBackupsKeyAbsent":
-    "Ключ автоматического резервного копирования не сохранён. Автоматическое резервное копирование невозможно без настроенного ключа.",
-  "settings.autoBackupsKeySummary":
-    "Обязательное шифрование автоматических резервных копий",
   "settings.autoBackupsKeyHelp":
     "Оставьте поле пустым, чтобы сохранить текущий ключ. Введите новое значение длиной не менее {{count}} непробельных символов, чтобы заменить существующий ключ.",
   "settings.autoBackupsKeyRequired":
@@ -4472,8 +4035,6 @@ const ru: LocaleDictionary = {
   "settings.backupLocationReset": "Использовать значение по умолчанию",
   "settings.backupLocationPickerTitle": "Выберите папку для резервных копий",
   "settings.backupLocationSaved": "Расположение резервных копий сохранено.",
-  "settings.backupsSection":
-    "Создавайте резервные копии Scryer, которые можно использовать для восстановления. Ручное резервное копирование выполняется в фоновом режиме, поэтому вы можете продолжать работу, даже если автоматическое резервное копирование уже запущено.",
   "settings.backupsEmpty": "Резервные копии ещё не созданы.",
   "settings.backupsCreate": "Создать резервную копию",
   "settings.backupsCreateTitle": "Создать архив резервной копии",
@@ -4483,7 +4044,6 @@ const ru: LocaleDictionary = {
   "settings.backupsPasswordMismatch": "Пароли не совпадают",
   "settings.backupsQueued":
     "Создание резервной копии запущено в фоновом режиме.",
-  "settings.backupsDeleted": "Резервная копия удалена.",
   "settings.backupsCreating": "Создание",
   "settings.backupsReady": "Готово",
   "settings.backupsInvalid": "Недействительно",
@@ -4500,8 +4060,6 @@ const ru: LocaleDictionary = {
     "Несохранённые настройки резервного копирования",
   "settings.unsavedBackupChangesConfirm":
     "У вас есть несохранённые изменения в настройках резервного копирования. Выйти без сохранения?",
-  "settings.backupsTables": "{{count}} таблиц",
-  "settings.backupsRows": "{{count}} строк",
   "settings.recycleBin": "Корзина",
   "settings.recycleBinEnabled": "Включить корзину",
   "settings.recycleBinEnabledHelp":
@@ -4518,8 +4076,6 @@ const ru: LocaleDictionary = {
   "settings.recycleBinEmptyAll": "Очистить корзину",
   "settings.recycleBinEmptyConfirm":
     "Безвозвратно удалить {{count}} элементов из текущего представления корзины? Это действие нельзя отменить.",
-  "settings.recycleBinDeleteConfirm":
-    "Безвозвратно удалить этот файл? Это действие нельзя отменить.",
   "settings.recycleBinReason": "Причина",
   "settings.recycleBinSize": "Размер",
   "settings.recycleBinRecycled": "Перемещено в корзину",
@@ -4558,6 +4114,12 @@ const ru: LocaleDictionary = {
     "Восстановить {{count}} выбранный файл в исходное расположение.",
   "settings.recycleBinRestoreDescriptionOther":
     "Восстановить {{count}} выбранных файлов в исходные расположения.",
+  "settings.recycleBinRestoreBadFileOne":
+    "1 элемент — файл, помеченный плохим для своего тайтла.",
+  "settings.recycleBinRestoreBadFileOther":
+    "Элементов, помеченных плохими для своих тайтлов: {{count}}.",
+  "settings.recycleBinRestoreClearBadFiles":
+    "Всё равно восстановить и снять пометку. Нужно право управлять этими тайтлами.",
   "settings.recycleBinDeleteSelectedConfirmOne":
     "Безвозвратно удалить {{count}} выбранный файл из корзины? Это действие нельзя отменить.",
   "settings.recycleBinDeleteSelectedConfirmOther":
@@ -4571,11 +4133,6 @@ const ru: LocaleDictionary = {
   "settings.recycleBinReplaceExisting": "Заменить существующий",
   "settings.recycleBinReplaceExistingDescription":
     "Переместить текущий файл в корзину, а затем восстановить выбранный файл на его место.",
-  "status.recycleBinRestored": "Файл восстановлен в {{path}}.",
-  "status.recycleBinDeleted": "Файл безвозвратно удалён.",
-  "status.recycleBinQuarantined":
-    "Запись была помещена в карантин вместо удаления — файл небезопасно удалять.",
-  "status.recycleBinEmptied": "Корзина очищена (удалено {{count}} элементов).",
   "status.recycleBinSettingsSaved": "Настройки корзины сохранены.",
   "settings.recycleBinPathExistingItems":
     "При смене папки элементы, уже находящиеся в корзине, перемещаются в новую папку. Элемент, который не удалось переместить, остаётся в прежней папке и будет показан здесь после сохранения.",
@@ -4791,7 +4348,6 @@ const ru: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "просрочено на {{count}} мин",
   "settings.lifecycleCountdownOverdueHours": "просрочено на {{count}} ч",
   "settings.lifecycleCountdownOverdueDays": "просрочено на {{count}} дн.",
-  "settings.lifecycleRunsTitle": "Запуски и история",
   "settings.lifecycleRunScope": "Охват",
   "settings.lifecycleRunScopeAll": "Все правила",
   "settings.lifecycleRunEvaluationNow": "Оценить сейчас",
@@ -4814,7 +4370,6 @@ const ru: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "Статус",
   "settings.lifecycleRunColCounts": "Счётчики",
   "settings.lifecycleRunColDuration": "Длительность",
-  "settings.lifecycleRunColError": "Ошибка",
   "settings.lifecycleRunCounts":
     "оценено {{evaluated}} · совпало {{matched}} · без совпадения {{noMatch}} · неизвестно {{unknown}} · ошибок {{errors}}",
   "settings.lifecycleRunDuration": "{{seconds}} с",
@@ -4826,7 +4381,6 @@ const ru: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "Уже выполнено",
   "settings.lifecycleRunStatusSkipped": "Пропущено",
   "settings.lifecycleActionRunColAttempt": "Попытка",
-  "settings.lifecycleActionRunColHoldReason": "Причина удержания",
   "settings.lifecycleExclusionsTitle": "Исключения",
   "settings.lifecycleExclusionsSubtitle":
     "Тайтлы, которых правило жизненного цикла не должно касаться. Глобальное исключение действует для всех правил.",
@@ -4885,13 +4439,13 @@ const ru: LocaleDictionary = {
     "Идентификатор библиотеки, содержащей субъект",
   "settings.refLifecycleLibraryName": "Отображаемое имя этой библиотеки",
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
-  "settings.refLifecycleSeasonId": "Id рассматриваемого сезона.",
+  "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
     "Собственные факты сезона, которые читают действия для сезона, например delete_season_files.",
   "settings.refLifecycleSeasonObservations":
     "Конверты наблюдений для фактов сезона.",
   "settings.refLifecycleSectionEpisode": "Эпизод (только действия для эпизода)",
-  "settings.refLifecycleEpisodeId": "Id рассматриваемого эпизода.",
+  "settings.refLifecycleEpisodeId": "ID рассматриваемого эпизода.",
   "settings.refLifecycleEpisodeNumber":
     "Номер эпизода в сезоне, если известен.",
   "settings.refLifecycleEpisodeFacts":
@@ -4901,7 +4455,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsStorageRoots":
     "По одной записи на каждую настроенную корневую папку, где лежат файлы субъекта, со свободным местом этой папки. Неизвестно, если хотя бы одну из этих папок не удалось прочитать.",
   "settings.refLifecycleSectionStorageRoots": "Корневая папка хранилища",
-  "settings.refLifecycleStorageRootId": "Id настроенной корневой папки.",
+  "settings.refLifecycleStorageRootId": "ID настроенной корневой папки.",
   "settings.refLifecycleStorageRootPath": "Путь настроенной корневой папки.",
   "settings.refLifecycleStorageRootAvailableBytes":
     "Свободные байты на томе корневой папки.",
@@ -4949,10 +4503,59 @@ const ru: LocaleDictionary = {
     "Сколько из этих эпизодов имеют файл",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "Сколько из этих эпизодов отслеживается",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "Сколько из этих эпизодов не отслеживается, потому что их пропускает политика филлеров или рекапов",
   "settings.refLifecycleFactsActiveDownloads":
     "Есть ли у субъекта активная загрузка. Пока не собирается, поэтому всегда неизвестно.",
   "settings.refLifecycleFactsWatchedByUserIds":
     "Пользователи, которые смотрели субъект. Для сезона или всего сериала — только пользователи, посмотревшие каждую вышедшую в нём серию, включая серии с отсутствующими файлами. Будущие серии исключаются; неустановленные даты выхода или неполные сигналы дают unknown. Сезон или сериал без вышедших серий никогда не считается завершённым.",
+  "settings.refLifecycleFactsSeasonProgress":
+    "По одной записи на каждый сезон в области с тем, насколько далеко продвинулись зрители; спецвыпуски не учитываются",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumber":
+    "Сезон самой дальней серии, которую посмотрел или смотрит сейчас один из запросивших тайтл",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
+    "Номер самой дальней серии, которую посмотрел или смотрит сейчас один из запросивших тайтл, в пределах её сезона",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
+    "Доля вышедших серий этого самого дальнего сезона, которые посмотрел запросивший, от 0 до 100; неизвестна, если у сезона есть серия, выход которой нельзя установить",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
+    "Сезон серии, которую запросивший смотрел или смотрит последней",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
+    "Номер серии, которую запросивший смотрел или смотрит последней, в пределах её сезона",
+  "settings.refLifecycleFactsWatchProgressByUser":
+    "По одной записи на каждого привязанного пользователя, смотревшего серию в области, с тем, насколько далеко он продвинулся",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— По одной записи на сезон в input.facts.season_progress",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— По одной записи на сезон в input.observations.season_progress.value",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— По одной записи на зрителя в input.facts.watch_progress_by_user",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— По одной записи на зрителя в input.observations.watch_progress_by_user.value",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "Номер сезона",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "Вышедшие серии сезона; null, если у одной из его серий нельзя установить выход",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "Наибольшее число вышедших серий сезона, которые посмотрел один запросивший; null, если тайтл никто не запрашивал или число вышедших серий равно null",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "Самая дальняя серия сезона, которую посмотрел или смотрит сейчас один запросивший, независимо от даты выхода; null, если таких нет",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "Вышедшие серии сезона, которые посмотрел любой привязанный пользователь; null, если число вышедших серий равно null",
+  "settings.refLifecycleWatchProgressUserId": "ID пользователя Scryer.",
+  "settings.refLifecycleWatchProgressUsername": "Имя пользователя Scryer",
+  "settings.refLifecycleWatchProgressIsRequester":
+    "Запрашивал ли пользователь тайтл",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "Серии в области, которые посмотрел пользователь, вышедшие или нет",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "Сезон самой дальней серии, которую посмотрел или смотрит сейчас пользователь",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "Номер самой дальней серии, которую посмотрел или смотрит сейчас пользователь, в пределах её сезона",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "Сезон последнего просмотра пользователя, включая серию, которую он смотрит сейчас; null, если у одного из его просмотров нет времени",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "Номер серии последнего просмотра пользователя, включая серию, которую он смотрит сейчас; null, если у одного из его просмотров нет времени",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "Когда пользователь в последний раз смотрел серию в области или был замечен за её просмотром; null, если у одного из его просмотров нет времени",
   "settings.refLifecycleFactsLastWatchedAt":
     "Когда субъект в последний раз кто-либо смотрел",
   "settings.refLifecycleFactsWatchedByUsernames":
@@ -5016,10 +4619,26 @@ const ru: LocaleDictionary = {
     "Количество этих эпизодов, у которых есть файл",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Количество этих эпизодов, которые отслеживаются",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "Количество этих эпизодов, оставленных без отслеживания политикой филлеров или рекапов; для тайтла, который не является аниме, всегда 0",
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Всегда unknown с причиной not_yet_collected: состояние загрузок пока не считывается, поэтому правило, которое читает это значение, откладывается",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
     "Идентификаторы всех, кто смотрел субъект, отсортированные и без повторов; пустой список означает, что не смотрел никто. Для сезона или сериала человек учитывается только после просмотра каждой вышедшей в нём серии, включая отсутствующие файлы. Будущие серии исключаются; отсутствующая история серий или неустановленные даты выхода дают unknown. Факты о просмотрах неизвестны, когда не подключён ни один медиасервер (no_media_server_connection), когда подключение ни разу не синхронизировалось начисто (signal_sync_never_succeeded), когда последняя чистая синхронизация старше 48 часов (signals_stale), когда ни у кого нет подтверждённой привязанной учётной записи медиасервера (no_linked_participants), когда привязанные учётные записи есть, но ни одна синхронизация их ещё не прочитала (participants_not_yet_swept), и когда просмотр невозможно связать с пользователем Scryer (signal_identity_missing).",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "По одной записи на каждый сезон в области, по номеру сезона. Просмотренная серия учитывается в том, насколько далеко продвинулся зритель, независимо от даты выхода; у сезона с серией, выход которой нельзя установить, число вышедших и просмотренных серий равно null. Показатели запросивших берутся по лучшему отдельному запросившему и равны null, если тайтл никто не запрашивал. Unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "Самые дальние сезон и серия, которые посмотрел или смотрит сейчас любой запросивший; повторный просмотр более ранней серии никогда их не понижает. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "Номер самой дальней серии в сезоне requester_furthest_season_number, в пределах этого сезона. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "Вышедшие серии самого дальнего сезона, которые посмотрел дошедший до него запросивший, в процентах от вышедших серий сезона. Серия, которая идёт сейчас, сдвигает самый дальний сезон, но считается просмотренной, только когда синхронизация запишет просмотр. Unknown с причиной episode_air_date_unresolved, если у этого сезона есть серия, выход которой нельзя установить. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "Сезон последнего просмотра запросившего, включая серию, которая идёт сейчас. Unknown с причиной episode_play_time_missing, если у одного из его просмотров нет времени. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "Номер серии последнего просмотра запросившего, включая серию, которая идёт сейчас, в пределах её сезона. Unknown с причиной episode_play_time_missing, если у одного из его просмотров нет времени. Absent с причиной title_not_requested, если тайтл никто не запрашивал, и с причиной never_watched, если ни один запросивший не смотрел и не смотрит ни одной серии в области; unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "По одной записи на каждого привязанного пользователя, смотревшего серию в области, по идентификатору пользователя. Unknown с причиной user_not_found, если кого-то из них больше нет. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Имена пользователей из watched_by_user_ids в том же порядке; unknown, когда неизвестны эти идентификаторы, и unknown с причиной user_not_found, если хотя бы одной из этих учётных записей больше нет",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -5120,7 +4739,7 @@ const ru: LocaleDictionary = {
     "— Одна запись на каждого зрителя в input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Одна запись на каждого зрителя в input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "Идентификатор пользователя Scryer",
+  "settings.refLifecycleWatcherUserId": "ID пользователя Scryer.",
   "settings.refLifecycleWatcherUsername": "Имя пользователя Scryer",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Когда пользователь в последний раз смотрел субъект; null, если у одного из его просмотров нет времени",
@@ -5471,6 +5090,22 @@ const ru: LocaleDictionary = {
     "Добавлено списком и ни разу не просмотрено",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "Добавляет тег needs-review к тайтлам, которые список добавил более 90 дней назад и которые никто не смотрел. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "Следующий сезон, когда запросивший досмотрел 80%",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "Включает мониторинг сезона, когда запросивший дошёл до 80% вышедших серий предыдущего сезона, например до 8-й серии из 10; это же запускает поиск. Это происходит примерно в течение 15 минут после того, как запросивший начал эту серию. Запросите только первый сезон, и каждый следующий добавится по мере просмотра. Сезон, который запросивший уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle":
+    "Pulsarr: Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrPilotRollingDescription":
+    "Для сериалов, добавленных с типом мониторинга «Пилотный эпизод». Когда кто-либо из зрителей начинает пилот, включается мониторинг остальных серий 1-го сезона, а каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона. Мониторинг сезона также запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
+    "Pulsarr: First Season Rolling",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
+    "Для сериалов, добавленных только с мониторингом 1-го сезона. Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
+    "Pulsarr: All Season Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
+    "Для сериалов, добавленных с типом мониторинга «Первый эпизод каждого сезона». Когда кто-либо из зрителей начинает первую серию сезона, включается мониторинг остальных серий этого сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
   "settings.requestRules": "Правила запросов",
   "settings.noRequestRulesFound": "Правил запросов пока нет.",
   "settings.requestRuleLibraries": "Библиотеки",
@@ -5583,7 +5218,9 @@ const ru: LocaleDictionary = {
   "settings.refReqOutputSetLeaseDays":
     "set_lease_days := 30 — одобрить с этим сроком хранения. 0 — хранить вечно; иначе от 1 до 3650 дней.",
   "settings.refReqOutputSetMonitor":
-    'set_monitor := "FUTURE_EPISODES" — одобрить с этим отслеживанием: MONITORED или UNMONITORED для фильмов; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES или NONE для сериалов и аниме.',
+    'set_monitor := "FUTURE_EPISODES" — одобрить с этим отслеживанием: MONITORED или UNMONITORED для фильмов; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS или NONE для сериалов и аниме.',
+  "settings.refReqOutputSetMonitorSeasons":
+    "set_monitor_seasons := [1] — одобрить с отслеживанием только этих сезонов, для сериалов и аниме. Заменяет запрошенное отслеживание и не сочетается с set_monitor.",
   "settings.refReqOutputSetAudioLanguages":
     'set_required_audio_languages := ["eng"] и set_preferred_audio_languages := ["jpn", "eng"] — заменяют запрошенные списки языков аудио.',
   "settings.refReqOutputNotify": 'notify := "…" — отправить это уведомление.',
@@ -5606,17 +5243,46 @@ const ru: LocaleDictionary = {
   "requests.preflightManualReview": "Это требует одобрения",
   "requests.preflightDeny": "Это было бы отклонено: {{reasons}}",
   "requests.preflightTags": "Будут добавлены метки: {{tags}}.",
-  "requests.preflightShaping": "При одобрении будет изменено на: {{changes}}.",
   "requests.shapingTitle": "Одобрение было бы изменено на",
   "requests.shapingSetBy": "задано правилом {{rule}}",
   "requests.shapingConflict":
     "{{head}}: правила задали разные значения, решает человек",
   "requests.shapingSuggested": "Предложено правилом {{rule}}",
   "requests.shapingLeaseDays": "Дней: {{count}}",
+  "requests.shapingSeasons": "Сезоны {{seasons}}",
   "requests.fallbackShapingConflict":
     "Правила задали разные значения одного и того же, поэтому решает человек.",
   "requests.fallbackShapingInvalid":
     "Правила одобрили бы запрос, но заданное ими значение к нему неприменимо, поэтому решает человек.",
+  "requests.fallbackReportConflict":
+    "Правила отчётов расходятся во мнении, поэтому решает человек.",
+  "settings.refReqSectionReport":
+    "— Отчёт о плохом файле, который решает правило отчётов; отсутствует для запроса медиа",
+  "settings.refReqReportReason":
+    "corrupted, wrong_content, wrong_language, audio_out_of_sync, poor_quality или other",
+  "settings.refReqReportRemediation":
+    "Что просил автор отчёта: mark_bad или recycle_and_search",
+  "settings.refReqReportProvenance":
+    "grabbed, если файл получен из известного захвата, иначе unknown",
+  "settings.refReqReportHasDetails": "Описал ли автор отчёта проблему",
+  "settings.refReqReportTitleId": "Тайтл файла из отчёта",
+  "settings.refReqReportMediaFileId": "Файл из отчёта; пути не раскрываются",
+  "settings.refReqReportAffectedEpisodeIds": "Эпизоды, которые содержит файл",
+  "settings.refReqReportAffectedSeriesMovieLinkIds":
+    "Связи сериала с фильмом, которые обслуживает файл",
+  "settings.refReqSectionReportFacts":
+    "— Что Scryer знает об авторе отчёта и медиа",
+  "settings.refReqSectionReportObservations":
+    "— Известен ли каждый факт отчёта",
+  "settings.refReqReportFactsReporterRequestedMedia":
+    "Истина, если одобренный запрос автора отчёта создал тайтл и охватил медиа из отчёта",
+  "settings.refReqReportFactsReporterRequestedMediaValue":
+    "Значение факта, когда оно известно",
+  "settings.requestPreviewReportReview":
+    "Этот пример отчёта ушёл бы на проверку.",
+  "settings.requestPreviewReportReject": "Этот пример отчёта был бы отклонён.",
+  "settings.requestPreviewReportMarkBad":
+    "Этот пример отчёта пометил бы файл плохим. Запрошенные удаление и поиск всё равно ждали бы оператора.",
   "requests.preflightReason": "Причина: {{reason}}.",
   "requests.preflightMetadataPartial":
     "Scryer не смог прочитать всё об этом тайтле, поэтому решение примет человек.",
@@ -6044,13 +5710,6 @@ const ru: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "Эти файлы числятся здесь под двумя сериями, которые в месте назначения являются одной. Там каждый из них числится один раз.",
   "move.mergeRoleUnnamedFile": "файл {{id}}",
-  "move.modeHeading": "Как файлы должны туда попасть?",
-  "move.mode.MOVE_WITH_SCRYER": "Переместить через Scryer",
-  "move.mode.FILES_ALREADY_THERE": "Файлы уже на месте",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer перемещает или копирует файлы и проверяет каждый до изменения каталога.",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer сканирует назначение и принимает файлы, которые вы перенесли сами.",
   "move.catalogOnlyFastPath":
     "У этих тайтлов нет файлов на диске, поэтому это переназначение только в каталоге: ничего не перемещается и режим выбирать не нужно.",
   "move.selectDestinationPrompt":
@@ -6080,43 +5739,16 @@ const ru: LocaleDictionary = {
   "move.freeSpaceNotProbed": "Не удалось измерить целевой том.",
   "move.freeSpaceRecycleOtherVolume":
     "Корзина находится на другом томе и требует {{required}}.",
-  "move.verificationStatementFull":
-    "Все {{files}} файлов ({{bytes}}) будут полностью перечитаны и сверены.",
-  "move.verificationStatementQuick":
-    "Все {{files}} файлов ({{bytes}}) будут проверены по началу, концу и размеру.",
-  "move.verificationNotApplicable": "Файлы не перемещаются, проверять нечего.",
   "move.typedConfirmationPrompt": "Введите фразу для подтверждения",
   "move.confirm": "Начать перемещение",
   "move.startFailed": "Не удалось начать перемещение.",
   "move.operationLoading": "Загрузка операции…",
   "move.operationLoadFailed": "Не удалось загрузить операцию.",
   "move.operationMissing": "Такой операции больше нет.",
-  "move.operationDismiss": "Закрыть",
   "move.operationProgress": "Тайтлы {{titles}} · Файлы {{files}} · {{bytes}}",
-  "move.counterMerges": "Объединено",
-  "move.counterDedups": "Дедуплицировано",
-  "move.counterRenames": "Переименовано",
-  "move.counterNoOps": "Без изменений",
-  "move.counterUnresolved": "Не решено",
-  "move.counterBlocked": "Заблокировано",
-  "move.checkpointsHeading": "Тайтлы",
-  "move.checkpointsPending":
-    "Тайтлы появляются здесь по мере входа в операцию.",
-  "move.checkpointClass": "Классифицировано как",
-  "move.checkpointFrom": "Откуда",
-  "move.checkpointTo": "Куда",
-  "move.checkpointMergedInto": "Объединён с",
-  "move.checkpointVerified": "Проверено",
-  "move.checkpointVerifiedValue": "{{files}} файлов · {{bytes}}",
-  "move.checkpointDetail": "Подробности",
-  "move.assetsHeading": "Переименованные и дедуплицированные файлы",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst":
     "{{from}} дедуплицирован по отношению к {{to}}",
-  "move.assetUnknownCounterpart": "файл без имени",
-  "move.assetProvenance": "(из {{library}})",
-  "move.assetStateDone": "Выполнено",
-  "move.assetStatePlanned": "Запланировано",
   "move.cancelAction": "Отменить операцию",
   "move.cancelRequested":
     "Отмена запрошена; операция остановится на следующем тайтле.",
@@ -6331,21 +5963,12 @@ const ru: LocaleDictionary = {
     "Корень назначения сейчас недоступен для чтения, поэтому нельзя учесть то, что в нём уже лежит.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "Объединение всегда перемещает файлы; вариант «файлы уже на месте» здесь не предлагается.",
-  "indexerSearch.searchWithThisIndexer": "Искать в этом индексаторе",
   "indexerSearch.queryPlaceholder": "Искать релиз по всем индексаторам…",
-  "indexerSearch.kindLabel": "Тип",
-  "indexerSearch.kind.movie": "Фильм",
-  "indexerSearch.kind.series": "Сериал",
-  "indexerSearch.kind.anime": "Аниме",
-  "indexerSearch.kind.raw": "Прямой",
   "indexerSearch.scope.indexers": "Индексаторы",
   "indexerSearch.scope.indexersAll": "Все ({{count}})",
   "indexerSearch.scope.indexersSome": "Выбрано: {{count}}",
   "indexerSearch.scope.indexersAllOption": "Все индексаторы",
   "indexerSearch.scope.categories": "Категории",
-  "indexerSearch.scope.categoriesDefault": "По умолчанию для типа",
-  "indexerSearch.scope.categoriesHelp":
-    "Идентификаторы категорий Newznab через запятую. Оставьте пустым, чтобы использовать значения по умолчанию для выбранного типа.",
   "indexerSearch.advanced": "Дополнительно",
   "indexerSearch.advanced.minSize": "Мин. размер",
   "indexerSearch.advanced.maxSize": "Макс. размер",
@@ -6372,6 +5995,13 @@ const ru: LocaleDictionary = {
   "indexerSearch.skipReason.backedOff": "Пауза после недавних ошибок",
   "indexerSearch.skipReason.backedOffUntil": "Пауза до {{time}}",
   "indexerSearch.skipReason.noTextSearch": "Не поддерживает текстовый поиск",
+  "indexerSearch.skipReason.queryBudget": "Превышен лимит запросов",
+  "indexerSearch.skipReason.queryBudgetUntil":
+    "Превышен лимит запросов до {{time}}",
+  "indexerSearch.skipReason.queryBudgetRetryAfter":
+    "Превышен лимит запросов, повторный запрос через {{seconds}} с",
+  "indexerSearch.queryBudget.partlySearched":
+    "Опрошен частично: лимит запросов остановил оставшиеся запросы. Результаты отправленных запросов сохранены.",
   "indexerSearch.health.retryFailed": "Повторить неудачные",
   "indexerSearch.refine.title": "Уточнить",
   "indexerSearch.refine.reset": "Сбросить",
@@ -6421,8 +6051,6 @@ const ru: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}} мес",
   "indexerSearch.age.years": "{{count}} г",
   "indexerSearch.footer.selected": "Выбрано: {{count}}",
-  "indexerSearch.footer.nothingQueued":
-    "Ничего не ставится в очередь, пока вы не заберёте.",
   "indexerSearch.footer.grabSelected": "Забрать выбранные",
   "indexerSearch.footer.downloadSelected": "Скачать {{count}}",
   "indexerSearch.empty.prompt":
@@ -6431,8 +6059,6 @@ const ru: LocaleDictionary = {
   "indexerSearch.empty.noResults": "Подходящих релизов нет.",
   "grabDialog.title.one": "Забрать релиз",
   "grabDialog.title.many": "Забрать релизов: {{count}}",
-  "grabDialog.subtitle":
-    "Выберите название в библиотеке, к которому относится этот захват. Scryer импортирует и переименует его под этим названием.",
   "grabDialog.summary.mix": "МИКС",
   "grabDialog.summary.mixed": "Выбрано релизов: {{count}}",
   "grabDialog.assign.label": "Привязать к названию",
@@ -6440,8 +6066,6 @@ const ru: LocaleDictionary = {
   "grabDialog.assign.count": "{{shown}} из {{total}} названий",
   "grabDialog.assign.loading": "Поиск названий…",
   "grabDialog.assign.empty": "Подходящих названий в библиотеке нет.",
-  "grabDialog.assign.unlinked":
-    "Забрать без привязки — сразу в клиент, сопоставить позже в разделе «Импорт»",
   "grabDialog.gap.missing": "не хватает: {{count}}",
   "grabDialog.gap.complete": "Полностью",
   "grabDialog.gap.wanted": "Требуется",
@@ -6452,22 +6076,11 @@ const ru: LocaleDictionary = {
   "grabDialog.episodic.incomplete":
     "Укажите сезон и эпизод вместе либо оставьте оба поля пустыми.",
   "grabDialog.client": "Клиент загрузки",
-  "grabDialog.client.routed": "По привязке индексатора",
   "grabDialog.client.placeholder": "Выберите клиент загрузки",
   "grabDialog.client.none": "Нет ни одного включённого клиента загрузки.",
-  "grabDialog.importPath": "Путь импорта",
-  "grabDialog.importPath.clientDefault": "по умолчанию у клиента загрузки",
   "grabDialog.option.replace": "Заменить существующий файл этим релизом",
   "grabDialog.option.acknowledge":
     "Я понимаю, что этот релиз отклонён по причине {{codes}}",
-  "grabDialog.footer.linked": "Импортируется как {{name}}",
-  "grabDialog.footer.unlinked":
-    "Ничего не будет привязано — сопоставьте позже в разделе «Импорт»",
-  "grabDialog.footer.pickTitle":
-    "Выберите название в библиотеке или заберите без привязки.",
-  "grabDialog.cta.assign": "Забрать и привязать",
-  "grabDialog.cta.assignAll": "Забрать и привязать все",
-  "grabDialog.cta.unlinked": "Забрать без привязки",
   "grabDialog.conflict": "Для «{{name}}» уже идёт загрузка.",
   "grabDialog.status.unlinked": "«{{name}}» отправлен в {{client}}",
   "grabDialog.status.failed": "{{name}}: {{reason}}",
@@ -6520,7 +6133,6 @@ const ru: LocaleDictionary = {
   "title.tagsLabel": "Теги",
   "title.tagsNone": "Тегов нет",
   "title.tagsAdd": "Добавить тег…",
-  "title.tagsAllApplied": "Все заданные теги уже применены",
   "title.tagsRemove": "Убрать {{label}}",
   "title.tagsEmptyRegistry":
     "Теги ещё не определены. Их задаёт администратор в «Настройки › Теги».",
@@ -6587,7 +6199,6 @@ const ru: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Выбранный для загрузки релиз",
   "mediaInfo.grabbedAt": "Добавлен на загрузку",
   "mediaInfo.acquisitionScore": "Оценка при выборе релиза",
-  "mediaInfo.scoringLog": "Журнал оценки",
   "mediaInfo.sectionReleaseListing": "Публикация релиза",
   "mediaInfo.listingPublishedAt": "Опубликован",
   "mediaInfo.listingAgeAtGrab": "Возраст при выборе релиза",
@@ -6626,7 +6237,6 @@ const ru: LocaleDictionary = {
   "lists.tab.exclusions": "Исключения",
   "lists.exclusions.commandDescription":
     "Тайтлы, которые не может добавить ни один список.",
-  "lists.action.enabled": "Отслеживать {{name}}",
   "lists.action.retry": "Повторить",
   "lists.action.syncAll": "Синхронизировать все",
   "lists.action.syncNow": "Синхронизировать сейчас",
@@ -6716,18 +6326,11 @@ const ru: LocaleDictionary = {
   "lists.follow.kinds": "Включать",
   "lists.follow.modeHeading": "Когда появляется новый тайтл",
   "lists.follow.routesHeading": "Куда попадают тайтлы",
-  "lists.follow.routesHelp":
-    "Каждому типу тайтлов нужна библиотека. Типы без библиотеки никогда не добавляются.",
   "lists.follow.filtersHeading": "Фильтры",
   "lists.follow.syncHeading": "Синхронизация",
   "lists.follow.maxPerSync": "Не больше тайтлов за синхронизацию",
   "lists.follow.maxPerSyncPlaceholder": "Без ограничения",
-  "lists.follow.maxPerSyncHelp":
-    "Тайтлы сверх лимита ждут следующей синхронизации.",
   "lists.follow.onLeave": "Когда тайтл покидает список",
-  "lists.follow.onLeaveHelp":
-    "Применяется только к тайтлам, добавленным этим списком, которых нет ни в одном другом списке. Списки никогда не удаляют тайтлы.",
-  "lists.follow.interval": "Расписание задаёт провайдер: каждые {{interval}}.",
   "lists.follow.problem.name": "Укажите название списка.",
   "lists.follow.problem.kinds": "Включите хотя бы один тип тайтлов.",
   "lists.follow.problem.mode": "Выберите, что делать с новыми тайтлами.",
@@ -6756,8 +6359,6 @@ const ru: LocaleDictionary = {
   "lists.preview.heading": "Предпросмотр",
   "lists.preview.nextSyncHeading": "Следующая синхронизация добавит",
   "lists.preview.run": "Предпросмотр",
-  "lists.preview.notRun":
-    "Запустите предпросмотр, чтобы увидеть, что добавит первая синхронизация.",
   "lists.preview.failed": "Не удалось построить предпросмотр списка.",
   "lists.preview.total": "В списке",
   "lists.preview.inLibrary": "В библиотеке",
@@ -6884,10 +6485,6 @@ const ru: LocaleDictionary = {
   "lists.accounts.connect": "Подключить",
   "lists.accounts.connected": "Подключён",
   "lists.accounts.reconnect": "Переподключить",
-  "lists.accounts.manage": "Управление",
-  "lists.accounts.manageTitle": "Управление аккаунтом {{provider}}",
-  "lists.accounts.private":
-    "Эти списки и сведения об аккаунте видны только вам.",
   "lists.accounts.waiting":
     "Завершите авторизацию в окне провайдера. Подтверждение проверяется автоматически.",
   "lists.accounts.linkFailed":
@@ -6903,18 +6500,12 @@ const ru: LocaleDictionary = {
   "lists.accounts.finishing": "Завершение подключения аккаунта…",
   "lists.accounts.linked": "Аккаунт подключён.",
   "lists.accounts.returnToLists": "Вернуться к личным спискам",
-  "lists.accounts.noProviders": "Провайдеры личных списков не установлены.",
-  "lists.accounts.ownedLists": "Ваши списки",
-  "lists.accounts.statuses": "Доступные статусы: {{statuses}}",
   "lists.accounts.unlink": "Отключить аккаунт",
   "lists.accounts.confirmUnlink": "Подтвердить отключение",
   "lists.accounts.unlinkHelp":
     "Отключение удаляет подписки этого аккаунта. Файлы медиатеки сохраняются.",
   "lists.accounts.unlinked": "Аккаунт отключён.",
-  "lists.accounts.personalRouting":
-    "Личные списки принадлежат вам. Добавление и поиск требуют права управлять названиями в каждой выбранной медиатеке. Запросы следуют вашей политике списков и правилам запросов.",
   "lists.providerApps.heading": "Свой OAuth",
-  "lists.providerApps.settingsLabel": "Списки · Свой OAuth",
   "lists.providerApps.copy":
     "Приложения проекта работают без регистрации. При желании зарегистрируйте собственное приложение Trakt, AniList или MyAnimeList для прямого подключения этого экземпляра.",
   "lists.providerApps.simklDefault": "Simkl использует приложение проекта.",
@@ -6969,6 +6560,12 @@ const ru: LocaleDictionary = {
     "Не удалось переместить файл под новое имя. Файл и его эпизоды остались без изменений.",
   "pendingImports.reason.anime_numbering_ambiguous":
     "Нумерация эпизодов неоднозначна",
+  "pendingImports.reason.library_layout_choice_required":
+    "Эти файлы могут следовать либо официальным сезонам, либо сезонам сообщества",
+  "pendingImports.layoutChoice.official": "Файлы используют официальные сезоны",
+  "pendingImports.layoutChoice.community": "Файлы используют сезоны сообщества",
+  "pendingImports.layoutChoice.failed":
+    "Не удалось сохранить нумерацию библиотеки.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Отложено: этот тайтл воспроизводится на медиасервере.",
   "settings.lifecycleExecutionCause.staleMovePlan":
@@ -7064,6 +6661,8 @@ const ru: LocaleDictionary = {
     "Определите хотя бы одно действие, например unmonitor, delete_files или add_tags, чтобы правило могло что-то делать.",
   "error.ruleActionHeadFunction":
     "Действие нельзя записать как функцию. Запишите его как правило.",
+  "error.ruleMixesReportAndRequestHeads":
+    "Правило решает либо запросы, либо отчёты о плохих файлах, но не то и другое. Перенесите заголовки отчётов (mark_bad, reject_report) в отдельное правило.",
   "error.ruleForeignDataReference":
     "Это правило читает data вне своего пакета. Используйте input.",
   "error.ruleWithTargetNotAllowed":
@@ -7248,7 +6847,7 @@ const ru: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "Истекло время ожидания распаковки архива",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
-    "Распаковка архива не удалась ни с одной попытки",
+    "Распаковка архива заблокирована до повтора",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Папка тайтла требует внимания",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -7285,6 +6884,8 @@ const ru: LocaleDictionary = {
   "error.fallback.failedToRestartProwlarrDiscovery":
     "Не удалось перезапустить обнаружение Prowlarr",
   "error.fallback.failedToSave": "Не удалось сохранить",
+  "error.fallback.failedToUpdateFacetVisibility":
+    "Не удалось обновить показываемые типы медиа.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Не удалось обновить настройку Sponsor.",
   "error.fallback.importFailed": "Не удалось выполнить импорт",
@@ -7295,7 +6896,6 @@ const ru: LocaleDictionary = {
   "error.fallback.unableToAuthorizeThisIntegration":
     "Не удалось авторизовать эту интеграцию.",
   "error.fallback.unableToCancelImport": "Не удалось отменить импорт.",
-  "error.fallback.unableToCopyTheAPIKey": "Не удалось скопировать ключ API.",
   "error.fallback.unableToCreateAPIKey": "Не удалось создать ключ API.",
   "error.fallback.unableToDeleteOAuthApplication":
     "Не удалось удалить приложение OAuth.",
@@ -7346,7 +6946,7 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
     "Не удалось найти конфигурацию клиента загрузки.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
-    "Клиенту загрузки (sabnzbd) требуется ключ API или имя пользователя и пароль.",
+    "Для SABnzbd нужен API-ключ или имя пользователя и пароль.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
     "Клиент загрузки отключён.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
@@ -7417,13 +7017,13 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
     "Требуется источник артефакта индексатора.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
-    "Недопустимый base_url для описания возможностей индексатора.",
+    "Базовый URL индексатора недействителен.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
-    "Для обновления возможностей индексатора требуется base_url.",
+    "Для обновления возможностей индексатора нужен его базовый URL.",
   "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
     "Для обновления возможностей индексатора не передан назначенный ему прокси; отправка запроса напрямую запрещена.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
-    "Недопустимый config_json индексатора.",
+    "Настройки индексатора недействительны.",
   "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND":
     "Не удалось найти конфигурацию индексатора.",
   "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
@@ -7460,11 +7060,11 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "Маршрутизация не допускает ни одного включённого совместимого клиента загрузки.",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
-    "Недопустимый ID задания nzbget.",
+    "Идентификатор задания NZBGet недействителен.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet не поддерживает эту сигнатуру запроса.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
-    "Недопустимый идентификатор очереди nzbget.",
+    "Идентификатор очереди NZBGet недействителен.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Полученный артефакт NZB превышает ограничение размера.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -7523,7 +7123,8 @@ const ru: LocaleDictionary = {
     "Не удалось найти клиент загрузки, выбранный маршрутизацией.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd требует ключ API или имя пользователя и пароль.",
-  "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "Область получения не найдена.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "Этот элемент списка «Разыскиваемое» не найден. Обновите страницу.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED":
     "Исполнитель поиска отключён.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
@@ -7577,6 +7178,8 @@ const ru: LocaleDictionary = {
     "Недопустимые идентификационные данные задания Weaver.",
   "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID":
     "Недопустимый идентификатор задания Weaver.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "Эта версия Weaver слишком старая для торрентов. Обновите Weaver, чтобы использовать его для торрентов.",
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "Ключи API доступны только пользователям, управляющим системными настройками.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
@@ -7707,14 +7310,14 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Язык метаданных должен быть одним из следующих: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
-    "Минимальная доступность должна иметь значение announced, in_cinemas или released.",
+    "Минимальная доступность должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
     "Минимальная доступность применима только к тайтлам фильмов.",
   "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
     "Одновременно можно загрузить не более 50 релизов.",
   "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND": "Сущность фильма не найдена.",
   "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "В ответе с метаданными фильма отсутствует искомый тайтл.",
+    "SMG не вернул метаданные для этого фильма.",
   "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Поиск фильмов не может включать сезон или эпизод.",
   "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
@@ -7734,7 +7337,7 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
     "Выберите хотя бы один релиз для загрузки.",
   "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
-    "Релиз больше не найден в этом поиске.",
+    "Этого релиза больше нет в результатах поиска. Запустите поиск ещё раз.",
   "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "У релиза не указан протокол.",
   "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
     "У релиза нет пригодного источника загрузки.",
@@ -7759,7 +7362,7 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
     "Поиск фильмов сериала не может включать сезон или эпизод.",
   "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE":
-    "Идентификатор Smg должен быть положительным.",
+    "SMG ID должен быть положительным числом.",
   "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND":
     "В SMG нет сериала для этого тайтла.",
   "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID":
@@ -7787,8 +7390,7 @@ const ru: LocaleDictionary = {
     "Тег тайтла изменился, пока ожидалось его переименование.",
   "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
     "Слишком много одновременных интерактивных поисков.",
-  "error.reason.CATALOG_TVDB_ID_INVALID":
-    "Идентификатор Tvdb должен быть числовым.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "TVDB ID должен быть числом.",
   "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
     "При переходе кандидата необходимо указать ожидаемые состояния.",
   "error.reason.CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED":
@@ -7842,13 +7444,13 @@ const ru: LocaleDictionary = {
   "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
     "Набор правил не принадлежит запрошенному пакету.",
   "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
-    "Для удаления переопределения настройки требуются область действия и key_name.",
+    "Для удаления переопределения настройки нужны область и ключ настройки.",
   "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
-    "В категориях найден неоднозначный ключ настройки «.».",
+    "Этот ключ настройки есть более чем в одной категории.",
   "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
-    "Для чтения настройки требуются область действия и key_name.",
+    "Для чтения настройки нужны её область и ключ.",
   "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
-    "Для обновления настройки требуются область действия и key_name.",
+    "Для изменения настройки нужны её область и ключ.",
   "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY":
     "Значение настройки не может быть пустым.",
   "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
@@ -7951,7 +7553,7 @@ const ru: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Недопустимый JSON конфигурации клиента загрузки.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
-    "Remote_path_mappings должен быть строкой.",
+    "Сохранённые сопоставления удалённых путей недействительны.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
     "Строка сопоставления удалённых путей повторяет уже сопоставленный удалённый путь.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
@@ -7967,7 +7569,7 @@ const ru: LocaleDictionary = {
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
     "В строке сопоставления удалённых путей отсутствует удалённый путь.",
   "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
-    "Сведения о ходе активной установки плагина не найдены.",
+    "Для этого плагина нет выполняющейся установки.",
   "error.reason.EVENTS_EPISODE_NOT_FOUND": "Эпизод не найден.",
   "error.reason.EVENTS_LIBRARY_ACCESS_DENIED":
     "У вас нет доступа к этой библиотеке.",
@@ -8087,6 +7689,8 @@ const ru: LocaleDictionary = {
     "Диск или том, на котором находится папка тайтла, отсутствует.",
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
+  "error.weaverVersionUnsupportedNamed":
+    "Для торрентов требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Ссылку, созданную в месте назначения, не удалось подтвердить как источник и не удалось удалить, поэтому она осталась по пути {{leftBehindPath}}. Источник сохранён; проверьте этот путь перед повторной попыткой.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -8252,9 +7856,9 @@ const ru: LocaleDictionary = {
   "error.reason.IDENTITY_USER_UI_SETTINGS_NOT_FOUND":
     "Не удалось найти настройки интерфейса пользователя.",
   "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
-    "Не удалось найти запрос webauthn.",
+    "Не удалось найти запрос WebAuthn.",
   "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
-    "Не удалось найти данные для аутентификации webauthn.",
+    "Не удалось найти учётные данные WebAuthn.",
   "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
     "Активный поток импорта не найден.",
   "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
@@ -8266,7 +7870,7 @@ const ru: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Архивы загрузки распаковываются; импорт ждёт их.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Папка распаковки загрузки содержит то, что Scryer для неё не создавал; она оставлена как есть.",
+    "Папка распаковки загрузки содержит то, что Scryer для неё не создавал; она оставлена как есть. Освободите её и повторите импорт.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Предыдущая распаковка архивов загрузки не удалась; следующая попытка ещё не наступила.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -8275,6 +7879,8 @@ const ru: LocaleDictionary = {
     "Распаковка архивов загрузки заняла слишком много времени; импорт повторит попытку позже.",
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "Архивы загрузки не удалось распаковать ни с одной попытки; повторите импорт, чтобы попробовать снова.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "Распаковка архивов загрузки была заблокирована ранее; повторите импорт, чтобы попробовать снова.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Загружено, но файл оказался не лучше того, что уже есть в библиотеке. Заблокировано на всех индексаторах, чтобы не загружать его снова.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
@@ -8324,7 +7930,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
     "Промежуточный каталог вывода архива не пуст.",
   "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
-    "Результат предварительной подготовки источника arr не найден.",
+    "Результаты проверки импорта из Sonarr или Radarr больше недоступны. Запустите проверку ещё раз.",
   "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
     "Импорт изменился во время запроса повторной попытки; обновите его историю.",
   "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
@@ -8474,9 +8080,9 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
     "Файл ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Сопоставление ручного импорта не может одновременно содержать episode_id и series_movie_link_id.",
+    "Сопоставление ручного импорта может указывать на эпизод или на связанный фильм, но не на оба сразу.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Для сопоставления ручного импорта требуется episode_id или series_movie_link_id.",
+    "Сопоставление ручного импорта должно указывать на эпизод или связанный фильм.",
   "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
     "Путь ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
@@ -8525,7 +8131,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
     "Путь для встроенного удаления NZBGet не подтверждён.",
   "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
-    "Метаданные окончательной очистки NZBGet недоступны: не найдены.",
+    "Данные NZBGet для очистки этой загрузки больше недоступны.",
   "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
     "Обновление запрещено: старый файл находится вне текущих медиакорней; оставьте старый корень в настройках, пока существующие файлы не будут перемещены, заменены или удалены.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
@@ -8537,7 +8143,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_PERMISSION_DENIED":
     "Файловая система отказала в доступе при импорте.",
   "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
-    "Результат предварительного запроса Prowlarr не найден.",
+    "Результаты проверки импорта из Prowlarr больше недоступны. Запустите проверку ещё раз.",
   "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
     "Запись импорта конфликтует с идентификационными данными завершённого источника; используйте ручной импорт.",
   "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
@@ -8674,7 +8280,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID":
     "Недопустимые настройки индексатора.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
-    "Поле config_json индексатора должно быть объектом JSON.",
+    "Настройки индексатора должны быть объектом JSON.",
   "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND":
     "Настройки индексатора не найдены.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
@@ -8694,7 +8300,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
     "Имя индексатора не может быть пустым.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
-    "Провайдер индексатора объявляет несколько полей настроек connection_url.",
+    "Плагин индексатора объявляет больше одного поля URL подключения.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
     "Поставщик индексатора не объявляет поддерживаемое семейство протоколов.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
@@ -8720,7 +8326,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
     "В плане управляемых дочерних индексаторов один и тот же ключ указан несколько раз.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
-    "Для элементов плана управляемых дочерних индексаторов требуется child_key.",
+    "Каждой записи управляемого дочернего индексатора нужен дочерний ключ.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
     "Управляемому дочернему индексатору требуется имя.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
@@ -8792,7 +8398,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
     "Базовый URL прокси должен содержать хост.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
-    "Базовый URL прокси должен содержать порт.",
+    "Базовый URL прокси недействителен. Введите полный URL с поддерживаемой схемой, хостом и портом.",
   "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED":
     "Требуется базовый URL прокси.",
   "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
@@ -8839,7 +8445,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
     "Базовый URL прокси SOCKS4 должен использовать socks4 или socks4a.",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
-    "Socks5h:// и socks4a:// разрешают имена на прокси; для локального разрешения используйте socks5:// или socks4://.",
+    "Схемы socks5h:// и socks4a:// разрешают имена на прокси. Чтобы разрешать их локально, используйте socks5:// или socks4://.",
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "Базовый URL прокси SOCKS5 должен использовать socks5 или socks5h.",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
@@ -8979,7 +8585,7 @@ const ru: LocaleDictionary = {
   "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
     "Библиотеки по умолчанию нельзя удалить.",
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
-    "Библиотека по умолчанию не найдена.",
+    "Для этого типа медиа нет библиотеки по умолчанию.",
   "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
     "Выберите тип мониторинга по умолчанию, который поддерживает эта библиотека.",
   "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
@@ -9028,6 +8634,16 @@ const ru: LocaleDictionary = {
   "error.reason.LIBRARY_NAME_REQUIRED": "Требуется имя библиотеки.",
   "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
     "Нет настроенных корневых папок, доступных для безопасного удаления.",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "У этого тайтла есть файлы, поэтому его нумерация в библиотеке меняется только вместе с переименованием, которое их перемещает.",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "Этот ожидающий импорт не ждёт выбора нумерации библиотеки.",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "Некоторые файлы нельзя переместить под новую нумерацию, поэтому она не изменена.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "Не удалось сохранить раскладку эпизодов для этой нумерации, поэтому нумерация и файлы оставлены как есть.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "Нумерация изменена, но раскладку эпизодов сохранить не удалось, а прежнюю нумерацию вернуть не получилось. Файлы не перемещены.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Один или несколько выбранных эпизодов не принадлежат целевому тайтлу.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -9083,14 +8699,16 @@ const ru: LocaleDictionary = {
     "Идентификатор элемента корзины не является допустимым непрозрачным идентификатором.",
   "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
     "Удаление или восстановление этого файла запрещено: это не обычный файл.",
-  "error.reason.LIBRARY_RENAMER_DISABLED": "Переименование отключено.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Для этого типа медиа переименование отключено.",
   "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
     "Для этого тайтла уже выполняется переименование.",
   "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP":
     "Папки выбранных тайтлов пересекаются.",
   "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
     "Предлагаемый путь переименования находится за пределами корневого каталога библиотеки.",
-  "error.reason.LIBRARY_RENAME_STALE_PLAN": "План переименования устарел.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Файлы изменились после предпросмотра переименования. Откройте предпросмотр ещё раз.",
   "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
     "Запрошенная категория не соответствует категории тайтла.",
   "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "Библиотека не найдена.",
@@ -9176,7 +8794,7 @@ const ru: LocaleDictionary = {
     "Личные списки не разрешены для этого участника.",
   "error.reason.LIST_PROVIDER_NOT_FOUND": "Провайдер списков не найден.",
   "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
-    "Изменённая подписка на список не найдена.",
+    "Учётная запись этого списка изменилась во время запроса. Обновите страницу и повторите попытку.",
   "error.reason.LIST_SUBSCRIPTION_NOT_FOUND": "Подписка на список не найдена.",
   "error.reason.LIST_TITLE_NOT_FOUND": "Тайтл не найден.",
   "error.reason.LIST_USER_NOT_FOUND": "Пользователь не найден.",
@@ -9254,7 +8872,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
     "Достигнут лимит обнаружения содержимого.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
-    "Для пути назначения восстановления не найден ни один существующий родительский каталог.",
+    "Ни одна из родительских папок места восстановления не существует.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
     "Путь назначения восстановления не является допустимой папкой тайтла.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
@@ -9266,7 +8884,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
     "Несколько файлов назначения соответствуют хешу отсутствующего источника.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
-    "Не найден файл назначения с хешем полного содержимого, совпадающим с отсутствующим источником.",
+    "Ни один файл в месте назначения не совпадает с хешем полного содержимого отсутствующего источника.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
     "В папке назначения несколько файлов с именем и размером отсутствующего источника.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
@@ -9274,7 +8892,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
     "Превышен лимит создаваемой описи места назначения.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
-    "Путь назначения восстановления не найден.",
+    "В плане восстановления нет места назначения.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
     "Путь назначения находится за пределами библиотеки тайтла.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
@@ -9354,13 +8972,13 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
     "Проблема принадлежности тайтла не связана с повреждением корневого каталога.",
   "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
-    "Корневой каталог восстановления не найден.",
+    "Корневая папка библиотеки для этого восстановления больше не настроена.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
     "Выбранный корневой каталог не найден.",
   "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
     "Выбранный корневой каталог не находится ниже повреждённого родительского каталога.",
   "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
-    "Не найдены ни источник, ни файл назначения.",
+    "Отсутствуют и источник, и место назначения.",
   "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED":
     "Источник изменился во время проверки.",
   "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
@@ -9389,7 +9007,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED":
     "Выберите новый путь для этого корня.",
   "error.reason.LOCATION_ROOT_NOT_FOUND":
-    "Корневая папка в библиотеке не найдена.",
+    "Эта корневая папка не настроена как корень библиотеки.",
   "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
     "Выбранная папка пересекается с папкой другого тайтла; принадлежность файлов не изменена.",
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
@@ -9679,7 +9297,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
     "Для расширенного отслеживания требуется хотя бы один сезон или фильм сериала.",
   "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "Тайтл, отсутствующий в ответе с метаданными фильма, не найден.",
+    "SMG не вернул метаданные для этого фильма.",
   "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
     "Повторно открыть можно только отклонённый запрос медиа.",
   "error.reason.MEDIA_REQUEST_NOT_FOUND": "Запрос не найден.",
@@ -9824,7 +9442,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
     "Перенаправления для изображений тайтлов запрещены.",
   "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
-    "Изображение тайтла превышает максимальный размер в байтах.",
+    "Изображение тайтла больше максимально допустимого размера.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
     "URL изображения тайтла не должен содержать учётные данные.",
   "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY":
@@ -9878,7 +9496,7 @@ const ru: LocaleDictionary = {
   "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
     "Некорректный базовый URL медиасервера Plex.",
   "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
-    "Плагин уведомлений для этого типа канала не найден.",
+    "Ни один установленный плагин уведомлений не поддерживает этот тип канала.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
     "Этот поставщик уведомлений не поддерживает одно из выбранных событий.",
   "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
@@ -9916,14 +9534,14 @@ const ru: LocaleDictionary = {
     "Необходимо указать отображаемое имя клиента OAuth.",
   "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
     "Отображаемое имя клиента OAuth не должно превышать 120 символов.",
-  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Клиент OAuth не найден.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Не удалось найти клиент OAuth.",
   "error.reason.OAUTH_CLIENT_UNKNOWN": "Неизвестный клиент OAuth.",
   "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
-    "Code_challenge должен быть допустимым значением S256 base64url.",
+    "Параметр code_challenge должен быть допустимым значением S256 в base64url.",
   "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
-    "Code_challenge_method должен иметь значение S256.",
+    "Параметр code_challenge_method должен быть S256.",
   "error.reason.OAUTH_CODE_VERIFIER_INVALID":
-    "Code_verifier должен содержать 43-128 незарезервированных символов RFC7636.",
+    "Параметр code_verifier должен содержать от 43 до 128 незарезервированных символов RFC 7636.",
   "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
     "Пользовательские URI перенаправления OAuth должны быть абсолютными HTTPS URL без учётных данных.",
   "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
@@ -9936,11 +9554,11 @@ const ru: LocaleDictionary = {
   "error.reason.OAUTH_REDIRECT_URIS_INVALID":
     "URI перенаправления OAuth должны быть уникальными.",
   "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
-    "Redirect_uri не должен содержать фрагмент.",
+    "Параметр redirect_uri не должен содержать фрагмент.",
   "error.reason.OAUTH_REDIRECT_URI_INVALID":
     "Недопустимый URI перенаправления OAuth.",
   "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
-    "Redirect_uri не разрешён для этого клиента OAuth.",
+    "Этот redirect_uri не разрешён для данного клиента OAuth.",
   "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
     "Необходимо указать хотя бы один URI перенаправления OAuth.",
   "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
@@ -9990,7 +9608,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
     "Перенаправление каталога плагинов не содержит артефактов.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
-    "Значение catalog_version перенаправления каталога плагинов должно быть больше нуля.",
+    "Значение catalog_version в перенаправлении каталога плагинов должно быть больше нуля.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
     "Перенаправление каталога плагинов не привело к получению пригодного каталога.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
@@ -10010,7 +9628,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
     "Плагин изменился во время подготовки его среды выполнения.",
   "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
-    "Недопустимый config_json клиента.",
+    "Настройки клиента загрузки недействительны.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
     "Одобренный уровень источника каталога сообщества должен быть verified_community.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
@@ -10124,13 +9742,13 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
     "Выбранный профиль провайдера Newznab недопустим.",
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
-    "Плагин не найден в каталоге плагинов и недоступен для установки.",
+    "Этот плагин недоступен в каталоге плагинов.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
     "У плагина больше нет релиза, совместимого с этой версией Scryer.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
-    "Плагин не найден: он больше не установлен.",
+    "Этот плагин больше не установлен.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
-    "Официальный плагин nzbgeek недоступен для миграции встроенного плагина.",
+    "Официальный плагин NZBgeek недоступен для перехода со встроенного индексатора.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Данные превышают максимальный размер.",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
@@ -10163,8 +9781,7 @@ const ru: LocaleDictionary = {
     "Плагин запрашивает возможность host-process, которая зарезервирована для официальных плагинов.",
   "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
     "Отсутствует обязательная настройка плагина.",
-  "error.reason.PLUGIN_RESOURCE_NOT_FOUND":
-    "Плагин не найден: он не установлен.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Этот плагин не установлен.",
   "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
     "Каталог пакетов правил изменился во время загрузки.",
   "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
@@ -10208,7 +9825,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
     "Репозиторий подписи плагина не совпадает с его исходным репозиторием.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
-    "Значение config_json провайдера субтитров должно быть объектом JSON.",
+    "Настройки провайдера субтитров должны быть объектом JSON.",
   "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
     "У провайдера субтитров отсутствует обязательная привязка к хосту.",
   "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
@@ -10340,7 +9957,7 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
     "Для копирования отслеживаемого правила необходимо отключить его источник.",
   "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
-    "Copy_disables_source требует указать исходный набор правил для копирования.",
+    "Чтобы отключить исходное правило, нужно правило, из которого делается копия.",
   "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
     "Включённые шаблоны должны быть уникальными элементами выбранного пакета.",
   "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
@@ -10364,7 +9981,8 @@ const ru: LocaleDictionary = {
     "Управляемые или отслеживаемые правила необходимо скопировать перед редактированием.",
   "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
     "Медиафайл не охватывает этот эпизод.",
-  "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "Медиафайл тайтла не найден.",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "Этот медиафайл не найден у тайтла.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "Эксклюзивную группу может использовать только одно включённое правило.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
@@ -10798,7 +10416,7 @@ const ru: LocaleDictionary = {
   "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "Неизвестный субъект токена.",
   "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP уже включён.",
   "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
-    "Запрос проверки TOTP не найден.",
+    "Запрос TOTP истёк или не существует. Войдите снова.",
   "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
     "Срок действия запроса настройки TOTP истёк.",
   "error.reason.SECURITY_USERNAME_REQUIRED":
@@ -10807,7 +10425,7 @@ const ru: LocaleDictionary = {
     "Этот пользователь уже существует.",
   "error.reason.SECURITY_USER_NOT_FOUND": "Пользователь не найден.",
   "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
-    "Чтобы изменить собственный пароль, используйте change_own_password.",
+    "Меняйте свой пароль в профиле, а не в управлении пользователями.",
   "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID":
     "Недопустимый хеш пароля v2.",
   "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
@@ -10823,13 +10441,13 @@ const ru: LocaleDictionary = {
   "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
     "Необходим идентификатор элемента клиента загрузки.",
   "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
-    "Клиент загрузки ссылается на конфигурацию прокси, которая не найдена.",
+    "Этот клиент загрузки использует прокси, который больше не существует. Выберите для него другой прокси.",
   "error.reason.SERVICES_LIBRARY_ACCESS_DENIED":
     "У вас нет доступа к этой библиотеке.",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
     "Выполняется операция обслуживания.",
   "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
-    "В ответе с метаданными фильма не найдено отсутствующее название.",
+    "SMG не вернул метаданные для этого фильма.",
   "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED":
     "Необходим идентификатор тайтла.",
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE":
@@ -10847,7 +10465,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Для автоматического резервного копирования необходим ключ резервной копии.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
-    "Нельзя удалить ключ автоматического резервного копирования, пока автоматическое резервное копирование включено.",
+    "Ключ автоматических резервных копий нельзя удалить, пока они включены. Сначала отключите автоматические резервные копии.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
     "Нельзя одновременно заменить и удалить ключ автоматического резервного копирования в одном запросе.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
@@ -10881,9 +10499,9 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
     "Максимальное число объектов согласования за цикл должно быть не меньше 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
-    "Библиотека по умолчанию не найдена.",
+    "Для этого типа медиа нет библиотеки по умолчанию.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
-    "Доступность фильмов по умолчанию должна иметь значение announced, in_cinemas или released.",
+    "Доступность фильмов по умолчанию должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Необходим идентификатор профиля задержки.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
@@ -10891,7 +10509,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
     "Профиль задержки не найден.",
   "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
-    "Для записи маршрутизации клиента загрузки необходим client_id.",
+    "В каждой записи маршрутизации клиентов загрузки должен быть указан клиент загрузки.",
   "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
     "Каждая запись доверенного сертификата должна содержать ровно один сертификат X.509.",
   "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY":
@@ -10909,7 +10527,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "Максимальный размер кеша изображений должен составлять не менее 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
-    "Для записи маршрутизации индексатора необходим indexer_id.",
+    "В каждой записи маршрутизации индексаторов должен быть указан индексатор.",
   "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
     "Язык должен быть кодом языка длиной не более 16 букв, цифр или дефисов.",
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
@@ -10922,7 +10540,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
     "Язык метаданных должен иметь одно из значений: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
-    "Monitor_specials допустим только для библиотек аниме.",
+    "Параметр «Отслеживать спецвыпуски и OVA» доступен только для библиотек аниме.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Настройки таблицы фильмов не могут включать столбец эпизодов.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -10940,14 +10558,14 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "Некорректная группа для прав доступа: числовой идентификатор группы вне допустимого диапазона.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Необходимо указать Persona, если inherit_global имеет значение false.",
+    "Выберите персону, если эта настройка не наследует глобальную.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
-    "Plexmatch_write_on_import допустим только для сериалов и аниме.",
+    "Параметр «Создавать .plexmatch при импорте» доступен только для сериалов и аниме.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
-    "Plexmatch_write_on_import допустим только для библиотек сериалов и аниме.",
-  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "Необходимо указать Profile_id.",
+    "Параметр «Создавать .plexmatch при импорте» доступен только для библиотек сериалов и аниме.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "Требуется профиль качества.",
   "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Необходимо указать Profile_id, если inherit_global имеет значение false.",
+    "Выберите профиль качества, если эта настройка не наследует глобальную.",
   "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
     "Два идентификатора профилей качества отличаются только регистром букв.",
   "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
@@ -10997,6 +10615,12 @@ const ru: LocaleDictionary = {
     "Набор доверенных сертификатов должен содержать сертификаты X.509 в кодировке PEM.",
   "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS":
     "Набор доверенных сертификатов может содержать только блоки PEM сертификатов X.509.",
+  "error.reason.SETTINGS_UI_ALL_FACETS_HIDDEN":
+    "Хотя бы один тип медиа должен оставаться видимым.",
+  "error.reason.SETTINGS_ALL_FACETS_DISABLED":
+    "Хотя бы один тип медиа должен оставаться включённым.",
+  "error.reason.SETTINGS_FACET_DISABLED":
+    "Этот тип медиа отключён на этом сервере.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
     "В настройках столбцов таблицы один и тот же столбец указан несколько раз.",
   "error.reason.SETTINGS_VIEW_QUALITY_PROFILES_PERMISSION_DENIED":
@@ -11035,17 +10659,17 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
     "Недопустимый код языка субтитров.",
   "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
-    "Плагин субтитров для данного типа провайдера не найден.",
+    "Ни один установленный плагин субтитров не поддерживает этот тип провайдера.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
     "Необходимо указать хотя бы одно поле конфигурации провайдера субтитров.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
-    "config_json провайдера субтитров должен быть объектом JSON.",
+    "Настройки провайдера субтитров должны быть допустимым объектом JSON.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
     "Имя конфигурации провайдера субтитров не должно быть пустым.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
     "Конфигурация провайдера субтитров не найдена.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
-    "Провайдер субтитров не настроен и не найден.",
+    "Этот провайдер субтитров не настроен.",
   "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
     "Тип провайдера субтитров не должен быть пустым.",
   "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":
@@ -11151,6 +10775,8 @@ const ru: LocaleDictionary = {
     "Папки сезонов можно задать только для сериалов или аниме.",
   "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
     "Нумерацию релизов можно задать только для сериалов или аниме.",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "Нумерацию в библиотеке можно задать только для сериалов или аниме.",
   "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
     "Расширенное отслеживание можно настроить только для сериалов или аниме.",
   "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
@@ -11330,6 +10956,8 @@ const ru: LocaleDictionary = {
     "Выберите и сезон, и эпизод.",
   "error.reason.INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID":
     "Поиск фильма сериала не может включать сезон или эпизод.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED":
+    "Этот поиск принимает тайтл, а не произвольный текст. Для поиска по тексту запустите интерактивный поиск.",
   "error.reason.INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED":
     "Выберите тайтл для поиска релизов.",
   "error.reason.INTERFACE_REQUEST_LEASE_CONFLICT":
@@ -11414,7 +11042,6 @@ const ru: LocaleDictionary = {
   "palette.title": "Цветовая палитра",
   "palette.description":
     "Выберите оформление своей учётной записи для всех устройств.",
-  "palette.classic": "Классическая",
   "palette.scryerDefault": "Scryer по умолчанию",
   "palette.slate": "Сланец",
   "palette.ocean": "Океан",
@@ -11423,9 +11050,7 @@ const ru: LocaleDictionary = {
   "palette.ember": "Угли",
   "palette.graphite": "Графит",
   "palette.papyrus": "Папирус",
-  "palette.classicMode": "Классическое оформление",
   "palette.choose": "Выбрать цветовую палитру",
-  "palette.useAccent": "Использовать акцентный цвет палитры",
   "palette.saveFailed":
     "Не удалось сохранить оформление. Восстановлен предыдущий вариант.",
   "settings.pluginSettings": "Настройки плагинов",
@@ -11593,7 +11218,9 @@ const ru: LocaleDictionary = {
   "dashboard.storageFree": "Свободно: {{size}}",
   "dashboard.storageUnavailable": "Данные об использовании недоступны",
   "dashboard.storageUsage": "{{used}}/{{total}} ТБ",
-  "dashboard.storageLegend": "В норме · 65%+ · 80%+ · 90%+",
+  "dashboard.storageLibrarySize": "{{size}} в этой библиотеке",
+  "dashboard.storageLibraryUsageHint":
+    "Библиотека занимает {{library}} ТБ; на томе занято {{used}} ТБ",
   "dashboard.tagLow": "МАЛО",
   "dashboard.tagCrit": "КРИТ",
   "dashboard.queueCount": "Активны: {{count}}",
@@ -11680,8 +11307,6 @@ const ru: LocaleDictionary = {
     "Код из приложения-аутентификатора или код восстановления",
   "settings.indexerClients": "Управление клиентами",
   "indexerClients.endpoints": "Конечные точки",
-  "indexerClients.endpointCopyFailed":
-    "Не удалось скопировать URL конечной точки.",
   "indexerClients.existing": "Клиенты индексаторов",
   "indexerClients.none": "Клиентов индексаторов пока нет.",
   "indexerClients.key": "Ключ",
@@ -11698,7 +11323,6 @@ const ru: LocaleDictionary = {
   "indexerClients.apiKey": "Ключ API",
   "indexerClients.keyActive": "Ключ активен",
   "indexerClients.keyRevoked": "Ключ отозван",
-  "indexerClients.sourceCount": "Доступных индексаторов: {{count}}",
   "indexerClients.lastUsed": "Последнее использование",
   "indexerClients.never": "Никогда",
   "indexerClients.outcome.caps": "Ответ о возможностях подготовлен",
@@ -11758,8 +11382,6 @@ const ru: LocaleDictionary = {
   "settings.proxyTestExitIp": "Выходной IP-адрес прокси",
   "settings.proxyTestSolverIp": "Выходной IP-адрес сервиса обхода защиты",
   "settings.proxyTestNoIp": "Ответ не содержит распознаваемого IP-адреса.",
-  "settings.proxyEndpointHelpHttp3":
-    "https://host:port (по умолчанию 443). Использует HTTP/3 CONNECT поверх QUIC с проверкой TLS. Назначьте индексатор для проверки маршрута.",
   "settings.libraryEffectiveValue": "Действующее значение: {{value}}",
   "settings.searchLanguages": "Языки поиска релизов",
   "settings.searchLanguagesHelp":
@@ -12039,6 +11661,12 @@ const ru: LocaleDictionary = {
   "title.clearBlockedRelease": "Убрать {{releaseName}} из списка блокировки",
   "title.clearBlockedReleaseHint":
     "Убрать этот релиз из списка блокировки, чтобы его снова можно было добавить в загрузку",
+  "title.markedBadFile": "Помечен плохим",
+  "title.badFileEntry": "Плохой файл ({{size}})",
+  "title.unmarkBadFile": "Снять пометку с плохого файла {{releaseName}}",
+  "title.unmarkBadFileAction": "Снять пометку",
+  "title.unmarkBadFileHint":
+    "Снять пометку, чтобы тот же файл снова можно было импортировать.",
   "title.bulkRenameTitle": "Переименовать выбранные тайтлы",
   "title.bulkRenameDescription":
     "Просмотрите и примените переименования для выбранных тайтлов ({{count}}).",
@@ -12156,8 +11784,6 @@ const ru: LocaleDictionary = {
     "Название формата обозначает нечто нежелательное.",
   "settings.arrImportScoreReasonExtras":
     "Судя по всему, формат выявляет дополнительные материалы или образцы.",
-  "settings.arrImportScoreSuggestionHelp":
-    "Предложения — это начальные значения, которые можно изменить. Баллы совпавших форматов суммируются; штрафы могут компенсироваться другими баллами.",
   "settings.arrImportAmbiguousScore":
     "Для этого формата предложено несколько значений баллов. Выберите нужное.",
   "settings.arrImportTranslate": "Преобразовать в Rego",
@@ -12403,9 +12029,10 @@ const ru: LocaleDictionary = {
     "Перетащите, чтобы изменить порядок {{value}}",
   "seasonSection.seasonSearchResults": "Результаты поиска: {{season}}",
   "seriesOverview.selectColumn": "Выбрать",
+  "seriesOverview.layoutSeasonOther": "Другие эпизоды",
+  "seriesOverview.officialEpisodeNumber": "Официальный номер: {{number}}",
   "seriesOverview.selectEpisodeForDelete": "Выбрать {{name}}",
   "seriesOverview.selectSeasonForDelete": "Выбрать все эпизоды в {{name}}",
-  "seriesOverview.clearEpisodeSelection": "Снять выделение",
   "seriesOverview.deleteSelectedEpisodeFiles": "Удалить выбранные: {{count}}",
   "seriesOverview.deleteEpisodeFilesTitle": "Удалить файлы выбранных эпизодов",
   "seriesOverview.deleteEpisodeFilesDescription":
@@ -12425,7 +12052,6 @@ const ru: LocaleDictionary = {
   "scoring.manualOverride": "Ручной выбор",
   "scoring.needsRefresh": "Требуется обновление",
   "scoring.timeSensitive": "Зависит от времени",
-  "scoring.breakdown": "Расчёт баллов",
   "scoring.customRule": "Пользовательское правило",
   "scoring.systemRule": "Системное правило",
   "scoring.rejected": "Отклонён",
@@ -12548,6 +12174,16 @@ const ru: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Официальный порядок",
   "settings.releaseNumberingAlternate": "Альтернативный порядок",
   "settings.releaseNumberingDvd": "Порядок DVD",
+  "settings.releaseNumberingHelper":
+    "Как читаются номера эпизодов в названиях релизов.",
+  "settings.libraryNumberingLabel": "Нумерация в библиотеке",
+  "settings.libraryNumberingOfficial": "Официальные сезоны",
+  "settings.libraryNumberingCommunity": "Сезоны сообщества",
+  "settings.libraryNumberingSameAsOfficial":
+    "Совпадает с официальной для этого сериала",
+  "settings.libraryNumberingSwitchTitle":
+    "Переименование файлов под новую нумерацию в библиотеке",
+  "settings.libraryNumberingSwitched": "Нумерация в библиотеке изменена",
   "settings.minAvailability.default":
     "Использовать значение библиотеки по умолчанию",
   "status.blocklistEntryCleared": "Релиз убран из списка блокировки",
@@ -12645,6 +12281,12 @@ const ru: LocaleDictionary = {
   "setup.importAppliedDetail":
     "Состояние отслеживания каждого импортированного тайтла записано в ваши библиотеки.",
   "setup.importFinalizeFailedTitle": "Не удалось завершить импорт",
+  "setup.importFileEvidence":
+    "{{source}}: сведения о релизах получены напрямую для {{direct}} файлов и ещё для {{history}} — из истории загрузок.",
+  "setup.importFileEvidencePartial":
+    "Часть сведений о файлах или истории загрузок прочитать не удалось. Сканирование использует доступные сведения о релизах.",
+  "settings.libraryScanArrEvidence":
+    "Сведения о релизах получены из файлов Arr для {{direct}} файлов и из связанной истории ещё для {{history}}. Пропущено конфликтов: {{conflicts}}.",
   "setup.titlesApplied": "Тайтлов: {{applied}} / {{total}}",
   "history.initial": "Первоначальный",
   "history.upgrade": "Улучшение качества",
@@ -12654,6 +12296,10 @@ const ru: LocaleDictionary = {
   "history.titleMoved": "Перемещён",
   "history.seedingStarted": "Сидирование",
   "history.seedingCompleted": "Сидирование завершено",
+  "history.subtitleDownloaded": "Субтитры загружены",
+  "history.subtitleFailed": "Ошибка субтитров",
+  "history.subtitleDeleted": "Субтитры удалены",
+  "history.subtitleBlocklisted": "Субтитры заблокированы",
   "indexerErrors.title": "История ошибок индексаторов",
   "indexerErrors.scopedTitle": "{{indexer}} — история ошибок",
   "indexerErrors.history": "История ошибок",
@@ -12716,7 +12362,6 @@ const ru: LocaleDictionary = {
   "settings.backupsDeleteSelected": "Удалить выбранные",
   "settings.backupsDeleteSelectedConfirm":
     "Удалить с сервера выбранные наборы резервных копий ({{count}})? Скачанные копии не будут затронуты.",
-  "settings.backupsSelectedCount": "Выбрано: {{count}}",
   "settings.backupsSelect": "Выбрать {{name}}",
   "settings.backupsSelectAll": "Выбрать все резервные копии",
   "settings.recycleBinPath": "Папка корзины",
@@ -12770,8 +12415,6 @@ const ru: LocaleDictionary = {
   "settings.lifecycleRuleViewTitle": "Просмотр встроенного правила",
   "settings.lifecycleRuleSystemOwnedNote":
     "Это правило входит в состав Scryer и не редактируется. Его состояние меняется в списке правил.",
-  "settings.expiredRequestLeasesHelp":
-    "Удаляет запрошенный тайтл и его файлы после истечения срока хранения по запросу и окончания периода отсрочки. При изменении периода отсрочки правило переходит в режим пробного запуска, пока вы не включите его снова. Как и любое правило жизненного цикла, оно работает только при включённом жизненном цикле.",
   "settings.lifecycleSwitchEnabled": "Жизненный цикл",
   "settings.lifecycleSwitchEnabledHelp":
     "Проверять правила и показывать их кандидатов на этом экземпляре.",
@@ -12916,15 +12559,12 @@ const ru: LocaleDictionary = {
   "move.manualSource": "Текущая папка",
   "move.manualDestination": "Переместить в папку",
   "move.retryInstructions": "Загрузить инструкции заново",
-  "move.checkpointsShowAll": "Показать все тайтлы ({{count}})",
-  "move.checkpointsShowLess": "Показать меньше тайтлов",
   "move.transferShowMore": "Показать ещё",
   "move.transferFilesForTitle": "Показать файлы тайтла «{{title}}»",
   "move.transferFilePath": "Файл",
   "move.transferCopyProgress": "Размещение",
   "move.transferPlacementAwaitingComparison": "Ожидание сравнения",
   "move.transferVerifyProgress": "Проверка",
-  "move.transferVerificationBytes": "Проверено: {{done}} / {{total}}",
   "move.transferNoFiles": "Для этого тайтла нет перемещений файлов.",
   "move.transferFileState.QUEUED": "В очереди",
   "move.transferFileState.WAITING_FOR_STORAGE":
@@ -12952,7 +12592,6 @@ const ru: LocaleDictionary = {
   "move.transferRange": "{{from}}–{{to}} из {{total}}",
   "move.transferPrevious": "Назад",
   "move.transferNext": "Далее",
-  "move.transferException": "Показать исключение для тайтла «{{title}}»",
   "move.transferActive":
     "Перемещается: {{copying}} · проверяется: {{verifying}}",
   "move.transferActiveRecording":
@@ -13054,9 +12693,6 @@ const ru: LocaleDictionary = {
   "grabDialog.category.default": "По умолчанию в клиенте",
   "grabDialog.footer.partial": "Отправлено: {{count}}",
   "grabDialog.cta.grab": "Загрузить",
-  "title.tagsNoneDefined": "Теги ещё не созданы",
-  "title.tagsCreateMore": "Создать ещё теги…",
-  "title.catalogFilters.files": "Файлы",
   "title.catalogFilters.incompleteFiles": "Отсутствуют или частично доступны",
   "title.catalogFilters.onDiskFiles": "Полностью доступны или требуют внимания",
   "title.catalogFilters.presenceMissing": "Отсутствуют",
@@ -13286,10 +12922,6 @@ const ru: LocaleDictionary = {
   "script.editor.fileRequired": "Выберите файл скрипта перед сохранением.",
   "script.editor.required": "Необходимо указать название и скрипт.",
   "script.editor.schedule": "Расписание",
-  "script.editor.blockingHelp":
-    "Ожидает завершения скрипта и сохраняет его код выхода и вывод.",
-  "script.editor.fireAndForgetHelp":
-    "Запускает скрипт и фиксирует только факт запуска.",
   "script.language.shell": "Shell",
   "script.language.python": "Python",
   "script.language.powershell": "PowerShell",
@@ -13416,10 +13048,6 @@ const ru: LocaleDictionary = {
   "uiText.table": "Таблица",
   "uiText.rows": "Строки",
   "uiText.restoreWarnings": "Предупреждения восстановления",
-  "uiText.scoringPreviewOnlyThisDoesNotSave":
-    "Только предварительный просмотр оценки. Он не сохраняет",
-  "uiText.admitADownloadOrCreateHistory":
-    ", не разрешает загрузку и не создаёт записи в истории.",
   "uiText.libraryTitle": "Тайтл библиотеки",
   "uiText.sizeGiBOptional": "Размер (ГиБ, необязательно)",
   "uiText.inputsChangedResultIsStale":
@@ -13525,9 +13153,6 @@ const ru: LocaleDictionary = {
   "uiText.verifyCode": "Проверить код",
   "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
     "У этого аккаунта нет доступного фактора повторной аутентификации. Выйдите и войдите снова, затем повторите изменение параметров безопасности аккаунта.",
-  "uiText.community": "Сообщество",
-  "uiText.chooseTheRulesToEnableAfterInstallationRulesStayManaged":
-    "Выберите правила для включения после установки. Правила остаются управляемыми",
   "uiText.managedByThePackAuthor": "Управляется автором пакета.",
   "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
     "Чтобы отправлять уведомления медиасерверу (например, Jellyfin), сначала создайте",
@@ -13646,7 +13271,6 @@ const ru: LocaleDictionary = {
   "uiAttr.Filter_log_text": "Фильтр текста журнала…",
   "uiAttr.App": "Приложение",
   "uiAttr.Replace_in_progress_download": "Заменить выполняющуюся загрузку?",
-  "uiAttr.Toggle_Sidebar": "Переключить боковую панель",
   "uiAttr.API_explorer": "Обозреватель API",
   "uiAttr.Search_movies_shows_and_anime": "Поиск фильмов, сериалов и аниме",
   "uiAttr.Library_title": "Материал в библиотеке",
@@ -13718,13 +13342,6 @@ const ru: LocaleDictionary = {
   "calendar.dateAtTime": "{{date}} в {{time}}",
   "oauth.ui.OAuth_application_updated": "Приложение OAuth обновлено.",
   "oauth.ui.OAuth_application_created": "Приложение OAuth создано.",
-  "oauth.ui.Unable_to_copy_the_OAuth_client_ID":
-    "Не удалось скопировать ID клиента OAuth.",
-  "oauth.ui.OAuth_client_ID_copied": "ID клиента OAuth скопирован.",
-  "oauth.ui.Unable_to_copy_the_Jellyfin_callback_URL":
-    "Не удалось скопировать URL обратного вызова Jellyfin.",
-  "oauth.ui.Jellyfin_callback_URL_copied":
-    "URL обратного вызова Jellyfin скопирован.",
   "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
     "Введите корректный публичный базовый URL Jellyfin с HTTPS.",
   "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
@@ -14013,8 +13630,6 @@ const ru: LocaleDictionary = {
   "apiKeys.ui.Active": "Активен",
   "apiKeys.ui.Enter_a_name_for_this_API_key":
     "Введите имя для этого API-ключа.",
-  "apiKeys.ui.Clipboard_access_is_unavailable":
-    "Доступ к буферу обмена недоступен.",
   "apiKeys.ui.API_key_copied": "API-ключ скопирован",
   "apiKeys.ui.Copy_API_key": "Скопировать API-ключ",
   "apiKeys.ui.30_days": "30 дней",
@@ -14372,8 +13987,6 @@ const ru: LocaleDictionary = {
     "Скрыто релизов: {{count}}, их не принимает ни один включённый клиент загрузки: {{names}}",
   "settings.recycleBinHistory": "История связанного тайтла",
   "settings.recycleBinHistoryFor": "Показать связанную историю для {{name}}",
-  "settings.recycleBinHistoryHelp":
-    "Захваты, импорты, обновления и удаления, связанные с этим файлом в корзине, в хронологическом порядке.",
   "settings.recycleBinHistoryEmpty":
     "В этом экземпляре нет связанной истории. Тайтл или события могут отсутствовать, либо запись может быть старше сохранённых связей файлов и загрузок.",
   "settings.recycleBinHistoryTruncated":
@@ -14459,11 +14072,16 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.set_lease_days.placeholder":
     "Дни, или 0, чтобы хранить вечно",
   "ruleOutput.request.set_monitor": "Отслеживание",
+  "ruleOutput.request.set_monitor_seasons": "Отслеживаемые сезоны",
+  "ruleOutput.request.set_monitor_seasons.placeholder":
+    "Номера сезонов через запятую",
   "ruleOutput.request.set_required_audio_languages": "Обязательные языки аудио",
   "ruleOutput.request.set_preferred_audio_languages":
     "Предпочитаемые языки аудио",
   "ruleOutput.request.add_tags": "Добавить теги",
   "ruleOutput.request.notify": "Уведомить",
+  "ruleOutput.request.mark_bad": "Пометить файл плохим",
+  "ruleOutput.request.reject_report": "Отклонить отчёт",
   "ruleOutput.request.notify.placeholder": "Текст уведомления",
   "ruleOutput.request.reasons": "Коды причин",
   "ruleOutput.request.reasons.placeholder": "По одному коду причины в строке",
@@ -14512,10 +14130,10 @@ const ru: LocaleDictionary = {
     "Правила оценивают релизы, чтобы Scryer выбирал нужные вам и пропускал ненужные.",
   "tours.onboarding.mediaServers.title": "Медиасерверы",
   "tours.onboarding.mediaServers.body":
-    "Подключите Jellyfin, Plex или Emby, чтобы Scryer знал, что вы уже посмотрели. Чтобы сервер обновлялся после импорта в Scryer, установите также плагин этого сервера в разделе «Плагины».",
+    "Подключите Jellyfin / Silo, Plex или Emby, чтобы Scryer знал, что вы уже посмотрели. Чтобы сервер обновлялся после импорта в Scryer, установите также плагин этого сервера в разделе «Плагины».",
   "tours.onboarding.notifications.title": "Уведомления",
   "tours.onboarding.notifications.body":
-    "Узнавайте о захватах, импорте и всём, что требует внимания, там, где вам удобно. Сервисы добавляются из этой панели «Плагины». Здесь же Jellyfin, Plex и Emby: сервер обновляется после импорта, только когда его плагин установлен из этой панели, даже если сервер уже подключён в разделе «Медиасерверы».",
+    "Узнавайте о захватах, импорте и всём, что требует внимания, там, где вам удобно. Сервисы добавляются из этой панели «Плагины». Здесь же Jellyfin / Silo, Plex и Emby: сервер обновляется после импорта, только когда его плагин установлен из этой панели, даже если сервер уже подключён в разделе «Медиасерверы».",
   "tours.onboarding.plugins.title": "Плагины",
   "tours.onboarding.plugins.body":
     "Плагины добавляют индексаторы, клиенты загрузки и службы уведомлений. Устанавливайте и обновляйте их здесь.",
@@ -14526,6 +14144,80 @@ const ru: LocaleDictionary = {
   "tours.done": "Готово",
   "tours.saveFailed":
     "Не удалось сохранить прогресс обзора, поэтому он может появиться снова.",
+  "deletePreview.linkedFilm.heading": "Этот файл фильма общий с {{names}}.",
+  "deletePreview.linkedFilm.anotherTitle": "другим тайтлом",
+  "deletePreview.linkedFilm.thisNameOnly": "Удалить только это имя",
+  "deletePreview.linkedFilm.thisNameOnlyHint":
+    "{{names}} сохранит своё имя, а файл останется на диске.",
+  "deletePreview.linkedFilm.bothNames": "Удалить оба имени",
+  "deletePreview.linkedFilm.bothNamesTitleHint":
+    "Также удалит файл фильма у {{names}}; сам тайтл останется в библиотеке. Файл будет удалён с диска.",
+  "deletePreview.linkedFilm.bothNamesFileHint":
+    "Также удалит файл фильма у {{names}}. Оба тайтла останутся.",
+  "deletePreview.linkedFilm.otherTitleSummary":
+    "{{name}} · {{size}} · файлы: {{count}}",
+  "deletePreview.linkedFilm.otherHidden":
+    "Вы не можете удалить имя другого тайтла, поэтому можно удалить только имя этого тайтла.",
+  "deletePreview.linkedFilm.outsideSelection":
+    "Тайтлы вне этого выбора: {{count}}",
+  "title.filmLink.linked": "Оба тайтла используют один файл на диске.",
+  "title.filmLink.broken": "У этих тайтлов больше нет общего файла на диске.",
+  "title.filmLink.none": "У каждого тайтла свой файл на диске.",
+  "title.filmLink.link": "Использовать один файл",
+  "title.filmLink.unlink": "Перестать делить файл",
+  "title.filmLink.linkedStatus": "Теперь у двух тайтлов один общий файл.",
+  "title.filmLink.unlinkedStatus":
+    "У двух тайтлов больше нет общего файла. Оба имени остаются.",
+  "title.filmLink.addRefused":
+    "Фильм добавлен, но его файл не стал общим: {{reason}}",
+  "title.filmLink.addHeading": "Использовать файл, который уже есть на диске",
+  "title.filmLink.addNone": "Не делить файл",
+  "title.filmLink.addShareWith":
+    "Использовать файл, который уже есть у {{name}}",
+  "title.filmLink.addShareHint": "Один файл на диске служит обоим тайтлам.",
+  "error.reason.FILM_LINK_NOT_SAME_FILM":
+    "Этот фильм не тот, который указан в фильме сериала.",
+  "error.reason.FILM_LINK_ALREADY_PAIRED":
+    "Один из этих тайтлов уже связан с другой записью этого фильма.",
+  "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
+    "У обоих тайтлов уже есть собственные файлы.",
+  "error.reason.FILM_LINK_AMBIGUOUS_FILES":
+    "У тайтла несколько файлов этого фильма, поэтому непонятно, какой сделать общим.",
+  "error.reason.FILM_LINK_CROSS_VOLUME":
+    "Тайтлы находятся на разных томах, где общий файл невозможен.",
+  "error.reason.FILM_LINK_NOT_SUPPORTED":
+    "Диск с этими тайтлами не поддерживает один файл под двумя именами.",
+  "error.reason.FILM_LINK_UNVERIFIABLE":
+    "Общий файл не удалось подтвердить, поэтому он снова удалён.",
+  "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
+    "Имя, которое получил бы общий файл, уже занято другим файлом.",
+  "error.reason.FILM_LINK_PLACEMENT_FAILED": "Не удалось сделать файл общим.",
+  "error.reason.FILM_LINK_RECORD_FAILED":
+    "Файл стал общим на диске, но его запись не удалось сохранить. Новое имя осталось на месте.",
+  "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
+    "Профиль качества другого тайтла не принял этот файл, поэтому у него остался свой.",
+  "error.reason.FILM_LINK_FACET_DISABLED":
+    "Фасет другого тайтла отключён, поэтому его файл оставлен как есть.",
+  "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
+    "Один тайтл перемещён на другой том, поэтому у них больше нет общего файла.",
+  "error.reason.FILM_LINK_NOT_SHARED":
+    "Два имени больше не указывают на один и тот же файл.",
+  "error.reason.FILM_LINK_DELETE_CHOICE_REQUIRED":
+    "Выберите, удалить только это имя или оба имени.",
+  "error.reason.FILM_LINK_DELETE_OTHER_PERMISSION_DENIED":
+    "Для удаления обоих имён нужно право управлять и другим тайтлом.",
+  "error.reason.FILM_LINK_SECOND_DELETE_FAILED":
+    "Первое имя удалено, но файл другого тайтла сохранён.",
+  "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
+    "Другой тайтл сейчас занят другим изменением. Повторите попытку, когда оно завершится.",
+  "error.reason.FILM_LINK_SHARING_UNKNOWN":
+    "Не удалось определить, один ли это файл под двумя именами, поэтому ничего не изменено.",
+  "error.reason.FILM_LINK_PERMISSION_DENIED":
+    "У вас нет прав на изменение другого тайтла.",
+  "error.reason.FILM_LINK_NOT_FOUND":
+    "Другой тайтл или его файл больше не существует.",
+  "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
+    "Общий файл фильма не удалось обработать из-за непредвиденной ошибки.",
 };
 
 export default ru;

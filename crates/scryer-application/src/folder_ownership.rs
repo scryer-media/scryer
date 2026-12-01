@@ -125,6 +125,21 @@ pub(crate) fn resolved_folder_identity(path: &Path) -> AppResult<std::path::Path
     }
 }
 
+/// Where the entry at `path` itself sits: its folder resolved as
+/// [`resolved_folder_identity`] resolves it, with the final name joined
+/// unresolved. A link at `path` is judged by its own location, never by what
+/// it names, so a dead link or one naming a file elsewhere still resolves.
+fn resolved_entry_location(path: &Path) -> AppResult<std::path::PathBuf> {
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) if absolute_without_parent_traversal(path) => {
+            let mut resolved = resolved_folder_identity(parent)?;
+            resolved.push(name);
+            Ok(resolved)
+        }
+        _ => resolved_folder_identity(path),
+    }
+}
+
 /// Nothing on the way to `path` exists, down to its drive or volume. The
 /// refusal names both, so the reader knows which drive to bring back. They
 /// travel as facts too, because a client shows its own sentence for the reason.
@@ -621,12 +636,26 @@ pub(crate) async fn title_folder_is_outside_its_library(
             })
             .unwrap_or_default()
     };
-    if library_roots.is_empty() {
-        return Ok(false);
+    Ok(folder_is_outside_roots(
+        folder_path,
+        library_roots.iter().map(String::as_str),
+    ))
+}
+
+/// Whether `folder_path` lies strictly inside none of `roots`. With no roots
+/// there is nothing to hold the folder against, so it is not outside.
+pub(crate) fn folder_is_outside_roots<'a>(
+    folder_path: &str,
+    roots: impl IntoIterator<Item = &'a str>,
+) -> bool {
+    let mut any_root = false;
+    for root in roots {
+        if crate::title_folder_rules::path_is_strictly_within(folder_path, root) {
+            return false;
+        }
+        any_root = true;
     }
-    Ok(!library_roots
-        .iter()
-        .any(|root| crate::title_folder_rules::path_is_strictly_within(folder_path, root)))
+    any_root
 }
 
 /// Whether a title's recorded folder is a library root or holds one.
@@ -1258,7 +1287,9 @@ fn restore_ownership_check(
         .filter(|folder| !folder.is_empty());
     if let Some(folder) = current_folder {
         let resolved_folder = resolved_folder_identity(&stored_path_to_path_buf(folder))?;
-        let resolved_destination = resolved_folder_identity(&stored_path_to_path_buf(destination))?;
+        // A link already at the destination is replaced as a link, so the
+        // destination is where it sits; its folder chain is still resolved.
+        let resolved_destination = resolved_entry_location(&stored_path_to_path_buf(destination))?;
         if !crate::title_folder_rules::path_is_strictly_within(destination, folder)
             || resolved_destination == resolved_folder
             || !resolved_destination.starts_with(&resolved_folder)

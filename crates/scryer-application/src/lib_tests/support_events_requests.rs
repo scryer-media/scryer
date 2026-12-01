@@ -84,6 +84,8 @@ pub(super) struct MockExternalImportMonitorSnapshotRepo {
     pub(super) fail_claim: AtomicBool,
     pub(super) fail_cleanup: AtomicBool,
     pub(super) fail_reads_after: Mutex<Option<i32>>,
+    pub(super) fail_arr_index_read_once: AtomicBool,
+    pub(super) fail_arr_file_lookup: AtomicBool,
 }
 
 #[async_trait]
@@ -124,6 +126,11 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         after_chunk_index: Option<i32>,
         limit: i32,
     ) -> AppResult<Vec<ExternalImportMonitorSnapshotChunk>> {
+        if self.fail_arr_index_read_once.swap(false, Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "injected Arr index read failure".into(),
+            ));
+        }
         if let Some(boundary) = *self.fail_reads_after.lock().await
             && after_chunk_index.unwrap_or(-1) >= boundary
         {
@@ -145,6 +152,33 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         matched.sort_by_key(|chunk| chunk.chunk_index);
         matched.truncate(limit.max(0) as usize);
         Ok(matched)
+    }
+
+    async fn list_external_import_monitor_snapshot_chunks_by_index(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+        entry_kind: ExternalImportMonitorSnapshotEntryKind,
+        indices: &[i32],
+    ) -> AppResult<Vec<ExternalImportMonitorSnapshotChunk>> {
+        if self.fail_arr_file_lookup.load(Ordering::SeqCst)
+            && !indices.contains(&crate::arr_file_snapshot::ARR_FILE_SNAPSHOT_READY_CHUNK)
+        {
+            return Err(AppError::Repository("injected chunk lookup failure".into()));
+        }
+        Ok(self
+            .chunks
+            .lock()
+            .await
+            .iter()
+            .filter(|chunk| {
+                chunk.session_id == session_id
+                    && chunk.facet == facet
+                    && chunk.entry_kind == entry_kind
+                    && indices.contains(&chunk.chunk_index)
+            })
+            .cloned()
+            .collect())
     }
 
     async fn delete_external_import_monitor_snapshot_chunks(

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronRight, Trash2 } from "lucide-react";
+import { ChevronRight, Trash2, Undo2 } from "lucide-react";
 
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,11 @@ import type { TitleReleaseBlocklistEntry } from "@/lib/types/titles";
 import { cn } from "@/lib/utils";
 import { blocklistReasonText } from "@/lib/utils/blocklist-reason";
 import { formatUiDate } from "@/lib/utils/date-format";
+import {
+  MEDIA_ISSUE_REASONS,
+  mediaIssueReasonKey,
+} from "@/lib/utils/media-issue-review";
+import { formatMediaFileSize } from "@/lib/utils/media-info-format";
 
 /**
  * A title's blocked releases, shared by both title overviews. The remove action
@@ -89,8 +94,18 @@ export function TitleBlockedReleasesSection({
                 dateTimeFormat,
               );
               const releaseLabel =
-                entry.releaseName.trim() || t("episode.untitledRelease");
+                entry.releaseName.trim() ||
+                (entry.markedBadFile
+                  ? entry.fileName ||
+                    t("title.badFileEntry", {
+                      size:
+                        entry.contentSizeBytes === null
+                          ? "?"
+                          : formatMediaFileSize(entry.contentSizeBytes),
+                    })
+                  : t("episode.untitledRelease"));
               const clearing = clearingEntryId === entry.id;
+              const ActionIcon = entry.markedBadFile ? Undo2 : Trash2;
 
               return (
                 <div
@@ -102,6 +117,11 @@ export function TitleBlockedReleasesSection({
                       <p className="line-clamp-2 break-words text-[12px] font-semibold text-[var(--scry-ink2)]">
                         {releaseLabel}
                       </p>
+                      {entry.markedBadFile ? (
+                        <p className="mt-1 inline-block rounded-[6px] bg-[var(--scry-danger-bg)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--scry-danger-text)]">
+                          {t("title.markedBadFile")}
+                        </p>
+                      ) : null}
                       {attemptedAtLabel ? (
                         <p className="mt-2 text-[11px] text-[var(--scry-muted3)]">
                           {attemptedAtLabel}
@@ -113,10 +133,17 @@ export function TitleBlockedReleasesSection({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label={t("title.clearBlockedRelease", {
-                          releaseName: releaseLabel,
-                        })}
-                        title={t("title.clearBlockedReleaseHint")}
+                        aria-label={t(
+                          entry.markedBadFile
+                            ? "title.unmarkBadFile"
+                            : "title.clearBlockedRelease",
+                          { releaseName: releaseLabel },
+                        )}
+                        title={t(
+                          entry.markedBadFile
+                            ? "title.unmarkBadFileHint"
+                            : "title.clearBlockedReleaseHint",
+                        )}
                         className="h-7 shrink-0 gap-1.5 px-2 text-[11px] font-semibold text-[var(--scry-muted)] hover:bg-[var(--scry-danger-bg)] hover:text-[var(--scry-danger-text)]"
                         disabled={clearing}
                         onClick={() => {
@@ -126,15 +153,25 @@ export function TitleBlockedReleasesSection({
                         {clearing ? (
                           <LoadingMark className="h-3.5 w-3.5" />
                         ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <ActionIcon className="h-3.5 w-3.5" />
                         )}
-                        <span>{t("label.remove")}</span>
+                        <span>
+                          {t(
+                            entry.markedBadFile
+                              ? "title.unmarkBadFileAction"
+                              : "label.remove",
+                          )}
+                        </span>
                       </Button>
                     ) : null}
                   </div>
                   {entry.errorMessage ? (
                     <p className="mt-2 line-clamp-3 rounded-[8px] bg-[var(--scry-danger-bg)] px-2.5 py-1.5 text-[11px] leading-4 text-[var(--scry-danger-text)]">
-                      {blocklistReasonText(entry.errorMessage, t)}
+                      {(MEDIA_ISSUE_REASONS as readonly string[]).includes(
+                        entry.errorMessage,
+                      )
+                        ? t(mediaIssueReasonKey(entry.errorMessage))
+                        : blocklistReasonText(entry.errorMessage, t)}
                     </p>
                   ) : null}
                 </div>

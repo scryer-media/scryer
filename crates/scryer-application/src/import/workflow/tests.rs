@@ -160,7 +160,7 @@ mod tests {
     }
 
     fn completed_download_with_parameters(parameters: Vec<(&str, &str)>) -> CompletedDownload {
-        CompletedDownload {
+        CompletedDownload { client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "sabnzbd".to_string(),
             client_id: "client-1".to_string(),
@@ -1169,6 +1169,7 @@ mod tests {
             link_type: None,
             error_message: None,
             release_burned: false,
+            release_refused: false,
             started_at: Utc::now(),
             completed_at: Utc::now(),
             upgrade: false,
@@ -1342,6 +1343,7 @@ mod tests {
             link_type: None,
             error_message: Some(message),
             release_burned: false,
+            release_refused: false,
             started_at: Utc::now(),
             completed_at: Utc::now(),
             upgrade: false,
@@ -1380,6 +1382,7 @@ mod tests {
             link_type: None,
             error_message: None,
             release_burned: false,
+            release_refused: false,
             started_at: Utc::now(),
             completed_at: Utc::now(),
             upgrade: false,
@@ -1443,7 +1446,7 @@ mod tests {
     #[cfg(feature = "runtime-media-analysis")]
     fn copy_mediainfo_fixture(destination: &std::path::Path) {
         let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../scryer-mediainfo/tests/media/hevc_hdr10plus.mkv");
+            .join("test-fixtures/media/h264_aac.mkv");
         std::fs::copy(fixture, destination).expect("copy MediaInfo fixture");
     }
 
@@ -1469,7 +1472,7 @@ mod tests {
         assert_eq!(candidate.canonical_path, trusted_root);
         let facts = candidate.video_facts.expect("video facts");
         assert_eq!(facts.container_format.as_deref(), Some("matroska"));
-        assert_eq!(facts.video_codec.as_deref(), Some("hevc"));
+        assert_eq!(facts.video_codec.as_deref(), Some("h264"));
         assert!(facts.duration_seconds.is_some_and(|duration| duration > 0));
     }
 
@@ -2196,6 +2199,7 @@ mod series_movie_naming_tests {
         air_date: Option<&str>,
     ) -> Episode {
         Episode {
+            layout: None,
             id: id.into(),
             title_id: "title-1".into(),
             collection_id: None,
@@ -2374,5 +2378,99 @@ mod series_movie_naming_tests {
             ),
             "Quiet Harbor - Quiet Harbor: Graduation.mkv"
         );
+    }
+}
+
+#[cfg(test)]
+mod manual_import_layout_tests {
+    use super::{manual_import_layout_index, manual_import_layout_match};
+    use chrono::Utc;
+    use scryer_domain::{Episode, EpisodeLayout, EpisodeType};
+
+    fn episode(id: &str, season: &str, number: &str, layout: Option<(i32, i32)>) -> Episode {
+        Episode {
+            layout: layout.map(|(season_number, episode_number)| EpisodeLayout {
+                season_number,
+                episode_number,
+                season_name: None,
+            }),
+            id: id.into(),
+            title_id: "title-1".into(),
+            collection_id: None,
+            episode_type: EpisodeType::Standard,
+            episode_number: Some(number.into()),
+            season_number: Some(season.into()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        }
+    }
+
+    /// Lantern Harbor: official S01E13 is laid out as S02E01, while the
+    /// official S02E01 is another episode.
+    fn lantern_harbor() -> Vec<Episode> {
+        vec![
+            episode("ep-1", "1", "1", Some((1, 1))),
+            episode("ep-13", "1", "13", Some((2, 1))),
+            episode("ep-14", "1", "14", Some((2, 2))),
+            episode("ep-s2e1", "2", "1", None),
+        ]
+    }
+
+    fn suggested(
+        index: &std::collections::HashMap<(u32, u32), &Episode>,
+        key: (u32, u32),
+    ) -> Option<String> {
+        index.get(&key).map(|episode| episode.id.clone())
+    }
+
+    #[test]
+    fn before_a_rename_the_colliding_layout_pair_is_not_suggested() {
+        let episodes = lantern_harbor();
+        let index = manual_import_layout_index(&episodes, false);
+        assert_eq!(suggested(&index, (2, 1)), None);
+        assert_eq!(suggested(&index, (1, 1)).as_deref(), Some("ep-1"));
+        assert_eq!(suggested(&index, (2, 2)).as_deref(), Some("ep-14"));
+    }
+
+    #[test]
+    fn after_a_rename_the_layout_pair_is_suggested() {
+        let episodes = lantern_harbor();
+        let index = manual_import_layout_index(&episodes, true);
+        assert_eq!(suggested(&index, (2, 1)).as_deref(), Some("ep-13"));
+        assert_eq!(suggested(&index, (1, 1)).as_deref(), Some("ep-1"));
+    }
+
+    fn file(season: u32, numbers: &[u32]) -> crate::ParsedEpisodeMetadata {
+        crate::ParsedEpisodeMetadata {
+            season: Some(season),
+            episode_numbers: numbers.to_vec(),
+            ..Default::default()
+        }
+    }
+
+    /// A multi-episode file matches the layout only when every number it
+    /// names is laid out; otherwise it is left to the usual translation.
+    #[test]
+    fn a_multi_episode_file_matches_the_layout_only_when_every_number_is_laid_out() {
+        let episodes = lantern_harbor();
+        let index = manual_import_layout_index(&episodes, true);
+        let matched = |parsed| manual_import_layout_match(&parsed, &index).map(|e| e.id.clone());
+        assert_eq!(matched(file(2, &[1, 2])).as_deref(), Some("ep-13"));
+        assert_eq!(matched(file(2, &[2, 3])), None);
+        assert_eq!(matched(file(2, &[2])).as_deref(), Some("ep-14"));
     }
 }

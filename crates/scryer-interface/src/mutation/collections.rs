@@ -19,7 +19,12 @@ impl CollectionMutations {
         let actor = actor_from_ctx(ctx)?;
         let collection_id = input.collection_id.to_string();
         let collection = app
-            .set_collection_monitored(&actor, &collection_id, input.monitored)
+            .set_collection_monitored(
+                &actor,
+                &collection_id,
+                input.monitored,
+                scryer_domain::EpisodeSkipPolicy::NONE,
+            )
             .await
             .map_err(to_gql_error)?;
         let episodes = app
@@ -51,6 +56,77 @@ impl CollectionMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(from_episode(&app, episode))
+    }
+
+    /// Set monitoring for several episodes and return them, in request order.
+    /// Checks and side effects are those of `setEpisodeMonitored`, done once
+    /// for the whole list; a repeated id is answered once. The request is
+    /// refused whole and nothing changes when it names more than 10000
+    /// distinct episodes (reason `CATALOG_EPISODE_MONITOR_BATCH_TOO_LARGE`,
+    /// with the `maxEpisodeIds` and `requestedEpisodeIds` extensions), when
+    /// any id matches no episode (reason
+    /// `CATALOG_EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES`, with those ids in the
+    /// `unknownEpisodeIds` extension), or when the actor cannot manage one of
+    /// the episodes' titles.
+    async fn set_episodes_monitored(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Episode identities and desired monitored state.")]
+        input: SetEpisodesMonitoredInput,
+    ) -> GqlResult<Vec<EpisodePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let episode_ids = input
+            .episode_ids
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        let episodes = app
+            .set_episodes_monitored(&actor, &episode_ids, input.monitored)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(episodes
+            .into_iter()
+            .map(|episode| from_episode(&app, episode))
+            .collect())
+    }
+
+    /// Pair a series movie with the movie title of the same film so the two
+    /// share one file through a hard link. When one side holds the film, a
+    /// hard link to it is placed in the other title's folder. Refusals carry
+    /// a `FILM_LINK_*` reason.
+    async fn link_same_film_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Series movie and movie title of the same film.")]
+        input: LinkSameFilmFilesInput,
+    ) -> GqlResult<FilmFileLinkPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let record = app
+            .link_same_film_files(
+                &actor,
+                input.series_movie_link_id.as_str(),
+                input.movie_title_id.as_str(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::from_film_file_link(&record))
+    }
+
+    /// Stop pairing a series movie with its movie title. Both names and the
+    /// bytes stay; imports no longer follow into the other title.
+    async fn unlink_same_film_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Series movie whose pair is stopped.")] input: UnlinkSameFilmFilesInput,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.unlink_same_film_files(&actor, input.series_movie_link_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
     }
 
     /// Set monitoring for a series-movie link and return the updated link.

@@ -4475,3 +4475,173 @@ engine = "sqlite"
 through_version = 341
 file = "postgres/baselines/0341_baseline.sql"
 engine = "postgres"
+
+[[migration]]
+version = 367
+description = "user ui hidden facets"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0367_user_ui_hidden_facets.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0367_user_ui_hidden_facets.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 368
+description = "manual import candidate size"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0368_manual_import_candidate_size.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0368_manual_import_candidate_size.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 369
+description = "bad file reports"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0369_bad_file_reports.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0369_bad_file_reports.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 370
+description = "series movie link film file link"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0370_series_movie_link_film_file_link.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0370_series_movie_link_film_file_link.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 371
+description = "media issues library created index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0371_media_issues_library_created_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0371_media_issues_library_created_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 372
+description = "episode library layout"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0372_episode_library_layout.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0372_episode_library_layout.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 373
+description = "discovery title origin language"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0373_discovery_title_origin_language.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0373_discovery_title_origin_language.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 374
+description = "matched Arr file evidence"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0374_arr_file_evidence.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0374_arr_file_evidence.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 375
+description = "archive extraction failure kind"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0375_archive_extraction_failure_kind.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0375_archive_extraction_failure_kind.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 376
+description = "media files title size covering index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0376_media_files_title_size_covering_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0376_media_files_title_size_covering_index.sql"
+engine = "postgres"
+scope = "all"

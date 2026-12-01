@@ -61,6 +61,7 @@ fn library_settings_draft(
         metadata_language: input.metadata_language,
         use_season_folders: input.use_season_folders,
         default_monitor_type: input.default_monitor_type,
+        default_title_tags: input.default_title_tags,
         quality_profile_id: input.quality_profile_id.map(String::from),
         request_quality_profile_ids: input
             .request_quality_profile_ids
@@ -374,6 +375,33 @@ impl LibraryMutations {
         Ok(from_resolve_pending_import_result(&app, result))
     }
 
+    /// Choose the Library numbering of a title whose first scan held its files
+    /// because they could follow either its official or its community
+    /// numbering (pending reason `library_layout_choice_required`). The
+    /// numbering is saved and the title's folder scanned, which links the
+    /// files under it; nothing on disk moves. Any other pending import is
+    /// refused with `LIBRARY_NUMBERING_CHOICE_NOT_PENDING`, and a choice that
+    /// would change the numbering of a title that has files by now with
+    /// `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`.
+    async fn choose_pending_import_library_numbering(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Pending-import identity and the Library numbering its files follow.")]
+        input: ChoosePendingImportLibraryNumberingInput,
+    ) -> GqlResult<ResolvePendingImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let pending_import_id = input.pending_import_id.to_string();
+        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
+            input.library_numbering.as_app_str(),
+        );
+        let result = app
+            .choose_pending_import_library_numbering(&actor, &pending_import_id, numbering)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_resolve_pending_import_result(&app, result))
+    }
+
     /// Mark a pending import ignored without importing its files.
     async fn ignore_pending_import(
         &self,
@@ -483,6 +511,61 @@ impl LibraryMutations {
             .await;
 
         Ok(from_media_rename_apply(result))
+    }
+
+    /// Change a title's Library numbering and rename its files to it.
+    ///
+    /// The plan from `libraryNumberingSwitchPreview` is rebuilt and must match
+    /// `fingerprint` (`LIBRARY_RENAME_STALE_PLAN`); a plan with a file it cannot
+    /// move is refused with `LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED`. Both leave
+    /// the numbering unchanged. Otherwise the numbering is saved first and the
+    /// rename applied after it, so an error from the rename itself leaves the
+    /// new numbering saved. When the new numbering's episode layout cannot be
+    /// written, the previous numbering is put back, no file moves, and the call
+    /// is refused with `LIBRARY_LAYOUT_NOT_WRITTEN`. When putting it back fails
+    /// too, the new numbering stays saved without its layout, no file moves, and
+    /// the call is refused with `LIBRARY_NUMBERING_RESTORE_FAILED`. A title
+    /// without files is saved with no rename.
+    async fn switch_library_numbering(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title, the Library numbering to save, and the preview fingerprint.")]
+        input: SwitchLibraryNumberingInput,
+    ) -> GqlResult<SwitchLibraryNumberingPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let facet = input.facet.into_domain();
+        if facet == scryer_domain::MediaFacet::Movie {
+            return Err(to_gql_error(AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
+                "libraryNumbering is only valid for series and anime titles",
+            )));
+        }
+        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
+            input.library_numbering.as_app_str(),
+        );
+        let title_id = input.title_id.to_string();
+        let facet_name = facet.as_str();
+        let result = app
+            .apply_library_numbering_switch(&actor, &title_id, facet, numbering, &input.fingerprint)
+            .await
+            .map_err(to_gql_error)?;
+        if let Some(rename) = result.rename.as_ref() {
+            let _ = app
+                .record_rename_apply_audit(
+                    &actor,
+                    "rename_apply_title",
+                    facet_name,
+                    Some(&title_id),
+                    None,
+                    rename,
+                )
+                .await;
+        }
+        Ok(SwitchLibraryNumberingPayload {
+            title: crate::mappers::from_title(&app, result.title),
+            rename: result.rename.map(from_media_rename_apply),
+        })
     }
 
     /// List catalogued episodes eligible for explicit mapping to this registered disc image.
@@ -625,8 +708,12 @@ impl LibraryMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let file_id = input.file_id.to_string();
+        let linked = crate::mappers::to_linked_film_delete(
+            input.linked_film_choice,
+            input.linked_film_others,
+        );
         let accepted = app
-            .start_delete_media_file_job(
+            .start_delete_media_file_job_with_linked_film(
                 &actor,
                 &file_id,
                 input.delete_from_disk.unwrap_or(false),
@@ -636,6 +723,7 @@ impl LibraryMutations {
                         preview_fingerprint,
                         typed_confirmation: input.typed_confirmation,
                     }),
+                linked,
             )
             .await
             .map_err(to_gql_error)?;
@@ -809,5 +897,104 @@ impl LibraryMutations {
             language,
             titles_cleared: i64::try_from(cleared).unwrap_or(i64::MAX),
         })
+    }
+
+    /// Submit a bad-media report for one existing media file.
+    async fn submit_media_issue(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Existing media file and requested bad-media remediation.")]
+        input: crate::types::SubmitMediaIssueInput,
+    ) -> GqlResult<crate::types::MediaIssuePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let remediation = match input.remediation {
+            crate::types::MediaIssueRemediationValue::MarkBad => {
+                scryer_domain::MediaIssueRemediation::MarkBad
+            }
+            crate::types::MediaIssueRemediationValue::RecycleAndSearch => {
+                scryer_domain::MediaIssueRemediation::RecycleAndSearch
+            }
+        };
+        let issue = app
+            .submit_media_issue(
+                &actor,
+                scryer_application::media_issues::SubmitMediaIssueInput {
+                    media_file_id: input.media_file_id.to_string(),
+                    reason: scryer_application::media_issues::parse_media_issue_reason(
+                        &input.reason_code,
+                    )
+                    .map_err(to_gql_error)?,
+                    details: input.details,
+                    remediation,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        // A reporter need not be allowed to see file names.
+        let mut payload = crate::types::MediaIssuePayload::from_domain(issue)?;
+        payload.file_name = None;
+        Ok(payload)
+    }
+
+    /// Confirm delete-and-search for a report through the existing preview
+    /// and fingerprint deletion job, whatever remediation the reporter asked
+    /// for. The file goes to the recycle bin, or is deleted for good when the
+    /// bin is turned off, as the preview's `permanent` says. Takes a pending
+    /// report, one already marked bad and kept, or one whose delete failed.
+    async fn approve_media_issue_recycle_search(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Media-issue identity.")] issue_id: ID,
+        #[graphql(desc = "Preview fingerprint from the deletion preview.")]
+        preview_fingerprint: String,
+        #[graphql(
+            desc = "Remove both names of a reported file hard-linked to its download copy. Required when the preview's `hardLinkReason` is set, and refused otherwise."
+        )]
+        recycle_both_names: Option<bool>,
+    ) -> GqlResult<crate::types::MediaIssuePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let issue = app
+            .approve_media_issue_recycle_search(
+                &actor,
+                issue_id.as_ref(),
+                &preview_fingerprint,
+                recycle_both_names.unwrap_or(false),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        crate::types::MediaIssuePayload::from_domain(issue)
+    }
+
+    /// Confirm a pending report: mark the file bad on its title's blocklist
+    /// and leave it in place.
+    async fn approve_media_issue(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Pending media-issue identity.")] issue_id: ID,
+    ) -> GqlResult<crate::types::MediaIssuePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let issue = app
+            .approve_media_issue(&actor, issue_id.as_ref())
+            .await
+            .map_err(to_gql_error)?;
+        crate::types::MediaIssuePayload::from_domain(issue)
+    }
+
+    /// Reject a pending media issue without marking the file bad.
+    async fn reject_media_issue(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Pending media-issue identity.")] issue_id: ID,
+    ) -> GqlResult<crate::types::MediaIssuePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let issue = app
+            .reject_media_issue(&actor, issue_id.as_ref())
+            .await
+            .map_err(to_gql_error)?;
+        crate::types::MediaIssuePayload::from_domain(issue)
     }
 }

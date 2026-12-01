@@ -2400,3 +2400,248 @@ async fn advanced_monitoring_monitors_only_the_selected_series_movies() {
         "canon movies outside the selection stay unmonitored"
     );
 }
+
+/// Each regular season's flag and monitored episode numbers after a show
+/// with three episodes in seasons 1 and 2 is created under `monitor_type`.
+async fn pilot_monitoring_after_add(monitor_type: &str) -> Vec<(String, bool, Vec<String>)> {
+    let (app, user) = bootstrap();
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Synthetic Pilot Show".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                tags: vec![format!("scryer:monitor-type:{monitor_type}")],
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let seasons = (1..=2)
+        .map(|number| SeasonMetadata {
+            tvdb_id: 880_400 + i64::from(number),
+            tmdb_id: None,
+            number,
+            label: format!("Season {number}"),
+            episode_type: "official".into(),
+        })
+        .collect::<Vec<_>>();
+    let episodes = (1..=2)
+        .flat_map(|season| (1..=3).map(move |number| (season, number)))
+        .map(|(season, number)| EpisodeMetadata {
+            tvdb_id: 880_500 + i64::from(season * 10 + number),
+            tmdb_id: None,
+            episode_number: number,
+            name: format!("Episode {season}x{number}"),
+            aired: "2020-01-01".into(),
+            runtime_minutes: 24,
+            is_filler: false,
+            is_recap: false,
+            overview: String::new(),
+            absolute_number: String::new(),
+            contiguous_absolute_number: None,
+            season_number: season,
+            image_url: String::new(),
+        })
+        .collect::<Vec<_>>();
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    let mut collections = app
+        .list_collections(&user, &title.id)
+        .await
+        .expect("list collections");
+    collections.retain(|collection| collection.collection_type == CollectionType::Season);
+    collections.sort_by(|a, b| a.collection_index.cmp(&b.collection_index));
+    let mut seen = Vec::new();
+    for collection in collections {
+        let monitored = app
+            .list_episodes(&user, &collection.id)
+            .await
+            .expect("list episodes")
+            .into_iter()
+            .filter(|episode| episode.monitored)
+            .filter_map(|episode| episode.episode_number)
+            .collect::<Vec<_>>();
+        seen.push((collection.collection_index, collection.monitored, monitored));
+    }
+    seen
+}
+
+/// A pilot-type show with three episodes in each of seasons 1 to 3, refreshed
+/// once `open` lists the (season, episode) pairs monitored by hand, with a
+/// fourth episode added to every season (filler when `new_filler`). Returns
+/// whether each season's new episode came in monitored.
+async fn pilot_refresh_adds_an_episode(
+    monitor_type: &str,
+    facet: MediaFacet,
+    open: &[(i32, i32)],
+    new_filler: bool,
+) -> Vec<(i32, bool)> {
+    let (app, user) = bootstrap();
+    let mut tags = vec![format!("scryer:monitor-type:{monitor_type}")];
+    if facet == MediaFacet::Anime {
+        tags.push("scryer:filler-policy:skip_filler".to_string());
+    }
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Synthetic Pilot Refresh Show".into(),
+                facet,
+                monitored: true,
+                tags,
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let seasons = (1..=3)
+        .map(|number| SeasonMetadata {
+            tvdb_id: 881_400 + i64::from(number),
+            tmdb_id: None,
+            number,
+            label: format!("Season {number}"),
+            episode_type: "official".into(),
+        })
+        .collect::<Vec<_>>();
+    let episode = |season: i32, number: i32| EpisodeMetadata {
+        tvdb_id: 881_500 + i64::from(season * 10 + number),
+        tmdb_id: None,
+        episode_number: number,
+        name: format!("Episode {season}x{number}"),
+        aired: "2020-01-01".into(),
+        runtime_minutes: 24,
+        is_filler: number == 4 && new_filler,
+        is_recap: false,
+        overview: String::new(),
+        absolute_number: String::new(),
+        contiguous_absolute_number: None,
+        season_number: season,
+        image_url: String::new(),
+    };
+    let first = (1..=3)
+        .flat_map(|season| (1..=3).map(move |number| (season, number)))
+        .map(|(season, number)| episode(season, number))
+        .collect::<Vec<_>>();
+    app.create_series_seasons_and_episodes(&title, &seasons, &first, &[], &[])
+        .await;
+    let stored = app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_title(&title.id)
+        .await
+        .expect("list episodes");
+    for (season, number) in open {
+        let id = stored
+            .iter()
+            .find(|row| {
+                row.season_number.as_deref() == Some(&season.to_string())
+                    && row.episode_number.as_deref() == Some(&number.to_string())
+            })
+            .map(|row| row.id.clone())
+            .expect("opened episode");
+        app.services
+            .catalog
+            .shows
+            .update_episode(
+                &id,
+                crate::contracts::EpisodeUpdate {
+                    monitored: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("open season");
+    }
+    let refreshed = (1..=3)
+        .flat_map(|season| (1..=4).map(move |number| (season, number)))
+        .map(|(season, number)| episode(season, number))
+        .collect::<Vec<_>>();
+    app.create_series_seasons_and_episodes(&title, &seasons, &refreshed, &[], &[])
+        .await;
+    let stored = app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_title(&title.id)
+        .await
+        .expect("list episodes");
+    (1..=3)
+        .map(|season| {
+            let added = stored
+                .iter()
+                .find(|row| {
+                    row.season_number.as_deref() == Some(&season.to_string())
+                        && row.episode_number.as_deref() == Some("4")
+                })
+                .expect("added episode");
+            (season, added.monitored)
+        })
+        .collect()
+}
+
+/// Under Pilot, a refresh adds an episode to an untouched season 1
+/// unmonitored, so the season stays at its pilot.
+#[tokio::test]
+async fn a_pilot_refresh_leaves_a_new_episode_of_an_untouched_season_unmonitored() {
+    let added = pilot_refresh_adds_an_episode("pilot", MediaFacet::Series, &[], false).await;
+    assert_eq!(added[0], (1, false));
+}
+
+/// Under Pilot, a season 1 already monitored in full follows the show: the
+/// episode a refresh adds is monitored.
+#[tokio::test]
+async fn a_pilot_refresh_monitors_a_new_episode_of_an_opened_season() {
+    let added =
+        pilot_refresh_adds_an_episode("pilot", MediaFacet::Series, &[(1, 2), (1, 3)], false).await;
+    assert_eq!(added[0], (1, true));
+}
+
+/// Under every-season pilots, only the opened season follows the show.
+#[tokio::test]
+async fn an_all_season_pilots_refresh_follows_only_opened_seasons() {
+    let added =
+        pilot_refresh_adds_an_episode("allseasonpilots", MediaFacet::Series, &[(2, 2)], false)
+            .await;
+    assert_eq!(added, vec![(1, false), (2, true), (3, false)]);
+}
+
+/// A new filler episode of an opened season stays unmonitored under
+/// skip-filler.
+#[tokio::test]
+async fn a_new_filler_episode_of_an_opened_pilot_season_stays_unmonitored() {
+    let added =
+        pilot_refresh_adds_an_episode("allseasonpilots", MediaFacet::Anime, &[(2, 2)], true).await;
+    assert_eq!(added[1], (2, false));
+}
+
+/// Pilot monitors season 1's first episode only. Season 1 reads monitored,
+/// as a season with one hand-monitored episode does.
+#[tokio::test]
+async fn a_pilot_show_monitors_only_the_first_episode_of_season_one() {
+    assert_eq!(
+        pilot_monitoring_after_add("pilot").await,
+        vec![
+            ("1".to_string(), true, vec!["1".to_string()]),
+            ("2".to_string(), false, vec![]),
+        ]
+    );
+}
+
+/// Every-season pilots monitor each season with its first episode only.
+#[tokio::test]
+async fn an_all_season_pilots_show_monitors_the_first_episode_of_every_season() {
+    assert_eq!(
+        pilot_monitoring_after_add("allseasonpilots").await,
+        vec![
+            ("1".to_string(), true, vec!["1".to_string()]),
+            ("2".to_string(), true, vec!["1".to_string()]),
+        ]
+    );
+}

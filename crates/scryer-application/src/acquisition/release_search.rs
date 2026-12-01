@@ -4503,6 +4503,7 @@ mod tests {
         title.facet = MediaFacet::Series;
         title.year = Some(2014);
         let episode = Episode {
+            layout: None,
             id: "episode-16-1".into(),
             title_id: title.id.clone(),
             collection_id: None,
@@ -5308,6 +5309,7 @@ mod tests {
             )),
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         }
     }
 
@@ -6250,6 +6252,7 @@ mod tests {
         episode_number: &str,
     ) -> (crate::AcquisitionScopeState, Episode) {
         let episode = Episode {
+            layout: None,
             id: "episode-special".into(),
             title_id: title.id.clone(),
             collection_id: None,
@@ -6594,6 +6597,7 @@ mod tests {
         title.aliases.clear();
         title.tagged_aliases.clear();
         let episode = Episode {
+            layout: None,
             id: "episode-1".into(),
             title_id: title.id.clone(),
             collection_id: None,

@@ -130,6 +130,14 @@ export function BulkTitleEditDialog({
               label: t("search.monitorType.allEpisodes"),
             },
             {
+              value: "PILOT",
+              label: t("search.monitorType.pilot"),
+            },
+            {
+              value: "ALL_SEASON_PILOTS",
+              label: t("search.monitorType.allSeasonPilots"),
+            },
+            {
               value: "NONE",
               label: t("search.monitorType.none"),
             },

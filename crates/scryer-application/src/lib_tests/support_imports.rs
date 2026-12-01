@@ -1,3 +1,5 @@
+use std::sync::atomic::AtomicBool;
+
 use super::*;
 
 #[derive(Default)]
@@ -150,6 +152,7 @@ impl FileImporter for CopyingFileImporter {
             source_cleanup: None,
             verification: None,
             library_file_unsettled: false,
+            link_fallback: None,
         })
     }
 
@@ -237,6 +240,7 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) pending_analysis_ids: Arc<Mutex<Vec<String>>>,
     pub(super) analysis_attempts: Arc<Mutex<Vec<(String, MediaFileAnalysis)>>>,
     pub(super) delete_media_file_error: Arc<Mutex<Option<String>>>,
+    pub(super) fail_verified_scan_insert: Arc<AtomicBool>,
     /// Stands in for a store failure while replacing a file's episode links.
     pub(super) replace_file_episode_links_error: Arc<Mutex<Option<String>>>,
     /// Stands in for a store failure while listing a title's media files.
@@ -412,7 +416,9 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         original_file_path: input.original_file_path.clone(),
         release_hash: input.release_hash.clone(),
         release_listing_json: input.release_listing_json.clone(),
+        arr_file_evidence: input.arr_file_evidence.clone(),
     }
+    .with_arr_media_fallback()
 }
 
 #[async_trait]
@@ -454,6 +460,42 @@ impl MediaFileRepository for MockMediaFileRepo {
             .push(mock_media_file(id.clone(), input));
         self.title_roles.lock().await.insert(id.clone(), input.role);
         Ok(id)
+    }
+
+    async fn insert_scanned_media_file_if_missing(
+        &self,
+        input: &InsertMediaFileInput,
+        verified_episode_ids: &[String],
+    ) -> AppResult<Option<String>> {
+        let mut files = self.store.lock().await;
+        if files.iter().any(|file| file.file_path == input.file_path) {
+            return Ok(None);
+        }
+        if input.arr_file_evidence.is_some()
+            && self.fail_verified_scan_insert.load(Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "injected verified scan insert failure".into(),
+            ));
+        }
+        let id = Id::new().0;
+        let file = mock_media_file(id.clone(), input);
+        if verified_episode_ids.is_empty() {
+            files.push(file);
+        } else {
+            files.extend(
+                verified_episode_ids
+                    .iter()
+                    .map(|episode_id| TitleMediaFile {
+                        episode_id: Some(episode_id.clone()),
+                        role: crate::MediaFileRole::Additional,
+                        ..file.clone()
+                    }),
+            );
+        }
+        drop(files);
+        self.title_roles.lock().await.insert(id.clone(), input.role);
+        Ok(Some(id))
     }
 
     async fn claim_import_destination(
@@ -526,7 +568,19 @@ impl MediaFileRepository for MockMediaFileRepo {
         file.episode_id = associations.episode_ids.first().cloned();
         file.series_movie_link_ids = associations.series_movie_link_ids.clone();
         file.content_hashes = hashes.cloned();
+        // Like the store, every episode is linked: one row per link, the way
+        // the title listing returns a file spanning several episodes.
+        let further_links = associations
+            .episode_ids
+            .iter()
+            .skip(1)
+            .map(|episode_id| TitleMediaFile {
+                episode_id: Some(episode_id.clone()),
+                ..file.clone()
+            })
+            .collect::<Vec<_>>();
         files.push(file);
+        files.extend(further_links);
         self.title_roles.lock().await.insert(id.clone(), input.role);
         Ok(crate::ClaimedMediaFile {
             media_file_id: id,
@@ -971,6 +1025,7 @@ impl MediaFileRepository for MockMediaFileRepo {
     async fn list_title_episode_progress_summaries(
         &self,
         _title_ids: &[String],
+        _aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>> {
         Ok(Vec::new())
     }
@@ -978,6 +1033,7 @@ impl MediaFileRepository for MockMediaFileRepo {
     async fn list_collection_episode_progress_summaries(
         &self,
         _title_ids: &[String],
+        _aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<CollectionEpisodeProgressSummary>> {
         Ok(Vec::new())
     }
@@ -1245,40 +1301,6 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(())
     }
 
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        let mut list = self.store.lock().await;
-        let eligible = episode_ids.iter().all(|episode_id| {
-            let linked = list
-                .iter()
-                .filter(|entry| entry.episode_id.as_deref() == Some(episode_id.as_str()))
-                .collect::<Vec<_>>();
-            matches!(
-                linked.as_slice(),
-                [entry] if entry.id == file_id
-                    && entry.title_id == title_id
-                    && !entry.role.is_primary()
-            )
-        });
-        if !eligible || episode_ids.is_empty() {
-            return Ok(false);
-        }
-        for entry in list.iter_mut().filter(|entry| {
-            entry.id == file_id
-                && entry
-                    .episode_id
-                    .as_ref()
-                    .is_some_and(|episode_id| episode_ids.contains(episode_id))
-        }) {
-            entry.role = crate::MediaFileRole::Primary;
-        }
-        Ok(true)
-    }
-
     async fn mark_scan_failed(&self, file_id: &str, _error: &str) -> AppResult<()> {
         let mut list = self.store.lock().await;
         let entry = list
@@ -1487,6 +1509,30 @@ impl crate::ImportArtifactRepository for RecordingImportArtifactRepo {
             .iter()
             .filter(|artifact| artifact.result == result)
             .count() as u64)
+    }
+
+    async fn imported_source_for_media_file(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<crate::ImportedMediaFileSource>> {
+        Ok(self
+            .artifacts
+            .lock()
+            .await
+            .iter()
+            .filter(|artifact| {
+                artifact.imported_media_file_id.as_deref() == Some(media_file_id)
+                    && artifact.result == "imported"
+                    && artifact.import_id.is_some()
+                    && artifact.relative_path.is_some()
+            })
+            .max_by_key(|artifact| artifact.created_at)
+            .and_then(|artifact| {
+                Some(crate::ImportedMediaFileSource {
+                    import_id: artifact.import_id.clone()?,
+                    relative_path: artifact.relative_path.clone()?,
+                })
+            }))
     }
 }
 

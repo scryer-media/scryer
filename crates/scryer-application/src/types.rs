@@ -165,6 +165,9 @@ pub struct TitleMetadataUpdate {
     pub extra_external_ids: Vec<ExternalId>,
     /// Additional tags to merge onto the title (e.g. MAL score, anime media type).
     pub extra_tags: Vec<String>,
+    /// Reserved `scryer:` tag prefixes whose entries hydration found no longer
+    /// hold, removed before `extra_tags` merge.
+    pub removed_tag_prefixes: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -314,7 +317,13 @@ pub struct RecycledItemHistory {
 pub struct RecycleRestorePreviewItem {
     pub id: String,
     pub original_path: String,
+    /// Where the restore puts the file. It differs from `original_path` only
+    /// for an episode file of a title laid out by community seasons.
+    pub destination_path: String,
     pub destination_occupied: bool,
+    /// The title bad-file entry the recycled file matches. Restoring it needs
+    /// confirmation and clears the entry.
+    pub bad_file_entry_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -571,6 +580,7 @@ fn library_scan_hints_examined_by<R>(work: impl FnOnce() -> R) -> (R, u64) {
 #[derive(Clone, Debug, Default)]
 pub struct LibraryScanHintSet {
     inner: Arc<LibraryScanHintIndex>,
+    pub(crate) arr_files: Option<Arc<crate::arr_file_snapshot::ArrFileSnapshot>>,
 }
 
 impl PartialEq for LibraryScanHintSet {
@@ -946,6 +956,9 @@ pub struct MediaFileCutoffSummary {
     pub episode_id: Option<String>,
     pub series_movie_link_ids: Vec<String>,
     pub quality_label: Option<String>,
+    /// The scanned resolution, which stands for the quality when the file
+    /// has no quality label.
+    pub resolution: Option<String>,
     pub created_at: String,
 }
 
@@ -960,6 +973,7 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
             episode_id: file.episode_id.clone(),
             series_movie_link_ids: file.series_movie_link_ids.clone(),
             quality_label: file.quality_label.clone(),
+            resolution: file.resolution.clone(),
             created_at: file.created_at.clone(),
         }
     }
@@ -1036,9 +1050,58 @@ pub struct TitleMediaFile {
     /// `None` for rows written before the column existed, scanned files, and
     /// adopted downloads.
     pub release_listing_json: Option<String>,
+    /// Supplemental release and media facts reported by Arr for this file.
+    pub arr_file_evidence: Option<Box<crate::ArrFileEvidence>>,
 }
 
 impl TitleMediaFile {
+    pub(crate) fn has_published_local_analysis(&self) -> bool {
+        self.analysis_details.revision > 0 || self.scan_status == "scanned"
+    }
+
+    /// Project imported MediaInfo into the file summary while local analysis
+    /// is pending. The probe's status and detailed report are independent.
+    #[must_use]
+    pub fn with_arr_media_fallback(mut self) -> Self {
+        if self.has_published_local_analysis() {
+            return self;
+        }
+        let Some(evidence) = &self.arr_file_evidence else {
+            return self;
+        };
+        let media = &evidence.media;
+        let labels = media.derived_labels();
+        self.resolution = labels.resolution.or(self.resolution);
+        self.video_codec_parsed = labels.video_codec.or(self.video_codec_parsed);
+        self.audio_codec_parsed = labels.audio_codec.or(self.audio_codec_parsed);
+        self.audio_channels_parsed = labels.audio_channels.or(self.audio_channels_parsed);
+        self.video_codec = media.video_codec;
+        self.video_width = media.video_width;
+        self.video_height = media.video_height;
+        self.video_bitrate_kbps = media.video_bitrate_kbps;
+        self.video_bit_depth = media.video_bit_depth;
+        self.video_hdr_format = media.video_hdr_format.clone();
+        self.dovi_profile = media.dovi_profile;
+        self.dovi_bl_compat_id = media.dovi_bl_compat_id;
+        self.video_frame_rate = media.video_frame_rate.clone();
+        self.video_profile = media.video_profile.clone();
+        self.audio_codec = media.audio_codec.clone();
+        self.audio_profile = media.audio_profile.clone();
+        self.audio_channels = media.audio_channels;
+        self.audio_bitrate_kbps = media.audio_bitrate_kbps;
+        self.audio_languages.clone_from(&media.audio_languages);
+        self.audio_streams.clone_from(&media.audio_streams);
+        self.subtitle_languages
+            .clone_from(&media.subtitle_languages);
+        self.subtitle_codecs.clone_from(&media.subtitle_codecs);
+        self.subtitle_streams.clone_from(&media.subtitle_streams);
+        self.has_multiaudio = media.has_multiaudio;
+        self.duration_seconds = media.duration_seconds;
+        self.num_chapters = media.num_chapters;
+        self.container_format = media.container_format.clone();
+        self
+    }
+
     /// The view of this file an actor without privileged library access may
     /// see: the file name without its directory, and none of the acquisition
     /// provenance (release names, indexer, scoring, grab time, original path).
@@ -1055,6 +1118,7 @@ impl TitleMediaFile {
         self.acquisition_score = None;
         self.release_hash = None;
         self.release_listing_json = None;
+        self.arr_file_evidence = None;
         self.grabbed_at = None;
         self
     }
@@ -1291,6 +1355,10 @@ pub struct TitleCatalogSort {
     /// Effective profile names a `Profile` sort orders by. Resolved by the
     /// caller because they live in settings, not on the title rows.
     pub profile_names: Option<TitleCatalogProfileNames>,
+    /// Last day an `Episodes` sort counts an episode as aired. Resolved by the
+    /// caller from the application clock, so the sort agrees with the episode
+    /// progress shown for the same titles.
+    pub episodes_aired_through: Option<chrono::NaiveDate>,
 }
 
 impl TitleCatalogSort {
@@ -1299,6 +1367,7 @@ impl TitleCatalogSort {
             key,
             direction,
             profile_names: None,
+            episodes_aired_through: None,
         }
     }
 }
@@ -1515,6 +1584,14 @@ pub struct TitleCatalogAggregates {
     /// when `filter_counts` is set; they are zero otherwise.
     pub file_state_counts: bool,
     pub managed_bytes: bool,
+}
+
+/// The bytes of a library's tracked media files: the figure the library's
+/// unfiltered catalog reports as its managed bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryManagedBytes {
+    pub library_id: String,
+    pub managed_bytes: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -2464,6 +2541,13 @@ pub struct TitleReleaseBlocklistEntry {
     pub release_name: String,
     pub error_message: Option<String>,
     pub attempted_at: String,
+    /// The entry marks a file bad by its sampled content. Clearing it takes
+    /// the bad-file mark off the title's files.
+    pub marked_bad_file: bool,
+    /// The marked file's size, for a bad-file entry.
+    pub content_size_bytes: Option<u64>,
+    /// The marked file's name without its folder, while its report is kept.
+    pub file_name: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3011,6 +3095,10 @@ pub enum IndexerSearchIncompleteReason {
     /// An interactive search skipped the indexer instead of waiting out its
     /// query budget. Nothing was sent and none of the budget was spent.
     QueryBudgetExhausted,
+    /// An interactive search sent some of the indexer's requests, then
+    /// stopped instead of waiting out its query budget for the rest. The
+    /// results of the requests that were sent are kept.
+    QueryBudgetPartial,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -4334,13 +4422,25 @@ pub struct MissingScopeCandidates {
     pub series_movie_links: Vec<MissingSeriesMovieLinkCandidate>,
 }
 
-/// Aggregated episode progress counts per title, excluding specials.
+/// Aggregated episode progress counts per title.
+///
+/// `owned_episodes`, `monitored_episodes` and `total_episodes` exclude specials
+/// and unnamed, TBA or undated placeholder episodes. The `episodes_*` and
+/// `episode_records_total` counts read every episode of the title, specials
+/// included, and follow the series progress definition: progress is
+/// `episodes_on_disk / episodes_expected`.
 #[derive(Clone, Debug)]
 pub struct TitleEpisodeProgressSummary {
     pub title_id: String,
     pub owned_episodes: i64,
     pub monitored_episodes: i64,
     pub total_episodes: i64,
+    /// Episodes with a live primary file.
+    pub episodes_on_disk: i64,
+    /// Episodes that are monitored and have aired, plus any episode on disk.
+    pub episodes_expected: i64,
+    /// Every episode record of the title.
+    pub episode_records_total: i64,
 }
 
 /// Compact availability information for an episode row. This intentionally
@@ -4377,11 +4477,19 @@ pub fn derive_primary_quality_label(
         }
         None => {}
     }
+    stored_quality_label(quality_label, resolution).map(ToOwned::to_owned)
+}
+
+/// A stored file's quality from its stored labels alone: its quality label,
+/// or its scanned resolution when it has none.
+pub(crate) fn stored_quality_label<'a>(
+    quality_label: Option<&'a str>,
+    resolution: Option<&'a str>,
+) -> Option<&'a str> {
     quality_label
         .map(str::trim)
         .filter(|label| !label.is_empty())
         .or_else(|| resolution.map(str::trim).filter(|label| !label.is_empty()))
-        .map(ToOwned::to_owned)
 }
 
 #[cfg(test)]
@@ -4469,6 +4577,10 @@ mod primary_quality_label_tests {
 }
 
 /// Aggregated episode progress counts per collection.
+///
+/// `owned_episodes`, `monitored_episodes` and `total_episodes` exclude
+/// unnamed, TBA or undated placeholder episodes; `episodes_on_disk`,
+/// `episodes_expected` and `episode_records_total` read every episode.
 #[derive(Clone, Debug)]
 pub struct CollectionEpisodeProgressSummary {
     pub collection_id: String,
@@ -4476,6 +4588,10 @@ pub struct CollectionEpisodeProgressSummary {
     pub monitored_episodes: i64,
     pub total_episodes: i64,
     pub episode_records_total: i64,
+    /// Episodes with a live primary file.
+    pub episodes_on_disk: i64,
+    /// Episodes that are monitored and have aired, plus any episode on disk.
+    pub episodes_expected: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -4877,6 +4993,9 @@ pub enum UiSettingsFacet {
 }
 
 impl UiSettingsFacet {
+    /// Every facet, in registry order.
+    pub const ALL: [Self; 3] = [Self::Movies, Self::Series, Self::Anime];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Movies => "movies",
@@ -5172,6 +5291,9 @@ pub struct UiSettings {
     pub density: UiDensity,
     pub sidebar_mode: UiSidebarMode,
     pub default_landing_view: UiDefaultLandingView,
+    /// Facets the user hid from navigation, discovery and pickers. Never all
+    /// of them; registry order, no duplicates.
+    pub hidden_facets: Vec<UiSettingsFacet>,
     /// Interface language code chosen by the user; `None` follows the browser.
     pub language: Option<String>,
     pub table_columns: Vec<UiTableColumnSetting>,
@@ -5201,6 +5323,8 @@ pub struct UiSettingsUpdate {
     pub density: UiDensity,
     pub sidebar_mode: UiSidebarMode,
     pub default_landing_view: UiDefaultLandingView,
+    /// Facets hidden from navigation, discovery and pickers.
+    pub hidden_facets: Vec<UiSettingsFacet>,
     /// `None` keeps the stored language; `Some(None)` clears it.
     pub language: Option<Option<String>>,
     /// `None` keeps the stored columns; a list replaces all of them.
@@ -5224,6 +5348,7 @@ impl UiSettings {
             density: UiDensity::default(),
             sidebar_mode: UiSidebarMode::default(),
             default_landing_view: UiDefaultLandingView::default(),
+            hidden_facets: Vec::new(),
             language: None,
             table_columns: Vec::new(),
             catalog_views: Vec::new(),
@@ -5240,6 +5365,9 @@ impl UiSettings {
 pub struct ManualImportSelectionCandidate {
     pub id: String,
     pub canonical_path: String,
+    /// The file's size when the preview listed it. `None` on selections
+    /// written before the size was kept.
+    pub size_bytes: Option<i64>,
 }
 
 /// A durable selection of files rooted in a tracked completed download.

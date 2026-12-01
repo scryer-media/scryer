@@ -271,6 +271,56 @@ async fn graphql_calendar_episodes() {
     assert!(body["data"]["calendarEpisodes"].is_array());
 }
 
+/// A movie on the calendar reads as missing until it holds a file, and as
+/// available with that file's quality once it does.
+#[tokio::test]
+async fn graphql_calendar_movie_availability_follows_its_file() {
+    let ctx = TestContext::new().await;
+    let title_id = add_available_test_movie(&ctx, "Quillwater Crossing").await;
+    let query = r#"query($start: Date!, $end: Date!) {
+        calendarEpisodes(startDate: $start, endDate: $end) {
+            id titleId monitored
+            mediaAvailability { state primaryQualityLabel }
+        }
+    }"#;
+    let range = json!({ "start": "2020-01-01", "end": "2020-12-31" });
+
+    let body = gql(&ctx, query, range.clone()).await;
+    assert_no_errors(&body);
+    let events = body["data"]["calendarEpisodes"]
+        .as_array()
+        .expect("calendar events");
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0]["titleId"], title_id);
+    let without_file = if events[0]["monitored"] == true {
+        "MISSING"
+    } else {
+        "UNMONITORED"
+    };
+    assert_eq!(events[0]["mediaAvailability"]["state"], without_file);
+
+    scryer_application::MediaFileRepository::insert_media_file(
+        &ctx.media_files,
+        &scryer_application::InsertMediaFileInput {
+            title_id: title_id.clone(),
+            file_path: "/media/movies/Quillwater Crossing (2020)/Quillwater.Crossing.1080p.mkv"
+                .to_string(),
+            size_bytes: 4_096,
+            quality_label: Some("1080p".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("insert the movie's file");
+
+    let body = gql(&ctx, query, range).await;
+    assert_no_errors(&body);
+    let event = &body["data"]["calendarEpisodes"][0];
+    assert_eq!(event["id"], format!("movie:{title_id}"));
+    assert_eq!(event["mediaAvailability"]["state"], "AVAILABLE");
+    assert_eq!(event["mediaAvailability"]["primaryQualityLabel"], "1080p");
+}
+
 // ---------------------------------------------------------------------------
 // Error cases
 // ---------------------------------------------------------------------------
@@ -572,15 +622,43 @@ async fn graphql_one_shot_search_releases_requires_a_title() {
     let body = gql(
         &ctx,
         r#"query($input: SearchReleasesInput!) { searchReleases(input: $input) { title } }"#,
-        json!({ "input": { "query": "paperman" } }),
+        json!({ "input": { "season": "1", "episode": "1" } }),
     )
     .await;
-    let errors = body["errors"].as_array().expect("expected graphql errors");
-    assert!(
-        errors[0]["message"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("searchReleases requires a title id"),
+    assert_eq!(
+        body["errors"][0]["extensions"]["reason"], "INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED",
+        "unexpected error: {body}"
+    );
+}
+
+#[tokio::test]
+async fn graphql_one_shot_search_releases_refuses_a_query() {
+    let ctx = TestContext::new().await;
+    for input in [
+        json!({ "query": "paperman" }),
+        json!({ "titleId": "synthetic-title", "query": "paperman" }),
+    ] {
+        let body = gql(
+            &ctx,
+            r#"query($input: SearchReleasesInput!) { searchReleases(input: $input) { title } }"#,
+            json!({ "input": input }),
+        )
+        .await;
+        assert_eq!(
+            body["errors"][0]["extensions"]["reason"], "INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED",
+            "unexpected error: {body}"
+        );
+    }
+
+    // A blank query is no query: the search still needs its title.
+    let body = gql(
+        &ctx,
+        r#"query($input: SearchReleasesInput!) { searchReleases(input: $input) { title } }"#,
+        json!({ "input": { "query": "  " } }),
+    )
+    .await;
+    assert_eq!(
+        body["errors"][0]["extensions"]["reason"], "INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED",
         "unexpected error: {body}"
     );
 }

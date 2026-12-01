@@ -39,8 +39,10 @@ pub mod reasons;
 pub mod sync;
 
 pub use mapping::{
-    EpisodeNumberIndex, MappedSignalSubject, SIGNAL_EXTERNAL_ID_SOURCES, ScryerLibraryPaths,
-    TitleExternalIdIndex, is_foreign_item, resolve_episode, resolve_subject, resolve_title,
+    EpisodeExternalIdIndex, EpisodeNumberIndex, MappedSignalSubject, SIGNAL_EXTERNAL_ID_SOURCES,
+    ScryerLibraryPaths, TitleExternalIdIndex, is_foreign_item, resolve_episode,
+    resolve_episode_by_external_id, resolve_subject, resolve_subject_with_episode_ids,
+    resolve_title,
 };
 pub use sync::{
     MediaServerSignalSyncReport, MediaServerSignalSyncStatus, SIGNAL_SYNC_PROVIDERS,

@@ -33,6 +33,7 @@ use crate::media::canonical_tags::{
     attach_metadata_tags_to_titles, load_title_metadata_ratings, load_title_metadata_tags,
     replace_title_metadata_ratings_tx, replace_title_metadata_tags_tx,
 };
+use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::media::monitor_selections::{
     OWNER_KIND_TITLE, load_monitor_selection, replace_monitor_selection_tx,
@@ -347,11 +348,27 @@ impl TitleStore {
                         &requested_root_folder_id,
                     )
                     .await?;
+                    let previous_tags = title.tags.clone();
                     apply_reused_title_options_patch(
                         &mut title,
                         &options_patch,
                         &requested_root_folder_id,
                     );
+                    keep_numbering_for_reused_title_with_files_tx(
+                        tx,
+                        &title.id,
+                        &previous_tags,
+                        &mut title.tags,
+                    )
+                    .await?;
+                    reconcile_library_numbering_change_tx(
+                        tx,
+                        &title.id,
+                        &previous_tags,
+                        &mut title.tags,
+                        NumberingChange::NoFiles,
+                    )
+                    .await?;
                     persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
                     let title = load_title_tx_or_not_found(tx, &title.id, true).await?;
                     Ok(CreateTitleOutcome {
@@ -848,6 +865,69 @@ impl TitleStore {
     }
 }
 
+impl TitleStore {
+    async fn update_metadata_with(
+        &self,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<String>,
+        numbering_change: NumberingChange,
+    ) -> AppResult<Title> {
+        if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::MEDIA_TITLE_UPDATE_EMPTY,
+                "at least one title field must be provided".to_string(),
+            ));
+        }
+
+        // A title edit restates the title's search projection from the stored
+        // bridge, so it drops the cached bridge as well. The e2e numbering
+        // fixture writes the bridge row from outside the process and then
+        // edits the title to make the app pick it up; this keeps the cache on
+        // the same contract as the projection.
+        self.invalidate_anime_numbering_bridge(id);
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "update_title_metadata", move |tx| {
+            let id = id.clone();
+            let name = name.clone();
+            let facet = facet.clone();
+            let tags = tags.clone();
+            let root_folder_id = root_folder_id.clone();
+            Box::pin(async move {
+                let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
+                if let Some(name) = name {
+                    let normalized = name.trim();
+                    if normalized.is_empty() {
+                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_NAME_EMPTY, "title name cannot be empty".to_string()));
+                    }
+                    title.name = normalized.to_string();
+                }
+                if let Some(facet) = facet {
+                    if facet != title.facet {
+                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED, "changing a title facet is not supported because titles cannot move between libraries"
+                                .to_string()));
+                    }
+                    title.facet = facet;
+                }
+                let previous_tags = title.tags.clone();
+                if let Some(tags) = tags {
+                    title.tags = tags;
+                }
+                if let Some(root_folder_id) = root_folder_id {
+                    title.root_folder_id = root_folder_id;
+                }
+                reconcile_library_numbering_change_tx(tx, &title.id, &previous_tags, &mut title.tags, numbering_change)
+                    .await?;
+                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                load_title_tx_or_not_found(tx, &id, true).await
+            })
+        })
+        .await
+    }
+}
+
 #[async_trait]
 impl TitleRepository for TitleStore {
     async fn discovery_affinity_revision(&self) -> AppResult<Option<String>> {
@@ -880,8 +960,8 @@ impl TitleRepository for TitleStore {
         args.push(SqlArg::OptText(run_id.map(str::to_owned)));
         args.extend(library_ids.iter().cloned().map(SqlArg::Text));
         let scope = format!(
-            "WITH scoped AS (SELECT id, facet FROM titles WHERE library_id IN ({libraries})),
-             submitted AS (SELECT DISTINCT t.id, t.facet FROM scoped t
+            "WITH scoped AS (SELECT id, facet, language, country FROM titles WHERE library_id IN ({libraries})),
+             submitted AS (SELECT DISTINCT t.id, t.facet, t.language, t.country FROM scoped t
                  JOIN discovery_submitted_subjects s ON s.title_id = t.id
                  WHERE s.run_id = {{}} AND s.library_id IN ({libraries})),
              selected AS (SELECT * FROM submitted UNION ALL
@@ -889,15 +969,17 @@ impl TitleRepository for TitleStore {
         );
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            &format!("{scope} SELECT s.id, s.facet FROM selected s"),
+            &format!("{scope} SELECT s.id, s.facet, s.language, s.country FROM selected s"),
             &args,
         )
         .await?;
         let mut identities = BTreeMap::new();
         for row in &rows {
-            identities
-                .entry(row.text("id")?)
-                .or_insert(row.text("facet")?);
+            identities.entry(row.text("id")?).or_insert((
+                row.text("facet")?,
+                row.opt_text("language")?,
+                row.opt_text("country")?,
+            ));
         }
         if identities.is_empty() {
             return Ok(Vec::new());
@@ -917,11 +999,15 @@ impl TitleRepository for TitleStore {
             .await?;
         Ok(identities
             .into_iter()
-            .map(|(id, facet)| scryer_application::DiscoveryAffinityTitle {
-                canonical_tags: tags.remove(&id).unwrap_or_default(),
-                id,
-                facet: parse_facet(&facet),
-            })
+            .map(
+                |(id, (facet, language, country))| scryer_application::DiscoveryAffinityTitle {
+                    canonical_tags: tags.remove(&id).unwrap_or_default(),
+                    id,
+                    facet: parse_facet(&facet),
+                    language,
+                    country,
+                },
+            )
             .collect())
     }
 
@@ -1281,10 +1367,28 @@ impl TitleRepository for TitleStore {
                 // that rewrote a `scryer:` entry between the two must not be
                 // clobbered by a tag save, and vice versa.
                 let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
+                let previous_tags = title.tags.clone();
                 apply_user_tag_patch(&mut title.tags, &add, &remove)?;
+                reconcile_library_numbering_change_tx(
+                    tx,
+                    &title.id,
+                    &previous_tags,
+                    &mut title.tags,
+                    NumberingChange::NoFiles,
+                )
+                .await?;
                 persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
+        })
+        .await
+    }
+
+    async fn set_library_layout_applied(&self, title_id: &str) -> AppResult<bool> {
+        let title_id = title_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "set_library_layout_applied", move |tx| {
+            let title_id = title_id.clone();
+            Box::pin(async move { set_library_layout_applied_tx(tx, &title_id, true).await })
         })
         .await
     }
@@ -1391,7 +1495,7 @@ impl TitleRepository for TitleStore {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let (sql, args) = build_title_page_after_id_sql(after_id.as_deref(), &[], limit);
+        let (sql, args) = build_title_page_after_id_sql(after_id.as_deref(), &[], &[], limit);
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
         decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)
     }
@@ -1400,30 +1504,36 @@ impl TitleRepository for TitleStore {
         &self,
         after_id: Option<String>,
         library_ids: &[String],
+        excluded_facets: &[MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<Title>> {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        if library_ids.is_empty() {
+        if library_ids.is_empty() && excluded_facets.is_empty() {
             return self.list_page_after_id(after_id, limit).await;
         }
         // Rows with no library decode to a facet default that may fall outside
-        // `library_ids`; dropping those can leave a short page, so read on
-        // until the page is full or the catalog ends.
+        // `library_ids`, and a stored facet the statement keeps can still
+        // decode to an excluded one; dropping those can leave a short page,
+        // so read on until the page is full or the catalog ends.
         let mut selected = Vec::new();
         let mut cursor = after_id;
         loop {
-            let (sql, args) = build_title_page_after_id_sql(cursor.as_deref(), library_ids, limit);
+            let (sql, args) = build_title_page_after_id_sql(
+                cursor.as_deref(),
+                library_ids,
+                excluded_facets,
+                limit,
+            );
             let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
             let read = rows.len();
             let titles = decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)?;
             cursor = titles.last().map(|title| title.id.clone());
-            selected.extend(
-                titles
-                    .into_iter()
-                    .filter(|title| library_ids.contains(&title.library_id)),
-            );
+            selected.extend(titles.into_iter().filter(|title| {
+                (library_ids.is_empty() || library_ids.contains(&title.library_id))
+                    && !excluded_facets.contains(&title.facet)
+            }));
             if read < limit || selected.len() >= limit {
                 break;
             }
@@ -1713,6 +1823,29 @@ impl TitleRepository for TitleStore {
             filter_counts,
             managed_bytes,
         })
+    }
+
+    async fn list_library_managed_bytes(
+        &self,
+        library_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::LibraryManagedBytes>> {
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // A library's titles all sit in the one statement that binds its id,
+        // so a chunk never splits a library's total.
+        let (library_ids, per_statement) = id_list_statements(
+            library_ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            TITLE_ID_LIST_BIND_CHUNK,
+        );
+        let mut totals = Vec::new();
+        for chunk in library_ids.chunks(per_statement) {
+            totals.extend(fetch_library_managed_bytes(&self.datastore, chunk).await?);
+        }
+        Ok(totals)
     }
 
     async fn title_catalog_filter_options(
@@ -3540,52 +3673,33 @@ impl TitleRepository for TitleStore {
         tags: Option<Vec<String>>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
-        if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_TITLE_UPDATE_EMPTY,
-                "at least one title field must be provided".to_string(),
-            ));
-        }
+        self.update_metadata_with(
+            id,
+            name,
+            facet,
+            tags,
+            root_folder_id,
+            NumberingChange::NoFiles,
+        )
+        .await
+    }
 
-        // A title edit restates the title's search projection from the stored
-        // bridge, so it drops the cached bridge as well. The e2e numbering
-        // fixture writes the bridge row from outside the process and then
-        // edits the title to make the app pick it up; this keeps the cache on
-        // the same contract as the projection.
-        self.invalidate_anime_numbering_bridge(id);
-        let id = id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "update_title_metadata", move |tx| {
-            let id = id.clone();
-            let name = name.clone();
-            let facet = facet.clone();
-            let tags = tags.clone();
-            let root_folder_id = root_folder_id.clone();
-            Box::pin(async move {
-                let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
-                if let Some(name) = name {
-                    let normalized = name.trim();
-                    if normalized.is_empty() {
-                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_NAME_EMPTY, "title name cannot be empty".to_string()));
-                    }
-                    title.name = normalized.to_string();
-                }
-                if let Some(facet) = facet {
-                    if facet != title.facet {
-                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED, "changing a title facet is not supported because titles cannot move between libraries"
-                                .to_string()));
-                    }
-                    title.facet = facet;
-                }
-                if let Some(tags) = tags {
-                    title.tags = tags;
-                }
-                if let Some(root_folder_id) = root_folder_id {
-                    title.root_folder_id = root_folder_id;
-                }
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
-                load_title_tx_or_not_found(tx, &id, true).await
-            })
-        })
+    async fn update_metadata_for_numbering_switch(
+        &self,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<String>,
+    ) -> AppResult<Title> {
+        self.update_metadata_with(
+            id,
+            name,
+            facet,
+            tags,
+            root_folder_id,
+            NumberingChange::Switch,
+        )
         .await
     }
 
@@ -3719,6 +3833,13 @@ impl TitleRepository for TitleStore {
                 crate::media::title_content_ratings::clear_title_content_ratings_tx(tx, &title.id)
                     .await?;
                 crate::media::title_awards::clear_title_awards_tx(tx, &title.id).await?;
+                // Frozen layout seasons belong to the old match's entries.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM title_library_layout_assignments WHERE title_id = {}",
+                    &[SqlArg::Text(title.id.clone())],
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -4769,6 +4890,13 @@ fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate)
         title.movie_release_dates = Some(movie_release_dates);
     }
     merge_title_external_ids(&mut title.external_ids, metadata.extra_external_ids);
+    for prefix in metadata
+        .removed_tag_prefixes
+        .iter()
+        .filter(|prefix| is_reserved_title_tag(prefix))
+    {
+        title.tags.retain(|tag| !tag.starts_with(prefix.as_str()));
+    }
     merge_title_tags(&mut title.tags, metadata.extra_tags);
     Ok(())
 }
@@ -5245,6 +5373,54 @@ async fn fetch_title_catalog_count(
     )
 }
 
+/// Each library's managed bytes in one grouped statement. The scope is the
+/// unfiltered catalog's and the sizes are its media-size subquery's, so every
+/// total equals the managed bytes that library's own catalog reports.
+async fn fetch_library_managed_bytes(
+    datastore: &StoreDatastore,
+    library_ids: &[String],
+) -> AppResult<Vec<scryer_application::LibraryManagedBytes>> {
+    let (sql, args) =
+        library_managed_bytes_sql(title_catalog_dialect_for_datastore(datastore), library_ids);
+    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(scryer_application::LibraryManagedBytes {
+                library_id: row.text("library_id")?,
+                managed_bytes: row.i64("managed_bytes")?.max(0),
+            })
+        })
+        .collect()
+}
+
+/// The statement [`fetch_library_managed_bytes`] runs. Each title's files are
+/// read through `idx_media_files_title_path_size`, which holds every column
+/// the sum reads, so the wide file rows are not visited.
+fn library_managed_bytes_sql(
+    dialect: TitleCatalogSqlDialect,
+    library_ids: &[String],
+) -> (String, Vec<SqlArg>) {
+    let (scope_sql, args) = build_title_catalog_where_sql(
+        None,
+        library_ids,
+        None,
+        &TitleCatalogFilter::default(),
+        dialect,
+    );
+    let media_size_sql =
+        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    let sql = format!(
+        "WITH scoped_titles AS (SELECT id, library_id FROM titles WHERE {scope_sql}) \
+         SELECT scoped_titles.library_id, \
+                CAST(COALESCE(SUM(catalog_media_size.total_size_bytes), 0) AS BIGINT) AS managed_bytes \
+           FROM ({media_size_sql}) catalog_media_size \
+           JOIN scoped_titles ON scoped_titles.id = catalog_media_size.title_id \
+          GROUP BY scoped_titles.library_id"
+    );
+    (sql, args)
+}
+
 async fn fetch_title_catalog_managed_bytes(
     datastore: &StoreDatastore,
     facet: Option<MediaFacet>,
@@ -5661,11 +5837,21 @@ fn build_title_catalog_page_sql(
             "WITH scoped_titles AS (SELECT id FROM titles WHERE {scope_sql}) \
              SELECT {columns} FROM titles"
         ));
-        sql.push_str(&build_title_catalog_sort_join_sql(sort.key, dialect));
+        sql.push_str(&build_title_catalog_sort_join_sql(
+            &sort, dialect, &mut args,
+        ));
         sql.push_str(" WHERE titles.id IN (SELECT id FROM scoped_titles)");
     } else {
         sql.push_str(&format!("SELECT {columns} FROM titles"));
-        sql.push_str(&build_title_catalog_sort_join_sql(sort.key, dialect));
+        // The join comes ahead of the WHERE clause, so its binds do too.
+        let mut join_args = Vec::new();
+        sql.push_str(&build_title_catalog_sort_join_sql(
+            &sort,
+            dialect,
+            &mut join_args,
+        ));
+        join_args.append(&mut args);
+        args = join_args;
         if !where_sql.is_empty() {
             sql.push_str(" WHERE ");
             sql.push_str(&where_sql);
@@ -5721,7 +5907,6 @@ fn title_catalog_outstanding_episode_exists(dialect: TitleCatalogSqlDialect) -> 
             AND catalog_episode_collection.collection_index <> '0' \
             AND trim(COALESCE(catalog_episode.title, '')) <> '' \
             AND upper(trim(catalog_episode.title)) NOT IN ('TBA', 'TBD') \
-            AND trim(COALESCE(catalog_episode.air_date, '')) <> '' \
             AND {} \
             AND {} \
             AND NOT EXISTS (SELECT 1 FROM file_episode_map catalog_episode_file \
@@ -5777,15 +5962,14 @@ fn title_catalog_needs_attention_predicate(dialect: TitleCatalogSqlDialect) -> S
     )
 }
 
-/// An episode that has already aired, in the terms the catalogue stores air dates.
-///
-/// The column is text and dates are compared as text elsewhere, so today's date is the
-/// bound; an announced season is not missing work yet.
+/// An episode that has already aired by today, by the rule every episode count
+/// uses: a full air date on or before the day. An announced season is not missing
+/// work yet, and neither is an episode dated only by its year or month.
 fn title_catalog_aired_episode_predicate(dialect: TitleCatalogSqlDialect, alias: &str) -> String {
     match dialect {
-        TitleCatalogSqlDialect::Sqlite => format!("{alias}.air_date <= CURRENT_DATE"),
+        TitleCatalogSqlDialect::Sqlite => episode_aired_by_sql(alias, "CURRENT_DATE"),
         TitleCatalogSqlDialect::Postgres => {
-            format!("{alias}.air_date <= CAST(CURRENT_DATE AS TEXT)")
+            episode_aired_by_sql(alias, "CAST(CURRENT_DATE AS TEXT)")
         }
     }
 }
@@ -6063,11 +6247,16 @@ const TITLE_CATALOG_SCOPED_EXTERNAL_RATING_JOIN: &str =
 const TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN: &str =
     "JOIN scoped_titles ON scoped_titles.id = mf.title_id";
 
+/// The sort's join, pushing any binds it holds onto `args`.
 fn build_title_catalog_sort_join_sql(
-    key: TitleCatalogSortKey,
+    sort: &TitleCatalogSort,
     dialect: TitleCatalogSqlDialect,
+    args: &mut Vec<SqlArg>,
 ) -> String {
-    match key {
+    if sort.key == TitleCatalogSortKey::Episodes {
+        args.push(title_catalog_episodes_aired_through(sort));
+    }
+    match sort.key {
         TitleCatalogSortKey::Library => " LEFT JOIN (
                 SELECT id AS sort_library_id, name AS sort_library_name
                   FROM libraries
@@ -6180,14 +6369,16 @@ fn build_title_catalog_order_sql(
                 title_catalog_ascending_tie_order_sql(dialect)
             )
         }
+        // A title with no episodes has no progress and sorts as -1; one with
+        // nothing expected yet is complete.
         TitleCatalogSortKey::Episodes => format!(
             "ORDER BY CASE
-                 WHEN COALESCE(catalog_episode_progress.total_episodes, 0) > 0
-                 THEN (catalog_episode_progress.owned_episodes * 1.0) / catalog_episode_progress.total_episodes
-                 ELSE -1.0
+                 WHEN catalog_episode_progress.title_id IS NULL THEN -1.0
+                 WHEN catalog_episode_progress.expected_episodes > 0
+                 THEN (catalog_episode_progress.on_disk_episodes * 1.0) / catalog_episode_progress.expected_episodes
+                 ELSE 1.0
              END {direction},
-             COALESCE(catalog_episode_progress.owned_episodes, 0) {direction},
-             COALESCE(catalog_episode_progress.total_episodes, 0) {direction}, {}",
+             COALESCE(catalog_episode_progress.expected_episodes, 0) {direction}, {}",
             title_catalog_ascending_tie_order_sql(dialect)
         ),
         TitleCatalogSortKey::Status => {
@@ -6685,48 +6876,57 @@ fn title_catalog_media_size_subquery_scoped(
     )
 }
 
-/// `scope_join` narrows the episodes read to whole titles, and each count is per
-/// title, so a title it keeps counts exactly as it would unscoped.
+/// Per-title series progress: episodes on disk over episodes expected, where an
+/// episode is expected once it is monitored and has aired, or as soon as it has
+/// a file. Every episode counts, specials included, so the sort agrees with the
+/// progress shown on the card.
+///
+/// The aired-through day is the subquery's only bind. `scope_join` narrows the
+/// episodes read to whole titles, and each count is per title, so a title it
+/// keeps counts exactly as it would unscoped.
 fn title_catalog_episode_progress_subquery_scoped(
     dialect: TitleCatalogSqlDialect,
     scope_join: &str,
 ) -> String {
     format!(
-        // Ownership is asked as EXISTS rather than joined through
-        // `file_episode_map`. An episode can map to several files, so the join
-        // fanned each episode out and every count had to be COUNT(DISTINCT
-        // e.id) to undo it -- three temp B-trees over every episode in the
-        // library, on every page of the catalog. Without the fan-out each
-        // surviving episode is one row again: `e.id` is the primary key and
-        // the `collections` join is on its key, so COUNT(*) counts exactly the
-        // episodes COUNT(DISTINCT e.id) did, and an episode is owned exactly
-        // when the join would have found it at least one live primary file.
-        // Owned uses the same file conditions as the episode counts shown on
-        // the card, so the sort agrees with the displayed numbers.
-        "SELECT e.title_id,
-                COUNT(*) AS total_episodes,
-                COUNT(CASE WHEN {} THEN 1 END) AS monitored_episodes,
-                COUNT(CASE WHEN EXISTS (
-                         SELECT 1
-                           FROM file_episode_map fem
-                           JOIN media_files mf ON mf.id = fem.file_id
-                          WHERE fem.episode_id = e.id
-                            AND {}
-                            AND fem.role = 'primary'
-                            AND mf.scan_status <> 'review_required'
-                     ) THEN 1 END) AS owned_episodes
-           FROM episodes e
-           {scope_join}
-          INNER JOIN collections c ON c.id = e.collection_id
-          WHERE c.collection_type <> 'specials'
-            AND c.collection_index <> '0'
-            AND trim(COALESCE(e.title, '')) <> ''
-            AND upper(trim(e.title)) NOT IN ('TBA', 'TBD')
-            AND trim(COALESCE(e.air_date, '')) <> ''
-          GROUP BY e.title_id",
+        // A file is asked as EXISTS rather than joined through
+        // `file_episode_map`: an episode can map to several files, and the join
+        // would fan it out and need COUNT(DISTINCT e.id) to undo it. Without
+        // the fan-out each episode is one row, so COUNT counts episodes.
+        "SELECT episode.title_id,
+                COUNT(CASE WHEN episode.has_file = 1
+                             OR (episode.monitored = 1 AND episode.aired = 1)
+                           THEN 1 END) AS expected_episodes,
+                COUNT(CASE WHEN episode.has_file = 1 THEN 1 END) AS on_disk_episodes
+           FROM (
+                SELECT e.title_id,
+                       CASE WHEN {} THEN 1 ELSE 0 END AS monitored,
+                       CASE WHEN {aired} THEN 1 ELSE 0 END AS aired,
+                       CASE WHEN EXISTS (
+                            SELECT 1
+                              FROM file_episode_map fem
+                              JOIN media_files mf ON mf.id = fem.file_id
+                             WHERE fem.episode_id = e.id
+                               AND {}
+                               AND fem.role = 'primary'
+                               AND mf.scan_status <> 'review_required'
+                       ) THEN 1 ELSE 0 END AS has_file
+                  FROM episodes e
+                  {scope_join}
+           ) episode
+          GROUP BY episode.title_id",
         title_catalog_bool_column_is_true(dialect, "e.monitored"),
-        title_catalog_live_media_file_predicate(dialect, "mf")
+        title_catalog_live_media_file_predicate(dialect, "mf"),
+        aired = episode_aired_by_sql("e", "{}"),
     )
+}
+
+/// The day an `Episodes` sort counts episodes as aired through, as bound text.
+fn title_catalog_episodes_aired_through(sort: &TitleCatalogSort) -> SqlArg {
+    let day = sort
+        .episodes_aired_through
+        .unwrap_or_else(|| chrono::Utc::now().date_naive());
+    SqlArg::Text(day.format("%Y-%m-%d").to_string())
 }
 
 /// An empty `library_ids` pages every library. Otherwise a row with no library
@@ -6735,6 +6935,7 @@ fn title_catalog_episode_progress_subquery_scoped(
 fn build_title_page_after_id_sql(
     after_id: Option<&str>,
     library_ids: &[String],
+    excluded_facets: &[MediaFacet],
     limit: usize,
 ) -> (String, Vec<SqlArg>) {
     let mut sql = format!("SELECT {TITLE_COLUMNS} FROM titles");
@@ -6752,6 +6953,15 @@ fn build_title_page_after_id_sql(
             "(library_id IN ({placeholders}) OR library_id IS NULL)"
         ));
         args.extend(library_ids.iter().cloned().map(SqlArg::Text));
+    }
+    if !excluded_facets.is_empty() {
+        let placeholders = vec!["{}"; excluded_facets.len()].join(", ");
+        conditions.push(format!("facet NOT IN ({placeholders})"));
+        args.extend(
+            excluded_facets
+                .iter()
+                .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+        );
     }
     if !conditions.is_empty() {
         sql.push_str(" WHERE ");
@@ -7020,7 +7230,23 @@ pub(crate) async fn create_or_get_title_tx(
             &title.root_folder_id,
         )
         .await?;
+        let previous_tags = existing.tags.clone();
         apply_reused_title_options_patch(&mut existing, options_patch, &title.root_folder_id);
+        keep_numbering_for_reused_title_with_files_tx(
+            tx,
+            &existing.id,
+            &previous_tags,
+            &mut existing.tags,
+        )
+        .await?;
+        reconcile_library_numbering_change_tx(
+            tx,
+            &existing.id,
+            &previous_tags,
+            &mut existing.tags,
+            NumberingChange::NoFiles,
+        )
+        .await?;
         persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
         return Ok(CreateTitleOutcome {
             title: load_title_tx_or_not_found(tx, &existing.id, true).await?,
@@ -7445,6 +7671,15 @@ fn apply_reused_title_options_patch(
             value.clone(),
         );
     }
+    if let Some(value) = &patch.library_numbering {
+        set_reused_title_option_tag(
+            &mut title.tags,
+            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
+            value
+                .clone()
+                .filter(|value| value != scryer_domain::LibraryNumbering::Official.as_str()),
+        );
+    }
     if let Some(value) = patch.use_season_folders {
         set_reused_title_option_tag(
             &mut title.tags,
@@ -7469,6 +7704,153 @@ fn apply_reused_title_options_patch(
     if patch.root_folder_id.is_some() {
         title.root_folder_id = requested_root_folder_id.to_string();
     }
+}
+
+/// Add or remove one title's [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]
+/// inside `tx`, writing the title only when the tag changes. Returns whether
+/// the title now carries it.
+pub(crate) async fn set_library_layout_applied_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    applied: bool,
+) -> AppResult<bool> {
+    let Some(mut title) =
+        load_title_tx_with_mode(tx, title_id, true, PersistedTitleReadMode::Canonical).await?
+    else {
+        return Ok(false);
+    };
+    let present = scryer_domain::library_layout_applied(&title.tags);
+    if applied == present {
+        return Ok(present);
+    }
+    if applied {
+        title
+            .tags
+            .push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+    } else {
+        title
+            .tags
+            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+    }
+    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+    Ok(applied)
+}
+
+/// Keep the stored Library numbering when re-adding an existing title would
+/// change it while the title has files. Only the numbering switch, which
+/// renames the files with it, changes the numbering of such a title; a re-add
+/// carrying another numbering leaves it as it was. Reads nothing unless the
+/// numbering would change.
+async fn keep_numbering_for_reused_title_with_files_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    previous_tags: &[String],
+    tags: &mut Vec<String>,
+) -> AppResult<()> {
+    use scryer_domain::LibraryNumbering;
+    if LibraryNumbering::from_title_tags(previous_tags) == LibraryNumbering::from_title_tags(tags) {
+        return Ok(());
+    }
+    let has_files = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    .is_some();
+    if has_files {
+        let prefix = scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX;
+        tags.retain(|tag| !tag.starts_with(prefix));
+        tags.extend(
+            previous_tags
+                .iter()
+                .filter(|tag| tag.starts_with(prefix))
+                .cloned(),
+        );
+    }
+    Ok(())
+}
+
+/// Who may change a title's Library numbering in a write.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NumberingChange {
+    /// Only while the title has no files.
+    NoFiles,
+    /// The numbering switch, which renames the title's files with it.
+    Switch,
+}
+
+/// Keep a title's library layout in step with a library numbering change, in
+/// the transaction that saves it, before the title is written. A write that
+/// does not change the numbering issues nothing.
+///
+/// Any change of numbering moves every laid-out episode's numbers, so the
+/// files no longer follow the layout and the applied tag is removed. A switch
+/// to Community while the title has no files at all leaves nothing to rename,
+/// so the tag is set. Leaving Community puts every episode back on its
+/// official numbers, so a title is never stored on another numbering with
+/// layout numbers left behind. The frozen season numbers stay, so switching
+/// back lays the same seasons out.
+///
+/// A change of numbering on a title that has files is refused unless
+/// `numbering_change` is [`NumberingChange::Switch`]; the read that decides it
+/// is the one that decides the tag, inside the write's transaction.
+///
+/// Only the store decides the applied tag. Whatever bag the caller wrote,
+/// the tag's presence is first put back to what the stored row had, so a
+/// whole-bag `tags` write can neither add nor drop it.
+async fn reconcile_library_numbering_change_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    previous_tags: &[String],
+    tags: &mut Vec<String>,
+    numbering_change: NumberingChange,
+) -> AppResult<()> {
+    use scryer_domain::LibraryNumbering;
+    tags.retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+    let previous = LibraryNumbering::from_title_tags(previous_tags);
+    let next = LibraryNumbering::from_title_tags(tags);
+    if previous == next {
+        if scryer_domain::library_layout_applied(previous_tags) {
+            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+        }
+        return Ok(());
+    }
+    let has_files = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    .is_some();
+    // Files named for the old numbering would no longer match it; only the
+    // switch, which renames them, may change the numbering of such a title.
+    if has_files && numbering_change == NumberingChange::NoFiles {
+        return Err(AppError::validation_refused(
+            scryer_application::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+            "this title has files; change its library numbering from the rename preview",
+        ));
+    }
+    if next == LibraryNumbering::Community {
+        if !has_files {
+            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+        }
+        return Ok(());
+    }
+    if previous != LibraryNumbering::Community {
+        return Ok(());
+    }
+    tx.execute(
+        "UPDATE episodes \
+            SET layout_season_number = NULL, layout_episode_number = NULL, \
+                layout_season_name = NULL \
+          WHERE title_id = {} \
+            AND (layout_season_number IS NOT NULL OR layout_episode_number IS NOT NULL \
+                 OR layout_season_name IS NOT NULL)",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    Ok(())
 }
 
 async fn persist_title_tx(
@@ -7656,6 +8038,7 @@ async fn load_title_episode_shapes(
     };
     let monitored = title_catalog_bool_column_is_true(dialect, "e.monitored");
     let live_file = title_catalog_live_media_file_predicate(dialect, "mf");
+    let aired = episode_aired_by_sql("e", "{}");
     let mut shapes = Vec::new();
     for chunk in ids.chunks(per_statement) {
         let placeholders = std::iter::repeat_n("{}", chunk.len())
@@ -7680,9 +8063,7 @@ async fn load_title_episode_shapes(
                            {season_number} AS season_number,
                            CASE WHEN {monitored} THEN 1 ELSE 0 END AS monitored,
                            substr(trim(e.air_date), 1, 10) AS air_day,
-                           CASE WHEN trim(COALESCE(e.air_date, '')) <> ''
-                                 AND substr(trim(e.air_date), 1, 10) <= {{}}
-                                THEN 1 ELSE 0 END AS aired,
+                           CASE WHEN {aired} THEN 1 ELSE 0 END AS aired,
                            CASE WHEN trim(COALESCE(e.air_date, '')) <> ''
                                  AND substr(trim(e.air_date), 1, 10) > {{}}
                                 THEN 1 ELSE 0 END AS upcoming,
@@ -8340,13 +8721,13 @@ mod tests {
             .unwrap();
         // Presentation columns are intentionally absent: full-title hydration must fail.
         sqlx::raw_sql("
-            CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT);
+            CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT, language TEXT, country TEXT);
             CREATE TABLE discovery_submitted_subjects (run_id TEXT, title_id TEXT, library_id TEXT);
             CREATE TABLE title_metadata_tags (title_id TEXT, tag_key TEXT, category TEXT, name TEXT,
                 confidence REAL, affinity_signals_json TEXT, is_adult INTEGER, is_spoiler INTEGER, sort_index INTEGER);
             CREATE TABLE title_metadata_tag_sources (title_id TEXT, tag_key TEXT, source TEXT, sort_index INTEGER);
             CREATE TABLE title_metadata_tag_source_keys (title_id TEXT, tag_key TEXT, source_tag_key TEXT, sort_index INTEGER);
-            INSERT INTO titles VALUES ('a','visible','movie'), ('b','visible','anime'), ('c','private','movie');
+            INSERT INTO titles (id, library_id, facet) VALUES ('a','visible','movie'), ('b','visible','anime'), ('c','private','movie');
             INSERT INTO discovery_submitted_subjects VALUES ('run','b','visible'), ('run','b','visible'), ('run','c','private');
             INSERT INTO title_metadata_tags VALUES ('b','canonical:genre:animation','genre','Animation',0.9,'[]',0,0,0);
             INSERT INTO title_metadata_tag_sources VALUES ('b','canonical:genre:animation','provider',0);
@@ -8496,9 +8877,9 @@ mod tests {
     async fn discovery_affinity_split_tag_read_matches_the_joined_read() {
         let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
         sqlx::raw_sql(
-            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT);
+            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT, language TEXT, country TEXT);
              CREATE TABLE discovery_submitted_subjects (run_id TEXT, title_id TEXT, library_id TEXT);
-             INSERT INTO titles VALUES ('emberfall','visible','movie'), ('cinderwake','visible','anime'),
+             INSERT INTO titles (id, library_id, facet) VALUES ('emberfall','visible','movie'), ('cinderwake','visible','anime'),
                  ('ashgrove','visible','series'), ('ashgrove-private','private','movie');
              INSERT INTO discovery_submitted_subjects VALUES ('run','emberfall','visible'),
                  ('run','cinderwake','visible'), ('run','cinderwake','visible'),
@@ -8649,7 +9030,7 @@ mod tests {
         // without tags. The run submits about 1,200 visible titles (some twice)
         // and a few private ones, so every selection spans several id chunks.
         sqlx::raw_sql(
-            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT);
+            "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT, facet TEXT, language TEXT, country TEXT);
              CREATE TABLE discovery_submitted_subjects (run_id TEXT, title_id TEXT, library_id TEXT);
              INSERT INTO titles (id, library_id, facet)
                  WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1950)
@@ -10402,7 +10783,10 @@ mod tests {
             "{partial}"
         );
         assert!(
-            partial.contains("catalog_episode.air_date <= CURRENT_DATE"),
+            partial.contains(&crate::media::episode_air::episode_aired_by_sql(
+                "catalog_episode",
+                "CURRENT_DATE"
+            )),
             "{partial}"
         );
         assert!(
@@ -10454,7 +10838,10 @@ mod tests {
         )
         .0;
         assert!(
-            postgres.contains("catalog_episode.air_date <= CAST(CURRENT_DATE AS TEXT)"),
+            postgres.contains(&crate::media::episode_air::episode_aired_by_sql(
+                "catalog_episode",
+                "CAST(CURRENT_DATE AS TEXT)"
+            )),
             "{postgres}"
         );
     }

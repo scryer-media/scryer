@@ -6,10 +6,12 @@ use reqwest::multipart;
 use scryer_application::disk::{Disk, Open, PathReading};
 use scryer_application::{
     AppError, AppResult, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
-    NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, StagedNzbStore, plugin_codes,
+    NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, ResolvedDownloadArtifact,
+    StagedNzbStore, plugin_codes,
 };
 use scryer_domain::{
-    CompletedDownload, DownloadClientConfig, DownloadQueueItem, DownloadQueueState, PostedFileName,
+    ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
+    DownloadQueueState, PostedFileName,
 };
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, OutboundRequestError, RateLimitRegistry, RequestPolicy,
@@ -45,6 +47,7 @@ pub struct WeaverDownloadClient {
     outbound_http: OutboundHttpClient,
     staged_nzb_store: Arc<dyn StagedNzbStore>,
     staged_nzb_pipeline_limit: Arc<Semaphore>,
+    versions: Arc<WeaverVersionCache>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -132,6 +135,36 @@ enum WeaverSchemaFeature {
     DeleteFilesVariable,
     RemoveHistoryItems,
     CancelQueueItem,
+    /// `QueueItem.protocol`: a Weaver that holds only NZB jobs lacks it.
+    Protocol,
+    /// `QueueItem.torrent`: a Weaver without torrents lacks it.
+    Torrent,
+    SubmitTorrent,
+    RemoveTorrent,
+    TorrentRowUpdates,
+    /// `QueueFilterInput.itemIds`: added to Weaver before torrents.
+    QueueItemIds,
+    /// `QueryRoot.version`: a Weaver without it cannot say whether it takes
+    /// torrents, so it counts as older than they need.
+    Version,
+}
+
+impl WeaverSchemaFeature {
+    /// Whether this refusal means the Weaver no longer serves torrents, so
+    /// the version it last reported is stale. `protocol` and `itemIds` are
+    /// sent only in the documents chosen for a Weaver that takes torrents,
+    /// and the queue and history ones select `protocol` before `torrent`.
+    fn is_torrent_document(self) -> bool {
+        matches!(
+            self,
+            Self::Torrent
+                | Self::SubmitTorrent
+                | Self::RemoveTorrent
+                | Self::TorrentRowUpdates
+                | Self::Protocol
+                | Self::QueueItemIds
+        )
+    }
 }
 
 impl WeaverSchemaFeature {
@@ -203,6 +236,21 @@ impl WeaverSchemaFeature {
             Self::CancelQueueItem => {
                 crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_CANCEL_QUEUE_ITEM_UNSUPPORTED
             }
+            Self::Protocol => crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_PROTOCOL_UNSUPPORTED,
+            Self::Torrent => crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_TORRENT_UNSUPPORTED,
+            Self::SubmitTorrent => {
+                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMIT_TORRENT_UNSUPPORTED
+            }
+            Self::RemoveTorrent => {
+                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_REMOVE_TORRENT_UNSUPPORTED
+            }
+            Self::TorrentRowUpdates => {
+                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_TORRENT_ROW_UPDATES_UNSUPPORTED
+            }
+            Self::QueueItemIds => {
+                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEM_IDS_UNSUPPORTED
+            }
+            Self::Version => crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
         }
     }
 }
@@ -241,6 +289,13 @@ fn classify_weaver_schema_error(message: &str) -> Option<WeaverSchemaFeature> {
             "reprocessjob" => Some(WeaverSchemaFeature::ReprocessJob),
             "removehistoryitems" => Some(WeaverSchemaFeature::RemoveHistoryItems),
             "cancelqueueitem" => Some(WeaverSchemaFeature::CancelQueueItem),
+            "protocol" => Some(WeaverSchemaFeature::Protocol),
+            "torrent" => Some(WeaverSchemaFeature::Torrent),
+            "submittorrent" => Some(WeaverSchemaFeature::SubmitTorrent),
+            "removetorrent" => Some(WeaverSchemaFeature::RemoveTorrent),
+            "torrentrowupdates" => Some(WeaverSchemaFeature::TorrentRowUpdates),
+            "itemids" => Some(WeaverSchemaFeature::QueueItemIds),
+            "version" => Some(WeaverSchemaFeature::Version),
             _ => None,
         };
     }
@@ -265,6 +320,13 @@ fn classify_weaver_schema_error(message: &str) -> Option<WeaverSchemaFeature> {
             "variable \"$deletefiles\"",
             WeaverSchemaFeature::DeleteFilesVariable,
         ),
+        (
+            "unknown type \"submittorrentinput\"",
+            WeaverSchemaFeature::SubmitTorrent,
+        ),
+        // The torrent documents spread a fragment on `Torrent`; a Weaver
+        // without torrents may report the unknown type before the field.
+        ("unknown type \"torrent\"", WeaverSchemaFeature::Torrent),
     ]
     .into_iter()
     .find_map(|(needle, feature)| normalized.contains(needle).then_some(feature))
@@ -347,9 +409,16 @@ struct GraphqlMultipartUploadRequest<'a> {
     variables: Value,
     upload_variable_path: &'a str,
     filename: String,
-    upload_path: &'a std::path::Path,
+    upload: MultipartUploadBody<'a>,
     content_type: &'a str,
-    content_length: u64,
+}
+
+/// What one multipart upload streams: a staged file on disk (an NZB), or
+/// bytes already held (a torrent's metainfo).
+#[derive(Clone, Copy)]
+enum MultipartUploadBody<'a> {
+    File { path: &'a std::path::Path, len: u64 },
+    Bytes(&'a [u8]),
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -401,6 +470,20 @@ pub enum WeaverQueueState {
     Failed,
     #[serde(rename = "PAUSED")]
     Paused,
+    /// A torrent that is complete and uploading. Whether its content can be
+    /// imported is the torrent's `contentReady`, not this state.
+    #[serde(rename = "SEEDING")]
+    Seeding,
+    /// A magnet whose metadata is still being fetched.
+    #[serde(rename = "FETCHING_METADATA")]
+    FetchingMetadata,
+    /// A torrent whose files are being checked against its pieces.
+    #[serde(rename = "CHECKING_FILES")]
+    CheckingFiles,
+    /// A torrent that cannot make progress (no peers, or a certificate it
+    /// needs). Still active work, never terminal.
+    #[serde(rename = "STALLED")]
+    Stalled,
     /// Any state this build of scryer does not know about.
     ///
     /// Without this catch-all a single job in a state added by a newer weaver
@@ -431,6 +514,51 @@ pub struct WeaverQueueItem {
     pub attention: Option<WeaverAttention>,
     #[serde(default)]
     pub posted_file_names: Vec<WeaverPostedFileName>,
+    /// Selected only from a Weaver that reports it (`WeaverSchemaFeature::Protocol`).
+    #[serde(default)]
+    pub protocol: Option<WeaverProtocol>,
+    /// The job's torrent; `None` for an NZB job and from a Weaver without
+    /// torrents.
+    #[serde(default)]
+    pub torrent: Option<WeaverTorrent>,
+}
+
+impl WeaverQueueItem {
+    /// The job is a torrent: Weaver says so, or it carries a torrent row.
+    pub fn is_torrent(&self) -> bool {
+        self.protocol == Some(WeaverProtocol::Torrent) || self.torrent.is_some()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub enum WeaverProtocol {
+    #[serde(rename = "NZB")]
+    Nzb,
+    #[serde(rename = "TORRENT")]
+    Torrent,
+    /// A protocol a newer Weaver added; read as neither family.
+    #[serde(other)]
+    Unknown,
+}
+
+/// The fields of Weaver's `Torrent` the queue snapshot, the seeding gate and
+/// the import read. Nothing else is selected.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WeaverTorrent {
+    pub id: u64,
+    #[serde(default)]
+    pub infohash_v1: Option<String>,
+    pub private: bool,
+    pub ratio: f64,
+    pub uploaded_bytes: i64,
+    pub seeding_seconds: i64,
+    #[serde(default)]
+    pub completed_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub storage_dir: Option<String>,
+    pub seeding_goal_met: bool,
+    pub content_ready: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -448,8 +576,132 @@ struct SystemMetricsPayload {
 
 #[derive(Debug, Deserialize)]
 struct VersionPayload {
-    #[serde(rename = "version")]
-    _version: String,
+    version: String,
+}
+
+/// The oldest Weaver Scryer sends torrents to. Torrent jobs are read through
+/// `Torrent.infohashV1`, which Weaver serves from 0.17.6. An older Weaver
+/// keeps taking NZBs, read with the documents that select no torrent fields.
+const MIN_WEAVER_TORRENT_VERSION: (u64, u64, u64) = (0, 17, 6);
+
+/// How long a Weaver's reported version is reused before it is read again.
+const WEAVER_VERSION_TTL: Duration = Duration::from_secs(300);
+
+/// The version each Weaver last reported, by GraphQL endpoint. The router
+/// shares one across the clients it builds, so the version is read once per
+/// [`WEAVER_VERSION_TTL`] rather than with every request.
+#[derive(Debug, Default)]
+pub struct WeaverVersionCache {
+    entries:
+        std::sync::Mutex<std::collections::HashMap<String, (Option<String>, std::time::Instant)>>,
+}
+
+impl WeaverVersionCache {
+    /// The remembered reading, `Some(None)` for a Weaver that answered
+    /// without a version.
+    fn get(&self, endpoint: &str) -> Option<Option<String>> {
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        entries
+            .get(endpoint)
+            .filter(|(_, read_at)| read_at.elapsed() < WEAVER_VERSION_TTL)
+            .map(|(reported, _)| reported.clone())
+    }
+
+    /// The last reading, however old. A failed read falls back to it
+    /// without renewing it.
+    fn last_known(&self, endpoint: &str) -> Option<Option<String>> {
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(endpoint)
+            .map(|(reported, _)| reported.clone())
+    }
+
+    fn put(&self, endpoint: &str, reported: Option<String>) {
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(endpoint.to_string(), (reported, std::time::Instant::now()));
+    }
+
+    fn forget(&self, endpoint: &str) {
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(endpoint);
+    }
+}
+
+/// `major.minor.patch` from the version Weaver reports, without its
+/// pre-release or build suffix.
+fn parse_weaver_version(reported: &str) -> Option<(u64, u64, u64)> {
+    let core = reported.trim().trim_start_matches('v');
+    let core = core.split(['-', '+']).next()?;
+    let mut parts = core.split('.');
+    let version = (
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    );
+    parts.next().is_none().then_some(version)
+}
+
+/// Whether a Weaver reporting this version takes torrents. A version that is
+/// missing or cannot be read as a release number counts as older.
+fn weaver_version_takes_torrents(reported: Option<&str>) -> bool {
+    let Some(reported) = reported else {
+        return false;
+    };
+    let Some(version) = parse_weaver_version(reported) else {
+        return false;
+    };
+    // A pre-release comes before its release: 0.17.6-rc.1 is older than 0.17.6.
+    let pre_release = reported
+        .split('+')
+        .next()
+        .is_some_and(|core| core.contains('-'));
+    if pre_release {
+        version > MIN_WEAVER_TORRENT_VERSION
+    } else {
+        version >= MIN_WEAVER_TORRENT_VERSION
+    }
+}
+
+/// The refusal of a torrent for a Weaver older than
+/// [`MIN_WEAVER_TORRENT_VERSION`], or one whose version cannot be read.
+fn weaver_torrent_refusal(reported: Option<&str>) -> Option<AppError> {
+    if weaver_version_takes_torrents(reported) {
+        return None;
+    }
+    let (major, minor, patch) = MIN_WEAVER_TORRENT_VERSION;
+    let required = format!("{major}.{minor}.{patch}");
+    let reported = reported.map(str::trim).filter(|value| !value.is_empty());
+    let message = match reported {
+        Some(reported) => format!(
+            "Torrents need Weaver {required} or newer; this Weaver reports version {reported}"
+        ),
+        None => format!(
+            "Torrents need Weaver {required} or newer; this Weaver's version could not be read"
+        ),
+    };
+    let mut facts = vec![scryer_application::RefusalFact::new(
+        crate::error_reasons::WEAVER_REQUIRED_VERSION_FACT,
+        required,
+    )];
+    if let Some(reported) = reported {
+        facts.push(scryer_application::RefusalFact::new(
+            crate::error_reasons::WEAVER_REPORTED_VERSION_FACT,
+            reported,
+        ));
+    }
+    Some(AppError::validation_refused_with_facts(
+        crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
+        message,
+        facts,
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -513,6 +765,100 @@ struct PublishedWeaverJob {
 #[serde(rename_all = "camelCase")]
 struct SubmissionPayload {
     submit_nzb: SubmissionResultPayload,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubmitTorrentPayload {
+    submit_torrent: SubmitTorrentResultPayload,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubmitTorrentResultPayload {
+    status: WeaverSubmitTorrentStatus,
+    torrent: SubmittedTorrentPayload,
+}
+
+/// Weaver's `SubmitTorrentStatus`. A status this build does not know is
+/// refused as an unavailable submit rather than guessed at.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum WeaverSubmitTorrentStatus {
+    Accepted,
+    IdempotentReplay,
+    Duplicate,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubmittedTorrentPayload {
+    /// The torrent's job id.
+    id: u64,
+    #[serde(default)]
+    infohash_v1: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QueueItemProtocolPayload {
+    queue_items: Vec<QueueItemProtocolRow>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QueueItemProtocolRow {
+    id: u64,
+    #[serde(default)]
+    protocol: Option<WeaverProtocol>,
+}
+
+/// The torrent a request carries, in the shape `TorrentSourceInput` takes.
+enum WeaverTorrentSource<'a> {
+    Metainfo {
+        bytes: &'a [u8],
+        file_name: Option<&'a str>,
+        info_hash_hint: Option<&'a str>,
+    },
+    Magnet {
+        uri: &'a str,
+        info_hash_hint: Option<&'a str>,
+    },
+}
+
+impl<'a> WeaverTorrentSource<'a> {
+    fn from_request(request: &'a DownloadClientAddRequest) -> Option<Self> {
+        match request.resolved_download_artifact.as_ref()? {
+            ResolvedDownloadArtifact::TorrentFile {
+                bytes,
+                file_name,
+                info_hash_hint,
+                ..
+            } => Some(Self::Metainfo {
+                bytes,
+                file_name: file_name.as_deref(),
+                info_hash_hint: info_hash_hint.as_deref(),
+            }),
+            ResolvedDownloadArtifact::Magnet {
+                uri,
+                info_hash_hint,
+            } => Some(Self::Magnet {
+                uri,
+                info_hash_hint: info_hash_hint.as_deref(),
+            }),
+            ResolvedDownloadArtifact::Nzb { .. } => None,
+        }
+    }
+
+    fn info_hash_hint(&self) -> Option<&'a str> {
+        match self {
+            Self::Metainfo { info_hash_hint, .. } | Self::Magnet { info_hash_hint, .. } => {
+                *info_hash_hint
+            }
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -709,7 +1055,24 @@ impl WeaverDownloadClient {
             outbound_http: OutboundHttpClient::new(http_client.clone(), RateLimitRegistry::new()),
             staged_nzb_store,
             staged_nzb_pipeline_limit,
+            versions: Arc::new(WeaverVersionCache::default()),
         }
+    }
+
+    /// Share the versions Weavers reported with the other clients built for
+    /// the same router, so each Weaver's version is read once per
+    /// [`WEAVER_VERSION_TTL`].
+    pub fn with_version_cache(mut self, versions: Arc<WeaverVersionCache>) -> Self {
+        self.versions = versions;
+        self
+    }
+
+    /// Remember the version this Weaver reports without asking it.
+    #[cfg(test)]
+    pub(crate) fn with_reported_version(self, reported: Option<&str>) -> Self {
+        self.versions
+            .put(&self.graphql_url, reported.map(str::to_string));
+        self
     }
 
     /// Replace the egress client, so an operator-assigned proxy carries this
@@ -833,7 +1196,25 @@ impl WeaverDownloadClient {
             .await
             .map_err(|err| weaver_transport_failure("weaver response read", &err))?;
 
-        Self::parse_graphql_response_typed(status, &body)
+        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
+    }
+
+    /// A Weaver that refuses a torrent document no longer takes torrents
+    /// (it was downgraded in place), so its remembered version is dropped
+    /// and read again before the next choice of documents.
+    fn observe_schema_refusal<T>(
+        &self,
+        result: Result<T, WeaverRequestError>,
+    ) -> Result<T, WeaverRequestError> {
+        if let Err(WeaverRequestError::Refused(WeaverRefusal {
+            schema_feature: Some(feature),
+            ..
+        })) = &result
+            && feature.is_torrent_document()
+        {
+            self.versions.forget(&self.graphql_url);
+        }
+        result
     }
 
     async fn graphql_multipart_request<T>(
@@ -849,32 +1230,34 @@ impl WeaverDownloadClient {
             variables,
             upload_variable_path,
             filename,
-            upload_path,
+            upload,
             content_type,
-            content_length,
         } = request;
         let response = self
             .outbound_http
             .send_async(self.mutation_policy(request_label), || {
-                let upload_path = upload_path.to_path_buf();
                 let filename = filename.clone();
                 let content_type = content_type.to_string();
                 let variables = variables.clone();
                 async move {
-                    let file = Disk::process()
-                        .open(&upload_path, Open::read())
-                        .await
-                        .map_err(|error| {
-                            AppError::Repository(format!(
-                                "failed to open weaver upload artifact {}: {}",
-                                upload_path.display(),
-                                error.words()
-                            ))
-                        })?;
-                    let part = multipart::Part::stream_with_length(
-                        reqwest::Body::wrap_stream(ReaderStream::new(file)),
-                        content_length,
-                    )
+                    let part = match upload {
+                        MultipartUploadBody::File { path, len } => {
+                            let file = Disk::process().open(path, Open::read()).await.map_err(
+                                |error| {
+                                    AppError::Repository(format!(
+                                        "failed to open weaver upload artifact {}: {}",
+                                        path.display(),
+                                        error.words()
+                                    ))
+                                },
+                            )?;
+                            multipart::Part::stream_with_length(
+                                reqwest::Body::wrap_stream(ReaderStream::new(file)),
+                                len,
+                            )
+                        }
+                        MultipartUploadBody::Bytes(bytes) => multipart::Part::bytes(bytes.to_vec()),
+                    }
                     .file_name(filename)
                     .mime_str(&content_type)
                     .map_err(|error| {
@@ -925,9 +1308,11 @@ impl WeaverDownloadClient {
             "weaver submit stage"
         );
 
-        Self::parse_graphql_response(status, &body)
+        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
+            .map_err(AppError::from)
     }
 
+    #[cfg(test)]
     fn parse_graphql_response<T>(status: reqwest::StatusCode, body: &str) -> AppResult<T>
     where
         T: DeserializeOwned,
@@ -1011,13 +1396,101 @@ impl WeaverDownloadClient {
         Ok("weaver".to_string())
     }
 
+    /// The version this Weaver reports.
+    async fn read_version(&self) -> Result<String, WeaverRequestError> {
+        self.graphql_request_typed::<VersionPayload>(
+            self.read_policy("weaver_version"),
+            graphql_docs::VERSION_COMPAT_QUERY,
+            json!({}),
+        )
+        .await
+        .map(|payload| payload.version)
+    }
+
+    /// Read the version now and remember the answer. `Ok(None)` is a Weaver
+    /// whose schema has no version field; it is remembered as older than
+    /// torrents need. Any other failure is returned and nothing is
+    /// remembered.
+    async fn read_reported_version(&self) -> Result<Option<String>, WeaverRequestError> {
+        match self.read_version().await {
+            Ok(reported) => {
+                self.versions.put(&self.graphql_url, Some(reported.clone()));
+                Ok(Some(reported))
+            }
+            Err(error) if error.is_schema_error(WeaverSchemaFeature::Version) => {
+                debug!(
+                    endpoint = self.graphql_url.as_str(),
+                    "weaver does not report its version; treating it as older than torrents need"
+                );
+                self.versions.put(&self.graphql_url, None);
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The version this Weaver reports, remembered for
+    /// [`WEAVER_VERSION_TTL`] unless `refresh` asks for it again. A read that
+    /// fails falls back to the last version this Weaver reported, without
+    /// renewing it, so the next request reads again; with none known it is
+    /// `None`.
+    async fn reported_version(&self, refresh: bool) -> Option<String> {
+        if !refresh && let Some(known) = self.versions.get(&self.graphql_url) {
+            return known;
+        }
+        match self.read_reported_version().await {
+            Ok(reported) => reported,
+            Err(error) => {
+                let last_known = self.versions.last_known(&self.graphql_url);
+                debug!(
+                    endpoint = self.graphql_url.as_str(),
+                    error = %error,
+                    has_last_known = last_known.is_some(),
+                    "weaver version could not be read; using the last version it reported"
+                );
+                last_known.flatten()
+            }
+        }
+    }
+
+    /// Whether this Weaver takes torrents, from its remembered version. The
+    /// queue, history and subscription documents are chosen by this, so a
+    /// Weaver that would refuse a torrent selection is never sent one.
+    async fn takes_torrents(&self) -> bool {
+        weaver_version_takes_torrents(self.reported_version(false).await.as_deref())
+    }
+
+    /// Whether this Weaver takes torrents, read again now. The subscription
+    /// bridge asks on every (re)connect; a read that fails is returned so the
+    /// bridge treats it as a failed connect rather than a Weaver without
+    /// torrents.
+    pub(crate) async fn refresh_takes_torrents(&self) -> AppResult<bool> {
+        self.read_reported_version()
+            .await
+            .map(|reported| weaver_version_takes_torrents(reported.as_deref()))
+            .map_err(AppError::from)
+    }
+
+    /// The refusal of a torrent for this Weaver, `None` when it takes them.
+    /// A remembered refusal is checked against a fresh read, so a Weaver
+    /// upgraded since is not turned away for the rest of the cache period.
+    pub async fn torrent_refusal(&self) -> Option<AppError> {
+        if let Some(known) = self.versions.get(&self.graphql_url)
+            && weaver_version_takes_torrents(known.as_deref())
+        {
+            return None;
+        }
+        weaver_torrent_refusal(self.reported_version(true).await.as_deref())
+    }
+
     async fn query_queue_items_once(
         &self,
+        document: &str,
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
         self.graphql_request::<QueueItemsPayload>(
-            graphql_docs::QUEUE_ITEMS_QUERY,
+            document,
             json!({
                 "filter": if use_title_filter {
                     title_attribute_filter(title_id)
@@ -1030,13 +1503,35 @@ impl WeaverDownloadClient {
         .map(|data| data.queue_items)
     }
 
+    /// The live queue. A Weaver that takes torrents is read with each torrent
+    /// job's torrent row; an older one with the NZB-only document and its
+    /// fallbacks, exactly as before torrents, and every row is an NZB.
     async fn query_queue_items(
         &self,
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
+        if !self.takes_torrents().await {
+            return self
+                .query_queue_items_without_torrents(title_id, use_title_filter)
+                .await
+                .map(marked_nzb_only);
+        }
+        self.query_queue_items_once(
+            graphql_docs::QUEUE_ITEMS_WITH_TORRENTS_QUERY,
+            title_id,
+            use_title_filter,
+        )
+        .await
+    }
+
+    async fn query_queue_items_without_torrents(
+        &self,
+        title_id: Option<&str>,
+        use_title_filter: bool,
+    ) -> AppResult<Vec<WeaverQueueItem>> {
         match self
-            .query_queue_items_once(title_id, use_title_filter)
+            .query_queue_items_once(graphql_docs::QUEUE_ITEMS_QUERY, title_id, use_title_filter)
             .await
         {
             Ok(data) => Ok(data),
@@ -1064,14 +1559,163 @@ impl WeaverDownloadClient {
                     && title_id.is_some()
                     && is_weaver_schema_error(&error, WeaverSchemaFeature::AttributeEquals) =>
             {
-                self.query_queue_items_once(None, false).await
+                self.query_queue_items_once(graphql_docs::QUEUE_ITEMS_QUERY, None, false)
+                    .await
             }
             Err(error) => Err(error),
         }
     }
 
+    /// A torrent sent to a Weaver older than torrents need is refused with
+    /// the version reason before anything of it is sent. The router skips
+    /// such a Weaver for torrents before it gets here.
+    async fn submit_torrent(
+        &self,
+        request: &DownloadClientAddRequest,
+        source: WeaverTorrentSource<'_>,
+    ) -> AppResult<DownloadGrabResult> {
+        if let Some(refusal) = self.torrent_refusal().await {
+            return Err(refusal);
+        }
+
+        let title = &request.title;
+        let normalized_source_title = request.source_title_without_password().and_then(|v| {
+            let t = v.trim().to_string();
+            (!t.is_empty()).then_some(t)
+        });
+        let category = request.category.clone().and_then(|v| {
+            let v = v.trim().to_string();
+            (!v.is_empty()).then_some(v)
+        });
+        let mut input = json!({
+            "source": {},
+            "category": category,
+            "seeding": weaver_seeding_policy_input(request),
+            "attributes": weaver_submission_attributes(request),
+            "clientRequestId": weaver_client_request_id(
+                request,
+                normalized_source_title.as_deref(),
+            ),
+        });
+
+        // The magnet and the metainfo carry tracker URLs; neither is logged.
+        debug!(
+            endpoint = self.graphql_url.as_str(),
+            title = title.name.as_str(),
+            "weaver submitTorrent request"
+        );
+        let submission = match source {
+            WeaverTorrentSource::Metainfo {
+                bytes, file_name, ..
+            } => {
+                input["source"] = json!({ "metainfoUpload": Value::Null });
+                let filename = file_name
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        format!(
+                            "{}.torrent",
+                            normalized_source_title.as_deref().unwrap_or(&title.name)
+                        )
+                    });
+                self.graphql_multipart_request::<SubmitTorrentPayload>(
+                    GraphqlMultipartUploadRequest {
+                        request_label: "weaver_submit_torrent",
+                        query: graphql_docs::SUBMIT_TORRENT_MUTATION,
+                        variables: json!({ "input": input }),
+                        upload_variable_path: "variables.input.source.metainfoUpload",
+                        filename,
+                        upload: MultipartUploadBody::Bytes(bytes),
+                        content_type: "application/x-bittorrent",
+                    },
+                )
+                .await
+            }
+            WeaverTorrentSource::Magnet { uri, .. } => {
+                input["source"] = json!({ "magnet": uri });
+                self.graphql_request_with_policy::<SubmitTorrentPayload>(
+                    self.mutation_policy("weaver_submit_torrent"),
+                    graphql_docs::SUBMIT_TORRENT_MUTATION,
+                    json!({ "input": input }),
+                )
+                .await
+            }
+        }
+        .map_err(AppError::into_download_submit_unavailable)?
+        .submit_torrent;
+
+        match submission.status {
+            WeaverSubmitTorrentStatus::Accepted | WeaverSubmitTorrentStatus::IdempotentReplay => {
+                debug!(
+                    endpoint = self.graphql_url.as_str(),
+                    job_id = submission.torrent.id,
+                    replayed = submission.status == WeaverSubmitTorrentStatus::IdempotentReplay,
+                    title = title.name.as_str(),
+                    "weaver submitTorrent succeeded"
+                );
+                Ok(DownloadGrabResult {
+                    download_id: None,
+                    job_id: submission.torrent.id.to_string(),
+                    client_id: None,
+                    client_type: "weaver".to_string(),
+                    info_hash: submission
+                        .torrent
+                        .infohash_v1
+                        .filter(|hash| !hash.trim().is_empty())
+                        .or_else(|| source.info_hash_hint().map(str::to_string)),
+                    seed_goals: None,
+                    grabbed_file_names: Vec::new(),
+                })
+            }
+            // Weaver already holds this torrent under another request: the
+            // verdict the NZB path gives a duplicate block, never a failover.
+            WeaverSubmitTorrentStatus::Duplicate => Err(AppError::DownloadSubmitRejected(format!(
+                "weaver submitTorrent found the torrent already added as job {}",
+                submission.torrent.id
+            ))),
+            WeaverSubmitTorrentStatus::Unknown => Err(AppError::download_submit_unavailable(
+                "weaver submitTorrent answered with a status this Scryer does not know",
+            )),
+        }
+    }
+
+    /// Whether the live job is a torrent. `None` when this Weaver is older
+    /// than torrents need (it is not asked) or no longer holds the job live.
+    async fn live_job_is_torrent(&self, job_id: u64) -> AppResult<Option<bool>> {
+        if !self.takes_torrents().await {
+            return Ok(None);
+        }
+        let data = self
+            .graphql_request::<QueueItemProtocolPayload>(
+                graphql_docs::QUEUE_ITEM_PROTOCOL_QUERY,
+                json!({ "ids": [job_id] }),
+            )
+            .await?;
+        Ok(data
+            .queue_items
+            .into_iter()
+            .find(|row| row.id == job_id)
+            .map(|row| row.protocol == Some(WeaverProtocol::Torrent)))
+    }
+
+    /// Remove one torrent job, and its files when `delete_files`.
+    async fn remove_torrent(&self, job_id: u64, delete_files: bool) -> AppResult<()> {
+        if let Some(refusal) = self.torrent_refusal().await {
+            return Err(refusal);
+        }
+        self.graphql_request_with_policy::<serde::de::IgnoredAny>(
+            self.mutation_policy("weaver_remove_torrent"),
+            graphql_docs::REMOVE_TORRENT_MUTATION,
+            json!({ "id": job_id, "deleteFiles": delete_files }),
+        )
+        .await
+        .map(|_| ())
+    }
+
     async fn query_history_items_once(
         &self,
+        document: &str,
         limit: Option<usize>,
         offset: Option<usize>,
         title_id: Option<&str>,
@@ -1081,7 +1725,7 @@ impl WeaverDownloadClient {
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{value}"))
         });
         self.graphql_request::<HistoryItemsPayload>(
-            graphql_docs::HISTORY_ITEMS_QUERY,
+            document,
             json!({
                 "filter": if use_title_filter && title_id.is_some() {
                     title_attribute_filter(title_id)
@@ -1096,6 +1740,9 @@ impl WeaverDownloadClient {
         .map(|data| data.history_items)
     }
 
+    /// History. A Weaver that takes torrents is read with each job's
+    /// protocol; an older one with the NZB-only document and its fallbacks,
+    /// as before torrents, and every row is an NZB.
     async fn query_history_items(
         &self,
         limit: Option<usize>,
@@ -1103,29 +1750,77 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        match self
-            .query_history_items_once(limit, offset, title_id, use_title_filter)
+        if !self.takes_torrents().await {
+            return self
+                .query_history_items_without_protocol(limit, offset, title_id, use_title_filter)
+                .await;
+        }
+        self.query_history_items_once(
+            graphql_docs::HISTORY_ITEMS_WITH_PROTOCOL_QUERY,
+            limit,
+            offset,
+            title_id,
+            use_title_filter,
+        )
+        .await
+    }
+
+    async fn query_history_items_without_protocol(
+        &self,
+        limit: Option<usize>,
+        offset: Option<usize>,
+        title_id: Option<&str>,
+        use_title_filter: bool,
+    ) -> AppResult<Vec<WeaverQueueItem>> {
+        let items = match self
+            .query_history_items_once(
+                graphql_docs::HISTORY_ITEMS_QUERY,
+                limit,
+                offset,
+                title_id,
+                use_title_filter,
+            )
             .await
         {
-            Ok(data) => Ok(data),
+            Ok(data) => data,
             Err(error)
                 if use_title_filter
                     && title_id.is_some()
                     && is_weaver_schema_error(&error, WeaverSchemaFeature::AttributeEquals) =>
             {
-                self.query_history_items_once(limit, offset, None, false)
-                    .await
+                self.query_history_items_once(
+                    graphql_docs::HISTORY_ITEMS_QUERY,
+                    limit,
+                    offset,
+                    None,
+                    false,
+                )
+                .await?
             }
-            Err(error) => Err(error),
-        }
+            Err(error) => return Err(error),
+        };
+        Ok(marked_nzb_only(items))
     }
 
+    /// One history job, with its protocol from a Weaver that takes torrents.
     async fn query_history_item(&self, id: i32) -> AppResult<Option<WeaverQueueItem>> {
+        if !self.takes_torrents().await {
+            return Ok(self
+                .query_history_item_once(graphql_docs::HISTORY_ITEM_QUERY, id)
+                .await?
+                .map(nzb_only));
+        }
+        self.query_history_item_once(graphql_docs::HISTORY_ITEM_WITH_PROTOCOL_QUERY, id)
+            .await
+    }
+
+    async fn query_history_item_once(
+        &self,
+        document: &str,
+        id: i32,
+    ) -> AppResult<Option<WeaverQueueItem>> {
         let data = self
-            .graphql_request::<serde_json::Value>(
-                graphql_docs::HISTORY_ITEM_QUERY,
-                json!({ "id": id }),
-            )
+            .graphql_request::<serde_json::Value>(document, json!({ "id": id }))
             .await?;
         let item = data.get("historyItem").ok_or_else(|| {
             AppError::Repository("weaver historyItem response is missing its result".into())
@@ -1144,11 +1839,12 @@ impl WeaverDownloadClient {
         &self,
         download_client_item_id: &str,
     ) -> AppResult<Option<CompletedDownload>> {
-        let downloads = self
-            .list_recent_completed_downloads(TARGETED_HISTORY_FALLBACK_LIMIT)
+        let jobs = self
+            .history_jobs_page(TARGETED_HISTORY_FALLBACK_LIMIT, 0)
             .await?;
-        Ok(downloads
-            .into_iter()
+        Ok(jobs
+            .iter()
+            .filter_map(weaver_item_to_completed_download)
             .find(|download| download.download_client_item_id == download_client_item_id))
     }
 
@@ -1170,6 +1866,57 @@ impl WeaverDownloadClient {
         };
 
         Ok(item.as_ref().and_then(weaver_item_to_completed_download))
+    }
+
+    /// The live queue mapped for the tracked runtime, with the completed row of
+    /// every torrent whose content is ready, from one queue read. A seeding
+    /// torrent stays in the queue, so its completed row comes from here and
+    /// never from history.
+    pub async fn list_queue_with_torrent_completions(
+        &self,
+    ) -> AppResult<(Vec<DownloadQueueItem>, Vec<CompletedDownload>)> {
+        let jobs = self.query_queue_items(None, false).await?;
+        let items = jobs.iter().map(weaver_item_to_queue_item).collect();
+        let completed = jobs
+            .iter()
+            .filter_map(weaver_torrent_to_completed_download)
+            .collect();
+        Ok((items, completed))
+    }
+
+    /// The completed rows of the live queue's content-ready torrents, for the
+    /// reads a Weaver without the subscription bridge is polled with. Those
+    /// reads page history, and a seeding torrent is not in history, so without
+    /// these rows it would show as completed and never be imported. A Weaver
+    /// that takes no torrents is not asked.
+    async fn ready_torrent_completions(&self) -> AppResult<Vec<CompletedDownload>> {
+        if !self.takes_torrents().await {
+            return Ok(Vec::new());
+        }
+        let jobs = self.query_queue_items(None, false).await?;
+        Ok(jobs
+            .iter()
+            .filter_map(weaver_torrent_to_completed_download)
+            .collect())
+    }
+
+    /// One `historyItems` page as both the activity view and its completed
+    /// rows. The subscription bridge reads the queue itself, so it takes the
+    /// history alone.
+    pub async fn list_recent_history_with_completed(
+        &self,
+        limit: usize,
+    ) -> AppResult<(Vec<DownloadQueueItem>, Vec<CompletedDownload>)> {
+        if limit == 0 {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let jobs = self.history_jobs_page(limit, 0).await?;
+        let items = jobs.iter().map(weaver_item_to_queue_item).collect();
+        let completed = jobs
+            .iter()
+            .filter_map(weaver_item_to_completed_download)
+            .collect();
+        Ok((items, completed))
     }
 
     /// The names Weaver reports this job's renamed files were posted with.
@@ -1350,7 +2097,54 @@ fn map_weaver_status(status: WeaverQueueState) -> DownloadQueueState {
         WeaverQueueState::Completed => DownloadQueueState::Completed,
         WeaverQueueState::Failed => DownloadQueueState::Failed,
         WeaverQueueState::Paused => DownloadQueueState::Paused,
+        // Seeding with content that is not ready yet: an unpack Weaver runs
+        // after the download is still going. A ready torrent is mapped to
+        // `Completed` by `weaver_job_state` before this runs.
+        WeaverQueueState::Seeding => DownloadQueueState::Extracting,
+        WeaverQueueState::FetchingMetadata => DownloadQueueState::Queued,
+        WeaverQueueState::CheckingFiles => DownloadQueueState::Verifying,
+        WeaverQueueState::Stalled => DownloadQueueState::Downloading,
     }
+}
+
+/// Scryer's state for one Weaver job. A torrent whose content Weaver reports
+/// ready is `Completed`, whatever it does next (seeding, stopped, paused):
+/// its files are whole and imported while it seeds. A failed torrent stays
+/// failed.
+fn weaver_job_state(job: &WeaverQueueItem) -> DownloadQueueState {
+    if job.state != WeaverQueueState::Failed
+        && job
+            .torrent
+            .as_ref()
+            .is_some_and(|torrent| torrent.content_ready)
+    {
+        return DownloadQueueState::Completed;
+    }
+    map_weaver_status(job.state)
+}
+
+/// The seeding observation of a torrent job, read by the seeding gate.
+///
+/// `can_remove` is Weaver's own verdict on its seeding goals (false for a
+/// torrent with no goal); files never move while the torrent seeds, so a
+/// seeding import is a hardlink or a copy.
+fn weaver_seeding_snapshot(
+    job: &WeaverQueueItem,
+) -> Option<scryer_domain::DownloadSeedingSnapshot> {
+    let torrent = job.torrent.as_ref()?;
+    Some(scryer_domain::DownloadSeedingSnapshot {
+        can_remove: Some(torrent.seeding_goal_met),
+        can_move_files: Some(false),
+        seed_ratio: torrent.ratio.is_finite().then_some(torrent.ratio),
+        seed_time_seconds: Some(torrent.seeding_seconds.max(0)),
+        is_private: Some(torrent.private),
+        uploaded_bytes: Some(torrent.uploaded_bytes.max(0)),
+        completed_at: torrent.completed_at.map(|at| at.to_rfc3339()),
+        torrent_gone: false,
+        seed_goal_ratio: None,
+        seed_goal_seconds: None,
+        never_remove: false,
+    })
 }
 
 /// Compatibility with Weaver's currently published sentence-only archive
@@ -1368,7 +2162,7 @@ fn legacy_weaver_password_failure(reason: &str) -> Option<scryer_domain::Downloa
 
 /// Map a Weaver queue/history item to a scryer DownloadQueueItem.
 pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
-    let state = map_weaver_status(job.state);
+    let state = weaver_job_state(job);
 
     let attention_reason = if state == DownloadQueueState::Failed {
         job.error
@@ -1412,6 +2206,8 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
     // Calculate remaining seconds from progress and download speed.
     // We don't have per-job speed, so leave it as None.
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
         attention_reason_code,
         id: job.id.to_string(),
         title_id: scryer_metadata.title_id,
@@ -1459,7 +2255,8 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
-        seeding: None,
+        seeding: weaver_seeding_snapshot(job),
+        client_job_protocol: weaver_client_job_protocol(job),
     }
 }
 
@@ -1491,6 +2288,35 @@ fn weaver_item_to_completed_download(job: &WeaverQueueItem) -> Option<CompletedD
         .as_ref()
         .filter(|value| !value.is_empty())?
         .to_string();
+    Some(completed_download_at(job, output_dir, None))
+}
+
+/// The completed row of a torrent job read from the live queue, for import
+/// while it seeds. Only a torrent whose content Weaver reports ready has one.
+/// Its folder is the job's output folder, else the folder its files are
+/// written in; Weaver gives both as the torrent's own folder. The save path
+/// is never used: it can be a folder other torrents share.
+pub fn weaver_torrent_to_completed_download(job: &WeaverQueueItem) -> Option<CompletedDownload> {
+    let torrent = job.torrent.as_ref()?;
+    if !torrent.content_ready || job.state == WeaverQueueState::Failed {
+        return None;
+    }
+    let dest_dir = [job.output_dir.as_deref(), torrent.storage_dir.as_deref()]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|value| !value.is_empty())?
+        .to_string();
+    let mut download = completed_download_at(job, dest_dir, torrent.infohash_v1.as_deref());
+    download.completed_at = torrent.completed_at.or(download.completed_at);
+    Some(download)
+}
+
+fn completed_download_at(
+    job: &WeaverQueueItem,
+    output_dir: String,
+    info_hash_hint: Option<&str>,
+) -> CompletedDownload {
     let mut parameters = job
         .attributes
         .iter()
@@ -1511,12 +2337,13 @@ fn weaver_item_to_completed_download(job: &WeaverQueueItem) -> Option<CompletedD
         scryer_application::ObservedDownloadIdentityInput {
             download_id: durable_scryer_download_id(job.client_request_id.as_deref()),
             parameters: &parameters,
-            info_hash_hint: None,
+            info_hash_hint,
         },
     );
 
-    Some(CompletedDownload {
+    CompletedDownload {
         subtitle_paths: Vec::new(),
+        client_job_protocol: weaver_client_job_protocol(job),
         client_type: "weaver".to_string(),
         client_id: String::new(),
         download_client_item_id: job.id.to_string(),
@@ -1536,7 +2363,107 @@ fn weaver_item_to_completed_download(job: &WeaverQueueItem) -> Option<CompletedD
                 posted_name: file.posted_name.clone(),
             })
             .collect(),
-    })
+    }
+}
+
+/// The Scryer attributes every Weaver submit carries, NZB and torrent alike.
+fn weaver_submission_attributes(request: &DownloadClientAddRequest) -> Vec<Value> {
+    let title = &request.title;
+    let facet_str = serde_json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
+    let facet_str = facet_str.trim_matches('"');
+
+    let mut attributes = vec![
+        json!({"key": "*scryer_facet", "value": facet_str}),
+        json!({"key": "*scryer_import_purpose", "value": request.purpose.as_str()}),
+    ];
+    if !title.id.is_empty() {
+        attributes.insert(
+            0,
+            json!({"key": "*scryer_title_id", "value": title.id.clone()}),
+        );
+    }
+    if let Some(download_id) = request.download_id {
+        attributes.push(json!({"key": "*scryer_download_id", "value": download_id.to_wire()}));
+    }
+
+    if let Some(imdb_id) = title
+        .external_ids
+        .iter()
+        .find(|id| id.source.eq_ignore_ascii_case("imdb"))
+        .map(|id| id.value.trim().to_string())
+        .filter(|v| !v.is_empty())
+    {
+        attributes.push(json!({"key": "*scryer_imdb_id", "value": imdb_id}));
+    }
+    attributes
+}
+
+/// The idempotency key every Weaver submit carries, NZB and torrent alike.
+fn weaver_client_request_id(
+    request: &DownloadClientAddRequest,
+    normalized_source_title: Option<&str>,
+) -> String {
+    let title = &request.title;
+    request
+        .download_id
+        .map(|id| id.to_wire())
+        .unwrap_or_else(|| {
+            format!(
+                "scryer:{}:{}",
+                title.id,
+                request
+                    .release_title
+                    .clone()
+                    .or_else(|| normalized_source_title.map(str::to_string))
+                    .unwrap_or_else(|| title.name.clone())
+            )
+        })
+}
+
+/// The torrent's own seeding terms. Each goal is Scryer's resolved goal, or,
+/// when Scryer has none on that axis, the tracker's declared minimum; an axis
+/// with neither is left out, so it inherits Weaver's category and global
+/// terms. Meeting the goals stops the torrent: Scryer's seeding gate, not
+/// Weaver, decides when it is removed.
+fn weaver_seeding_policy_input(request: &DownloadClientAddRequest) -> Value {
+    let season_pack = request.season_pack.unwrap_or(false);
+    let tracker_min_ratio = if season_pack {
+        request
+            .season_pack_seed_ratio
+            .or(request.tracker_min_seed_ratio)
+    } else {
+        request.tracker_min_seed_ratio
+    };
+    let tracker_min_minutes = if season_pack {
+        request
+            .season_pack_seed_time_minutes
+            .or(request.tracker_min_seed_time_minutes)
+    } else {
+        request.tracker_min_seed_time_minutes
+    };
+    let ratio = request
+        .seed_goal_ratio
+        .or(tracker_min_ratio)
+        .filter(|ratio| ratio.is_finite() && *ratio >= 0.0);
+    let minutes = request
+        .seed_goal_seconds
+        .filter(|seconds| *seconds >= 0)
+        .map(|seconds| seconds.saturating_add(59) / 60)
+        .or(tracker_min_minutes.filter(|minutes| *minutes >= 0))
+        .map(|minutes| minutes.min(i64::from(i32::MAX)));
+
+    let mut policy = serde_json::Map::new();
+    if let Some(ratio) = ratio {
+        policy.insert("ratioGoal".into(), json!({"state": "SET", "value": ratio}));
+    }
+    if let Some(minutes) = minutes {
+        policy.insert(
+            "seedTimeGoalMinutes".into(),
+            json!({"state": "SET", "value": minutes}),
+        );
+    }
+    policy.insert("action".into(), json!({"state": "SET", "value": "STOP"}));
+    Value::Object(policy)
 }
 
 fn compat_job_to_queue_item(job: PublishedWeaverJob) -> WeaverQueueItem {
@@ -1556,6 +2483,31 @@ fn compat_job_to_queue_item(job: PublishedWeaverJob) -> WeaverQueueItem {
         completed_at: None,
         attention: None,
         posted_file_names: Vec::new(),
+        // A Weaver that only answers `jobs` predates torrents.
+        protocol: Some(WeaverProtocol::Nzb),
+        torrent: None,
+    }
+}
+
+/// A row read from a Weaver without torrents: every job it holds is an NZB.
+fn nzb_only(mut item: WeaverQueueItem) -> WeaverQueueItem {
+    item.protocol = Some(WeaverProtocol::Nzb);
+    item
+}
+
+fn marked_nzb_only(items: Vec<WeaverQueueItem>) -> Vec<WeaverQueueItem> {
+    items.into_iter().map(nzb_only).collect()
+}
+
+/// The protocol Weaver reports for a row, as Scryer's tracker reads it. A
+/// protocol a newer Weaver added says neither.
+fn weaver_client_job_protocol(job: &WeaverQueueItem) -> Option<ClientJobProtocol> {
+    if job.is_torrent() {
+        return Some(ClientJobProtocol::Torrent);
+    }
+    match job.protocol {
+        Some(WeaverProtocol::Nzb) => Some(ClientJobProtocol::Usenet),
+        _ => None,
     }
 }
 
@@ -1748,6 +2700,9 @@ impl DownloadClient for WeaverDownloadClient {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
+        if let Some(source) = WeaverTorrentSource::from_request(request) {
+            return self.submit_torrent(request, source).await;
+        }
         let title = &request.title;
         let source_hint = request
             .source_hint
@@ -1786,48 +2741,9 @@ impl DownloadClient for WeaverDownloadClient {
             (!v.is_empty()).then_some(v)
         });
 
-        let facet_str =
-            serde_json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
-        let facet_str = facet_str.trim_matches('"');
-
-        let mut attributes = vec![
-            json!({"key": "*scryer_facet", "value": facet_str}),
-            json!({"key": "*scryer_import_purpose", "value": request.purpose.as_str()}),
-        ];
-        if !title.id.is_empty() {
-            attributes.insert(
-                0,
-                json!({"key": "*scryer_title_id", "value": title.id.clone()}),
-            );
-        }
-        if let Some(download_id) = request.download_id {
-            attributes.push(json!({"key": "*scryer_download_id", "value": download_id.to_wire()}));
-        }
-
-        if let Some(imdb_id) = title
-            .external_ids
-            .iter()
-            .find(|id| id.source.eq_ignore_ascii_case("imdb"))
-            .map(|id| id.value.trim().to_string())
-            .filter(|v| !v.is_empty())
-        {
-            attributes.push(json!({"key": "*scryer_imdb_id", "value": imdb_id}));
-        }
-
-        let client_request_id = request
-            .download_id
-            .map(|id| id.to_wire())
-            .unwrap_or_else(|| {
-                format!(
-                    "scryer:{}:{}",
-                    title.id,
-                    request
-                        .release_title
-                        .clone()
-                        .or_else(|| normalized_source_title.clone())
-                        .unwrap_or_else(|| title.name.clone())
-                )
-            });
+        let attributes = weaver_submission_attributes(request);
+        let client_request_id =
+            weaver_client_request_id(request, normalized_source_title.as_deref());
 
         let result: AppResult<DownloadGrabResult> = async {
             let mut variables = json!({
@@ -1875,9 +2791,11 @@ impl DownloadClient for WeaverDownloadClient {
                     variables: variables.clone(),
                     upload_variable_path: "variables.input.nzbUpload",
                     filename: format!("{nzb_filename}.zst"),
-                    upload_path: &staged.staged_nzb.compressed_path,
+                    upload: MultipartUploadBody::File {
+                        path: &staged.staged_nzb.compressed_path,
+                        len: content_length,
+                    },
                     content_type: "application/zstd",
-                    content_length,
                 })
                 .await;
             if let Err(error) = &submission {
@@ -1897,9 +2815,11 @@ impl DownloadClient for WeaverDownloadClient {
                                 variables: variables.clone(),
                                 upload_variable_path: "variables.input.nzbUpload",
                                 filename: format!("{nzb_filename}.zst"),
-                                upload_path: &staged.staged_nzb.compressed_path,
+                                upload: MultipartUploadBody::File {
+                                    path: &staged.staged_nzb.compressed_path,
+                                    len: content_length,
+                                },
                                 content_type: "application/zstd",
-                                content_length,
                             },
                         )
                         .await;
@@ -2060,6 +2980,10 @@ impl DownloadClient for WeaverDownloadClient {
         WeaverDownloadClient::test_connection(self).await
     }
 
+    async fn torrent_refusal(&self) -> Option<AppError> {
+        WeaverDownloadClient::torrent_refusal(self).await
+    }
+
     async fn list_queue(&self) -> AppResult<Vec<DownloadQueueItem>> {
         let jobs = self.query_queue_items(None, false).await?;
         Ok(jobs.iter().map(weaver_item_to_queue_item).collect())
@@ -2087,7 +3011,8 @@ impl DownloadClient for WeaverDownloadClient {
         Ok(jobs.iter().map(weaver_item_to_queue_item).collect())
     }
 
-    /// One `historyItems` page serving both projections of the tick.
+    /// One `historyItems` page serving both projections of the tick, with the
+    /// completed rows of the queue's content-ready torrents ahead of it.
     ///
     /// Unbridged Weaver is polled like any other client, and the activity view
     /// and the completed lookup were two separate history queries against the
@@ -2101,12 +3026,9 @@ impl DownloadClient for WeaverDownloadClient {
             return Ok((Vec::new(), Some(Vec::new())));
         }
 
-        let jobs = self.history_jobs_page(limit, 0).await?;
-        let items = jobs.iter().map(weaver_item_to_queue_item).collect();
-        let completed = jobs
-            .iter()
-            .filter_map(weaver_item_to_completed_download)
-            .collect();
+        let (items, history_completed) = self.list_recent_history_with_completed(limit).await?;
+        let mut completed = self.ready_torrent_completions().await?;
+        completed.extend(history_completed);
         Ok((items, Some(completed)))
     }
 
@@ -2154,18 +3076,16 @@ impl DownloadClient for WeaverDownloadClient {
         }
 
         let jobs = self.history_jobs_page(limit, 0).await?;
-        Ok(jobs
-            .iter()
-            .filter_map(weaver_item_to_completed_download)
-            .collect())
+        let mut completed = self.ready_torrent_completions().await?;
+        completed.extend(jobs.iter().filter_map(weaver_item_to_completed_download));
+        Ok(completed)
     }
 
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
         let jobs = self.history_jobs_page(WEAVER_HISTORY_PAGE_SIZE, 0).await?;
-        Ok(jobs
-            .iter()
-            .filter_map(weaver_item_to_completed_download)
-            .collect())
+        let mut completed = self.ready_torrent_completions().await?;
+        completed.extend(jobs.iter().filter_map(weaver_item_to_completed_download));
+        Ok(completed)
     }
 
     async fn get_completed_download_for_source(
@@ -2174,7 +3094,16 @@ impl DownloadClient for WeaverDownloadClient {
         _client_type: &str,
         download_client_item_id: &str,
     ) -> AppResult<Option<CompletedDownload>> {
-        self.get_completed_download(download_client_item_id).await
+        if let Some(download) = self.get_completed_download(download_client_item_id).await? {
+            return Ok(Some(download));
+        }
+        // A seeding torrent is still in the queue, not in history.
+        let wanted = download_client_item_id.trim();
+        Ok(self
+            .ready_torrent_completions()
+            .await?
+            .into_iter()
+            .find(|download| download.download_client_item_id == wanted))
     }
 
     async fn posted_file_names_for_source(
@@ -2346,6 +3275,14 @@ impl DownloadClient for WeaverDownloadClient {
                 format!("invalid weaver job id: {id}"),
             )
         })?;
+        // A torrent stays live while it seeds, so a completed one may arrive
+        // with either hint. Weaver removes a live torrent with
+        // `removeTorrent`, under the same `remove_data` decision; every other
+        // job, and every job on a Weaver without torrents, takes the paths
+        // below unchanged.
+        if self.live_job_is_torrent(job_id).await? == Some(true) {
+            return self.remove_torrent(job_id, remove_data).await;
+        }
         if is_history {
             match self.remove_history_item(job_id, remove_data).await {
                 Ok(()) => Ok(()),
@@ -2402,7 +3339,7 @@ impl WeaverDownloadClient {
     /// Classifies a history-delete `CONFLICT` once, here at the boundary, by
     /// reading Weaver's live queue for the job.
     async fn classify_history_delete_conflict(&self, job_id: u64) -> WeaverHistoryDeleteConflict {
-        match self.query_queue_items(None, false).await {
+        match self.query_queue_items_without_torrents(None, false).await {
             Ok(items) if items.iter().any(|item| item.id == job_id) => {
                 WeaverHistoryDeleteConflict::JobLive
             }
@@ -2570,14 +3507,16 @@ mod tests {
 
     use super::{
         QueueItemsPayload, SubmissionPayload, WeaverDownloadClient, WeaverQueueItem,
-        WeaverQueueState, map_weaver_outbound_error, map_weaver_status, weaver_http_failure,
-        weaver_item_to_queue_item,
+        WeaverQueueState, map_weaver_outbound_error, map_weaver_status, nzb_only,
+        weaver_http_failure, weaver_item_to_completed_download, weaver_item_to_queue_item,
     };
     use scryer_application::{
         AppError, DownloadClient, DownloadClientAddRequest, DownloadSubmissionPurpose,
         ResolvedDownloadArtifact,
     };
-    use scryer_domain::{DownloadClientConfig, DownloadQueueState, MediaFacet, Title};
+    use scryer_domain::{
+        ClientJobProtocol, DownloadClientConfig, DownloadQueueState, MediaFacet, Title,
+    };
     use scryer_outbound_http::OutboundHttpError;
     use std::sync::Arc;
     use std::time::Duration;
@@ -2672,6 +3611,7 @@ mod tests {
             info_hash_hint: None,
             seed_goal_ratio: None,
             seed_goal_seconds: None,
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,
@@ -2685,6 +3625,8 @@ mod tests {
     #[tokio::test]
     async fn older_weaver_rejects_password_retry_without_an_uncertain_claim() {
         let server = MockServer::start().await;
+        // A supported Weaver, so the schema refusal is the retry's own answer.
+        mount_version(&server, "0.17.6").await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
@@ -2693,7 +3635,8 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = WeaverDownloadClient::new(server.uri(), None);
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
         assert_eq!(
             client
                 .retry_failed_job("42", "synthetic-key")
@@ -2787,7 +3730,8 @@ mod tests {
                 .expect(1)
                 .mount(&server)
                 .await;
-            let client = WeaverDownloadClient::new(server.uri(), None);
+            let client =
+                WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
             let result = client
                 .retry_failed_job("42", " synthetic &=密碼 ")
                 .await
@@ -3049,6 +3993,7 @@ mod tests {
     #[tokio::test]
     async fn delete_history_item_without_data_removal_uses_legacy_mutation() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, None).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "Bearer wvr_test"))
@@ -3062,7 +4007,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         client
             .delete_queue_item("10002", true, false)
             .await
@@ -3072,7 +4018,8 @@ mod tests {
             .received_requests()
             .await
             .expect("requests should be recorded");
-        assert!(!String::from_utf8_lossy(&requests[0].body).contains("deleteFiles"));
+        assert!(String::from_utf8_lossy(&requests[0].body).contains("query QueueItemProtocol"));
+        assert!(!String::from_utf8_lossy(&requests[1].body).contains("deleteFiles"));
     }
 
     #[tokio::test]
@@ -3114,7 +4061,8 @@ mod tests {
                 .mount(&server)
                 .await;
         }
-        let client = WeaverDownloadClient::new(server.uri(), None);
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
         let locator = ClientJobLocator::new(Some("weaver"), "weaver", "2");
         assert!(matches!(
             client.observe_download(&locator, 0).await.unwrap(),
@@ -3158,7 +4106,8 @@ mod tests {
                 .respond_with(ResponseTemplate::new(200).set_body_json(json!({"data":data})))
                 .mount(&server)
                 .await;
-            let client = WeaverDownloadClient::new(server.uri(), None);
+            let client =
+                WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
             let result = client
                 .observe_download(&ClientJobLocator::new(Some("weaver-1"), "weaver", "123"), 0)
                 .await;
@@ -3173,6 +4122,7 @@ mod tests {
     #[tokio::test]
     async fn delete_history_item_with_data_removal_uses_delete_files_mutation() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, None).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "Bearer wvr_test"))
@@ -3185,7 +4135,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         client
             .delete_queue_item("10002", true, true)
             .await
@@ -3195,6 +4146,7 @@ mod tests {
     #[tokio::test]
     async fn delete_history_item_preserves_entry_when_delete_files_is_unsupported() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, None).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "Bearer wvr_test"))
@@ -3220,7 +4172,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         client
             .delete_queue_item("10002", true, true)
             .await
@@ -3233,6 +4186,7 @@ mod tests {
     #[tokio::test]
     async fn delete_queue_item_falls_back_to_history_when_job_already_finished() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, Some("NZB")).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "Bearer wvr_test"))
@@ -3260,7 +4214,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         client
             .delete_queue_item("10002", false, false)
             .await
@@ -3271,6 +4226,7 @@ mod tests {
     // a cancel that must never be sent, and the live queue Weaver reports.
     async fn history_delete_conflict_server(queue: Option<serde_json::Value>) -> MockServer {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 0, None).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "Bearer wvr_test"))
@@ -3311,6 +4267,24 @@ mod tests {
         server
     }
 
+    // Mounts the protocol read every delete makes first: the job is live with
+    // `protocol`, or no longer live when `protocol` is `None`.
+    async fn mount_live_protocol(server: &MockServer, job_id: u64, protocol: Option<&str>) {
+        let rows = match protocol {
+            Some(protocol) => json!([{ "id": job_id, "protocol": protocol }]),
+            None => json!([]),
+        };
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemProtocol"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"data": {"queueItems": rows}})),
+            )
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+
     async fn request_bodies(server: &MockServer) -> Vec<String> {
         server
             .received_requests()
@@ -3336,7 +4310,8 @@ mod tests {
         }])))
         .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         let error = client
             .delete_queue_item("10002", true, false)
             .await
@@ -3348,9 +4323,10 @@ mod tests {
         );
 
         let bodies = request_bodies(&server).await;
-        assert_eq!(bodies.len(), 2);
-        assert!(bodies[0].contains("mutation RemoveHistoryItems"));
-        assert!(bodies[1].contains("queueItems"));
+        assert_eq!(bodies.len(), 3);
+        assert!(bodies[0].contains("query QueueItemProtocol"));
+        assert!(bodies[1].contains("mutation RemoveHistoryItems"));
+        assert!(bodies[2].contains("queueItems"));
         assert!(
             !bodies.iter().any(|body| body.contains("CancelQueueItem")),
             "no cancel may be sent for a job weaver still reports as live"
@@ -3366,6 +4342,7 @@ mod tests {
     async fn history_delete_conflict_for_a_job_off_the_live_queue_is_in_progress() {
         for is_history in [true, false] {
             let server = MockServer::start().await;
+            mount_live_protocol(&server, 10003, None).await;
             // On a queue hint the cancel comes first; Weaver says the job is
             // no longer live, and the history delete then meets the conflict.
             Mock::given(method("POST"))
@@ -3399,7 +4376,8 @@ mod tests {
                 .mount(&server)
                 .await;
 
-            let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+            let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+                .with_reported_version(Some("0.17.6"));
             let error = client
                 .delete_queue_item("10003", is_history, false)
                 .await
@@ -3450,7 +4428,8 @@ mod tests {
     #[tokio::test]
     async fn history_delete_conflict_with_an_unreadable_queue_stays_a_reconciliation_refusal() {
         let server = history_delete_conflict_server(None).await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         let error = client
             .delete_queue_item("10004", true, false)
             .await
@@ -3466,6 +4445,7 @@ mod tests {
     #[tokio::test]
     async fn delete_queue_item_cancels_a_live_job_on_a_queue_hint() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, Some("NZB")).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "Bearer wvr_test"))
@@ -3487,7 +4467,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         client
             .delete_queue_item("10002", false, false)
             .await
@@ -3500,6 +4481,7 @@ mod tests {
     #[tokio::test]
     async fn delete_queue_item_falls_back_on_not_found_code_regardless_of_message() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, Some("NZB")).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(body_string_contains("mutation CancelQueueItem"))
@@ -3523,7 +4505,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         client
             .delete_queue_item("10002", false, false)
             .await
@@ -3535,6 +4518,7 @@ mod tests {
     #[tokio::test]
     async fn delete_queue_item_does_not_fall_back_without_error_code() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, Some("NZB")).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(body_string_contains("mutation CancelQueueItem"))
@@ -3555,7 +4539,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         let error = client
             .delete_queue_item("10002", false, false)
             .await
@@ -3569,6 +4554,7 @@ mod tests {
     #[tokio::test]
     async fn delete_queue_item_keeps_other_cancel_errors() {
         let server = MockServer::start().await;
+        mount_live_protocol(&server, 10002, Some("NZB")).await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "Bearer wvr_test"))
@@ -3594,7 +4580,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
         let error = client
             .delete_queue_item("10002", false, false)
             .await
@@ -4000,7 +4987,9 @@ mod tests {
     #[tokio::test]
     async fn list_completed_downloads_includes_non_scryer_completed_jobs() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        mount_empty_torrent_queue(&server).await;
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4047,7 +5036,9 @@ mod tests {
     #[tokio::test]
     async fn recent_activity_and_completed_come_from_one_history_query() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        mount_empty_torrent_queue(&server).await;
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4098,7 +5089,9 @@ mod tests {
     async fn unbounded_history_reads_are_capped_to_the_newest_page() {
         for unbounded_read in ["history", "completed"] {
             let server = MockServer::start().await;
-            let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+            mount_empty_torrent_queue(&server).await;
+            let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+                .with_reported_version(Some("0.17.6"));
 
             Mock::given(method("POST"))
                 .and(path("/graphql"))
@@ -4126,7 +5119,8 @@ mod tests {
     #[tokio::test]
     async fn list_recent_activity_uses_bounded_history_items_query() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4169,7 +5163,9 @@ mod tests {
     #[tokio::test]
     async fn list_recent_completed_downloads_uses_bounded_history_items_query() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        mount_empty_torrent_queue(&server).await;
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4227,7 +5223,8 @@ mod tests {
     #[tokio::test]
     async fn get_completed_download_uses_direct_history_item_query() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4270,7 +5267,8 @@ mod tests {
     #[tokio::test]
     async fn posted_file_names_reads_the_names_files_were_posted_with() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), None);
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
         Mock::given(method("POST"))
             .and(body_string_contains("postedFileNames"))
             .and(body_string_contains("\"id\":10002"))
@@ -4301,7 +5299,8 @@ mod tests {
     #[tokio::test]
     async fn a_weaver_without_posted_file_names_yields_none_from_one_request() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), None);
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
         Mock::given(method("POST"))
             .and(body_string_contains("postedFileNames"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
@@ -4322,7 +5321,8 @@ mod tests {
     #[tokio::test]
     async fn posted_file_names_reports_other_failures() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), None);
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
         Mock::given(method("POST"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "errors": [{"message": "history item lookup failed"}]
@@ -4346,7 +5346,8 @@ mod tests {
     #[tokio::test]
     async fn trait_targeted_lookup_delegates_to_direct_history_item_query() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4393,7 +5394,8 @@ mod tests {
     async fn get_completed_download_falls_back_to_bounded_recent_history_when_direct_query_missing()
     {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4449,7 +5451,8 @@ mod tests {
     #[tokio::test]
     async fn list_queue_for_title_uses_exact_attribute_filter() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4499,7 +5502,8 @@ mod tests {
     #[tokio::test]
     async fn list_recent_activity_for_title_uses_exact_attribute_filter() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.6"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4551,7 +5555,8 @@ mod tests {
     #[tokio::test]
     async fn list_queue_for_title_falls_back_when_attribute_filter_is_unsupported() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.5"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4634,7 +5639,8 @@ mod tests {
     #[tokio::test]
     async fn list_recent_activity_for_title_falls_back_when_attribute_filter_is_unsupported() {
         let server = MockServer::start().await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("wvr_test".to_string()))
+            .with_reported_version(Some("0.17.5"));
 
         Mock::given(method("POST"))
             .and(path("/graphql"))
@@ -4735,7 +5741,8 @@ mod tests {
                 .expect(1)
                 .mount(&server)
                 .await;
-            let client = WeaverDownloadClient::new(server.uri(), None);
+            let client =
+                WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
             let result = client.discover_categories("client").await;
             match expected {
                 Some(names) => assert_eq!(
@@ -4763,7 +5770,8 @@ mod tests {
             .respond_with(ResponseTemplate::new(401))
             .mount(&server)
             .await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("synthetic-wrong-key".into()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("synthetic-wrong-key".into()))
+            .with_reported_version(Some("0.17.6"));
 
         let error = client.test_connection().await.expect_err("401");
 
@@ -4790,7 +5798,8 @@ mod tests {
             })))
             .mount(&server)
             .await;
-        let client = WeaverDownloadClient::new(server.uri(), Some("synthetic-wrong-key".into()));
+        let client = WeaverDownloadClient::new(server.uri(), Some("synthetic-wrong-key".into()))
+            .with_reported_version(Some("0.17.6"));
 
         let error = client.test_connection().await.expect_err("401");
 
@@ -4849,7 +5858,8 @@ mod tests {
             .respond_with(ResponseTemplate::new(503).set_body_string("maintenance"))
             .mount(&server)
             .await;
-        let client = WeaverDownloadClient::new(server.uri(), None);
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
 
         let error = client.test_connection().await.expect_err("503");
 
@@ -4868,6 +5878,1129 @@ mod tests {
         assert_eq!(
             failure_reason(&error),
             scryer_application::PluginFailureReason::UpstreamUnavailable
+        );
+    }
+
+    // ── Torrents ────────────────────────────────────────────────────────
+
+    const TORRENT_DOWNLOAD_ID: &str = "scryer-download:00000000-0000-4000-8000-000000000031";
+    const SYNTHETIC_INFOHASH: &str = "0123456789abcdef0123456789abcdef01234567";
+
+    fn magnet_request() -> DownloadClientAddRequest {
+        let mut request = test_add_request(TORRENT_DOWNLOAD_ID);
+        request.resolved_download_artifact = Some(ResolvedDownloadArtifact::Magnet {
+            uri: format!("magnet:?xt=urn:btih:{SYNTHETIC_INFOHASH}&dn=Synthetic"),
+            info_hash_hint: Some(SYNTHETIC_INFOHASH.to_string()),
+        });
+        request.source_password = None;
+        request
+    }
+
+    fn torrent_file_request() -> DownloadClientAddRequest {
+        let mut request = test_add_request(TORRENT_DOWNLOAD_ID);
+        request.resolved_download_artifact = Some(ResolvedDownloadArtifact::TorrentFile {
+            bytes: b"d4:infod4:name9:syntheticee".to_vec(),
+            file_name: Some("Synthetic Release.torrent".to_string()),
+            content_type: Some("application/x-bittorrent".to_string()),
+            info_hash_hint: Some(SYNTHETIC_INFOHASH.to_string()),
+        });
+        request.source_password = None;
+        request
+    }
+
+    /// The version read a torrent submission asks for: one that takes
+    /// torrents, or one just older.
+    async fn mount_torrent_support(server: &MockServer, supported: bool) {
+        let version = if supported { "0.17.6" } else { "0.17.5" };
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"data": {"version": version}})),
+            )
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+
+    async fn mount_submit_torrent(server: &MockServer, status: &str, expected_calls: u64) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("mutation SubmitTorrent"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "submitTorrent": {
+                    "accepted": status != "DUPLICATE",
+                    "status": status,
+                    "clientRequestId": TORRENT_DOWNLOAD_ID,
+                    "torrent": { "id": 91, "infohashV1": SYNTHETIC_INFOHASH }
+                }}
+            })))
+            .expect(expected_calls)
+            .mount(server)
+            .await;
+    }
+
+    fn submit_torrent_body(bodies: &[String]) -> serde_json::Value {
+        let body = bodies
+            .iter()
+            .find(|body| body.contains("mutation SubmitTorrent"))
+            .expect("a SubmitTorrent request");
+        serde_json::from_str(body).expect("a JSON SubmitTorrent request")
+    }
+
+    #[tokio::test]
+    async fn magnet_submit_sends_identity_category_and_stop_policy() {
+        let server = MockServer::start().await;
+        mount_torrent_support(&server, true).await;
+        mount_submit_torrent(&server, "ACCEPTED", 1).await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+        let mut request = magnet_request();
+        request.seed_goal_ratio = Some(1.5);
+        request.seed_goal_seconds = Some(3601);
+
+        let result = client
+            .submit_download(&request)
+            .await
+            .expect("an accepted magnet");
+
+        assert_eq!(result.job_id, "91");
+        assert_eq!(result.client_type, "weaver");
+        assert_eq!(result.info_hash.as_deref(), Some(SYNTHETIC_INFOHASH));
+        let bodies = request_bodies(&server).await;
+        assert_eq!(bodies.len(), 2, "one version read, one submit");
+        assert!(bodies[0].contains("query VersionCompat"));
+        let body = submit_torrent_body(&bodies);
+        assert_eq!(
+            body["variables"],
+            json!({ "input": {
+                "source": {
+                    "magnet": format!("magnet:?xt=urn:btih:{SYNTHETIC_INFOHASH}&dn=Synthetic")
+                },
+                "category": "movies",
+                "seeding": {
+                    "ratioGoal": { "state": "SET", "value": 1.5 },
+                    "seedTimeGoalMinutes": { "state": "SET", "value": 61 },
+                    "action": { "state": "SET", "value": "STOP" }
+                },
+                "attributes": [
+                    { "key": "*scryer_title_id", "value": "title-1" },
+                    { "key": "*scryer_facet", "value": "movie" },
+                    { "key": "*scryer_import_purpose", "value": "standard" },
+                    { "key": "*scryer_download_id", "value": TORRENT_DOWNLOAD_ID },
+                ],
+                "clientRequestId": TORRENT_DOWNLOAD_ID,
+            }})
+        );
+    }
+
+    #[tokio::test]
+    async fn torrent_file_submit_uploads_the_metainfo_as_multipart() {
+        let server = MockServer::start().await;
+        mount_torrent_support(&server, true).await;
+        mount_submit_torrent(&server, "ACCEPTED", 1).await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        let result = client
+            .submit_download(&torrent_file_request())
+            .await
+            .expect("an accepted torrent file");
+
+        assert_eq!(result.job_id, "91");
+        let bodies = request_bodies(&server).await;
+        let body = bodies
+            .iter()
+            .find(|body| body.contains("mutation SubmitTorrent"))
+            .expect("a SubmitTorrent request");
+        assert!(body.contains(r#"{"0":["variables.input.source.metainfoUpload"]}"#));
+        assert!(body.contains(r#""source":{"metainfoUpload":null}"#));
+        assert!(body.contains(&format!(r#""clientRequestId":"{TORRENT_DOWNLOAD_ID}""#)));
+        assert!(body.contains(r#"filename="Synthetic Release.torrent""#));
+        assert!(body.contains("application/x-bittorrent"));
+        assert!(body.contains("d4:infod4:name9:syntheticee"));
+    }
+
+    #[tokio::test]
+    async fn submit_torrent_status_decides_the_outcome() {
+        for (status, expected) in [
+            ("ACCEPTED", "ok"),
+            ("IDEMPOTENT_REPLAY", "ok"),
+            ("DUPLICATE", "rejected"),
+            ("A_STATUS_FROM_A_NEWER_WEAVER", "unavailable"),
+        ] {
+            let server = MockServer::start().await;
+            mount_torrent_support(&server, true).await;
+            mount_submit_torrent(&server, status, 1).await;
+            let client = WeaverDownloadClient::new(server.uri(), None);
+            let outcome = client.submit_download(&magnet_request()).await;
+            match (expected, &outcome) {
+                ("ok", Ok(result)) => assert_eq!(result.job_id, "91", "{status}"),
+                ("rejected", Err(AppError::DownloadSubmitRejected(_))) => {}
+                ("unavailable", Err(AppError::DownloadSubmitUnavailable(_))) => {}
+                _ => panic!("{status}: expected {expected}, got {outcome:?}"),
+            }
+        }
+    }
+
+    // A Weaver older than torrents need is refused a torrent with the coded
+    // version reason, and nothing of the torrent is sent.
+    #[tokio::test]
+    async fn a_weaver_without_torrents_is_never_sent_a_torrent() {
+        let server = MockServer::start().await;
+        mount_torrent_support(&server, false).await;
+        mount_submit_torrent(&server, "ACCEPTED", 0).await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        let error = client
+            .submit_download(&magnet_request())
+            .await
+            .expect_err("no torrents on this Weaver");
+
+        assert_version_refusal(&error, Some("0.17.5"));
+        // The version read is all that is sent.
+        assert_eq!(request_bodies(&server).await.len(), 1);
+    }
+
+    fn request_with_goals(
+        ratio: Option<f64>,
+        seconds: Option<i64>,
+        tracker_ratio: Option<f64>,
+        tracker_minutes: Option<i64>,
+    ) -> DownloadClientAddRequest {
+        let mut request = magnet_request();
+        request.seed_goal_ratio = ratio;
+        request.seed_goal_seconds = seconds;
+        request.tracker_min_seed_ratio = tracker_ratio;
+        request.tracker_min_seed_time_minutes = tracker_minutes;
+        request
+    }
+
+    #[test]
+    fn seeding_policy_leaves_missing_goals_to_inherit_and_always_stops() {
+        assert_eq!(
+            super::weaver_seeding_policy_input(&request_with_goals(None, None, None, None)),
+            json!({ "action": { "state": "SET", "value": "STOP" } })
+        );
+        // Scryer's goal wins over the tracker minimum on each axis.
+        assert_eq!(
+            super::weaver_seeding_policy_input(&request_with_goals(
+                Some(2.0),
+                Some(60),
+                Some(1.0),
+                Some(600)
+            )),
+            json!({
+                "ratioGoal": { "state": "SET", "value": 2.0 },
+                "seedTimeGoalMinutes": { "state": "SET", "value": 1 },
+                "action": { "state": "SET", "value": "STOP" }
+            })
+        );
+        // With no goal, the tracker minimum is the term.
+        assert_eq!(
+            super::weaver_seeding_policy_input(&request_with_goals(
+                None,
+                None,
+                Some(1.0),
+                Some(600)
+            )),
+            json!({
+                "ratioGoal": { "state": "SET", "value": 1.0 },
+                "seedTimeGoalMinutes": { "state": "SET", "value": 600 },
+                "action": { "state": "SET", "value": "STOP" }
+            })
+        );
+        // Seconds round up to whole minutes, so a goal is never cut short.
+        let policy =
+            super::weaver_seeding_policy_input(&request_with_goals(None, Some(61), None, None));
+        assert_eq!(policy["seedTimeGoalMinutes"]["value"], json!(2));
+        assert!(policy.get("ratioGoal").is_none());
+        // The season-pack minimum applies to a season pack.
+        let mut season_pack = request_with_goals(None, None, Some(1.0), Some(600));
+        season_pack.season_pack = Some(true);
+        season_pack.season_pack_seed_ratio = Some(3.0);
+        season_pack.season_pack_seed_time_minutes = Some(1440);
+        let policy = super::weaver_seeding_policy_input(&season_pack);
+        assert_eq!(policy["ratioGoal"]["value"], json!(3.0));
+        assert_eq!(policy["seedTimeGoalMinutes"]["value"], json!(1440));
+    }
+
+    fn torrent_job(
+        state: &str,
+        private: bool,
+        goal_met: bool,
+        content_ready: bool,
+    ) -> WeaverQueueItem {
+        serde_json::from_value(json!({
+            "id": 91,
+            "name": "Synthetic.Torrent",
+            "state": state,
+            "error": null,
+            "progressPercent": 100.0,
+            "totalBytes": 4096,
+            "category": "movies",
+            "attributes": [
+                { "key": "*scryer_title_id", "value": "title-1" },
+                { "key": "*scryer_download_id", "value": TORRENT_DOWNLOAD_ID }
+            ],
+            "clientRequestId": TORRENT_DOWNLOAD_ID,
+            "outputDir": null,
+            "createdAt": "2026-01-01T00:00:00Z",
+            "completedAt": null,
+            "attention": null,
+            "protocol": "TORRENT",
+            "torrent": {
+                "id": 91,
+                "infohashV1": SYNTHETIC_INFOHASH,
+                "private": private,
+                "ratio": 0.75,
+                "uploadedBytes": 3072,
+                "seedingSeconds": 600,
+                "completedAt": "2026-01-01T01:00:00Z",
+                "storageDir": "/downloads/torrents/Synthetic.Torrent",
+                "seedingGoalMet": goal_met,
+                "contentReady": content_ready
+            }
+        }))
+        .expect("a torrent queue row")
+    }
+
+    #[test]
+    fn torrent_rows_map_to_the_seeding_snapshot() {
+        for (private, goal_met) in [(true, false), (false, true), (true, true), (false, false)] {
+            let item = weaver_item_to_queue_item(&torrent_job("SEEDING", private, goal_met, true));
+            let seeding = item
+                .seeding
+                .expect("a torrent carries its seeding observation");
+            assert_eq!(seeding.is_private, Some(private));
+            assert_eq!(seeding.can_remove, Some(goal_met));
+            assert_eq!(
+                seeding.can_move_files,
+                Some(false),
+                "files never move while seeding"
+            );
+            assert_eq!(seeding.seed_ratio, Some(0.75));
+            assert_eq!(seeding.seed_time_seconds, Some(600));
+            assert_eq!(seeding.uploaded_bytes, Some(3072));
+            assert_eq!(item.state, DownloadQueueState::Completed);
+        }
+        // Content not ready yet: not completed, whatever the torrent state.
+        let item = weaver_item_to_queue_item(&torrent_job("SEEDING", false, false, false));
+        assert_ne!(item.state, DownloadQueueState::Completed);
+        let item =
+            weaver_item_to_queue_item(&torrent_job("FETCHING_METADATA", false, false, false));
+        assert_eq!(item.state, DownloadQueueState::Queued);
+        let item = weaver_item_to_queue_item(&torrent_job("CHECKING_FILES", false, false, false));
+        assert_eq!(item.state, DownloadQueueState::Verifying);
+        let item = weaver_item_to_queue_item(&torrent_job("STALLED", false, false, false));
+        assert_eq!(item.state, DownloadQueueState::Downloading);
+        // An NZB job carries no seeding observation.
+        let mut nzb = torrent_job("DOWNLOADING", false, false, false);
+        nzb.protocol = Some(super::WeaverProtocol::Nzb);
+        nzb.torrent = None;
+        assert!(weaver_item_to_queue_item(&nzb).seeding.is_none());
+    }
+
+    #[test]
+    fn a_seeding_torrent_with_ready_content_is_completed_from_its_own_folder() {
+        let completed =
+            super::weaver_torrent_to_completed_download(&torrent_job("SEEDING", true, false, true))
+                .expect("ready content is importable while it seeds");
+        assert_eq!(completed.dest_dir, "/downloads/torrents/Synthetic.Torrent");
+        assert_eq!(completed.download_client_item_id, "91");
+        assert_eq!(completed.client_type, "weaver");
+        assert!(
+            super::weaver_torrent_to_completed_download(&torrent_job(
+                "DOWNLOADING",
+                true,
+                false,
+                false
+            ))
+            .is_none(),
+            "content not ready is never imported"
+        );
+        assert!(
+            super::weaver_torrent_to_completed_download(&torrent_job("FAILED", true, false, true))
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn queue_read_carries_torrent_completions_from_one_request() {
+        let server = MockServer::start().await;
+        let ready = serde_json::to_value(json!({
+            "id": 91, "name": "Synthetic.Torrent", "state": "SEEDING", "error": null,
+            "progressPercent": 100.0, "totalBytes": 4096, "category": null,
+            "attributes": [], "clientRequestId": null, "outputDir": "/downloads/torrents/Synthetic.Torrent",
+            "createdAt": "2026-01-01T00:00:00Z", "attention": null, "protocol": "TORRENT",
+            "torrent": {
+                "id": 91, "infohashV1": SYNTHETIC_INFOHASH, "private": false, "ratio": 0.1,
+                "uploadedBytes": 1, "seedingSeconds": 1, "completedAt": null,
+                "storageDir": "/downloads/torrents/Synthetic.Torrent",
+                "seedingGoalMet": false, "contentReady": true
+            }
+        }))
+        .expect("json");
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [ready] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+        let (items, completed) = client
+            .list_queue_with_torrent_completions()
+            .await
+            .expect("queue read");
+
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].state, DownloadQueueState::Completed);
+        assert_eq!(completed.len(), 1);
+        assert_eq!(completed[0].download_client_item_id, "91");
+        assert_eq!(request_bodies(&server).await.len(), 1);
+    }
+
+    // A Weaver polled without the subscription bridge is read through the
+    // generic completed-download reads. A seeding torrent is in the queue and
+    // not in history, so those reads carry its completed row too.
+    #[tokio::test]
+    async fn unbridged_reads_carry_a_seeding_torrents_completed_row() {
+        let server = MockServer::start().await;
+        let ready: serde_json::Value = serde_json::from_value(json!({
+            "id": 91, "name": "Synthetic.Torrent", "state": "SEEDING", "error": null,
+            "progressPercent": 100.0, "totalBytes": 1000, "category": null,
+            "outputDir": null, "createdAt": "2024-01-01T00:00:00Z",
+            "clientRequestId": null, "attributes": [], "attention": null,
+            "protocol": "TORRENT",
+            "torrent": {
+                "id": 91, "infohashV1": SYNTHETIC_INFOHASH, "private": false, "ratio": 0.1,
+                "uploadedBytes": 1, "seedingSeconds": 1, "completedAt": null,
+                "storageDir": "/downloads/torrents/Synthetic.Torrent",
+                "seedingGoalMet": false, "contentReady": true
+            }
+        }))
+        .expect("json");
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [ready] }
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("historyItems"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "historyItems": [] }
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("historyItem("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "historyItem": null }
+            })))
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+        let (_, completed) =
+            scryer_application::DownloadClient::list_recent_activity_with_completed_with_feedback_scope(
+                &client,
+                100,
+                &scryer_application::DownloadClientFeedbackScope::default(),
+            )
+            .await
+            .expect("snapshot read");
+        let completed = completed.expect("completed rows");
+        assert_eq!(completed.len(), 1);
+        assert_eq!(completed[0].download_client_item_id, "91");
+
+        let listed = scryer_application::DownloadClient::list_completed_downloads(&client)
+            .await
+            .expect("completed listing");
+        assert_eq!(listed.len(), 1);
+
+        let found = scryer_application::DownloadClient::get_completed_download_for_source(
+            &client, "weaver", "weaver", "91",
+        )
+        .await
+        .expect("targeted lookup")
+        .expect("the seeding torrent's row");
+        assert_eq!(found.download_client_item_id, "91");
+
+        // The bridge reads the queue itself; its history read stays history.
+        let (_, history_completed) = client
+            .list_recent_history_with_completed(100)
+            .await
+            .expect("history read");
+        assert!(history_completed.is_empty());
+    }
+
+    // A Weaver older than torrents need is never sent the torrent selection;
+    // the queue is read with the NZB-only document and keeps working.
+    #[tokio::test]
+    async fn queue_read_falls_back_to_the_nzb_document_on_an_older_weaver() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItems("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [{
+                    "id": 42, "name": "Synthetic.Nzb", "state": "DOWNLOADING", "error": null,
+                    "progressPercent": 50.0, "totalBytes": 1000, "category": null,
+                    "outputDir": null, "createdAt": "2024-01-01T00:00:00Z",
+                    "clientRequestId": null, "attributes": [], "attention": null
+                }]}
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.5"));
+
+        let (items, completed) = client
+            .list_queue_with_torrent_completions()
+            .await
+            .expect("the NZB-only read");
+
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].download_client_item_id, "42");
+        assert!(items[0].seeding.is_none());
+        // Every job an NZB-only Weaver holds is Usenet.
+        assert_eq!(
+            items[0].client_job_protocol,
+            Some(ClientJobProtocol::Usenet)
+        );
+        assert!(completed.is_empty());
+    }
+
+    /// The queue read the generic completed reads make for a Weaver that
+    /// takes torrents, answered with an empty queue.
+    async fn mount_empty_torrent_queue(server: &MockServer) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [] }
+            })))
+            .mount(server)
+            .await;
+    }
+
+    async fn mount_version(server: &MockServer, version: &str) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"data": {"version": version}})),
+            )
+            .mount(server)
+            .await;
+    }
+
+    fn assert_version_refusal(error: &AppError, reported: Option<&str>) {
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED),
+            "expected the version refusal, got {error:?}"
+        );
+        let facts = error.refusal_facts();
+        assert!(facts.contains(&scryer_application::RefusalFact::new(
+            crate::error_reasons::WEAVER_REQUIRED_VERSION_FACT,
+            "0.17.6"
+        )));
+        let reported_fact = facts
+            .iter()
+            .find(|fact| fact.key == crate::error_reasons::WEAVER_REPORTED_VERSION_FACT)
+            .map(|fact| fact.value.clone());
+        assert_eq!(
+            reported_fact,
+            reported.map(|value| scryer_application::RefusalFactValue::Text(value.to_string()))
+        );
+    }
+
+    #[test]
+    fn weaver_versions_are_compared_as_release_numbers() {
+        for (reported, takes_torrents) in [
+            (Some("0.17.6"), true),
+            (Some("0.17.10"), true),
+            (Some("0.18.0"), true),
+            (Some("1.0.0"), true),
+            (Some("v0.17.6"), true),
+            (Some("0.17.6+build.7"), true),
+            (Some("0.17.7-rc.1"), true),
+            (Some("0.17.6-rc.1"), false),
+            (Some("0.17.5"), false),
+            (Some("0.9.99"), false),
+            (Some("0.17"), false),
+            (Some("dev"), false),
+            (Some("release-0.17.6"), false),
+            (Some(""), false),
+            (None, false),
+        ] {
+            assert_eq!(
+                super::weaver_version_takes_torrents(reported),
+                takes_torrents,
+                "{reported:?}"
+            );
+            assert_eq!(
+                super::weaver_torrent_refusal(reported).is_none(),
+                takes_torrents,
+                "{reported:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_torrent_refusal_names_both_versions_or_only_the_required_one() {
+        let refusal = super::weaver_torrent_refusal(Some("0.17.5")).expect("too old");
+        assert_version_refusal(&refusal, Some("0.17.5"));
+        assert_eq!(
+            refusal.to_string(),
+            "validation: Torrents need Weaver 0.17.6 or newer; this Weaver reports version 0.17.5"
+        );
+        let refusal = super::weaver_torrent_refusal(None).expect("unknown");
+        assert_version_refusal(&refusal, None);
+    }
+
+    // A connection test never asks for or depends on the version: an older
+    // Weaver still takes NZBs.
+    #[tokio::test]
+    async fn connection_test_passes_a_weaver_older_than_torrents_need() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"data": {"version": "0.17.5"}})),
+            )
+            .expect(0)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query TestConnection"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "systemMetrics": { "bytesDownloaded": 0 } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        assert_eq!(client.test_connection().await.expect("NZBs work"), "weaver");
+    }
+
+    fn nzb_queue_row() -> serde_json::Value {
+        json!({
+            "id": 10002,
+            "name": "Synthetic.Nzb.Row",
+            "state": "DOWNLOADING",
+            "error": null,
+            "progressPercent": 40.0,
+            "totalBytes": 4096,
+            "category": "movies",
+            "attributes": [],
+            "clientRequestId": null,
+            "outputDir": null,
+            "createdAt": "2026-01-01T00:00:00Z",
+            "completedAt": null,
+            "attention": null
+        })
+    }
+
+    async fn mount_nzb_only_queue(server: &MockServer) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItems("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [nzb_queue_row()] }
+            })))
+            .expect(2)
+            .mount(server)
+            .await;
+    }
+
+    async fn version_reads(server: &MockServer) -> usize {
+        request_bodies(server)
+            .await
+            .iter()
+            .filter(|body| body.contains("query VersionCompat"))
+            .count()
+    }
+
+    // An older Weaver is read with the NZB-only queue document: no torrent
+    // selection is sent, its jobs are Usenet, and its version is read once
+    // for both reads.
+    #[tokio::test]
+    async fn an_older_weaver_is_read_with_the_nzb_only_documents() {
+        let server = MockServer::start().await;
+        mount_version(&server, "0.17.5").await;
+        mount_nzb_only_queue(&server).await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        for _ in 0..2 {
+            let items = client.list_queue().await.expect("NZBs are read");
+            assert_eq!(items.len(), 1);
+            assert_eq!(
+                items[0].client_job_protocol,
+                Some(ClientJobProtocol::Usenet)
+            );
+        }
+        assert_eq!(version_reads(&server).await, 1);
+    }
+
+    // A Weaver whose version cannot be read is treated as older: NZBs are
+    // read with the NZB-only document and torrents are refused.
+    #[tokio::test]
+    async fn a_weaver_without_a_readable_version_counts_as_older() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errors": [{ "message": "Cannot query field \"version\" on type \"QueryRoot\"." }]
+            })))
+            .mount(&server)
+            .await;
+        mount_nzb_only_queue(&server).await;
+        mount_submit_torrent(&server, "ACCEPTED", 0).await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        for _ in 0..2 {
+            client.list_queue().await.expect("NZBs are read");
+        }
+        let error = client
+            .submit_download(&magnet_request())
+            .await
+            .expect_err("no torrents without a version");
+        assert_version_refusal(&error, None);
+    }
+
+    // A Weaver that takes torrents is read with the torrent document.
+    #[tokio::test]
+    async fn a_weaver_that_takes_torrents_is_read_with_the_torrent_document() {
+        let server = MockServer::start().await;
+        mount_version(&server, "0.17.6").await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [nzb_queue_row()] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        client.list_queue().await.expect("read");
+        assert_eq!(version_reads(&server).await, 1);
+    }
+
+    /// A version read that is answered, but not with GraphQL: it fails
+    /// without a retry, as a transport failure would after its retries.
+    async fn mount_failed_version_read(server: &MockServer, times: u64) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query VersionCompat"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("<html>proxy error</html>"))
+            .up_to_n_times(times)
+            .mount(server)
+            .await;
+    }
+
+    // Which readings are remembered: an answered version (readable or not)
+    // and a schema without a version field are; a failed read and a refusal
+    // other than the missing field are not, and fall back to the last
+    // version the Weaver reported.
+    #[tokio::test]
+    async fn only_an_answer_about_the_version_is_remembered() {
+        enum Answer {
+            Version(&'static str),
+            NoVersionField,
+            Failed,
+            OtherRefusal,
+        }
+        for (answer, last_known, expected, remembered) in [
+            (Answer::Version("0.17.6"), None, Some("0.17.6"), true),
+            (Answer::Version("dev"), None, Some("dev"), true),
+            (Answer::NoVersionField, Some("0.17.6"), None, true),
+            (Answer::Failed, None, None, false),
+            (Answer::Failed, Some("0.17.6"), Some("0.17.6"), false),
+            (Answer::OtherRefusal, None, None, false),
+            (Answer::OtherRefusal, Some("0.17.6"), Some("0.17.6"), false),
+        ] {
+            let server = MockServer::start().await;
+            match answer {
+                Answer::Version(version) => mount_version(&server, version).await,
+                Answer::NoVersionField => {
+                    Mock::given(method("POST"))
+                        .and(path("/graphql"))
+                        .and(body_string_contains("query VersionCompat"))
+                        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                            "errors": [{ "message": "Unknown field \"version\" on type \"QueryRoot\"." }]
+                        })))
+                        .mount(&server)
+                        .await;
+                }
+                Answer::Failed => mount_failed_version_read(&server, u64::MAX).await,
+                Answer::OtherRefusal => {
+                    Mock::given(method("POST"))
+                        .and(path("/graphql"))
+                        .and(body_string_contains("query VersionCompat"))
+                        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                            "errors": [{
+                                "message": "Synthetic refusal",
+                                "extensions": { "code": "INTERNAL" }
+                            }]
+                        })))
+                        .mount(&server)
+                        .await;
+                }
+            }
+            let client = WeaverDownloadClient::new(server.uri(), None);
+            let endpoint = client.graphql_url.clone();
+            if let Some(version) = last_known {
+                client.versions.put(&endpoint, Some(version.to_string()));
+            }
+            let before = client
+                .versions
+                .entries
+                .lock()
+                .unwrap()
+                .get(&endpoint)
+                .map(|(_, at)| *at);
+
+            assert_eq!(
+                client.reported_version(true).await.as_deref(),
+                expected,
+                "{expected:?} from last known {last_known:?}"
+            );
+            let after = client
+                .versions
+                .entries
+                .lock()
+                .unwrap()
+                .get(&endpoint)
+                .map(|(_, at)| *at);
+            if remembered {
+                assert_ne!(after, before, "the answer is remembered");
+                assert_eq!(
+                    client.versions.get(&endpoint),
+                    Some(expected.map(str::to_string))
+                );
+            } else {
+                assert_eq!(after, before, "a failure is never remembered as a result");
+            }
+        }
+    }
+
+    // With nothing known and a failed read, NZBs are read with the NZB-only
+    // document as before, and the next request reads the version again.
+    #[tokio::test]
+    async fn a_failed_version_read_keeps_nzbs_working_and_is_read_again() {
+        let server = MockServer::start().await;
+        mount_failed_version_read(&server, 1).await;
+        mount_version(&server, "0.17.6").await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItems("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [nzb_queue_row()] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemsWithTorrents"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "queueItems": [nzb_queue_row()] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        let items = client.list_queue().await.expect("NZBs are read");
+        assert_eq!(items.len(), 1);
+        let items = client.list_queue().await.expect("read again");
+        assert_eq!(items.len(), 1);
+        assert_eq!(version_reads(&server).await, 2);
+    }
+
+    // A Weaver that refuses a torrent document was downgraded in place: its
+    // remembered version is dropped, so the next request reads it again.
+    #[tokio::test]
+    async fn a_refused_torrent_document_drops_the_remembered_version() {
+        // The queue and history documents select `protocol` before
+        // `torrent`, so an older Weaver usually names `protocol` first.
+        for field in ["torrent", "protocol"] {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/graphql"))
+                .and(body_string_contains("query QueueItemsWithTorrents"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "errors": [{ "message": format!("Unknown field \"{field}\" on type \"QueueItem\".") }]
+                })))
+                .mount(&server)
+                .await;
+            let client =
+                WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+            let _ = client.list_queue().await;
+            assert_eq!(
+                client.versions.last_known(&client.graphql_url),
+                None,
+                "{field}"
+            );
+        }
+    }
+
+    // A live torrent is removed with `removeTorrent`, under the caller's own
+    // data decision, from either hint; nothing else is sent.
+    #[tokio::test]
+    async fn a_live_torrent_is_removed_with_remove_torrent() {
+        for (is_history, remove_data) in
+            [(false, false), (false, true), (true, false), (true, true)]
+        {
+            let server = MockServer::start().await;
+            mount_live_protocol(&server, 91, Some("TORRENT")).await;
+            Mock::given(method("POST"))
+                .and(path("/graphql"))
+                .and(body_string_contains("mutation RemoveTorrent"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_json(json!({"data": {"removeTorrent": 91}})),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+            let client =
+                WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+            client
+                .delete_queue_item("91", is_history, remove_data)
+                .await
+                .expect("the torrent is removed");
+
+            let bodies = request_bodies(&server).await;
+            assert_eq!(bodies.len(), 2);
+            let remove: serde_json::Value =
+                serde_json::from_str(&bodies[1]).expect("a JSON RemoveTorrent request");
+            assert_eq!(
+                remove["variables"],
+                json!({ "id": 91, "deleteFiles": remove_data })
+            );
+        }
+    }
+
+    // A Weaver older than torrents need is not asked for the protocol; the
+    // delete takes the NZB path it always took.
+    #[tokio::test]
+    async fn a_delete_on_a_weaver_without_torrents_cancels_as_before() {
+        let server = MockServer::start().await;
+        mount_version(&server, "0.17.5").await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemProtocol"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("mutation CancelQueueItem"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "cancelQueueItem": { "success": true } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("mutation RemoveTorrent"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+
+        client
+            .delete_queue_item("10002", false, false)
+            .await
+            .expect("cancelled as before");
+    }
+
+    // A protocol read that fails for any other reason fails the delete:
+    // nothing is removed on a guess.
+    #[tokio::test]
+    async fn an_unreadable_protocol_fails_the_delete_closed() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query QueueItemProtocol"))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+        client
+            .delete_queue_item("10002", false, true)
+            .await
+            .expect_err("no removal without knowing the protocol");
+        assert!(
+            request_bodies(&server)
+                .await
+                .iter()
+                .all(|body| body.contains("query QueueItemProtocol")),
+            "nothing but the protocol read is sent"
+        );
+    }
+
+    fn history_row(protocol: Option<&str>) -> serde_json::Value {
+        let mut row = json!({
+            "id": 4242,
+            "name": "Synthetic.Protocol.Row",
+            "state": "COMPLETE",
+            "error": null,
+            "progressPercent": 100.0,
+            "totalBytes": 4096,
+            "category": "movies",
+            "attributes": [],
+            "clientRequestId": null,
+            "outputDir": "/downloads/complete/Synthetic.Protocol.Row",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "completedAt": "2026-01-01T00:10:00Z",
+            "attention": null
+        });
+        if let Some(protocol) = protocol {
+            row["protocol"] = json!(protocol);
+        }
+        row
+    }
+
+    // Weaver states each row's protocol to Scryer: an NZB row is Usenet, a
+    // torrent row a torrent, and a row that names none (or a protocol a newer
+    // Weaver added) says nothing. A row read from an NZB-only Weaver is Usenet.
+    #[test]
+    fn weaver_rows_report_their_protocol_to_scryer() {
+        let row = |protocol| -> WeaverQueueItem {
+            serde_json::from_value(history_row(protocol)).expect("a history row")
+        };
+        assert_eq!(
+            weaver_item_to_queue_item(&row(Some("NZB"))).client_job_protocol,
+            Some(ClientJobProtocol::Usenet)
+        );
+        assert_eq!(
+            weaver_item_to_queue_item(&row(None)).client_job_protocol,
+            None
+        );
+        assert_eq!(
+            weaver_item_to_queue_item(&nzb_only(row(None))).client_job_protocol,
+            Some(ClientJobProtocol::Usenet)
+        );
+        let torrent = torrent_job("COMPLETE", false, true, true);
+        assert_eq!(
+            weaver_item_to_queue_item(&torrent).client_job_protocol,
+            Some(ClientJobProtocol::Torrent)
+        );
+        let completed = weaver_item_to_completed_download(&row(Some("NZB")))
+            .expect("a complete row is a completed download");
+        assert_eq!(
+            completed.client_job_protocol,
+            Some(ClientJobProtocol::Usenet)
+        );
+    }
+
+    // A Weaver with torrents answers history with each row's protocol.
+    #[tokio::test]
+    async fn history_from_a_weaver_with_torrents_carries_each_rows_protocol() {
+        let server = MockServer::start().await;
+        mount_empty_torrent_queue(&server).await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query HistoryItemsWithProtocol"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "historyItems": [history_row(Some("NZB"))] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.6"));
+
+        let downloads = client
+            .list_completed_downloads()
+            .await
+            .expect("completed downloads load");
+
+        assert_eq!(downloads.len(), 1);
+        assert_eq!(
+            downloads[0].client_job_protocol,
+            Some(ClientJobProtocol::Usenet)
+        );
+    }
+
+    // A Weaver older than torrents need is never asked for `protocol`:
+    // history is read with the NZB-only document, and every row is Usenet.
+    #[tokio::test]
+    async fn every_history_row_of_an_nzb_only_weaver_is_usenet() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query HistoryItemsWithProtocol"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains("query HistoryItems("))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "historyItems": [history_row(None)] }
+            })))
+            .mount(&server)
+            .await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.5"));
+
+        let history = client.list_history().await.expect("history loads");
+        assert_eq!(history.len(), 1);
+        assert_eq!(
+            history[0].client_job_protocol,
+            Some(ClientJobProtocol::Usenet)
+        );
+        let downloads = client
+            .list_completed_downloads()
+            .await
+            .expect("completed downloads load");
+        assert_eq!(downloads.len(), 1);
+        assert_eq!(
+            downloads[0].client_job_protocol,
+            Some(ClientJobProtocol::Usenet)
         );
     }
 }

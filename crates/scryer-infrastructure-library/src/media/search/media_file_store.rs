@@ -19,6 +19,7 @@ use serde_json::Value as JsonValue;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
@@ -69,23 +70,34 @@ macro_rules! hash_column_kept_while_unchanged {
     };
 }
 
-const INSERT_MEDIA_FILE_SQL: &str = concat!(
-    "INSERT INTO media_files
+macro_rules! insert_media_file_values {
+    () => {
+        "INSERT INTO media_files
      (id, title_id, file_path, size_bytes, announced_size_bytes, role, quality_id, scan_status, created_at,
       source_signature_scheme, source_signature_value,
       scene_name, release_group, source_type, resolution,
       video_codec_parsed, audio_codec_parsed, audio_channels_parsed,
       acquisition_score, scoring_log,
       indexer_source, grabbed_release_title, grabbed_at,
-      edition, original_file_path, release_hash, release_listing_json)
+      edition, original_file_path, release_hash, release_listing_json, arr_file_evidence)
      VALUES ({}, {}, {}, {}, {}, {}, {}, 'imported', {},
              {}, {},
              {}, {}, {}, {},
              {}, {}, {},
              {}, {},
              {}, {}, {},
-             {}, {}, {}, {})
-     ON CONFLICT(file_path) DO UPDATE SET
+             {}, {}, {}, {}, {})"
+    };
+}
+
+const INSERT_MEDIA_FILE_IF_MISSING_SQL: &str = concat!(
+    insert_media_file_values!(),
+    " ON CONFLICT(file_path) DO NOTHING RETURNING id",
+);
+
+const INSERT_MEDIA_FILE_SQL: &str = concat!(
+    insert_media_file_values!(),
+    " ON CONFLICT(file_path) DO UPDATE SET
         title_id = excluded.title_id,
         size_bytes = excluded.size_bytes,
         announced_size_bytes = excluded.announced_size_bytes,
@@ -109,7 +121,8 @@ const INSERT_MEDIA_FILE_SQL: &str = concat!(
         edition = excluded.edition,
         original_file_path = COALESCE(excluded.original_file_path, media_files.original_file_path),
         release_hash = excluded.release_hash,
-        release_listing_json = excluded.release_listing_json,",
+        release_listing_json = excluded.release_listing_json,
+        arr_file_evidence = excluded.arr_file_evidence,",
     hash_column_kept_while_unchanged!("full_blake3"),
     ",",
     hash_column_kept_while_unchanged!("move_crc"),
@@ -213,6 +226,13 @@ fn media_file_insert_args(
         SqlArg::OptText(input.original_file_path.clone()),
         SqlArg::OptText(input.release_hash.clone()),
         SqlArg::OptText(input.release_listing_json.clone()),
+        SqlArg::OptText(
+            input
+                .arr_file_evidence
+                .as_deref()
+                .map(canonical_json_text)
+                .transpose()?,
+        ),
     ])
 }
 
@@ -1045,37 +1065,28 @@ impl MediaFileStore {
     async fn list_title_episode_progress_summaries_statement(
         &self,
         title_ids: &[String],
+        aired_through: &str,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>> {
         if title_ids.is_empty() {
             return Ok(Vec::new());
         }
 
-        let dialect = dialect_for_datastore(&self.datastore);
         let placeholders = placeholders(title_ids.len());
-        let sql = format!(
-            "SELECT e.title_id,
-                    COUNT(DISTINCT e.id) AS total_episodes,
-                    COUNT(DISTINCT CASE WHEN {} THEN e.id END) AS monitored_episodes,
-                    COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL THEN e.id END) AS owned_episodes
-             FROM episodes e
-             INNER JOIN collections c ON c.id = e.collection_id
-             LEFT JOIN file_episode_map fem ON fem.episode_id = e.id
-             LEFT JOIN media_files mf ON mf.id = fem.file_id AND {} AND fem.role = 'primary' AND mf.scan_status <> 'review_required'
-             WHERE e.title_id IN ({placeholders})
-               AND c.collection_type <> 'specials'
-               AND c.collection_index <> '0'
-               AND trim(COALESCE(e.title, '')) <> ''
-               AND upper(trim(e.title)) NOT IN ('TBA', 'TBD')
-               AND trim(COALESCE(e.air_date, '')) <> ''
-             GROUP BY e.title_id",
-            bool_column_is_true(dialect, "e.monitored"),
-            live_media_file_predicate(dialect, "mf")
+        let episode_rows = episode_progress_rows_sql(
+            dialect_for_datastore(&self.datastore),
+            "e.title_id",
+            "LEFT JOIN collections c ON c.id = e.collection_id",
+            "c.collection_type <> 'specials' AND c.collection_index <> '0' AND ",
+            &format!("e.title_id IN ({placeholders})"),
         );
-        let args = title_ids
-            .iter()
-            .cloned()
-            .map(SqlArg::Text)
-            .collect::<Vec<_>>();
+        let sql = format!(
+            "SELECT episode.owner_id AS title_id,
+                    {EPISODE_PROGRESS_COUNTS}
+               FROM ({episode_rows}) episode
+              GROUP BY episode.owner_id"
+        );
+        let mut args = vec![SqlArg::Text(aired_through.to_string())];
+        args.extend(title_ids.iter().cloned().map(SqlArg::Text));
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
             .iter()
@@ -1085,10 +1096,85 @@ impl MediaFileStore {
                     owned_episodes: row.i64("owned_episodes")?,
                     monitored_episodes: row.i64("monitored_episodes")?,
                     total_episodes: row.i64("total_episodes")?,
+                    episodes_on_disk: row.i64("episodes_on_disk")?,
+                    episodes_expected: row.i64("episodes_expected")?,
+                    episode_records_total: row.i64("episode_records_total")?,
                 })
             })
             .collect()
     }
+
+    /// Title-id chunks for a statement that binds the aired-through day ahead
+    /// of the ids.
+    fn episode_progress_title_id_statements<'a>(
+        &self,
+        title_ids: &'a [String],
+    ) -> (Cow<'a, [String]>, usize) {
+        id_list_statements(
+            title_ids,
+            1,
+            1,
+            max_binds(&self.datastore.read_exec()),
+            EPISODE_AVAILABILITY_ID_CHUNK,
+        )
+    }
+}
+
+/// The episode progress counts over [`episode_progress_rows_sql`] rows.
+///
+/// `episodes_on_disk`, `episodes_expected` and `episode_records_total` read
+/// every episode: an episode is expected once it is monitored and has aired,
+/// or as soon as it has a file. `owned_episodes`, `monitored_episodes` and
+/// `total_episodes` read only the `countable` episodes.
+const EPISODE_PROGRESS_COUNTS: &str = "COUNT(*) AS episode_records_total,
+                    COALESCE(SUM(episode.has_file), 0) AS episodes_on_disk,
+                    COALESCE(SUM(CASE WHEN episode.has_file = 1
+                                        OR (episode.monitored = 1 AND episode.aired = 1)
+                                      THEN 1 ELSE 0 END), 0) AS episodes_expected,
+                    COALESCE(SUM(episode.countable), 0) AS total_episodes,
+                    COALESCE(SUM(episode.countable * episode.monitored), 0) AS monitored_episodes,
+                    COALESCE(SUM(episode.countable * episode.has_file), 0) AS owned_episodes";
+
+/// One row per episode the `scope` keeps, with the flags the progress counts
+/// add up. `owner_id` is `owner`, the column the caller groups on.
+///
+/// The aired-through day is the statement's first bind. An episode is aired
+/// when it has a full air date whose day is on or before it; a year or a
+/// month alone has not aired. A file counts when it is a live
+/// primary file not awaiting review; it is asked as EXISTS, so an episode with
+/// several files is still one row. `countable` leaves out unnamed, TBA and
+/// undated placeholder episodes, and whatever `countable_prefix` adds.
+fn episode_progress_rows_sql(
+    dialect: SqlDialect,
+    owner: &str,
+    join: &str,
+    countable_prefix: &str,
+    scope: &str,
+) -> String {
+    format!(
+        "SELECT {owner} AS owner_id,
+                CASE WHEN {monitored} THEN 1 ELSE 0 END AS monitored,
+                CASE WHEN {aired} THEN 1 ELSE 0 END AS aired,
+                CASE WHEN EXISTS (
+                     SELECT 1
+                       FROM file_episode_map fem
+                       JOIN media_files mf ON mf.id = fem.file_id
+                      WHERE fem.episode_id = e.id
+                        AND fem.role = 'primary'
+                        AND mf.scan_status <> 'review_required'
+                        AND {live_file}
+                ) THEN 1 ELSE 0 END AS has_file,
+                CASE WHEN {countable_prefix}trim(COALESCE(e.title, '')) <> ''
+                      AND upper(trim(e.title)) NOT IN ('TBA', 'TBD')
+                      AND trim(COALESCE(e.air_date, '')) <> ''
+                     THEN 1 ELSE 0 END AS countable
+           FROM episodes e
+           {join}
+          WHERE {scope}",
+        monitored = bool_column_is_true(dialect, "e.monitored"),
+        aired = episode_aired_by_sql("e", "{}"),
+        live_file = live_media_file_predicate(dialect, "mf"),
+    )
 }
 
 #[async_trait]
@@ -1200,6 +1286,171 @@ impl MediaFileRepository for MediaFileStore {
             let file_path = file_path.clone();
             Box::pin(async move { insert_media_file_tx(tx, &file_path, &args).await })
         })
+        .await
+    }
+
+    async fn insert_scanned_media_file_if_missing(
+        &self,
+        input: &InsertMediaFileInput,
+        verified_episode_ids: &[String],
+    ) -> AppResult<Option<String>> {
+        let id = Id::new().0;
+        let args = media_file_insert_args(&self.datastore, input, &id)?;
+        let title_id = input.title_id.clone();
+        let mut episode_ids = verified_episode_ids.to_vec();
+        episode_ids.sort_unstable();
+        episode_ids.dedup();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "insert_scanned_media_file_if_missing",
+            move |tx| {
+                let args = args.clone();
+                let title_id = title_id.clone();
+                let episode_ids = episode_ids.clone();
+                Box::pin(async move {
+                    let Some(row) = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        INSERT_MEDIA_FILE_IF_MISSING_SQL,
+                        &args,
+                    )
+                    .await?
+                    else {
+                        return Ok(None);
+                    };
+                    let file_id = row.text("id")?;
+                    for episode_batch in episode_ids.chunks(256) {
+                        let mut args = vec![
+                            SqlArg::Text(file_id.clone()),
+                            SqlArg::Text(title_id.clone()),
+                        ];
+                        args.extend(episode_batch.iter().cloned().map(SqlArg::Text));
+                        let placeholders = vec!["{}"; episode_batch.len()].join(", ");
+                        let linked = SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "INSERT INTO file_episode_map (file_id, episode_id)
+                                 SELECT {{}}, id FROM episodes
+                                 WHERE title_id = {{}} AND id IN ({placeholders})"
+                            ),
+                            &args,
+                        )
+                        .await?;
+                        if linked != episode_batch.len() as u64 {
+                            return Err(AppError::Repository(
+                                "verified scan episodes changed before the file could be linked"
+                                    .into(),
+                            ));
+                        }
+                    }
+                    Ok(Some(file_id))
+                })
+            },
+        )
+        .await
+    }
+
+    async fn attach_arr_evidence_to_scanned_media_files(
+        &self,
+        title_id: &str,
+        files: &[(String, InsertMediaFileInput)],
+    ) -> AppResult<Vec<String>> {
+        #[derive(serde::Serialize)]
+        struct Adoption<'a> {
+            file_id: &'a str,
+            file_path: &'a str,
+            size_bytes: i64,
+            scene_name: Option<&'a str>,
+            release_group: Option<&'a str>,
+            edition: Option<&'a str>,
+            source_type: Option<&'a str>,
+            quality_label: Option<&'a str>,
+            resolution: Option<&'a str>,
+            evidence: &'a scryer_application::ArrFileEvidence,
+        }
+        let rows: Vec<_> = files
+            .iter()
+            .filter_map(|(id, input)| {
+                Some(Adoption {
+                    file_id: id,
+                    file_path: &input.file_path,
+                    size_bytes: input.size_bytes,
+                    scene_name: input.scene_name.as_deref(),
+                    release_group: input.release_group.as_deref(),
+                    edition: input.edition.as_deref(),
+                    source_type: input.source_type.as_deref(),
+                    quality_label: input.quality_label.as_deref(),
+                    resolution: input.resolution.as_deref(),
+                    evidence: input.arr_file_evidence.as_deref()?,
+                })
+            })
+            .collect();
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let (incoming, release_only, full_evidence) = match dialect_for_datastore(&self.datastore) {
+            SqlDialect::Sqlite => (
+                "SELECT json_extract(value, '$.file_id') AS file_id,
+                        json_extract(value, '$.file_path') AS file_path,
+                        json_extract(value, '$.size_bytes') AS size_bytes,
+                        json_extract(value, '$.scene_name') AS scene_name,
+                        json_extract(value, '$.release_group') AS release_group,
+                        json_extract(value, '$.edition') AS edition,
+                        json_extract(value, '$.source_type') AS source_type,
+                        json_extract(value, '$.quality_label') AS quality_label,
+                        json_extract(value, '$.resolution') AS resolution,
+                        json_extract(value, '$.evidence') AS evidence
+                 FROM json_each({})",
+                "json_remove(incoming.evidence, '$.media', '$.atmos')",
+                "incoming.evidence",
+            ),
+            SqlDialect::Postgres => (
+                "SELECT * FROM jsonb_to_recordset(CAST({} AS jsonb)) AS entry(
+                    file_id TEXT, file_path TEXT, size_bytes BIGINT, scene_name TEXT,
+                    release_group TEXT, edition TEXT, source_type TEXT, quality_label TEXT,
+                    resolution TEXT, evidence JSONB)",
+                "(incoming.evidence - 'media' - 'atmos')::text",
+                "incoming.evidence::text",
+            ),
+        };
+        let query = format!(
+            "WITH incoming AS ({incoming})
+             UPDATE media_files AS media SET
+               scene_name = COALESCE(NULLIF(media.scene_name, ''), incoming.scene_name, media.scene_name),
+               release_group = COALESCE(NULLIF(media.release_group, ''), incoming.release_group, media.release_group),
+               edition = COALESCE(NULLIF(media.edition, ''), incoming.edition, media.edition),
+               source_type = COALESCE(NULLIF(media.source_type, ''), incoming.source_type, media.source_type),
+               quality_id = COALESCE(NULLIF(media.quality_id, ''), incoming.quality_label, media.quality_id),
+               resolution = COALESCE(NULLIF(media.resolution, ''), incoming.resolution, media.resolution),
+               arr_file_evidence = CASE
+                   WHEN media.scan_status = 'scanned' OR media.analysis_revision > 0 THEN {release_only}
+                   ELSE {full_evidence}
+               END
+             FROM incoming
+             WHERE media.id = incoming.file_id AND media.title_id = {{}}
+               AND media.file_path = incoming.file_path AND media.size_bytes = incoming.size_bytes
+               AND media.grabbed_release_title IS NULL AND media.indexer_source IS NULL
+               AND media.arr_file_evidence IS NULL
+             RETURNING id"
+        );
+        let args = [
+            SqlArg::Text(canonical_json_text(&rows)?),
+            SqlArg::Text(title_id.to_string()),
+        ];
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "attach_arr_evidence_to_scanned_media_files",
+            move |tx| {
+                let (query, args) = (query.clone(), args.clone());
+                Box::pin(async move {
+                    SqlRuntime::fetch_all(SqlExec::Tx(tx), &query, &args)
+                        .await?
+                        .iter()
+                        .map(|row| row.text("id"))
+                        .collect()
+                })
+            },
+        )
         .await
     }
 
@@ -1430,6 +1681,57 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn list_film_files_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let mut args = vec![SqlArg::Text(title_id.to_string())];
+        let link_predicate = match series_movie_link_id {
+            Some(link_id) => {
+                args.push(SqlArg::Text(link_id.to_string()));
+                "EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
+                          WHERE fsmlm.file_id = mf.id AND fsmlm.series_movie_link_id = {})"
+            }
+            None => {
+                "NOT EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
+                              WHERE fsmlm.file_id = mf.id)"
+            }
+        };
+        let sql = format!(
+            "SELECT {}
+             FROM media_files mf
+             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id = {{}}
+               AND {link_predicate}
+               AND {}
+             ORDER BY mf.created_at DESC",
+            media_file_select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
+            live_media_file_predicate(dialect, "mf")
+        );
+        fetch_media_files(self.datastore.read_exec(), &sql, &args).await
+    }
+
+    async fn title_has_media_files(&self, title_id: &str) -> AppResult<bool> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT 1 AS present
+             FROM media_files mf
+             WHERE mf.title_id = {{}}
+               AND {}
+             LIMIT 1",
+            live_media_file_predicate(dialect, "mf")
+        );
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?
+        .is_some())
+    }
+
     async fn list_primary_file_cutoffs_for_title(
         &self,
         title_id: &str,
@@ -1438,7 +1740,7 @@ impl MediaFileRepository for MediaFileStore {
         let sql = format!(
             "SELECT mf.id, mf.file_path, mf.original_file_path, mf.scene_name,
                     mf.grabbed_release_title, fem.episode_id, {} AS series_movie_link_ids_json,
-                    mf.quality_id, mf.created_at
+                    mf.quality_id, mf.resolution, mf.created_at
              FROM media_files mf
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
              WHERE mf.title_id = {{}} AND {}
@@ -1468,6 +1770,7 @@ impl MediaFileRepository for MediaFileStore {
                     "media_files.series_movie_link_ids_json",
                 ),
                 quality_label: row.opt_text("quality_id")?,
+                resolution: row.opt_text("resolution")?,
                 created_at: row.timestamp_text("created_at")?,
             })
         })
@@ -1913,7 +2216,7 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         title_id: Option<&str>,
     ) -> AppResult<MissingScopeCandidates> {
-        self.list_missing_scope_candidates_for_search(title_id, true)
+        self.list_missing_scope_candidates_for_search(title_id, true, true)
             .await
     }
 
@@ -1921,6 +2224,7 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         title_id: Option<&str>,
         respect_title_monitoring: bool,
+        follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
         let dialect = dialect_for_datastore(&self.datastore);
         let title_monitoring = if respect_title_monitoring || title_id.is_none() {
@@ -2003,6 +2307,22 @@ impl MediaFileRepository for MediaFileStore {
             })
             .collect::<AppResult<Vec<_>>>()?;
 
+        // A series movie that shares its file with a monitored movie title
+        // follows that title's imports instead of searching.
+        let follow_clause = if follow_linked_movies {
+            format!(
+                "AND NOT EXISTS (
+                    SELECT 1 FROM titles film
+                     WHERE film.id = sml.linked_movie_title_id
+                       AND sml.file_link_state = 'linked'
+                       AND {}
+                       AND film.deleted_at IS NULL
+                )",
+                bool_column_is_true(dialect, "film.monitored"),
+            )
+        } else {
+            String::new()
+        };
         // Monitored series-movie links with no linked live file (any role, matching
         // list_series_movie_link_ids_with_files_for_title).
         let link_sql = format!(
@@ -2023,6 +2343,7 @@ impl MediaFileRepository for MediaFileStore {
                      WHERE fsmlm.series_movie_link_id = sml.id
                        AND {live_file}
                 )
+                {follow_clause}
               ORDER BY sml.id",
             bool_column_is_true(dialect, "sml.monitored"),
             title_monitoring,
@@ -2056,12 +2377,14 @@ impl MediaFileRepository for MediaFileStore {
     async fn list_title_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>> {
-        let (title_ids, per_statement) = self.title_id_statements(title_ids);
+        let aired_through = aired_through.format("%Y-%m-%d").to_string();
+        let (title_ids, per_statement) = self.episode_progress_title_id_statements(title_ids);
         let mut summaries = Vec::new();
         for chunk in title_ids.chunks(per_statement) {
             summaries.extend(
-                self.list_title_episode_progress_summaries_statement(chunk)
+                self.list_title_episode_progress_summaries_statement(chunk, &aired_through)
                     .await?,
             );
         }
@@ -2117,40 +2440,37 @@ impl MediaFileRepository for MediaFileStore {
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<CollectionEpisodeProgressSummary>> {
         if title_ids.is_empty() {
             return Ok(Vec::new());
         }
 
         let dialect = dialect_for_datastore(&self.datastore);
+        let aired_through = aired_through.format("%Y-%m-%d").to_string();
         // A collection belongs to one title, so a chunk by title never splits
         // a group.
-        let (title_ids, per_statement) = self.title_id_statements(title_ids);
+        let (title_ids, per_statement) = self.episode_progress_title_id_statements(title_ids);
         let mut summaries = Vec::new();
         for chunk in title_ids.chunks(per_statement) {
             let placeholders = placeholders(chunk.len());
-            // Countable episodes exclude unnamed/TBA/undated placeholder records; the
-            // record total intentionally counts every episode row so callers can tell
-            // "no episodes at all" apart from "only placeholder episodes".
-            let countable = "(trim(COALESCE(e.title, '')) <> ''
-                   AND upper(trim(e.title)) NOT IN ('TBA', 'TBD')
-                   AND trim(COALESCE(e.air_date, '')) <> '')";
-            let sql = format!(
-                "SELECT e.collection_id,
-                        COUNT(DISTINCT e.id) AS episode_records_total,
-                        COUNT(DISTINCT CASE WHEN {countable} THEN e.id END) AS total_episodes,
-                        COUNT(DISTINCT CASE WHEN {countable} AND {} THEN e.id END) AS monitored_episodes,
-                        COUNT(DISTINCT CASE WHEN {countable} AND mf.id IS NOT NULL THEN e.id END) AS owned_episodes
-                 FROM episodes e
-                 LEFT JOIN file_episode_map fem ON fem.episode_id = e.id
-                 LEFT JOIN media_files mf ON mf.id = fem.file_id AND {} AND fem.role = 'primary' AND mf.scan_status <> 'review_required'
-                 WHERE e.title_id IN ({placeholders})
-                   AND e.collection_id IS NOT NULL
-                 GROUP BY e.collection_id",
-                bool_column_is_true(dialect, "e.monitored"),
-                live_media_file_predicate(dialect, "mf")
+            // The record total counts every episode row so callers can tell "no
+            // episodes at all" apart from "only placeholder episodes".
+            let episode_rows = episode_progress_rows_sql(
+                dialect,
+                "e.collection_id",
+                "",
+                "",
+                &format!("e.title_id IN ({placeholders}) AND e.collection_id IS NOT NULL"),
             );
-            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            let sql = format!(
+                "SELECT episode.owner_id AS collection_id,
+                        {EPISODE_PROGRESS_COUNTS}
+                   FROM ({episode_rows}) episode
+                  GROUP BY episode.owner_id"
+            );
+            let mut args = vec![SqlArg::Text(aired_through.clone())];
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
                 summaries.push(CollectionEpisodeProgressSummary {
                     collection_id: row.text("collection_id")?,
@@ -2158,6 +2478,8 @@ impl MediaFileRepository for MediaFileStore {
                     monitored_episodes: row.i64("monitored_episodes")?,
                     total_episodes: row.i64("total_episodes")?,
                     episode_records_total: row.i64("episode_records_total")?,
+                    episodes_on_disk: row.i64("episodes_on_disk")?,
+                    episodes_expected: row.i64("episodes_expected")?,
                 });
             }
         }
@@ -2169,7 +2491,8 @@ impl MediaFileRepository for MediaFileStore {
         file_id: &str,
         analysis: MediaFileAnalysis,
     ) -> AppResult<()> {
-        let update = media_analysis_update(file_id, analysis)?;
+        let update =
+            media_analysis_update(file_id, analysis, dialect_for_datastore(&self.datastore))?;
         SqlRuntime::run_in_transaction(&self.datastore, "update_media_file_analysis", move |tx| {
             let update = update.clone();
             Box::pin(async move { apply_media_analysis_update_tx(tx, &update).await })
@@ -2214,8 +2537,8 @@ impl MediaFileRepository for MediaFileStore {
                 Ok(ids.into_iter().collect::<Vec<_>>())
             })
             .transpose()?;
-        let update = media_analysis_update(&expected.id, analysis)?;
         let dialect = dialect_for_datastore(&self.datastore);
+        let update = media_analysis_update(&expected.id, analysis, dialect)?;
         let query = format!(
             "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
             media_file_select_columns(dialect, "NULL", "mf.role"),
@@ -2741,100 +3064,6 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        if episode_ids.is_empty() {
-            return Ok(false);
-        }
-        let dialect = dialect_for_datastore(&self.datastore);
-        // Postgres takes the episode row lock so two promotions of the same
-        // episode serialize; SQLite already runs every write behind one gate.
-        // A Primary written concurrently by any other path is still refused
-        // by `idx_file_episode_map_one_primary_per_episode`.
-        let lock_episode = format!(
-            "SELECT id FROM episodes WHERE id = {{}} AND title_id = {{}}{}",
-            if matches!(dialect, SqlDialect::Postgres) {
-                " FOR UPDATE"
-            } else {
-                ""
-            }
-        );
-        let title_id = title_id.to_string();
-        let file_id = file_id.to_string();
-        let episode_ids = episode_ids.to_vec();
-        SqlRuntime::run_in_transaction(
-            &self.datastore,
-            "promote_sole_additional_media_file_for_episodes",
-            move |tx| {
-                let lock_episode = lock_episode.clone();
-                let title_id = title_id.clone();
-                let file_id = file_id.clone();
-                let episode_ids = episode_ids.clone();
-                Box::pin(async move {
-                    for episode_id in &episode_ids {
-                        if SqlRuntime::fetch_optional(
-                            SqlExec::Tx(tx),
-                            &lock_episode,
-                            &[
-                                SqlArg::Text(episode_id.clone()),
-                                SqlArg::Text(title_id.clone()),
-                            ],
-                        )
-                        .await?
-                        .is_none()
-                        {
-                            return Ok(false);
-                        }
-                        let links = SqlRuntime::fetch_all(
-                            SqlExec::Tx(tx),
-                            "SELECT fem.file_id, fem.role, mf.title_id
-                               FROM file_episode_map fem
-                               INNER JOIN media_files mf ON mf.id = fem.file_id
-                              WHERE fem.episode_id = {}",
-                            &[SqlArg::Text(episode_id.clone())],
-                        )
-                        .await?;
-                        let [link] = links.as_slice() else {
-                            return Ok(false);
-                        };
-                        if link.text("file_id")? != file_id
-                            || link.text("title_id")? != title_id
-                            || link.text("role")? == "primary"
-                        {
-                            return Ok(false);
-                        }
-                    }
-                    for episode_id in &episode_ids {
-                        let promoted = SqlRuntime::execute(
-                            SqlExec::Tx(tx),
-                            "UPDATE file_episode_map
-                                SET role = 'primary'
-                              WHERE episode_id = {}
-                                AND file_id = {}
-                                AND role <> 'primary'",
-                            &[
-                                SqlArg::Text(episode_id.clone()),
-                                SqlArg::Text(file_id.clone()),
-                            ],
-                        )
-                        .await?;
-                        if promoted != 1 {
-                            return Err(AppError::Repository(format!(
-                                "episode {episode_id} changed while promoting media file {file_id}"
-                            )));
-                        }
-                    }
-                    Ok(true)
-                })
-            },
-        )
-        .await
-    }
-
     async fn replace_media_file_for_upgrade(
         &self,
         old_file_id: &str,
@@ -2997,6 +3226,31 @@ impl MediaFileRepository for MediaFileStore {
             }
         }
         Ok(paths)
+    }
+
+    async fn list_title_media_file_paths_of_size(
+        &self,
+        title_id: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT mf.id, mf.file_path
+             FROM media_files mf
+             WHERE mf.title_id = {{}}
+               AND mf.size_bytes = {{}}
+               AND {}",
+            live_media_file_predicate(dialect, "mf")
+        );
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(title_id.to_string()), SqlArg::I64(size_bytes)],
+        )
+        .await?
+        .into_iter()
+        .map(|row| Ok((row.text("id")?, row.text("file_path")?)))
+        .collect()
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {
@@ -3576,6 +3830,7 @@ async fn apply_media_analysis_update_tx(
 fn media_analysis_update(
     file_id: &str,
     analysis: MediaFileAnalysis,
+    dialect: SqlDialect,
 ) -> AppResult<MediaAnalysisUpdate> {
     let analysis_args = vec![
         SqlArg::Text(file_id.to_string()),
@@ -3584,38 +3839,50 @@ fn media_analysis_update(
         )?)?)),
     ];
     let labels = analysis.derived_labels();
+    let (arr_release_evidence, arr_video_codec) = match dialect {
+        SqlDialect::Sqlite => (
+            "json_remove(arr_file_evidence, '$.media', '$.atmos')",
+            "json_extract(arr_file_evidence, '$.media.video_codec')",
+        ),
+        SqlDialect::Postgres => (
+            "(arr_file_evidence::jsonb - 'media' - 'atmos')::text",
+            "arr_file_evidence::jsonb -> 'media' ->> 'video_codec'",
+        ),
+    };
     Ok(MediaAnalysisUpdate {
         analysis_args,
-        sql: "UPDATE media_files SET
-                resolution = COALESCE({}, resolution),
-                video_codec_parsed = COALESCE({}, video_codec_parsed),
-                audio_codec_parsed = {},
-                audio_channels_parsed = {},
-                video_codec = {},
-                video_width = {},
-                video_height = {},
-                video_bitrate_kbps = {},
-                video_bit_depth = {},
-                video_hdr_format = {},
-                video_frame_rate = {},
-                video_profile = {},
-                audio_codec = {},
-                audio_profile = {},
-                audio_channels = {},
-                audio_bitrate_kbps = {},
-                duration_seconds = {},
-                num_chapters = {},
-                container_format = {},
-                analysis_revision = {},
-                analysis_attempt_revision = {},
-                analysis_attempted_at = {},
+        sql: format!(
+            "UPDATE media_files SET
+                resolution = COALESCE({{}}, resolution),
+                video_codec_parsed = COALESCE({{}}, video_codec_parsed, {arr_video_codec}),
+                arr_file_evidence = {arr_release_evidence},
+                audio_codec_parsed = {{}},
+                audio_channels_parsed = {{}},
+                video_codec = {{}},
+                video_width = {{}},
+                video_height = {{}},
+                video_bitrate_kbps = {{}},
+                video_bit_depth = {{}},
+                video_hdr_format = {{}},
+                video_frame_rate = {{}},
+                video_profile = {{}},
+                audio_codec = {{}},
+                audio_profile = {{}},
+                audio_channels = {{}},
+                audio_bitrate_kbps = {{}},
+                duration_seconds = {{}},
+                num_chapters = {{}},
+                container_format = {{}},
+                analysis_revision = {{}},
+                analysis_attempt_revision = {{}},
+                analysis_attempted_at = {{}},
                 analysis_attempt_status = 'succeeded',
                 analysis_attempt_json = NULL,
                 analysis_attempt_source = NULL,
-                has_multiaudio = {},
+                has_multiaudio = {{}},
                 scan_status = 'scanned'
-             WHERE id = {}"
-            .to_string(),
+             WHERE id = {{}}"
+        ),
         args: vec![
             SqlArg::OptText(labels.resolution),
             SqlArg::OptText(labels.video_codec.as_ref().map(ToString::to_string)),
@@ -3672,7 +3939,8 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.video_codec_parsed, mf.audio_codec_parsed, mf.audio_channels_parsed,
             mf.acquisition_score, mf.scoring_log,
             mf.indexer_source, mf.grabbed_release_title, mf.grabbed_at,
-            mf.edition, mf.original_file_path, mf.release_hash, mf.release_listing_json",
+            mf.edition, mf.original_file_path, mf.release_hash, mf.release_listing_json,
+            mf.arr_file_evidence",
     )
 }
 
@@ -3875,7 +4143,8 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
         subtitle_codecs,
         subtitle_streams,
         ..title_media_file_columns(row, analysis_attempt)?
-    })
+    }
+    .with_arr_media_fallback())
 }
 
 /// What a file's stored analysis contributes to a decoded media file row.
@@ -4098,7 +4367,8 @@ impl MediaFileRowDecoder {
             subtitle_codecs: analysis.subtitle_codecs.clone(),
             subtitle_streams: analysis.subtitle_streams.clone(),
             ..title_media_file_columns(row, analysis_attempt)?
-        })
+        }
+        .with_arr_media_fallback())
     }
 }
 
@@ -4165,6 +4435,12 @@ fn title_media_file_columns(
         original_file_path: row.opt_text("original_file_path")?,
         release_hash: row.opt_text("release_hash")?,
         release_listing_json: row.opt_text("release_listing_json")?,
+        arr_file_evidence: row
+            .opt_text("arr_file_evidence")?
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(repo_err)?,
         ..Default::default()
     })
 }
@@ -4408,6 +4684,59 @@ mod tests {
         assert!(files.list_media_file_paths(&[]).await.unwrap().is_empty());
     }
 
+    /// Only the title's own live files of the asked size are read, each once.
+    #[tokio::test]
+    async fn title_media_file_paths_of_a_size_are_the_titles_files_of_that_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("sizes.db").to_string_lossy())
+            .await
+            .unwrap();
+        for title in ["selected", "other"] {
+            title_store(&services)
+                .create(make_test_series_title(title))
+                .await
+                .unwrap();
+        }
+        let files = media_file_store(&services);
+        let mut ids = Vec::new();
+        for (title, name, size) in [
+            ("selected", "same-a", 4096),
+            ("selected", "same-b", 4096),
+            ("selected", "bigger", 8192),
+            ("other", "same-other", 4096),
+        ] {
+            ids.push(
+                files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id: title.into(),
+                        file_path: format!("/synthetic/{name}.mkv"),
+                        size_bytes: size,
+                        ..Default::default()
+                    })
+                    .await
+                    .unwrap(),
+            );
+        }
+        let mut paths = files
+            .list_title_media_file_paths_of_size("selected", 4096)
+            .await
+            .unwrap();
+        paths.sort();
+        let mut expected = vec![
+            (ids[0].clone(), "/synthetic/same-a.mkv".to_string()),
+            (ids[1].clone(), "/synthetic/same-b.mkv".to_string()),
+        ];
+        expected.sort();
+        assert_eq!(paths, expected);
+        assert!(
+            files
+                .list_title_media_file_paths_of_size("selected", 1)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+
     /// The several-title read answers every link id the one-title read
     /// answers for any of the titles, each once.
     #[tokio::test]
@@ -4529,6 +4858,7 @@ mod tests {
         for id in ["episode-a", "episode-b", "unselected"] {
             shows
                 .create_episode(Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: "selected".into(),
                     collection_id: None,
@@ -4829,6 +5159,387 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn arr_file_evidence_round_trips_and_yields_to_local_analysis() {
+        use scryer_application::{
+            ArrFileEvidence, ArrFileOrigin, ArrFileReleaseType, ReleaseSource, VideoCodec,
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("arr.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("arr-owner");
+        let other_title = make_test_series_title("other-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+        title_store(&services)
+            .create(other_title.clone())
+            .await
+            .unwrap();
+
+        let input = InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/data/series/example.mkv".into(),
+            size_bytes: 8_000,
+            ..Default::default()
+        }
+        .with_arr_file_evidence(ArrFileEvidence {
+            origin: ArrFileOrigin::Sonarr,
+            scene_name: Some("Example.S01E01".into()),
+            grabbed_release_title: Some("Example.S01E01.BluRay.DV.Atmos-GRP".into()),
+            release_group: Some("GRP".into()),
+            quality: Some("2160p".into()),
+            source: Some(ReleaseSource::BluRay),
+            is_remux: Some(true),
+            release_type: Some(ArrFileReleaseType::SingleEpisode),
+            atmos: Some(true),
+            media: MediaFileAnalysis {
+                video_codec: Some(VideoCodec::H265),
+                video_width: Some(3840),
+                video_height: Some(2160),
+                video_hdr_format: Some("Dolby Vision + HDR10".into()),
+                dovi_profile: Some(8),
+                audio_languages: vec!["eng".into()],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let id = store
+            .insert_scanned_media_file_if_missing(&input, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            store
+                .insert_scanned_media_file_if_missing(
+                    &InsertMediaFileInput {
+                        title_id: other_title.id,
+                        ..input
+                    },
+                    &[],
+                )
+                .await
+                .unwrap(),
+            None
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let initial = files.first().unwrap();
+        assert_eq!(initial.id, id);
+        assert_eq!(initial.scene_name.as_deref(), Some("Example.S01E01"));
+        assert_eq!(initial.source_type.as_deref(), Some("Remux"));
+        assert_eq!(initial.resolution.as_deref(), Some("2160p"));
+        assert_eq!(initial.dovi_profile, Some(8));
+        assert_eq!(initial.audio_languages, ["eng"]);
+
+        assert!(
+            store
+                .record_media_analysis_attempt(initial, &MediaFileAnalysis::default())
+                .await
+                .unwrap()
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        assert_eq!(files[0].dovi_profile, Some(8));
+        assert_eq!(files[0].audio_languages, ["eng"]);
+
+        assert!(
+            store
+                .update_media_file_analysis_if_unchanged(&files[0], MediaFileAnalysis::default())
+                .await
+                .unwrap()
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let empty_probe = files.first().unwrap();
+        assert_eq!(empty_probe.resolution.as_deref(), Some("2160p"));
+        assert_eq!(empty_probe.video_codec_parsed, Some(VideoCodec::H265));
+        assert_eq!(empty_probe.video_codec, None);
+        assert_eq!(empty_probe.dovi_profile, None);
+        assert!(empty_probe.audio_languages.is_empty());
+        assert!(
+            empty_probe
+                .arr_file_evidence
+                .as_ref()
+                .unwrap()
+                .atmos
+                .is_none()
+        );
+
+        assert!(
+            store
+                .update_media_file_analysis_if_unchanged(
+                    &files[0],
+                    MediaFileAnalysis {
+                        video_codec: Some(VideoCodec::H264),
+                        video_width: Some(1920),
+                        video_height: Some(1080),
+                        ..Default::default()
+                    }
+                )
+                .await
+                .unwrap()
+        );
+        let files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let local = files.first().unwrap();
+        assert_eq!(local.scene_name, initial.scene_name);
+        assert_eq!(local.grabbed_release_title, initial.grabbed_release_title);
+        assert_eq!(local.quality_label.as_deref(), Some("2160p"));
+        assert_eq!(local.resolution.as_deref(), Some("1080p"));
+        assert_eq!(local.video_codec, Some(VideoCodec::H264));
+        assert_eq!(local.dovi_profile, None);
+        assert!(local.audio_languages.is_empty());
+        let arr = local.arr_file_evidence.as_deref().unwrap();
+        assert_eq!(arr.release_type, Some(ArrFileReleaseType::SingleEpisode));
+        assert_eq!(arr.atmos, None);
+        assert_eq!(arr.media.video_width, None);
+    }
+
+    #[tokio::test]
+    async fn arr_evidence_batch_only_fills_eligible_existing_scanned_files() {
+        use scryer_application::{ArrFileEvidence, ReleaseSource, VideoCodec};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("arr-existing.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("arr-existing-title");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let evidence = ArrFileEvidence {
+            scene_name: Some("Keel.2024.2160p.BluRay.REMUX-HarborCut".into()),
+            release_group: Some("HarborCut".into()),
+            edition: Some("Extended".into()),
+            quality: Some("2160p".into()),
+            source: Some(ReleaseSource::BluRay),
+            is_remux: Some(true),
+            atmos: Some(true),
+            media: MediaFileAnalysis {
+                video_codec: Some(VideoCodec::H265),
+                video_width: Some(3840),
+                video_height: Some(2160),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut candidates = Vec::new();
+        for name in ["offline", "probed", "grabbed", "indexed", "changed"] {
+            let input = InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: format!("/data/series/{name}.mkv"),
+                size_bytes: 4_000,
+                role: MediaFileRole::Additional,
+                scene_name: Some("Original local label".into()),
+                release_group: Some(String::new()),
+                grabbed_release_title: (name == "grabbed").then(|| "Local.Grab-GRP".into()),
+                indexer_source: (name == "indexed").then(|| "Synthetic Indexer".into()),
+                ..Default::default()
+            };
+            let id = store.insert_media_file(&input).await.unwrap();
+            if name == "probed" {
+                store
+                    .update_media_file_analysis(
+                        &id,
+                        MediaFileAnalysis {
+                            video_width: Some(1920),
+                            video_height: Some(1080),
+                            ..Default::default()
+                        },
+                    )
+                    .await
+                    .unwrap();
+            }
+            candidates.push((
+                id,
+                InsertMediaFileInput {
+                    size_bytes: if name == "changed" { 4_001 } else { 4_000 },
+                    ..input
+                }
+                .with_arr_file_evidence(evidence.clone()),
+            ));
+        }
+
+        let mut updated = store
+            .attach_arr_evidence_to_scanned_media_files(&title.id, &candidates)
+            .await
+            .unwrap();
+        updated.sort();
+        let mut expected = [candidates[0].0.clone(), candidates[1].0.clone()];
+        expected.sort();
+        assert_eq!(updated, expected);
+        assert!(
+            store
+                .attach_arr_evidence_to_scanned_media_files(&title.id, &candidates)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        let mut files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let offline = files
+            .iter()
+            .find(|file| file.id == candidates[0].0)
+            .unwrap();
+        assert_eq!(offline.role, MediaFileRole::Additional);
+        assert_eq!(offline.scene_name.as_deref(), Some("Original local label"));
+        assert_eq!(offline.release_group.as_deref(), Some("HarborCut"));
+        assert_eq!(offline.edition.as_deref(), Some("Extended"));
+        assert_eq!(offline.source_type.as_deref(), Some("Remux"));
+        assert_eq!(offline.resolution.as_deref(), Some("2160p"));
+        let offline_evidence = offline.arr_file_evidence.as_ref().unwrap();
+        assert_eq!(offline_evidence.atmos, Some(true));
+        assert_eq!(offline_evidence.media.video_width, Some(3840));
+
+        let probed = files
+            .iter()
+            .find(|file| file.id == candidates[1].0)
+            .unwrap();
+        assert_eq!(probed.resolution.as_deref(), Some("1080p"));
+        let probed_evidence = probed.arr_file_evidence.as_ref().unwrap();
+        assert_eq!(probed_evidence.atmos, None);
+        assert_eq!(probed_evidence.media.video_width, None);
+        assert!(
+            files
+                .iter()
+                .filter(|file| !updated.contains(&file.id))
+                .all(|file| file.arr_file_evidence.is_none())
+        );
+
+        store
+            .update_media_file_analysis(&candidates[0].0, MediaFileAnalysis::default())
+            .await
+            .unwrap();
+        files = store.list_media_files_for_title(&title.id).await.unwrap();
+        let offline = files
+            .iter()
+            .find(|file| file.id == candidates[0].0)
+            .unwrap();
+        assert_eq!(offline.video_codec_parsed, Some(VideoCodec::H265));
+        assert_eq!(offline.video_codec, None);
+    }
+
+    #[tokio::test]
+    async fn arr_pack_insert_rolls_back_failed_links_and_retries_as_a_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("arr-pack.db").to_string_lossy())
+            .await
+            .unwrap();
+        let title = make_test_series_title("pack-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let shows = show_store(&services);
+        let episode_ids = vec![
+            "pack-episode-one".to_string(),
+            "pack-episode-two".to_string(),
+        ];
+        for id in &episode_ids {
+            ShowRepository::create_episode(
+                &shows,
+                Episode {
+                    layout: None,
+                    id: id.clone(),
+                    title_id: title.id.clone(),
+                    collection_id: None,
+                    episode_type: scryer_domain::EpisodeType::Standard,
+                    episode_number: None,
+                    season_number: Some("1".into()),
+                    episode_label: None,
+                    title: None,
+                    air_date: None,
+                    duration_seconds: None,
+                    has_multi_audio: false,
+                    has_subtitle: false,
+                    is_filler: false,
+                    is_recap: false,
+                    absolute_number: None,
+                    contiguous_absolute_number: None,
+                    overview: None,
+                    tvdb_id: None,
+                    tmdb_id: None,
+                    image_url: None,
+                    monitored: true,
+                    created_at: Utc::now(),
+                },
+            )
+            .await
+            .unwrap();
+        }
+        let input = InsertMediaFileInput {
+            title_id: title.id,
+            file_path: "/synthetic/episode-pack.mkv".into(),
+            ..Default::default()
+        }
+        .with_arr_file_evidence(scryer_application::ArrFileEvidence {
+            release_group: Some("PackGroup".into()),
+            ..Default::default()
+        });
+        let files = media_file_store(&services);
+        sqlx::query(
+            "CREATE TRIGGER reject_pack_link BEFORE INSERT ON file_episode_map
+             WHEN NEW.episode_id = 'pack-episode-two'
+             BEGIN SELECT RAISE(ABORT, 'injected link failure'); END",
+        )
+        .execute(services.pool())
+        .await
+        .unwrap();
+        assert!(
+            files
+                .insert_scanned_media_file_if_missing(&input, &episode_ids)
+                .await
+                .is_err()
+        );
+        assert!(
+            files
+                .get_media_file_by_path(&input.file_path)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM file_episode_map")
+                .fetch_one(services.pool())
+                .await
+                .unwrap(),
+            0
+        );
+        sqlx::query("DROP TRIGGER reject_pack_link")
+            .execute(services.pool())
+            .await
+            .unwrap();
+
+        let id = files
+            .insert_scanned_media_file_if_missing(&input, &episode_ids)
+            .await
+            .unwrap()
+            .unwrap();
+        let conflicting_input = InsertMediaFileInput {
+            release_group: Some("DifferentGroup".into()),
+            ..input.clone()
+        };
+        assert_eq!(
+            files
+                .insert_scanned_media_file_if_missing(
+                    &conflicting_input,
+                    &["missing-episode".into()]
+                )
+                .await
+                .unwrap(),
+            None
+        );
+        let links = sqlx::query_scalar::<_, String>(
+            "SELECT episode_id FROM file_episode_map WHERE file_id = ? ORDER BY episode_id",
+        )
+        .bind(&id)
+        .fetch_all(services.pool())
+        .await
+        .unwrap();
+        assert_eq!(links, episode_ids);
+        let file = files
+            .get_media_file_by_path(&input.file_path)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(file.id, id);
+        assert_eq!(file.release_group.as_deref(), Some("PackGroup"));
+    }
+
+    #[tokio::test]
     async fn rss_primary_cutoff_projection_matches_live_primary_links() {
         let dir = tempfile::tempdir().unwrap();
         let services = SqliteServices::new(dir.path().join("cutoff.db").to_string_lossy())
@@ -4846,6 +5557,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: title.id.clone(),
                     collection_id: None,
@@ -4910,6 +5622,7 @@ mod tests {
                     file_path: path.into(),
                     role,
                     quality_label: Some("1080p".into()),
+                    resolution: Some("720p".into()),
                     scoring_log: Some("large unused scoring payload".repeat(4096)),
                     ..Default::default()
                 })
@@ -4948,6 +5661,12 @@ mod tests {
         expected.sort_by(|a, b| (&a.id, &a.episode_id).cmp(&(&b.id, &b.episode_id)));
         compact.sort_by(|a, b| (&a.id, &a.episode_id).cmp(&(&b.id, &b.episode_id)));
         assert_eq!(compact, expected);
+        assert!(
+            compact
+                .iter()
+                .all(|row| row.resolution.as_deref() == Some("720p")),
+            "the compact read carries the scanned resolution"
+        );
         assert_eq!(
             compact.len(),
             2,
@@ -4983,6 +5702,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: owner.clone(),
                     collection_id: None,
@@ -6039,6 +6759,65 @@ mod tests {
         assert_eq!(written.mark.as_deref(), Some("placed-mark"));
     }
 
+    /// The existence read answers what the full listing implies: no file,
+    /// only a recycled file, and a live file beside a recycled one.
+    #[tokio::test]
+    async fn title_media_file_existence_matches_the_live_listing() {
+        async fn agrees(media_files: &MediaFileStore, title_id: &str, label: &str) -> bool {
+            let listed = !media_files
+                .list_media_files_for_title(title_id)
+                .await
+                .expect("listing")
+                .is_empty();
+            let exists = media_files
+                .title_has_media_files(title_id)
+                .await
+                .expect("existence read");
+            assert_eq!(exists, listed, "{label}");
+            exists
+        }
+
+        let db = std::env::temp_dir().join(format!(
+            "scryer_media_file_exists_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let media_files = media_file_store(&services);
+        let title = make_test_series_title("title-file-exists");
+        titles
+            .create(title.clone())
+            .await
+            .expect("title should insert");
+
+        assert!(!agrees(&media_files, &title.id, "no files").await);
+        media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/library/Sample/.scryer-recycle/20260404_000000_deadbeef/Sample.mkv"
+                    .to_string(),
+                size_bytes: 10,
+                ..Default::default()
+            })
+            .await
+            .expect("recycled file should insert");
+        assert!(!agrees(&media_files, &title.id, "only a recycled file").await);
+        media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/library/Sample/Sample.mkv".to_string(),
+                size_bytes: 10,
+                ..Default::default()
+            })
+            .await
+            .expect("live file should insert");
+        assert!(agrees(&media_files, &title.id, "a live file").await);
+
+        let _ = std::fs::remove_file(db);
+    }
+
     #[tokio::test]
     async fn recycled_media_files_are_excluded_from_live_title_queries() {
         let db = std::env::temp_dir().join(format!(
@@ -6076,6 +6855,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode_one = Episode {
+            layout: None,
             id: "episode-live-query-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -6100,6 +6880,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode_two = Episode {
+            layout: None,
             id: "episode-live-query-2".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -6200,7 +6981,10 @@ mod tests {
         assert_eq!(episode_size_summaries[0].total_size_bytes, 1_000);
 
         let episode_progress = media_files
-            .list_title_episode_progress_summaries(std::slice::from_ref(&title.id))
+            .list_title_episode_progress_summaries(
+                std::slice::from_ref(&title.id),
+                episode_progress_day(2026, 5, 1),
+            )
             .await
             .expect("episode progress summaries should succeed");
         assert_eq!(episode_progress.len(), 1);
@@ -6210,7 +6994,10 @@ mod tests {
         assert_eq!(episode_progress[0].owned_episodes, 1);
 
         let collection_progress = media_files
-            .list_collection_episode_progress_summaries(std::slice::from_ref(&title.id))
+            .list_collection_episode_progress_summaries(
+                std::slice::from_ref(&title.id),
+                episode_progress_day(2026, 5, 1),
+            )
             .await
             .expect("collection episode progress summaries should succeed");
         assert_eq!(collection_progress.len(), 1);
@@ -6253,6 +7040,321 @@ mod tests {
         let _ = std::fs::remove_file(db);
     }
 
+    fn episode_progress_day(year: i32, month: u32, day: u32) -> chrono::NaiveDate {
+        chrono::NaiveDate::from_ymd_opt(year, month, day).expect("valid fixture day")
+    }
+
+    /// Series progress counts an episode once it is monitored and has aired,
+    /// or as soon as it has a file, across every season including specials;
+    /// the record total counts every episode. The older owned, monitored and
+    /// total counts keep leaving specials and placeholders out.
+    #[tokio::test]
+    async fn episode_progress_counts_aired_monitored_or_owned_episodes() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let services = SqliteServices::new(dir.path().join("progress.db").to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let shows = show_store(&services);
+        let media_files = media_file_store(&services);
+
+        let title = make_test_series_title("title-progress-rule");
+        titles
+            .create(title.clone())
+            .await
+            .expect("title should insert");
+        let quiet = make_test_series_title("title-progress-quiet");
+        titles
+            .create(quiet.clone())
+            .await
+            .expect("quiet title should insert");
+
+        let collection = |id: &str, title_id: &str, kind: CollectionType, index: &str| Collection {
+            id: id.to_string(),
+            title_id: title_id.to_string(),
+            collection_type: kind,
+            collection_index: index.to_string(),
+            label: None,
+            ordered_path: None,
+            narrative_order: None,
+            first_episode_number: None,
+            last_episode_number: None,
+            monitored: true,
+            created_at: Utc::now(),
+        };
+        let season = collection("progress-season", &title.id, CollectionType::Season, "1");
+        let specials = collection(
+            "progress-specials",
+            &title.id,
+            CollectionType::Specials,
+            "0",
+        );
+        let quiet_season = collection(
+            "progress-quiet-season",
+            &quiet.id,
+            CollectionType::Season,
+            "1",
+        );
+        for collection in [&season, &specials, &quiet_season] {
+            ShowRepository::create_collection(&shows, collection.clone())
+                .await
+                .expect("collection should insert");
+        }
+
+        // (id, title, collection, air date, monitored, has a file)
+        type EpisodeFixture<'a> = (
+            &'a str,
+            &'a Title,
+            &'a Collection,
+            Option<&'a str>,
+            bool,
+            bool,
+        );
+        let episodes: [EpisodeFixture<'_>; 15] = [
+            (
+                "progress-e1",
+                &title,
+                &season,
+                Some("2001-01-01"),
+                true,
+                true,
+            ),
+            (
+                "progress-e2",
+                &title,
+                &season,
+                Some("2001-01-08"),
+                true,
+                false,
+            ),
+            (
+                "progress-e3",
+                &title,
+                &season,
+                Some("2999-01-01"),
+                true,
+                false,
+            ),
+            (
+                "progress-e4",
+                &title,
+                &season,
+                Some("2001-01-15"),
+                false,
+                true,
+            ),
+            (
+                "progress-e5",
+                &title,
+                &season,
+                Some("2001-01-22"),
+                false,
+                false,
+            ),
+            ("progress-e6", &title, &season, None, true, false),
+            (
+                "progress-e7",
+                &title,
+                &season,
+                Some("2026-05-01"),
+                true,
+                false,
+            ),
+            (
+                "progress-e8",
+                &title,
+                &season,
+                Some("2026-05-02"),
+                true,
+                false,
+            ),
+            (
+                "progress-s1",
+                &title,
+                &specials,
+                Some("2001-02-01"),
+                false,
+                true,
+            ),
+            (
+                "progress-s2",
+                &title,
+                &specials,
+                Some("2001-02-08"),
+                false,
+                false,
+            ),
+            (
+                "progress-s3",
+                &title,
+                &specials,
+                Some("2001-02-15"),
+                true,
+                false,
+            ),
+            (
+                "progress-q1",
+                &quiet,
+                &quiet_season,
+                Some("2999-01-01"),
+                true,
+                false,
+            ),
+            (
+                "progress-q2",
+                &quiet,
+                &quiet_season,
+                Some("2001-01-01"),
+                false,
+                false,
+            ),
+            // Only a year or a month is known: not aired yet.
+            (
+                "progress-q3",
+                &quiet,
+                &quiet_season,
+                Some("2026"),
+                true,
+                false,
+            ),
+            (
+                "progress-q4",
+                &quiet,
+                &quiet_season,
+                Some("2026-04"),
+                true,
+                false,
+            ),
+        ];
+        for (index, (id, owner, collection, air_date, monitored, has_file)) in
+            episodes.into_iter().enumerate()
+        {
+            let number = (index + 1).to_string();
+            let episode = Episode {
+                id: id.to_string(),
+                title_id: owner.id.clone(),
+                collection_id: Some(collection.id.clone()),
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(number.clone()),
+                season_number: Some(collection.collection_index.clone()),
+                episode_label: None,
+                title: Some(format!("Lantern {number}")),
+                air_date: air_date.map(str::to_string),
+                duration_seconds: None,
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored,
+                layout: None,
+                created_at: Utc::now(),
+            };
+            ShowRepository::create_episode(&shows, episode)
+                .await
+                .expect("episode should insert");
+            if has_file {
+                let file_id = media_files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id: owner.id.clone(),
+                        file_path: format!("/library/Lantern/{id}.mkv"),
+                        size_bytes: 1_000,
+                        ..Default::default()
+                    })
+                    .await
+                    .expect("media file should insert");
+                media_files
+                    .link_file_to_episode(&file_id, id)
+                    .await
+                    .expect("file should link");
+                media_files
+                    .set_media_file_roles_for_episode(&owner.id, id, &file_id, &[])
+                    .await
+                    .expect("file should be the episode's primary");
+            }
+        }
+
+        let today = episode_progress_day(2026, 5, 1);
+        let ids = vec![title.id.clone(), quiet.id.clone()];
+        let by_title = media_files
+            .list_title_episode_progress_summaries(&ids, today)
+            .await
+            .expect("title progress should load")
+            .into_iter()
+            .map(|summary| (summary.title_id.clone(), summary))
+            .collect::<HashMap<_, _>>();
+        assert_eq!(by_title.len(), 2);
+
+        // Expected: e1 and e4 (on disk), e2 and e7 (monitored, aired by the
+        // day itself), s1 (an unmonitored special on disk) and s3 (a monitored
+        // aired special). Unaired e3 and e8, unmonitored e5 and s2 and undated
+        // e6 are left out.
+        let rule = &by_title[&title.id];
+        assert_eq!(rule.episodes_expected, 6);
+        assert_eq!(rule.episodes_on_disk, 3);
+        assert_eq!(rule.episode_records_total, 11);
+        assert_eq!(
+            (
+                rule.owned_episodes,
+                rule.monitored_episodes,
+                rule.total_episodes
+            ),
+            (2, 5, 7)
+        );
+
+        // Nothing has aired monitored and nothing is on disk: nothing is
+        // expected, which shows as complete. A year or a month alone does not
+        // count as aired, even though it sorts before the day.
+        let quiet_summary = &by_title[&quiet.id];
+        assert_eq!(quiet_summary.episodes_expected, 0);
+        assert_eq!(quiet_summary.episodes_on_disk, 0);
+        assert_eq!(quiet_summary.episode_records_total, 4);
+
+        // A day later e8 has aired too.
+        let tomorrow = media_files
+            .list_title_episode_progress_summaries(
+                std::slice::from_ref(&title.id),
+                episode_progress_day(2026, 5, 2),
+            )
+            .await
+            .expect("title progress should load");
+        assert_eq!(tomorrow[0].episodes_expected, 7);
+
+        let by_collection = media_files
+            .list_collection_episode_progress_summaries(&ids, today)
+            .await
+            .expect("collection progress should load")
+            .into_iter()
+            .map(|summary| (summary.collection_id.clone(), summary))
+            .collect::<HashMap<_, _>>();
+        let season_summary = &by_collection[&season.id];
+        assert_eq!(
+            (
+                season_summary.episodes_on_disk,
+                season_summary.episodes_expected,
+                season_summary.episode_records_total
+            ),
+            (2, 4, 8)
+        );
+        let specials_summary = &by_collection[&specials.id];
+        assert_eq!(
+            (
+                specials_summary.episodes_on_disk,
+                specials_summary.episodes_expected,
+                specials_summary.episode_records_total
+            ),
+            (1, 2, 3)
+        );
+        let quiet_season_summary = &by_collection[&quiet_season.id];
+        assert_eq!(quiet_season_summary.episodes_expected, 0);
+        assert_eq!(quiet_season_summary.episode_records_total, 4);
+    }
+
     /// A scope whose Primary file awaits review keeps that file for search
     /// purposes: it is not a missing candidate (so the missing walk never
     /// grabs a release that import would refuse against it again), and it is
@@ -6291,6 +7393,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: format!("episode-review-held-{number}"),
                     title_id: title.id.clone(),
                     collection_id: Some(collection.id.clone()),
@@ -6383,217 +7486,6 @@ mod tests {
         );
     }
 
-    /// Conditional promotion relabels the sole Additional file of episodes
-    /// that have no Primary, refuses once anything else holds or shares the
-    /// episode, and never demotes a Primary that appeared first.
-    #[tokio::test]
-    async fn conditional_episode_promotion_never_demotes_a_primary_that_appeared_first() {
-        let db = std::env::temp_dir().join(format!(
-            "scryer_media_file_conditional_promotion_{}.db",
-            chrono::Utc::now().timestamp_micros()
-        ));
-        let services = SqliteServices::new(db.to_string_lossy())
-            .await
-            .expect("db should initialize");
-        let titles = title_store(&services);
-        let shows = show_store(&services);
-        let media_files = media_file_store(&services);
-        let title = make_test_series_title("title-conditional-promotion");
-        titles
-            .create(title.clone())
-            .await
-            .expect("title should insert");
-        let collection = Collection {
-            id: "collection-conditional-promotion".to_string(),
-            title_id: title.id.clone(),
-            collection_type: CollectionType::Season,
-            collection_index: "1".to_string(),
-            label: Some("Season 1".to_string()),
-            ordered_path: None,
-            narrative_order: None,
-            first_episode_number: Some("1".to_string()),
-            last_episode_number: Some("2".to_string()),
-            monitored: true,
-            created_at: Utc::now(),
-        };
-        ShowRepository::create_collection(&shows, collection.clone())
-            .await
-            .expect("collection should insert");
-        let mut episode_ids = Vec::new();
-        for number in ["1", "2"] {
-            let episode = Episode {
-                id: format!("episode-conditional-promotion-{number}"),
-                title_id: title.id.clone(),
-                collection_id: Some(collection.id.clone()),
-                episode_type: scryer_domain::EpisodeType::Standard,
-                episode_number: Some(number.to_string()),
-                season_number: Some("1".to_string()),
-                episode_label: Some(format!("S01E0{number}")),
-                title: Some(format!("Episode {number}")),
-                air_date: Some("2026-04-01".to_string()),
-                duration_seconds: None,
-                has_multi_audio: false,
-                has_subtitle: false,
-                is_filler: false,
-                is_recap: false,
-                absolute_number: None,
-                contiguous_absolute_number: None,
-                overview: None,
-                tvdb_id: None,
-                tmdb_id: None,
-                image_url: None,
-                monitored: true,
-                created_at: Utc::now(),
-            };
-            ShowRepository::create_episode(&shows, episode.clone())
-                .await
-                .expect("episode should insert");
-            episode_ids.push(episode.id);
-        }
-        let add_file = |name: &'static str, episode_id: String| {
-            let media_files = &media_files;
-            let title_id = title.id.clone();
-            async move {
-                let file_id = media_files
-                    .insert_media_file(&InsertMediaFileInput {
-                        title_id,
-                        file_path: format!("/data/series/Harbor Lights/Season 1/{name}.mkv"),
-                        size_bytes: 1_000,
-                        ..Default::default()
-                    })
-                    .await
-                    .expect("media file should insert");
-                media_files
-                    .link_file_to_episode(&file_id, &episode_id)
-                    .await
-                    .expect("file should link");
-                file_id
-            }
-        };
-        let roles_of = |episode_id: String| {
-            let media_files = &media_files;
-            let title_id = title.id.clone();
-            async move {
-                let mut roles = media_files
-                    .list_media_files_for_title(&title_id)
-                    .await
-                    .expect("list media files")
-                    .into_iter()
-                    .filter(|file| file.episode_id.as_deref() == Some(episode_id.as_str()))
-                    .map(|file| (file.id, file.role))
-                    .collect::<Vec<_>>();
-                roles.sort_by(|left, right| left.0.cmp(&right.0));
-                roles
-            }
-        };
-
-        // Episode 1: the Primary leaves, one Additional is left.
-        let first_primary = add_file("first-primary", episode_ids[0].clone()).await;
-        let candidate = add_file("candidate", episode_ids[0].clone()).await;
-        media_files
-            .set_media_file_roles_for_episode(
-                &title.id,
-                &episode_ids[0],
-                &first_primary,
-                std::slice::from_ref(&candidate),
-            )
-            .await
-            .expect("seed roles");
-        media_files
-            .delete_media_file(&first_primary)
-            .await
-            .expect("primary leaves");
-        // Episode 2: an unrelated Primary that must stay as it is.
-        let bystander = add_file("bystander", episode_ids[1].clone()).await;
-        media_files
-            .set_media_file_roles_for_episode(&title.id, &episode_ids[1], &bystander, &[])
-            .await
-            .expect("seed bystander role");
-
-        // An import makes its own file Primary before the promotion writes.
-        let imported = add_file("imported", episode_ids[0].clone()).await;
-        media_files
-            .set_media_file_roles_for_episode(
-                &title.id,
-                &episode_ids[0],
-                &imported,
-                std::slice::from_ref(&candidate),
-            )
-            .await
-            .expect("import takes primary");
-        assert!(
-            !media_files
-                .promote_sole_additional_media_file_for_episodes(
-                    &title.id,
-                    &candidate,
-                    std::slice::from_ref(&episode_ids[0]),
-                )
-                .await
-                .expect("promotion should run")
-        );
-        let mut expected = vec![
-            (candidate.clone(), MediaFileRole::Additional),
-            (imported.clone(), MediaFileRole::Primary),
-        ];
-        expected.sort_by(|left, right| left.0.cmp(&right.0));
-        assert_eq!(roles_of(episode_ids[0].clone()).await, expected);
-
-        // With the import gone but a second Additional file present, there is
-        // no sole candidate either.
-        media_files
-            .delete_media_file(&imported)
-            .await
-            .expect("import leaves");
-        let second = add_file("second", episode_ids[0].clone()).await;
-        assert!(
-            !media_files
-                .promote_sole_additional_media_file_for_episodes(
-                    &title.id,
-                    &candidate,
-                    std::slice::from_ref(&episode_ids[0]),
-                )
-                .await
-                .expect("promotion should run")
-        );
-        media_files
-            .delete_media_file(&second)
-            .await
-            .expect("second leaves");
-
-        // A file of another title is never a candidate.
-        assert!(
-            !media_files
-                .promote_sole_additional_media_file_for_episodes(
-                    "title-elsewhere",
-                    &candidate,
-                    std::slice::from_ref(&episode_ids[0]),
-                )
-                .await
-                .expect("promotion should run")
-        );
-
-        // Now the candidate is alone and nothing is Primary: it is promoted.
-        assert!(
-            media_files
-                .promote_sole_additional_media_file_for_episodes(
-                    &title.id,
-                    &candidate,
-                    std::slice::from_ref(&episode_ids[0]),
-                )
-                .await
-                .expect("promotion should run")
-        );
-        assert_eq!(
-            roles_of(episode_ids[0].clone()).await,
-            vec![(candidate.clone(), MediaFileRole::Primary)]
-        );
-        assert_eq!(
-            roles_of(episode_ids[1].clone()).await,
-            vec![(bystander, MediaFileRole::Primary)],
-            "another episode's file is untouched"
-        );
-    }
-
     /// Making one file Primary for several episodes at once leaves the map as
     /// the per-episode writes do, and a batch that cannot complete keeps
     /// nothing.
@@ -6635,6 +7527,7 @@ mod tests {
         let mut episode_ids = Vec::new();
         for number in 1..=6 {
             let episode = Episode {
+                layout: None,
                 id: format!("episode-emberfall-multi-{number}"),
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),
@@ -6823,6 +7716,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode = Episode {
+            layout: None,
             id: "episode-staged-upgrade-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -6975,6 +7869,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: id.to_string(),
                     title_id: title.id.clone(),
                     collection_id: Some(collection.id.clone()),
@@ -7265,6 +8160,7 @@ mod tests {
             ShowRepository::create_episode(
                 &shows,
                 Episode {
+                    layout: None,
                     id: format!("episode-relink-{number}"),
                     title_id: title.id.clone(),
                     collection_id: Some(collection.id.clone()),
@@ -7439,6 +8335,7 @@ mod tests {
 
     fn synthetic_episode(title_id: &str, collection_id: &str, id: &str, number: u32) -> Episode {
         Episode {
+            layout: None,
             id: id.to_string(),
             title_id: title_id.to_string(),
             collection_id: Some(collection_id.to_string()),
@@ -7968,6 +8865,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode = Episode {
+            layout: None,
             id: "episode-missing-scope".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8112,7 +9010,7 @@ mod tests {
             "background acquisition still respects title monitoring"
         );
         let explicit = media_files
-            .list_missing_scope_candidates_for_search(Some(&title.id), false)
+            .list_missing_scope_candidates_for_search(Some(&title.id), false, true)
             .await
             .unwrap();
         assert_eq!(
@@ -8136,7 +9034,7 @@ mod tests {
             .unwrap();
         assert!(
             media_files
-                .list_missing_scope_candidates_for_search(Some(&title.id), false)
+                .list_missing_scope_candidates_for_search(Some(&title.id), false, true)
                 .await
                 .unwrap()
                 .episodes
@@ -8236,6 +9134,144 @@ mod tests {
                 .iter()
                 .any(|candidate| candidate.series_movie_link_id == link.id),
             "an explicit operator choice remains eligible after metadata retires the link"
+        );
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn a_series_movie_sharing_its_file_with_a_monitored_movie_title_does_not_search() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_film_link_missing_scope_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let shows = show_store(&services);
+        let media_files = media_file_store(&services);
+
+        let series = make_test_series_title("title-film-link-series");
+        titles.create(series.clone()).await.expect("series inserts");
+        let mut movie = make_test_series_title("title-film-link-movie");
+        movie.name = "Film Link Movie".to_string();
+        movie.facet = MediaFacet::Movie;
+        movie.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+        movie.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+        titles.create(movie.clone()).await.expect("movie inserts");
+
+        let now = Utc::now();
+        let link = SeriesMovieLink {
+            id: "series-movie-film-link".to_string(),
+            series_title_id: series.id.clone(),
+            movie: MovieEntity {
+                id: "movie-entity-film-link".to_string(),
+                title: "Film Link Movie".to_string(),
+                sort_title: None,
+                slug: None,
+                year: Some(2026),
+                overview: None,
+                poster_url: None,
+                background_url: None,
+                language: None,
+                runtime_minutes: Some(90),
+                content_status: None,
+                studio: None,
+                digital_release_date: Some("2026-05-01".to_string()),
+                imdb_id: None,
+                tvdb_id: None,
+                tmdb_id: Some("930001".to_string()),
+                mal_id: None,
+                anidb_id: None,
+                ratings: None,
+                credits: None,
+                created_at: now,
+                updated_at: now,
+            },
+            placement: Some("ordered".to_string()),
+            narrative_order: Some("1.5".to_string()),
+            after_season: Some(1),
+            before_season: None,
+            linked_episode_id: None,
+            association_confidence: Some("high".to_string()),
+            continuity_status: Some("canon".to_string()),
+            movie_form: Some("movie".to_string()),
+            confidence: Some("high".to_string()),
+            signal_summary: None,
+            source: Some("test".to_string()),
+            monitoring_override: None,
+            metadata_active: true,
+            monitored: true,
+            legacy_collection_id: None,
+            tags: Vec::new(),
+            created_at: now,
+            updated_at: now,
+        };
+        ShowRepository::upsert_series_movie_link(&shows, link.clone())
+            .await
+            .expect("series movie inserts");
+
+        let searches = |candidates: scryer_application::MissingScopeCandidates| {
+            candidates
+                .series_movie_links
+                .iter()
+                .any(|candidate| candidate.series_movie_link_id == link.id)
+        };
+        assert!(
+            searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "an unpaired series movie searches"
+        );
+
+        let mut record = scryer_application::FilmFileLink {
+            series_movie_link_id: link.id.clone(),
+            series_title_id: series.id.clone(),
+            movie_title_id: movie.id.clone(),
+            state: scryer_application::FilmFileLinkState::Linked,
+            reason: None,
+            linked_at: Some(now.to_rfc3339()),
+        };
+        ShowRepository::set_film_file_link(&shows, &record)
+            .await
+            .expect("record the pair");
+        assert!(
+            !searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "the movie title searches; the series movie follows it"
+        );
+        assert!(
+            !searches(
+                media_files
+                    .list_missing_scope_candidates_for_search(Some(&series.id), false, true)
+                    .await
+                    .unwrap()
+            ),
+            "an explicit series search leaves the film to the movie title"
+        );
+        assert!(
+            searches(
+                media_files
+                    .list_missing_scope_candidates_for_search(None, true, false)
+                    .await
+                    .unwrap()
+            ),
+            "with the Movie facet off the series movie searches for itself"
+        );
+
+        titles.update_monitored(&movie.id, false).await.unwrap();
+        assert!(
+            searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "with the movie title unmonitored the series movie searches"
+        );
+        titles.update_monitored(&movie.id, true).await.unwrap();
+
+        record.state = scryer_application::FilmFileLinkState::Broken;
+        record.reason = Some("FILM_LINK_CROSS_VOLUME".to_string());
+        ShowRepository::set_film_file_link(&shows, &record)
+            .await
+            .expect("record the broken pair");
+        assert!(
+            searches(media_files.list_missing_scope_candidates().await.unwrap()),
+            "a broken pair no longer follows, so the series movie searches"
         );
 
         let _ = std::fs::remove_file(db);
@@ -8342,6 +9378,7 @@ mod tests {
             .expect("collection should insert");
 
         let monitored_episode_one = Episode {
+            layout: None,
             id: "episode-cutoff-summary-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8366,6 +9403,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let monitored_episode_two = Episode {
+            layout: None,
             id: "episode-cutoff-summary-2".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8390,6 +9428,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let unmonitored_episode_three = Episode {
+            layout: None,
             id: "episode-cutoff-summary-3".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8529,6 +9568,7 @@ mod tests {
             .await
             .expect("collection should insert");
         let episode = |id: &str, number: &str, monitored: bool| Episode {
+            layout: None,
             id: id.to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8910,6 +9950,7 @@ mod tests {
             .expect("collection should insert");
 
         let episode_one = Episode {
+            layout: None,
             id: "episode-episode-scope-1".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8934,6 +9975,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode_two = Episode {
+            layout: None,
             id: "episode-episode-scope-2".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -8958,6 +10000,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode_three = Episode {
+            layout: None,
             id: "episode-episode-scope-3".to_string(),
             title_id: title.id.clone(),
             collection_id: Some(collection.id.clone()),
@@ -9808,6 +10851,7 @@ mod tests {
         for id in episode_ids {
             shows
                 .create_episode(Episode {
+                    layout: None,
                     id: id.into(),
                     title_id: title.id.clone(),
                     collection_id: None,

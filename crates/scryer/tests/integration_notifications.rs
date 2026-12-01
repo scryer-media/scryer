@@ -668,6 +668,7 @@ fn import_completed_event_data(
         episode_ids,
         size_bytes: None,
         upgrade: false,
+        file_placements: Vec::new(),
     }
 }
 
@@ -2411,6 +2412,10 @@ async fn notification_dispatcher_delivers_subtitle_downloaded() {
             subtitle_path: Some("/library/Subtitle Show/S01E01.en.srt".to_string()),
             language: Some("English".to_string()),
             provider: Some("opensubtitles".to_string()),
+            media_file_id: None,
+            episode_ids: Vec::new(),
+            sync_applied: None,
+            sync_offset_ms: None,
         }),
     ))
     .await
@@ -2465,6 +2470,8 @@ async fn notification_dispatcher_delivers_subtitle_search_failed() {
             title: title_context("Subtitle Failure", "series", DomainExternalIds::default()),
             language: Some("English".to_string()),
             reason: Some("provider timeout".to_string()),
+            media_file_id: None,
+            episode_ids: Vec::new(),
         }),
     ))
     .await
@@ -3104,10 +3111,7 @@ async fn notification_dispatcher_prefers_local_catalog_metadata_over_snapshot() 
     let metadata = &captured[0].metadata;
     assert_eq!(metadata.get("title_name"), Some(&json!("Canonical Show")));
     assert_eq!(metadata.get("title_year"), Some(&json!(2024)));
-    assert_eq!(
-        metadata.get("title_tags"),
-        Some(&json!(vec!["local-tag".to_string()]))
-    );
+    assert_eq!(metadata.get("title_tags"), Some(&json!(title.tags)));
     assert_eq!(
         metadata.get("external_ids"),
         Some(&json!({

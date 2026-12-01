@@ -870,7 +870,10 @@ async fn reconcile_unclaimed_terminal_cleanup(
     let (library_id, resolved_facet) =
         cleanup_routing_scope_for_title_id_cached(app, tracked.title_id.as_deref(), cache).await;
     let facet = resolved_facet.or_else(|| facet_from_tracked_label(tracked.facet.as_deref()));
-    let precomputed_should_remove = if state == TrackedDownloadState::Failed
+    let precomputed_should_remove = if rejected_torrent_goes_to_seeding_gate(app, tracked, state) {
+        // The seeding gate decides, not "Remove failed".
+        Some(true)
+    } else if state == TrackedDownloadState::Failed
         && !tracked.burned_by_import_gate
         && !tracked.manual_failure_cleanup
     {
@@ -898,6 +901,7 @@ async fn reconcile_unclaimed_terminal_cleanup(
         &tracked.client_id,
         &tracked.client_type,
         &tracked.client_item.download_client_item_id,
+        tracked.job_protocol,
         library_id.as_deref(),
         facet.as_ref(),
         state,
@@ -1000,18 +1004,33 @@ pub(crate) async fn run_claimed_download_cleanup(
         let library_id = title.as_ref().map(|title| title.library_id.as_str());
         let facet = title.as_ref().map(|title| title.facet.clone())
             .or_else(|| facet_from_tracked_label(record.facet.as_deref()));
-        let manual_cleanup = state == TrackedDownloadState::Failed && matches!(
+        let failure_reason = if state == TrackedDownloadState::Failed {
             app.services.workflow.download_submissions.get_identity_tracked_state_reason_for_download(
                 Some(&record.download_id), &crate::DownloadSubmissionIdentity::default(), Some(&locator),
-            ).await?.as_deref(),
+            ).await?
+        } else {
+            None
+        };
+        let manual_cleanup = matches!(
+            failure_reason.as_deref(),
             Some(crate::tracked_downloads::MANUAL_FAILURE_CLEANUP_REASON
                 | crate::tracked_downloads::MANUAL_FAILURE_NO_REACQUIRE_REASON)
         );
+        let import_rejected = failure_reason.as_deref()
+            == Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON);
+        // A torrent whose import was refused goes to the seeding gate whatever
+        // "Remove failed" says, the same as on the live path.
+        let rejected_torrent = import_rejected
+            && crate::seeding_gate::download_job_is_torrent(
+                app,
+                &record.client_type,
+                crate::seeding_gate::DownloadJobProtocol::Unknown,
+            );
         // An ignored download keeps its client entry and its data: ignoring
         // only stops Scryer tracking it, so its cleanup settles as retained.
         let remove = if state == TrackedDownloadState::Ignored {
             false
-        } else if manual_cleanup {
+        } else if manual_cleanup || rejected_torrent {
             true
         } else {
             let facet = facet.as_ref().ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::CLEANUP_ATTRIBUTION_MISSING, CLEANUP_UNATTRIBUTED))?;
@@ -1150,11 +1169,19 @@ pub(crate) async fn run_claimed_download_cleanup(
         // the client accepted was not kept) still names the client's own item
         // id, which a hash-addressed client sets to the torrent hash. Item ids
         // that are not a hash (a numeric id) leave identity to the name check.
+        // On a client carrying both protocols, a submission recorded as usenet
+        // has no torrent identity to compare, so it too is left to the name
+        // check.
         let torrent_hash_matches = if crate::seeding_gate::client_type_is_torrent(app, &record.client_type)
             && let Some(observed) = crate::normalize_torrent_info_hash(Some(&item.download_client_item_id))
         {
             app.services.workflow.download_submissions
                 .find_by_canonical_download_id(&record.download_id).await?
+                .filter(|submission| crate::seeding_gate::download_job_is_torrent(
+                    app,
+                    &record.client_type,
+                    crate::seeding_gate::DownloadJobProtocol::from_submission(submission),
+                ))
                 .and_then(|submission| crate::normalize_torrent_info_hash(submission.info_hash.as_deref())
                     .or_else(|| crate::normalize_torrent_info_hash(Some(&submission.download_client_item_id))))
                 .map(|expected| expected == observed)
@@ -1191,6 +1218,7 @@ pub(crate) async fn run_claimed_download_cleanup(
         tracked.source_title = record.source_title.clone();
         tracked.state = state;
         tracked.manual_failure_cleanup = manual_cleanup;
+        tracked.burned_by_import_gate = import_rejected;
         let cleanup = reconcile_unclaimed_terminal_cleanup(app, &tracked, state, cache, Some(&record)).await;
         let complete = terminal_download_cleanup_is_complete(cleanup.outcome);
         let outcome = match cleanup.outcome {
@@ -1391,16 +1419,63 @@ pub(crate) fn next_cleanup_failure_retry_seconds(previous: Option<i64>) -> i64 {
     }
 }
 
+/// The longest delay, in seconds, before a held download is looked at again:
+/// a seeding hold and a deferred cleanup claim. `None` keeps the shipped
+/// delays.
+///
+/// The `SCRYER_DOWNLOAD_HOLD_RECHECK_MAX_SECS` environment variable exists
+/// solely so the e2e harness can shorten those rechecks; production leaves it
+/// unset. Resolved once and cached for the process lifetime. Failure retries
+/// are not capped by it.
+pub fn held_download_recheck_max_seconds() -> Option<i64> {
+    static CACHED: std::sync::OnceLock<Option<i64>> = std::sync::OnceLock::new();
+    *CACHED.get_or_init(|| {
+        let raw = std::env::var("SCRYER_DOWNLOAD_HOLD_RECHECK_MAX_SECS").ok();
+        parse_hold_recheck_max_secs(raw.as_deref())
+    })
+}
+
+/// Parse a hold recheck cap expressed in whole seconds.
+///
+/// Returns `None` (no cap) when `raw` is unset, blank, unparsable, or zero, so
+/// a missing or malformed override never alters production timing; the
+/// minimum honored cap is one second.
+fn parse_hold_recheck_max_secs(raw: Option<&str>) -> Option<i64> {
+    raw.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|secs| *secs >= 1)
+        .and_then(|secs| i64::try_from(secs).ok())
+}
+
+/// The shipped delays, with no hold recheck cap.
+#[cfg(test)]
 pub(crate) fn cleanup_retry_delay_seconds(
     outcome: CleanupSettlement,
     record: &crate::DownloadCleanupRecord,
+) -> i64 {
+    capped_cleanup_retry_delay_seconds(outcome, record, None)
+}
+
+/// [`cleanup_retry_delay_seconds`] with a seeding hold's delay held to at
+/// most `hold_recheck_max_seconds`.
+fn capped_cleanup_retry_delay_seconds(
+    outcome: CleanupSettlement,
+    record: &crate::DownloadCleanupRecord,
+    hold_recheck_max_seconds: Option<i64>,
 ) -> i64 {
     match outcome {
         CleanupSettlement::CleanupFailed => {
             next_cleanup_failure_retry_seconds(record.previous_failure_retry_seconds)
         }
         CleanupSettlement::ClientDeleteInProgress => CLIENT_DELETE_IN_PROGRESS_RECHECK_SECONDS,
-        _ => (30_i64 * (1_i64 << record.attempts.saturating_sub(1).min(4))).min(300),
+        _ => {
+            let delay = (30_i64 * (1_i64 << record.attempts.saturating_sub(1).min(4))).min(300);
+            match (outcome, hold_recheck_max_seconds) {
+                (CleanupSettlement::SeedingHold, Some(max)) => delay.min(max),
+                _ => delay,
+            }
+        }
     }
 }
 
@@ -1412,7 +1487,8 @@ async fn finish_cleanup_attempt(
     offset: usize,
     error: Option<&str>,
 ) -> bool {
-    let delay = cleanup_retry_delay_seconds(outcome, record);
+    let delay =
+        capped_cleanup_retry_delay_seconds(outcome, record, held_download_recheck_max_seconds());
     match app
         .services
         .workflow
@@ -1537,6 +1613,56 @@ mod settlement_tests {
             cleanup_retry_delay_seconds(CleanupSettlement::ClientDeleteInProgress, &record(1, None)),
             CLIENT_DELETE_IN_PROGRESS_RECHECK_SECONDS
         );
+    }
+
+    #[test]
+    fn hold_recheck_cap_holds_the_seeding_ladder() {
+        let delays: Vec<_> = (1..=7)
+            .map(|attempts| {
+                capped_cleanup_retry_delay_seconds(
+                    CleanupSettlement::SeedingHold,
+                    &record(attempts, None),
+                    Some(5),
+                )
+            })
+            .collect();
+        assert_eq!(delays, [5, 5, 5, 5, 5, 5, 5]);
+    }
+
+    #[test]
+    fn hold_recheck_cap_leaves_failure_retries_alone() {
+        let mut previous = None;
+        let mut delays = Vec::new();
+        for attempts in 1..=9 {
+            let delay = capped_cleanup_retry_delay_seconds(
+                CleanupSettlement::CleanupFailed,
+                &record(attempts, previous),
+                Some(5),
+            );
+            delays.push(delay);
+            previous = Some(delay);
+        }
+        assert_eq!(delays, [30, 60, 120, 240, 300, 3_600, 21_600, 21_600, 21_600]);
+        assert_eq!(
+            capped_cleanup_retry_delay_seconds(
+                CleanupSettlement::ClientDeleteInProgress,
+                &record(1, None),
+                Some(5),
+            ),
+            CLIENT_DELETE_IN_PROGRESS_RECHECK_SECONDS
+        );
+    }
+
+    #[test]
+    fn hold_recheck_cap_parses_like_the_poll_interval() {
+        assert_eq!(parse_hold_recheck_max_secs(None), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("  ")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("abc")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("1.5")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("-1")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some("0")), None);
+        assert_eq!(parse_hold_recheck_max_secs(Some(" 2 ")), Some(2));
     }
 
     // Sonarr 465b5192, Download/DownloadEventHub.cs distinguishes a removal

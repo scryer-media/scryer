@@ -925,6 +925,9 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
+        // The title it resolves to, new or existing, is in the item's facet.
+        self.ensure_facet_enabled(&item.facet, "Resolving a pending import")
+            .await?;
         // A movie whose scan bound it to a title that already owns another
         // folder may simply have been matched to the wrong film. Matching it
         // again replaces that binding: the chosen title takes the folder the
@@ -1496,6 +1499,8 @@ impl AppUseCase {
                     format!("title {title_id}"),
                 )
             })?;
+        self.ensure_facet_enabled(&title.facet, "Binding a pending import")
+            .await?;
         let available_episodes = list_pending_import_title_episodes(self, &title.id).await?;
 
         let target_episodes = if let Some(collection_id) = collection_id
@@ -1579,6 +1584,7 @@ impl AppUseCase {
                 series_movie_link_id: None,
                 snapshot,
                 record: PlannedTitleScanRecord::New,
+                arr_file: None,
                 // The episodes were picked by hand. Recording the source path
                 // marks the row as placed on purpose, the way every import
                 // does, so a later scan never replaces these links with the
@@ -1593,7 +1599,7 @@ impl AppUseCase {
             &mut external_subtitle_cache,
             &mut episode_completions,
         )
-        .await;
+        .await?;
         episode_completions.complete(self, &title.id).await;
 
         if !library_scan_summary_has_pending_import_success(&summary) {
@@ -1621,6 +1627,161 @@ impl AppUseCase {
             .await?
             .unwrap_or(title);
 
+        Ok(ResolvePendingImportResult {
+            title: refreshed_title,
+            created: false,
+            library_scan: Some(summary),
+            metadata_hydration_state: AddTitleHydrationState::NotRequired,
+        })
+    }
+
+    /// Choose the Library numbering of a title whose first scan held its
+    /// files because they could follow either numbering. Saves `numbering`,
+    /// records that the files follow it, and scans the title's folder, which
+    /// links them under it. Nothing on disk moves.
+    ///
+    /// Any other pending import is refused with
+    /// `LIBRARY_NUMBERING_CHOICE_NOT_PENDING`. A title that has files by now
+    /// changes its numbering only through the numbering switch, so a choice
+    /// that would change it is refused with
+    /// `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`.
+    pub async fn choose_pending_import_library_numbering(
+        &self,
+        actor: &User,
+        pending_import_id: &str,
+        numbering: scryer_domain::LibraryNumbering,
+    ) -> AppResult<ResolvePendingImportResult> {
+        let pending_import_id = pending_import_id.trim();
+        if pending_import_id.is_empty() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                "pending import id is required",
+            ));
+        }
+        let _pending_import_resolution_guard =
+            self.acquire_pending_import_resolution_guard(pending_import_id)?;
+        let item = self
+            .services
+            .library
+            .library_scan_unmatched_items
+            .get_library_scan_unmatched_item(pending_import_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                    format!("pending import {pending_import_id}"),
+                )
+            })?;
+        self.require_library_permission(
+            actor,
+            &item.library_id,
+            scryer_domain::LibraryPermission::ResolveImports,
+        )
+        .await?;
+        let not_pending = || {
+            AppError::validation_refused(
+                crate::error_reasons::library::NUMBERING_CHOICE_NOT_PENDING,
+                "this pending import is not waiting for a library numbering choice",
+            )
+        };
+        if item.status != PendingImportStatus::Pending
+            || item.reason_code
+                != crate::library_scan_unmatched::LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED
+        {
+            return Err(not_pending());
+        }
+        let title_id = item.title_id.as_deref().ok_or_else(not_pending)?;
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {title_id}"),
+                )
+            })?;
+        if title.facet == MediaFacet::Movie {
+            return Err(not_pending());
+        }
+        self.require_library_permission(
+            actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        self.ensure_facet_enabled(&title.facet, "Choosing library numbering")
+            .await?;
+        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags) != numbering {
+            let tags = crate::library::rename::tags_with_library_numbering(&title.tags, numbering);
+            let updated = self
+                .update_title_metadata_checked(
+                    actor,
+                    &title.id,
+                    None,
+                    None,
+                    Some(tags),
+                    None,
+                    false,
+                    true,
+                )
+                .await?;
+            self.require_library_layout_written(actor, &updated, &title)
+                .await?;
+        }
+        self.services
+            .catalog
+            .titles
+            .set_library_layout_applied(&title.id)
+            .await?;
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&title.id)
+            .await?
+            .unwrap_or(title);
+        let import_paths = crate::import_workflow::resolve_import_paths(self, &title).await?;
+        let title_dir = crate::effective_title_folder_path(
+            &import_paths.media_root,
+            &title,
+            &import_paths.folder_template,
+            None,
+        );
+        let discovered_files = self
+            .services
+            .library
+            .library_scanner
+            .scan_library(path_to_stored_string(&title_dir).as_str())
+            .await?;
+        // The person has chosen, so the scan links the files under that
+        // numbering without judging them again.
+        let summary = self
+            .scan_title_library_with_discovered_files_judged(
+                actor,
+                title.clone(),
+                discovered_files,
+                false,
+            )
+            .await?;
+        self.services
+            .library
+            .library_scan_unmatched_items
+            .delete_library_scan_unmatched_item(
+                &item.library_id,
+                item.facet.clone(),
+                &item.item_path,
+            )
+            .await?;
+        let refreshed_title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&title.id)
+            .await?
+            .unwrap_or(title);
         Ok(ResolvePendingImportResult {
             title: refreshed_title,
             created: false,

@@ -77,6 +77,8 @@ pub(crate) struct LibraryDeletionTracker {
 mod scan_candidates;
 #[path = "scan/full.rs"]
 mod scan_full;
+#[path = "scan/layout_evidence.rs"]
+mod scan_layout_evidence;
 #[path = "scan/metadata_refresh.rs"]
 mod scan_metadata_refresh;
 #[path = "scan/pipeline.rs"]
@@ -140,12 +142,6 @@ impl LibraryScanTitleWalkMode {
             Self::Full | Self::OneOff | Self::FolderReconciliation => LibraryScanMode::Full,
         }
     }
-
-    /// Whether the scan may promote an ordinary episode's Additional-only
-    /// file. Movies and series movies are never promoted by any scan.
-    fn allows_existing_additional_role_promotion(self) -> bool {
-        matches!(self, Self::OneOff)
-    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -168,6 +164,9 @@ pub(crate) struct LibraryScanTitleWork {
     scope: LibraryScanTitleWorkScope,
     mode: LibraryScanTitleWalkMode,
     created_in_scan: bool,
+    /// Whether a first scan of the title judges which Library numbering its
+    /// files were named in. Off only where the files' names are Scryer's own.
+    judge_library_layout: bool,
 }
 
 impl LibraryScanTitleWork {
@@ -346,6 +345,7 @@ fn merge_library_scan_title_work(
             existing.title = work.title;
             existing.mode = work.mode;
             existing.created_in_scan |= work.created_in_scan;
+            existing.judge_library_layout &= work.judge_library_layout;
             true
         }
         None => {
@@ -398,10 +398,11 @@ impl TitleScanProgressDelta {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct TitleScanFinalizeOutcome {
     progress: TitleScanProgressDelta,
     title_updated: bool,
+    file_id: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -1710,6 +1711,7 @@ impl AppUseCase {
     ) -> AppResult<LibraryScanSession> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        self.ensure_facet_enabled(&facet, "Library scan").await?;
 
         let library_paths = self.read_library_paths_for_scan_facet(&facet).await?;
         let library_id = self
@@ -1792,6 +1794,8 @@ impl AppUseCase {
                 )
             })?;
         self.require_library_management_permission(actor, &library.id)
+            .await?;
+        self.ensure_facet_enabled(&library.facet, "Library scan")
             .await?;
         let library_paths = configured_library_scan_paths(&library)?;
 
@@ -1975,7 +1979,35 @@ impl AppUseCase {
         let cancel_token = self
             .library_scan_cancellation_token(&request.session_id)
             .await;
-        let should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full;
+        let mut should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full;
+        let mut scan_hints = request.scan_hints.clone();
+        let arr_files = if should_apply_import_monitor_snapshot {
+            match self
+                .load_pending_arr_file_snapshot(
+                    &request.library_id,
+                    &request.facet,
+                    cancel_token.as_ref(),
+                )
+                .await
+            {
+                Ok(arr_files) => arr_files,
+                Err(error) => {
+                    warn!(library_id = %request.library_id, %error, "skipping unreadable Arr import snapshot");
+                    should_apply_import_monitor_snapshot = false;
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let arr_run_id = arr_files
+            .as_ref()
+            .map(|snapshot| snapshot.run_id().to_owned());
+        if let Some(arr_files) = arr_files {
+            scan_hints
+                .get_or_insert_with(LibraryScanHintSet::new)
+                .arr_files = Some(arr_files);
+        }
         let summary = self
             .execute_started_library_scan_session(
                 &request.actor,
@@ -1985,7 +2017,7 @@ impl AppUseCase {
                 &request.session_id,
                 request.mode.clone(),
                 cancel_token.clone(),
-                request.scan_hints.clone(),
+                scan_hints,
             )
             .await?;
         if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -1995,8 +2027,8 @@ impl AppUseCase {
         } else {
             if should_apply_import_monitor_snapshot {
                 let warning_message = match self
-                    .apply_pending_external_import_monitor_snapshot_for_library(
-                        &request.facet, &request.library_id,
+                    .consume_external_import_monitor_snapshot_after_scan(
+                        &request.facet, &request.library_id, arr_run_id.as_deref(),
                     ).await {
                     Ok(report) if report.has_failures() => Some(format!(
                         "Imported monitoring state had failures ({} entries failed, {} chunks unprocessed{}). Failed or interrupted items will not be retried.",

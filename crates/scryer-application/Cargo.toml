@@ -1,6 +1,6 @@
 [package]
 name = "scryer-application"
-version = "0.23.1"
+version = "0.23.2"
 edition.workspace = true
 
 [features]
@@ -18,7 +18,8 @@ runtime-diagnostics = ["dep:zstd"]
 runtime-media-analysis = [
     "dep:chardetng",
     "dep:encoding_rs",
-    "dep:scryer-mediainfo",
+    "dep:mediaprobe",
+    "mediaprobe/probe",
     "dep:whatlang",
 ]
 runtime-plugin-trust = [
@@ -39,7 +40,7 @@ scryer-disk = { path = "../scryer-disk" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
-scryer-mediainfo = { path = "../scryer-mediainfo", optional = true }
+mediaprobe = { workspace = true, optional = true }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-tunnel = { workspace = true }
 scryer-logging = { path = "../scryer-logging" }
@@ -93,8 +94,8 @@ wiremock = { workspace = true }
 # Fixed IANA zones so schedule tests can exercise daylight-saving transitions
 # regardless of the host time zone.
 chrono-tz = "0.10.4"
-# Reference implementation the in-house cron evaluator is compared against.
-croner = "4.0.0"
+# Test-only reference for the in-house schedule evaluator.
+croner = "5.0.1"
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
 metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
@@ -109,5 +110,5 @@ bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
-h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.0" }
-h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.0" }
+h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
+h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }

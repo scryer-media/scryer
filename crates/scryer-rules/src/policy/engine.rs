@@ -185,8 +185,9 @@ impl<F: PolicyFamily> PolicyEngine<F> {
             F::prepare_policy(policy)?;
 
             let policy_path = F::user_policy_path(policy.id());
+            let source = policy.engine_source(&mut engine)?;
             engine
-                .add_policy(policy_path.clone(), policy.rego_source().to_string())
+                .add_policy(policy_path.clone(), source)
                 .map_err(|e| RulesError::Compilation(format!("{}: {e}", policy.id())))?;
             let policy_module_index = engine.get_modules().len() - 1;
             let policy_module = engine.get_modules()[policy_module_index].clone();

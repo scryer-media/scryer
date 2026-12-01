@@ -312,6 +312,8 @@ pub(super) struct MockShowRepo {
     pub(super) episode_updates: Mutex<Vec<EpisodeUpdate>>,
     pub(super) fail_monitoring: Mutex<bool>,
     pub(super) fail_episode_monitoring_for: Mutex<HashSet<String>>,
+    /// Titles whose series-movie links cannot be read.
+    pub(super) fail_series_movie_links_for: Mutex<HashSet<String>>,
     pub(super) series_movie_read_gate:
         Mutex<Option<(Arc<tokio::sync::Barrier>, Arc<tokio::sync::Barrier>)>>,
     /// Stands in for a transient store failure on the anime numbering bridge.
@@ -322,6 +324,8 @@ pub(super) struct MockShowRepo {
     pub(super) collections: Arc<Mutex<Vec<Collection>>>,
     pub(super) episodes: Arc<Mutex<Vec<Episode>>>,
     pub(super) series_movie_links: Arc<Mutex<Vec<scryer_domain::SeriesMovieLink>>>,
+    /// Same-film pairs, kept like the store keeps them on the series movie.
+    pub(super) film_file_links: Arc<Mutex<Vec<crate::FilmFileLink>>>,
     pub(super) collection_external_ids: Arc<Mutex<Vec<ScopedExternalId>>>,
     pub(super) episode_external_ids: Arc<Mutex<Vec<ScopedExternalId>>>,
     /// The title store this show store shares a database with, when the
@@ -338,10 +342,73 @@ pub(super) struct MockShowRepo {
     pub(super) title_episode_external_id_reads: std::sync::atomic::AtomicUsize,
     pub(super) absolute_scale_reads: std::sync::atomic::AtomicUsize,
     pub(super) anime_bridge_reads: std::sync::atomic::AtomicUsize,
+    /// Frozen library layout seasons, by (title id, numbering).
+    pub(super) layout_assignments:
+        Mutex<HashMap<(String, String), Vec<scryer_domain::LayoutSeasonAssignment>>>,
+    /// How many library layout writes reached the store.
+    pub(super) layout_writes: std::sync::atomic::AtomicUsize,
 }
 
 #[async_trait]
 impl ShowRepository for MockShowRepo {
+    async fn list_film_file_links_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::FilmFileLink>> {
+        let mut links = self
+            .film_file_links
+            .lock()
+            .await
+            .iter()
+            .filter(|link| {
+                title_ids.contains(&link.series_title_id)
+                    || title_ids.contains(&link.movie_title_id)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        links.sort_by(|a, b| a.series_movie_link_id.cmp(&b.series_movie_link_id));
+        Ok(links)
+    }
+
+    async fn set_film_file_link(&self, link: &crate::FilmFileLink) -> AppResult<()> {
+        if !self
+            .series_movie_links
+            .lock()
+            .await
+            .iter()
+            .any(|existing| existing.id == link.series_movie_link_id)
+        {
+            return Err(crate::AppError::not_found_reason(
+                "MEDIA_SERIES_MOVIE_LINK_NOT_FOUND",
+                format!("series movie link {}", link.series_movie_link_id),
+            ));
+        }
+        let mut links = self.film_file_links.lock().await;
+        if links.iter().any(|existing| {
+            existing.movie_title_id == link.movie_title_id
+                && existing.series_movie_link_id != link.series_movie_link_id
+        }) {
+            return Err(crate::AppError::Repository(
+                "UNIQUE constraint failed: series_movie_links.linked_movie_title_id".into(),
+            ));
+        }
+        links.retain(|existing| existing.series_movie_link_id != link.series_movie_link_id);
+        links.push(link.clone());
+        Ok(())
+    }
+
+    async fn clear_film_file_links(
+        &self,
+        series_movie_link_ids: &[String],
+        movie_title_ids: &[String],
+    ) -> AppResult<()> {
+        self.film_file_links.lock().await.retain(|link| {
+            !series_movie_link_ids.contains(&link.series_movie_link_id)
+                && !movie_title_ids.contains(&link.movie_title_id)
+        });
+        Ok(())
+    }
+
     async fn get_anime_numbering_bridge(
         &self,
         title_id: &str,
@@ -396,6 +463,16 @@ impl ShowRepository for MockShowRepo {
         &self,
         title_id: &str,
     ) -> AppResult<Vec<scryer_domain::SeriesMovieLink>> {
+        if self
+            .fail_series_movie_links_for
+            .lock()
+            .await
+            .contains(title_id)
+        {
+            return Err(AppError::Repository(
+                "series-movie links unavailable".into(),
+            ));
+        }
         let gate = self.series_movie_read_gate.lock().await.take();
         if let Some((entered, release)) = gate {
             tokio::time::timeout(std::time::Duration::from_secs(30), async {
@@ -410,6 +487,27 @@ impl ShowRepository for MockShowRepo {
             .iter()
             .filter(|item| item.series_title_id == title_id)
             .cloned()
+            .collect())
+    }
+
+    async fn list_series_movie_links_by_movie_tmdb_ids(
+        &self,
+        tmdb_ids: &[String],
+    ) -> AppResult<Vec<crate::SeriesMovieTmdbMatch>> {
+        let links = self.series_movie_links.lock().await;
+        Ok(links
+            .iter()
+            .filter_map(|link| {
+                let tmdb_id = link.movie.tmdb_id.as_deref()?.trim();
+                tmdb_ids
+                    .iter()
+                    .any(|wanted| !tmdb_id.is_empty() && wanted.trim() == tmdb_id)
+                    .then(|| crate::SeriesMovieTmdbMatch {
+                        series_movie_link_id: link.id.clone(),
+                        series_title_id: link.series_title_id.clone(),
+                        tmdb_id: tmdb_id.to_string(),
+                    })
+            })
             .collect())
     }
 
@@ -642,13 +740,14 @@ impl ShowRepository for MockShowRepo {
         &self,
         collection_id: &str,
         monitored: bool,
+        skips: scryer_domain::EpisodeSkipPolicy,
     ) -> AppResult<()> {
         if *self.fail_monitoring.lock().await {
             return Err(AppError::Repository("fixture monitoring failure".into()));
         }
         let mut episodes = self.episodes.lock().await;
         for episode in episodes.iter_mut() {
-            if episode.collection_id.as_deref() == Some(collection_id) {
+            if episode.collection_id.as_deref() == Some(collection_id) && !skips.skips(episode) {
                 episode.monitored = monitored;
             }
         }
@@ -695,6 +794,86 @@ impl ShowRepository for MockShowRepo {
         for episode in episodes.iter_mut() {
             if episode.title_id == title_id {
                 episode.collection_id = None;
+            }
+        }
+        Ok(())
+    }
+
+    async fn list_layout_season_assignments(
+        &self,
+        title_id: &str,
+        numbering: &str,
+    ) -> AppResult<Vec<scryer_domain::LayoutSeasonAssignment>> {
+        Ok(self
+            .layout_assignments
+            .lock()
+            .await
+            .get(&(title_id.to_string(), numbering.to_string()))
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    async fn apply_episode_layouts(
+        &self,
+        title_id: &str,
+        numbering: &str,
+        rekeyed: &[scryer_domain::LayoutSeasonRekey],
+        new_assignments: &[scryer_domain::LayoutSeasonAssignment],
+        layouts: &[crate::EpisodeLayoutWrite],
+    ) -> AppResult<()> {
+        if rekeyed.is_empty() && new_assignments.is_empty() && layouts.is_empty() {
+            return Ok(());
+        }
+        self.layout_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut lost = HashSet::new();
+        {
+            let mut assignments = self.layout_assignments.lock().await;
+            let frozen = assignments
+                .entry((title_id.to_string(), numbering.to_string()))
+                .or_default();
+            for rekey in rekeyed {
+                if let Some(row) = frozen
+                    .iter_mut()
+                    .find(|row| row.entry_key == rekey.previous_entry_key)
+                {
+                    *row = rekey.assignment.clone();
+                }
+            }
+            for assignment in new_assignments {
+                // Like the stores' unique keys: one row per entry and one
+                // entry per season number.
+                if frozen.iter().any(|existing| {
+                    existing.entry_key == assignment.entry_key
+                        && existing.season_number == assignment.season_number
+                }) {
+                    continue;
+                }
+                if frozen.iter().any(|existing| {
+                    existing.entry_key == assignment.entry_key
+                        || existing.season_number == assignment.season_number
+                }) {
+                    lost.insert(assignment.entry_key.clone());
+                } else {
+                    frozen.push(assignment.clone());
+                }
+            }
+        }
+        let mut episodes = self.episodes.lock().await;
+        for write in layouts {
+            if let Some(episode) = episodes
+                .iter_mut()
+                .find(|episode| episode.title_id == title_id && episode.id == write.episode_id)
+            {
+                episode.layout = if write
+                    .entry_key
+                    .as_ref()
+                    .is_some_and(|key| lost.contains(key))
+                {
+                    None
+                } else {
+                    write.layout.clone()
+                };
             }
         }
         Ok(())

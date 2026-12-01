@@ -37,6 +37,7 @@ import {
 } from "@/lib/utils/connection-feedback";
 import {
   buildDownloadClientConfigValues,
+  buildDownloadClientSaveFields,
   downloadClientConnectionTestBlocker,
   normalizeDownloadClientDraft,
   buildDownloadClientDraftFromRecord,
@@ -46,6 +47,7 @@ import {
   isHostlessDownloadClientType,
   normalizeDownloadClientType,
 } from "@/lib/utils/download-clients";
+import { providerConfigValuesToRecord } from "@/lib/utils/provider-config";
 import {
   buildDownloadClientConnectionTestInput,
   buildDownloadClientProxyCreateInput,
@@ -549,6 +551,14 @@ export function SettingsDownloadClientsContainer({
       ),
     [settingsDownloadClients, editingDownloadClientId],
   );
+  // The saved values a save compares against, so only a value the operator
+  // cleared is sent empty. A new client has none.
+  const editingSavedConfigValues = useMemo(() => {
+    const record = settingsDownloadClients.find(
+      (downloadClient) => downloadClient.id === editingDownloadClientId,
+    );
+    return record ? providerConfigValuesToRecord(record.config) : {};
+  }, [settingsDownloadClients, editingDownloadClientId]);
 
   const openCreateEditor = useCallback(() => {
     resetDownloadClientDraft();
@@ -564,18 +574,15 @@ export function SettingsDownloadClientsContainer({
     // Parse on save: a URL pasted into the host box is taken apart into the
     // host, port, URL-base and SSL fields, and the form is put back with them
     // so the operator sees where their address went.
-    const draft = normalizeDownloadClientDraft(downloadClientDraft);
+    const { draft, ...saveFields } = buildDownloadClientSaveFields(
+      downloadClientDraft,
+      selectedDownloadClientConfigFields,
+      editingStoredSecretKeys,
+      editingSavedConfigValues,
+    );
     setDownloadClientDraft(draft);
     const payload = {
-      name: draft.name.trim(),
-      clientType: normalizeDownloadClientType(draft.clientType),
-      host: draft.host.trim(),
-      port: draft.port.trim(),
-      config: buildDownloadClientConfigValues(
-        draft,
-        selectedDownloadClientConfigFields,
-        editingStoredSecretKeys,
-      ),
+      ...saveFields,
       proxyConfigId: draft.proxyConfigId,
       isEnabled: draft.isEnabled,
     };
@@ -696,6 +703,7 @@ export function SettingsDownloadClientsContainer({
         draft,
         selectedDownloadClientConfigFields,
         editingStoredSecretKeys,
+        editingSavedConfigValues,
       ),
       proxyConfigId: draft.proxyConfigId,
     };

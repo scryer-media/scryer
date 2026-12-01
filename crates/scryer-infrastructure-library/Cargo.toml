@@ -1,6 +1,6 @@
 [package]
 name = "scryer-infrastructure-library"
-version = "0.23.1"
+version = "0.23.2"
 edition.workspace = true
 publish = false
 
@@ -35,7 +35,7 @@ unicode-normalization = "0.1"
 url = "2"
 uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
-zune-core = { version = "=0.5.3", optional = true }
+zune-core = { version = "=0.5.4", optional = true }
 
 [dev-dependencies]
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }

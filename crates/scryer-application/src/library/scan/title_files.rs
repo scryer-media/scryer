@@ -26,6 +26,7 @@ pub(crate) struct PlannedTitleScanFile {
     pub(crate) series_movie_link_id: Option<String>,
     pub(crate) snapshot: FileSourceSnapshot,
     pub(crate) record: PlannedTitleScanRecord,
+    pub(crate) arr_file: Option<Result<crate::arr_file_snapshot::ArrSnapshotFile, ()>>,
     /// Where a newly catalogued file came from when a person placed it by
     /// hand (a bound pending import). Recorded as the row's import source
     /// path, which keeps later scans from replacing the chosen episode links.
@@ -518,6 +519,7 @@ mod tests {
 
     fn test_episode(season_number: &str) -> Episode {
         Episode {
+            layout: None,
             id: "episode-1".into(),
             title_id: "title-1".into(),
             collection_id: None,
@@ -606,6 +608,7 @@ mod tests {
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         }
     }
 
@@ -854,6 +857,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let first = Episode {
+            layout: None,
             id: "episode-a".into(),
             title_id: "title-1".into(),
             collection_id: Some(collection.id.clone()),
@@ -914,6 +918,7 @@ mod tests {
             created_at: Utc::now(),
         };
         let episode = Episode {
+            layout: None,
             id: "episode-29".into(),
             title_id: "title-1".into(),
             collection_id: Some(collection.id.clone()),

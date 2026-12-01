@@ -5,6 +5,8 @@ Tell the operator this before any change, counts filled from `summary.json`.
 ## Moved by the setup wizard's import (step d)
 
 - Titles with files on disk: library scan finds them. Import passes arr's monitored state and scan hints so the scan matches them to the right title.
+- Library numbering of anime with a community layout: a title's first scan reads it from the file names and saves Official or Community seasons to match, without moving a file. When the names could be either, the scan links none of that title's files and leaves one pending import with reason `library_layout_choice_required`; the operator chooses the numbering on that pending import in the web UI.
+- New files and previously scanned files without acquisition provenance or prior Arr evidence can receive available release names, groups, source, Remux classification, edition and revision. Linked download history can supply missing release details. Scryer uses its own measurements after a successful scan and keeps the stored resolution or video codec when the probe cannot determine it.
 - Monitored state: applied to titles the scan finds.
 - Root folders: each arr root folder (and each folder titles actually live in) maps to a Scryer library root. Paths may differ when Scryer runs in a container.
 - Libraries: created per facet where none exists, each with the quality profile and scoring persona chosen in the wizard's Quality step. Existing library only gains roots.

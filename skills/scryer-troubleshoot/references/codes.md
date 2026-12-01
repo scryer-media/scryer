@@ -142,6 +142,22 @@ SOURCE_UNAVAILABLE, SCENE_SUBTITLE_PENDING, DISK_FULL, PERMISSION_DENIED,
 PASSWORD_REQUIRED, ARCHIVE_EXTRACTION_PLUGIN_REQUIRED,
 ARCHIVE_EXTRACTION_TIMED_OUT, ARCHIVE_EXTRACTION_BLOCKED, TITLE_FOLDER_CONFLICT.
 
+`ARCHIVE_EXTRACTION_BLOCKED` as a skip also covers an extraction held for a
+cause on Scryer's side; the import error code tells them apart:
+ARCHIVE_EXTRACTION_BLOCKED (the archive failed three times),
+ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED (clear the extraction folder) or
+ARCHIVE_EXTRACTION_HELD (blocked before the cause was recorded). Each waits
+for the operator to retry the import; only the first fails a torrent.
+
+HTTP downloads (such as TorBox): HTTP_RELEASE_DISK_FULL means the download
+folder's disk filled while a file was being written, and that file failed.
+Operator frees space on that disk.
+
+Weaver: ACQUISITION_WEAVER_VERSION_UNSUPPORTED refuses a torrent on a Weaver
+older than 0.17.6, or one whose version cannot be read; facts
+`requiredVersion` and `reportedVersion`. NZBs work on any Weaver version.
+Operator upgrades Weaver, or another torrent client takes the grab.
+
 ## Indexer errors
 
 `classification` groups (values → likely cause):
@@ -180,6 +196,16 @@ on an interactive search:
   still searched, its releases not grabbed
 - `INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE`: usage could not be checked,
   so request refused; retried on the next pass
+
+An interactive search waits at most 30 s for an indexer's next
+`maxQueriesPerMinute` slot. Past that it stops asking that indexer, a
+cooldown, not a failure. `retryAfterSeconds` on the indexer row gives the
+delay to the next slot:
+
+- `INDEXER_QUERY_BUDGET_NOT_SEARCHED`: no request sent; `skipReason:
+  QUERY_BUDGET`, status SKIPPED
+- `INDEXER_QUERY_BUDGET_PARTLY_SEARCHED`: some requests sent, the rest not;
+  status COMPLETED, its results kept
 
 ## Health checks
 

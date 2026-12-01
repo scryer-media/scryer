@@ -25,6 +25,8 @@ fragment DiscoveryContextSnapshotTitleFields on DiscoveryContextSnapshotTitle {
   resolved_title_id
   display_title
   original_title
+  original_language
+  origin_country
   year
   poster_path
   poster_url

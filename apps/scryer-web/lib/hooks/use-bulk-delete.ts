@@ -13,7 +13,10 @@ import type { JobRun, TitleRecord } from "@/lib/types";
 import type {
   DeletePreview,
   DeleteTitlesPreview,
+  LinkedFilmChoice,
+  LinkedFilmOtherTitlePreview,
 } from "@/lib/types/delete-preview";
+import { linkedFilmOthersRemovable } from "@/lib/types/delete-preview";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
 import {
   exclusionInputFromTitle,
@@ -32,12 +35,13 @@ type UseBulkDeleteArgs = {
   client: Client;
   t: Translate;
   setGlobalStatus: SetGlobalStatus;
-  recordCriticalCatalogMutation: () => void;
   registerInteractiveJobRun: (run: JobRun) => void;
-  scheduleDeletionJobFallbackChecks: () => void;
-  setPendingDeletedTitleIds: React.Dispatch<React.SetStateAction<Set<string>>>;
+  /** Hides the queued titles and follows the deletion job in the catalog. */
+  trackQueuedTitleDeletion: (
+    acceptedTitleIds: readonly string[],
+    run: JobRun | null,
+  ) => void;
   setSelectedTitleIds: React.Dispatch<React.SetStateAction<Set<string>>>;
-  deletionJobIdsRef: React.MutableRefObject<Set<string>>;
   batchFailureDetail: (error: unknown) => string | null;
   withFailureDetail: (message: string, detail: string | null) => string;
   aggregateDeletePreviews: (previews: DeletePreview[]) => DeletePreview | null;
@@ -51,12 +55,9 @@ export function useBulkDelete({
   client,
   t,
   setGlobalStatus,
-  recordCriticalCatalogMutation,
   registerInteractiveJobRun,
-  scheduleDeletionJobFallbackChecks,
-  setPendingDeletedTitleIds,
+  trackQueuedTitleDeletion,
   setSelectedTitleIds,
-  deletionJobIdsRef,
   batchFailureDetail,
   withFailureDetail,
   aggregateDeletePreviews,
@@ -75,6 +76,27 @@ export function useBulkDelete({
   >(null);
   const [bulkDeletePreviewsByTitleId, setBulkDeletePreviewsByTitleId] =
     React.useState<Record<string, DeletePreview>>({});
+  // Selected titles whose film file is shared with a title outside the selection.
+  const [bulkLinkedFilmTitleIds, setBulkLinkedFilmTitleIds] = React.useState<
+    string[]
+  >([]);
+  const [bulkLinkedFilmChoice, setBulkLinkedFilmChoice] =
+    React.useState<LinkedFilmChoice | null>(null);
+  // The other titles a both-names delete also removes, listed before the
+  // choice is offered.
+  const [bulkLinkedFilmOthers, setBulkLinkedFilmOthers] = React.useState<
+    LinkedFilmOtherTitlePreview[]
+  >([]);
+  const [
+    bulkBothNamesRequiresTypedConfirmation,
+    setBulkBothNamesRequiresTypedConfirmation,
+  ] = React.useState(false);
+  const resetBulkLinkedFilm = React.useCallback(() => {
+    setBulkLinkedFilmTitleIds([]);
+    setBulkLinkedFilmChoice(null);
+    setBulkLinkedFilmOthers([]);
+    setBulkBothNamesRequiresTypedConfirmation(false);
+  }, []);
 
   const closeBulkDeleteDialog = React.useCallback(() => {
     setBulkDeleteDialogOpen(false);
@@ -84,7 +106,8 @@ export function useBulkDelete({
     setBulkDeletePreviewLoading(false);
     setBulkDeletePreviewError(null);
     setBulkDeletePreviewsByTitleId({});
-  }, []);
+    resetBulkLinkedFilm();
+  }, [resetBulkLinkedFilm]);
 
   React.useEffect(() => {
     if (!bulkDeleteFilesOnDisk) {
@@ -92,8 +115,9 @@ export function useBulkDelete({
       setBulkDeletePreviewLoading(false);
       setBulkDeletePreviewError(null);
       setBulkDeletePreviewsByTitleId({});
+      resetBulkLinkedFilm();
     }
-  }, [bulkDeleteFilesOnDisk]);
+  }, [bulkDeleteFilesOnDisk, resetBulkLinkedFilm]);
 
   // Catalog refreshes rebuild the titles array without changing the selection,
   // so the preview effect keys on the selected id set and reads the current
@@ -158,6 +182,12 @@ export function useBulkDelete({
         }
 
         setBulkDeletePreviewsByTitleId(nextPreviewsByTitleId);
+        setBulkLinkedFilmTitleIds(payload.linkedFilmTitleIds ?? []);
+        setBulkLinkedFilmChoice(null);
+        setBulkLinkedFilmOthers(payload.linkedFilmOthers ?? []);
+        setBulkBothNamesRequiresTypedConfirmation(
+          payload.bothNamesRequiresTypedConfirmation ?? false,
+        );
         if (payload.failedCount > 0) {
           setBulkDeletePreviewError(
             withFailureDetail(
@@ -202,13 +232,33 @@ export function useBulkDelete({
     withFailureDetail,
   ]);
 
-  const bulkDeletePreview = React.useMemo(
-    () =>
-      aggregateDeletePreviews(
-        Object.values(bulkDeletePreviewsByTitleId).filter(Boolean),
-      ),
-    [aggregateDeletePreviews, bulkDeletePreviewsByTitleId],
-  );
+  const bulkLinkedFilmBothAllowed =
+    linkedFilmOthersRemovable(bulkLinkedFilmOthers);
+  const bulkDeletePreview = React.useMemo(() => {
+    const preview = aggregateDeletePreviews(
+      Object.values(bulkDeletePreviewsByTitleId).filter(Boolean),
+    );
+    // Both names also deletes the other titles, so their files count toward
+    // the typed confirmation.
+    if (
+      preview &&
+      bulkLinkedFilmChoice === "BOTH_NAMES" &&
+      bulkBothNamesRequiresTypedConfirmation
+    ) {
+      return { ...preview, requiresTypedConfirmation: true };
+    }
+    return preview;
+  }, [
+    aggregateDeletePreviews,
+    bulkBothNamesRequiresTypedConfirmation,
+    bulkDeletePreviewsByTitleId,
+    bulkLinkedFilmChoice,
+  ]);
+  const bulkLinkedFilmPending =
+    bulkDeleteFilesOnDisk &&
+    bulkLinkedFilmTitleIds.length > 0 &&
+    (bulkLinkedFilmChoice === null ||
+      (bulkLinkedFilmChoice === "BOTH_NAMES" && !bulkLinkedFilmBothAllowed));
   const bulkDeletePreviewMissing =
     bulkDeleteFilesOnDisk &&
     selectedTitles.some((title) => !bulkDeletePreviewsByTitleId[title.id]);
@@ -219,6 +269,7 @@ export function useBulkDelete({
       (bulkDeletePreviewLoading ||
         !!bulkDeletePreviewError ||
         bulkDeletePreviewMissing ||
+        bulkLinkedFilmPending ||
         !bulkDeletePreview ||
         (bulkDeletePreview.requiresTypedConfirmation &&
           bulkDeleteTypedConfirmation.trim() !== "DELETE")));
@@ -281,6 +332,29 @@ export function useBulkDelete({
             ...(bulkDeleteFilesOnDisk && bulkDeleteTypedConfirmation.trim()
               ? { typedConfirmation: bulkDeleteTypedConfirmation.trim() }
               : {}),
+            ...(bulkDeleteFilesOnDisk &&
+            bulkLinkedFilmTitleIds.length > 0 &&
+            bulkLinkedFilmChoice
+              ? {
+                  linkedFilmChoice: bulkLinkedFilmChoice,
+                  ...(bulkLinkedFilmChoice === "BOTH_NAMES"
+                    ? {
+                        linkedFilmOthers: bulkLinkedFilmOthers.flatMap(
+                          (other) =>
+                            other.titleId && other.previewFingerprint
+                              ? [
+                                  {
+                                    id: other.titleId,
+                                    previewFingerprint:
+                                      other.previewFingerprint,
+                                  },
+                                ]
+                              : [],
+                        ),
+                      }
+                    : {}),
+                }
+              : {}),
           },
         })
         .toPromise();
@@ -288,22 +362,11 @@ export function useBulkDelete({
         throw result.error;
       }
       const acceptedIds = result.data?.deleteTitles?.acceptedTitleIds ?? [];
-      if (acceptedIds.length > 0) {
-        recordCriticalCatalogMutation();
-      }
       const run = normalizeJobRun(result.data?.deleteTitles?.jobRun);
+      trackQueuedTitleDeletion(acceptedIds, run);
       if (run) {
-        deletionJobIdsRef.current.add(run.id);
         registerInteractiveJobRun(run);
-        scheduleDeletionJobFallbackChecks();
       }
-      setPendingDeletedTitleIds((current) => {
-        const next = new Set(current);
-        for (const id of acceptedIds) {
-          next.add(id);
-        }
-        return next;
-      });
       setSelectedTitleIds(new Set());
       closeBulkDeleteDialog();
       setGlobalStatus(
@@ -356,19 +419,19 @@ export function useBulkDelete({
     bulkDeleteFilesOnDisk,
     bulkDeletePreviewsByTitleId,
     bulkDeleteTypedConfirmation,
+    bulkLinkedFilmChoice,
+    bulkLinkedFilmOthers,
+    bulkLinkedFilmTitleIds,
     canExcludeFromLists,
     client,
     closeBulkDeleteDialog,
-    deletionJobIdsRef,
-    recordCriticalCatalogMutation,
     registerInteractiveJobRun,
-    scheduleDeletionJobFallbackChecks,
     selectedTitles,
     setBulkActionBusy,
     setGlobalStatus,
-    setPendingDeletedTitleIds,
     setSelectedTitleIds,
     t,
+    trackQueuedTitleDeletion,
   ]);
 
   const openBulkTitleDelete = React.useCallback(() => {
@@ -383,8 +446,9 @@ export function useBulkDelete({
     setBulkDeletePreviewLoading(false);
     setBulkDeletePreviewError(null);
     setBulkDeletePreviewsByTitleId({});
+    resetBulkLinkedFilm();
     setBulkDeleteDialogOpen(true);
-  }, [bulkActionBusy, selectedTitles.length]);
+  }, [bulkActionBusy, resetBulkLinkedFilm, selectedTitles.length]);
 
   return {
     bulkDeleteDialogOpen,
@@ -406,5 +470,10 @@ export function useBulkDelete({
     bulkDeleteConfirmDisabled,
     confirmBulkDeleteTitles,
     openBulkTitleDelete,
+    bulkLinkedFilmTitleIds,
+    bulkLinkedFilmChoice,
+    setBulkLinkedFilmChoice,
+    bulkLinkedFilmOthers,
+    bulkLinkedFilmBothAllowed,
   };
 }

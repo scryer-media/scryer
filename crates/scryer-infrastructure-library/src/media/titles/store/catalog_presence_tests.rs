@@ -411,6 +411,104 @@ async fn title_ids_narrow_the_page_under_the_other_filters() {
     );
 }
 
+/// Progress, the episode shape and the outstanding filter share one meaning of
+/// aired: a full past day has aired, a year or a month alone has not. Each
+/// title holds one episode on disk and one monitored episode without a file
+/// whose air date has the given form.
+#[tokio::test]
+async fn progress_shape_and_outstanding_filter_agree_on_partial_air_dates() {
+    use scryer_application::MediaFileRepository;
+
+    let store = seeded_catalogue().await;
+    let datastore = &store.datastore;
+    // (title, air date of the monitored episode without a file, has it aired)
+    let cases = [
+        ("series-dated-year", "2001", false),
+        ("series-dated-month", "2001-02", false),
+        ("series-dated-day", "2001-02-03", true),
+        ("series-dated-day-time", "2001-02-03T20:00:00Z", true),
+    ];
+    for (title_id, air_date, _) in cases {
+        insert_title(datastore, title_id, "series").await;
+        let season = insert_season(datastore, title_id, &format!("{title_id}-s1"), "1").await;
+        add_owned_episode(
+            datastore,
+            EpisodeFixture {
+                title_id,
+                collection_id: &season,
+                episode_id: &format!("{title_id}-e1"),
+                file_id: &format!("{title_id}-f1"),
+                number: "1",
+                air_date: AIRED,
+                monitored: true,
+                scan_status: "complete",
+                path: &format!("/media/Series/{title_id}/S01E01.mkv"),
+            },
+        )
+        .await;
+        insert_episode(
+            datastore,
+            &format!("{title_id}-e2"),
+            title_id,
+            &season,
+            "2",
+            air_date,
+            true,
+        )
+        .await;
+    }
+
+    // The outstanding filter reads the database's current day, so the other
+    // reads use the same day.
+    let today = chrono::Utc::now().date_naive();
+    let ids = cases
+        .iter()
+        .map(|(id, _, _)| (*id).to_string())
+        .collect::<Vec<_>>();
+    let files = crate::media::search::media_file_store::MediaFileStore::new(datastore.clone());
+    let progress = files
+        .list_title_episode_progress_summaries(&ids, today)
+        .await
+        .expect("progress should load")
+        .into_iter()
+        .map(|summary| (summary.title_id.clone(), summary.episodes_expected))
+        .collect::<std::collections::HashMap<_, _>>();
+    let shapes = store
+        .list_title_episode_shapes(&ids, today)
+        .await
+        .expect("shapes should load")
+        .into_iter()
+        .collect::<std::collections::HashMap<_, _>>();
+    let partial = names_for(
+        &store,
+        TitleCatalogFilter {
+            title_ids: ids.clone(),
+            presences: vec![TitleCatalogPresence::Partial],
+            ..TitleCatalogFilter::default()
+        },
+    )
+    .await;
+
+    for (title_id, air_date, aired) in cases {
+        let shape = &shapes[title_id];
+        assert_eq!(
+            (
+                progress[title_id],
+                shape.aired_episode_count,
+                shape.unaired_episode_count,
+                shape.missing_episode_count,
+                partial.contains(&title_id.to_string()),
+            ),
+            if aired {
+                (2, 2, 0, 1, true)
+            } else {
+                (1, 1, 1, 0, false)
+            },
+            "air date {air_date}"
+        );
+    }
+}
+
 /// The single counts statement has to give the numbers the per-dimension COUNT
 /// queries gave: each count is the page predicate with one dimension swapped.
 #[tokio::test]
@@ -786,7 +884,7 @@ async fn library_scoped_id_pages_match_filtering_every_page() {
         loop {
             let page = if scoped {
                 store
-                    .list_page_after_id_in_libraries(after_id.clone(), libraries, page_size)
+                    .list_page_after_id_in_libraries(after_id.clone(), libraries, &[], page_size)
                     .await
                     .expect("scoped page should load")
             } else {
@@ -837,6 +935,102 @@ async fn library_scoped_id_pages_match_filtering_every_page() {
             .await
             .contains(&"ashgrove-00".to_string())
     );
+}
+
+/// Leaving facets out in the page read visits the same titles in the same
+/// order as reading every page and dropping those facets afterwards, as
+/// lifecycle evaluation did, including a stored facet the statement keeps
+/// that still decodes to a left-out one.
+#[tokio::test]
+async fn facet_excluded_id_pages_match_dropping_the_facet_after_the_read() {
+    use scryer_domain::MediaFacet;
+
+    let store = seeded_catalogue().await;
+    for number in 0..45 {
+        let facet = ["movie", "series", "anime"][number % 3];
+        insert_title_in(
+            &store.datastore,
+            &format!("thornmere-{number:02}"),
+            facet,
+            LIBRARY_ID,
+        )
+        .await;
+    }
+    insert_title_in(&store.datastore, "thornmere-upper", "series", LIBRARY_ID).await;
+    run(
+        &store.datastore,
+        "UPDATE titles SET facet = 'SERIES' WHERE id = 'thornmere-upper'",
+        Vec::new(),
+    )
+    .await;
+
+    async fn walk(
+        store: &TitleStore,
+        libraries: &[String],
+        excluded: &[MediaFacet],
+        page_size: usize,
+        pushed_down: bool,
+    ) -> Vec<String> {
+        let mut seen = Vec::new();
+        let mut after_id = None;
+        loop {
+            let pushed: &[MediaFacet] = if pushed_down { excluded } else { &[] };
+            let page = store
+                .list_page_after_id_in_libraries(after_id.clone(), libraries, pushed, page_size)
+                .await
+                .expect("page should load");
+            if page.is_empty() {
+                break;
+            }
+            assert!(page.len() <= page_size);
+            after_id = page.last().map(|title| title.id.clone());
+            seen.extend(
+                page.into_iter()
+                    .filter(|title| !excluded.contains(&title.facet))
+                    .map(|title| title.id),
+            );
+        }
+        seen
+    }
+
+    for libraries in [vec![], vec![LIBRARY_ID.to_string()]] {
+        for excluded in [
+            vec![],
+            vec![MediaFacet::Series],
+            vec![MediaFacet::Movie, MediaFacet::Anime],
+            vec![MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime],
+        ] {
+            for page_size in [1, 2, 7, 500] {
+                let old = walk(&store, &libraries, &excluded, page_size, false).await;
+                let new = walk(&store, &libraries, &excluded, page_size, true).await;
+                assert_eq!(
+                    new, old,
+                    "libraries {libraries:?}, excluded {excluded:?}, page size {page_size}"
+                );
+            }
+        }
+    }
+    let without_series = walk(&store, &[], &[MediaFacet::Series], 4, true).await;
+    assert!(without_series.contains(&"thornmere-00".to_string()));
+    assert!(!without_series.contains(&"thornmere-01".to_string()));
+    assert!(!without_series.contains(&"thornmere-upper".to_string()));
+}
+
+/// No facet left out reads with the statement it always used.
+#[test]
+fn an_empty_facet_exclusion_keeps_the_page_statement() {
+    let libraries = vec![LIBRARY_ID.to_string()];
+    let (sql, args) = super::build_title_page_after_id_sql(Some("a"), &libraries, &[], 10);
+    assert!(!sql.contains("facet NOT IN"), "{sql}");
+    assert_eq!(args.len(), 3);
+    let (sql, args) = super::build_title_page_after_id_sql(
+        Some("a"),
+        &libraries,
+        &[scryer_domain::MediaFacet::Series],
+        10,
+    );
+    assert!(sql.contains("facet NOT IN ({})"), "{sql}");
+    assert_eq!(args.len(), 4);
 }
 
 /// Reading episode files for several titles at once returns, per title, what the
@@ -1191,14 +1385,20 @@ async fn batch_readers_split_across_statements_match_one_statement() {
         rows
     }
 
+    let progress_day = chrono::NaiveDate::from_ymd_opt(2026, 6, 1).expect("fixed day");
     let files = crate::media::search::media_file_store::MediaFileStore::new(datastore.clone());
     let shows = crate::media::shows::store::ShowStore::new(datastore.clone());
     macro_rules! same {
-        ($store:ident, $read:ident, $shape:ident, $ids:expr, $padded:expr) => {{
-            let one = $shape(&$store.$read($ids).await.expect("one statement should run"));
+        ($store:ident, $read:ident, $shape:ident, $ids:expr, $padded:expr $(, $extra:expr)*) => {{
+            let one = $shape(
+                &$store
+                    .$read($ids $(, $extra)*)
+                    .await
+                    .expect("one statement should run"),
+            );
             let split = $shape(
                 &$store
-                    .$read($padded)
+                    .$read($padded $(, $extra)*)
                     .await
                     .expect("split statements should run"),
             );
@@ -1248,7 +1448,8 @@ async fn batch_readers_split_across_statements_match_one_statement() {
         list_title_episode_progress_summaries,
         sorted,
         &seeded,
-        &padded
+        &padded,
+        progress_day
     );
     same!(
         files,
@@ -1262,7 +1463,8 @@ async fn batch_readers_split_across_statements_match_one_statement() {
         list_collection_episode_progress_summaries,
         sorted,
         &seeded,
-        &padded
+        &padded,
+        progress_day
     );
     same!(
         files,

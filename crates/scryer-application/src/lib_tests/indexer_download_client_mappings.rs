@@ -153,6 +153,12 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
         .create(download_client("weaver", "weaver", true))
         .await
         .expect("Weaver should insert");
+    app.services
+        .integrations
+        .download_client_configs
+        .create(download_client("sab", "sabnzbd", true))
+        .await
+        .expect("SABnzbd should insert");
 
     let automatic = app
         .create_indexer_config(
@@ -218,7 +224,7 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
             IndexerConfigUpdate {
                 id: "idx".to_string(),
                 name: Some("Must Not Persist".to_string()),
-                download_client_id: Some(Some("weaver".to_string())),
+                download_client_id: Some(Some("sab".to_string())),
                 ..Default::default()
             },
         )

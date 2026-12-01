@@ -27,10 +27,10 @@ pub(crate) fn resolve_release_labels_from_analysis(
         .map(str::to_string);
 
     let metadata = selected_audio_metadata(details);
-    let best = scryer_media_types::primary_audio_stream_index(
-        audio_streams.iter().enumerate().map(|(index, stream)| {
+    let best = scryer_media_types::primary_audio_position(audio_streams.iter().enumerate().map(
+        |(index, stream)| {
             let disposition = metadata.get(index).map(|item| &item.metadata.disposition);
-            (
+            scryer_media_types::AudioCandidate::new(
                 disposition.is_some_and(|d| d.default == Some(true)),
                 disposition.is_some_and(|d| d.commentary == Some(true)),
                 stream
@@ -38,8 +38,8 @@ pub(crate) fn resolve_release_labels_from_analysis(
                     .as_deref()
                     .or_else(|| metadata.get(index).and_then(|item| item.name.as_deref())),
             )
-        }),
-    )
+        },
+    ))
     .map(|index| {
         let stream = &audio_streams[index];
         (
@@ -152,6 +152,18 @@ pub(crate) fn normalize_video_codec_for_release(
 }
 
 pub(crate) use scryer_media_types::normalize_audio_codec_for_release;
+
+/// Convert a measured release label into its base codec. The analysis keeps
+/// the full label for display and reports Atmos as a separate scoring fact.
+pub(crate) fn parse_analysis_audio_codec(label: &str) -> Option<crate::release_parser::AudioCodec> {
+    use crate::release_parser::AudioCodec;
+
+    match label {
+        "TrueHD Atmos" => Some(AudioCodec::TrueHd),
+        "EAC3 Atmos" => Some(AudioCodec::Eac3),
+        _ => AudioCodec::parse(label),
+    }
+}
 
 pub(crate) fn format_audio_channels_for_release(channels: i32) -> String {
     match channels {
@@ -310,7 +322,7 @@ mod tests {
             revision: scryer_media_types::ANALYSIS_REVISION,
             streams: vec![scryer_media_types::StreamDetail {
                 kind: scryer_media_types::StreamKind::Audio,
-                codec: Some("aac".to_string()),
+                codec: Some(scryer_media_types::Codec::Aac),
                 channels,
                 metadata: scryer_media_types::StreamMetadata {
                     channel_layout: layout.map(str::to_string),

@@ -5,6 +5,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import type { Translate } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   applyRenameTemplatePreview,
+  renameTemplateWritesToken,
   splitRenameTemplateSegments,
   validateFolderTemplateSyntax,
   validateRenameTemplateSyntax,
@@ -74,6 +76,7 @@ const EXTERNAL_ID_RENAME_TOKENS = [
 const EPISODE_RENAME_TOKENS = [
   "season",
   "season_order",
+  "season_name",
   "episode",
   "episode_title",
   "absolute_episode",
@@ -112,7 +115,11 @@ const TITLE_ORDER_TOKENS = [
     labelKey: "settings.renameTokenTitleFirstCharacter",
   },
 ];
-const VALID_SEASON_FOLDER_TOKENS = new Set([...VALID_FOLDER_TOKENS, "season"]);
+const VALID_SEASON_FOLDER_TOKENS = new Set([
+  ...VALID_FOLDER_TOKENS,
+  "season",
+  "season_name",
+]);
 
 const TITLE_YEAR_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
   { token: "title_with_year", labelKey: "settings.renameTokenTitleWithYear" },
@@ -138,6 +145,7 @@ const MOVIE_FOLDER_TOKEN_DESCRIPTIONS = [...FOLDER_TOKEN_DESCRIPTIONS];
 const SEASON_FOLDER_TOKEN_DESCRIPTIONS = [
   ...FOLDER_TOKEN_DESCRIPTIONS,
   { token: "season", labelKey: "settings.renameTokenSeason" },
+  { token: "season_name", labelKey: "settings.renameTokenSeasonName" },
 ];
 
 const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
@@ -178,6 +186,7 @@ const SERIES_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
   [
     { token: "season", labelKey: "settings.renameTokenSeason" },
     { token: "season_order", labelKey: "settings.renameTokenSeasonOrder" },
+    { token: "season_name", labelKey: "settings.renameTokenSeasonName" },
     { token: "episode", labelKey: "settings.renameTokenEpisode" },
     {
       token: "absolute_episode",
@@ -189,6 +198,7 @@ const SERIES_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
 const ANIME_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
   { token: "season", labelKey: "settings.renameTokenSeason" },
   { token: "season_order", labelKey: "settings.renameTokenSeasonOrder" },
+  { token: "season_name", labelKey: "settings.renameTokenSeasonName" },
   { token: "episode", labelKey: "settings.renameTokenEpisode" },
   {
     token: "absolute_episode",
@@ -460,6 +470,7 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   anilist_id: "",
   season: "5",
   season_order: "5",
+  season_name: "",
   episode: "12",
   absolute_episode: "97",
   episode_title: "The One with the Embryos",
@@ -489,6 +500,7 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   anilist_id: "21",
   season: "1",
   season_order: "1",
+  season_name: "First Tide",
   episode: "1",
   absolute_episode: "1",
   episode_title: "Romance Dawn",
@@ -1528,12 +1540,26 @@ export function RenameSettingsPanel({
     [renameTokenDescriptions, templateValue],
   );
 
+  // A file template without the extension token still saves, but only after
+  // the person confirms it. The held submit event is replayed on confirm.
+  const [pendingNoExtensionSubmit, setPendingNoExtensionSubmit] =
+    React.useState<React.FormEvent<HTMLFormElement> | null>(null);
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    if (
+      renameEnabled &&
+      templateValue.trim() &&
+      !renameTemplateWritesToken(templateValue, "ext")
+    ) {
+      event.preventDefault();
+      setPendingNoExtensionSubmit(event);
+      return;
+    }
+    return updateCategoryMediaProfileSettings(event);
+  };
+
   return (
     <>
-      <form
-        onSubmit={updateCategoryMediaProfileSettings}
-        className="space-y-[18px]"
-      >
+      <form onSubmit={handleSubmit} className="space-y-[18px]">
         <RenameSettingsSection
           icon={Folder}
           title={t("settings.folderRenameSectionTitle")}
@@ -1811,6 +1837,25 @@ export function RenameSettingsPanel({
           </Button>
         </div>
       </form>
+      <ConfirmDialog
+        open={pendingNoExtensionSubmit !== null}
+        title={t("settings.renameTemplateNoExtensionTitle")}
+        description={t("settings.renameTemplateNoExtensionDescription")}
+        confirmLabel={t("settings.renameTemplateNoExtensionConfirm")}
+        cancelLabel={t("label.cancel")}
+        contentId="rename-settings-no-extension-dialog"
+        confirmButtonId="rename-settings-no-extension-confirm"
+        cancelButtonId="rename-settings-no-extension-cancel"
+        confirmButtonVariant="default"
+        onConfirm={() => {
+          const event = pendingNoExtensionSubmit;
+          setPendingNoExtensionSubmit(null);
+          if (event) {
+            return updateCategoryMediaProfileSettings(event);
+          }
+        }}
+        onCancel={() => setPendingNoExtensionSubmit(null)}
+      />
       {referenceSlot
         ? createPortal(
             <RenameReferencePanel

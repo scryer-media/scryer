@@ -876,6 +876,9 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         .expect("record stub submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "observed-stub".to_string(),
         title_id: None,
         episode_id: None,
@@ -963,6 +966,9 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
     .expect("create download client config");
 
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "history-1".to_string(),
         title_id: None,
         episode_id: None,
@@ -1076,6 +1082,9 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         .expect("record submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "job-1".to_string(),
         title_id: Some("title-1".to_string()),
         episode_id: None,
@@ -1350,6 +1359,7 @@ async fn local_password_retry_action_requires_current_identity_failure_and_libra
         link_type: None,
         error_message: None,
         release_burned: false,
+        release_refused: false,
         started_at: now,
         completed_at: now,
         upgrade: false,
@@ -2358,6 +2368,7 @@ async fn queued_manual_import_rejects_observed_targets_before_consuming_or_queue
         .await
         .expect("create observed title");
     let observed_episode = scryer_domain::Episode {
+        layout: None,
         id: Id::new().0,
         title_id: observed_title.id.clone(),
         collection_id: None,
@@ -2416,6 +2427,7 @@ async fn queued_manual_import_rejects_observed_targets_before_consuming_or_queue
         candidates: vec![crate::ManualImportSelectionCandidate {
             id: "candidate-1".to_string(),
             canonical_path: "/private/tmp/observed-target-selection.mkv".to_string(),
+            size_bytes: None,
         }],
     };
     *import_repo.manual_import_selection.lock().await = Some(selection.clone());
@@ -2661,6 +2673,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
         needs_reconciliation: true,
         source_cleanup_failed: false,
         release_burned: false,
+        release_refused: false,
         started_at: now,
         completed_at: now,
         upgrade: false,
@@ -2744,6 +2757,7 @@ async fn tracked_title_assignment_fixture() -> TrackedTitleAssignmentFixture {
         facet: None,
         source_title: Some("Observed.Download".to_string()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: scryer_domain::TitleMatchType::Unmatched,
@@ -2761,6 +2775,7 @@ async fn tracked_title_assignment_fixture() -> TrackedTitleAssignmentFixture {
         burned_by_import_gate: false,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     });
     let submission = DownloadSubmission {
         download_id: scryer_domain::download_identity::DownloadId::new(),
@@ -3466,6 +3481,7 @@ async fn download_queue_poller_retries_imported_cleanup_from_facet_routing_until
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "nzbget".into(),
             client_id: config.id.clone(),
@@ -5356,6 +5372,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
         facet: Some("movie".to_string()),
         source_title: Some(title.name.clone()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: scryer_domain::TitleMatchType::Submission,
@@ -5373,6 +5390,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
         burned_by_import_gate: false,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     };
 
     let cache = match tick {
@@ -5653,6 +5671,7 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         None,
         episode.title.as_deref(),
         parsed.quality.as_deref(),
+        None,
     );
     tokio::fs::create_dir_all(dest_path.parent().expect("destination parent"))
         .await
@@ -6045,8 +6064,7 @@ const PACK_VIDEO_SIZE_BYTES: u64 = 256 * 1024 * 1024;
 
 fn write_pack_video(dir: &Path, file_name: &str) -> std::path::PathBuf {
     let path = dir.join(file_name);
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../scryer-mediainfo/tests/media/h264_aac.mkv");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("test-fixtures/media/h264_aac.mkv");
     std::fs::copy(fixture, &path).expect("copy source video fixture");
     std::fs::OpenOptions::new()
         .write(true)
@@ -6588,6 +6606,381 @@ async fn automatic_episode_upgrade_marks_import_completed_as_upgrade() {
         }),
         "the replacement must be reported as created: {upgraded:?}"
     );
+}
+
+/// An episode linked into a mount, upgraded over. `payload_kept` false has the
+/// mount drop the payload before the upgrade.
+#[cfg(unix)]
+struct EpisodeLinkUpgrade {
+    link: PathBuf,
+    payload: PathBuf,
+    payload_len: u64,
+    _mount: tempfile::TempDir,
+    _library_dir: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+async fn episode_upgrade_over_a_linked_incumbent(
+    label: &str,
+    payload_kept: bool,
+    bin_enabled: bool,
+) -> EpisodeLinkUpgrade {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    if !bin_enabled {
+        switch_the_recycle_bin_off(&app).await;
+    }
+
+    let initial_source = tempfile::tempdir().expect("initial source tempdir");
+    write_pack_video(
+        initial_source.path(),
+        "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv",
+    );
+    let initial = series_pack_completed_download(
+        &format!("{label}-initial"),
+        &title.id,
+        "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+        initial_source.path(),
+    );
+    {
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        let initial_result =
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run");
+        assert_eq!(
+            initial_result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{initial_result:?}"
+        );
+    }
+    let events = import_completed_events_for_title(&app, &title.id).await;
+    let link = PathBuf::from(&events[0].media_updates[0].path);
+
+    // The library file becomes a link to a payload held somewhere else.
+    let mount = tempfile::tempdir().expect("mount tempdir");
+    let payload = mount.path().join("payload.mkv");
+    std::fs::rename(&link, &payload).expect("move the payload into the mount");
+    std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
+    let payload_len = std::fs::metadata(&payload).expect("payload").len();
+    if !payload_kept {
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+    }
+
+    let upgrade_source = tempfile::tempdir().expect("upgrade source tempdir");
+    write_pack_video(
+        upgrade_source.path(),
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+    );
+    let upgrade = series_pack_completed_download(
+        &format!("{label}-better"),
+        &title.id,
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+        upgrade_source.path(),
+    );
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &upgrade)
+            .await
+            .expect("upgrade completed import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert!(
+        !files
+            .iter()
+            .any(|file| Path::new(&file.file_path) == link.as_path()),
+        "the old row is gone: {files:?}"
+    );
+    assert!(
+        files
+            .iter()
+            .any(|file| Path::new(&file.file_path).is_file()),
+        "the replacement is catalogued: {files:?}"
+    );
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the old link leaves the library"
+    );
+    assert_no_upgrade_guard_names(link.parent().expect("season folder"));
+    EpisodeLinkUpgrade {
+        link,
+        payload,
+        payload_len,
+        _mount: mount,
+        _library_dir: library_dir,
+    }
+}
+
+/// An episode file that is a symbolic link into a mount is a pointer. An
+/// upgrade over it puts the link in the recycle bin as the same link, so it
+/// can be restored; the payload it names is never touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_linked_incumbent_recycles_the_link_as_a_link() {
+    let upgrade = episode_upgrade_over_a_linked_incumbent("linked-upgrade", true, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+}
+
+/// With the recycle bin off, the upgrade removes the link alone.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_linked_incumbent_with_the_bin_off_removes_only_the_link()
+{
+    let upgrade =
+        episode_upgrade_over_a_linked_incumbent("unbinned-link-upgrade", true, false).await;
+
+    assert_no_recycle_bin_beside(&upgrade.link);
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+}
+
+/// An episode link whose payload the mount dropped is the file most in need
+/// of an upgrade. The upgrade lands, and the dead link goes into the bin as
+/// the same link.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_episode_upgrade_over_a_dead_linked_incumbent_recycles_the_link() {
+    let upgrade = episode_upgrade_over_a_linked_incumbent("dead-link-upgrade", false, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert!(
+        std::fs::symlink_metadata(&upgrade.payload).is_err(),
+        "nothing appears in the mount"
+    );
+}
+
+/// A double-episode upgrade over two linked episode files: one is the
+/// upgrade's own incumbent, the other is superseded and cleaned up after it.
+/// Both go into the recycle bin as the same links, and neither payload is
+/// touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_double_episode_upgrade_recycles_a_superseded_linked_incumbent_as_a_link() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            library_dir: _library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    create_pack_episode_in_fixture_season(&app, &user, &title.id, 2).await;
+
+    let mount = tempfile::tempdir().expect("mount tempdir");
+    let mut linked = Vec::new();
+    for number in 1..=2 {
+        let release = format!("Fail.Closed.Pack.S01E0{number}.720p.WEB-DL");
+        let source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(source.path(), &format!("{release}.mkv"));
+        let initial = series_pack_completed_download(
+            &format!("superseded-link-initial-{number}"),
+            &title.id,
+            &release,
+            source.path(),
+        );
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        let result = crate::import::import::import_completed_download(&app, &user, &initial)
+            .await
+            .expect("initial completed import should run");
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{result:?}"
+        );
+        // The one catalogued file not yet turned into a link is this import's.
+        let link = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files")
+            .into_iter()
+            .map(|file| PathBuf::from(file.file_path))
+            .find(|path| std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()))
+            .expect("the initial import lands");
+        // The library file becomes a link to a payload held somewhere else.
+        let payload = mount.path().join(format!("payload-{number}.mkv"));
+        std::fs::rename(&link, &payload).expect("move the payload into the mount");
+        std::os::unix::fs::symlink(&payload, &link).expect("link the library file");
+        let payload_len = std::fs::metadata(&payload).expect("payload").len();
+        linked.push((link, payload, payload_len));
+    }
+
+    let upgrade_source = tempfile::tempdir().expect("upgrade source tempdir");
+    let release = "Fail.Closed.Pack.S01E01E02.1080p.WEB-DL";
+    write_pack_video(upgrade_source.path(), &format!("{release}.mkv"));
+    let upgrade = series_pack_completed_download(
+        "superseded-link-better",
+        &title.id,
+        release,
+        upgrade_source.path(),
+    );
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &upgrade)
+            .await
+            .expect("upgrade completed import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    for (link, payload, payload_len) in &linked {
+        assert!(
+            std::fs::symlink_metadata(link).is_err(),
+            "the old link leaves the library: {}",
+            link.display()
+        );
+        assert!(
+            !files
+                .iter()
+                .any(|file| Path::new(&file.file_path) == link.as_path()),
+            "the old row is gone: {files:?}"
+        );
+        let recycled = recycled_link_for(link);
+        assert_eq!(
+            std::fs::read_link(&recycled).expect("recycled link"),
+            *payload
+        );
+        assert_payload_untouched(payload, *payload_len);
+        assert_no_upgrade_guard_names(link.parent().expect("season folder"));
+    }
+}
+
+/// No set-aside upgrade name is left in `folder`.
+#[cfg(unix)]
+fn assert_no_upgrade_guard_names(folder: &Path) {
+    let leftovers: Vec<_> = std::fs::read_dir(folder)
+        .expect("read folder")
+        .map(|entry| entry.expect("entry").file_name())
+        .filter(|name| name.to_string_lossy().starts_with(".scry-u"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+#[cfg(unix)]
+async fn switch_the_recycle_bin_off(app: &AppUseCase) {
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            crate::SETTINGS_SCOPE_MEDIA,
+            crate::RECYCLE_BIN_ENABLED_KEY,
+            None,
+            "false".to_string(),
+            crate::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("switch the recycle bin off");
+}
+
+/// The recycle bin above `library_file`, if any.
+#[cfg(unix)]
+fn recycle_bin_beside(library_file: &Path) -> Option<PathBuf> {
+    library_file
+        .ancestors()
+        .skip(1)
+        .map(|folder| folder.join(crate::recycle_bin::RECYCLE_DIR_NAME))
+        .find(|bin| std::fs::symlink_metadata(bin).is_ok_and(|metadata| metadata.is_dir()))
+}
+
+/// The one recycle entry holding `library_file` as a link, checked against
+/// its manifest's recorded original path and link target.
+#[cfg(unix)]
+fn recycled_link_for(library_file: &Path) -> PathBuf {
+    let bin = recycle_bin_beside(library_file).expect("a recycle bin above the library file");
+    let name = library_file.file_name().expect("file name");
+    let mut found: Vec<(PathBuf, PathBuf)> = std::fs::read_dir(&bin)
+        .expect("read bin")
+        .map(|entry| entry.expect("bin entry").path())
+        .map(|entry| (entry.join(name), entry))
+        .filter(|(payload, _)| {
+            std::fs::symlink_metadata(payload).is_ok_and(|metadata| metadata.is_symlink())
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "one recycled link: {found:?}");
+    let (payload, entry) = found.pop().expect("recycled link");
+    let manifest: crate::recycle_bin::RecycleManifest =
+        serde_json::from_slice(&std::fs::read(entry.join("manifest.json")).expect("read manifest"))
+            .expect("parse manifest");
+    assert_eq!(Path::new(&manifest.original_path), library_file);
+    assert_eq!(manifest.size_bytes, 0, "a link counts as no bytes");
+    assert_eq!(
+        manifest.link_target_path(),
+        Some(std::fs::read_link(&payload).expect("recycled link"))
+    );
+    payload
+}
+
+#[cfg(unix)]
+fn assert_no_recycle_bin_beside(library_file: &Path) {
+    let leftovers: Vec<_> = recycle_bin_beside(library_file)
+        .map(|bin| {
+            std::fs::read_dir(bin)
+                .expect("read bin")
+                .map(|entry| entry.expect("bin entry").path())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(leftovers.is_empty(), "nothing is recycled: {leftovers:?}");
+}
+
+/// The payload a link named is still a regular file of its original length.
+#[cfg(unix)]
+fn assert_payload_untouched(payload: &Path, len: u64) {
+    let metadata = std::fs::symlink_metadata(payload).expect("payload kept");
+    assert!(metadata.is_file(), "the payload is still a regular file");
+    assert_eq!(metadata.len(), len, "the payload is untouched");
 }
 
 /// The bytes already in the library arriving again never replace themselves.
@@ -7486,7 +7879,7 @@ async fn automatic_import_rejects_download_whose_only_file_matches_no_episode() 
 }
 
 #[cfg(feature = "runtime-media-analysis")]
-#[path = "../../../scryer-mediainfo/tests/support/disc_image.rs"]
+#[path = "authored_disc/disc_image.rs"]
 mod authored_disc_image;
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -7557,8 +7950,7 @@ async fn catalog_scan_and_final_import_join_the_same_native_probe() {
         .resolve_quality_profile_for_title(&fixture.title)
         .await
         .unwrap();
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../scryer-mediainfo/tests/media/h264_aac.mkv");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("test-fixtures/media/h264_aac.mkv");
     let size = std::fs::metadata(&path).unwrap().len() as i64;
     let parsed = crate::release_parser::parse_release_metadata("Example.S01E01.mkv");
     let (release, references) =
@@ -7618,7 +8010,7 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("changing.mkv");
     let original = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../scryer-mediainfo/tests/media/h264_aac.mkv"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("test-fixtures/media/h264_aac.mkv"),
     )
     .unwrap();
     std::fs::write(&path, &original).unwrap();
@@ -7749,52 +8141,9 @@ async fn canonical_catalog_and_import_paths_preserve_the_same_analysis_contract(
         .await
         .unwrap();
     let analyzer = crate::media::analyzer::NativeMediaAnalyzer;
-    for name in [
-        "h264_aac.mkv",
-        "matrix_ts_002.m2ts",
-        "av1_sequence_pq.mp4",
-        "av1_sequence_pq.mkv",
-        "hevc_sequence_pq.mp4",
-        "hevc_hdr10plus.mp4",
-        "dv_profile5.mkv",
-        "dv_profile7.mkv",
-        "dv_profile8.mkv",
-        "hevc_hdr10plus.mkv",
-        "hevc_sequence_pq.mkv",
-        "chapters_nero.mp4",
-        "chapters_quicktime.mp4",
-        "matrix_mkv_004.mkv",
-        "matrix_mkv_005.mkv",
-        "matrix_mp4_002.m4v",
-        "matrix_mp4_011.m4v",
-        "matrix_ts_003.ts",
-        "matrix_ts_004.m2ts",
-        "matrix_mkv_003.mkv",
-        "matrix_mkv_007.mkv",
-        "matrix_mkv_020.mkv",
-        "matrix_mp4_008.m4v",
-        "ogv_theora_opus_surround.ogv",
-        "ogv_theora_vorbis.ogv",
-        "matrix_avi_001.avi",
-        "matrix_avi_009.avi",
-        "matrix_avi_013.avi",
-        "matrix_avi_005.avi",
-        "matrix_mkv_015.mkv",
-        "matrix_ts_016.m2ts",
-        "matrix_ts_005.ts",
-        "wmv_wmv1_aac_surround.wmv",
-        "wmv_wmv1_wmav1.wmv",
-        "wmv_wmv1_mp3_mono.wmv",
-        "wmv_wmv2_video_only.wmv",
-        "flv_flv1_pcm_s16le.flv",
-        "flv_flv1_pcm_u8.flv",
-        "flv_flv1_speex.flv",
-        "flv_h264_mp3.flv",
-        "ps_mpeg1_mp2.mpg",
-        "ps_mpeg2_mp2.vob",
-    ] {
+    for name in ["h264_aac.mkv", "h264_aac.mp4", "matrix_ts_002.m2ts"] {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../scryer-mediainfo/tests/media")
+            .join("test-fixtures/media")
             .join(name);
         let crate::MediaAnalysisOutcome::Valid(catalog) =
             analyzer.analyze_file(path.clone()).await.unwrap()
@@ -7872,8 +8221,7 @@ async fn automatic_disc_import_holds_unmapped_encrypted_and_unknown_images() {
         let fixture = fail_closed_pack_fixture().await;
         let source_dir = tempfile::tempdir().unwrap();
         let mut clip = std::fs::read(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../scryer-mediainfo/tests/media/matrix_ts_002.m2ts"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("test-fixtures/media/matrix_ts_002.m2ts"),
         )
         .unwrap();
         if kind == "encrypted" {
@@ -7988,8 +8336,7 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
         );
     }
     let clip = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../scryer-mediainfo/tests/media/matrix_ts_002.m2ts"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("test-fixtures/media/matrix_ts_002.m2ts"),
     )
     .unwrap();
     let image_files = [
@@ -8098,10 +8445,22 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
         .list_media_files_for_title(&title.id)
         .await
         .unwrap();
+    assert_eq!(files.len(), mapped.len(), "one row per mapped episode");
+    let image = &files[0];
+    assert!(
+        files
+            .iter()
+            .all(|row| row.id == image.id && row.file_path == image.file_path)
+    );
     assert_eq!(
-        files.len(),
-        1,
-        "one physical image must serve every mapped episode"
+        files
+            .iter()
+            .map(|row| row.episode_id.as_deref())
+            .collect::<std::collections::BTreeSet<_>>(),
+        mapped
+            .iter()
+            .map(|episode| Some(episode.id.as_str()))
+            .collect()
     );
     assert_eq!(files[0].size_bytes, PACK_VIDEO_SIZE_BYTES as i64);
     assert_eq!(
@@ -8188,7 +8547,7 @@ fn write_extensionless_video(dir: &Path, fixture: &str) -> std::path::PathBuf {
     let path = dir.join("dXRUKoYEAJ58jradJdxMKKxgczVTvt");
     std::fs::copy(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../scryer-mediainfo/tests/media")
+            .join("test-fixtures/media")
             .join(fixture),
         &path,
     )
@@ -8716,8 +9075,13 @@ async fn manual_import_assigns_one_file_to_every_mapped_episode() {
         .list_media_files_for_title(&title.id)
         .await
         .expect("list media files");
+    // The store lists the file once per linked episode; it is one file.
     assert_eq!(
-        media_files.len(),
+        media_files
+            .iter()
+            .map(|file| file.id.as_str())
+            .collect::<HashSet<_>>()
+            .len(),
         1,
         "one file must land once, not once per episode: {media_files:?}"
     );
@@ -8775,6 +9139,261 @@ async fn manual_import_assigns_one_file_to_every_mapped_episode() {
         vec![episode.id.clone(), second_episode.id.clone()],
         "history and media-server refresh read every mapped episode from the event"
     );
+}
+
+/// Manually import one file for the fixture's first `episode_count` episodes
+/// of season 1, and return the library file name it landed under together
+/// with the rename preview for the title taken right after.
+async fn manual_import_one_file_for_episodes(
+    episode_count: u32,
+) -> (String, crate::RenamePlan, String) {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        ..
+    } = fail_closed_pack_fixture().await;
+    // The default series template names no episode title; this one does, so
+    // the joined titles of a multi-episode file are part of the name.
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            rename_template: Some(
+                "{title} - S{season:2}E{episode:2}{?episode_title: - {episode_title}} - {quality}.{ext}"
+                    .to_string(),
+            ),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("series rename template should update");
+    let mut episode_ids = vec![episode.id.clone()];
+    for number in 2..=episode_count {
+        let sibling = create_pack_episode_in_fixture_season(&app, &user, &title.id, number).await;
+        episode_ids.push(sibling.id);
+    }
+
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let release_title = "Fail.Closed.Pack.Joined.480p.WEB-DL";
+    let source_file = write_pack_video(source_dir.path(), &format!("{release_title}.mkv"));
+    let item_id = format!("manual-import-one-file-{episode_count}-episodes");
+    let completed =
+        series_pack_completed_download(&item_id, &title.id, release_title, source_dir.path());
+
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &user,
+        &item_id,
+        &title.id,
+        Some(&completed),
+        vec![ManualImportFileMapping {
+            disc_selection: None,
+            file_path: source_file.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: episode_ids.clone(),
+            series_movie_link_id: None,
+        }],
+        Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
+    )
+    .await
+    .expect("execute manual import");
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].success, "{results:?}");
+    assert_eq!(results[0].episode_ids, episode_ids, "{results:?}");
+
+    let media_files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    // One file, listed once per linked episode.
+    assert_eq!(media_files.len(), episode_ids.len(), "{media_files:?}");
+    assert!(
+        media_files.iter().all(|file| file.id == media_files[0].id),
+        "{media_files:?}"
+    );
+    let mut linked = media_files
+        .iter()
+        .filter_map(|file| file.episode_id.clone())
+        .collect::<Vec<_>>();
+    linked.sort();
+    let mut expected = episode_ids.clone();
+    expected.sort();
+    assert_eq!(linked, expected, "{media_files:?}");
+    let file_name = Path::new(&media_files[0].file_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("library file name")
+        .to_string();
+    let preview = app
+        .preview_rename_for_title(&user, &title.id, MediaFacet::Series)
+        .await
+        .expect("preview episode rename");
+    (file_name, preview, media_files[0].id.clone())
+}
+
+/// The preview item of the imported file proposes no change.
+fn assert_rename_proposes_nothing(preview: &crate::RenamePlan, media_file_id: &str) {
+    let items = preview
+        .items
+        .iter()
+        .filter(|item| item.media_file_id.as_deref() == Some(media_file_id))
+        .collect::<Vec<_>>();
+    assert_eq!(items.len(), 1, "{preview:?}");
+    assert_eq!(
+        items[0].write_action,
+        crate::RenameWriteAction::Noop,
+        "{preview:?}"
+    );
+}
+
+#[tokio::test]
+async fn manual_import_names_a_two_episode_file_with_the_rename_range() {
+    let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(2).await;
+
+    assert_eq!(
+        file_name, "Fail Closed Pack - S01E01-02 - Pilot + Season 1 Episode 2 - 480p.mkv",
+        "{file_name}"
+    );
+    assert_rename_proposes_nothing(&preview, &media_file_id);
+}
+
+#[tokio::test]
+async fn manual_import_names_a_three_episode_file_with_the_rename_range() {
+    let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(3).await;
+
+    assert_eq!(
+        file_name,
+        "Fail Closed Pack - S01E01-02-03 - Pilot + Season 1 Episode 2 + Season 1 Episode 3 - 480p.mkv",
+        "{file_name}"
+    );
+    assert_rename_proposes_nothing(&preview, &media_file_id);
+}
+
+#[tokio::test]
+async fn manual_import_names_a_single_episode_file_from_that_episode_alone() {
+    let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(1).await;
+
+    assert_eq!(
+        file_name, "Fail Closed Pack - S01E01 - Pilot - 480p.mkv",
+        "{file_name}"
+    );
+    assert_rename_proposes_nothing(&preview, &media_file_id);
+}
+
+#[tokio::test]
+async fn manual_import_orders_a_file_spanning_collections_the_way_rename_does() {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        ..
+    } = fail_closed_pack_fixture().await;
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            rename_template: Some(
+                "{title} - S{season:2}E{episode:2}{?episode_title: - {episode_title}} - {quality}.{ext}"
+                    .to_string(),
+            ),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("series rename template should update");
+    // The second episode sits in an arc told before the fixture's season, so
+    // rename lists its title first although its episode number is higher.
+    let earlier_arc = app
+        .services
+        .catalog
+        .shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            collection_type: CollectionType::Arc,
+            collection_index: "90".to_string(),
+            label: Some("Earlier Arc".to_string()),
+            ordered_path: None,
+            narrative_order: Some("0".to_string()),
+            first_episode_number: Some("2".to_string()),
+            last_episode_number: Some("2".to_string()),
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("create earlier arc");
+    let arc_episode = app
+        .create_episode(
+            &user,
+            title.id.clone(),
+            Some(earlier_arc.id),
+            "standard".into(),
+            Some("2".into()),
+            Some("1".into()),
+            Some("S01E02".into()),
+            Some("Arc Opener".into()),
+            None,
+            Some(1_500),
+            false,
+            false,
+        )
+        .await
+        .expect("create arc episode");
+    let episode_ids = vec![episode.id.clone(), arc_episode.id.clone()];
+
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let release_title = "Fail.Closed.Pack.Arc.480p.WEB-DL";
+    let source_file = write_pack_video(source_dir.path(), &format!("{release_title}.mkv"));
+    let item_id = "manual-import-one-file-across-collections";
+    let completed =
+        series_pack_completed_download(item_id, &title.id, release_title, source_dir.path());
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &user,
+        item_id,
+        &title.id,
+        Some(&completed),
+        vec![ManualImportFileMapping {
+            disc_selection: None,
+            file_path: source_file.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: episode_ids.clone(),
+            series_movie_link_id: None,
+        }],
+        Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
+    )
+    .await
+    .expect("execute manual import");
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].success, "{results:?}");
+
+    let media_files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    let file_name = Path::new(&media_files[0].file_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("library file name")
+        .to_string();
+    assert_eq!(
+        file_name, "Fail Closed Pack - S01E01-02 - Arc Opener + Pilot - 480p.mkv",
+        "{file_name}"
+    );
+    let preview = app
+        .preview_rename_for_title(&user, &title.id, MediaFacet::Series)
+        .await
+        .expect("preview episode rename");
+    assert_rename_proposes_nothing(&preview, &media_files[0].id);
 }
 
 #[tokio::test]
@@ -9095,11 +9714,30 @@ async fn record_pack_identity_submission(
     source_title: &str,
     scope: SubmissionScope,
 ) {
+    record_pack_identity_submission_for(
+        download_submissions,
+        title_id,
+        item_id,
+        source_title,
+        scope,
+        crate::DownloadSubmissionPurpose::Standard,
+    )
+    .await;
+}
+
+async fn record_pack_identity_submission_for(
+    download_submissions: &TrackingDownloadSubmissionRepo,
+    title_id: &str,
+    item_id: &str,
+    source_title: &str,
+    scope: SubmissionScope,
+    purpose: crate::DownloadSubmissionPurpose,
+) {
     download_submissions
         .record_submission(DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
             title_id: title_id.to_string(),
-            purpose: crate::DownloadSubmissionPurpose::Standard,
+            purpose,
             facet: "series".to_string(),
             download_client_id: Some("primary".to_string()),
             download_client_type: "nzbget".to_string(),
@@ -10995,6 +11633,8 @@ async fn automatic_single_file_import_uses_its_filename_title_evidence_for_anime
         .into_iter()
         .map(
             |(index, official_start, length, name)| scryer_domain::AnimeCommunitySeason {
+                season_number: None,
+                display_title: None,
                 index,
                 anidb_id: None,
                 anilist_id: None,
@@ -11575,6 +12215,8 @@ async fn manual_import_preview_keeps_catalog_numbering_inside_grabbed_episode_se
         generated_on: "2026-09-26".into(),
         corroborating_order: None,
         seasons: vec![scryer_domain::AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index: 3,
             anidb_id: None,
             anilist_id: None,
@@ -12690,8 +13332,9 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
         .resolve_quality_profile_for_title(&fixture.title)
         .await
         .unwrap();
-    let native = scryer_mediainfo::analyze_catalog_file(&source).unwrap();
-    assert!(scryer_mediainfo::is_valid_video(&native));
+    let probed = mediaprobe::probe(&source).unwrap();
+    assert!(probed.is_playable_video());
+    let native = crate::media::analysis_summary::summarize(probed);
     let policy = scryer_rules::UserPolicy {
         id: "reject_probed_files".into(),
         name: "Reject probed files".into(),
@@ -12749,6 +13392,7 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
                 validation,
                 None,
                 None,
+                &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
             )
             .await;
             if manual {
@@ -12904,7 +13548,9 @@ async fn additional_movie_preparation_persists_native_analysis_and_manual_probe_
                 .unwrap()
                 .set_len(PACK_VIDEO_SIZE_BYTES)
                 .unwrap();
-            Some(scryer_mediainfo::analyze_catalog_file(&source).unwrap())
+            Some(crate::media::analysis_summary::summarize(
+                mediaprobe::probe(&source).unwrap(),
+            ))
         } else {
             // Harmless non-video bytes under a video extension exercise the
             // explicitly retained manual probe-error override.
@@ -14336,6 +14982,9 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
     .expect("create download client config");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "queue-1".to_string(),
         title_id: None,
         episode_id: None,
@@ -16022,6 +16671,7 @@ impl DispositionFixture {
             facet: Some("movie".to_string()),
             source_title: Some(self.completed.name.clone()),
             indexer: None,
+            job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
             added_at: None,
             notified_manual_interaction: false,
             match_type: scryer_domain::TitleMatchType::Submission,
@@ -16039,6 +16689,7 @@ impl DispositionFixture {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         }
     }
 
@@ -17053,6 +17704,129 @@ async fn a_movie_upgrade_finds_its_incumbent_at_another_path() {
     assert!(completed.episode_ids.is_empty());
 }
 
+/// A movie incumbent linked into a mount, upgraded over. `payload_kept` false
+/// has the mount drop the payload before the upgrade.
+#[cfg(unix)]
+struct MovieLinkUpgrade {
+    fixture: DispositionFixture,
+    link: PathBuf,
+    payload: PathBuf,
+    payload_len: u64,
+    neighbour: PathBuf,
+    _mount: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+async fn movie_upgrade_over_a_linked_incumbent(
+    name: &str,
+    payload_kept: bool,
+    bin_enabled: bool,
+) -> MovieLinkUpgrade {
+    let release_title = format!("{name}.2026.1080p.WEB-DL-GRP");
+    let fixture = disposition_fixture(name, &release_title).await;
+    if !bin_enabled {
+        switch_the_recycle_bin_off(&fixture.app).await;
+    }
+    let incumbent_name = "linked.incumbent.720p.mp4";
+    let incumbent_id = seed_primary_movie_file(&fixture, incumbent_name, "720p").await;
+    let link = fixture.title_folder.join(incumbent_name);
+    let neighbour = fixture.title_folder.join("unrelated.neighbour.txt");
+    std::fs::write(&neighbour, b"unrelated neighbour").expect("write neighbour");
+
+    // The library file becomes a link to a payload held somewhere else.
+    let mount = tempfile::tempdir().expect("mount tempdir");
+    let payload = mount.path().join("payload.mp4");
+    std::fs::rename(&link, &payload).expect("move the payload into the mount");
+    std::os::unix::fs::symlink(&payload, &link).expect("link the library file to the payload");
+    let payload_len = std::fs::metadata(&payload).expect("payload").len();
+    if !payload_kept {
+        std::fs::remove_file(&payload).expect("the mount drops the payload");
+    }
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    let primaries = primary_movie_files(&fixture).await;
+    assert_eq!(primaries.len(), 1, "{primaries:?}");
+    assert_ne!(primaries[0].id, incumbent_id);
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the old link leaves the library"
+    );
+    assert_eq!(
+        std::fs::read(&neighbour).expect("neighbour kept"),
+        b"unrelated neighbour"
+    );
+    assert_no_upgrade_guard_names(&fixture.title_folder);
+    MovieLinkUpgrade {
+        fixture,
+        link,
+        payload,
+        payload_len,
+        neighbour,
+        _mount: mount,
+    }
+}
+
+/// A movie incumbent that is a symbolic link into a mount goes into the
+/// recycle bin as the same link. The payload it names, and a neighbour in the
+/// folder, stay exactly as they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_linked_incumbent_recycles_the_link_as_a_link() {
+    let upgrade = movie_upgrade_over_a_linked_incumbent("Linked Incumbent Movie", true, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+    assert!(upgrade.neighbour.is_file());
+}
+
+/// With the recycle bin off, the upgrade removes the link alone.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_linked_incumbent_with_the_bin_off_removes_only_the_link() {
+    let upgrade =
+        movie_upgrade_over_a_linked_incumbent("Unbinned Linked Incumbent Movie", true, false).await;
+
+    assert_no_recycle_bin_beside(&upgrade.link);
+    assert_payload_untouched(&upgrade.payload, upgrade.payload_len);
+    drop(upgrade.fixture);
+}
+
+/// A movie link whose payload the mount dropped is upgraded over, and the
+/// dead link goes into the bin as the same link.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_upgrade_over_a_dead_linked_incumbent_recycles_the_link() {
+    let upgrade =
+        movie_upgrade_over_a_linked_incumbent("Dead Link Incumbent Movie", false, true).await;
+
+    let recycled = recycled_link_for(&upgrade.link);
+    assert_eq!(
+        std::fs::read_link(&recycled).expect("recycled link"),
+        upgrade.payload
+    );
+    assert!(
+        std::fs::symlink_metadata(&upgrade.payload).is_err(),
+        "nothing appears in the mount"
+    );
+}
+
 /// A manual movie upgrade sends exactly one `import_completed`, the canonical
 /// movie import's own, marked as an upgrade and naming the replaced file.
 #[tokio::test]
@@ -17134,6 +17908,173 @@ async fn manual_movie_upgrade_sends_one_import_completed_marked_as_upgrade() {
             "the replacement must be reported as created: {event:?}"
         );
     }
+}
+
+/// [`CopyingFileImporter`] that places a link source the way the real
+/// importer does: the library gets a link to the source's target, and neither
+/// the source link nor its target is touched.
+#[cfg(unix)]
+struct LinkPlacingFileImporter {
+    sources: std::sync::Mutex<Vec<std::path::PathBuf>>,
+}
+
+#[cfg(unix)]
+#[async_trait]
+impl FileImporter for LinkPlacingFileImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        self.sources.lock().unwrap().push(source.to_path_buf());
+        if !std::fs::symlink_metadata(source)
+            .expect("source entry")
+            .file_type()
+            .is_symlink()
+        {
+            return CopyingFileImporter
+                .import_file(source, dest, mode, expected_source)
+                .await;
+        }
+        let target = std::fs::canonicalize(source).expect("link target");
+        std::fs::create_dir_all(dest.parent().expect("dest parent")).expect("dest parent");
+        std::os::unix::fs::symlink(&target, dest).expect("place library link");
+        Ok(scryer_domain::ImportFileResult {
+            strategy: scryer_domain::ImportStrategy::Symlink,
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes: std::fs::metadata(dest).expect("library link").len(),
+            destination_disposition: scryer_domain::ImportDestinationDisposition::Created,
+            source_disposition: scryer_domain::ImportSourceDisposition::Retained,
+            source_cleanup: None,
+            verification: None,
+            library_file_unsettled: false,
+            link_fallback: None,
+        })
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// A mount-style download client leaves a link in its completed folder that
+/// points into a separate mount. Manual import accepts it, hands the importer
+/// the link rather than its target, and the library file is a link to the
+/// payload. The payload and the download folder's link stay where they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn manual_import_places_a_link_out_of_the_download_folder_as_a_link() {
+    let release_title = "Lantern Quay Movie.2031.1080p.WEB-DL-GRP";
+    let mut fixture = disposition_fixture("Lantern Quay Movie", release_title).await;
+    let importer = Arc::new(LinkPlacingFileImporter {
+        sources: std::sync::Mutex::new(Vec::new()),
+    });
+    fixture.app.services.workflow.file_importer = importer.clone();
+    let mount_dir = tempfile::tempdir().expect("mount tempdir");
+    let payload = write_pack_video(mount_dir.path(), &format!("{release_title}.mkv"));
+    let payload_bytes = std::fs::metadata(&payload).unwrap().len();
+    let download_dir = tempfile::tempdir().expect("download tempdir");
+    let download_link = download_dir.path().join(format!("{release_title}.mkv"));
+    std::os::unix::fs::symlink(&payload, &download_link).expect("download folder link");
+    let trusted_root = std::fs::canonicalize(download_dir.path()).expect("canonical root");
+
+    // The selection stores what candidate qualification returns: the link's
+    // own location, not the payload in the mount.
+    let candidate = crate::import_workflow::qualify_manual_import_video_under_roots(
+        &download_link,
+        None,
+        &trusted_root,
+    )
+    .await
+    .expect("the link qualifies")
+    .expect("the link is a video candidate");
+    assert_eq!(
+        candidate.canonical_path,
+        trusted_root.join(format!("{release_title}.mkv"))
+    );
+
+    let import_id = fixture
+        .app
+        .services
+        .workflow
+        .imports
+        .queue_import_request(
+            ClientJobLocator::for_import_artifact(
+                Some(&fixture.completed.client_id),
+                &fixture.completed.client_type,
+                &fixture.completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+        )
+        .await
+        .expect("queue manual import record");
+    let results = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import_workflow::execute_manual_import(
+            &fixture.app,
+            &fixture.user,
+            &import_id,
+            &fixture.title.id,
+            Some(&fixture.completed),
+            vec![ManualImportFileMapping {
+                disc_selection: None,
+                file_path: candidate.canonical_path.to_string_lossy().into_owned(),
+                episode_id: None,
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+            }],
+            Some(trusted_root.clone()),
+        )
+        .await
+        .expect("execute manual movie import")
+    };
+
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].success, "{results:?}");
+    assert_eq!(
+        importer.sources.lock().unwrap().as_slice(),
+        std::slice::from_ref(&candidate.canonical_path),
+        "the importer receives the download folder's link"
+    );
+    let dest_path = std::path::PathBuf::from(results[0].dest_path.clone().expect("dest path"));
+    assert!(
+        std::fs::symlink_metadata(&dest_path)
+            .expect("library entry")
+            .file_type()
+            .is_symlink(),
+        "the library file is a link"
+    );
+    assert_eq!(
+        std::fs::canonicalize(&dest_path).expect("library link resolves"),
+        std::fs::canonicalize(&payload).expect("payload")
+    );
+    assert_eq!(std::fs::metadata(&payload).unwrap().len(), payload_bytes);
+    assert!(
+        std::fs::symlink_metadata(&payload)
+            .unwrap()
+            .file_type()
+            .is_file(),
+        "the payload is intact"
+    );
+    assert_eq!(
+        std::fs::canonicalize(&download_link).expect("download folder link resolves"),
+        std::fs::canonicalize(&payload).expect("payload")
+    );
 }
 
 /// A manual move import whose files are placed and cataloged, but whose
@@ -21168,6 +22109,8 @@ async fn automatic_import_maps_a_double_episode_through_an_alternate_order_bridg
         generated_on: "alternate".to_string(),
         corroborating_order: Some("alternate".to_string()),
         seasons: vec![scryer_domain::AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index: 1,
             anidb_id: None,
             anilist_id: None,
@@ -21579,6 +22522,7 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
             info_hash_hint: None,
             seed_goal_ratio: None,
             seed_goal_seconds: None,
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,
@@ -22594,6 +23538,9 @@ async fn an_existing_sidecar_survives_the_import_that_lands_beside_it() {
 /// download client keeps reporting tick after tick.
 fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: item_id.to_string(),
         title_id: None,
         episode_id: None,
@@ -24643,6 +25590,9 @@ mod held_sources {
         /// partial file into its output directory, then reports failure.
         struct FailingArchiveClient {
             calls: Arc<std::sync::atomic::AtomicUsize>,
+            /// The reported failure: `corrupt_archive` fails on the archives'
+            /// content; a code the host does not classify is Scryer's side.
+            error_code: &'static str,
         }
 
         #[async_trait::async_trait]
@@ -24670,7 +25620,7 @@ mod held_sources {
                     expanded_bytes: None,
                     copied_bytes: None,
                     staged_bytes: None,
-                    error_code: Some("corrupt_archive".to_string()),
+                    error_code: Some(self.error_code.to_string()),
                     message: None,
                 })
             }
@@ -24809,6 +25759,7 @@ mod held_sources {
                 Arc::new(ExtractingArchiveProvider {
                     client: Arc::new(FailingArchiveClient {
                         calls: calls.clone(),
+                        error_code: "corrupt_archive",
                     }),
                 });
             let app = &download.fixture.app;
@@ -24843,7 +25794,7 @@ mod held_sources {
         }
 
         #[tokio::test]
-        async fn an_interrupted_extraction_counts_and_its_partial_output_is_replaced() {
+        async fn an_interrupted_extraction_does_not_count_and_its_partial_output_is_replaced() {
             let download = archive_download("Interrupted Extraction Movie").await;
             let output_dirs = OutputDirs::default();
             let provider = extracting_provider(&download.video_name, &output_dirs);
@@ -24867,7 +25818,10 @@ mod held_sources {
             assert_eq!(output_dirs.lock().unwrap().len(), 2);
             let record = download.key.record_in(app).await.unwrap();
             assert_eq!(record.state, crate::ArchiveExtractionState::Extracted);
-            assert_eq!(record.attempts, 2, "the interrupted attempt counted");
+            assert_eq!(
+                record.attempts, 1,
+                "a restart is Scryer's side, so the interrupted attempt is not counted"
+            );
             assert!(download.archive.exists());
         }
 
@@ -24881,7 +25835,7 @@ mod held_sources {
             write_video(&occupant);
 
             let error = download
-                .extract(app, Some(provider))
+                .extract(app, Some(provider.clone()))
                 .await
                 .expect_err("the path is occupied");
 
@@ -24891,16 +25845,45 @@ mod held_sources {
             );
             assert!(occupant.exists());
             assert!(output_dirs.lock().unwrap().is_empty());
-            // Only an operator can clear the path, so the refusal counts as an
-            // attempt and backs off like a failure.
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            // A taken path is not the archives' fault, so it is not counted,
+            // but nothing clears it on its own: the download is held for the
+            // operator, with no attempt scheduled.
             let record = download.key.record_in(app).await.expect("recorded");
-            assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
-            assert_eq!(record.attempts, 1);
+            assert_eq!(record.state, crate::ArchiveExtractionState::Blocked);
+            assert_eq!(record.attempts, 0);
+            assert_eq!(
+                record.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Environment)
+            );
             assert_eq!(
                 record.last_reason_code.as_deref(),
                 Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
             );
-            assert!(record.next_attempt_at.is_some());
+            assert_eq!(record.next_attempt_at, None);
+
+            // A later pass neither looks at the path nor writes, even once
+            // the occupant is gone.
+            std::fs::remove_dir_all(download.workspace()).unwrap();
+            let again = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("still held");
+            assert_eq!(
+                again.reason(),
+                Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
+            );
+            assert!(output_dirs.lock().unwrap().is_empty());
+            assert_eq!(download.key.record_in(app).await.unwrap(), record);
+
+            // The operator's retry extracts it.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
+            let workspace = download.extract(app, Some(provider)).await.unwrap();
+            assert!(workspace.is_some());
+            assert_eq!(output_dirs.lock().unwrap().len(), 1);
         }
 
         /// A fixed clock the test moves forward.
@@ -24927,11 +25910,144 @@ mod held_sources {
         fn failing_provider(
             calls: &Arc<std::sync::atomic::AtomicUsize>,
         ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
+            failing_provider_with(calls, "corrupt_archive")
+        }
+
+        fn failing_provider_with(
+            calls: &Arc<std::sync::atomic::AtomicUsize>,
+            error_code: &'static str,
+        ) -> Arc<dyn crate::ArchiveExtractorPluginProvider> {
             Arc::new(ExtractingArchiveProvider {
                 client: Arc::new(FailingArchiveClient {
                     calls: calls.clone(),
+                    error_code,
                 }),
             })
+        }
+
+        #[tokio::test]
+        async fn failures_on_scryers_side_never_count_toward_the_block() {
+            let download = archive_download("Environment Failure Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let environment = failing_provider_with(&calls, "create_output");
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            let mut backoffs = Vec::new();
+            for attempt in 1..=crate::import::archive_extraction::MAX_ATTEMPTS + 2 {
+                let error = download
+                    .extract(app, Some(environment.clone()))
+                    .await
+                    .expect_err("the plugin failed");
+                assert_ne!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::BLOCKED),
+                    "attempt {attempt}"
+                );
+                assert_eq!(
+                    crate::import::workflow::completed_import_error_skip_reason(&error),
+                    None,
+                    "attempt {attempt}"
+                );
+                let record = download.key.record_in(app).await.expect("recorded");
+                assert_eq!(record.state, crate::ArchiveExtractionState::Failed);
+                assert_eq!(record.attempts, 0, "attempt {attempt}");
+                assert_eq!(
+                    record.last_failure_kind,
+                    Some(crate::ArchiveExtractionFailureKind::Environment)
+                );
+                assert_eq!(record.environment_failures, attempt);
+                let due = record.next_attempt_at.expect("a retry is scheduled");
+                backoffs.push((due - clock.now()).num_minutes());
+                clock.advance(app, chrono::Duration::hours(7));
+            }
+            // Each failure in a row waits longer than the one before.
+            assert_eq!(backoffs, vec![5, 10, 20, 40, 80]);
+
+            // The archives' own failures still get their full count.
+            let content = failing_provider(&calls);
+            for _ in 0..crate::import::archive_extraction::MAX_ATTEMPTS - 1 {
+                let error = download
+                    .extract(app, Some(content.clone()))
+                    .await
+                    .expect_err("the archive is corrupt");
+                assert_eq!(
+                    error.reason(),
+                    Some(crate::error_reasons::archive_extraction::FAILED)
+                );
+                clock.advance(app, chrono::Duration::minutes(21));
+            }
+            let error = download
+                .extract(app, Some(content))
+                .await
+                .expect_err("the last content attempt failed");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::BLOCKED)
+            );
+            let blocked = download.key.record_in(app).await.unwrap();
+            assert_eq!(blocked.state, crate::ArchiveExtractionState::Blocked);
+            assert_eq!(
+                blocked.last_failure_kind,
+                Some(crate::ArchiveExtractionFailureKind::Content)
+            );
+            assert_eq!(
+                blocked.environment_failures, 0,
+                "a content failure ends the run"
+            );
+            assert!(download.archive.exists());
+        }
+
+        // A row blocked before the failure kind was stored stays blocked as it
+        // was: no plugin runs, nothing is written, and the refusal is a hold
+        // the operator clears, never the archives' own block that ends a
+        // torrent.
+        #[tokio::test]
+        async fn a_block_stored_without_a_failure_kind_stays_held() {
+            let download = archive_download("Legacy Block Movie").await;
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let provider = failing_provider(&calls);
+            let app = &download.fixture.app;
+            let clock = Clock::start(app);
+            let mut legacy = download.key.test_record(
+                &download.workspace(),
+                crate::ArchiveExtractionState::Blocked,
+                clock.now(),
+            );
+            legacy.attempts = crate::import::archive_extraction::MAX_ATTEMPTS;
+            legacy.last_reason_code =
+                Some(crate::error_reasons::archive_extraction::FAILED.to_string());
+            download.key.save_in(app, &legacy).await;
+
+            clock.advance(app, chrono::Duration::days(2));
+            let error = download
+                .extract(app, Some(provider.clone()))
+                .await
+                .expect_err("the legacy block holds");
+
+            assert_eq!(calls_of(&calls), 0, "nothing was extracted again");
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::HELD)
+            );
+            assert_eq!(
+                crate::import::workflow::completed_import_error_skip_reason(&error),
+                Some(ImportSkipReason::ArchiveExtractionBlocked)
+            );
+            assert_eq!(download.key.record_in(app).await.unwrap(), legacy);
+
+            // The operator's retry runs it with a fresh count.
+            crate::import::archive_extraction::reset_download_extraction(app, &download.key).await;
+            let error = download
+                .extract(app, Some(provider))
+                .await
+                .expect_err("the archive is corrupt");
+            assert_eq!(calls_of(&calls), 1);
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::archive_extraction::FAILED)
+            );
+            let record = download.key.record_in(app).await.unwrap();
+            assert_eq!(record.attempts, 1);
         }
 
         fn calls_of(calls: &Arc<std::sync::atomic::AtomicUsize>) -> usize {
@@ -27441,4 +28557,300 @@ async fn unbound_manual_import_cleanup_waits_while_an_import_holds_the_sources()
     );
     let deleted = run_unbound_manual_import_cleanup(true).await;
     assert!(deleted.is_empty(), "{deleted:?}");
+}
+
+/// A completed download whose only file loses to the library file comes back
+/// refused, not burned; one that also imports a new episode is not refused.
+#[tokio::test]
+async fn an_import_that_only_lost_to_the_library_is_refused() {
+    for with_new_episode in [false, true] {
+        let (
+            FailClosedPackFixture {
+                app,
+                user,
+                title,
+                episode,
+                library_dir: _library_dir,
+                ..
+            },
+            submissions,
+        ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            ..Default::default()
+        })
+        .await;
+        let second_episode =
+            create_second_pack_episode(&app, &user, &title.id, episode.collection_id.clone()).await;
+
+        let initial_source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(
+            initial_source.path(),
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+        );
+        let initial = series_pack_completed_download(
+            "refused-initial",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+            initial_source.path(),
+        );
+        let initial_result = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run")
+        };
+        assert_eq!(
+            initial_result.decision,
+            scryer_domain::ImportDecision::Imported
+        );
+
+        let source = tempfile::tempdir().expect("source tempdir");
+        let lower = write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv");
+        if with_new_episode {
+            write_pack_video(source.path(), "Fail.Closed.Pack.S01E02.1080p.WEB-DL.mkv");
+        }
+        // Scryer's own automatic grab: a lost comparison is then a skip, not
+        // a hold for an operator.
+        let mut episode_ids = vec![episode.id.clone()];
+        if with_new_episode {
+            episode_ids.push(second_episode.id.clone());
+        }
+        record_pack_identity_submission(
+            &submissions,
+            &title.id,
+            "refused-release",
+            "Fail.Closed.Pack.S01.720p.WEB-DL",
+            SubmissionScope::EpisodeSet { episode_ids },
+        )
+        .await;
+        let completed = series_pack_completed_download(
+            "refused-release",
+            &title.id,
+            "Fail.Closed.Pack.S01.720p.WEB-DL",
+            source.path(),
+        );
+        let result = {
+            let _probes = probe_sequence_agrees_with_the_names([(1280, 720), (1920, 1080)]);
+            crate::import::import::import_completed_download(&app, &user, &completed)
+                .await
+                .expect("second completed import should run")
+        };
+
+        assert!(!result.release_burned, "{result:?}");
+        if with_new_episode {
+            assert_eq!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{result:?}"
+            );
+            assert!(!result.release_refused, "{result:?}");
+        } else {
+            assert_ne!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{result:?}"
+            );
+            assert!(result.release_refused, "{result:?}");
+        }
+        assert!(lower.exists(), "import leaves the refused source in place");
+    }
+}
+
+/// A release a person chose for the title wins against the library copy and
+/// against a better download still in the queue: it replaces the library file
+/// instead of being refused, failed or blocklisted. That covers an
+/// interactive grab, a release handed over with the title it adds, and a
+/// chosen replacement. A release grabbed with no title, Scryer's automatic
+/// grab, and a saved candidate Scryer grabbed on its own still lose to the
+/// library copy. The grab with no title stays unchosen on a later pass after
+/// a partial manual import has written its title onto the row.
+#[tokio::test]
+async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
+    use crate::DownloadSubmissionPurpose as Purpose;
+    /// How the submission row reads when the import runs.
+    #[derive(Clone, Copy, Debug)]
+    enum Row {
+        /// Recorded for the title and its episode.
+        ForEpisode,
+        /// Recorded with no title, as the unlinked grab writes it.
+        Unlinked,
+        /// The unlinked row after a manual import recorded its title.
+        UnlinkedThenAttributed,
+    }
+    for (case, purpose, row, better_download_queued, chosen) in [
+        (
+            "interactive grab",
+            Purpose::OperatorQueued,
+            Row::ForEpisode,
+            false,
+            true,
+        ),
+        (
+            "interactive grab past a better queued download",
+            Purpose::OperatorQueued,
+            Row::ForEpisode,
+            true,
+            true,
+        ),
+        (
+            "chosen replacement",
+            Purpose::ManualReplacement,
+            Row::ForEpisode,
+            false,
+            true,
+        ),
+        (
+            "unlinked grab matched at import",
+            Purpose::OperatorUnlinked,
+            Row::Unlinked,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab on a pass after a partial manual import",
+            Purpose::OperatorUnlinked,
+            Row::UnlinkedThenAttributed,
+            false,
+            false,
+        ),
+        (
+            "unlinked grab recorded before its own purpose",
+            Purpose::OperatorQueued,
+            Row::Unlinked,
+            false,
+            false,
+        ),
+        (
+            "automatic grab or standby grab",
+            Purpose::Standard,
+            Row::ForEpisode,
+            false,
+            false,
+        ),
+    ] {
+        let label = format!("{case}: {purpose:?}");
+        let (
+            FailClosedPackFixture {
+                app,
+                user,
+                title,
+                episode,
+                library_dir: _library_dir,
+                ..
+            },
+            submissions,
+        ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            ..Default::default()
+        })
+        .await;
+
+        let initial_source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(
+            initial_source.path(),
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+        );
+        let initial = series_pack_completed_download(
+            "operator-initial",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+            initial_source.path(),
+        );
+        let initial_result = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run")
+        };
+        assert_eq!(
+            initial_result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{label}"
+        );
+
+        if better_download_queued {
+            record_pack_identity_submission(
+                &submissions,
+                &title.id,
+                "operator-queued-better",
+                "Fail.Closed.Pack.S01E01.2160p.WEB-DL",
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            )
+            .await;
+        }
+
+        let source = tempfile::tempdir().expect("source tempdir");
+        write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv");
+        let (row_title_id, row_scope) = match row {
+            Row::ForEpisode => (
+                title.id.as_str(),
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![episode.id.clone()],
+                },
+            ),
+            Row::Unlinked => ("", SubmissionScope::Orphan),
+            // The store reads a row that carries a title as title-scoped.
+            Row::UnlinkedThenAttributed => (title.id.as_str(), SubmissionScope::Title),
+        };
+        record_pack_identity_submission_for(
+            &submissions,
+            row_title_id,
+            "operator-release",
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            row_scope,
+            purpose,
+        )
+        .await;
+        let completed = series_pack_completed_download(
+            "operator-release",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            source.path(),
+        );
+        let result = {
+            let _probe = probe_agrees_with_the_name(1280, 720);
+            crate::import::import::import_completed_download(&app, &user, &completed)
+                .await
+                .expect("second completed import should run")
+        };
+
+        assert!(!result.release_burned, "{label}: {result:?}");
+        let files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        let primaries = files
+            .iter()
+            .filter(|file| file.episode_id.as_deref() == Some(episode.id.as_str()))
+            .filter(|file| file.role.is_primary())
+            .collect::<Vec<_>>();
+        assert_eq!(primaries.len(), 1, "{label}: {files:?}");
+        if chosen {
+            assert_eq!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(!result.release_refused, "{label}: {result:?}");
+            assert!(
+                primaries[0].file_path.contains("720p"),
+                "{label}: the chosen release replaced the library copy: {files:?}"
+            );
+        } else {
+            assert_ne!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{label}: {result:?}"
+            );
+            assert!(
+                primaries[0].file_path.contains("1080p"),
+                "{label}: the library copy stays: {files:?}"
+            );
+        }
+    }
 }

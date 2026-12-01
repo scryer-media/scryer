@@ -83,7 +83,15 @@ export function ruleOutputHeadNames(descriptors: Descriptors): string {
 /// The example literal for a descriptor's value in reference text.
 function sampleValue(descriptor: RuleBuilderOutputDescriptor): string {
   if (descriptor.valueKind === "NUMBER") return String(descriptor.min ?? 0);
+  if (descriptor.valueKind === "NUMBER_LIST") return listSample(descriptor);
   return '"..."';
+}
+
+/// An example list item: 1 when the range allows it, else the minimum.
+function listSample(descriptor: RuleBuilderOutputDescriptor): string {
+  const min = descriptor.min ?? 0;
+  const max = descriptor.max ?? Number.MAX_SAFE_INTEGER;
+  return String(min <= 1 && max >= 1 ? 1 : min);
 }
 
 /// How a head is written in source, from its template: the helper becomes
@@ -119,6 +127,8 @@ export function ruleOutputSnippet(
       if (token.startsWith("part.")) return field(token.slice(5));
       if (descriptor.valueKind === "NUMBER")
         return field(String(descriptor.min ?? 0));
+      if (descriptor.valueKind === "NUMBER_LIST")
+        return field(listSample(descriptor));
       return `"${field("")}"`;
     },
   );

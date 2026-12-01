@@ -493,6 +493,7 @@ fn seeding_snapshot_for_item(item: &PluginDownloadItem) -> Option<DownloadSeedin
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(str::to_string),
+        torrent_gone: false,
         // Goals are policy, not client state: the queue projection joins them
         // from the resolution that was frozen on the submission row at grab.
         seed_goal_ratio: None,
@@ -606,6 +607,9 @@ fn map_queue_item(
     );
     let seeding = seeding_snapshot_for_item(&item);
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         attention_reason_code: None,
         id: format!(
             "{client_type}:{}",
@@ -715,6 +719,7 @@ fn map_completed_download(
         },
     );
     CompletedDownload {
+        client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: client_id.to_string(),
         download_client_item_id: item.client_item_id,
@@ -753,6 +758,9 @@ fn map_history_item_from_completed(
     );
     let download_client_item_id = info_hash.unwrap_or_else(|| item.client_item_id.clone());
     DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         attention_reason_code: None,
         id: format!("{client_type}:{download_client_item_id}"),
         title_id: None,
@@ -2100,6 +2108,7 @@ mod tests {
             info_hash_hint: Some("abcdef0123456789abcdef0123456789abcdef01".to_string()),
             seed_goal_ratio: Some(1.5),
             seed_goal_seconds: Some(3661),
+            seed_never_remove: false,
             tracker_min_seed_ratio: None,
             tracker_min_seed_time_minutes: None,
             season_pack_seed_ratio: None,

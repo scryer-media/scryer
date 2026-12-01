@@ -40,6 +40,14 @@ const CLAIM_DEFERRED_OUTCOME: &str = "claim_deferred";
 /// just settled, a tracked poll) is not held back by it.
 const CLEANUP_DEFERRED_RECHECK: chrono::Duration = chrono::Duration::minutes(5);
 
+/// [`CLEANUP_DEFERRED_RECHECK`], held to at most the hold recheck cap.
+fn cleanup_deferred_recheck(hold_recheck_max_seconds: Option<i64>) -> chrono::Duration {
+    match hold_recheck_max_seconds {
+        Some(max) => CLEANUP_DEFERRED_RECHECK.min(chrono::Duration::seconds(max)),
+        None => CLEANUP_DEFERRED_RECHECK,
+    }
+}
+
 /// Moves a due, unleased pending row out of the due listing after its claim
 /// was deferred, so the cleanup tick does not reclaim it every few seconds.
 async fn defer_cleanup_claim_tx(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()> {
@@ -50,7 +58,9 @@ async fn defer_cleanup_claim_tx(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()> {
          WHERE download_id = {} AND status = 'pending' AND next_attempt_at <= {}
            AND (lease_until IS NULL OR lease_until <= {})",
         &[
-            SqlArg::Timestamp(now + CLEANUP_DEFERRED_RECHECK),
+            SqlArg::Timestamp(
+                now + cleanup_deferred_recheck(scryer_application::held_download_recheck_max_seconds()),
+            ),
             SqlArg::Text(CLAIM_DEFERRED_OUTCOME.into()),
             SqlArg::Text(id.to_string()),
             SqlArg::Timestamp(now),
@@ -470,5 +480,21 @@ impl DownloadSubmissionStore {
         )
         .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod download_cleanup_deferred_recheck_tests {
+    use super::*;
+
+    #[test]
+    fn deferred_recheck_is_five_minutes_without_a_cap() {
+        assert_eq!(cleanup_deferred_recheck(None), chrono::Duration::minutes(5));
+    }
+
+    #[test]
+    fn deferred_recheck_is_held_to_the_cap() {
+        assert_eq!(cleanup_deferred_recheck(Some(5)), chrono::Duration::seconds(5));
+        assert_eq!(cleanup_deferred_recheck(Some(3_600)), chrono::Duration::minutes(5));
     }
 }

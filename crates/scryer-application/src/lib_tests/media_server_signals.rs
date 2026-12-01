@@ -15,8 +15,8 @@ use std::collections::BTreeMap;
 
 use crate::media_server_signals::reasons;
 use crate::media_server_signals::{
-    EpisodeNumberIndex, ScryerLibraryPaths, TitleExternalIdIndex, resolve_episode, resolve_subject,
-    resolve_title,
+    EpisodeExternalIdIndex, EpisodeNumberIndex, ScryerLibraryPaths, TitleExternalIdIndex,
+    resolve_episode, resolve_subject, resolve_subject_with_episode_ids, resolve_title,
 };
 use crate::ports::{
     MediaServerConnectionRepository, MediaServerSignalReader, MediaServerSignalRepository,
@@ -182,6 +182,39 @@ fn an_episode_maps_through_its_series_plus_season_and_episode_numbers() {
 
     assert_eq!(subject.title_id.as_deref(), Some("title-series"));
     assert_eq!(subject.episode_id.as_deref(), Some("episode-25"));
+}
+
+#[test]
+fn an_episode_of_a_laid_out_title_maps_by_its_own_id_before_its_numbers() {
+    // The server may number a laid-out cour either way; the episode's own id
+    // names one episode whatever numbers it reports.
+    let titles = title_index(vec![("tvdb", "999", "title-anime", MediaFacet::Anime)]);
+    let laid_out = episode_index(vec![("title-anime", 2, 1, "episode-13")]);
+    let mut by_id = EpisodeExternalIdIndex::new();
+    by_id
+        .entry((
+            "title-anime".to_string(),
+            "tvdb".to_string(),
+            "tvdb-ep-13".to_string(),
+        ))
+        .or_default()
+        .push("episode-13".to_string());
+
+    let mut official_numbers = played_episode("jf-ep-13", "999", 1, 13);
+    official_numbers
+        .external_ids
+        .insert("tvdb".to_string(), "tvdb-ep-13".to_string());
+    let subject = resolve_subject_with_episode_ids(&official_numbers, &titles, &laid_out, &by_id);
+    assert_eq!(subject.episode_id.as_deref(), Some("episode-13"));
+
+    // Without its own id, the layout numbers map it; the official numbers of
+    // a laid-out episode are not in the index, so they stay unmapped.
+    let layout_numbers = played_episode("jf-ep-13", "999", 2, 1);
+    let subject = resolve_subject_with_episode_ids(&layout_numbers, &titles, &laid_out, &by_id);
+    assert_eq!(subject.episode_id.as_deref(), Some("episode-13"));
+    let unmapped = played_episode("jf-ep-13", "999", 1, 13);
+    let subject = resolve_subject_with_episode_ids(&unmapped, &titles, &laid_out, &by_id);
+    assert!(!subject.is_mapped());
 }
 
 #[test]
@@ -1009,6 +1042,54 @@ async fn a_sweep_stores_a_mapped_movie_signal() {
     assert_eq!(state.signal_count, 1);
 }
 
+/// A clean sweep of a connection drops what the playback watcher saw it
+/// playing before the sweep started, and only that connection's; a sweep
+/// that did not finish cleanly drops nothing.
+#[tokio::test]
+async fn a_clean_sweep_clears_its_connections_live_reach() {
+    use crate::lifecycle_rules::live_reach::LiveReachSighting;
+    let sighting = |connection: &str| LiveReachSighting {
+        connection_id: connection.to_string(),
+        title_id: "title-series".to_string(),
+        user_id: PARTICIPANT_SCRYER_ID.to_string(),
+        place: (1, 8),
+    };
+    let both =
+        std::collections::HashSet::from([CONNECTION_ID.to_string(), "conn-other".to_string()]);
+    for clean in [true, false] {
+        let mut item = played_movie("jf-movie-1", "603");
+        if !clean {
+            item.external_ids.clear();
+        }
+        let fixture = sync_app(
+            vec![jellyfin_connection(true)],
+            vec![verified_account()],
+            StubSignalSource {
+                items: HashMap::from([(PARTICIPANT_EXTERNAL_ID.to_string(), vec![item])]),
+                ..Default::default()
+            },
+        );
+        seed_movie_title(&fixture.app, "title-movie", "603").await;
+        let reach = &fixture.app.runtime.integrations.lifecycle_live_reach;
+        let seen = Utc::now() - chrono::Duration::minutes(1);
+        reach.record(&[sighting(CONNECTION_ID), sighting("conn-other")], seen);
+
+        let report = fixture
+            .app
+            .run_media_server_signal_sync_job()
+            .await
+            .expect("sweep");
+        assert_eq!(report.connections_synced, usize::from(clean), "{report:?}");
+
+        let kept = reach.snapshot(
+            &std::collections::HashSet::from([CONNECTION_ID.to_string()]),
+            Utc::now(),
+        );
+        assert_eq!(kept.is_empty(), clean, "clean sweep: {clean}");
+        let other = reach.snapshot(&both, Utc::now());
+        assert_eq!(other["title-series"][PARTICIPANT_SCRYER_ID].place, (1, 8));
+    }
+}
 #[tokio::test]
 async fn an_unmapped_observation_is_retained_with_no_subject() {
     // RFC identity-mapping rule 4: retained, never guessed onto a subject.

@@ -276,18 +276,20 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
     async fn list_title_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>> {
         self.inner
-            .list_title_episode_progress_summaries(title_ids)
+            .list_title_episode_progress_summaries(title_ids, aired_through)
             .await
     }
 
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<CollectionEpisodeProgressSummary>> {
         self.inner
-            .list_collection_episode_progress_summaries(title_ids)
+            .list_collection_episode_progress_summaries(title_ids, aired_through)
             .await
     }
 
@@ -372,17 +374,6 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
                 primary_file_id,
                 additional_file_ids,
             )
-            .await
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        self.inner
-            .promote_sole_additional_media_file_for_episodes(title_id, file_id, episode_ids)
             .await
     }
 

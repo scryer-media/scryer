@@ -15,6 +15,11 @@ const JOB_RUN_PUSH_INTERVAL: Duration = Duration::from_millis(500);
 /// default rather than a contract.
 pub const LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS: i64 = 8 * 3600;
 
+/// Cadence of the lifecycle playback watcher, which reads what the media
+/// servers are playing so rules that read watch progress can act while an
+/// episode plays rather than after the next sweep.
+pub const LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS: i64 = 15 * 60;
+
 /// Cadence of the media-server watch-signal sweep.
 ///
 /// Six hours is chosen against what the data is for, not against how fast it
@@ -655,6 +660,10 @@ pub struct JobScheduleInfo {
     /// When the scheduler last visited the job and found nothing to do, so
     /// recorded no run. Held in memory only; `None` after a restart.
     pub last_idle_check_at: Option<DateTime<Utc>>,
+    /// Reason code when the job's stored schedule cannot be evaluated, so the
+    /// job never runs on its schedule. `None` for a healthy schedule.
+    #[serde(default)]
+    pub error_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -689,6 +698,7 @@ impl JobDefinition {
                 initial_delay_seconds: key.initial_delay_seconds(),
                 next_run_at,
                 last_idle_check_at: None,
+                error_reason: None,
             },
         }
     }

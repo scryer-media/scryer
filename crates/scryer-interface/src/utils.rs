@@ -19,6 +19,7 @@ pub(crate) struct ResolvedTitleOptionsInput {
     pub filler_policy: Option<Option<String>>,
     pub recap_policy: Option<Option<String>>,
     pub release_numbering: Option<Option<String>>,
+    pub library_numbering: Option<Option<String>>,
     pub monitor_selection: Option<Option<scryer_domain::MonitorSelection>>,
     /// Stored in the title's settings rather than on its row; validated.
     pub required_audio_languages: Option<Option<Vec<String>>>,
@@ -40,6 +41,7 @@ impl ResolvedTitleOptionsInput {
             filler_policy: self.filler_policy.clone(),
             recap_policy: self.recap_policy.clone(),
             release_numbering: self.release_numbering.clone(),
+            library_numbering: self.library_numbering.clone(),
             monitor_selection: self.monitor_selection.clone(),
             required_audio_languages: self.required_audio_languages.clone(),
             preferred_audio_languages: self.preferred_audio_languages.clone(),
@@ -96,6 +98,22 @@ pub(crate) fn normalize_title_tags(tags: Vec<String>) -> GqlResult<Vec<String>> 
             ),
         ));
     }
+    // Only the server records whether a title's files follow its layout. A
+    // `tags` write that leaves it out keeps it; one that names it is refused.
+    if tags
+        .iter()
+        .any(|tag| tag == scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG)
+    {
+        return Err(to_gql_error(
+            scryer_application::AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_RESERVED_TAG,
+                format!(
+                    "tags cannot set {}; it is recorded by the server",
+                    scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG
+                ),
+            ),
+        ));
+    }
     Ok(tags)
 }
 
@@ -128,6 +146,14 @@ pub(crate) fn apply_title_options(tags: &mut Vec<String>, options: ResolvedTitle
     }
     if let Some(value) = options.release_numbering {
         set_structured_tag(tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX, value);
+    }
+    if let Some(value) = options.library_numbering {
+        // `official` is the default; storing it would only add a tag.
+        set_structured_tag(
+            tags,
+            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
+            value.filter(|value| value != scryer_domain::LibraryNumbering::Official.as_str()),
+        );
     }
 
     if let Some(use_season_folders) = options.use_season_folders {
@@ -201,6 +227,7 @@ pub(crate) fn map_add_input(
         runtime_minutes,
         language,
         content_status,
+        link_same_film: _,
     } = input;
 
     let parsed_facet = facet.into_domain();
@@ -299,6 +326,7 @@ mod tests {
             runtime_minutes: None,
             language: None,
             content_status: None,
+            link_same_film: None,
         }
     }
 

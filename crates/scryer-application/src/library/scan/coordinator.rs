@@ -913,5 +913,8 @@ fn library_scan_summary_event_data(summary: &LibraryScanSummary) -> LibraryScanS
         skipped: summary.skipped as i64,
         unmatched: summary.unmatched as i64,
         relinked: summary.relinked as i64,
+        arr_files_direct: summary.arr_files_direct as i64,
+        arr_files_from_history: summary.arr_files_from_history as i64,
+        arr_files_conflicted: summary.arr_files_conflicted as i64,
     }
 }

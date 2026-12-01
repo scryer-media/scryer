@@ -901,8 +901,9 @@ export const WantedContainer = memo(function WantedContainer({
   const cutoffQueueRelease = useCallback(
     async (item: CutoffUnmetItem, release: Release) => {
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return;
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        throw new Error(message);
       }
 
       const conflictMessage = cutoffConflictMessage(item);
@@ -931,6 +932,8 @@ export const WantedContainer = memo(function WantedContainer({
         setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
           level: "ERROR",
         });
+        // The release row stays queueable only if it hears of the failure.
+        throw error;
       }
     },
     [confirmReplaceConflict, grab, setGlobalStatus, t],

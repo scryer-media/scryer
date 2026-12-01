@@ -1108,6 +1108,7 @@ fn affinity_profile(
         theme_labels: theme_labels.iter().map(|label| label.to_string()).collect(),
         owned_title_count: mix.total(),
         medium_mix: mix,
+        language_profile: DiscoveryLibraryLanguageProfile::default(),
     }
 }
 
@@ -2101,7 +2102,12 @@ fn an_obscure_item_is_excluded_and_a_credible_one_is_kept() {
         ..TitleExternalRating::default()
     }];
     assert!(
-        !discovery_home_item_passes_evidence_floor(&obscure, &HashMap::new(), None),
+        !discovery_home_item_passes_evidence_floor(
+            &obscure,
+            &HashMap::new(),
+            None,
+            &DiscoveryLibraryLanguageProfile::default()
+        ),
         "fifteen votes on one provider is not evidence"
     );
 
@@ -2114,7 +2120,12 @@ fn an_obscure_item_is_excluded_and_a_credible_one_is_kept() {
     }];
     credible.rating_sources = vec!["imdb".to_string()];
     assert!(
-        discovery_home_item_passes_evidence_floor(&credible, &HashMap::new(), None),
+        discovery_home_item_passes_evidence_floor(
+            &credible,
+            &HashMap::new(),
+            None,
+            &DiscoveryLibraryLanguageProfile::default()
+        ),
         "a well-voted rating is evidence even without an edge"
     );
 }
@@ -2134,12 +2145,14 @@ fn popularity_at_or_above_the_pool_median_clears_the_floor() {
     assert!(discovery_home_item_passes_evidence_floor(
         &items[2],
         &HashMap::new(),
-        Some(median)
+        Some(median),
+        &DiscoveryLibraryLanguageProfile::default()
     ));
     assert!(!discovery_home_item_passes_evidence_floor(
         &items[0],
         &HashMap::new(),
-        Some(median)
+        Some(median),
+        &DiscoveryLibraryLanguageProfile::default()
     ));
 }
 
@@ -2625,6 +2638,8 @@ pub(super) fn test_discovery_item(
         resolved_title_id: None,
         display_title: "Example".to_string(),
         original_title: None,
+        original_language: None,
+        origin_country: None,
         sort_title: Some("Example".to_string()),
         year: None,
         poster_path: None,
@@ -2858,6 +2873,7 @@ fn a_label_that_cannot_name_a_rail_never_spends_the_label_budget() {
         candidates_by_id: &candidates,
         settings: DiscoveryRailCompositionSettings::default(),
         medium_mix: balanced_library_mix(),
+        language_profile: &DiscoveryLibraryLanguageProfile::default(),
         median_base_rank: None,
         limit: 10,
     };
@@ -4065,4 +4081,376 @@ fn requested_titles_match_by_media_kind_as_well_as_external_id() {
     assert!(requested.item_is_requested(&rendered_test_item("tmdb:movie:4100", "movie")));
     assert!(!requested.item_is_requested(&rendered_test_item("tmdb:series:4100", "series")));
     assert!(!requested.item_is_requested(&rendered_test_item("tmdb:movie:4101", "movie")));
+}
+
+fn owned_language_titles(
+    prefix: &str,
+    facet: MediaFacet,
+    language: Option<&str>,
+    country: Option<&str>,
+    genres: &[&str],
+    count: usize,
+) -> Vec<crate::DiscoveryAffinityTitle> {
+    (0..count)
+        .map(|index| crate::DiscoveryAffinityTitle {
+            id: format!("{prefix}-{index}"),
+            facet: facet.clone(),
+            canonical_tags: genres
+                .iter()
+                .map(|genre| provider_genre_tag(genre))
+                .collect(),
+            language: language.map(str::to_string),
+            country: country.map(str::to_string),
+        })
+        .collect()
+}
+
+fn language_profile_of(
+    groups: Vec<Vec<crate::DiscoveryAffinityTitle>>,
+) -> DiscoveryLibraryLanguageProfile {
+    DiscoveryLibraryLanguageProfile::from_affinity_titles(&groups.concat())
+}
+
+/// An item no relation edge reached, carried by a well-voted rating alone.
+fn rating_only_item(
+    id: &str,
+    medium: DiscoveryMedium,
+    language: Option<&str>,
+) -> DiscoveryItemRecord {
+    let mut item = medium_item(id, medium);
+    item.matched_subject_count = 0;
+    item.rank_score = Some(1.0);
+    item.original_language = language.map(str::to_string);
+    item.rating_sources = vec!["imdb".to_string()];
+    item.external_ratings = vec![TitleExternalRating {
+        source: "imdb".to_string(),
+        normalized: 8.1,
+        votes: Some(120_000),
+        ..TitleExternalRating::default()
+    }];
+    item
+}
+
+#[test]
+fn the_language_profile_counts_owned_titles_per_bucket() {
+    let profile = language_profile_of(vec![
+        owned_language_titles("eng", MediaFacet::Movie, Some("en"), None, &["crime"], 30),
+        // Country alone still names the language; an alpha-3 country is read too.
+        owned_language_titles("fra", MediaFacet::Movie, None, Some("FRA"), &["drama"], 3),
+        owned_language_titles("kor", MediaFacet::Movie, Some("ko"), None, &["drama"], 1),
+        // Unknown language counts toward nothing, not even the denominator.
+        owned_language_titles("unknown", MediaFacet::Movie, None, None, &["drama"], 50),
+        owned_language_titles(
+            "series",
+            MediaFacet::Series,
+            Some("en"),
+            None,
+            &["crime"],
+            5,
+        ),
+    ]);
+
+    assert_eq!(
+        profile.holds(DiscoveryLanguageBucket::Movie, "eng"),
+        Some(true)
+    );
+    assert_eq!(
+        profile.holds(DiscoveryLanguageBucket::Movie, "fra"),
+        Some(true)
+    );
+    assert_eq!(
+        profile.holds(DiscoveryLanguageBucket::Movie, "kor"),
+        Some(false),
+        "one owned title is not a taste"
+    );
+    assert_eq!(
+        profile.holds(DiscoveryLanguageBucket::Movie, "deu"),
+        Some(false)
+    );
+    assert_eq!(
+        profile.holds(DiscoveryLanguageBucket::Series, "kor"),
+        None,
+        "five known-language series are too few for a profile"
+    );
+    assert_eq!(profile.holds(DiscoveryLanguageBucket::Anime, "jpn"), None);
+}
+
+#[test]
+fn a_language_is_held_by_share_and_by_count() {
+    let held_at_share = language_profile_of(vec![
+        owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &[], 95),
+        owned_language_titles("kor", MediaFacet::Movie, Some("kor"), None, &[], 5),
+    ]);
+    assert_eq!(
+        held_at_share.holds(DiscoveryLanguageBucket::Movie, "kor"),
+        Some(true)
+    );
+
+    let below_share = language_profile_of(vec![
+        owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &[], 97),
+        owned_language_titles("kor", MediaFacet::Movie, Some("kor"), None, &[], 3),
+    ]);
+    assert_eq!(
+        below_share.holds(DiscoveryLanguageBucket::Movie, "kor"),
+        Some(false)
+    );
+
+    // One of twenty is a five percent share, but a single title.
+    let single_title = language_profile_of(vec![
+        owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &[], 19),
+        owned_language_titles("kor", MediaFacet::Movie, Some("kor"), None, &[], 1),
+    ]);
+    assert_eq!(
+        single_title.holds(DiscoveryLanguageBucket::Movie, "kor"),
+        Some(false)
+    );
+}
+
+#[test]
+fn a_rating_alone_does_not_carry_an_out_of_profile_item_past_the_floor() {
+    let language_profile = language_profile_of(vec![owned_language_titles(
+        "eng",
+        MediaFacet::Movie,
+        Some("eng"),
+        None,
+        &["crime"],
+        40,
+    )]);
+    let candidates = HashMap::new();
+
+    let english = rating_only_item("rated-eng", DiscoveryMedium::LiveAction, Some("en"));
+    let korean = rating_only_item("rated-kor", DiscoveryMedium::LiveAction, Some("ko"));
+    assert!(discovery_home_item_passes_evidence_floor(
+        &english,
+        &candidates,
+        None,
+        &language_profile
+    ));
+    assert!(
+        !discovery_home_item_passes_evidence_floor(&korean, &candidates, None, &language_profile),
+        "a well-voted rating must not admit a language the library does not hold"
+    );
+
+    // Popularity is no better than a rating.
+    let mut popular_korean = medium_item("popular-kor", DiscoveryMedium::LiveAction);
+    popular_korean.matched_subject_count = 0;
+    popular_korean.rank_score = Some(1.0);
+    popular_korean.base_rank = Some(900.0);
+    popular_korean.origin_country = Some("KR".to_string());
+    assert!(!discovery_home_item_passes_evidence_floor(
+        &popular_korean,
+        &candidates,
+        Some(10.0),
+        &language_profile
+    ));
+
+    // A real edge always stays.
+    let mut edged_korean = korean.clone();
+    edged_korean.matched_subject_count = 1;
+    edged_korean.rank_score = Some(5.0);
+    assert!(discovery_home_item_passes_evidence_floor(
+        &edged_korean,
+        &candidates,
+        None,
+        &language_profile
+    ));
+}
+
+#[test]
+fn a_personalized_rail_keeps_edges_and_held_languages_and_drops_rating_only_strangers() {
+    let mut profile = affinity_profile(&[], &[], library_mix(60, 0, 0));
+    profile.language_profile = language_profile_of(vec![owned_language_titles(
+        "eng",
+        MediaFacet::Movie,
+        Some("eng"),
+        None,
+        &["crime"],
+        60,
+    )]);
+
+    let mut items = (0..9)
+        .map(|index| {
+            rating_only_item(
+                &format!("eng-{index}"),
+                DiscoveryMedium::LiveAction,
+                Some("eng"),
+            )
+        })
+        .collect::<Vec<_>>();
+    items.extend((0..6).map(|index| {
+        rating_only_item(
+            &format!("kor-{index}"),
+            DiscoveryMedium::LiveAction,
+            Some("kor"),
+        )
+    }));
+    let mut edged_korean = medium_item("kor-edge", DiscoveryMedium::LiveAction);
+    edged_korean.original_language = Some("kor".to_string());
+    items.push(edged_korean);
+
+    let sections = compose_affinity_sections(&items, &profile, 20);
+    let for_you = sections
+        .iter()
+        .find(|section| section.section_type == "FOR_YOU")
+        .expect("for you rail");
+    let ids = for_you
+        .items
+        .iter()
+        .map(|item| item.id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(for_you.items.len(), 10, "{ids:?}");
+    assert!(ids.contains(&"kor-edge"), "{ids:?}");
+    assert!(
+        ids.iter()
+            .all(|id| !id.starts_with("kor-") || *id == "kor-edge"),
+        "{ids:?}"
+    );
+}
+
+#[test]
+fn a_public_rail_moves_out_of_profile_items_to_the_end_without_removing_them() {
+    let language_profile = language_profile_of(vec![owned_language_titles(
+        "eng",
+        MediaFacet::Movie,
+        Some("eng"),
+        None,
+        &["crime"],
+        40,
+    )]);
+    let mut chart = vec![
+        rating_only_item("chart-kor-1", DiscoveryMedium::LiveAction, Some("kor")),
+        rating_only_item("chart-eng-1", DiscoveryMedium::LiveAction, Some("eng")),
+        rating_only_item("chart-unknown", DiscoveryMedium::LiveAction, None),
+        rating_only_item("chart-kor-2", DiscoveryMedium::LiveAction, Some("kor")),
+        rating_only_item("chart-eng-2", DiscoveryMedium::LiveAction, Some("eng")),
+    ];
+    let mut edged = rating_only_item("chart-kor-edge", DiscoveryMedium::LiveAction, Some("kor"));
+    edged.matched_subject_count = 1;
+    edged.rank_score = Some(5.0);
+    chart.insert(1, edged);
+
+    demote_out_of_profile_items(&mut chart, &language_profile);
+    let ids = chart
+        .iter()
+        .map(|item| item.id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ids,
+        vec![
+            "chart-kor-edge",
+            "chart-eng-1",
+            "chart-unknown",
+            "chart-eng-2",
+            "chart-kor-1",
+            "chart-kor-2",
+        ]
+    );
+}
+
+#[test]
+fn japanese_anime_and_japanese_live_action_do_not_vouch_for_each_other() {
+    let anime_library = language_profile_of(vec![
+        owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &["crime"], 30),
+        owned_language_titles("anime", MediaFacet::Anime, Some("jpn"), None, &[], 15),
+        // Anime films kept in a movie library count as anime, not as movies.
+        owned_language_titles(
+            "anime-film",
+            MediaFacet::Movie,
+            Some("jpn"),
+            None,
+            &["animation", "anime"],
+            10,
+        ),
+    ]);
+    let japanese_anime = rating_only_item("ja-anime", DiscoveryMedium::Anime, Some("ja"));
+    let japanese_live_action = rating_only_item("ja-live", DiscoveryMedium::LiveAction, Some("ja"));
+    assert!(!anime_library.item_is_out_of_profile(&japanese_anime));
+    assert!(
+        anime_library.item_is_out_of_profile(&japanese_live_action),
+        "owning anime says nothing in favour of Japanese live action"
+    );
+
+    let live_action_library = language_profile_of(vec![
+        owned_language_titles(
+            "ja-film",
+            MediaFacet::Movie,
+            Some("jpn"),
+            None,
+            &["drama"],
+            30,
+        ),
+        owned_language_titles("donghua", MediaFacet::Anime, Some("zho"), None, &[], 25),
+    ]);
+    assert!(!live_action_library.item_is_out_of_profile(&japanese_live_action));
+    assert!(
+        live_action_library.item_is_out_of_profile(&japanese_anime),
+        "owning Japanese live action says nothing in favour of anime"
+    );
+}
+
+#[test]
+fn an_item_of_unknown_language_is_never_out_of_profile() {
+    let language_profile = language_profile_of(vec![owned_language_titles(
+        "eng",
+        MediaFacet::Movie,
+        Some("eng"),
+        None,
+        &["crime"],
+        40,
+    )]);
+    let unknown = rating_only_item("unknown", DiscoveryMedium::LiveAction, None);
+    assert!(!language_profile.item_is_out_of_profile(&unknown));
+    assert!(discovery_home_item_passes_evidence_floor(
+        &unknown,
+        &HashMap::new(),
+        None,
+        &language_profile
+    ));
+
+    // A country SMG names but Scryer cannot map is unknown too.
+    let mut unmapped = unknown.clone();
+    unmapped.origin_country = Some("ZZ".to_string());
+    assert!(!language_profile.item_is_out_of_profile(&unmapped));
+}
+
+#[test]
+fn an_empty_or_tiny_library_demotes_nothing() {
+    let korean = rating_only_item("kor", DiscoveryMedium::LiveAction, Some("kor"));
+    for language_profile in [
+        DiscoveryLibraryLanguageProfile::default(),
+        language_profile_of(vec![owned_language_titles(
+            "eng",
+            MediaFacet::Movie,
+            Some("eng"),
+            None,
+            &["crime"],
+            DISCOVERY_LANGUAGE_PROFILE_MIN_TITLES - 1,
+        )]),
+    ] {
+        assert!(!language_profile.item_is_out_of_profile(&korean));
+        assert!(discovery_home_item_passes_evidence_floor(
+            &korean,
+            &HashMap::new(),
+            None,
+            &language_profile
+        ));
+        let mut chart = vec![
+            korean.clone(),
+            rating_only_item("eng", DiscoveryMedium::LiveAction, Some("eng")),
+        ];
+        demote_out_of_profile_items(&mut chart, &language_profile);
+        assert_eq!(chart[0].id, "kor");
+    }
+}
+
+#[test]
+fn the_library_profile_carries_the_language_profile() {
+    let titles = owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &["crime"], 25);
+    let profile = discovery_library_affinity_profile_from_projection(&titles, true);
+    assert_eq!(
+        profile
+            .language_profile
+            .holds(DiscoveryLanguageBucket::Movie, "eng"),
+        Some(true)
+    );
 }

@@ -1,6 +1,6 @@
 [package]
 name = "scryer-plugins"
-version = "0.23.1"
+version = "0.23.2"
 edition.workspace = true
 
 [dependencies]
@@ -19,7 +19,7 @@ tracing = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 aws-lc-rs = { workspace = true }
-crc-turbo = "1.11.0"
+crc-turbo = "1.11.2"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "http2"] }
 quick-xml = { workspace = true }
 base64 = { workspace = true }
@@ -31,7 +31,7 @@ uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 blake3 = "1"
 # RFC 123 WP1: native wasmtime archive host (crypto ABI + command protocol).
-wasmparser = "0.261"
+wasmparser = "0.263"
 wasmtime = { workspace = true }
 wasmtime-wasi = { workspace = true }
 

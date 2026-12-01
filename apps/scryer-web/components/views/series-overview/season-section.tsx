@@ -16,6 +16,7 @@ import {
   Table,
   TableActionsHead,
   TableBody,
+  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -68,9 +69,14 @@ import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { sameDownloadQueueItem } from "@/lib/utils/download-queue";
 import { seasonHasSelectableEpisodes } from "@/lib/utils/season-selection";
 import {
+  countEpisodeProgress,
+  episodeProgressCounts,
+  utcCalendarDay,
+} from "@/lib/utils/episode-progress";
+import {
   formatFileSize,
-  isEpisodeCountableForProgress,
   isSpecialsCollection,
+  layoutSeasonHeadings,
   seasonHeading,
 } from "./helpers";
 import { EpisodeRow } from "./episode-row";
@@ -341,6 +347,10 @@ function SeasonSectionImpl({
   const [actionsMenuOpen, setActionsMenuOpen] = React.useState(false);
   const stableSubtitleDownloads = subtitleDownloads ?? EMPTY_SUBTITLE_DOWNLOADS;
   const selectionEnabled = Boolean(onToggleEpisodeSelected);
+  const layoutHeadings = React.useMemo(
+    () => layoutSeasonHeadings(episodes, t),
+    [episodes, t],
+  );
 
   // Episodes an in-flight deletion job holds are out of the season checkbox's
   // reach, so its state reflects only the rows the operator can still act on.
@@ -446,69 +456,26 @@ function SeasonSectionImpl({
     });
   }, [collection.firstEpisodeNumber, collection.lastEpisodeNumber, t]);
 
-  const collectionMetrics = React.useMemo(() => {
-    const aggregateTotalEpisodes =
-      typeof collection.episodesTotal === "number" &&
-      collection.episodesTotal >= 0
-        ? collection.episodesTotal
-        : null;
-    const aggregateMonitoredEpisodes =
-      typeof collection.episodesMonitored === "number" &&
-      collection.episodesMonitored >= 0
-        ? collection.episodesMonitored
-        : null;
-    const aggregateOwnedEpisodes =
-      typeof collection.episodesOwned === "number" &&
-      collection.episodesOwned >= 0
-        ? collection.episodesOwned
-        : null;
-    let totalEpisodes = 0;
-    let monitoredEpisodes = 0;
-    let ownedEpisodes = 0;
-
-    for (const episode of episodes) {
-      if (!isEpisodeCountableForProgress(episode)) {
-        continue;
-      }
-
-      totalEpisodes += 1;
-
-      if (episode.monitored) {
-        monitoredEpisodes += 1;
-      }
-
-      const episodeFiles =
-        mediaFilesByEpisode[episode.id] ?? EMPTY_EPISODE_FILES;
-      if (episodeFiles.length > 0) {
-        ownedEpisodes += 1;
-      }
-    }
-
-    return {
-      totalEpisodes: aggregateTotalEpisodes ?? totalEpisodes,
-      monitoredEpisodes: aggregateMonitoredEpisodes ?? monitoredEpisodes,
-      ownedEpisodes: aggregateOwnedEpisodes ?? ownedEpisodes,
-    };
-  }, [
-    collection.episodesMonitored,
-    collection.episodesOwned,
-    collection.episodesTotal,
-    episodes,
-    mediaFilesByEpisode,
-  ]);
-
   const collectionEpisodeProgress = React.useMemo(() => {
-    if (!collectionMetrics || collectionMetrics.totalEpisodes <= 0) {
+    // The season's counts come with the response; before they do, the loaded
+    // episodes are counted the same way.
+    const counts =
+      episodeProgressCounts(collection) ??
+      countEpisodeProgress(
+        episodes.map((episode) => ({
+          monitored: episode.monitored,
+          airDate: episode.airDate,
+          hasFile:
+            (mediaFilesByEpisode[episode.id] ?? EMPTY_EPISODE_FILES).length > 0,
+        })),
+        utcCalendarDay(new Date()),
+      );
+    if (counts.total === 0) {
       return null;
     }
 
-    return getCollectionEpisodeProgressPresentation({
-      ownedEpisodes: collectionMetrics.ownedEpisodes,
-      totalEpisodes: collectionMetrics.totalEpisodes,
-      monitoredEpisodes: collectionMetrics.monitoredEpisodes,
-      t,
-    });
-  }, [collectionMetrics, t]);
+    return getCollectionEpisodeProgressPresentation(counts, t);
+  }, [collection, episodes, mediaFilesByEpisode, t]);
 
   const collectionSizeLabel = React.useMemo(() => {
     if (typeof collection.sizeBytes === "number" && collection.sizeBytes >= 0) {
@@ -881,101 +848,19 @@ function SeasonSectionImpl({
             >
               <div className="space-y-2">
                 {episodes.map((episode) => (
-                  <EpisodeRow
-                    key={episode.id}
-                    autoSearching={
-                      autoSearchLoadingByEpisode[episode.id] === true
-                    }
-                    collection={collection}
-                    clearingReleaseBlocklistEntryId={
-                      clearingReleaseBlocklistEntryId
-                    }
-                    episode={episode}
-                    episodeFiles={
-                      mediaFilesByEpisode[episode.id] ?? EMPTY_EPISODE_FILES
-                    }
-                    episodeIndexerProgress={
-                      searchIndexerProgressByEpisode[episode.id] ??
-                      EMPTY_INDEXER_PROGRESS
-                    }
-                    episodeResults={
-                      searchResultsByEpisode[episode.id] ?? EMPTY_RELEASES
-                    }
-                    facet={facet}
-                    hasSearchResults={Object.prototype.hasOwnProperty.call(
-                      searchResultsByEpisode,
-                      episode.id,
-                    )}
-                    initiallyOpen={episode.id === initiallyOpenEpisodeId}
-                    isMobile={true}
-                    onLoadEpisodeDetail={onLoadEpisodeDetail}
-                    onAutoSearchEpisode={onAutoSearchEpisode}
-                    onClearReleaseBlocklistEntry={onClearReleaseBlocklistEntry}
-                    onDeleteFile={onDeleteFile}
-                    onMakePrimaryFile={onMakePrimaryFile}
-                    onAssignFileToEpisode={onAssignFileToEpisode}
-                    onOpenHistory={onOpenEpisodeHistory}
-                    onQueueFromEpisodeSearch={onQueueFromEpisodeSearch}
-                    onQueueAdditionalFromEpisodeSearch={
-                      onQueueAdditionalFromEpisodeSearch
-                    }
-                    onRefreshSubtitles={onRefreshSubtitles}
-                    onRunEpisodeSearch={onRunEpisodeSearch}
-                    onSetEpisodeMonitored={onSetEpisodeMonitored}
-                    onToggleSelected={onToggleEpisodeSelected}
-                    selected={selectedEpisodeIds?.has(episode.id) ?? false}
-                    selectionPending={
-                      pendingEpisodeIds?.has(episode.id) ?? false
-                    }
-                    downloadActive={
-                      activeDownloadEpisodeIds?.has(episode.id) ?? false
-                    }
-                    queueItem={downloadQueueItemByEpisodeId?.[episode.id]}
-                    releaseBlocklistEntries={releaseBlocklistEntries}
-                    searchBlocked={searchBlockedByEpisode[episode.id] === true}
-                    searchLoading={searchLoadingByEpisode[episode.id] === true}
-                    subtitleDownloads={stableSubtitleDownloads}
-                    libraryId={libraryId}
-                    primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div
-              className={cn(showCollectionHeader && "border-t border-border")}
-            >
-              <Table overflow="clip" layout="fixed" density="dense">
-                <TableHeader aria-hidden="true">
-                  <TableRow className="collapse">
-                    {selectionEnabled ? (
-                      <TableHead className="w-10 text-center">
-                        {t("seriesOverview.selectColumn")}
-                      </TableHead>
+                  <React.Fragment key={episode.id}>
+                    {layoutHeadings.has(episode.id) ? (
+                      <p
+                        id={selectorId(
+                          "series-overview-layout-season",
+                          episode.id,
+                        )}
+                        className="px-2 pt-2 text-xs font-semibold text-muted-foreground"
+                      >
+                        {layoutHeadings.get(episode.id)}
+                      </p>
                     ) : null}
-                    <TableHead className="w-10 text-center" />
-                    <TableHead className="w-12 text-center">
-                      {t("episode.numberLabel")}
-                    </TableHead>
-                    <TableHead>{t("label.title")}</TableHead>
-                    <TableHead className="w-32 text-center">
-                      {t("episode.airDate")}
-                    </TableHead>
-                    <TableHead className="w-16 text-center">
-                      {t("mediaInfo.size")}
-                    </TableHead>
-                    <TableHead className="w-32 text-center">
-                      {t("episode.quality")}
-                    </TableHead>
-                    <TableActionsHead className="w-28">
-                      {t("label.actions")}
-                    </TableActionsHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {episodes.map((episode) => (
                     <EpisodeRow
-                      key={episode.id}
                       autoSearching={
                         autoSearchLoadingByEpisode[episode.id] === true
                       }
@@ -1000,7 +885,7 @@ function SeasonSectionImpl({
                         episode.id,
                       )}
                       initiallyOpen={episode.id === initiallyOpenEpisodeId}
-                      isMobile={false}
+                      isMobile={true}
                       onLoadEpisodeDetail={onLoadEpisodeDetail}
                       onAutoSearchEpisode={onAutoSearchEpisode}
                       onClearReleaseBlocklistEntry={
@@ -1037,6 +922,121 @@ function SeasonSectionImpl({
                       libraryId={libraryId}
                       primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
                     />
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div
+              className={cn(showCollectionHeader && "border-t border-border")}
+            >
+              <Table overflow="clip" layout="fixed" density="dense">
+                <TableHeader aria-hidden="true">
+                  <TableRow className="collapse">
+                    {selectionEnabled ? (
+                      <TableHead className="w-10 text-center">
+                        {t("seriesOverview.selectColumn")}
+                      </TableHead>
+                    ) : null}
+                    <TableHead className="w-10 text-center" />
+                    <TableHead className="w-12 text-center">
+                      {t("episode.numberLabel")}
+                    </TableHead>
+                    <TableHead>{t("label.title")}</TableHead>
+                    <TableHead className="w-32 text-center">
+                      {t("episode.airDate")}
+                    </TableHead>
+                    <TableHead className="w-16 text-center">
+                      {t("mediaInfo.size")}
+                    </TableHead>
+                    <TableHead className="w-32 text-center">
+                      {t("episode.quality")}
+                    </TableHead>
+                    <TableActionsHead className="w-28">
+                      {t("label.actions")}
+                    </TableActionsHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {episodes.map((episode) => (
+                    <React.Fragment key={episode.id}>
+                      {layoutHeadings.has(episode.id) ? (
+                        <TableRow>
+                          <TableCell
+                            id={selectorId(
+                              "series-overview-layout-season",
+                              episode.id,
+                            )}
+                            colSpan={selectionEnabled ? 8 : 7}
+                            className="bg-muted/40 text-xs font-semibold text-muted-foreground"
+                          >
+                            {layoutHeadings.get(episode.id)}
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
+                      <EpisodeRow
+                        autoSearching={
+                          autoSearchLoadingByEpisode[episode.id] === true
+                        }
+                        collection={collection}
+                        clearingReleaseBlocklistEntryId={
+                          clearingReleaseBlocklistEntryId
+                        }
+                        episode={episode}
+                        episodeFiles={
+                          mediaFilesByEpisode[episode.id] ?? EMPTY_EPISODE_FILES
+                        }
+                        episodeIndexerProgress={
+                          searchIndexerProgressByEpisode[episode.id] ??
+                          EMPTY_INDEXER_PROGRESS
+                        }
+                        episodeResults={
+                          searchResultsByEpisode[episode.id] ?? EMPTY_RELEASES
+                        }
+                        facet={facet}
+                        hasSearchResults={Object.prototype.hasOwnProperty.call(
+                          searchResultsByEpisode,
+                          episode.id,
+                        )}
+                        initiallyOpen={episode.id === initiallyOpenEpisodeId}
+                        isMobile={false}
+                        onLoadEpisodeDetail={onLoadEpisodeDetail}
+                        onAutoSearchEpisode={onAutoSearchEpisode}
+                        onClearReleaseBlocklistEntry={
+                          onClearReleaseBlocklistEntry
+                        }
+                        onDeleteFile={onDeleteFile}
+                        onMakePrimaryFile={onMakePrimaryFile}
+                        onAssignFileToEpisode={onAssignFileToEpisode}
+                        onOpenHistory={onOpenEpisodeHistory}
+                        onQueueFromEpisodeSearch={onQueueFromEpisodeSearch}
+                        onQueueAdditionalFromEpisodeSearch={
+                          onQueueAdditionalFromEpisodeSearch
+                        }
+                        onRefreshSubtitles={onRefreshSubtitles}
+                        onRunEpisodeSearch={onRunEpisodeSearch}
+                        onSetEpisodeMonitored={onSetEpisodeMonitored}
+                        onToggleSelected={onToggleEpisodeSelected}
+                        selected={selectedEpisodeIds?.has(episode.id) ?? false}
+                        selectionPending={
+                          pendingEpisodeIds?.has(episode.id) ?? false
+                        }
+                        downloadActive={
+                          activeDownloadEpisodeIds?.has(episode.id) ?? false
+                        }
+                        queueItem={downloadQueueItemByEpisodeId?.[episode.id]}
+                        releaseBlocklistEntries={releaseBlocklistEntries}
+                        searchBlocked={
+                          searchBlockedByEpisode[episode.id] === true
+                        }
+                        searchLoading={
+                          searchLoadingByEpisode[episode.id] === true
+                        }
+                        subtitleDownloads={stableSubtitleDownloads}
+                        libraryId={libraryId}
+                        primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
+                      />
+                    </React.Fragment>
                   ))}
                 </TableBody>
               </Table>

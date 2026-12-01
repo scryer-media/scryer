@@ -378,57 +378,84 @@ impl AppUseCase {
         &self,
         title_id: &str,
     ) -> AppResult<Option<String>> {
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
-        if title.facet != MediaFacet::Anime {
-            return Ok(None);
-        }
-
-        let policy = extract_tag_string(&title.tags, "scryer:filler-policy:")
-            .filter(|value| matches!(*value, "download_all" | "skip_filler"))
-            .map(str::to_owned);
-        Ok(Some(match policy {
-            Some(policy) => policy,
-            None => {
-                self.resolve_library_string_setting(
-                    "anime.filler_policy",
-                    Some(&title.library_id),
-                    Some(title.facet.as_str()),
-                    "download_all",
-                )
-                .await?
-            }
-        }))
+        let title = self.policy_title(title_id).await?;
+        self.effective_filler_policy(&title).await
     }
 
     pub async fn effective_recap_policy_for_title(
         &self,
         title_id: &str,
     ) -> AppResult<Option<String>> {
-        let title = self
-            .services
+        let title = self.policy_title(title_id).await?;
+        self.effective_recap_policy(&title).await
+    }
+
+    async fn policy_title(&self, title_id: &str) -> AppResult<Title> {
+        self.services
             .catalog
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))
+    }
+
+    /// `title`'s filler policy: its own tag, else the library setting.
+    /// `None` for a title that is not anime, which reads no setting.
+    pub(crate) async fn effective_filler_policy(&self, title: &Title) -> AppResult<Option<String>> {
+        self.effective_anime_episode_policy(
+            title,
+            "scryer:filler-policy:",
+            "skip_filler",
+            "anime.filler_policy",
+        )
+        .await
+    }
+
+    /// `title`'s recap policy, resolved as [`Self::effective_filler_policy`].
+    pub(crate) async fn effective_recap_policy(&self, title: &Title) -> AppResult<Option<String>> {
+        self.effective_anime_episode_policy(
+            title,
+            "scryer:recap-policy:",
+            "skip_recap",
+            "anime.recap_policy",
+        )
+        .await
+    }
+
+    /// Which episodes `title`'s filler and recap policies leave
+    /// unmonitored. Skips nothing, and reads no setting, for a title that is
+    /// not anime.
+    pub(crate) async fn episode_skip_policy(
+        &self,
+        title: &Title,
+    ) -> AppResult<scryer_domain::EpisodeSkipPolicy> {
+        if title.facet != MediaFacet::Anime {
+            return Ok(scryer_domain::EpisodeSkipPolicy::NONE);
+        }
+        Ok(scryer_domain::EpisodeSkipPolicy {
+            filler: self.effective_filler_policy(title).await?.as_deref() == Some("skip_filler"),
+            recap: self.effective_recap_policy(title).await?.as_deref() == Some("skip_recap"),
+        })
+    }
+
+    async fn effective_anime_episode_policy(
+        &self,
+        title: &Title,
+        tag_prefix: &str,
+        skip_value: &str,
+        setting_key: &str,
+    ) -> AppResult<Option<String>> {
         if title.facet != MediaFacet::Anime {
             return Ok(None);
         }
-
-        let policy = extract_tag_string(&title.tags, "scryer:recap-policy:")
-            .filter(|value| matches!(*value, "download_all" | "skip_recap"))
+        let policy = extract_tag_string(&title.tags, tag_prefix)
+            .filter(|value| *value == "download_all" || *value == skip_value)
             .map(str::to_owned);
         Ok(Some(match policy {
             Some(policy) => policy,
             None => {
                 self.resolve_library_string_setting(
-                    "anime.recap_policy",
+                    setting_key,
                     Some(&title.library_id),
                     Some(title.facet.as_str()),
                     "download_all",
@@ -737,6 +764,10 @@ impl AppUseCase {
         Err(AppError::direct_root_write_retired(&title.name, &title.id))
     }
 
+    /// A save that changes Library numbering on a title with files is refused
+    /// with `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`: the numbering of such a
+    /// title changes only through [`Self::apply_library_numbering_switch`],
+    /// which moves its files with it.
     pub async fn update_title_metadata_with_root_folder_id(
         &self,
         actor: &User,
@@ -745,6 +776,36 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         tags: Option<Vec<String>>,
         root_folder_id: Option<Option<String>>,
+    ) -> AppResult<Title> {
+        self.update_title_metadata_checked(
+            actor,
+            id,
+            name,
+            facet,
+            tags,
+            root_folder_id,
+            false,
+            false,
+        )
+        .await
+    }
+
+    /// The metadata save behind both the plain update and the numbering
+    /// switch. Only the switch passes `numbering_switch`, which lets a title
+    /// with files change its Library numbering. A caller passing
+    /// `caller_writes_layout` writes the new numbering's layout itself, through
+    /// `require_library_layout_written`, so this save does not write it too.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn update_title_metadata_checked(
+        &self,
+        actor: &User,
+        id: &str,
+        name: Option<String>,
+        facet: Option<MediaFacet>,
+        tags: Option<Vec<String>>,
+        root_folder_id: Option<Option<String>>,
+        numbering_switch: bool,
+        caller_writes_layout: bool,
     ) -> AppResult<Title> {
         if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_FIELD_REQUIRED, "at least one title field must be provided"));
@@ -806,6 +867,8 @@ impl AppUseCase {
         }
         let previous_release_numbering =
             scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let previous_library_numbering =
+            scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
         let mut tags = tags.map(|tags| crate::helpers::normalize_tags(&tags));
         if let Some(tags) = tags.as_mut() {
             self.canonicalize_title_quality_profile_tags(tags).await?;
@@ -817,12 +880,47 @@ impl AppUseCase {
             self.require_registered_title_tags(tags).await?;
         }
 
-        let title = self
-            .services
-            .catalog
-            .titles
-            .update_metadata(id, name, facet, tags, resolved_root_folder_id)
-            .await?;
+        let numbering_changes = tags.as_deref().is_some_and(|tags| {
+            title.facet != MediaFacet::Movie
+                && scryer_domain::LibraryNumbering::from_title_tags(tags)
+                    != previous_library_numbering
+        });
+        // Changing the numbering of a title with files would leave every file
+        // named for the old one, so that goes through the switch, which
+        // renames them. The store decides this again inside the write; this
+        // read only refuses early, before any lock is taken.
+        if numbering_changes
+            && !numbering_switch
+            && self
+                .services
+                .library
+                .media_files
+                .title_has_media_files(&title.id)
+                .await?
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+                "this title has files; change its library numbering from the rename preview",
+            ));
+        }
+        // A save that changes Library numbering waits for any layout write in
+        // flight, so no layout planned under the old setting lands after it.
+        let layout_writes = if numbering_changes {
+            Some(library_layout_write_lock().lock().await)
+        } else {
+            None
+        };
+        let titles = &self.services.catalog.titles;
+        let title = if numbering_switch {
+            titles
+                .update_metadata_for_numbering_switch(id, name, facet, tags, resolved_root_folder_id)
+                .await?
+        } else {
+            titles
+                .update_metadata(id, name, facet, tags, resolved_root_folder_id)
+                .await?
+        };
+        drop(layout_writes);
         // See `apply_title_metadata_update`.
         self.invalidate_monitored_title_matcher().await;
 
@@ -830,12 +928,35 @@ impl AppUseCase {
             .await?;
         // The stored numbering bridge was built for the old setting; bring it
         // in line now rather than at some later hydration.
-        if title.facet != MediaFacet::Movie
-            && scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
-                != previous_release_numbering
-        {
+        let release_numbering = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let release_numbering_changed =
+            title.facet != MediaFacet::Movie && release_numbering != previous_release_numbering;
+        if release_numbering_changed {
             self.reconcile_numbering_bridge_after_setting_change(&title)
                 .await;
+        }
+        // The layout columns follow Library numbering the same way. A
+        // release numbering change above already queued a hydration unless
+        // it pinned `official`, and that hydration writes the layout too.
+        if !caller_writes_layout
+            && title.facet != MediaFacet::Movie
+            && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+                != previous_library_numbering
+            && let Err(error) = self
+                .reconcile_library_layout_after_setting_change(
+                    &title,
+                    release_numbering_changed
+                        && release_numbering != scryer_domain::ReleaseNumbering::Official,
+                )
+                .await
+        {
+            // Left to the next hydration; a caller that records the files as
+            // following the layout writes it again and stops on failure.
+            warn!(
+                title_id = %title.id,
+                error = %error,
+                "failed to write the community library layout after a library numbering change"
+            );
         }
 
         self.emit_title_updated_activity(actor, &title).await;

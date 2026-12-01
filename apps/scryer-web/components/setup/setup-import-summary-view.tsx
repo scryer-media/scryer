@@ -196,6 +196,24 @@ export default function SetupImportSummaryView({
       data-slot="setup-import-summary"
       className="flex flex-col gap-5"
     >
+      {preview?.arrSources
+        .filter((source) => source.status === "COMPLETED")
+        .map((source) => (
+          <div key={source.sessionId} style={cardStyle}>
+            <p>
+              {t("setup.importFileEvidence", {
+                source: source.baseUrl,
+                direct: source.fileEvidenceDirect,
+                history: source.fileEvidenceFromHistory,
+              })}
+            </p>
+            {source.fileEvidencePartial && (
+              <p className="text-[var(--scry-warning-text)]">
+                {t("setup.importFileEvidencePartial")}
+              </p>
+            )}
+          </div>
+        ))}
       <div style={cardStyle} aria-live="polite">
         <h3>{t("setup.sourceImportProgress")}</h3>
         {wizard.executeError && (

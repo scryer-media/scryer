@@ -86,7 +86,7 @@ fn test_movie_title_with_aliases_and_ids(
 }
 
 fn test_completed_download(name: &str, dest_dir: &std::path::Path) -> CompletedDownload {
-    CompletedDownload {
+    CompletedDownload { client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "weaver".to_string(),
         client_id: "client-1".to_string(),
@@ -1633,7 +1633,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
 
     assert_eq!(
@@ -1664,7 +1664,7 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
 
     assert_eq!(
@@ -1697,7 +1697,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
     assert_eq!(
         regular,
@@ -1720,7 +1720,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
     assert_eq!(
         specials,
@@ -1744,7 +1744,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None,
+        None, None,
     );
     assert_eq!(
         flat,
@@ -1766,7 +1766,7 @@ fn episode_import_rename_tokens_use_the_resolved_episode_numbering() {
     let title = test_title(MediaFacet::Series);
     let parsed = crate::parse_release_metadata("Show.S02E05.720p.HDTV.mkv");
     let tokens =
-        episode_import_rename_tokens(&title, &parsed, None, "mkv", 2, "5", None, None, None);
+        episode_import_rename_tokens(&title, &parsed, None, "mkv", 2, "5", None, None, None, None);
     assert_eq!(tokens.get("season").map(String::as_str), Some("2"));
     assert_eq!(tokens.get("episode").map(String::as_str), Some("5"));
 }
@@ -1786,7 +1786,7 @@ fn probed_episode_analysis(channels: i32, layout: &str) -> crate::MediaFileAnaly
         revision: scryer_media_types::ANALYSIS_REVISION,
         streams: vec![scryer_media_types::StreamDetail {
             kind: scryer_media_types::StreamKind::Audio,
-            codec: Some("aac".to_string()),
+            codec: Some(scryer_media_types::Codec::Aac),
             channels: Some(channels),
             metadata: scryer_media_types::StreamMetadata {
                 channel_layout: Some(layout.to_string()),
@@ -1824,7 +1824,7 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             "1",
             Some("1"),
             None,
-            None,
+            None, None,
         );
 
         assert_eq!(
@@ -2203,6 +2203,7 @@ fn scoped_media_file(
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         },
         title_role: crate::MediaFileRole::Primary,
         episode_ids: episode_ids
@@ -2865,6 +2866,7 @@ async fn maybe_remove_completed_manual_import_download_deletes_history_for_colle
     let mut completed =
         test_completed_download("Harbor.Pals.S01.Complete.1080p.WEB-DL", dir.path());
     completed.client_type = "weaver".into();
+    completed.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
 
     maybe_remove_completed_manual_import_download(&app, Some(&completed), Some("series-1"), true)
         .await;
@@ -2888,6 +2890,7 @@ async fn maybe_remove_completed_manual_import_download_deletes_history_for_episo
         test_completed_download("Silver Horizon.S01E03-E04.1080p.WEB-DL", dir.path());
     completed.download_client_item_id = "job-episode-set".to_string();
     completed.client_type = "weaver".into();
+    completed.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
 
     maybe_remove_completed_manual_import_download(&app, Some(&completed), Some("anime-1"), true)
         .await;
@@ -3365,7 +3368,7 @@ async fn manual_import_preview_excludes_samples_for_movies_but_keeps_them_for_se
     );
     let dir = tempfile::tempdir().expect("tempdir");
     let video_fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../scryer-mediainfo/tests/media/hevc_hdr10plus.mkv");
+        .join("test-fixtures/media/h264_aac.mkv");
     let primary = dir.path().join("Manual.Movie.2024.1080p.WEB-DL.mkv");
     std::fs::copy(&video_fixture, &primary).expect("copy primary video fixture");
     let named_sample = dir.path().join("Manual.Movie.2024.1080p.WEB-DL-sample.mkv");

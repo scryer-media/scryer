@@ -67,7 +67,7 @@ import {
   sortDbCollections,
   seasonHeading,
   findLatestSeasonKey,
-  episodeSortValue,
+  compareEpisodesNewestFirst,
   isSpecialsCollection,
   formatDate,
   formatFileSize,
@@ -85,6 +85,7 @@ import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
 import { TitleRatingsStrip } from "../title-ratings-strip";
 import { TitleListProvenance } from "@/components/common/title-list-provenance";
 import { TitleSettingsPanel } from "../title-settings-panel";
+import { movieTitlePlacesByLink } from "@/lib/utils/same-film";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
 import type { LibraryRecord } from "@/lib/types/titles";
@@ -332,7 +333,7 @@ function SeriesOverviewViewImpl({
         sortedCollections.map((collection) => [
           collection.id,
           [...(episodesByCollection[collection.id] ?? emptyEpisodes)].sort(
-            (left, right) => episodeSortValue(right) - episodeSortValue(left),
+            compareEpisodesNewestFirst,
           ),
         ]),
       ) as Record<string, CollectionEpisode[]>,
@@ -342,6 +343,10 @@ function SeriesOverviewViewImpl({
   const timelineItems = React.useMemo(
     () => buildSeriesTimelineItems(sortedCollections, seriesMovieLinks),
     [seriesMovieLinks, sortedCollections],
+  );
+  const sameFilmPlacesByLink = React.useMemo(
+    () => movieTitlePlacesByLink(title?.sameFilmElsewhere, title?.id ?? ""),
+    [title?.id, title?.sameFilmElsewhere],
   );
 
   const [expandedKeys, setExpandedKeys] = React.useState<Set<string>>(
@@ -944,8 +949,9 @@ function SeriesOverviewViewImpl({
       if (!title) return Promise.resolve();
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return Promise.resolve();
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        return Promise.reject(new Error(message));
       }
 
       const input = {
@@ -983,6 +989,8 @@ function SeriesOverviewViewImpl({
           setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
             level: "ERROR",
           });
+          // The release row stays queueable only if it hears of the failure.
+          throw error;
         });
     },
     [
@@ -1001,8 +1009,9 @@ function SeriesOverviewViewImpl({
       if (!title) return;
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return;
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        throw new Error(message);
       }
 
       try {
@@ -1027,6 +1036,7 @@ function SeriesOverviewViewImpl({
         setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
           level: "ERROR",
         });
+        throw error;
       }
     },
     [onTitleChanged, grab, setGlobalStatus, t, title],
@@ -1152,8 +1162,9 @@ function SeriesOverviewViewImpl({
       if (!title) return Promise.resolve();
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return Promise.resolve();
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        return Promise.reject(new Error(message));
       }
 
       const input = {
@@ -1193,6 +1204,8 @@ function SeriesOverviewViewImpl({
           setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
             level: "ERROR",
           });
+          // The release row stays queueable only if it hears of the failure.
+          throw error;
         });
     },
     [
@@ -1211,8 +1224,9 @@ function SeriesOverviewViewImpl({
       if (!title) return;
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
-        return;
+        const message = t("status.releaseMissingCandidateToken");
+        setGlobalStatus(message);
+        throw new Error(message);
       }
 
       try {
@@ -1237,6 +1251,7 @@ function SeriesOverviewViewImpl({
         setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
           level: "ERROR",
         });
+        throw error;
       }
     },
     [grab, onTitleChanged, setGlobalStatus, t, title],
@@ -1661,6 +1676,20 @@ function SeriesOverviewViewImpl({
                         <SeriesMovieTimelineSection
                           key={item.key}
                           link={item.link}
+                          sameFilmPlaces={sameFilmPlacesByLink.get(
+                            item.link.id,
+                          )}
+                          sameFilmPairings={title?.sameFilmElsewhere?.filter(
+                            (pairing) =>
+                              pairing.seriesMovieLinkId === item.link.id &&
+                              pairing.seriesTitleId === title.id &&
+                              pairing.movieTitleId !== null,
+                          )}
+                          onFilmLinkChanged={
+                            canManageTitle
+                              ? onSeriesMovieTagsChanged
+                              : undefined
+                          }
                           expanded={expandedKeys.has(item.key)}
                           onToggle={toggleActionByKey.get(item.key)!}
                           mediaFilesByEpisode={mediaFilesByEpisode}

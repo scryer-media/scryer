@@ -14,6 +14,7 @@
 //! they get held instead.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{
@@ -22,8 +23,8 @@ use scryer_domain::{
 };
 use scryer_rules::lifecycle::{
     LIFECYCLE_INPUT_SCHEMA_VERSION, LifecycleFactsDoc, LifecycleFileDoc, LifecycleInput,
-    LifecycleLibraryDoc, LifecycleSeriesMovieDoc, LifecycleSubjectDoc, LifecycleSubjectKind,
-    LifecycleWatcherDoc, Observation,
+    LifecycleLibraryDoc, LifecycleSeasonProgressDoc, LifecycleSeriesMovieDoc, LifecycleSubjectDoc,
+    LifecycleSubjectKind, LifecycleWatchProgressDoc, LifecycleWatcherDoc, Observation,
 };
 
 use crate::ports::AudiencePlay;
@@ -292,6 +293,10 @@ pub mod unknown_reason {
     /// has no rank. An *absence* reason.
     pub const UNRANKABLE_CERTIFICATION: &str = "unrankable_certification";
 
+    /// The subject is a movie, so it has no seasons or episodes to make
+    /// progress through. An *absence* reason.
+    pub const NOT_A_SERIES: &str = "not_a_series";
+
     /// Every code above. A released code is part of the rule-authoring
     /// contract, so none may be renamed, reused or repurposed.
     pub const ALL: &[&str] = &[
@@ -348,6 +353,7 @@ pub mod unknown_reason {
         NO_CERTIFICATIONS,
         NO_US_CERTIFICATION,
         UNRANKABLE_CERTIFICATION,
+        NOT_A_SERIES,
     ];
 }
 
@@ -458,6 +464,15 @@ pub struct LifecycleWatchContext {
     /// Whether an enabled Plex connection is part of the picture: its
     /// accounts' favourites cannot be read.
     pub plex_connected: bool,
+    /// The Scryer users behind each account a read link reaches, on every
+    /// enabled connection, keyed by connection and the server's account id.
+    /// Live sessions are attributed through it.
+    pub linked_accounts: HashMap<(String, String), BTreeSet<String>>,
+    /// How far each linked user is seen playing each series right now, by
+    /// title and user. Set only once the watch gate has passed. It counts
+    /// toward how far a user has got and when they last watched, never
+    /// toward how many episodes they watched.
+    pub live_reach: Arc<super::live_reach::LiveReachByTitle>,
 }
 
 impl LifecycleWatchContext {
@@ -715,6 +730,13 @@ fn build_facts(
         watch,
     );
     let claim_facts = claim_observations(evaluation_time, claims);
+    // A show's progress needs its episodes, which the subject builder lays
+    // over this; a movie has none to make progress through.
+    let progress = if matches!(title.facet, MediaFacet::Movie) {
+        WatchProgressObservations::all_absent(unknown_reason::NOT_A_SERIES)
+    } else {
+        WatchProgressObservations::all_unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE)
+    };
 
     LifecycleFactsDoc {
         monitored: Observation::known(title.monitored),
@@ -740,6 +762,7 @@ fn build_facts(
         episode_count: episode_count_observation(&title.facet),
         episode_file_count: episode_count_observation(&title.facet),
         monitored_episode_count: episode_count_observation(&title.facet),
+        policy_skipped_episode_count: episode_count_observation(&title.facet),
         episode_position_by_air_date: Observation::unknown(
             unknown_reason::RETENTION_RANK_UNAVAILABLE,
         ),
@@ -842,6 +865,14 @@ fn build_facts(
         favorited_by_usernames: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         favorited_by_anyone: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         favorited_by_any_requester: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        season_progress: progress.season_progress,
+        requester_furthest_season_number: progress.requester_furthest_season_number,
+        requester_furthest_episode_number: progress.requester_furthest_episode_number,
+        requester_furthest_season_progress_percent: progress
+            .requester_furthest_season_progress_percent,
+        requester_last_watched_season_number: progress.requester_last_watched_season_number,
+        requester_last_watched_episode_number: progress.requester_last_watched_episode_number,
+        watch_progress_by_user: progress.watch_progress_by_user,
     }
 }
 
@@ -1483,8 +1514,7 @@ fn requester_watch_observations(
     unattributed: bool,
     context: &LifecycleWatchContext,
 ) -> (Observation<bool>, Observation<bool>) {
-    let requesters = requester_user_ids.unwrap_or_default();
-    if requesters.is_empty() {
+    if requester_user_ids.unwrap_or_default().is_empty() {
         return (
             Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
             Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
@@ -1498,26 +1528,10 @@ fn requester_watch_observations(
             Observation::unknown(unknown_reason::SIGNAL_IDENTITY_MISSING),
         );
     }
-    if requesters.iter().any(|requester| {
-        !context.linked_user_ids.contains(requester.as_str())
-            && !context.unswept_user_ids.contains(requester.as_str())
-    }) {
-        return (
-            Observation::unknown(unknown_reason::REQUESTER_NOT_LINKED),
-            Observation::unknown(unknown_reason::REQUESTER_NOT_LINKED),
-        );
-    }
-    // Linked, but through a link no sweep has read: their plays there have
-    // never been seen, so "did not watch" would be a guess.
-    if requesters
-        .iter()
-        .any(|requester| context.unswept_user_ids.contains(requester.as_str()))
-    {
-        return (
-            Observation::unknown(unknown_reason::REQUESTER_NOT_YET_SWEPT),
-            Observation::unknown(unknown_reason::REQUESTER_NOT_YET_SWEPT),
-        );
-    }
+    let requesters = match observed_requesters(requester_user_ids, context) {
+        Ok(requesters) => requesters.unwrap_or_default(),
+        Err(reason) => return (Observation::unknown(reason), Observation::unknown(reason)),
+    };
 
     (
         Observation::known(
@@ -1735,6 +1749,14 @@ pub(crate) fn build_subject_input_with_episode_watch(
                 .filter(|episode| episode.monitored)
                 .count() as i64,
         );
+        let skips = subject.episode_skips();
+        input.facts.policy_skipped_episode_count = Observation::known(
+            subject
+                .episodes
+                .iter()
+                .filter(|episode| !episode.monitored && skips.skips(episode))
+                .count() as i64,
+        );
         input.facts.episode_file_count = if subject.episode_file_count_unresolved {
             Observation::unknown(unknown_reason::EPISODE_FILE_COVERAGE_UNRESOLVED)
         } else {
@@ -1765,6 +1787,17 @@ pub(crate) fn build_subject_input_with_episode_watch(
             .collect();
         input.facts.play_count_total =
             scoped_play_count_total_observation(watch, by_episode, &episode_ids);
+        if !matches!(title.facet, MediaFacet::Movie) {
+            watch_progress_observations(
+                evaluation_time,
+                &title.id,
+                &subject.episodes,
+                people,
+                watch,
+                by_episode,
+            )
+            .apply(&mut input.facts);
+        }
     }
     let (episode_position_by_air_date, season_position_by_air_date) =
         retention_rank_observations(evaluation_time, subject, completed_retention_episode_ids);
@@ -2013,6 +2046,384 @@ fn scoped_watch_observations_from(
         watched_by_all_requesters: all,
         watched_by_anyone: anyone.0,
         last_watched_by_anyone_at: anyone.1,
+    }
+}
+
+/// The watch-progress facts for one subject.
+pub(crate) struct WatchProgressObservations {
+    season_progress: Observation<Vec<LifecycleSeasonProgressDoc>>,
+    requester_furthest_season_number: Observation<i64>,
+    requester_furthest_episode_number: Observation<i64>,
+    requester_furthest_season_progress_percent: Observation<f64>,
+    requester_last_watched_season_number: Observation<i64>,
+    requester_last_watched_episode_number: Observation<i64>,
+    watch_progress_by_user: Observation<Vec<LifecycleWatchProgressDoc>>,
+}
+
+impl WatchProgressObservations {
+    fn all_unknown(reason: &'static str) -> Self {
+        Self {
+            season_progress: Observation::unknown(reason),
+            requester_furthest_season_number: Observation::unknown(reason),
+            requester_furthest_episode_number: Observation::unknown(reason),
+            requester_furthest_season_progress_percent: Observation::unknown(reason),
+            requester_last_watched_season_number: Observation::unknown(reason),
+            requester_last_watched_episode_number: Observation::unknown(reason),
+            watch_progress_by_user: Observation::unknown(reason),
+        }
+    }
+
+    fn all_absent(reason: &'static str) -> Self {
+        Self {
+            season_progress: Observation::absent_because(reason),
+            requester_furthest_season_number: Observation::absent_because(reason),
+            requester_furthest_episode_number: Observation::absent_because(reason),
+            requester_furthest_season_progress_percent: Observation::absent_because(reason),
+            requester_last_watched_season_number: Observation::absent_because(reason),
+            requester_last_watched_episode_number: Observation::absent_because(reason),
+            watch_progress_by_user: Observation::absent_because(reason),
+        }
+    }
+
+    /// The five requester scalars, all with one answer.
+    fn with_requester_scalars(
+        mut self,
+        observation: impl Fn() -> (Observation<i64>, Observation<f64>),
+    ) -> Self {
+        let (number, percent) = observation();
+        self.requester_furthest_season_number = number.clone();
+        self.requester_furthest_episode_number = number.clone();
+        self.requester_furthest_season_progress_percent = percent;
+        self.requester_last_watched_season_number = number.clone();
+        self.requester_last_watched_episode_number = number;
+        self
+    }
+
+    fn apply(self, facts: &mut LifecycleFactsDoc) {
+        facts.season_progress = self.season_progress;
+        facts.requester_furthest_season_number = self.requester_furthest_season_number;
+        facts.requester_furthest_episode_number = self.requester_furthest_episode_number;
+        facts.requester_furthest_season_progress_percent =
+            self.requester_furthest_season_progress_percent;
+        facts.requester_last_watched_season_number = self.requester_last_watched_season_number;
+        facts.requester_last_watched_episode_number = self.requester_last_watched_episode_number;
+        facts.watch_progress_by_user = self.watch_progress_by_user;
+    }
+}
+
+/// A season and episode number, ordered as a show is watched.
+type EpisodePlace = (i64, i64);
+
+/// One linked user's plays of the episodes in scope.
+#[derive(Default)]
+struct UserProgress<'a> {
+    /// Played episodes by season: their ids, across every connection.
+    watched: BTreeMap<i64, HashSet<&'a str>>,
+    furthest: Option<EpisodePlace>,
+    /// The most recent play and its episode; a tie goes to the later episode.
+    last: Option<(DateTime<Utc>, EpisodePlace)>,
+    /// A played row with no time: the most recent play is then not known.
+    untimed: bool,
+    /// The furthest episode the user is seen playing now. It counts toward
+    /// how far they have got, never toward what they watched.
+    live: Option<EpisodePlace>,
+}
+
+impl UserProgress<'_> {
+    /// Played episodes of `season` that have aired.
+    fn watched_aired_in(&self, season: i64, aired: &HashSet<&str>) -> i64 {
+        self.watched.get(&season).map_or(0, |ids| {
+            ids.iter().filter(|id| aired.contains(*id)).count() as i64
+        })
+    }
+
+    fn furthest_in(&self, season: i64, places: &HashMap<&str, EpisodePlace>) -> Option<i64> {
+        let played = self
+            .watched
+            .get(&season)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| places.get(id).map(|place| place.1))
+            .max();
+        let live = self
+            .live
+            .filter(|place| place.0 == season)
+            .map(|place| place.1);
+        played.max(live)
+    }
+
+    fn last_place(&self) -> Option<(DateTime<Utc>, EpisodePlace)> {
+        (!self.untimed).then_some(self.last).flatten()
+    }
+}
+
+/// Whose watching the requester facts are about: `Ok(None)` for a title no
+/// request created, `Err` with the reason a requester cannot be observed.
+/// The same gate, in the same order, as the requester rollups.
+fn observed_requesters<'a>(
+    requester_user_ids: Option<&'a [String]>,
+    context: &LifecycleWatchContext,
+) -> Result<Option<&'a [String]>, &'static str> {
+    let requesters = requester_user_ids.unwrap_or_default();
+    if requesters.is_empty() {
+        return Ok(None);
+    }
+    // A requester with no verified link on any enabled connection is one
+    // Scryer never sees play anything.
+    if requesters.iter().any(|requester| {
+        !context.linked_user_ids.contains(requester.as_str())
+            && !context.unswept_user_ids.contains(requester.as_str())
+    }) {
+        return Err(unknown_reason::REQUESTER_NOT_LINKED);
+    }
+    // Linked, but through a link no sweep has read: their plays there have
+    // never been seen, so "did not watch" would be a guess.
+    if requesters
+        .iter()
+        .any(|requester| context.unswept_user_ids.contains(requester.as_str()))
+    {
+        return Err(unknown_reason::REQUESTER_NOT_YET_SWEPT);
+    }
+    Ok(Some(requesters))
+}
+
+/// How far the linked users have got through `episodes`, the episodes of
+/// one show subject. Specials and episodes with no season or episode number
+/// are left out. A played episode counts toward how far a user has got
+/// whatever its air date says; air dates only decide each season's aired
+/// counts, so an episode whose airing cannot be told blanks the counts of
+/// its own season and nothing else. `by_episode`
+/// is the title's plays, grouped once for all of its subjects, so the work
+/// here is linear in the subject's own episodes and their plays.
+///
+/// An episode a linked user is playing now (the context's live reach for
+/// `title_id`) counts toward how far they have got and when they last
+/// watched, at the time it was seen playing, whatever its air date. It never
+/// counts as a watched episode, so no watched count, aired count or share
+/// moves with it, and it is read only once the watch gate has passed.
+fn watch_progress_observations(
+    evaluation_time: DateTime<Utc>,
+    title_id: &str,
+    episodes: &[scryer_domain::Episode],
+    people: LifecycleTitlePeople<'_>,
+    watch: LifecycleTitleWatch<'_>,
+    by_episode: &LifecycleEpisodeWatchIndex<'_>,
+) -> WatchProgressObservations {
+    let evaluation_day = evaluation_time.date_naive();
+    // Aired episodes by season, `None` once one of the season's episodes has
+    // an airing that cannot be told; where each episode sits; and which have
+    // aired.
+    let mut aired_by_season: BTreeMap<i64, Option<i64>> = BTreeMap::new();
+    let mut places: HashMap<&str, EpisodePlace> = HashMap::new();
+    let mut aired_ids: HashSet<&str> = HashSet::new();
+    for episode in episodes {
+        let number = |raw: Option<&str>| raw?.trim().parse::<i64>().ok();
+        let (Some(season), Some(number)) = (
+            number(episode.season_number.as_deref()),
+            number(episode.episode_number.as_deref()),
+        ) else {
+            continue;
+        };
+        if season <= 0 {
+            continue;
+        }
+        let aired = episode
+            .air_date
+            .as_deref()
+            .and_then(|air_date| air_date_has_aired(air_date, evaluation_day));
+        places.insert(episode.id.as_str(), (season, number));
+        let count = aired_by_season.entry(season).or_insert(Some(0));
+        match aired {
+            Some(true) => {
+                aired_ids.insert(episode.id.as_str());
+                if let Some(count) = count {
+                    *count += 1;
+                }
+            }
+            Some(false) => {}
+            None => *count = None,
+        }
+    }
+    let season_resolved = |season: i64| aired_by_season.get(&season).copied().flatten();
+    if let Some(reason) = watch.context.unavailable_reason() {
+        return WatchProgressObservations::all_unknown(reason);
+    }
+
+    let mut users: BTreeMap<&str, UserProgress<'_>> = BTreeMap::new();
+    for (&episode_id, &place) in &places {
+        for signal in by_episode
+            .signals(episode_id)
+            .iter()
+            .filter(|signal| signal.played)
+        {
+            let Some(user_id) = signal_user_id(signal) else {
+                return WatchProgressObservations::all_unknown(
+                    unknown_reason::SIGNAL_IDENTITY_MISSING,
+                );
+            };
+            let user = users.entry(user_id).or_default();
+            user.watched.entry(place.0).or_default().insert(episode_id);
+            user.furthest = user.furthest.max(Some(place));
+            match signal.last_played_at {
+                Some(at) => user.last = user.last.max(Some((at, place))),
+                None => user.untimed = true,
+            }
+        }
+    }
+    if let Some(live) = watch.context.live_reach.get(title_id) {
+        // Only an episode of this subject counts, placed as the catalog
+        // places it.
+        let subject_places: HashSet<EpisodePlace> = places.values().copied().collect();
+        for (user_id, point) in live {
+            if !subject_places.contains(&point.place) {
+                continue;
+            }
+            let user = users.entry(user_id.as_str()).or_default();
+            user.furthest = user.furthest.max(Some(point.place));
+            user.live = user.live.max(Some(point.place));
+            user.last = user.last.max(Some((point.seen_at, point.place)));
+        }
+    }
+
+    let watch_progress_by_user = users
+        .iter()
+        .map(|(&user_id, user)| {
+            let username = people.usernames.get(user_id)?;
+            let furthest = user.furthest.unwrap_or_default();
+            let last = user.last_place();
+            Some(LifecycleWatchProgressDoc {
+                user_id: user_id.to_string(),
+                username: username.clone(),
+                is_requester: people
+                    .requester_user_ids
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|requester| requester == user_id),
+                watched_episode_count: user.watched.values().map(|ids| ids.len() as i64).sum(),
+                furthest_season_number: furthest.0,
+                furthest_episode_number: furthest.1,
+                last_watched_season_number: last.map(|(_, place)| place.0),
+                last_watched_episode_number: last.map(|(_, place)| place.1),
+                last_played_at: last.map(|(at, _)| at.to_rfc3339()),
+            })
+        })
+        .collect::<Option<Vec<_>>>()
+        .map_or_else(
+            || Observation::unknown(unknown_reason::USER_NOT_FOUND),
+            Observation::known,
+        );
+
+    let requesters = match observed_requesters(people.requester_user_ids, watch.context) {
+        Ok(requesters) => requesters,
+        Err(reason) => {
+            return WatchProgressObservations {
+                watch_progress_by_user,
+                ..WatchProgressObservations::all_unknown(reason)
+            };
+        }
+    };
+    let requester_progress: Vec<&UserProgress<'_>> = requesters
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|requester| users.get(requester.as_str()))
+        .collect();
+
+    let season_progress = Observation::known(
+        aired_by_season
+            .iter()
+            .map(|(&season, &aired)| {
+                // Counts are over aired episodes only, so a season whose
+                // airing cannot be told has none.
+                let anyone = aired.map(|_| {
+                    users
+                        .values()
+                        .filter_map(|user| user.watched.get(&season))
+                        .flatten()
+                        .filter(|id| aired_ids.contains(*id))
+                        .collect::<HashSet<_>>()
+                        .len() as i64
+                });
+                LifecycleSeasonProgressDoc {
+                    season_number: season,
+                    aired_episode_count: aired,
+                    requester_watched_episode_count: requesters.and(aired).map(|_| {
+                        requester_progress
+                            .iter()
+                            .map(|user| user.watched_aired_in(season, &aired_ids))
+                            .max()
+                            .unwrap_or(0)
+                    }),
+                    requester_furthest_episode_number: requester_progress
+                        .iter()
+                        .filter_map(|user| user.furthest_in(season, &places))
+                        .max(),
+                    anyone_linked_watched_episode_count: anyone,
+                }
+            })
+            .collect(),
+    );
+
+    let progress = WatchProgressObservations {
+        season_progress,
+        watch_progress_by_user,
+        ..WatchProgressObservations::all_unknown(unknown_reason::NOT_YET_COLLECTED)
+    };
+    if requesters.is_none() {
+        return progress.with_requester_scalars(|| {
+            (
+                Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
+                Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
+            )
+        });
+    }
+    let Some(furthest) = requester_progress
+        .iter()
+        .filter_map(|user| user.furthest)
+        .max()
+    else {
+        return progress.with_requester_scalars(|| {
+            (
+                Observation::absent_because(unknown_reason::NEVER_WATCHED),
+                Observation::absent_because(unknown_reason::NEVER_WATCHED),
+            )
+        });
+    };
+    // The share needs the furthest season's aired count.
+    let furthest_season_progress = match season_resolved(furthest.0) {
+        Some(aired) => {
+            let watched = requester_progress
+                .iter()
+                .filter(|user| user.furthest == Some(furthest))
+                .map(|user| user.watched_aired_in(furthest.0, &aired_ids))
+                .max()
+                .unwrap_or(0);
+            Observation::known((watched as f64 * 100.0) / aired.max(1) as f64)
+        }
+        None => Observation::unknown(unknown_reason::EPISODE_AIR_DATE_UNRESOLVED),
+    };
+    let (last_season, last_episode) = if requester_progress.iter().any(|user| user.untimed) {
+        (
+            Observation::unknown(unknown_reason::EPISODE_PLAY_TIME_MISSING),
+            Observation::unknown(unknown_reason::EPISODE_PLAY_TIME_MISSING),
+        )
+    } else {
+        // Someone reached `furthest`, so there is a timed play.
+        let last = requester_progress.iter().filter_map(|user| user.last).max();
+        match last {
+            Some((_, place)) => (Observation::known(place.0), Observation::known(place.1)),
+            None => (
+                Observation::absent_because(unknown_reason::NEVER_WATCHED),
+                Observation::absent_because(unknown_reason::NEVER_WATCHED),
+            ),
+        }
+    };
+    WatchProgressObservations {
+        requester_furthest_season_number: Observation::known(furthest.0),
+        requester_furthest_episode_number: Observation::known(furthest.1),
+        requester_furthest_season_progress_percent: furthest_season_progress,
+        requester_last_watched_season_number: last_season,
+        requester_last_watched_episode_number: last_episode,
+        ..progress
     }
 }
 
@@ -3059,6 +3470,7 @@ pub(crate) mod tests {
                 .iter()
                 .enumerate()
                 .map(|(index, date)| Episode {
+                    layout: None,
                     id: format!("episode-{index}"),
                     title_id: "title-1".into(),
                     collection_id: Some("season-1".into()),
@@ -4292,5 +4704,1131 @@ pub(crate) mod tests {
             season(3)["facts"]["watched_by_user_ids"],
             serde_json::json!([])
         );
+    }
+
+    // ── Watch progress ──────────────────────────────────────────────────
+
+    const PROGRESS_FACTS: [&str; 7] = [
+        "season_progress",
+        "requester_furthest_season_number",
+        "requester_furthest_episode_number",
+        "requester_furthest_season_progress_percent",
+        "requester_last_watched_season_number",
+        "requester_last_watched_episode_number",
+        "watch_progress_by_user",
+    ];
+
+    const REQUESTER_PROGRESS_FACTS: [&str; 5] = [
+        "requester_furthest_season_number",
+        "requester_furthest_episode_number",
+        "requester_furthest_season_progress_percent",
+        "requester_last_watched_season_number",
+        "requester_last_watched_episode_number",
+    ];
+
+    /// One episode of a progress fixture: `(season, episode, air date)`.
+    type EpisodeSpec<'a> = (i64, i64, Option<&'a str>);
+
+    /// A show's episodes, each with the id `s{season}e{episode}`.
+    fn progress_episodes(specs: &[EpisodeSpec<'_>]) -> Vec<scryer_domain::Episode> {
+        let template = scoped_season(&[Some("2024-01-01")]).episodes.remove(0);
+        specs
+            .iter()
+            .map(|(season, episode, air_date)| scryer_domain::Episode {
+                id: format!("s{season}e{episode}"),
+                collection_id: Some(format!("season-{season}")),
+                episode_number: Some(episode.to_string()),
+                season_number: Some(season.to_string()),
+                air_date: air_date.map(str::to_string),
+                ..template.clone()
+            })
+            .collect()
+    }
+
+    /// Seasons of aired episodes, `counts[i]` episodes in season `i + 1`.
+    fn aired_seasons(counts: &[i64]) -> Vec<scryer_domain::Episode> {
+        let specs: Vec<EpisodeSpec<'_>> = counts
+            .iter()
+            .enumerate()
+            .flat_map(|(index, &count)| {
+                (1..=count).map(move |episode| (index as i64 + 1, episode, Some("2024-01-01")))
+            })
+            .collect();
+        progress_episodes(&specs)
+    }
+
+    fn progress_title_subject(
+        episodes: Vec<scryer_domain::Episode>,
+    ) -> super::super::subjects::LifecycleSubject {
+        let mut subject = scoped_title(&[]);
+        subject.episodes = episodes;
+        subject
+    }
+
+    fn progress_season_subject(
+        title: &super::super::subjects::LifecycleSubject,
+        season: i64,
+        monitored: bool,
+    ) -> super::super::subjects::LifecycleSubject {
+        let mut subject = scoped_season(&[]);
+        subject.id = format!("season-{season}");
+        subject.label = format!("Season {season}");
+        subject.monitored = monitored;
+        subject.inventory = title.inventory.clone();
+        subject.episodes = title
+            .episodes
+            .iter()
+            .filter(|episode| episode.season_number.as_deref() == Some(&season.to_string()))
+            .cloned()
+            .collect();
+        subject
+    }
+
+    /// `user` played `episode_id`, last at `day` days past a fixed instant.
+    fn play(user: &str, episode_id: &str, day: i64) -> UserMediaSignal {
+        let mut row = signal(Some(user), true, "2026-01-01T12:00:00Z");
+        row.scryer_episode_id = Some(episode_id.to_string());
+        row.kind = scryer_domain::MediaServerSignalKind::Episode;
+        row.last_played_at = row
+            .last_played_at
+            .map(|at| at + chrono::Duration::days(day));
+        row
+    }
+
+    /// `user` played season `season`, episodes `1..=through`, one a day.
+    fn plays_through(user: &str, season: i64, through: i64) -> Vec<UserMediaSignal> {
+        (1..=through)
+            .map(|episode| play(user, &format!("s{season}e{episode}"), episode))
+            .collect()
+    }
+
+    fn progress_input(
+        subject: &super::super::subjects::LifecycleSubject,
+        context: &LifecycleWatchContext,
+        requesters: Option<&[String]>,
+        signals: &[UserMediaSignal],
+    ) -> LifecycleInput {
+        let names = usernames(&[
+            ("alice", "alice-name"),
+            ("bob", "bob-name"),
+            ("carol", "carol-name"),
+        ]);
+        let people = LifecycleTitlePeople {
+            requester_user_ids: requesters,
+            requested_at: None,
+            usernames: &names,
+        };
+        let watch = LifecycleTitleWatch {
+            context,
+            signals: Some(signals),
+            audience: Some(&[]),
+        };
+        build_subject_input_with_episode_watch(
+            Utc::now(),
+            &faceted_title(None, MediaFacet::Series),
+            &library(),
+            subject,
+            people,
+            watch,
+            None,
+            LifecycleTitleClaims::none(),
+            &[],
+            None,
+        )
+    }
+
+    fn progress_doc(
+        subject: &super::super::subjects::LifecycleSubject,
+        context: &LifecycleWatchContext,
+        requesters: Option<&[String]>,
+        signals: &[UserMediaSignal],
+    ) -> serde_json::Value {
+        serde_json::to_value(progress_input(subject, context, requesters, signals))
+            .expect("input serializes")
+    }
+
+    fn assert_progress_unknown(doc: &serde_json::Value, facts: &[&str], reason: &str) {
+        for fact in facts {
+            assert!(doc["facts"].get(*fact).is_none(), "{fact}");
+            assert_eq!(doc["observations"][*fact]["status"], "unknown", "{fact}");
+            assert_eq!(doc["observations"][*fact]["reason"], reason, "{fact}");
+        }
+    }
+
+    fn assert_progress_absent(doc: &serde_json::Value, facts: &[&str], reason: &str) {
+        for fact in facts {
+            assert_eq!(doc["observations"][*fact]["status"], "absent", "{fact}");
+            assert_eq!(doc["observations"][*fact]["reason"], reason, "{fact}");
+        }
+    }
+
+    fn alice_requested() -> Vec<String> {
+        vec!["alice".to_string()]
+    }
+
+    /// The shipped rolling-seasons rule.
+    const ROLLING_SEASONS: &str = "package rules\nimport rego.v1\n\nmonitor_season if {\n\tnot input.season.facts.monitored\n\tprevious_season_nearly_done\n\tnot leave_this_season_alone\n}\n\nprevious_season_nearly_done if {\n\tsome prev in input.facts.season_progress\n\tprev.season_number == input.season.season_number - 1\n\tis_number(prev.aired_episode_count)\n\tprev.aired_episode_count > 0\n\tis_number(prev.requester_furthest_episode_number)\n\tprev.requester_furthest_episode_number * 10 >= prev.aired_episode_count * 8\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tis_number(cur.aired_episode_count)\n\tcur.aired_episode_count > 0\n\tis_number(cur.requester_watched_episode_count)\n\tcur.requester_watched_episode_count >= cur.aired_episode_count\n}\n\nleave_this_season_alone if {\n\tsome cur in input.facts.season_progress\n\tcur.season_number == input.season.season_number\n\tnot is_number(cur.aired_episode_count)\n\tis_number(cur.requester_furthest_episode_number)\n}\n";
+
+    fn rolling_seasons_engine() -> scryer_rules::lifecycle::LifecycleRulesEngine {
+        scryer_rules::lifecycle::LifecycleRulesEngine::build(&[
+            scryer_rules::lifecycle::LifecyclePolicy {
+                id: "rolling_seasons".to_string(),
+                name: "Rolling seasons".to_string(),
+                rego_source: scryer_rules::lifecycle::rewrite_package_declaration(
+                    ROLLING_SEASONS,
+                    "rolling_seasons",
+                ),
+            },
+        ])
+        .expect("template compiles")
+    }
+
+    /// The rolling-seasons decision for one season of `title`, alice the
+    /// requester, through the same beside-the-title path a pass takes.
+    fn rolling_seasons_decision(
+        engine: &scryer_rules::lifecycle::LifecycleRulesEngine,
+        title: &super::super::subjects::LifecycleSubject,
+        signals: &[UserMediaSignal],
+        season: i64,
+        monitored: bool,
+    ) -> scryer_rules::lifecycle::LifecycleDecision {
+        season_decision(
+            engine,
+            title,
+            signals,
+            season,
+            monitored,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+        )
+    }
+
+    /// `engine`'s decision for one season of `title` under `context`, with
+    /// `requesters` the title's requesters (`None` for a title no request
+    /// created), through the same beside-the-title path a pass takes.
+    fn season_decision(
+        engine: &scryer_rules::lifecycle::LifecycleRulesEngine,
+        title: &super::super::subjects::LifecycleSubject,
+        signals: &[UserMediaSignal],
+        season: i64,
+        monitored: bool,
+        context: &LifecycleWatchContext,
+        requesters: Option<&[String]>,
+    ) -> scryer_rules::lifecycle::LifecycleDecision {
+        let title_input = progress_input(title, context, requesters, signals);
+        let document = scryer_rules::lifecycle::LifecycleTitleDocument::prepare(&title_input)
+            .expect("title document prepares");
+        let subject = progress_season_subject(title, season, monitored);
+        let season_input = progress_input(&subject, context, requesters, signals);
+        let (subject_doc, narrow) = narrow_subject_parts(season_input, &subject);
+        let result = engine
+            .evaluator()
+            .evaluate_beside_title(&document, &subject_doc, &narrow)
+            .expect("rule runs");
+        assert!(result.errors.is_empty(), "{:?}", result.errors);
+        result.records[0].decision.clone()
+    }
+
+    /// A requester at episode 8 of 10 in season 1 monitors season 2; at
+    /// episode 7 it does not, and a season already monitored is left alone.
+    #[test]
+    fn a_requester_at_eight_of_ten_monitors_the_next_season() {
+        let engine = rolling_seasons_engine();
+        let title = progress_title_subject(aired_seasons(&[10, 10, 10]));
+        let decide = |through: i64, season: i64, monitored: bool| {
+            rolling_seasons_decision(
+                &engine,
+                &title,
+                &plays_through("alice", 1, through),
+                season,
+                monitored,
+            )
+        };
+
+        let eight = decide(8, 2, false);
+        assert_eq!(
+            eight.outcome,
+            scryer_rules::lifecycle::LifecycleOutcome::Match
+        );
+        assert!(eight.actions.monitor);
+        let seven = decide(7, 2, false);
+        assert_eq!(
+            seven.outcome,
+            scryer_rules::lifecycle::LifecycleOutcome::NoMatch
+        );
+        assert!(!seven.actions.monitor);
+        // Season 3 follows season 2, not season 1.
+        assert!(!decide(8, 3, false).actions.monitor);
+        assert!(!decide(8, 2, true).actions.monitor);
+    }
+
+    /// A season its requester has finished is never monitored again, so an
+    /// unmonitored, fully watched season does not download once more; the
+    /// season after it still follows.
+    #[test]
+    fn rolling_seasons_leaves_a_season_the_requester_finished() {
+        let engine = rolling_seasons_engine();
+        let title = progress_title_subject(aired_seasons(&[10, 10, 10]));
+        let mut signals = plays_through("alice", 1, 10);
+        signals.extend(plays_through("alice", 2, 10));
+        assert!(
+            !rolling_seasons_decision(&engine, &title, &signals, 2, false)
+                .actions
+                .monitor
+        );
+        assert!(
+            rolling_seasons_decision(&engine, &title, &signals, 3, false)
+                .actions
+                .monitor
+        );
+    }
+
+    /// A next season with nothing aired yet has a zero row, which is not a
+    /// finished season: it is monitored once season 1 is at 8 of 10.
+    #[test]
+    fn rolling_seasons_monitors_a_season_with_nothing_aired_yet() {
+        let engine = rolling_seasons_engine();
+        let mut episodes = aired_seasons(&[10]);
+        episodes.extend(progress_episodes(&[(2, 1, Some("2999-01-01"))]));
+        let title = progress_title_subject(episodes);
+        let signals = plays_through("alice", 1, 8);
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &signals,
+        );
+        assert_eq!(doc["facts"]["season_progress"][1]["aired_episode_count"], 0);
+        assert!(
+            rolling_seasons_decision(&engine, &title, &signals, 2, false)
+                .actions
+                .monitor
+        );
+    }
+
+    /// An undated placeholder in a later season leaves the earlier seasons'
+    /// counts known, so the rule still monitors season 2.
+    #[test]
+    fn an_undated_later_episode_does_not_hold_the_rolling_rule() {
+        let engine = rolling_seasons_engine();
+        let mut episodes = aired_seasons(&[10, 10]);
+        episodes.extend(progress_episodes(&[(3, 1, None)]));
+        let title = progress_title_subject(episodes);
+        let signals = plays_through("alice", 1, 8);
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &signals,
+        );
+        let rows = &doc["facts"]["season_progress"];
+        assert_eq!(rows[0]["aired_episode_count"], 10);
+        assert_eq!(rows[2]["aired_episode_count"], serde_json::Value::Null);
+        assert_eq!(
+            doc["facts"]["requester_furthest_season_progress_percent"],
+            80.0
+        );
+        assert!(
+            rolling_seasons_decision(&engine, &title, &signals, 2, false)
+                .actions
+                .monitor
+        );
+    }
+
+    /// An undated placeholder in season 2 nulls its aired count, so whether
+    /// the requester finished it cannot be told. A season they already
+    /// started is left alone, so a fully watched, unmonitored season 2 does
+    /// not download again; one they have not started is still monitored.
+    #[test]
+    fn rolling_seasons_leaves_a_started_season_whose_aired_count_is_unknown() {
+        let engine = rolling_seasons_engine();
+        let mut episodes = aired_seasons(&[10, 10]);
+        episodes.extend(progress_episodes(&[(2, 11, None)]));
+        let title = progress_title_subject(episodes);
+
+        let mut finished = plays_through("alice", 1, 10);
+        finished.extend(plays_through("alice", 2, 10));
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &finished,
+        );
+        let season_two = &doc["facts"]["season_progress"][1];
+        assert_eq!(season_two["aired_episode_count"], serde_json::Value::Null);
+        assert_eq!(season_two["requester_furthest_episode_number"], 10);
+        assert!(
+            !rolling_seasons_decision(&engine, &title, &finished, 2, false)
+                .actions
+                .monitor
+        );
+
+        let started_only_season_one = plays_through("alice", 1, 8);
+        assert!(
+            rolling_seasons_decision(&engine, &title, &started_only_season_one, 2, false)
+                .actions
+                .monitor
+        );
+    }
+
+    /// An undated episode in season 1 nulls season 1's aired count, so the
+    /// rule cannot tell 80% and leaves season 2 alone.
+    #[test]
+    fn an_undated_episode_in_the_previous_season_holds_the_rolling_rule() {
+        let engine = rolling_seasons_engine();
+        let mut episodes = aired_seasons(&[10, 10]);
+        episodes[9].air_date = None;
+        let title = progress_title_subject(episodes);
+        let signals = plays_through("alice", 1, 8);
+        let decision = rolling_seasons_decision(&engine, &title, &signals, 2, false);
+        assert_eq!(
+            decision.outcome,
+            scryer_rules::lifecycle::LifecycleOutcome::NoMatch
+        );
+        assert!(!decision.actions.monitor);
+    }
+
+    fn web_template_engine(id: &str) -> scryer_rules::lifecycle::LifecycleRulesEngine {
+        let source = super::super::service::web_template_tests::web_template_source(id);
+        scryer_rules::lifecycle::LifecycleRulesEngine::build(&[
+            scryer_rules::lifecycle::LifecyclePolicy {
+                id: id.replace('-', "_"),
+                name: id.to_string(),
+                rego_source: scryer_rules::lifecycle::rewrite_package_declaration(
+                    source,
+                    &id.replace('-', "_"),
+                ),
+            },
+        ])
+        .expect("template compiles")
+    }
+
+    /// Ten aired episodes in each of `seasons` seasons, monitored only where
+    /// `monitored(season, episode)` says so.
+    fn partly_monitored_title(
+        seasons: usize,
+        monitored: impl Fn(i64, i64) -> bool,
+    ) -> super::super::subjects::LifecycleSubject {
+        let mut episodes = aired_seasons(&vec![10; seasons]);
+        for episode in &mut episodes {
+            let season: i64 = episode.season_number.as_deref().unwrap().parse().unwrap();
+            let number: i64 = episode.episode_number.as_deref().unwrap().parse().unwrap();
+            episode.monitored = monitored(season, number);
+        }
+        progress_title_subject(episodes)
+    }
+
+    /// Whether `engine` monitors `season` of `title` while bob, a linked
+    /// viewer, has played `signals`, for a title no request created.
+    fn bob_monitors(
+        engine: &scryer_rules::lifecycle::LifecycleRulesEngine,
+        title: &super::super::subjects::LifecycleSubject,
+        signals: &[UserMediaSignal],
+        season: i64,
+    ) -> bool {
+        season_decision(
+            engine,
+            title,
+            signals,
+            season,
+            true,
+            &fresh_context(&["bob"]),
+            None,
+        )
+        .actions
+        .monitor
+    }
+
+    /// Pilot Rolling: a show added with only its pilot monitored gets the
+    /// rest of season 1 once anyone starts the pilot, and season 2 once a
+    /// viewer is two episodes from the end of season 1. A fully monitored or
+    /// finished season is left alone.
+    #[test]
+    fn pulsarr_pilot_rolling_follows_the_pilot_then_the_seasons() {
+        let engine = web_template_engine("pulsarr-pilot-rolling");
+        let pilot_only = partly_monitored_title(3, |season, episode| season == 1 && episode == 1);
+
+        assert!(!bob_monitors(&engine, &pilot_only, &[], 1));
+        assert!(bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 1),
+            1
+        ));
+        assert!(!bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 1),
+            2
+        ));
+        assert!(bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 8),
+            2
+        ));
+        assert!(!bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 7),
+            2
+        ));
+        assert!(!bob_monitors(
+            &engine,
+            &pilot_only,
+            &plays_through("bob", 1, 10),
+            1
+        ));
+
+        let season_one_monitored = partly_monitored_title(3, |season, _| season == 1);
+        assert!(!bob_monitors(
+            &engine,
+            &season_one_monitored,
+            &plays_through("bob", 1, 1),
+            1
+        ));
+    }
+
+    /// First Season Rolling: season 2 follows a viewer two episodes from the
+    /// end of season 1, by episode counts rather than the season's flag, and
+    /// a fully monitored or finished season is left alone.
+    #[test]
+    fn pulsarr_first_season_rolling_uses_episode_counts_not_the_flag() {
+        let engine = web_template_engine("pulsarr-first-season-rolling");
+        let season_one = partly_monitored_title(3, |season, _| season == 1);
+        let at = |through| plays_through("bob", 1, through);
+
+        assert!(bob_monitors(&engine, &season_one, &at(8), 2));
+        assert!(!bob_monitors(&engine, &season_one, &at(7), 2));
+        assert!(!bob_monitors(&engine, &season_one, &at(8), 3));
+        assert!(!bob_monitors(
+            &engine,
+            &partly_monitored_title(3, |season, _| season < 3),
+            &at(8),
+            2
+        ));
+        let mut finished = at(10);
+        finished.extend(plays_through("bob", 2, 10));
+        assert!(!bob_monitors(&engine, &season_one, &finished, 2));
+        assert!(bob_monitors(&engine, &season_one, &finished, 3));
+    }
+
+    /// All Season Pilot Rolling: each season with only its first episode
+    /// monitored gets the rest once anyone starts that episode.
+    #[test]
+    fn pulsarr_all_season_pilot_rolling_follows_each_seasons_first_episode() {
+        let engine = web_template_engine("pulsarr-all-season-pilot-rolling");
+        let pilots = partly_monitored_title(3, |_, episode| episode == 1);
+        let mut signals = plays_through("bob", 1, 10);
+        signals.push(play("bob", "s2e1", 11));
+
+        assert!(!bob_monitors(&engine, &pilots, &signals, 1));
+        assert!(bob_monitors(&engine, &pilots, &signals, 2));
+        assert!(!bob_monitors(&engine, &pilots, &signals, 3));
+        assert!(!bob_monitors(
+            &engine,
+            &partly_monitored_title(3, |_, _| true),
+            &signals,
+            2
+        ));
+    }
+
+    /// A viewer who starts at season 3 opens season 3 only: no template
+    /// fetches the seasons they skipped.
+    #[test]
+    fn pulsarr_templates_leave_skipped_seasons_alone() {
+        let signals = plays_through("bob", 3, 1);
+        for (id, title) in [
+            (
+                "pulsarr-pilot-rolling",
+                partly_monitored_title(3, |season, episode| season == 1 && episode == 1),
+            ),
+            (
+                "pulsarr-first-season-rolling",
+                partly_monitored_title(3, |season, episode| season == 1 && episode == 1),
+            ),
+            (
+                "pulsarr-all-season-pilot-rolling",
+                partly_monitored_title(3, |_, episode| episode == 1),
+            ),
+        ] {
+            let engine = web_template_engine(id);
+            let opened: Vec<bool> = (1..=3)
+                .map(|season| bob_monitors(&engine, &title, &signals, season))
+                .collect();
+            assert_eq!(opened, vec![false, false, true], "{id}");
+        }
+    }
+
+    /// Three seasons, season 2 monitored but for its filler S2E2, under
+    /// `skips`.
+    fn season_two_short_of_its_filler(
+        skips: scryer_domain::EpisodeSkipPolicy,
+    ) -> super::super::subjects::LifecycleSubject {
+        let mut title = partly_monitored_title(3, |season, episode| {
+            season == 1 || (season == 2 && episode != 2)
+        });
+        for episode in &mut title.episodes {
+            episode.is_filler = episode.id == "s2e2";
+        }
+        title.inventory = Some(
+            super::super::subjects::LifecycleTitleEpisodeInventory::skipping_for_tests(
+                "title-1", skips,
+            ),
+        );
+        title
+    }
+
+    /// A season the policy leaves short of its filler counts the filler as
+    /// skipped, not as missing: no Pulsarr template monitors it again, while
+    /// the same season with nothing skipped is still monitored.
+    #[test]
+    fn pulsarr_templates_leave_a_season_short_only_of_its_skipped_filler() {
+        let skip_filler = scryer_domain::EpisodeSkipPolicy {
+            filler: true,
+            recap: false,
+        };
+        let skipped = season_two_short_of_its_filler(skip_filler);
+        let unskipped = season_two_short_of_its_filler(scryer_domain::EpisodeSkipPolicy::NONE);
+        let mut signals = plays_through("bob", 1, 8);
+        signals.push(play("bob", "s2e1", 9));
+        for id in [
+            "pulsarr-pilot-rolling",
+            "pulsarr-first-season-rolling",
+            "pulsarr-all-season-pilot-rolling",
+        ] {
+            let engine = web_template_engine(id);
+            assert!(!bob_monitors(&engine, &skipped, &signals, 2), "{id}");
+            assert!(bob_monitors(&engine, &unskipped, &signals, 2), "{id}");
+        }
+    }
+
+    /// The fact counts the season's unmonitored episodes the policy skips:
+    /// a monitored filler, an unmonitored ordinary episode and another
+    /// season's filler are not one.
+    #[test]
+    fn policy_skipped_episode_count_counts_unmonitored_skipped_episodes() {
+        let skip_filler = scryer_domain::EpisodeSkipPolicy {
+            filler: true,
+            recap: false,
+        };
+        let count = |skips, monitored_filler: bool| {
+            let mut title = season_two_short_of_its_filler(skips);
+            for episode in &mut title.episodes {
+                if episode.id == "s1e1" {
+                    episode.is_filler = true;
+                }
+                if episode.id == "s2e3" {
+                    episode.monitored = false;
+                }
+                if episode.id == "s2e2" {
+                    episode.monitored = monitored_filler;
+                }
+            }
+            let season = progress_season_subject(&title, 2, true);
+            let doc = progress_doc(&season, &fresh_context(&["bob"]), None, &[]);
+            doc["facts"]["policy_skipped_episode_count"].clone()
+        };
+        assert_eq!(count(skip_filler, false), 1);
+        assert_eq!(count(skip_filler, true), 0);
+        assert_eq!(count(scryer_domain::EpisodeSkipPolicy::NONE, false), 0);
+    }
+
+    /// Each Pulsarr template holds while the watch picture is incomplete,
+    /// and while a request's requester cannot be observed, since that blanks
+    /// `season_progress`; it never acts on what it cannot see.
+    #[test]
+    fn pulsarr_templates_hold_on_an_incomplete_watch_picture() {
+        let pilots = partly_monitored_title(3, |_, episode| episode == 1);
+        let mut signals = plays_through("bob", 1, 8);
+        signals.push(play("bob", "s2e1", 9));
+        let unavailable = LifecycleWatchContext {
+            freshness: WatchSignalFreshness::Unavailable(unknown_reason::NOT_YET_COLLECTED),
+            ..fresh_context(&["bob"])
+        };
+        let unlinked_requester = vec!["carol".to_string()];
+        for id in [
+            "pulsarr-pilot-rolling",
+            "pulsarr-first-season-rolling",
+            "pulsarr-all-season-pilot-rolling",
+        ] {
+            let engine = web_template_engine(id);
+            for (context, requesters) in [
+                (&unavailable, None),
+                (
+                    &fresh_context(&["bob"]),
+                    Some(unlinked_requester.as_slice()),
+                ),
+            ] {
+                let decision =
+                    season_decision(&engine, &pilots, &signals, 2, true, context, requesters);
+                assert_eq!(
+                    decision.outcome,
+                    scryer_rules::lifecycle::LifecycleOutcome::Unknown,
+                    "{id}"
+                );
+                assert!(!decision.actions.monitor, "{id}");
+            }
+        }
+    }
+
+    /// A played episode needs no air date: one dated in the future and one
+    /// with no date both move how far the requester reached.
+    #[test]
+    fn a_played_episode_moves_furthest_whatever_its_air_date() {
+        let mut episodes = aired_seasons(&[10]);
+        episodes.extend(progress_episodes(&[
+            (2, 1, Some("2999-01-01")),
+            (2, 2, None),
+        ]));
+        let title = progress_title_subject(episodes);
+        let mut signals = plays_through("alice", 1, 10);
+        signals.push(play("alice", "s2e1", 11));
+        signals.push(play("alice", "s2e2", 12));
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &signals,
+        );
+        let facts = &doc["facts"];
+        assert_eq!(facts["requester_furthest_season_number"], 2);
+        assert_eq!(facts["requester_furthest_episode_number"], 2);
+        assert_eq!(facts["requester_last_watched_season_number"], 2);
+        assert_eq!(facts["requester_last_watched_episode_number"], 2);
+        let season_two = &facts["season_progress"][1];
+        assert_eq!(season_two["aired_episode_count"], serde_json::Value::Null);
+        assert_eq!(season_two["requester_furthest_episode_number"], 2);
+        let alice = &facts["watch_progress_by_user"][0];
+        assert_eq!(alice["watched_episode_count"], 12);
+        assert_eq!(alice["furthest_season_number"], 2);
+        assert_eq!(alice["furthest_episode_number"], 2);
+        assert_progress_unknown(
+            &doc,
+            &["requester_furthest_season_progress_percent"],
+            unknown_reason::EPISODE_AIR_DATE_UNRESOLVED,
+        );
+    }
+
+    /// A rewatch is a later play of an earlier episode: it moves where the
+    /// requester last watched, never how far they have reached.
+    #[test]
+    fn a_rewatch_moves_last_watched_but_not_furthest() {
+        let title = progress_title_subject(aired_seasons(&[10]));
+        let mut signals = plays_through("alice", 1, 8);
+        signals[0] = play("alice", "s1e1", 30);
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &signals,
+        );
+        let facts = &doc["facts"];
+        assert_eq!(facts["requester_furthest_season_number"], 1);
+        assert_eq!(facts["requester_furthest_episode_number"], 8);
+        assert_eq!(facts["requester_furthest_season_progress_percent"], 80.0);
+        assert_eq!(facts["requester_last_watched_season_number"], 1);
+        assert_eq!(facts["requester_last_watched_episode_number"], 1);
+        assert_eq!(
+            facts["season_progress"],
+            serde_json::json!([{
+                "season_number": 1,
+                "aired_episode_count": 10,
+                "requester_watched_episode_count": 8,
+                "requester_furthest_episode_number": 8,
+                "anyone_linked_watched_episode_count": 8,
+            }])
+        );
+        let alice = &facts["watch_progress_by_user"][0];
+        assert_eq!(alice["user_id"], "alice");
+        assert_eq!(alice["username"], "alice-name");
+        assert_eq!(alice["is_requester"], true);
+        assert_eq!(alice["watched_episode_count"], 8);
+        assert_eq!(alice["furthest_episode_number"], 8);
+        assert_eq!(alice["last_watched_episode_number"], 1);
+    }
+
+    /// Two requesters are judged one at a time: the best single requester's
+    /// figures, never episodes pooled across them.
+    #[test]
+    fn two_requesters_give_the_best_single_requester_not_a_union() {
+        let title = progress_title_subject(aired_seasons(&[10]));
+        let mut signals = plays_through("alice", 1, 5);
+        signals.extend((6..=8).map(|episode| play("bob", &format!("s1e{episode}"), episode)));
+        let requesters = vec!["alice".to_string(), "bob".to_string()];
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice", "bob"]),
+            Some(&requesters),
+            &signals,
+        );
+        let facts = &doc["facts"];
+        let season = &facts["season_progress"][0];
+        assert_eq!(season["requester_watched_episode_count"], 5);
+        assert_eq!(season["requester_furthest_episode_number"], 8);
+        assert_eq!(season["anyone_linked_watched_episode_count"], 8);
+        // Bob reached episode 8 having watched three episodes of ten.
+        assert_eq!(facts["requester_furthest_episode_number"], 8);
+        assert_eq!(facts["requester_furthest_season_progress_percent"], 30.0);
+        assert_eq!(
+            facts["watch_progress_by_user"]
+                .as_array()
+                .expect("rows")
+                .iter()
+                .map(|row| row["user_id"].clone())
+                .collect::<Vec<_>>(),
+            [serde_json::json!("alice"), serde_json::json!("bob")]
+        );
+    }
+
+    /// Someone who did not request the title shows in the per-user rows and
+    /// the anyone count, and moves none of the requester figures.
+    #[test]
+    fn a_non_requesters_plays_do_not_move_the_requester_facts() {
+        let title = progress_title_subject(aired_seasons(&[10]));
+        let mut signals = plays_through("carol", 1, 9);
+        signals.extend(plays_through("alice", 1, 2));
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice", "carol"]),
+            Some(&alice_requested()),
+            &signals,
+        );
+        let facts = &doc["facts"];
+        assert_eq!(facts["requester_furthest_episode_number"], 2);
+        assert_eq!(facts["requester_furthest_season_progress_percent"], 20.0);
+        let season = &facts["season_progress"][0];
+        assert_eq!(season["requester_watched_episode_count"], 2);
+        assert_eq!(season["requester_furthest_episode_number"], 2);
+        assert_eq!(season["anyone_linked_watched_episode_count"], 9);
+        let carol = &facts["watch_progress_by_user"][1];
+        assert_eq!(carol["user_id"], "carol");
+        assert_eq!(carol["is_requester"], false);
+        assert_eq!(carol["furthest_episode_number"], 9);
+    }
+
+    /// Specials are neither counted nor reached, whoever played them. A
+    /// played episode that has not aired moves how far the requester
+    /// reached, and stays out of the aired counts.
+    #[test]
+    fn specials_are_ignored_and_unaired_plays_count_only_as_reach() {
+        let mut episodes = aired_seasons(&[3]);
+        episodes.extend(progress_episodes(&[
+            (0, 1, Some("2024-01-01")),
+            (1, 4, Some("2099-01-01")),
+        ]));
+        let title = progress_title_subject(episodes);
+        let mut signals = plays_through("alice", 1, 2);
+        signals.push(play("alice", "s0e1", 10));
+        signals.push(play("alice", "s1e4", 11));
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &signals,
+        );
+        let facts = &doc["facts"];
+        assert_eq!(
+            facts["season_progress"],
+            serde_json::json!([{
+                "season_number": 1,
+                "aired_episode_count": 3,
+                "requester_watched_episode_count": 2,
+                "requester_furthest_episode_number": 4,
+                "anyone_linked_watched_episode_count": 2,
+            }])
+        );
+        assert_eq!(facts["requester_furthest_episode_number"], 4);
+        assert_eq!(facts["requester_last_watched_episode_number"], 4);
+        assert_eq!(
+            facts["watch_progress_by_user"][0]["watched_episode_count"],
+            3
+        );
+    }
+
+    /// A season with nothing aired yet still has a row, so a rule can tell
+    /// "not aired" from "not known".
+    #[test]
+    fn a_season_with_nothing_aired_has_a_row_of_zeros() {
+        let mut episodes = aired_seasons(&[2]);
+        episodes.extend(progress_episodes(&[(2, 1, Some("2099-01-01"))]));
+        let title = progress_title_subject(episodes);
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &[],
+        );
+        let rows = doc["facts"]["season_progress"]
+            .as_array()
+            .expect("rows")
+            .clone();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1]["season_number"], 2);
+        assert_eq!(rows[1]["aired_episode_count"], 0);
+        assert_eq!(rows[1]["requester_watched_episode_count"], 0);
+        assert!(rows[1]["requester_furthest_episode_number"].is_null());
+    }
+
+    /// A season or episode reports progress over its own episodes, while the
+    /// title's facts beside it cover the whole show.
+    #[test]
+    fn a_season_reports_progress_over_its_own_episodes() {
+        let title = progress_title_subject(aired_seasons(&[4, 4]));
+        let mut signals = plays_through("alice", 1, 4);
+        signals.extend(plays_through("alice", 2, 1));
+        let context = fresh_context(&["alice"]);
+        let season = progress_season_subject(&title, 1, true);
+        let doc = progress_doc(&season, &context, Some(&alice_requested()), &signals);
+        assert_eq!(
+            doc["facts"]["season_progress"]
+                .as_array()
+                .expect("rows")
+                .len(),
+            1
+        );
+        assert_eq!(doc["facts"]["requester_furthest_episode_number"], 4);
+        assert_eq!(
+            doc["facts"]["requester_furthest_season_progress_percent"],
+            100.0
+        );
+        let whole = progress_doc(&title, &context, Some(&alice_requested()), &signals);
+        assert_eq!(whole["facts"]["requester_furthest_season_number"], 2);
+        assert_eq!(whole["facts"]["requester_furthest_episode_number"], 1);
+        assert_eq!(
+            whole["facts"]["requester_furthest_season_progress_percent"],
+            25.0
+        );
+    }
+
+    /// Nothing played: the counts are known zeros, and where the requester
+    /// reached is absent because they never watched.
+    #[test]
+    fn nothing_played_gives_zero_counts_and_never_watched() {
+        let title = progress_title_subject(aired_seasons(&[10]));
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &[],
+        );
+        assert_eq!(
+            doc["facts"]["season_progress"][0]["requester_watched_episode_count"],
+            0
+        );
+        assert_eq!(
+            doc["facts"]["season_progress"][0]["anyone_linked_watched_episode_count"],
+            0
+        );
+        assert_eq!(
+            doc["facts"]["watch_progress_by_user"],
+            serde_json::json!([])
+        );
+        assert_progress_absent(
+            &doc,
+            &REQUESTER_PROGRESS_FACTS,
+            unknown_reason::NEVER_WATCHED,
+        );
+    }
+
+    /// A title no request created has no requester: its requester figures
+    /// are absent for that reason and the season rows leave them null.
+    #[test]
+    fn an_unrequested_title_has_no_requester_progress() {
+        let title = progress_title_subject(aired_seasons(&[10]));
+        let signals = plays_through("alice", 1, 8);
+        let doc = progress_doc(&title, &fresh_context(&["alice"]), None, &signals);
+        assert_progress_absent(
+            &doc,
+            &REQUESTER_PROGRESS_FACTS,
+            unknown_reason::TITLE_NOT_REQUESTED,
+        );
+        let season = &doc["facts"]["season_progress"][0];
+        assert!(season["requester_watched_episode_count"].is_null());
+        assert!(season["requester_furthest_episode_number"].is_null());
+        assert_eq!(season["anyone_linked_watched_episode_count"], 8);
+        assert_eq!(
+            doc["facts"]["watch_progress_by_user"][0]["is_requester"],
+            false
+        );
+    }
+
+    /// Each reason the requester's progress cannot be read holds the
+    /// requester facts, and the reasons nobody's can be read hold them all.
+    #[test]
+    fn each_gate_holds_the_progress_facts_for_its_reason() {
+        let title = progress_title_subject(aired_seasons(&[10]));
+        let requesters = alice_requested();
+        let signals = plays_through("alice", 1, 8);
+        let requester_scoped: Vec<&str> = PROGRESS_FACTS
+            .iter()
+            .copied()
+            .filter(|fact| *fact != "watch_progress_by_user")
+            .collect();
+
+        // The requester has no linked media-server account.
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["bob"]),
+            Some(&requesters),
+            &signals,
+        );
+        assert_progress_unknown(
+            &doc,
+            &requester_scoped,
+            unknown_reason::REQUESTER_NOT_LINKED,
+        );
+        assert_eq!(
+            doc["observations"]["watch_progress_by_user"]["status"],
+            "known"
+        );
+
+        // The requester is linked but their plays have not been read yet.
+        let mut unswept = fresh_context(&[]);
+        unswept.unswept_user_ids = ["alice".to_string()].into_iter().collect();
+        let doc = progress_doc(&title, &unswept, Some(&requesters), &signals);
+        assert_progress_unknown(
+            &doc,
+            &requester_scoped,
+            unknown_reason::REQUESTER_NOT_YET_SWEPT,
+        );
+
+        // The watch gate itself is closed.
+        let mut closed = fresh_context(&["alice"]);
+        closed.freshness =
+            WatchSignalFreshness::Unavailable(unknown_reason::NO_MEDIA_SERVER_CONNECTION);
+        let doc = progress_doc(&title, &closed, Some(&requesters), &signals);
+        assert_progress_unknown(
+            &doc,
+            &PROGRESS_FACTS,
+            unknown_reason::NO_MEDIA_SERVER_CONNECTION,
+        );
+
+        // A play Scryer cannot attribute to anyone.
+        let mut anonymous = signals.clone();
+        anonymous.push(play("alice", "s1e9", 9));
+        anonymous.last_mut().expect("row").scryer_user_id = None;
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&requesters),
+            &anonymous,
+        );
+        assert_progress_unknown(
+            &doc,
+            &PROGRESS_FACTS,
+            unknown_reason::SIGNAL_IDENTITY_MISSING,
+        );
+
+        // An episode whose air date cannot be read.
+        let mut episodes = aired_seasons(&[10]);
+        episodes[9].air_date = None;
+        let unresolved = progress_title_subject(episodes);
+        let doc = progress_doc(
+            &unresolved,
+            &fresh_context(&["alice"]),
+            Some(&requesters),
+            &signals,
+        );
+        // It only nulls that season's counts and, it being the furthest
+        // season, the percent; where the requester reached stays known.
+        let row = &doc["facts"]["season_progress"][0];
+        assert_eq!(row["aired_episode_count"], serde_json::Value::Null);
+        assert_eq!(
+            row["requester_watched_episode_count"],
+            serde_json::Value::Null
+        );
+        assert_eq!(
+            row["anyone_linked_watched_episode_count"],
+            serde_json::Value::Null
+        );
+        assert_eq!(row["requester_furthest_episode_number"], 8);
+        assert_eq!(doc["facts"]["requester_furthest_episode_number"], 8);
+        assert_eq!(doc["facts"]["requester_last_watched_episode_number"], 8);
+        assert_progress_unknown(
+            &doc,
+            &["requester_furthest_season_progress_percent"],
+            unknown_reason::EPISODE_AIR_DATE_UNRESOLVED,
+        );
+
+        // A requester's play with no time leaves where they last watched
+        // unknown, and where they reached known.
+        let mut untimed = signals.clone();
+        untimed[2].last_played_at = None;
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&requesters),
+            &untimed,
+        );
+        assert_eq!(doc["facts"]["requester_furthest_episode_number"], 8);
+        assert_progress_unknown(
+            &doc,
+            &[
+                "requester_last_watched_season_number",
+                "requester_last_watched_episode_number",
+            ],
+            unknown_reason::EPISODE_PLAY_TIME_MISSING,
+        );
+    }
+
+    /// A play a connection this run does not observe left behind is not
+    /// evidence of progress.
+    #[test]
+    fn an_unobserved_connections_plays_are_ignored() {
+        let title = progress_title_subject(aired_seasons(&[10]));
+        let signals: Vec<UserMediaSignal> = plays_through("alice", 1, 8)
+            .into_iter()
+            .map(|mut row| {
+                row.connection_id = "connection-retired".to_string();
+                row
+            })
+            .collect();
+        let doc = progress_doc(
+            &title,
+            &fresh_context(&["alice"]),
+            Some(&alice_requested()),
+            &signals,
+        );
+        assert_progress_absent(
+            &doc,
+            &REQUESTER_PROGRESS_FACTS,
+            unknown_reason::NEVER_WATCHED,
+        );
+        assert_eq!(
+            doc["facts"]["season_progress"][0]["anyone_linked_watched_episode_count"],
+            0
+        );
+    }
+
+    /// A film has no seasons to progress through.
+    #[test]
+    fn a_movie_has_no_watch_progress() {
+        let context = fresh_context(&["alice"]);
+        let requesters = alice_requested();
+        let names = usernames(&[("alice", "alice-name")]);
+        let signals = [signal(Some("alice"), true, "2026-01-01T12:00:00Z")];
+        let doc = serde_json::to_value(build_subject_input_with_episode_watch(
+            Utc::now(),
+            &faceted_title(None, MediaFacet::Movie),
+            &library(),
+            &scoped_title(&[]),
+            LifecycleTitlePeople {
+                requester_user_ids: Some(&requesters),
+                requested_at: None,
+                usernames: &names,
+            },
+            LifecycleTitleWatch {
+                context: &context,
+                signals: Some(&signals),
+                audience: Some(&[]),
+            },
+            None,
+            LifecycleTitleClaims::none(),
+            &[],
+            None,
+        ))
+        .expect("input serializes");
+        assert_progress_absent(&doc, &PROGRESS_FACTS, unknown_reason::NOT_A_SERIES);
     }
 }

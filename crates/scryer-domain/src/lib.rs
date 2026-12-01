@@ -254,6 +254,12 @@ pub struct MediaRequestRequester {
 /// Monitor type tag value that turns on explicit season/series-movie selection.
 pub const MONITOR_TYPE_ADVANCED: &str = "advanced";
 
+/// Monitor type tag value that monitors the first episode of season 1 only.
+pub const MONITOR_TYPE_PILOT: &str = "pilot";
+
+/// Monitor type tag value that monitors the first episode of every season.
+pub const MONITOR_TYPE_ALL_SEASON_PILOTS: &str = "allseasonpilots";
+
 /// External-id sources consulted, in order, when deriving a stable key for a
 /// selected series movie.
 const MONITOR_SELECTION_MOVIE_KEY_SOURCES: [&str; 5] = ["tvdb", "tmdb", "imdb", "anidb", "mal"];
@@ -732,9 +738,12 @@ impl LibraryPermissionMask {
     /// Manage Titles also implies Manage Subtitles: a title manager has always
     /// been able to delete and blocklist a title's external subtitles, so the
     /// narrower permission must never take that away from an existing grant.
+    /// Manage Titles implies View too: managing a library's titles without
+    /// seeing them is not a grant anyone can use.
     pub fn with_request_shadowing(self) -> Self {
         let mut mask = self;
         if mask.contains(Self::MANAGE_TITLES) {
+            mask.insert(Self::VIEW);
             mask.insert(Self::AUTO_APPROVE_REQUESTS);
             mask.insert(Self::REQUEST);
             mask.insert(Self::MANAGE_SUBTITLES);
@@ -744,10 +753,14 @@ impl LibraryPermissionMask {
         mask
     }
 
+    /// Strip the bits [`Self::with_request_shadowing`] adds back, View
+    /// included. The API sends shadowed masks, so a grant that is loaded and
+    /// saved unchanged must store the mask it was read from.
     pub fn normalized_for_storage(self) -> Self {
         if self.contains(Self::MANAGE_TITLES) {
             Self(
                 self.0
+                    & !Self::VIEW.0
                     & !Self::AUTO_APPROVE_REQUESTS.0
                     & !Self::REQUEST.0
                     & !Self::MANAGE_SUBTITLES.0,
@@ -871,14 +884,12 @@ impl UserAuthorization {
             LibraryPermission::AutoApproveRequests => self
                 .library_permissions(library_id)
                 .can_auto_approve_requests(),
-            // Manage Titles shadows Manage Subtitles, so the stored mask is
-            // expanded before the check; storage keeps only the broader bit.
-            LibraryPermission::ManageSubtitles => self
-                .library_permissions(library_id)
-                .with_request_shadowing()
-                .contains(LibraryPermissionMask::MANAGE_SUBTITLES),
+            // Manage Titles shadows View and Manage Subtitles, so the stored
+            // mask is expanded before the check; storage keeps only the
+            // broader bit.
             _ => self
                 .library_permissions(library_id)
+                .with_request_shadowing()
                 .contains(LibraryPermissionMask::from_permission(permission)),
         }
     }
@@ -899,21 +910,12 @@ impl UserAuthorization {
                         .values()
                         .any(|permissions| permissions.can_auto_approve_requests())
             }
-            LibraryPermission::ManageSubtitles => {
-                let shadowed = |permissions: &LibraryPermissionMask| {
-                    permissions
-                        .with_request_shadowing()
-                        .contains(LibraryPermissionMask::MANAGE_SUBTITLES)
-                };
-                shadowed(&self.default_library) || self.libraries.values().any(shadowed)
-            }
             _ => {
                 let required = LibraryPermissionMask::from_permission(permission);
-                self.default_library.contains(required)
-                    || self
-                        .libraries
-                        .values()
-                        .any(|permissions| permissions.contains(required))
+                let shadowed = |permissions: &LibraryPermissionMask| {
+                    permissions.with_request_shadowing().contains(required)
+                };
+                shadowed(&self.default_library) || self.libraries.values().any(shadowed)
             }
         }
     }
@@ -1180,6 +1182,525 @@ impl ReleaseNumbering {
     }
 }
 
+/// How a title's episodes are laid out in the library: which season and
+/// episode numbers the catalog shows and sorts by, beside the official ones.
+///
+/// Independent of [`ReleaseNumbering`], which only governs how release names
+/// are read. Stored as the reserved `scryer:library-numbering:` entry in
+/// `Title::tags`; `Official` (the absence of the tag) keeps every episode on
+/// the catalog's official numbers. Further orders become new values of this
+/// enum and of the tag, with no change to the storage.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LibraryNumbering {
+    /// The catalog's official numbering; no layout numbers are written.
+    #[default]
+    Official,
+    /// The community (AniDB) order SMG serves for anime: a split TVDB season
+    /// becomes the consecutive seasons the community gives it.
+    Community,
+}
+
+/// Reserved `Title::tags` entry carrying [`LibraryNumbering`].
+pub const LIBRARY_NUMBERING_TAG_PREFIX: &str = "scryer:library-numbering:";
+
+/// Reserved `Title::tags` entry hydration writes when the community bridge SMG
+/// serves for the title numbers at least one entry, so a community layout
+/// exists. Hydration removes it when the bridge stops numbering any entry.
+/// It is read from the hydration result, never from the stored bridge row,
+/// which follows [`ReleaseNumbering`].
+pub const COMMUNITY_LAYOUT_TAG_PREFIX: &str = "scryer:community-layout:";
+
+/// The only value [`COMMUNITY_LAYOUT_TAG_PREFIX`] carries.
+pub const COMMUNITY_LAYOUT_AVAILABLE: &str = "available";
+
+impl LibraryNumbering {
+    /// The setting a title's tag bag carries; `Official` when it carries none.
+    #[must_use]
+    pub fn from_title_tags(tags: &[String]) -> Self {
+        tags.iter()
+            .find_map(|tag| tag.strip_prefix(LIBRARY_NUMBERING_TAG_PREFIX))
+            .map_or(Self::Official, Self::from_str_or_default)
+    }
+
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Official => "official",
+            Self::Community => "community",
+        }
+    }
+
+    /// Parse a stored tag value; anything unrecognised is `Official`.
+    #[must_use]
+    pub fn from_str_or_default(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "community" => Self::Community,
+            _ => Self::Official,
+        }
+    }
+}
+
+/// Reserved `Title::tags` entry saying the title's files follow its current
+/// library layout: a rename applied every layout move cleanly, the title had
+/// no episode files when it switched to Community, or its first scan found
+/// the files named in its numbering, by evidence or by a person's choice. Any
+/// change of numbering, and any change to the layout numbers of an episode
+/// with a file, removes it, so while it is absent a name on disk may still
+/// carry the other numbering. Only Community titles read it, when matching
+/// files and planning renames; on an Official title it changes nothing. A
+/// first scan judges the files' names whether or not it is present.
+pub const LIBRARY_LAYOUT_APPLIED_TAG: &str = "scryer:library-layout:applied";
+
+/// Whether a title's files are known to follow its current library layout.
+#[must_use]
+pub fn library_layout_applied(tags: &[String]) -> bool {
+    tags.iter().any(|tag| tag == LIBRARY_LAYOUT_APPLIED_TAG)
+}
+
+/// What the files found on a title's first scan say about the numbering they
+/// were named in. See [`judge_library_layout_evidence`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LibraryLayoutEvidence {
+    /// Nothing tells the numberings apart; the scan goes on as it would
+    /// without a layout.
+    Unchanged,
+    /// The files follow this numbering.
+    Adopt(LibraryNumbering),
+    /// The files could follow either numbering; a person has to choose.
+    Ambiguous,
+}
+
+/// How many telling files one numbering needs per telling file of the other
+/// to be adopted over it. A single stray file cannot outvote this many, and
+/// cannot by itself decide against them either.
+pub const LIBRARY_LAYOUT_EVIDENCE_MARGIN: usize = 4;
+
+/// Judge, in memory, which numbering a title's files were named in.
+///
+/// `official` maps each official (season, episode) pair to its episode id and
+/// `layout` each pair under the community numbering to its episode id, an
+/// episode the layout leaves alone under its official pair. Each entry of
+/// `files` holds the pairs one file names. A pair is telling when it names an
+/// episode under exactly one numbering, colliding when the two name different
+/// episodes, and neutral when they name the same one. A file is telling for a
+/// numbering when every telling pair it names points the same way; a file
+/// that points both ways tells nothing.
+///
+/// With no layout, or no telling and no colliding file, the result is
+/// [`LibraryLayoutEvidence::Unchanged`]. Otherwise the numbering with more
+/// telling files is adopted when the other has none or it has at least
+/// [`LIBRARY_LAYOUT_EVIDENCE_MARGIN`] times as many; anything else, including
+/// colliding files with no telling one, is [`LibraryLayoutEvidence::Ambiguous`].
+#[must_use]
+pub fn judge_library_layout_evidence(
+    official: &std::collections::HashMap<(u32, u32), String>,
+    layout: &std::collections::HashMap<(u32, u32), String>,
+    files: &[Vec<(u32, u32)>],
+) -> LibraryLayoutEvidence {
+    if layout.is_empty() {
+        return LibraryLayoutEvidence::Unchanged;
+    }
+    let (mut official_files, mut community_files, mut colliding_files) = (0usize, 0usize, 0usize);
+    for pairs in files {
+        let (mut says_official, mut says_community, mut collides) = (false, false, false);
+        for pair in pairs {
+            match (official.get(pair), layout.get(pair)) {
+                (Some(by_official), Some(by_layout)) => collides |= by_official != by_layout,
+                (Some(_), None) => says_official = true,
+                (None, Some(_)) => says_community = true,
+                (None, None) => {}
+            }
+        }
+        match (says_official, says_community) {
+            (true, false) => official_files += 1,
+            (false, true) => community_files += 1,
+            (false, false) if collides => colliding_files += 1,
+            _ => {}
+        }
+    }
+    let (winner, more, fewer) = if community_files > official_files {
+        (LibraryNumbering::Community, community_files, official_files)
+    } else {
+        (LibraryNumbering::Official, official_files, community_files)
+    };
+    if more == 0 {
+        return if colliding_files > 0 {
+            LibraryLayoutEvidence::Ambiguous
+        } else {
+            LibraryLayoutEvidence::Unchanged
+        };
+    }
+    if fewer == 0 || more >= fewer.saturating_mul(LIBRARY_LAYOUT_EVIDENCE_MARGIN) {
+        LibraryLayoutEvidence::Adopt(winner)
+    } else {
+        LibraryLayoutEvidence::Ambiguous
+    }
+}
+
+/// An episode's official season and episode numbers, when both are positive
+/// whole numbers.
+#[must_use]
+pub fn official_episode_pair(episode: &Episode) -> Option<(u32, u32)> {
+    let season = episode
+        .season_number
+        .as_deref()?
+        .trim()
+        .parse::<u32>()
+        .ok()?;
+    let number = episode
+        .episode_number
+        .as_deref()?
+        .trim()
+        .parse::<u32>()
+        .ok()?;
+    (season > 0 && number > 0).then_some((season, number))
+}
+
+/// Whether a title's tag bag says SMG serves a community layout for it.
+#[must_use]
+pub fn title_has_community_layout(tags: &[String]) -> bool {
+    tags.iter().any(|tag| {
+        tag.strip_prefix(COMMUNITY_LAYOUT_TAG_PREFIX)
+            .is_some_and(|value| value == COMMUNITY_LAYOUT_AVAILABLE)
+    })
+}
+
+/// Where an episode sits in the title's chosen library layout, when that
+/// differs from the official numbering. Materialized on the episode row; an
+/// episode without one is laid out under its official numbers.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpisodeLayout {
+    pub season_number: i32,
+    pub episode_number: i32,
+    /// The layout season's own name (the community entry's title), when known.
+    pub season_name: Option<String>,
+}
+
+/// Where a file's episodes sit on disk under the title's library layout.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutPlacement<'a> {
+    pub season_number: u32,
+    /// The layout episode numbers, in the order the episodes were given.
+    pub episode_numbers: Vec<u32>,
+    pub season_name: Option<&'a str>,
+}
+
+/// The layout placement of a file carrying `episodes`, or `None` when the file
+/// is placed under the official numbers.
+///
+/// Only a title whose Library numbering is Community has one, and only when
+/// every episode carries a layout in the same regular season. Any other file,
+/// including one that mixes laid-out and official episodes, keeps the official
+/// numbers, so its name never mixes the two.
+#[must_use]
+pub fn layout_placement<'a>(
+    numbering: LibraryNumbering,
+    episodes: &[&'a Episode],
+) -> Option<LayoutPlacement<'a>> {
+    if numbering != LibraryNumbering::Community || episodes.is_empty() {
+        return None;
+    }
+    let mut placement: Option<LayoutPlacement<'a>> = None;
+    for episode in episodes {
+        let layout = episode.layout.as_ref()?;
+        let season = u32::try_from(layout.season_number)
+            .ok()
+            .filter(|season| *season > 0)?;
+        let number = u32::try_from(layout.episode_number)
+            .ok()
+            .filter(|number| *number > 0)?;
+        match placement.as_mut() {
+            None => {
+                placement = Some(LayoutPlacement {
+                    season_number: season,
+                    episode_numbers: vec![number],
+                    season_name: layout.season_name.as_deref(),
+                });
+            }
+            Some(current) if current.season_number == season => {
+                current.episode_numbers.push(number);
+            }
+            Some(_) => return None,
+        }
+    }
+    placement
+}
+
+/// The layout season number a title froze for one community entry the first
+/// time it was materialized. Later hydrations reuse it, so an upstream change
+/// never renumbers a season the instance already laid out.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LayoutSeasonAssignment {
+    /// The entry's preferred key when it was last laid out: `anidb:<id>`,
+    /// else `anilist:<id>`, else `mal:<id>`.
+    pub entry_key: String,
+    pub season_number: i32,
+    /// Every id the entry has carried, so the row still matches it after
+    /// SMG adds or drops one of them.
+    pub anidb_id: Option<i64>,
+    pub anilist_id: Option<i64>,
+    pub mal_id: Option<i64>,
+}
+
+impl LayoutSeasonAssignment {
+    /// Whether this frozen row belongs to `entry`: the same preferred key, or
+    /// any AniDB, AniList or MAL id the two share.
+    #[must_use]
+    pub fn matches_entry(&self, entry: &AnimeCommunitySeason) -> bool {
+        let shares =
+            |stored: Option<i64>, current: Option<i64>| stored.is_some() && stored == current;
+        entry.layout_entry_keys().contains(&self.entry_key)
+            || shares(self.anidb_id, entry.anidb_id)
+            || shares(self.anilist_id, entry.anilist_id)
+            || shares(self.mal_id, entry.mal_id)
+    }
+}
+
+/// A frozen row whose key or ids follow the entry's current ids, rewritten in
+/// the same transaction as the layout it keeps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutSeasonRekey {
+    /// The key the row is stored under now.
+    pub previous_entry_key: String,
+    /// The row as it is stored from now on; the season number never changes.
+    pub assignment: LayoutSeasonAssignment,
+}
+
+impl AnimeCommunitySeason {
+    /// The key a layout assignment is frozen under: AniDB first, then AniList,
+    /// then MAL. `None` for an entry carrying none of them.
+    #[must_use]
+    pub fn layout_entry_key(&self) -> Option<String> {
+        self.layout_entry_keys().into_iter().next()
+    }
+
+    /// Every key the entry can be matched under, preferred first.
+    #[must_use]
+    pub fn layout_entry_keys(&self) -> Vec<String> {
+        [
+            self.anidb_id.map(|id| format!("anidb:{id}")),
+            self.anilist_id.map(|id| format!("anilist:{id}")),
+            self.mal_id.map(|id| format!("mal:{id}")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+}
+
+impl AnimeNumberingBridge {
+    /// Whether SMG numbered at least one entry, which is what makes a
+    /// community layout exist for the title.
+    #[must_use]
+    pub fn has_community_layout(&self) -> bool {
+        self.seasons
+            .iter()
+            .any(|season| season.season_number.is_some())
+    }
+}
+
+/// One episode as the community layout planner reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommunityLayoutEpisode<'a> {
+    pub id: &'a str,
+    pub season_number: Option<&'a str>,
+    pub episode_number: Option<&'a str>,
+}
+
+/// What [`plan_community_layout`] decided for a title.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CommunityLayoutPlan {
+    /// Entries numbered for the first time, to freeze.
+    pub new_assignments: Vec<LayoutSeasonAssignment>,
+    /// Frozen rows to store under the entry's current key and ids.
+    pub rekeyed: Vec<LayoutSeasonRekey>,
+    /// The layout of every planned episode, keyed by episode id; `None` means
+    /// the episode stays on its official numbers.
+    pub layouts: std::collections::HashMap<String, Option<EpisodeLayout>>,
+    /// The entry key each laid-out episode's season is frozen under, keyed by
+    /// episode id, so a store that loses a freeze to a concurrent one can put
+    /// that entry's episodes back on official numbers.
+    pub episode_entry_keys: std::collections::HashMap<String, String>,
+    /// Frozen entries SMG now numbers with a different season. The frozen
+    /// season stays; these are reported so the difference can be seen.
+    pub drift: Vec<LayoutSeasonDrift>,
+}
+
+/// A frozen community season SMG now serves under another number.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutSeasonDrift {
+    pub entry_key: String,
+    pub frozen_season_number: i32,
+    pub served_season_number: i32,
+}
+
+/// Lay a title's episodes out in the community order `bridge` serves.
+///
+/// An entry already frozen in `frozen` keeps that season, whatever SMG serves
+/// for it now, so a later change upstream never renumbers it. A frozen row
+/// matches the entry on its preferred key first, then on any AniDB, AniList
+/// or MAL id the two share, and is re-keyed to the entry's current ids.
+/// Otherwise only entries SMG gives a `season_number` are laid out, under
+/// SMG's number, frozen from now on, unless another entry already froze that
+/// number, in which case the entry stays on official numbers until the
+/// conflict is resolved. An entry without an AniDB, AniList or MAL id cannot
+/// be frozen and stays on official numbers too.
+///
+/// Every episode gets an entry in [`CommunityLayoutPlan::layouts`]: the layout
+/// of the first numbered entry covering its official (season, episode), or
+/// `None` for a special (season 0), an unparsable number, or an episode no
+/// numbered entry covers.
+#[must_use]
+pub fn plan_community_layout(
+    bridge: Option<&AnimeNumberingBridge>,
+    episodes: &[CommunityLayoutEpisode<'_>],
+    frozen: &[LayoutSeasonAssignment],
+) -> CommunityLayoutPlan {
+    let mut taken_numbers: std::collections::HashSet<i32> = frozen
+        .iter()
+        .map(|assignment| assignment.season_number)
+        .collect();
+    let mut stored_keys: std::collections::HashSet<String> = frozen
+        .iter()
+        .map(|assignment| assignment.entry_key.clone())
+        .collect();
+    let mut claimed = vec![false; frozen.len()];
+    let mut new_assignments = Vec::new();
+    let mut rekeyed = Vec::new();
+    let mut drift = Vec::new();
+    // (entry, layout season, frozen key) for every entry that is laid out.
+    let mut numbered: Vec<(&AnimeCommunitySeason, i32, String)> = Vec::new();
+    let entries: Vec<(&AnimeCommunitySeason, String)> = bridge
+        .filter(|bridge| !bridge.source.is_tvdb_alternate_order())
+        .map(|bridge| {
+            bridge
+                .seasons
+                .iter()
+                .filter_map(|entry| entry.layout_entry_key().map(|key| (entry, key)))
+                .collect()
+        })
+        .unwrap_or_default();
+    // Exact keys first, so a looser id match never takes another entry's row.
+    let mut matched: Vec<Option<usize>> = entries
+        .iter()
+        .map(|(_, key)| {
+            let index = frozen
+                .iter()
+                .enumerate()
+                .position(|(index, row)| !claimed[index] && row.entry_key == *key)?;
+            claimed[index] = true;
+            Some(index)
+        })
+        .collect();
+    for ((entry, _), slot) in entries.iter().zip(matched.iter_mut()) {
+        if slot.is_none()
+            && let Some(index) = frozen
+                .iter()
+                .enumerate()
+                .position(|(index, row)| !claimed[index] && row.matches_entry(entry))
+        {
+            claimed[index] = true;
+            *slot = Some(index);
+        }
+    }
+    for ((entry, key), slot) in entries.iter().zip(matched) {
+        // A frozen entry keeps its season even when SMG now numbers it
+        // differently or not at all: the folder already exists.
+        if let Some(index) = slot {
+            let row = &frozen[index];
+            let next_key = if row.entry_key == *key || stored_keys.contains(key) {
+                row.entry_key.clone()
+            } else {
+                key.clone()
+            };
+            let next = LayoutSeasonAssignment {
+                entry_key: next_key.clone(),
+                season_number: row.season_number,
+                anidb_id: entry.anidb_id.or(row.anidb_id),
+                anilist_id: entry.anilist_id.or(row.anilist_id),
+                mal_id: entry.mal_id.or(row.mal_id),
+            };
+            if next != *row {
+                stored_keys.remove(&row.entry_key);
+                stored_keys.insert(next_key.clone());
+                rekeyed.push(LayoutSeasonRekey {
+                    previous_entry_key: row.entry_key.clone(),
+                    assignment: next,
+                });
+            }
+            if let Some(served) = entry.season_number.filter(|served| *served > 0)
+                && served != row.season_number
+            {
+                drift.push(LayoutSeasonDrift {
+                    entry_key: next_key.clone(),
+                    frozen_season_number: row.season_number,
+                    served_season_number: served,
+                });
+            }
+            numbered.push((entry, row.season_number, next_key));
+            continue;
+        }
+        let Some(served) = entry.season_number else {
+            continue;
+        };
+        if served <= 0 || stored_keys.contains(key) || !taken_numbers.insert(served) {
+            continue;
+        }
+        stored_keys.insert(key.clone());
+        new_assignments.push(LayoutSeasonAssignment {
+            entry_key: key.clone(),
+            season_number: served,
+            anidb_id: entry.anidb_id,
+            anilist_id: entry.anilist_id,
+            mal_id: entry.mal_id,
+        });
+        numbered.push((entry, served, key.clone()));
+    }
+    let mut episode_entry_keys = std::collections::HashMap::new();
+    let layouts = episodes
+        .iter()
+        .map(|episode| {
+            let official = episode
+                .season_number
+                .and_then(|value| value.trim().parse::<i32>().ok())
+                .zip(
+                    episode
+                        .episode_number
+                        .and_then(|value| value.trim().parse::<i32>().ok()),
+                )
+                .filter(|(season, _)| *season > 0);
+            let layout = official.and_then(|(season, number)| {
+                numbered.iter().find_map(|(entry, layout_season, key)| {
+                    entry
+                        .community_for_tvdb_episode(season, number)
+                        .map(|community_episode| {
+                            episode_entry_keys.insert(episode.id.to_string(), key.clone());
+                            EpisodeLayout {
+                                season_number: *layout_season,
+                                episode_number: community_episode,
+                                season_name: entry
+                                    .display_title
+                                    .as_deref()
+                                    .map(str::trim)
+                                    .filter(|name| !name.is_empty())
+                                    .map(str::to_string),
+                            }
+                        })
+                })
+            });
+            (episode.id.to_string(), layout)
+        })
+        .collect();
+    CommunityLayoutPlan {
+        new_assignments,
+        rekeyed,
+        layouts,
+        episode_entry_keys,
+        drift,
+    }
+}
+
 /// How an alternate numbering of a series relates to the TVDB official order
 /// the catalog uses.
 ///
@@ -1349,6 +1870,15 @@ pub struct AnimeCommunitySeason {
     pub contiguous_absolute_start: Option<i32>,
     /// Closed episode count; `None` when the source range is open-ended.
     pub episode_count: Option<i32>,
+    /// The season a community-order library files this entry under, as SMG
+    /// serves it. Set only on entries of a TVDB season the community splits
+    /// into consecutive seasons; `None` means the entry follows TVDB season
+    /// and episode numbers. Scryer never derives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub season_number: Option<i32>,
+    /// The entry's one canonical name for folder and UI use, as SMG serves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_title: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -1589,6 +2119,8 @@ pub fn numbering_bridge_from_episode_orders(
             .then(|| i32::try_from(rows.len()).ok())
             .flatten();
         seasons.push(AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
             index,
             anidb_id: None,
             anilist_id: None,
@@ -1923,6 +2455,28 @@ impl EpisodeType {
     }
 }
 
+/// Which anime episodes a title's filler and recap policies leave
+/// unmonitored: filler under `skip_filler`, recaps under `skip_recap`. A
+/// title that is not anime skips nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EpisodeSkipPolicy {
+    pub filler: bool,
+    pub recap: bool,
+}
+
+impl EpisodeSkipPolicy {
+    /// Skips nothing.
+    pub const NONE: Self = Self {
+        filler: false,
+        recap: false,
+    };
+
+    /// Whether the policy leaves `episode` unmonitored.
+    pub fn skips(&self, episode: &Episode) -> bool {
+        (self.filler && episode.is_filler) || (self.recap && episode.is_recap)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Episode {
     pub id: String,
@@ -1954,6 +2508,12 @@ pub struct Episode {
     pub image_url: Option<String>,
     pub monitored: bool,
     pub created_at: DateTime<Utc>,
+    /// Where the title's library layout places this episode, when its Library
+    /// numbering differs from the official numbers; `None` lays it out under
+    /// `season_number` and `episode_number`. Written only by hydration and the
+    /// library numbering setting, never by the ordinary episode writes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<EpisodeLayout>,
 }
 
 /// Which absolute numbering a title's releases are matched on.
@@ -2930,6 +3490,12 @@ pub struct DownloadSeedingSnapshot {
     /// for the time axis on clients with no seed-time counter.
     #[serde(default)]
     pub completed_at: Option<String>,
+    /// The client confirmed that the torrent it seeded from is gone while
+    /// the entry and its local copy remain, so seeding can never resume. A
+    /// client that fetches from a remote seedbox reports this; others leave
+    /// it `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub torrent_gone: bool,
     /// Resolved ratio goal from the seeding profile this grab used.
     #[serde(default)]
     pub seed_goal_ratio: Option<f64>,
@@ -3108,6 +3674,27 @@ pub struct DownloadQueueItem {
     /// nothing.
     #[serde(default)]
     pub seeding: Option<DownloadSeedingSnapshot>,
+    /// The protocol the client itself reports for this job. Only a client
+    /// that carries both protocols and states each job's sets it; `None`
+    /// for every other client.
+    #[serde(default)]
+    pub client_job_protocol: Option<ClientJobProtocol>,
+    /// Whether the client can pause this item, as it stands. Each client
+    /// answers for its own items; the queue offers Pause only when this
+    /// holds and the item is downloading or queued.
+    #[serde(default = "default_true")]
+    pub supports_pause: bool,
+    /// Whether the client can resume this item once it is paused.
+    #[serde(default = "default_true")]
+    pub supports_resume: bool,
+}
+
+/// A job's protocol as the download client reports it.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ClientJobProtocol {
+    Usenet,
+    Torrent,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -3321,6 +3908,11 @@ pub struct CompletedDownload {
     /// media, as absolute paths. Empty for every other client.
     #[serde(default)]
     pub subtitle_paths: Vec<String>,
+    /// The protocol the client itself reports for this job, as on
+    /// `DownloadQueueItem::client_job_protocol`. `None` for every other
+    /// client.
+    #[serde(default)]
+    pub client_job_protocol: Option<ClientJobProtocol>,
 }
 
 /// A downloaded file's name on disk and the name it was posted with.
@@ -3675,6 +4267,12 @@ pub struct ImportResult {
     pub source_cleanup_failed: bool,
     #[serde(default)]
     pub release_burned: bool,
+    /// Nothing was imported because every file lost a fair comparison with
+    /// the library: a refusal that settles the download rather than one an
+    /// operator has to resolve. Set apart from `release_burned`, which also
+    /// holds the release to blame.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub release_refused: bool,
     pub started_at: DateTime<Utc>,
     pub completed_at: DateTime<Utc>,
     /// The import replaced an existing media file. Only the canonical movie
@@ -3761,6 +4359,94 @@ pub struct ImportFileResult {
     /// first. `false` on every other result and on results stored before.
     #[serde(default)]
     pub library_file_unsettled: bool,
+    /// Why a hard link was tried and the file was copied instead. `None` when
+    /// no hard link was tried or the file was not copied.
+    #[serde(default)]
+    pub link_fallback: Option<ImportLinkFallback>,
+}
+
+impl ImportFileResult {
+    /// How this import put the file at its library path.
+    pub fn placement(&self) -> ImportPlacement {
+        if self.destination_disposition == ImportDestinationDisposition::AlreadyPresent {
+            return ImportPlacement::AlreadyPresent;
+        }
+        if self.source_disposition == ImportSourceDisposition::RenamedIntoPlace {
+            return ImportPlacement::Renamed;
+        }
+        match self.strategy {
+            ImportStrategy::HardLink => ImportPlacement::HardLink,
+            ImportStrategy::Copy => ImportPlacement::Copy,
+            ImportStrategy::Symlink => ImportPlacement::Symlink,
+            ImportStrategy::Move => ImportPlacement::Renamed,
+        }
+    }
+
+    /// The placement record for this file, at the library path `path`.
+    pub fn file_placement(&self, path: String) -> ImportFilePlacement {
+        let placement = self.placement();
+        ImportFilePlacement {
+            path,
+            placement,
+            link_fallback: (placement == ImportPlacement::Copy)
+                .then(|| self.link_fallback.clone())
+                .flatten(),
+        }
+    }
+}
+
+/// How an import put a file at its library path. Stored as a stable code.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportPlacement {
+    /// A hard link to the download's file: both names are one file.
+    HardLink,
+    /// A copy of the download's file, proven before the import went on.
+    Copy,
+    /// A symbolic link, made because the download's file is itself one.
+    Symlink,
+    /// The download's file was renamed into place, so nothing is left at its
+    /// old path.
+    Renamed,
+    /// The library already held the file; nothing was placed.
+    AlreadyPresent,
+}
+
+/// Why a copy was made where a hard link was tried.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportLinkFallbackCause {
+    /// The hard link call failed with an error that does not say the
+    /// destination cannot hold a link.
+    Failed,
+    /// The destination cannot hold a hard link to the source: another volume,
+    /// or a filesystem without links or room for another.
+    NotPossible,
+    /// A link was made but could not be proven to be the source, or this
+    /// volume already showed it cannot prove one, so it was not used.
+    Unverifiable,
+}
+
+/// A hard link that was tried and not used, so the file was copied.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ImportLinkFallback {
+    pub cause: ImportLinkFallbackCause,
+    /// The disk service's stable reason code for the refusal.
+    pub reason: String,
+    /// The platform's own error number, when the system gave one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub os_error_code: Option<i32>,
+}
+
+/// How one imported file was placed, recorded with the import.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ImportFilePlacement {
+    /// The library path the file was placed at.
+    pub path: String,
+    pub placement: ImportPlacement,
+    /// Set when the file was copied after a hard link was tried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link_fallback: Option<ImportLinkFallback>,
 }
 
 // ── Content verification value types (FR-040–047) ───────────────────────────
@@ -4070,6 +4756,15 @@ pub enum TitleHistoryEventType {
     /// The seeding obligation was discharged and the gate acted on the client
     /// entry. Closes the window opened by `SeedingStarted`.
     SeedingCompleted,
+    /// A subtitle was downloaded for one of the title's files, by the
+    /// automatic search or by hand.
+    SubtitleDownloaded,
+    /// An automatic subtitle download failed.
+    SubtitleFailed,
+    /// A subtitle file was deleted.
+    SubtitleDeleted,
+    /// A downloaded subtitle was deleted and its provider file blocklisted.
+    SubtitleBlocklisted,
 }
 
 impl TitleHistoryEventType {
@@ -4096,6 +4791,10 @@ impl TitleHistoryEventType {
             Self::Rematched => "rematched",
             Self::SeedingStarted => "seeding_started",
             Self::SeedingCompleted => "seeding_completed",
+            Self::SubtitleDownloaded => "subtitle_downloaded",
+            Self::SubtitleFailed => "subtitle_failed",
+            Self::SubtitleDeleted => "subtitle_deleted",
+            Self::SubtitleBlocklisted => "subtitle_blocklisted",
         }
     }
 
@@ -4122,6 +4821,10 @@ impl TitleHistoryEventType {
             "rematched" => Some(Self::Rematched),
             "seeding_started" => Some(Self::SeedingStarted),
             "seeding_completed" => Some(Self::SeedingCompleted),
+            "subtitle_downloaded" => Some(Self::SubtitleDownloaded),
+            "subtitle_failed" => Some(Self::SubtitleFailed),
+            "subtitle_deleted" => Some(Self::SubtitleDeleted),
+            "subtitle_blocklisted" => Some(Self::SubtitleBlocklisted),
             _ => None,
         }
     }
@@ -4148,6 +4851,10 @@ impl TitleHistoryEventType {
         Self::Rematched,
         Self::SeedingStarted,
         Self::SeedingCompleted,
+        Self::SubtitleDownloaded,
+        Self::SubtitleFailed,
+        Self::SubtitleDeleted,
+        Self::SubtitleBlocklisted,
     ];
 }
 
@@ -4248,6 +4955,10 @@ pub struct TitleHistoryRecord {
     /// types and for events persisted before the payload carried a size.
     #[serde(default)]
     pub size_bytes: Option<i64>,
+    /// How each file of an `Imported` row was placed. Empty for other event
+    /// types and for imports recorded before placements were.
+    #[serde(default)]
+    pub file_placements: Vec<ImportFilePlacement>,
     pub data_json: Option<String>,
     pub occurred_at: String,
     pub created_at: String,
@@ -4259,6 +4970,11 @@ pub struct TitleHistoryRecord {
 /// identity is the infohash when the release has one -- content identity is the
 /// same wherever the torrent came from -- and otherwise the indexer it failed
 /// on plus its normalized name.
+///
+/// Retention: blocks are kept forever. History retention never prunes the
+/// `blocklist` table; a row goes only when an operator removes it, when its
+/// title is deleted, or when the indexer a release-only block names is
+/// deleted.
 #[derive(Clone, Debug)]
 pub struct BlocklistEntry {
     pub id: String,
@@ -4278,6 +4994,213 @@ pub struct BlocklistEntry {
     pub info_hash: Option<String>,
     pub reason: Option<String>,
     pub created_at: String,
+    /// Set when the entry marks a file bad: the sampled content identity of
+    /// that file. A content-only entry has an empty release name.
+    pub content: Option<BlocklistContentIdentity>,
+}
+
+/// The sampled content identity a bad-file blocklist entry carries.
+///
+/// `(scheme, size_bytes, sample_bytes, sample_blake3)` is the import content
+/// proof: the size plus a BLAKE3 digest of the first and last MiB. A match is
+/// a sampled match, not proof of full-byte equality.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BlocklistContentIdentity {
+    pub scheme: String,
+    pub size_bytes: u64,
+    pub sample_bytes: u64,
+    pub sample_blake3: String,
+}
+
+/// Why a reporter says a file is bad.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaIssueReason {
+    /// The file does not play, or plays with visible or audible damage.
+    Corrupted,
+    /// The file holds a different movie or episode.
+    WrongContent,
+    /// The audio is not in the expected language.
+    WrongLanguage,
+    /// Audio and picture drift apart.
+    AudioOutOfSync,
+    /// The picture or sound is far worse than the quality suggests.
+    PoorQuality,
+    /// Anything else; the reporter explains in the details.
+    Other,
+}
+
+impl MediaIssueReason {
+    pub const ALL: [Self; 6] = [
+        Self::Corrupted,
+        Self::WrongContent,
+        Self::WrongLanguage,
+        Self::AudioOutOfSync,
+        Self::PoorQuality,
+        Self::Other,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Corrupted => "corrupted",
+            Self::WrongContent => "wrong_content",
+            Self::WrongLanguage => "wrong_language",
+            Self::AudioOutOfSync => "audio_out_of_sync",
+            Self::PoorQuality => "poor_quality",
+            Self::Other => "other",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|reason| reason.as_str() == value)
+    }
+
+    /// Whether the report condemns the content wherever it appears in the
+    /// title: every file holding it is marked and the import gate refuses
+    /// it. A wrong-content file may be right for another episode, so that
+    /// report marks only its file and blocks only its release.
+    pub const fn applies_title_wide(self) -> bool {
+        !matches!(self, Self::WrongContent)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaIssueRemediation {
+    MarkBad,
+    RecycleAndSearch,
+}
+
+impl MediaIssueRemediation {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::MarkBad => "mark_bad",
+            Self::RecycleAndSearch => "recycle_and_search",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "mark_bad" => Some(Self::MarkBad),
+            "recycle_and_search" => Some(Self::RecycleAndSearch),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaIssueStatus {
+    Pending,
+    Approved,
+    Rejected,
+    Canceled,
+}
+
+impl MediaIssueStatus {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Rejected => "rejected",
+            Self::Canceled => "canceled",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "pending" => Some(Self::Pending),
+            "approved" => Some(Self::Approved),
+            "rejected" => Some(Self::Rejected),
+            "canceled" => Some(Self::Canceled),
+            _ => None,
+        }
+    }
+}
+
+/// What has happened to an approved report's file.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaIssueExecutionStatus {
+    None,
+    /// The file is marked bad.
+    Blocked,
+    Recycling,
+    RecycleFailed,
+    NoEligibleRelease,
+    DownloadQueued,
+    /// A file not marked bad was imported for the report's media after the
+    /// report last changed. Derived when reports are read; never stored.
+    ReplacementImported,
+    Searching,
+}
+
+impl MediaIssueExecutionStatus {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Blocked => "blocked",
+            Self::Recycling => "recycling",
+            Self::RecycleFailed => "recycle_failed",
+            Self::NoEligibleRelease => "no_eligible_release",
+            Self::DownloadQueued => "download_queued",
+            Self::ReplacementImported => "replacement_imported",
+            Self::Searching => "searching",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        [
+            Self::None,
+            Self::Blocked,
+            Self::Recycling,
+            Self::RecycleFailed,
+            Self::NoEligibleRelease,
+            Self::DownloadQueued,
+            Self::ReplacementImported,
+            Self::Searching,
+        ]
+        .into_iter()
+        .find(|status| status.as_str() == value)
+    }
+}
+
+/// A report that a library file is bad.
+///
+/// Retention: reports are kept forever as audit records. Nothing prunes the
+/// `media_issues` table, and history retention does not apply to it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaIssue {
+    pub id: String,
+    pub library_id: String,
+    pub title_id: String,
+    pub media_file_id: String,
+    pub file_path_snapshot: String,
+    pub file_version: String,
+    /// The reported file's sampled content identity.
+    pub content: BlocklistContentIdentity,
+    pub reporter_user_id: String,
+    pub reason: MediaIssueReason,
+    pub details: Option<String>,
+    pub remediation: MediaIssueRemediation,
+    /// The remediation review or a rule authorized. Marking a file bad never
+    /// authorizes recycling it.
+    pub authorized_remediation: Option<MediaIssueRemediation>,
+    pub status: MediaIssueStatus,
+    pub affected_episode_ids: Vec<String>,
+    pub affected_series_movie_link_ids: Vec<String>,
+    /// The rule decision trace, in `request_rule_decisions`.
+    pub rule_decision_id: Option<String>,
+    /// The blocklist entry that marks the file bad, while it exists.
+    pub blocklist_id: Option<String>,
+    pub reviewed_by_user_id: Option<String>,
+    pub reviewed_at: Option<String>,
+    pub execution_status: MediaIssueExecutionStatus,
+    pub execution_error_code: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 // ── Titles ───────────────────────────────────────────────────────────────────
@@ -4367,6 +5290,11 @@ pub enum DomainEventType {
     MediaRequestApproved,
     MediaRequestRejected,
     MediaRequestCanceled,
+    MediaIssueSubmitted,
+    MediaIssueApproved,
+    MediaIssueRejected,
+    MediaIssueRecycleExecution,
+    MediaIssueUnmarked,
     TitleAdded,
     TitleUpdated,
     TitleRematched,
@@ -4384,6 +5312,9 @@ pub enum DomainEventType {
     MediaFileAnalyzed,
     MediaFileRenamed,
     MediaFileReassigned,
+    FilmFileLinked,
+    FilmFileLinkBroken,
+    FilmFileLinkCleared,
     MediaFileDeleted,
     MediaFileRestored,
     MediaFileUpgraded,
@@ -4395,6 +5326,8 @@ pub enum DomainEventType {
     PostProcessingCompleted,
     SubtitleDownloaded,
     SubtitleSearchFailed,
+    SubtitleDeleted,
+    SubtitleBlocklisted,
     LibraryScanStarted,
     LibraryScanTitleDiscovered,
     LibraryScanDeltaRecorded,
@@ -4433,6 +5366,11 @@ impl DomainEventType {
             Self::MediaRequestApproved => "media_request_approved",
             Self::MediaRequestRejected => "media_request_rejected",
             Self::MediaRequestCanceled => "media_request_canceled",
+            Self::MediaIssueSubmitted => "media_issue_submitted",
+            Self::MediaIssueApproved => "media_issue_approved",
+            Self::MediaIssueRejected => "media_issue_rejected",
+            Self::MediaIssueRecycleExecution => "media_issue_recycle_execution",
+            Self::MediaIssueUnmarked => "media_issue_unmarked",
             Self::TitleAdded => "title_added",
             Self::TitleUpdated => "title_updated",
             Self::TitleRematched => "title_rematched",
@@ -4450,6 +5388,9 @@ impl DomainEventType {
             Self::MediaFileAnalyzed => "media_file_analyzed",
             Self::MediaFileRenamed => "media_file_renamed",
             Self::MediaFileReassigned => "media_file_reassigned",
+            Self::FilmFileLinked => "film_file_linked",
+            Self::FilmFileLinkBroken => "film_file_link_broken",
+            Self::FilmFileLinkCleared => "film_file_link_cleared",
             Self::MediaFileDeleted => "media_file_deleted",
             Self::MediaFileRestored => "media_file_restored",
             Self::MediaFileUpgraded => "media_file_upgraded",
@@ -4461,6 +5402,8 @@ impl DomainEventType {
             Self::PostProcessingCompleted => "post_processing_completed",
             Self::SubtitleDownloaded => "subtitle_downloaded",
             Self::SubtitleSearchFailed => "subtitle_search_failed",
+            Self::SubtitleDeleted => "subtitle_deleted",
+            Self::SubtitleBlocklisted => "subtitle_blocklisted",
             Self::LibraryScanStarted => "library_scan_started",
             Self::LibraryScanTitleDiscovered => "library_scan_title_discovered",
             Self::LibraryScanDeltaRecorded => "library_scan_delta_recorded",
@@ -4499,6 +5442,11 @@ impl DomainEventType {
             "media_request_approved" => Some(Self::MediaRequestApproved),
             "media_request_rejected" => Some(Self::MediaRequestRejected),
             "media_request_canceled" => Some(Self::MediaRequestCanceled),
+            "media_issue_submitted" => Some(Self::MediaIssueSubmitted),
+            "media_issue_approved" => Some(Self::MediaIssueApproved),
+            "media_issue_rejected" => Some(Self::MediaIssueRejected),
+            "media_issue_recycle_execution" => Some(Self::MediaIssueRecycleExecution),
+            "media_issue_unmarked" => Some(Self::MediaIssueUnmarked),
             "title_added" => Some(Self::TitleAdded),
             "title_updated" => Some(Self::TitleUpdated),
             "title_rematched" => Some(Self::TitleRematched),
@@ -4516,6 +5464,9 @@ impl DomainEventType {
             "media_file_analyzed" => Some(Self::MediaFileAnalyzed),
             "media_file_renamed" => Some(Self::MediaFileRenamed),
             "media_file_reassigned" => Some(Self::MediaFileReassigned),
+            "film_file_linked" => Some(Self::FilmFileLinked),
+            "film_file_link_broken" => Some(Self::FilmFileLinkBroken),
+            "film_file_link_cleared" => Some(Self::FilmFileLinkCleared),
             "media_file_deleted" => Some(Self::MediaFileDeleted),
             "media_file_restored" => Some(Self::MediaFileRestored),
             "media_file_upgraded" => Some(Self::MediaFileUpgraded),
@@ -4527,6 +5478,8 @@ impl DomainEventType {
             "post_processing_completed" => Some(Self::PostProcessingCompleted),
             "subtitle_downloaded" => Some(Self::SubtitleDownloaded),
             "subtitle_search_failed" => Some(Self::SubtitleSearchFailed),
+            "subtitle_deleted" => Some(Self::SubtitleDeleted),
+            "subtitle_blocklisted" => Some(Self::SubtitleBlocklisted),
             "library_scan_started" => Some(Self::LibraryScanStarted),
             "library_scan_title_discovered" => Some(Self::LibraryScanTitleDiscovered),
             "library_scan_delta_recorded" => Some(Self::LibraryScanDeltaRecorded),
@@ -4656,6 +5609,38 @@ pub struct MediaRequestResolvedEventData {
     pub approved_lease_days: Option<i64>,
     #[serde(default)]
     pub policy_tags: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaIssueEventData {
+    pub issue_id: String,
+    pub library_id: String,
+    pub title_id: String,
+    pub media_file_id: String,
+    pub remediation: String,
+    pub status: String,
+    pub execution_status: String,
+}
+
+/// How a bad-file mark was taken off.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaIssueUnmarkRoute {
+    /// The title's blocklist entry was cleared.
+    BlocklistClear,
+    /// A recycled copy of the file was restored with confirmation.
+    RecycleRestore,
+}
+
+/// A bad-file mark was taken off. The report stays approved; the event's
+/// actor is who unmarked it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaIssueUnmarkedEventData {
+    pub issue_id: String,
+    pub library_id: String,
+    pub title_id: String,
+    pub blocklist_id: String,
+    pub route: MediaIssueUnmarkRoute,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -4939,6 +5924,10 @@ pub struct ImportCompletedEventData {
     /// Events persisted before this field existed read back as `false`.
     #[serde(default)]
     pub upgrade: bool,
+    /// How each file of this import was placed. Empty for events persisted
+    /// before placements were recorded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub file_placements: Vec<ImportFilePlacement>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -4963,6 +5952,9 @@ pub struct ImportRejectedEventData {
     pub skip_reason: Option<ImportSkipReason>,
     #[serde(default)]
     pub episode_ids: Vec<String>,
+    /// Stable condition beside `reason`, for a refusal a client translates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason_code: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -4993,6 +5985,21 @@ pub struct MediaFileRenamedEventData {
 /// An operator moved one media file from the episodes it served to other
 /// episodes of the same title, the episode-level counterpart of a title
 /// rematch. The file is renamed to the name its new episodes render.
+/// A change to the hard link that lets a series movie and the movie title of
+/// the same film share one file, recorded on each of the two titles.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FilmFileLinkEventData {
+    pub title: TitleContextSnapshot,
+    pub series_movie_link_id: String,
+    /// The pair's other title.
+    pub other_title_id: String,
+    pub other_title_name: String,
+    /// Why the pair broke, as a `FILM_LINK_*` reason code. Absent for a link
+    /// or a clear.
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MediaFileReassignedEventData {
     pub title: TitleContextSnapshot,
@@ -5212,12 +6219,44 @@ pub struct SubtitleDownloadedEventData {
     pub subtitle_path: Option<String>,
     pub language: Option<String>,
     pub provider: Option<String>,
+    /// The media file the subtitle belongs to. Events written before this
+    /// field existed read back as `None`.
+    #[serde(default)]
+    pub media_file_id: Option<String>,
+    #[serde(default)]
+    pub episode_ids: Vec<String>,
+    /// Whether timing sync moved the subtitle. `None` when sync did not run
+    /// or failed.
+    #[serde(default)]
+    pub sync_applied: Option<bool>,
+    /// The offset sync applied, in milliseconds, when it applied one.
+    #[serde(default)]
+    pub sync_offset_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SubtitleSearchFailedEventData {
     pub title: TitleContextSnapshot,
     pub language: Option<String>,
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub media_file_id: Option<String>,
+    #[serde(default)]
+    pub episode_ids: Vec<String>,
+}
+
+/// An external subtitle was deleted, or deleted and blocklisted.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SubtitleRemovedEventData {
+    pub title: TitleContextSnapshot,
+    pub subtitle_path: String,
+    pub language: String,
+    pub provider: Option<String>,
+    pub media_file_id: String,
+    #[serde(default)]
+    pub episode_ids: Vec<String>,
+    /// The operator's blocklist reason, when one was given.
+    #[serde(default)]
     pub reason: Option<String>,
 }
 
@@ -5296,6 +6335,12 @@ pub struct LibraryScanSummaryEventData {
     pub unmatched: i64,
     #[serde(default)]
     pub relinked: i64,
+    #[serde(default)]
+    pub arr_files_direct: i64,
+    #[serde(default)]
+    pub arr_files_from_history: i64,
+    #[serde(default)]
+    pub arr_files_conflicted: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -5466,6 +6511,11 @@ pub enum DomainEventPayload {
     MediaRequestApproved(MediaRequestResolvedEventData),
     MediaRequestRejected(MediaRequestResolvedEventData),
     MediaRequestCanceled(MediaRequestResolvedEventData),
+    MediaIssueSubmitted(MediaIssueEventData),
+    MediaIssueApproved(MediaIssueEventData),
+    MediaIssueRejected(MediaIssueEventData),
+    MediaIssueRecycleExecution(MediaIssueEventData),
+    MediaIssueUnmarked(MediaIssueUnmarkedEventData),
     TitleAdded(TitleAddedEventData),
     TitleUpdated(TitleUpdatedEventData),
     TitleRematched(TitleRematchedEventData),
@@ -5483,6 +6533,9 @@ pub enum DomainEventPayload {
     MediaFileAnalyzed(MediaFileAnalyzedEventData),
     MediaFileRenamed(MediaFileRenamedEventData),
     MediaFileReassigned(MediaFileReassignedEventData),
+    FilmFileLinked(FilmFileLinkEventData),
+    FilmFileLinkBroken(FilmFileLinkEventData),
+    FilmFileLinkCleared(FilmFileLinkEventData),
     MediaFileDeleted(MediaFileDeletedEventData),
     MediaFileRestored(MediaFileRestoredEventData),
     MediaFileUpgraded(MediaFileUpgradedEventData),
@@ -5494,6 +6547,8 @@ pub enum DomainEventPayload {
     PostProcessingCompleted(PostProcessingCompletedEventData),
     SubtitleDownloaded(SubtitleDownloadedEventData),
     SubtitleSearchFailed(SubtitleSearchFailedEventData),
+    SubtitleDeleted(SubtitleRemovedEventData),
+    SubtitleBlocklisted(SubtitleRemovedEventData),
     LibraryScanStarted(LibraryScanStartedEventData),
     LibraryScanTitleDiscovered(LibraryScanTitleDiscoveredEventData),
     LibraryScanDeltaRecorded(LibraryScanDeltaRecordedEventData),
@@ -5534,6 +6589,11 @@ impl DomainEventPayload {
             Self::MediaRequestApproved(_) => DomainEventType::MediaRequestApproved,
             Self::MediaRequestRejected(_) => DomainEventType::MediaRequestRejected,
             Self::MediaRequestCanceled(_) => DomainEventType::MediaRequestCanceled,
+            Self::MediaIssueSubmitted(_) => DomainEventType::MediaIssueSubmitted,
+            Self::MediaIssueApproved(_) => DomainEventType::MediaIssueApproved,
+            Self::MediaIssueRejected(_) => DomainEventType::MediaIssueRejected,
+            Self::MediaIssueRecycleExecution(_) => DomainEventType::MediaIssueRecycleExecution,
+            Self::MediaIssueUnmarked(_) => DomainEventType::MediaIssueUnmarked,
             Self::TitleAdded(_) => DomainEventType::TitleAdded,
             Self::TitleUpdated(_) => DomainEventType::TitleUpdated,
             Self::TitleRematched(_) => DomainEventType::TitleRematched,
@@ -5551,6 +6611,9 @@ impl DomainEventPayload {
             Self::MediaFileAnalyzed(_) => DomainEventType::MediaFileAnalyzed,
             Self::MediaFileRenamed(_) => DomainEventType::MediaFileRenamed,
             Self::MediaFileReassigned(_) => DomainEventType::MediaFileReassigned,
+            Self::FilmFileLinked(_) => DomainEventType::FilmFileLinked,
+            Self::FilmFileLinkBroken(_) => DomainEventType::FilmFileLinkBroken,
+            Self::FilmFileLinkCleared(_) => DomainEventType::FilmFileLinkCleared,
             Self::MediaFileDeleted(_) => DomainEventType::MediaFileDeleted,
             Self::MediaFileRestored(_) => DomainEventType::MediaFileRestored,
             Self::MediaFileUpgraded(_) => DomainEventType::MediaFileUpgraded,
@@ -5564,6 +6627,8 @@ impl DomainEventPayload {
             Self::PostProcessingCompleted(_) => DomainEventType::PostProcessingCompleted,
             Self::SubtitleDownloaded(_) => DomainEventType::SubtitleDownloaded,
             Self::SubtitleSearchFailed(_) => DomainEventType::SubtitleSearchFailed,
+            Self::SubtitleDeleted(_) => DomainEventType::SubtitleDeleted,
+            Self::SubtitleBlocklisted(_) => DomainEventType::SubtitleBlocklisted,
             Self::LibraryScanStarted(_) => DomainEventType::LibraryScanStarted,
             Self::LibraryScanTitleDiscovered(_) => DomainEventType::LibraryScanTitleDiscovered,
             Self::LibraryScanDeltaRecorded(_) => DomainEventType::LibraryScanDeltaRecorded,
@@ -8764,6 +9829,106 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    mod layout_evidence {
+        use super::super::{
+            LibraryLayoutEvidence, LibraryNumbering, judge_library_layout_evidence,
+        };
+        use std::collections::HashMap;
+
+        /// Official S01E01..S01E24 as ep-1..ep-24; the layout puts ep-13..ep-24
+        /// in season 2 as S02E01..S02E12, and official season 2 is ep-s2e1.
+        type EpisodeMap = HashMap<(u32, u32), String>;
+
+        fn catalog() -> (EpisodeMap, EpisodeMap) {
+            let mut official = HashMap::new();
+            let mut layout = HashMap::new();
+            for number in 1..=24u32 {
+                official.insert((1, number), format!("ep-{number}"));
+                let pair = if number <= 12 {
+                    (1, number)
+                } else {
+                    (2, number - 12)
+                };
+                layout.insert(pair, format!("ep-{number}"));
+            }
+            official.insert((2, 1), "ep-s2e1".to_string());
+            (official, layout)
+        }
+
+        fn judge(files: &[(u32, u32)]) -> LibraryLayoutEvidence {
+            let (official, layout) = catalog();
+            let files = files.iter().map(|pair| vec![*pair]).collect::<Vec<_>>();
+            judge_library_layout_evidence(&official, &layout, &files)
+        }
+
+        #[test]
+        fn official_only_pairs_adopt_official() {
+            assert_eq!(
+                judge(&[(1, 1), (1, 13), (1, 14)]),
+                LibraryLayoutEvidence::Adopt(LibraryNumbering::Official)
+            );
+        }
+
+        #[test]
+        fn community_only_pairs_adopt_community() {
+            assert_eq!(
+                judge(&[(1, 1), (2, 2), (2, 3)]),
+                LibraryLayoutEvidence::Adopt(LibraryNumbering::Community)
+            );
+        }
+
+        #[test]
+        fn telling_files_that_disagree_are_ambiguous() {
+            assert_eq!(
+                judge(&[(1, 13), (1, 14), (2, 2), (2, 3)]),
+                LibraryLayoutEvidence::Ambiguous
+            );
+        }
+
+        #[test]
+        fn a_colliding_pair_with_no_telling_file_is_ambiguous() {
+            assert_eq!(judge(&[(1, 1), (2, 1)]), LibraryLayoutEvidence::Ambiguous);
+        }
+
+        #[test]
+        fn neutral_pairs_alone_change_nothing() {
+            assert_eq!(judge(&[(1, 1), (1, 2)]), LibraryLayoutEvidence::Unchanged);
+            assert_eq!(judge(&[]), LibraryLayoutEvidence::Unchanged);
+        }
+
+        #[test]
+        fn no_layout_changes_nothing() {
+            let (official, _) = catalog();
+            assert_eq!(
+                judge_library_layout_evidence(&official, &HashMap::new(), &[vec![(2, 1)]]),
+                LibraryLayoutEvidence::Unchanged
+            );
+        }
+
+        #[test]
+        fn one_stray_file_neither_decides_nor_outvotes_the_margin() {
+            // Four community files outweigh one official stray...
+            assert_eq!(
+                judge(&[(1, 13), (2, 2), (2, 3), (2, 4), (2, 5)]),
+                LibraryLayoutEvidence::Adopt(LibraryNumbering::Community)
+            );
+            // ...three do not.
+            assert_eq!(
+                judge(&[(1, 13), (2, 2), (2, 3), (2, 4)]),
+                LibraryLayoutEvidence::Ambiguous
+            );
+        }
+
+        #[test]
+        fn a_file_pointing_both_ways_tells_nothing() {
+            let (official, layout) = catalog();
+            assert_eq!(
+                judge_library_layout_evidence(&official, &layout, &[vec![(1, 13), (2, 2)]]),
+                LibraryLayoutEvidence::Unchanged
+            );
+        }
+    }
+
     #[test]
     fn http_client_accepts_indexer_by_transport_and_provider() {
         use super::{
@@ -8839,6 +10004,7 @@ mod tests {
             episode_ids: Vec::new(),
             size_bytes: None,
             upgrade: true,
+            file_placements: Vec::new(),
         };
         let mut legacy = serde_json::to_value(&data).expect("event data should serialize");
         legacy
@@ -8857,6 +10023,113 @@ mod tests {
                 ..data
             }
         );
+    }
+
+    #[test]
+    fn import_completed_file_placements_round_trip_and_read_empty_when_absent() {
+        let placement = ImportFilePlacement {
+            path: "/library/Synthetic Movie (2001)/movie.mkv".to_string(),
+            placement: ImportPlacement::Copy,
+            link_fallback: Some(ImportLinkFallback {
+                cause: ImportLinkFallbackCause::Failed,
+                reason: "DISK_OPERATION_FAILED".to_string(),
+                os_error_code: Some(22),
+            }),
+        };
+        let data = ImportCompletedEventData {
+            title: synthetic_title_context(),
+            media_updates: Vec::new(),
+            imported_count: 1,
+            import_id: None,
+            source_system: None,
+            source_ref: None,
+            source_title: None,
+            source_path: None,
+            dest_path: None,
+            quality: None,
+            episode_ids: Vec::new(),
+            size_bytes: None,
+            upgrade: false,
+            file_placements: vec![placement],
+        };
+        let stored = serde_json::to_value(&data).expect("event data should serialize");
+        assert_eq!(
+            stored["file_placements"][0],
+            serde_json::json!({
+                "path": "/library/Synthetic Movie (2001)/movie.mkv",
+                "placement": "copy",
+                "link_fallback": {
+                    "cause": "failed",
+                    "reason": "DISK_OPERATION_FAILED",
+                    "os_error_code": 22
+                }
+            })
+        );
+        let parsed: ImportCompletedEventData =
+            serde_json::from_value(stored.clone()).expect("row should parse");
+        assert_eq!(parsed, data);
+
+        let mut legacy = stored;
+        legacy
+            .as_object_mut()
+            .expect("event data serializes as an object")
+            .remove("file_placements")
+            .expect("file_placements is serialized");
+        let parsed: ImportCompletedEventData =
+            serde_json::from_value(legacy).expect("legacy row should parse");
+        assert!(parsed.file_placements.is_empty());
+    }
+
+    #[test]
+    fn import_file_result_placement_follows_what_was_done() {
+        let result = |strategy, destination, source| ImportFileResult {
+            strategy,
+            source_path: std::path::PathBuf::from("/downloads/synthetic.mkv"),
+            dest_path: std::path::PathBuf::from("/library/synthetic.mkv"),
+            size_bytes: 1,
+            destination_disposition: destination,
+            source_disposition: source,
+            source_cleanup: None,
+            verification: None,
+            library_file_unsettled: false,
+            link_fallback: Some(ImportLinkFallback {
+                cause: ImportLinkFallbackCause::NotPossible,
+                reason: "DISK_LINK_DIFFERENT_VOLUME".to_string(),
+                os_error_code: Some(18),
+            }),
+        };
+        let created = ImportDestinationDisposition::Created;
+        let retained = ImportSourceDisposition::Retained;
+        for (strategy, expected) in [
+            (ImportStrategy::HardLink, ImportPlacement::HardLink),
+            (ImportStrategy::Copy, ImportPlacement::Copy),
+            (ImportStrategy::Symlink, ImportPlacement::Symlink),
+        ] {
+            assert_eq!(result(strategy, created, retained).placement(), expected);
+        }
+        assert_eq!(
+            result(
+                ImportStrategy::Move,
+                created,
+                ImportSourceDisposition::RenamedIntoPlace
+            )
+            .placement(),
+            ImportPlacement::Renamed
+        );
+        assert_eq!(
+            result(
+                ImportStrategy::Copy,
+                ImportDestinationDisposition::AlreadyPresent,
+                retained
+            )
+            .placement(),
+            ImportPlacement::AlreadyPresent
+        );
+
+        let copied = result(ImportStrategy::Copy, created, retained).file_placement("p".into());
+        assert!(copied.link_fallback.is_some());
+        let linked = result(ImportStrategy::HardLink, created, retained).file_placement("p".into());
+        assert_eq!(linked.link_fallback, None);
     }
 
     fn synthetic_title_context() -> TitleContextSnapshot {

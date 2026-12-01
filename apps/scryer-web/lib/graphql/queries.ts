@@ -363,6 +363,9 @@ const SERIES_SIDE_PANEL_EPISODE_ROW_FIELDS = `
       isFiller
       isRecap
       absoluteNumber
+      layoutSeasonNumber
+      layoutEpisodeNumber
+      layoutSeasonName
       monitored
       mediaAvailability {
         state
@@ -395,6 +398,8 @@ const SERIES_SIDE_PANEL_COLLECTION_FIELDS = `
       episodesOwned
       episodesMonitored
       episodesTotal
+      episodesOnDisk
+      episodesExpected
       episodeRecordsTotal
       createdAt`;
 
@@ -522,6 +527,8 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
     state
     displayState
     progressPercent
+    supportsPause
+    supportsResume
     importTransferPhase
     importTransferBytes
     importTransferTotalBytes
@@ -591,6 +598,39 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
         orphaned
       }
     }`;
+
+const SAME_FILM_PAIRING_FIELDS = `
+      tmdbId
+      seriesMovieLinkId
+      seriesTitleId
+      seriesTitleName
+      seriesTitleFacet
+      movieTitleId
+      movieTitleName
+      movieTitleFacet`;
+
+/** Pairing fields plus whether the two titles share one file on disk. */
+const SAME_FILM_PAIRING_WITH_LINK_FIELDS = `${SAME_FILM_PAIRING_FIELDS}
+      fileLink {
+        state
+        reason
+        linkedAt
+      }`;
+
+export const filmLinkAddCandidatesQuery = `query FilmLinkAddCandidates($tmdbId: String!, $libraryId: ID!, $rootPath: String!) {
+  filmLinkAddCandidates(tmdbId: $tmdbId, libraryId: $libraryId, rootPath: $rootPath) {
+    seriesMovieLinkId
+    seriesTitleId
+    seriesTitleName
+    seriesFacet
+    sharesVolume
+  }
+}`;
+
+export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tmdbId: String!) {
+  seriesMoviesTrackingFilm(tmdbId: $tmdbId) {${SAME_FILM_PAIRING_FIELDS}
+  }
+}`;
 
 const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     id
@@ -665,6 +705,8 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     createdAt
     collections {${MOVIE_SIDE_PANEL_COLLECTION_FIELDS}
     }
+    sameFilmElsewhere {${SAME_FILM_PAIRING_WITH_LINK_FIELDS}
+    }
     wantedItems {
       items {${WANTED_ITEM_FIELDS}
       }
@@ -723,6 +765,8 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     fillerPolicy
     recapPolicy
     releaseNumbering
+    libraryNumbering
+    communityLayoutAvailable
     effectiveFillerPolicy
     effectiveRecapPolicy
     renameEnabled
@@ -730,6 +774,8 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     collections {${SERIES_SIDE_PANEL_COLLECTION_FIELDS}
     }
     seriesMovieLinks {${SERIES_SIDE_PANEL_MOVIE_LINK_FIELDS}
+    }
+    sameFilmElsewhere {${SAME_FILM_PAIRING_WITH_LINK_FIELDS}
     }
     certificationLabel
     ratings {${TITLE_RATING_SUMMARY_FIELDS}
@@ -795,8 +841,14 @@ const HISTORY_SCORING_FIELDS = `scoring {
   comparisons { fileId episodeIds previousScore delta }
 }`;
 
+const HISTORY_FILE_PLACEMENT_FIELDS = `filePlacements {
+  path placement
+  linkFallback { cause reason osErrorCode }
+}`;
+
 const TITLE_EVENT_FIELDS = `
     ${HISTORY_SCORING_FIELDS}
+    ${HISTORY_FILE_PLACEMENT_FIELDS}
     id
     titleId
     episodeId
@@ -818,7 +870,10 @@ const TITLE_RELEASE_BLOCKLIST_FIELDS = `
     id
     releaseName
     errorMessage
-    attemptedAt`;
+    attemptedAt
+    markedBadFile
+    contentSizeBytes
+    fileName`;
 
 const EXTERNAL_SUBTITLE_FIELDS = `
     id
@@ -1016,6 +1071,26 @@ const DELETE_PREVIEW_FIELDS = `
     typedConfirmationPrompt
     targetLabel
     samplePaths`;
+
+const LINKED_FILM_PREVIEW_FIELDS = `
+    linkedFilm {
+      others {
+        titleId
+        titleName
+        otherVisible
+        fileId
+        bytesShared
+        previewFingerprint
+      }
+      thisNameOnly {
+        titleIds
+        paths
+      }
+      bothNames {
+        titleIds
+        paths
+      }
+    }`;
 
 export const titleBySlugQuery = `query TitleBySlug($facet: MediaFacetValue!, $librarySlug: String, $slug: String!) {
   titleBySlug(facet: $facet, librarySlug: $librarySlug, slug: $slug) {
@@ -1228,7 +1303,7 @@ export const episodeSidePanelDetailQuery = `query EpisodeSidePanelDetail($titleI
 }`;
 
 export const deleteTitlePreviewQuery = `query DeleteTitlePreview($titleId: ID!) {
-  deleteTitlePreview(titleId: $titleId) {${DELETE_PREVIEW_FIELDS}
+  deleteTitlePreview(titleId: $titleId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
   }
 }`;
 
@@ -1274,6 +1349,16 @@ export const deleteTitlesPreviewQuery = `query DeleteTitlesPreview($input: Delet
       }
     }
     failedCount
+    linkedFilmTitleIds
+    linkedFilmOthers {
+      titleId
+      titleName
+      otherVisible
+      fileCount
+      sizeBytes
+      previewFingerprint
+    }
+    bothNamesRequiresTypedConfirmation
   }
 }`;
 
@@ -1295,7 +1380,16 @@ ${fields}
 }
 
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
-  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}
+  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
+  }
+}`;
+
+export const mediaIssueRecyclePreviewQuery = `query MediaIssueRecyclePreview($issueId: ID!) {
+  mediaIssueRecyclePreview(issueId: $issueId) {
+    preview {${DELETE_PREVIEW_FIELDS}
+    }
+    hardLinkReason
+    permanent
   }
 }`;
 
@@ -1479,6 +1573,7 @@ function interactiveReleaseSearchQueryWith(extraResultFields = ""): string {
       elapsedMs
       failureReason
       failureReasonCode
+      retryAfterSeconds
       rateLimited
       skipReason
       skippedUntil
@@ -1517,6 +1612,9 @@ export const TITLE_LIST_FIELDS = `
     episodesOwned
     episodesMonitored
     episodesTotal
+    episodesOnDisk
+    episodesExpected
+    episodeRecordsTotal
     contentStatus
     metadataLanguage
     metadataLanguageOverride
@@ -1611,7 +1709,10 @@ function titleCatalogListFields(projection: TitleCatalogTitleProjection = {}) {
     fields.push(`
     episodesOwned
     episodesMonitored
-    episodesTotal`);
+    episodesTotal
+    episodesOnDisk
+    episodesExpected
+    episodeRecordsTotal`);
   }
   if (projection.runtime) {
     fields.push(`
@@ -1815,6 +1916,7 @@ export const librarySettingsQuery = `query LibrarySettings($libraryId: ID!) {
     useSeasonFoldersOverride
     useSeasonFolders
     defaultMonitorTypeOverride
+    defaultTitleTags
     qualityProfileIdOverride
     qualityProfileId
     requestQualityProfileIdsOverride
@@ -2348,6 +2450,28 @@ export const mediaRenamePreviewQuery = `query MediaRenamePreview($input: MediaRe
   }
 }`;
 
+// Only what the rename plan panel shows, for a Library numbering switch.
+export const libraryNumberingSwitchPreviewQuery = `query LibraryNumberingSwitchPreview($input: LibraryNumberingSwitchPreviewInput!) {
+  libraryNumberingSwitchPreview(input: $input) {
+    fingerprint
+    total
+    renamable
+    noop
+    conflicts
+    errors
+    organizingFolderChanges
+    namingContext { titleId language currentRelativePath proposedRelativePath organizingFolderChanged }
+    items {
+      collectionId
+      currentPath
+      proposedPath
+      collision
+      reasonCode
+      writeAction
+    }
+  }
+}`;
+
 export const activityQuery = `query Activity($limit: Int, $offset: Int) {
   activityEvents(limit: $limit, offset: $offset) {
     id
@@ -2437,6 +2561,9 @@ export const LIBRARY_SCAN_PROGRESS_FIELDS = `
     imported
     skipped
     unmatched
+    arrFilesDirect
+    arrFilesFromHistory
+    arrFilesConflicted
   }
 `;
 
@@ -2475,6 +2602,7 @@ export const jobsQuery = `query Jobs {
       initialDelaySeconds
       nextRunAt
       lastIdleCheckAt
+      errorReason
     }
   }
 }`;
@@ -2543,7 +2671,7 @@ export const acquisitionSearchJobQuery = `query AcquisitionSearchJob($id: ID!) {
   }
 }`;
 
-export const usersQuery = `query Users {
+export const usersQuery = `query Users($includeLinkedMediaServers: Boolean! = false) {
   users {
     id
     username
@@ -2554,6 +2682,7 @@ export const usersQuery = `query Users {
     hasMfa
     hasPasskey
     accountKind
+    linkedMediaServers @include(if: $includeLinkedMediaServers)
     appPermissions
     libraryPermissions {
       libraryId
@@ -2823,6 +2952,11 @@ const downloadClientFieldSelection = `
     createdAt
     updatedAt`;
 
+// The settings form also needs which secrets are saved, so an edit can leave
+// a secret blank to keep it.
+const settingsDownloadClientFieldSelection = `${downloadClientFieldSelection}
+    storedSecretKeys`;
+
 const indexerFieldSelection = `
     id
     name
@@ -3055,7 +3189,7 @@ export const cutoffUnmetTitlesPageQuery = `query CutoffUnmetTitlesPage($facet: M
 }`;
 
 export const downloadClientsInitQuery = `query DownloadClientsInit {
-  downloadClientConfigs {${downloadClientFieldSelection}
+  downloadClientConfigs {${settingsDownloadClientFieldSelection}
   }
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
   }
@@ -3078,7 +3212,7 @@ export const libraryDownloadClientsQuery = `query LibraryDownloadClients {
  * callers that only need a name for an id.
  */
 export const settingsDownloadClientsQuery = `query SettingsDownloadClients {
-  downloadClientConfigs {${downloadClientFieldSelection}
+  downloadClientConfigs {${settingsDownloadClientFieldSelection}
   }
 }`;
 
@@ -3263,8 +3397,15 @@ export const libraryDefaultMovieAvailabilityQuery = `query LibraryDefaultMovieAv
   }
 }`;
 
+export const libraryAnimeMonitorSpecialsQuery = `query LibraryAnimeMonitorSpecials($libraryId: ID!) {
+  librarySettings(libraryId: $libraryId) {
+    monitorSpecials
+  }
+}`;
+
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
+    disabledFacets
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
@@ -3298,6 +3439,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
     density
     sidebarMode
     defaultLandingView
+    hiddenFacets
     language
     tableColumns {
       deviceClass
@@ -3921,6 +4063,8 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    disabledFacets
+    viewableFacets
   }
 }`;
 
@@ -4157,6 +4301,7 @@ export const previewRestoreRecycledItemsQuery = `query PreviewRestoreRecycledIte
       id
       originalPath
       destinationOccupied
+      badFileEntryId
     }
   }
 }`;
@@ -4487,6 +4632,7 @@ export const REQUEST_DECLARED_ACTIONS_FIELDS = `
       qualityProfiles
       leaseDays
       monitors
+      monitorSeasons
       requiredAudioLanguages
       preferredAudioLanguages
       addTags
@@ -4510,6 +4656,7 @@ export const REQUEST_SHAPING_FIELDS = `
       qualityProfile { value ruleSetName }
       leaseDays { value ruleSetName }
       monitor { value ruleSetName }
+      monitorSeasons { value ruleSetName }
       requiredAudioLanguages { value ruleSetName }
       preferredAudioLanguages { value ruleSetName }
       notifications { value ruleSetName }
@@ -4582,6 +4729,29 @@ export const requestRuleDecisionsQuery = `query RequestRuleDecisions($limit: Int
   }
 }`;
 
+export const mediaIssuesQuery = `query MediaIssues($libraryId: ID!, $status: MediaIssueStatusValue, $limit: Int, $offset: Int) {
+  mediaIssues(libraryId: $libraryId, status: $status, limit: $limit, offset: $offset) {
+    id
+    title { name }
+    fileName
+    affectedEpisodes {
+      id
+      seasonNumber
+      episodeNumber
+      episodeLabel
+      title
+    }
+    reasonCode
+    remediation
+    authorizedRemediation
+    status
+    executionStatus
+    executionErrorCode
+    details
+    createdAt
+  }
+}`;
+
 /// The requester's own pre-flight. It takes the submit input verbatim, which is
 /// what makes the answer it gives the same one the submit path will reach, and
 /// it carries no field a vote could travel in.
@@ -4599,6 +4769,7 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
       qualityProfile { value }
       leaseDays { value }
       monitor { value }
+      monitorSeasons { value }
       requiredAudioLanguages { value }
       preferredAudioLanguages { value }
       conflicts
@@ -4696,6 +4867,14 @@ export const notificationSubscriptionsQuery = `query NotificationSubscriptions {
 
 export const notificationProviderTypesQuery = `query NotificationProviderTypes {
   notificationProviderTypes {${PROVIDER_TYPE_FIELDS}
+  }
+}`;
+
+/** Installed notification providers and their events, for the media-server refresh offer. */
+export const mediaServerRefreshProvidersQuery = `query MediaServerRefreshProviders {
+  notificationProviderTypes {
+    providerType
+    supportedEvents
   }
 }`;
 
@@ -5158,6 +5337,7 @@ export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilter
   titleHistory(filter: $filter) {
     items {
       ${HISTORY_SCORING_FIELDS}
+      ${HISTORY_FILE_PLACEMENT_FIELDS}
       id
       titleId
       titleName
@@ -5423,6 +5603,7 @@ export const dashboardStorageQuery = `query DashboardStorage {
     facet
     usedBytes
     totalBytes
+    libraryBytes
   }
 }`;
 
@@ -6380,5 +6561,13 @@ export const libraryFullHashBackfillQuery = `query LibraryFullHashBackfill {
   libraries(permission: MANAGE_LIBRARY) {
     id
     fullHashBackfillEnabled
+  }
+}`;
+
+export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionId: ID!, $files: [ManualImportVerdictRequestInput!]!) {
+  manualImportVerdicts(selectionId: $selectionId, files: $files) {
+    candidateId
+    episodeIds
+    verdict
   }
 }`;

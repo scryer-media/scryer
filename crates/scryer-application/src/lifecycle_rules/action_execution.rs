@@ -1116,6 +1116,9 @@ impl AppUseCase {
         };
 
         let libraries = self.lifecycle_library_refs().await?;
+        // A facet turned off for the instance is frozen: nothing is done to
+        // its titles. Read once per pass.
+        let disabled_facets = self.disabled_facets().await?;
         let now = Utc::now();
         let mut high_risk_failures = 0usize;
 
@@ -1227,7 +1230,7 @@ impl AppUseCase {
         // before any of them acts, so both sides hold rather than the later one
         // silently undoing the earlier one.
         let tag_conflicts = self
-            .lifecycle_tag_patch_conflicts(&eligible_rules, now)
+            .lifecycle_tag_patch_conflicts(&eligible_rules, &disabled_facets, now)
             .await;
         // Which way each eligible rule can turn monitoring, from its
         // declared heads alone.
@@ -1311,6 +1314,8 @@ impl AppUseCase {
                         now,
                         stale_before,
                         held_after_evaluation,
+                        // Left due and untouched until its facet is turned on.
+                        &disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )
@@ -1506,6 +1511,7 @@ impl AppUseCase {
     async fn lifecycle_tag_patch_conflicts(
         &self,
         eligible_rules: &[(LifecycleRuleSetDetail, EligibleRuleAction, bool)],
+        disabled_facets: &[scryer_domain::MediaFacet],
         now: chrono::DateTime<Utc>,
     ) -> Option<HashSet<String>> {
         let mut added: HashMap<String, HashSet<String>> = HashMap::new();
@@ -1531,6 +1537,8 @@ impl AppUseCase {
                         // waiting for its rule's next evaluation still means
                         // to patch, so the other side must not act around it.
                         None,
+                        // A frozen facet's candidate patches nothing this pass.
+                        disabled_facets,
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )
@@ -2285,12 +2293,21 @@ impl AppUseCase {
             }
         }
 
-        // (4) A session playing this title holds every action kind on it. A
+        // (4) A session playing this title holds the destructive and
+        // interruptive work on it; a monitor only when it would newly
+        // monitor the episode being played (see `playback_hold_class`). A
         // server that could not be asked holds destructive work only, and a
         // session no title could be matched to holds nothing.
-        let playback = self
-            .lifecycle_playback_hold_for_title(&title.id, high_risk)
-            .await;
+        let picture = self.lifecycle_playback_picture().await;
+        let monitor_disturbs = picture.playing_episodes(&title.id).is_some_and(|playing| {
+            let subject_has_files = !subject.files.is_empty()
+                || subject.episode_file_count > 0
+                || subject.episode_file_count_unresolved
+                || subject.ambiguous_files;
+            super::safety::monitor_disturbs_playback(&subject, playing, subject_has_files)
+        });
+        let held_while_playing = super::playback_holds_sequence(sequence, monitor_disturbs);
+        let playback = picture.hold_for_action(&title.id, held_while_playing, high_risk);
         if let Some(code) = playback.reason_code() {
             info!(
                 rule_set_id = candidate.rule_set_id.as_str(),
@@ -2497,6 +2514,14 @@ impl AppUseCase {
                             {
                                 input.subject_facts_mut().monitored =
                                     scryer_rules::lifecycle::Observation::known(before_monitored);
+                            }
+                            if let Some(before_count) = before
+                                .as_ref()
+                                .and_then(|value| value.get("facts_monitored_episode_count"))
+                                .and_then(serde_json::Value::as_i64)
+                            {
+                                input.subject_facts_mut().monitored_episode_count =
+                                    scryer_rules::lifecycle::Observation::known(before_count);
                             }
                         }
                         Ok(false) => {}
@@ -2764,7 +2789,7 @@ impl AppUseCase {
                 Ok(if title_kind {
                     title.monitored
                 } else {
-                    subject.monitored
+                    subject.monitoring_complete()
                 })
             }
             OwnMonitoringEvidence::Catalog if title_kind => {
@@ -2783,7 +2808,7 @@ impl AppUseCase {
                     title,
                 )
                 .await?
-                .monitored),
+                .monitoring_complete()),
         }
     }
 

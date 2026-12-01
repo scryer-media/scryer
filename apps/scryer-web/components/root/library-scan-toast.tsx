@@ -166,7 +166,7 @@ function scanSummaryText(
   if (!summary) {
     return null;
   }
-  return t(
+  const totals = t(
     canceled
       ? "settings.libraryScanCanceledSummary"
       : "settings.libraryScanSummary",
@@ -176,6 +176,11 @@ function scanSummaryText(
       unmatched: summary.unmatched,
     },
   );
+  const direct = summary.arrFilesDirect ?? 0;
+  const history = summary.arrFilesFromHistory ?? 0;
+  const conflicts = summary.arrFilesConflicted ?? 0;
+  if (direct === 0 && history === 0 && conflicts === 0) return totals;
+  return `${totals} ${t("settings.libraryScanArrEvidence", { direct, history, conflicts })}`;
 }
 
 function formatEtaCountdown(totalSeconds: number): string {

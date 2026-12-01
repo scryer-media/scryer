@@ -119,6 +119,20 @@ pub fn from_title_projected(
         extract_tag_string(&title.tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX)
             .as_deref()
             .and_then(ReleaseNumberingValue::from_app_str);
+    let (library_numbering, community_layout_available, library_layout_applied) =
+        if title.facet == MediaFacet::Movie {
+            (None, false, false)
+        } else {
+            (
+                extract_tag_string(&title.tags, scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX)
+                    .as_deref()
+                    .and_then(LibraryNumberingValue::from_app_str),
+                scryer_domain::title_has_community_layout(&title.tags),
+                scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+                    == scryer_domain::LibraryNumbering::Community
+                    && scryer_domain::library_layout_applied(&title.tags),
+            )
+        };
     let poster_upstream = title.poster_source_url.as_deref().or(title
         .poster_url
         .as_deref()
@@ -222,6 +236,9 @@ pub fn from_title_projected(
         filler_policy,
         recap_policy,
         release_numbering,
+        library_numbering,
+        community_layout_available,
+        library_layout_applied,
     }
 }
 
@@ -465,6 +482,9 @@ pub fn from_library_scan_summary(summary: LibraryScanSummary) -> LibraryScanSumm
         imported: summary.imported as i32,
         skipped: summary.skipped as i32,
         unmatched: summary.unmatched as i32,
+        arr_files_direct: summary.arr_files_direct as i32,
+        arr_files_from_history: summary.arr_files_from_history as i32,
+        arr_files_conflicted: summary.arr_files_conflicted as i32,
     }
 }
 
@@ -503,6 +523,7 @@ pub fn from_storage_root_usage(usage: StorageRootUsage) -> StorageRootUsagePaylo
         facet: MediaFacetValue::from_domain(usage.facet),
         used_bytes: usage.used_bytes.map(Long::from),
         total_bytes: usage.total_bytes.map(Long::from),
+        library_bytes: None,
     }
 }
 
@@ -664,6 +685,7 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
                 .map(|value| value as i32),
             next_run_at: definition.schedule.next_run_at,
             last_idle_check_at: definition.schedule.last_idle_check_at,
+            error_reason: definition.schedule.error_reason,
         },
     }
 }
@@ -732,6 +754,19 @@ pub fn from_media_rename_plan(plan: RenamePlan) -> MediaRenamePlanPayload {
 }
 
 fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPayload {
+    let (collision_episode_ids, collision_occupant_episode_ids) = item
+        .episode_collision
+        .map(|collision| {
+            (
+                collision.episode_ids.into_iter().map(Into::into).collect(),
+                collision
+                    .occupant_episode_ids
+                    .into_iter()
+                    .map(Into::into)
+                    .collect(),
+            )
+        })
+        .unwrap_or_default();
     MediaRenamePlanItemPayload {
         collection_id: item.collection_id.map(Into::into),
         series_movie_link_ids: item
@@ -747,6 +782,8 @@ fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPaylo
         write_action: item.write_action.as_str().to_string(),
         source_size_bytes: item.source_size_bytes.map(Long::from_u64_saturating),
         source_mtime_unix_ms: item.source_mtime_unix_ms.map(Long::from),
+        collision_episode_ids,
+        collision_occupant_episode_ids,
     }
 }
 
@@ -879,6 +916,9 @@ pub fn from_episode(app: &AppUseCase, episode: Episode) -> EpisodePayload {
         is_filler: episode.is_filler,
         is_recap: episode.is_recap,
         absolute_number: episode.absolute_number,
+        layout_season_number: episode.layout.as_ref().map(|layout| layout.season_number),
+        layout_episode_number: episode.layout.as_ref().map(|layout| layout.episode_number),
+        layout_season_name: episode.layout.and_then(|layout| layout.season_name),
         image_url,
         monitored: episode.monitored,
         created_at: episode.created_at,

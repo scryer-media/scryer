@@ -150,6 +150,7 @@ import { normalizeTitleExternalRating } from "@/lib/utils/title-ratings";
 import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { HelpLabel, InfoHelp } from "@/components/common/info-help";
+import { useFacets } from "@/lib/facets/use-facets";
 
 type QualityProfileOption = {
   id: string;
@@ -170,6 +171,8 @@ type RequestMonitorType =
   | "FUTURE_EPISODES"
   | "MISSING_AND_FUTURE_EPISODES"
   | "ALL_EPISODES"
+  | "PILOT"
+  | "ALL_SEASON_PILOTS"
   | "NONE"
   | "ADVANCED";
 
@@ -213,6 +216,7 @@ type RequestsViewProps = {
   mode: RequestsMode;
   canShowAdminMode: boolean;
   canShowRequesterMode: boolean;
+  mediaIssueReview?: React.ReactNode;
   onModeChange: (mode: RequestsMode) => void;
   statusFilter: RequestStatusFilter;
   onStatusFilterChange: (status: RequestStatusFilter) => void;
@@ -332,6 +336,10 @@ function monitorTypeLabel(
       return t("search.monitorType.missingAndFutureEpisodes");
     case "allepisodes":
       return t("search.monitorType.allEpisodes");
+    case "pilot":
+      return t("search.monitorType.pilot");
+    case "allseasonpilots":
+      return t("search.monitorType.allSeasonPilots");
     case "none":
       return t("search.monitorType.none");
     case "advanced":
@@ -355,6 +363,10 @@ function monitorTypeSelectValue(
       return "MISSING_AND_FUTURE_EPISODES";
     case "allepisodes":
       return "ALL_EPISODES";
+    case "pilot":
+      return "PILOT";
+    case "allseasonpilots":
+      return "ALL_SEASON_PILOTS";
     case "none":
       return "NONE";
     case "advanced":
@@ -375,6 +387,11 @@ function monitorOptions(
       label: t("search.monitorType.missingAndFutureEpisodes"),
     },
     { value: "ALL_EPISODES", label: t("search.monitorType.allEpisodes") },
+    { value: "PILOT", label: t("search.monitorType.pilot") },
+    {
+      value: "ALL_SEASON_PILOTS",
+      label: t("search.monitorType.allSeasonPilots"),
+    },
     { value: "NONE", label: t("search.monitorType.none") },
     { value: "ADVANCED", label: t("search.monitorType.advanced") },
   ];
@@ -779,6 +796,7 @@ export function RequestsView({
   mode,
   canShowAdminMode,
   canShowRequesterMode,
+  mediaIssueReview,
   onModeChange,
   statusFilter,
   onStatusFilterChange,
@@ -808,6 +826,7 @@ export function RequestsView({
   claimActionId,
 }: RequestsViewProps) {
   const t = useTranslate();
+  const { isVisible: isFacetVisible } = useFacets();
   const dateTimeFormat = useUiDateTimeFormat();
   const showModeSwitch = canShowAdminMode && canShowRequesterMode;
   const HeadingIcon = mode === "admin" ? Inbox : Clock;
@@ -941,6 +960,13 @@ export function RequestsView({
     if (prefill.monitorType && approvalRequest.facet !== "MOVIE") {
       setApprovalMonitorType(prefill.monitorType as RequestMonitorType);
       setApprovalMonitorSelection(EMPTY_MONITOR_SELECTION);
+    }
+    if (prefill.monitorSeasons) {
+      setApprovalMonitorType("ADVANCED");
+      setApprovalMonitorSelection({
+        seasonNumbers: prefill.monitorSeasons,
+        seriesMovies: [],
+      });
     }
     if (prefill.lease) {
       if (prefill.lease.forever) setApprovalLeaseChoice("forever");
@@ -1574,7 +1600,7 @@ export function RequestsView({
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex items-start gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
             <HeadingIcon className="h-5 w-5" />
           </div>
@@ -1591,6 +1617,7 @@ export function RequestsView({
               {headingCopy}
             </p>
           </div>
+          {mediaIssueReview}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1677,21 +1704,29 @@ export function RequestsView({
                     ["SERIES", t("search.facetSeries")],
                     ["ANIME", t("search.facetAnime")],
                   ] as Array<[RequestFacetFilter, string]>
-                ).map(([facet, label]) => (
-                  <UnderlineFilterButton
-                    key={facet}
-                    selected={adminFacetFilters[facet]}
-                    label={label}
-                    count={requestCountByFacet(statusRequests, facet)}
-                    aria-pressed={adminFacetFilters[facet]}
-                    onClick={() =>
-                      setAdminFacetFilters((current) => ({
-                        ...current,
-                        [facet]: !current[facet],
-                      }))
-                    }
-                  />
-                ))
+                )
+                  // A hidden facet keeps its toggle only while requests for it
+                  // exist: those are records to act on, not a choice.
+                  .filter(
+                    ([facet]) =>
+                      isFacetVisible(facet) ||
+                      requestCountByFacet(statusRequests, facet) > 0,
+                  )
+                  .map(([facet, label]) => (
+                    <UnderlineFilterButton
+                      key={facet}
+                      selected={adminFacetFilters[facet]}
+                      label={label}
+                      count={requestCountByFacet(statusRequests, facet)}
+                      aria-pressed={adminFacetFilters[facet]}
+                      onClick={() =>
+                        setAdminFacetFilters((current) => ({
+                          ...current,
+                          [facet]: !current[facet],
+                        }))
+                      }
+                    />
+                  ))
               : null}
             {filters.map((filter) => (
               <UnderlineFilterButton
@@ -1814,6 +1849,12 @@ export function RequestsView({
               onLoadingChange={setApprovalSelectionLoading}
               disabled={actionRequestId !== null}
               idPrefix="approve-media-request"
+            />
+          ) : null}
+          {approvalRequest && approvalAdvancedSelected ? (
+            <ShapingSuggestedMarker
+              suggested={approvalSuggested}
+              head="SET_MONITOR_SEASONS"
             />
           ) : null}
           {approvalRequest ? (

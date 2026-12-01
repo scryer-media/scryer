@@ -258,6 +258,7 @@ async fn seed_episode(
     episode_number: u32,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),
@@ -595,6 +596,7 @@ async fn full_rescan_preserves_existing_match_for_loose_series_file() {
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         })
         .await
         .expect("insert media file");
@@ -842,6 +844,97 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
     assert!(media_files.is_empty());
 }
 
+/// Resolving a pending import into a new title is still adding a title, so a
+/// facet turned off for the instance refuses it and leaves the row waiting.
+#[tokio::test]
+async fn resolve_pending_import_refuses_a_new_title_in_a_disabled_facet() {
+    let ctx = TestContext::new().await;
+    seed_media_path_settings(&ctx).await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "general".into(),
+            scope: "system".into(),
+            key_name: "ui.disabled_facets".into(),
+            data_type: "json".into(),
+            default_value_json: "[]".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed disabled facets definition");
+
+    let media_root = tempfile::tempdir().expect("movie root");
+    set_media_path(
+        &ctx,
+        "movies.path",
+        media_root.path().to_string_lossy().as_ref(),
+    )
+    .await;
+    set_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+
+    let now = chrono::Utc::now().to_rfc3339();
+    let pending_item = LibraryScanUnmatchedItem {
+        id: Id::new().0,
+        library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        facet: MediaFacet::Movie,
+        status: PendingImportStatus::Ignored,
+        title_id: None,
+        scan_session_id: "test-session".to_string(),
+        scan_root: media_root.path().to_string_lossy().to_string(),
+        item_path: media_root
+            .path()
+            .join("Frozen.Facet.2026.mkv")
+            .to_string_lossy()
+            .to_string(),
+        display_name: "Frozen.Facet.2026".to_string(),
+        query: "Frozen Facet".to_string(),
+        year_hint: Some(2026),
+        reason_code: "test_match_without_scan".to_string(),
+        error_message: None,
+        search_attempts: Vec::new(),
+        size_bytes: None,
+        created_at: now.clone(),
+        updated_at: now,
+    };
+    let pending_id = ctx
+        .library_scan_unmatched
+        .upsert_library_scan_unmatched_item(&pending_item)
+        .await
+        .expect("insert pending import");
+
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            "ui.disabled_facets",
+            None,
+            r#"["movie"]"#.to_string(),
+            "integration_test",
+            None,
+        )
+        .await
+        .expect("turn the movie facet off");
+
+    let error = ctx
+        .app
+        .resolve_pending_import(
+            &admin(),
+            &pending_id,
+            pending_import_title_request(MediaFacet::Movie, "Frozen Facet", "987655"),
+            false,
+        )
+        .await
+        .expect_err("a disabled facet takes no new title");
+    assert_eq!(error.validation_reason(), Some("SETTINGS_FACET_DISABLED"));
+    assert!(
+        ctx.library_scan_unmatched
+            .get_library_scan_unmatched_item(&pending_id)
+            .await
+            .expect("load pending import after refusal")
+            .is_some(),
+        "the pending import stays for when the facet is back on"
+    );
+}
+
 #[tokio::test]
 async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title() {
     let ctx = TestContext::new().await;
@@ -898,6 +991,7 @@ async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title()
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         })
         .await
         .expect("insert movie media file");
@@ -1107,6 +1201,7 @@ async fn seed_tracked_series_file(
             original_file_path: None,
             release_hash: None,
             release_listing_json: None,
+            arr_file_evidence: None,
         })
         .await
         .expect("insert media file");
@@ -1270,4 +1365,98 @@ async fn title_scan_retires_tracked_files_when_season_directory_is_deleted() {
     assert_eq!(summary.scanned, 0);
     assert_eq!(tracked_file_count(&ctx, &fixture.title.id).await, 0);
     assert!(fixture.title_dir.is_dir());
+}
+
+/// Binding a held file to its known title is work on that title, so a facet
+/// turned off for the instance refuses it and links nothing.
+#[tokio::test]
+async fn binding_a_title_bound_pending_import_in_a_disabled_facet_is_refused() {
+    let ctx = TestContext::new().await;
+    seed_media_path_settings(&ctx).await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "general".into(),
+            scope: "system".into(),
+            key_name: "ui.disabled_facets".into(),
+            data_type: "json".into(),
+            default_value_json: "[]".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed disabled facets definition");
+
+    let media_root = tempfile::tempdir().expect("series root");
+    set_media_path(
+        &ctx,
+        "series.path",
+        media_root.path().to_string_lossy().as_ref(),
+    )
+    .await;
+    set_default_library_root(&ctx, MediaFacet::Series, media_root.path()).await;
+
+    let title_dir = media_root.path().join("Frozen Show");
+    std::fs::create_dir_all(&title_dir).expect("create title directory");
+    let title = seed_series_title(
+        &ctx,
+        "title-frozen",
+        "Frozen Show",
+        MediaFacet::Series,
+        media_root.path(),
+        Some(&title_dir),
+        None,
+    )
+    .await;
+    let season = seed_collection(&ctx, &title, 1).await;
+    let episode = seed_episode(&ctx, &title, &season, 1).await;
+    write_fake_media_file(&title_dir.join("Frozen Show - bonus feature.mkv"));
+
+    let actor = admin();
+    ctx.app
+        .scan_title_library(&actor, &title.id)
+        .await
+        .expect("scan title library");
+    let pending = ctx
+        .app
+        .pending_imports(
+            &actor,
+            MediaFacet::Series,
+            None,
+            PendingImportStatus::Pending,
+            20,
+            0,
+        )
+        .await
+        .expect("list pending imports");
+    assert_eq!(pending.items.len(), 1);
+
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            "ui.disabled_facets",
+            None,
+            r#"["series"]"#.to_string(),
+            "integration_test",
+            None,
+        )
+        .await
+        .expect("turn the series facet off");
+
+    let error = ctx
+        .app
+        .bind_title_bound_pending_import(
+            &actor,
+            &pending.items[0].id,
+            None,
+            std::slice::from_ref(&episode.id),
+        )
+        .await
+        .expect_err("a disabled facet binds nothing");
+    assert_eq!(error.validation_reason(), Some("SETTINGS_FACET_DISABLED"));
+    let media_files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list title media files");
+    assert!(media_files.is_empty());
 }

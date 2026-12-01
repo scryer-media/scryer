@@ -31,6 +31,9 @@ export type ExternalImportArrSource = {
   version: string | null;
   status: ExternalImportMonitorWarmupStatus;
   error: string | null;
+  fileEvidenceDirect: number;
+  fileEvidenceFromHistory: number;
+  fileEvidencePartial: boolean;
 };
 
 /** A root folder discovered during a Sonarr/Radarr warmup. */

@@ -100,6 +100,7 @@ async fn notification_broadcast_wakes_once_for_notification_batches() {
                     reason: Some("not parsable".to_string()),
                     skip_reason: None,
                     episode_ids: Vec::new(),
+                    reason_code: None,
                 }),
             ),
             crate::domain_events::new_global_domain_event(
@@ -903,6 +904,9 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         .await
         .expect("record the live submission");
     *client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "lantern-quay-live".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: None,
@@ -1408,6 +1412,90 @@ async fn operator_pending_grab_ignores_the_delay_profile() {
     );
 }
 
+/// An operator's forced grab of a pending release is a release they chose,
+/// so its submission is recorded as theirs and its import wins against the
+/// library copy. The automatic promotion of the same row stays Scryer's own
+/// grab and is compared with the library copy as before.
+#[tokio::test]
+async fn a_forced_pending_grab_is_recorded_as_the_operators_choice() {
+    use crate::acquisition::pending::PendingGrabTrigger;
+    use crate::import::decide::ImportOrigin;
+    for (trigger, purpose, origin) in [
+        (
+            PendingGrabTrigger::Operator,
+            crate::DownloadSubmissionPurpose::OperatorQueued,
+            ImportOrigin::OperatorChosen,
+        ),
+        (
+            PendingGrabTrigger::Automatic,
+            crate::DownloadSubmissionPurpose::Standard,
+            ImportOrigin::Automatic,
+        ),
+        (
+            PendingGrabTrigger::InteractiveSearch,
+            crate::DownloadSubmissionPurpose::Standard,
+            ImportOrigin::Automatic,
+        ),
+    ] {
+        let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let (app, user) = bootstrap_with_acquisition_tracking(
+            Arc::new(StubDownloadClient::default()),
+            download_submissions.clone(),
+            pending_releases.clone(),
+            wanted_items.clone(),
+        );
+        let (title, wanted_id) =
+            seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Forced Pending", 2024)
+                .await;
+        let pending = pending_movie_release(
+            &wanted_id,
+            &title,
+            "Forced.Pending.2024.1080p.WEB-DL-GRP",
+            PendingReleaseStatus::Waiting,
+        );
+        pending_releases
+            .insert_pending_release(&pending)
+            .await
+            .expect("seed pending release");
+        let wanted = wanted_items
+            .get_acquisition_scope_state_by_id(&wanted_id)
+            .await
+            .expect("load wanted")
+            .expect("wanted exists");
+
+        let outcome = app
+            .try_grab_pending_release(
+                &wanted,
+                &pending,
+                &Utc::now(),
+                trigger,
+                &crate::domain_events::DomainEventActor::system(),
+            )
+            .await
+            .expect("pending grab should resolve");
+        assert!(
+            matches!(
+                outcome,
+                crate::acquisition::pending::PendingGrabOutcome::Grabbed { .. }
+            ),
+            "{trigger:?}: {outcome:?}"
+        );
+
+        let submissions = download_submissions.store.lock().await.clone();
+        let [submission] = submissions.as_slice() else {
+            panic!("{trigger:?}: one submission expected, got {submissions:?}");
+        };
+        assert_eq!(submission.purpose, purpose, "{trigger:?}");
+        assert_eq!(
+            ImportOrigin::from_submission(submission.purpose, &submission.scope),
+            origin,
+            "{trigger:?}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn acquisition_failure_fallback_skips_failed_submission_for_another_episode() {
     let download_client = Arc::new(StubDownloadClient::default());
@@ -1675,6 +1763,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
         facet: Some("movie".to_string()),
         source_title: Some("Fixture.Release.2020.1080p-GROUP".to_string()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: scryer_domain::TitleMatchType::Submission,
@@ -1692,6 +1781,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
         burned_by_import_gate: true,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     };
 
     crate::failed_download_handler::process_failed(&app, &mut tracked_download).await;
@@ -1732,6 +1822,8 @@ enum FailedGrabKind {
     OtherImportVerdict,
     /// The download client reported the failure.
     ClientReported,
+    /// Import took nothing from the download and the refusal settles it.
+    ImportRefused,
 }
 
 /// Runs failure handling for a grab served by `indexer-a` and returns the
@@ -1797,6 +1889,13 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
             true,
         ),
         FailedGrabKind::OtherImportVerdict => (vec!["warning timed out".into()], true),
+        FailedGrabKind::ImportRefused => (
+            vec![crate::tracked_downloads::TrackedStatusMessage::new(
+                crate::tracked_downloads::TrackedStatusMessageKind::ImportRefused,
+                "not an upgrade for the library file",
+            )],
+            true,
+        ),
         FailedGrabKind::ClientReported => {
             client_item.attention_reason = Some("connection reset by server".to_string());
             (Vec::new(), false)
@@ -1809,6 +1908,7 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
         client_id: "primary".to_string(),
         client_type: "nzbget".to_string(),
         client_item,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         completed_source: None,
         state: scryer_domain::TrackedDownloadState::FailedPending,
         status: scryer_domain::TrackedDownloadStatus::Error,
@@ -1833,6 +1933,7 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
         burned_by_import_gate,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     };
     crate::failed_download_handler::process_failed(&app, &mut tracked).await;
     assert_eq!(tracked.state, scryer_domain::TrackedDownloadState::Failed);
@@ -1869,6 +1970,20 @@ async fn an_executables_failure_on_one_indexer_blocks_the_release_on_every_index
     assert_eq!(entries[0].indexer_id, "", "the block names no indexer");
     assert!(blocked_on(&app, &title_id, "indexer-a").await);
     assert!(blocked_on(&app, &title_id, "indexer-b").await);
+}
+
+#[tokio::test]
+async fn a_refused_import_fails_the_grab_and_blocks_it_on_its_own_indexer() {
+    let (app, title_id) = fail_grab_from_indexer_a(FailedGrabKind::ImportRefused).await;
+    let entries = title_blocklist_entries(&app, &title_id).await;
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].indexer_id, "indexer-a");
+    assert_eq!(
+        entries[0].reason.as_deref(),
+        Some("import rejected: not an upgrade for the library file"),
+        "the entry names import's verdict, not the client's report"
+    );
+    assert!(!blocked_on(&app, &title_id, "indexer-b").await);
 }
 
 #[tokio::test]
@@ -2026,6 +2141,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
         facet: Some("movie".to_string()),
         source_title: Some("Failed.Release.1080p.WEB-DL".to_string()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: scryer_domain::TitleMatchType::Submission,
@@ -2043,6 +2159,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
         burned_by_import_gate: false,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     };
 
     crate::failed_download_handler::process_failed(&app, &mut tracked_download).await;
@@ -2925,6 +3042,7 @@ async fn tracked_download_failure_prefers_tracked_source_title_for_blocklist_ide
         facet: Some("series".to_string()),
         source_title: Some("Pals.S05.720p.BluRay.DD5.1.x264-NTb".to_string()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: scryer_domain::TitleMatchType::Submission,
@@ -2942,6 +3060,7 @@ async fn tracked_download_failure_prefers_tracked_source_title_for_blocklist_ide
         burned_by_import_gate: false,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     };
 
     crate::failed_download_handler::process_failed(&app, &mut tracked_download).await;
@@ -3176,6 +3295,7 @@ async fn parse_matched_observed_failed_download_does_not_blocklist_or_requeue() 
         facet: Some("movie".to_string()),
         source_title: Some("Observed.Failure.Safety.2024.1080p.WEB-DL".to_string()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: scryer_domain::TitleMatchType::TitleParse,
@@ -3193,6 +3313,7 @@ async fn parse_matched_observed_failed_download_does_not_blocklist_or_requeue() 
         burned_by_import_gate: false,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     };
 
     crate::failed_download_handler::process_failed(&app, &mut tracked_download).await;
@@ -3298,6 +3419,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -3452,6 +3574,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
         facet: Some("anime".to_string()),
         source_title: Some("Season.Pack.Failure.Recovery.S07.1080p.WEB-DL".to_string()),
         indexer: None,
+        job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
         added_at: None,
         notified_manual_interaction: false,
         match_type: scryer_domain::TitleMatchType::Submission,
@@ -3469,6 +3592,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
         burned_by_import_gate: false,
         snapshot_missing_since: None,
         retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
     };
 
     crate::failed_download_handler::process_failed(&app, &mut tracked_download).await;
@@ -4182,6 +4306,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -4425,6 +4550,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_one.id.clone()),
@@ -4456,6 +4582,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_two.id.clone()),
@@ -4538,6 +4665,9 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .expect("record active episode submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "episode-one-active".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: Some(episode_one.id.clone()),
@@ -4695,6 +4825,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(collection.id.clone()),
@@ -4776,6 +4907,9 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         .expect("record active season pack submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "season-one-pack".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: None,
@@ -5038,6 +5172,7 @@ async fn acquisition_cycle_submits_one_hundred_episode_fallbacks_after_empty_pac
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -5261,6 +5396,7 @@ async fn seed_series_scope_fixture(
                 .catalog
                 .shows
                 .create_episode(Episode {
+                    layout: None,
                     id: Id::new().0,
                     title_id: title.id.clone(),
                     collection_id: Some(season.id.clone()),
@@ -5322,14 +5458,34 @@ async fn seed_series_scope_fixture(
     (app, title, indexer_client, episode_ids)
 }
 
-/// The episode searches issued so far, in order, as `(season, episode)`.
+/// The episode searches issued so far, in order, as `(season, episode)`: one
+/// entry per search, however many query forms it sent.
+///
+/// An episode search hands every query form (`SxxEyy`, `Sxx`, ...) to the
+/// indexer client in one call, and the real client folds them into one request
+/// per strategy tier. This stand-in records each form as its own call, so the
+/// forms are grouped back by the search session that sent them.
 async fn episode_searches(indexer_client: &TrackingIndexerClient) -> Vec<(u32, u32)> {
-    indexer_client
-        .searches
-        .lock()
-        .await
+    let searches = indexer_client.searches.lock().await;
+    let contexts = indexer_client.learning_contexts.lock().await;
+    assert_eq!(
+        searches.len(),
+        contexts.len(),
+        "every recorded query carries its learning context"
+    );
+    let mut sessions = HashSet::new();
+    searches
         .iter()
-        .filter_map(|search| Some((search.season?, search.episode?)))
+        .zip(contexts.iter())
+        .filter_map(|(search, context)| {
+            let scope = (search.season?, search.episode?);
+            let session = context
+                .as_ref()
+                .expect("a background episode search carries its learning context")
+                .search_session_id
+                .clone();
+            sessions.insert(session).then_some(scope)
+        })
         .collect()
 }
 
@@ -5583,6 +5739,7 @@ async fn in_flight_series_episodes_count_as_owned_for_the_pack_ratio_gate() {
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season_one_collection_id.clone()),
@@ -6351,6 +6508,7 @@ async fn a_minimum_of_three_takes_the_season_pack_lane_at_three_due_episodes() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_id),
@@ -6639,6 +6797,7 @@ async fn seed_recent_failed_season_pack_fixture_with_client(
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -8373,6 +8532,7 @@ async fn acquisition_cycle_skips_recently_failed_season_pack_from_submission_rel
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season.id.clone()),
@@ -9959,12 +10119,15 @@ async fn pending_release_submit_unavailable_records_pending_without_failed_signa
         .await
         .expect("seed pending release");
 
-    let grabbed = app
+    // The operator's force gets the refusal back instead of a silent false.
+    let refused = app
         .force_grab_pending_release(&user, &pending_id)
         .await
-        .expect("force grab pending release");
-
-    assert!(!grabbed);
+        .expect_err("a forced grab reports the client's refusal");
+    assert!(
+        refused.is_retryable_download_submit_failure(),
+        "{refused:?}"
+    );
     assert_eq!(
         pending_releases
             .get_pending_release(&pending_id)
@@ -12065,6 +12228,7 @@ async fn acquisition_cycle_submits_bluey_episode_media_request_candidate() {
         .expect("create Bluey season");
 
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(season.id.clone()),
@@ -12235,6 +12399,9 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         .expect("record active movie submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "movie-active".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: None,
@@ -12566,6 +12733,7 @@ async fn acquisition_cycle_active_movie_scan_does_not_block_due_series_search() 
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_one.id.clone()),
@@ -12707,6 +12875,7 @@ async fn acquisition_cycle_active_series_scan_defers_due_series_search() {
         .catalog
         .shows
         .create_episode(Episode {
+            layout: None,
             id: Id::new().0,
             title_id: title.id.clone(),
             collection_id: Some(season_one.id.clone()),
@@ -15995,11 +16164,11 @@ async fn assert_pending_release_submit_decision(
         .await
         .expect("seed pending release");
 
-    let grabbed = app
-        .force_grab_pending_release(&user, &pending_id)
+    // The operator's force gets the failure back, and the row it forced
+    // stays waiting whatever the failure was.
+    app.force_grab_pending_release(&user, &pending_id)
         .await
-        .expect("force grab pending release");
-    assert!(!grabbed);
+        .expect_err("a forced grab reports the submit failure");
 
     let status = pending_releases
         .get_pending_release(&pending_id)
@@ -16007,21 +16176,33 @@ async fn assert_pending_release_submit_decision(
         .expect("load pending release")
         .expect("pending release exists")
         .status;
+    assert_eq!(status, PendingReleaseStatus::Waiting);
     if expect_deferred {
-        assert_eq!(
-            status,
-            PendingReleaseStatus::Waiting,
-            "typed failover exhaustion keeps the release waiting for the next cycle"
+        assert_typed_submit_decision(
+            &app,
+            &release_attempts,
+            &title.id,
+            release_title,
+            expect_deferred,
+        )
+        .await;
+    } else {
+        // The attempt is recorded as failed, but a release the operator
+        // chose is not blocklisted behind them.
+        let outcomes = release_attempts
+            .attempts
+            .lock()
+            .await
+            .iter()
+            .map(|attempt| attempt.outcome.clone())
+            .collect::<Vec<_>>();
+        assert!(
+            outcomes.contains(&ReleaseDownloadAttemptOutcome::Failed),
+            "the legacy failover text is a definitive failure: {outcomes:?}"
         );
+        let blocklist = title_blocklist_entries(&app, &title.id).await;
+        assert!(blocklist.is_empty(), "{blocklist:?}");
     }
-    assert_typed_submit_decision(
-        &app,
-        &release_attempts,
-        &title.id,
-        release_title,
-        expect_deferred,
-    )
-    .await;
 }
 
 /// Runs the RSS sync path.
@@ -20430,6 +20611,9 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         .await
         .expect("record the live episode submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
         id: "season-seven-episode-live".to_string(),
         title_id: Some(title.id.clone()),
         episode_id: Some(episode_id),
@@ -20561,6 +20745,7 @@ async fn seed_season_eight_scopes(app: &AppUseCase, title: &Title) -> Vec<String
             .catalog
             .shows
             .create_episode(Episode {
+                layout: None,
                 id: Id::new().0,
                 title_id: title.id.clone(),
                 collection_id: Some(season_eight.id.clone()),

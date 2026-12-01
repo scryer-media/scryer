@@ -53,6 +53,12 @@ pub trait PolicyRecord {
     fn name(&self) -> &str;
     /// The complete stored Rego module, package declaration and all.
     fn rego_source(&self) -> &str;
+
+    /// Prepare the module for this engine. The original source still identifies
+    /// the rule in storage, diagnostics and scoring records.
+    fn engine_source(&self, _engine: &mut regorus::Engine) -> Result<String, RulesError> {
+        Ok(self.rego_source().to_owned())
+    }
 }
 
 /// Everything one policy family has to say for itself.

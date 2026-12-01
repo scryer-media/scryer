@@ -1,7 +1,7 @@
 use crate::disk::reason::{DISK_DESTINATION_EXISTS, DISK_PATH_MISSING};
 use crate::disk::{
-    Access, Check, Disk, DiskError, Done, EntryKind, FreeNameMove, Open, Parents, PathReading,
-    Placed, Refused, Removal, Remove, Replace, Visited, placement,
+    Access, Check, Disk, DiskError, Done, EntryKind, FreeNameMove, Link, LinkOutcome, Open,
+    Parents, PathReading, Placed, Refused, Removal, Remove, Replace, Visited, placement,
 };
 use crate::location::model::VerificationDepth;
 use crate::location::verify::{
@@ -94,6 +94,13 @@ pub struct RecycleManifest {
     /// before this was recorded have none; their restored rows stay unscored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media_row: Option<RecycledMediaRowSnapshot>,
+    /// When the recycled library file was a symbolic link: its target text
+    /// exactly as the link held it, in stored-path form. The entry's payload
+    /// is then a link to the same file, never a copy of it, and a restore puts
+    /// back a link with this text. Entries of regular files, and every entry
+    /// written before links were recycled, have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link_target: Option<String>,
 }
 
 /// The parts of a `media_files` row that were decided at acquisition time and
@@ -155,6 +162,8 @@ pub struct RecycleResult {
     pub entry_dir: PathBuf,
     pub recycled_path: PathBuf,
     pub manifest_path: PathBuf,
+    /// The original target text of a recycled link; `None` for a file.
+    pub link_target: Option<PathBuf>,
 }
 
 /// A reserved entry whose path is durable before a conflict disposes its source.
@@ -163,6 +172,37 @@ pub struct PreparedRecycleFile {
     pub entry_id: String,
     pub original_path: String,
     pub recycled_path: String,
+    pub source_operation_id: String,
+}
+
+/// The receipt of an operator-confirmed recycle of a reported file: the
+/// reported file's reserved entry, and the entry reserved for its
+/// hard-linked download copy once the copy's move is about to run. Saved
+/// before each move, so a retry knows both payload paths.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaIssueRecycleReceipt {
+    #[serde(flatten)]
+    pub file: PreparedRecycleFile,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_copy: Option<PreparedRecycleFile>,
+}
+
+/// The receipt of an operator-confirmed removal of a reported file, saved
+/// before the first file is touched, so a retry knows what may already be
+/// done. A recycle keeps the form it was first saved in.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum MediaIssueRemovalReceipt {
+    Recycle(MediaIssueRecycleReceipt),
+    /// A permanent delete, confirmed while the recycle bin was turned off.
+    Permanent(MediaIssueDeleteReceipt),
+}
+
+/// A permanent delete leaves nothing to find again; the receipt names the
+/// report and the one path it covers.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaIssueDeleteReceipt {
+    pub deleted_path: String,
     pub source_operation_id: String,
 }
 
@@ -243,6 +283,7 @@ impl RecycleManifest {
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         }
     }
 
@@ -266,6 +307,13 @@ impl RecycleManifest {
 
     pub fn original_path_buf(&self) -> PathBuf {
         crate::stored_paths::stored_path_to_path_buf(&self.original_path)
+    }
+
+    /// The target text a recycled link had, when this entry holds a link.
+    pub fn link_target_path(&self) -> Option<PathBuf> {
+        self.link_target
+            .as_deref()
+            .map(crate::stored_paths::stored_path_to_path_buf)
     }
 
     /// Whether the file was recycled before `cutoff`. An unreadable time
@@ -339,6 +387,9 @@ pub(crate) async fn recycled_payload_path(
 ) -> AppResult<PathBuf> {
     let original = manifest.original_path_buf();
     let mapped = entry.join(payload_relative_path(&original));
+    if manifest.link_target.is_some() {
+        return recycled_link_payload_path(entry, mapped).await;
+    }
     inspect_payload_location(entry, &mapped).await?;
     let reading = Disk::process().uncached(&mapped).await;
     match reading.exists() {
@@ -366,10 +417,27 @@ pub(crate) async fn recycled_payload_path(
     {
         return Ok(separated);
     }
-    Err(AppError::validation_refused(
+    Err(payload_unavailable())
+}
+
+fn payload_unavailable() -> AppError {
+    AppError::validation_refused(
         crate::error_reasons::library::REGULAR_FILE_REQUIRED,
         "The recycled payload is unavailable; entry metadata was preserved",
-    ))
+    )
+}
+
+/// The payload of an entry that holds a recycled link: the link itself, read
+/// without following it. Its folders are checked as any payload's are; the
+/// file it names is never looked at.
+async fn recycled_link_payload_path(entry: &Path, payload: PathBuf) -> AppResult<PathBuf> {
+    inspect_payload_location(entry, payload.parent().unwrap_or(entry)).await?;
+    let reading = Disk::process().uncached(&payload).await;
+    match reading.exists() {
+        Some(true) if reading.is(EntryKind::Symlink) => Ok(payload),
+        Some(_) => Err(payload_unavailable()),
+        None => Err(unreadable(&payload, reading)),
+    }
 }
 
 /// The entries of the recycle root that `keep` accepts, kinds unread unless
@@ -822,6 +890,11 @@ pub(crate) async fn renew_conflict_recycle(
     }
 }
 
+/// Re-read the source immediately before removal and require its full recorded version.
+pub(crate) async fn source_version_matches(path: &Path, expected: &str) -> AppResult<bool> {
+    Ok(crate::location::resolution::file_version(path).await? == expected)
+}
+
 pub(crate) async fn execute_conflict_recycle(
     config: &RecycleBinConfig,
     source: &Path,
@@ -843,7 +916,7 @@ pub(crate) async fn execute_conflict_recycle(
     if Disk::process().uncached(&partial).await.exists() != Some(false) {
         return Err(invalid());
     }
-    if crate::location::resolution::file_version(source).await? != expected_source_version {
+    if !source_version_matches(source, expected_source_version).await? {
         return Err(invalid());
     }
     let reading = Disk::process().uncached(&payload).await;
@@ -879,6 +952,183 @@ pub(crate) async fn execute_conflict_recycle(
         None => return Err(unreadable(&payload, reading)),
     }
     finish_conflict_recycle(config, prepared).await
+}
+
+/// Move a reviewed file into its reserved recycle entry and commit it. The
+/// moved file must have one name, or, with `linked_copy`, exactly one other
+/// name: that path, proven to be the same file.
+pub(crate) async fn execute_new_conflict_recycle(
+    config: &RecycleBinConfig,
+    source: &Path,
+    prepared: &PreparedRecycleFile,
+    expected_source_version: &str,
+    linked_copy: Option<&Path>,
+) -> AppResult<()> {
+    let (_, payload, _) = pending_conflict_recycle(config, source, prepared).await?;
+    let (version, _) = crate::location::resolution::regular_file_snapshot(source).await?;
+    if version != expected_source_version {
+        return Err(AppError::validation_refused(
+            crate::delete_refusal::PREVIEW_STALE,
+            "the reviewed source changed",
+        ));
+    }
+    let before = crate::fs_integrity::import_content_proof_async(source)
+        .await
+        .map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::media::RECYCLE_FAILED,
+                format!("could not verify the reviewed source before recycling: {error}"),
+            )
+        })?;
+    // Do not use the ordinary recycle path's copy-then-unlink fallback. It
+    // cannot condition the final unlink on the reviewed source identity.
+    let disk = Disk::process();
+    match disk.move_onto_free_name(source, &payload).await {
+        Ok(FreeNameMove::Moved) => {}
+        Err(error) if error.reason() == crate::disk::reason::DISK_MOVE_NEEDS_COPY => {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::media::RECYCLE_FAILED,
+                "cross-device recycling is unavailable; the reviewed source was preserved",
+            ));
+        }
+        Err(error) => {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::media::RECYCLE_FAILED,
+                format!(
+                    "the reviewed file could not be moved without overwriting: {}",
+                    error.words()
+                ),
+            ));
+        }
+        Ok(FreeNameMove::NotOffered) => {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::media::RECYCLE_FAILED,
+                "this filesystem does not support exclusive recycling",
+            ));
+        }
+    }
+    match (
+        reviewed_recycle_identity_matches(&payload, expected_source_version, linked_copy).await,
+        crate::fs_integrity::import_content_proof_async(&payload).await,
+    ) {
+        (Ok(true), Ok(after)) if after == before => {}
+        (identity, proof) => {
+            let rollback = disk.move_onto_free_name(&payload, source).await;
+            let detail = match (identity, proof) {
+                (Ok(false), _) => "the source changed during the recycle move".to_string(),
+                (_, Err(error)) => format!("the recycled payload could not be verified: {error}"),
+                _ => "the recycled payload changed identity".to_string(),
+            };
+            let rollback_message = match rollback {
+                Ok(FreeNameMove::Moved) => "the source was restored".to_string(),
+                Err(error) => {
+                    format!(
+                        "rollback failed: {}; the payload is preserved in the recycle bin",
+                        error.words()
+                    )
+                }
+                Ok(FreeNameMove::NotOffered) => {
+                    "rollback was unavailable; the payload is preserved in the recycle bin"
+                        .to_string()
+                }
+            };
+            return Err(AppError::validation_refused(
+                crate::delete_refusal::PREVIEW_STALE,
+                format!("{detail}; {rollback_message}"),
+            ));
+        }
+    }
+    if let Err(error) = finish_conflict_recycle(config, prepared).await {
+        let rollback = disk.move_onto_free_name(&payload, source).await;
+        let detail = match rollback {
+            Ok(FreeNameMove::Moved) => {
+                "the source was restored after the recycle receipt could not be committed"
+                    .to_string()
+            }
+            Err(error) => {
+                format!(
+                    "rollback failed: {}; the payload is preserved in the recycle bin",
+                    error.words()
+                )
+            }
+            Ok(FreeNameMove::NotOffered) => {
+                "rollback was unavailable; the payload is preserved in the recycle bin".to_string()
+            }
+        };
+        return Err(AppError::Repository(format!(
+            "could not commit the recycle receipt: {error}; {detail}"
+        )));
+    }
+    Ok(())
+}
+
+async fn reviewed_recycle_identity_matches(
+    path: &Path,
+    expected_version: &str,
+    linked_copy: Option<&Path>,
+) -> AppResult<bool> {
+    let (version, mark) = crate::location::resolution::regular_file_snapshot(path).await?;
+    // Rename changes Unix ctime, but not the device, inode, length or mtime.
+    let same_content = crate::disk::StoredVersion::new(&version)
+        .same_content(crate::disk::StoredVersion::new(expected_version))
+        == crate::disk::Sameness::Same;
+    if !cfg!(unix) || !same_content {
+        return Ok(false);
+    }
+    if mark.has_one_name() {
+        return Ok(true);
+    }
+    // The only other name allowed is the confirmed linked copy, read once.
+    let Some(copy) = linked_copy.filter(|_| mark.has_two_names()) else {
+        return Ok(false);
+    };
+    Ok(match Disk::process().fingerprint(copy).await {
+        Ok(copy_mark) => mark.proves_two_names_with(&copy_mark),
+        Err(_) => false,
+    })
+}
+
+/// Finish a reviewed recycle whose move already ran. The payload must have
+/// one name, or, with `linked_copy`, exactly one other name: that path,
+/// proven to be the same file.
+pub(crate) async fn recover_reviewed_recycle(
+    config: &RecycleBinConfig,
+    issue: &scryer_domain::MediaIssue,
+    receipt: &PreparedRecycleFile,
+    linked_copy: Option<&Path>,
+) -> AppResult<()> {
+    let payload = crate::stored_paths::stored_path_to_path_buf(&receipt.recycled_path);
+    let entry = config.base_path.join(&receipt.entry_id);
+    let original = crate::stored_paths::stored_path_to_path_buf(&issue.file_path_snapshot);
+    if receipt.source_operation_id != issue.id
+        || receipt.original_path != issue.file_path_snapshot
+        || !prepared_payload_location(&entry, &original, &payload)
+        || !matches!(
+            Path::new(&receipt.entry_id).components().next(),
+            Some(std::path::Component::Normal(_))
+        )
+        || Path::new(&receipt.entry_id).components().count() != 1
+    {
+        return Err(AppError::validation_refused(
+            crate::delete_refusal::PREVIEW_STALE,
+            "the recycle receipt no longer matches the reviewed file",
+        ));
+    }
+    crate::location::title_folder_recovery::inspect_path(&payload, false).await?;
+    if !reviewed_recycle_identity_matches(&payload, &issue.file_version, linked_copy).await? {
+        return Err(AppError::validation_refused(
+            crate::delete_refusal::PREVIEW_STALE,
+            "the recycle payload no longer matches the reviewed file",
+        ));
+    }
+    let proof = crate::fs_integrity::import_content_proof_async(&payload).await?;
+    if !crate::media_issues::content_matches_proof(&issue.content, &proof) {
+        return Err(AppError::validation_refused(
+            crate::delete_refusal::PREVIEW_STALE,
+            "the recycle payload no longer matches the reviewed content",
+        ));
+    }
+    finish_conflict_recycle(config, receipt).await
 }
 
 #[cfg(all(test, unix))]
@@ -1118,7 +1368,10 @@ async fn recycle_file_inner(
     // the permanent-delete branch (recycle disabled) and the recycle move against a
     // stale/corrupt/out-of-root source path.
     ensure_source_within_roots(config, source_path)?;
-    if source_reading.is(EntryKind::Symlink) {
+    // A library link goes into an enabled bin as a link. It is never deleted
+    // here with the bin off, and never staged for a later move.
+    let source_is_link = source_reading.is(EntryKind::Symlink);
+    if source_is_link && (!config.enabled || prepare_only) {
         return Err(AppError::validation_refused(
             crate::error_reasons::library::SYMLINK_REFUSED,
             format!(
@@ -1127,7 +1380,7 @@ async fn recycle_file_inner(
             ),
         ));
     }
-    if !source_reading.is(EntryKind::File) {
+    if !source_is_link && !source_reading.is(EntryKind::File) {
         return Err(AppError::validation_refused(
             crate::error_reasons::library::REGULAR_FILE_REQUIRED,
             format!(
@@ -1155,6 +1408,28 @@ async fn recycle_file_inner(
             ),
         ));
     }
+
+    // A link's target text is read, never what it names. The entry records
+    // the text so a restore puts back the identical link, and a link holds
+    // no bytes of its own.
+    let link_target = if source_is_link {
+        let target = Disk::process()
+            .read_link(source_path)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to read library link {} before recycle: {}",
+                    source_path.display(),
+                    error
+                ))
+            })?;
+        manifest.link_target = Some(crate::stored_paths::path_to_stored_string(&target));
+        manifest.size_bytes = 0;
+        Some(target)
+    } else {
+        manifest.link_target = None;
+        None
+    };
 
     // Build timestamped directory name: YYYYMMDD_HHMMSSmmm_<6-char-id>
     let now = Utc::now();
@@ -1218,14 +1493,21 @@ async fn recycle_file_inner(
                 entry_dir: recycle_dir.clone(),
                 recycled_path,
                 manifest_path: manifest_path(&recycle_dir),
+                link_target: None,
             }));
         }
         RecycleStep::Move(depth) => depth,
     };
 
-    if let Err(error) =
-        recycle_source_to_destination(source_path.to_path_buf(), recycled_path.clone(), depth).await
-    {
+    let moved = match &link_target {
+        Some(target) => recycle_link_to_destination(source_path, &recycled_path, target).await,
+        None => {
+            recycle_source_to_destination(source_path.to_path_buf(), recycled_path.clone(), depth)
+                .await
+        }
+    };
+    if let Err(error) = moved {
+        // Tree removal unlinks a link it meets; it never follows one.
         let _ = crate::fs_safety::remove_dir_all_safely_if_exists(&recycle_dir).await;
         return Err(error);
     }
@@ -1253,7 +1535,59 @@ async fn recycle_file_inner(
         entry_dir: recycle_dir.clone(),
         recycled_path,
         manifest_path: manifest_path(&recycle_dir),
+        link_target,
     }))
+}
+
+/// Put a link with `target`'s text at `at`, never replacing anything there.
+async fn place_link(target: &Path, at: &Path) -> AppResult<LinkPlaced> {
+    match Disk::process().link(target, at, Link::Symbolic).await {
+        Ok(LinkOutcome::Linked) => Ok(LinkPlaced::Placed),
+        Ok(LinkOutcome::NotPossible) => Err(AppError::Repository(format!(
+            "{} cannot hold a symbolic link",
+            at.display()
+        ))),
+        Err(error) if error.reason() == DISK_DESTINATION_EXISTS => Ok(LinkPlaced::Occupied),
+        Err(error) => Err(repository(error)),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LinkPlaced {
+    Placed,
+    /// Something already holds the name; it was left as it was.
+    Occupied,
+}
+
+/// Recycle the library link at `source_path`, whose target text is `target`,
+/// as a link at `recycled_path` naming the same file; only then is the
+/// library link removed. An absolute target is kept as it is. A relative one
+/// is joined to the library link's folder, so it names the same file from
+/// inside the bin. The file the link names is never opened, read, moved or
+/// removed, and a dead link is recycled the same way.
+async fn recycle_link_to_destination(
+    source_path: &Path,
+    recycled_path: &Path,
+    target: &Path,
+) -> AppResult<()> {
+    let in_bin = match source_path.parent() {
+        Some(parent) if !target.is_absolute() => parent.join(target),
+        _ => target.to_path_buf(),
+    };
+    if place_link(&in_bin, recycled_path).await? == LinkPlaced::Occupied {
+        return Err(AppError::Repository(format!(
+            "recycle payload {} is already taken",
+            recycled_path.display()
+        )));
+    }
+    let removed = Disk::process().remove(source_path, Remove::File).await;
+    removed.map(|_| ()).map_err(|error| {
+        AppError::Repository(format!(
+            "failed to remove library link {} after recycling it: {}",
+            source_path.display(),
+            error
+        ))
+    })
 }
 
 async fn recycle_source_to_destination(
@@ -1683,20 +2017,21 @@ pub(crate) async fn link_recycled_file_to_exact_destination(
     destination: &Path,
     depth: VerificationDepth,
 ) -> AppResult<()> {
-    ensure_recycled_restore_source_is_regular(recycled_path).await?;
+    let source = recycled_restore_source(recycled_path).await?;
+    let occupied = || {
+        AppError::validation_refused(
+            crate::error_reasons::library::DESTINATION_OCCUPIED,
+            format!(
+                "refusing to restore recycled file {} because destination is occupied: {}",
+                recycled_path.display(),
+                destination.display()
+            ),
+        )
+    };
     let disk = Disk::process();
     let reading = disk.uncached(destination).await;
     match reading.exists() {
-        Some(true) => {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::library::DESTINATION_OCCUPIED,
-                format!(
-                    "refusing to restore recycled file {} because destination is occupied: {}",
-                    recycled_path.display(),
-                    destination.display()
-                ),
-            ));
-        }
+        Some(true) => return Err(occupied()),
         Some(false) => {}
         None => {
             return Err(AppError::Repository(format!(
@@ -1716,6 +2051,15 @@ pub(crate) async fn link_recycled_file_to_exact_destination(
                 error
             ))
         })?;
+    }
+
+    // A recycled link goes back as a new link with the text it had; the
+    // bin's link stays as the rollback source.
+    if let RecycledSource::Link(target) = source {
+        return match place_link(&target, destination).await? {
+            LinkPlaced::Placed => Ok(()),
+            LinkPlaced::Occupied => Err(occupied()),
+        };
     }
 
     let policy = placement::recycle_restore_link();
@@ -1850,7 +2194,7 @@ async fn restore_from_recycle_inner(
     allowed_roots: Option<&[PathBuf]>,
     depth: VerificationDepth,
 ) -> AppResult<PathBuf> {
-    ensure_recycled_restore_source_is_regular(recycled_path).await?;
+    let source = recycled_restore_source(recycled_path).await?;
 
     if let Some(roots) = allowed_roots {
         ensure_restore_destination_within_roots(original_path, roots)?;
@@ -1868,6 +2212,17 @@ async fn restore_from_recycle_inner(
                     e
                 ))
             })?;
+    }
+
+    if let RecycledSource::Link(target) = source {
+        return restore_recycled_link(
+            recycled_path,
+            original_path,
+            &target,
+            overwrite,
+            allowed_roots,
+        )
+        .await;
     }
 
     if !overwrite {
@@ -1911,9 +2266,41 @@ async fn restore_from_recycle_inner(
     Ok(original_path.to_path_buf())
 }
 
-pub(crate) async fn ensure_recycled_restore_source_is_regular(
-    recycled_path: &Path,
-) -> AppResult<()> {
+/// Refuse a recycled payload that is missing, not a regular file, or a link
+/// its entry did not record as a recycled link. Returns the payload's size
+/// when the reading carries it, and zero for a recycled link.
+pub(crate) async fn ensure_recycled_restore_source(recycled_path: &Path) -> AppResult<Option<u64>> {
+    Ok(match recycled_restore_source(recycled_path).await? {
+        RecycledSource::File(size) => size,
+        RecycledSource::Link(_) => Some(0),
+    })
+}
+
+/// What a recycle payload holds, read without following it.
+enum RecycledSource {
+    /// A regular file, with its size when the reading carries it.
+    File(Option<u64>),
+    /// A recycled link, with the target text it had in the library.
+    Link(PathBuf),
+}
+
+/// The target text the entry holding `payload` recorded, when that entry
+/// recycled a link and `payload` is where it put it. The manifest is read; the
+/// link and what it names are not.
+async fn recorded_link_target(payload: &Path) -> Option<PathBuf> {
+    let mut entry = payload.parent()?;
+    if entry.file_name() == Some(std::ffi::OsStr::new(".scryer-payload")) {
+        entry = entry.parent()?;
+    }
+    let manifest = read_manifest(entry).await.ok()??;
+    let recorded = entry.join(payload_relative_path(&manifest.original_path_buf()));
+    if recorded != payload {
+        return None;
+    }
+    manifest.link_target_path()
+}
+
+async fn recycled_restore_source(recycled_path: &Path) -> AppResult<RecycledSource> {
     let reading = Disk::process().uncached(recycled_path).await;
     match reading.exists() {
         Some(true) => {}
@@ -1926,6 +2313,9 @@ pub(crate) async fn ensure_recycled_restore_source_is_regular(
         None => return Err(unreadable(recycled_path, reading)),
     }
     if reading.is(EntryKind::Symlink) {
+        if let Some(target) = recorded_link_target(recycled_path).await {
+            return Ok(RecycledSource::Link(target));
+        }
         return Err(AppError::validation_refused(
             crate::error_reasons::library::SYMLINK_REFUSED,
             format!(
@@ -1943,7 +2333,77 @@ pub(crate) async fn ensure_recycled_restore_source_is_regular(
             ),
         ));
     }
-    Ok(())
+    Ok(RecycledSource::File(reading.size()))
+}
+
+/// Put a recycled link back as a new link with the target text it had in
+/// the library, then remove the bin's link. Without `overwrite` an occupied
+/// name gets a `-restored` sibling, as a file's would; with it the new link
+/// is made beside `original_path` and renamed over whatever holds the name.
+/// The file the link names is never looked at.
+async fn restore_recycled_link(
+    recycled_path: &Path,
+    original_path: &Path,
+    target: &Path,
+    overwrite: bool,
+    allowed_roots: Option<&[PathBuf]>,
+) -> AppResult<PathBuf> {
+    let destination = if overwrite {
+        let staged = crate::disk::resumable_staging_path(original_path);
+        if place_link(target, &staged).await? == LinkPlaced::Occupied {
+            return Err(AppError::Repository(format!(
+                "failed to restore recycled link {}: {} is already taken",
+                recycled_path.display(),
+                staged.display()
+            )));
+        }
+        if let Err(error) = Disk::process().move_replacing(&staged, original_path).await {
+            let _ = crate::fs_safety::remove_file_safely_if_exists(&staged).await;
+            return Err(AppError::Repository(format!(
+                "failed to restore recycled link {} to {}: {}",
+                recycled_path.display(),
+                original_path.display(),
+                error
+            )));
+        }
+        original_path.to_path_buf()
+    } else {
+        let mut placed = None;
+        for attempt in 0..=20_000u32 {
+            let candidate = restore_candidate_path(original_path, attempt);
+            if let Some(roots) = allowed_roots {
+                ensure_restore_destination_within_roots(&candidate, roots)?;
+            }
+            if place_link(target, &candidate).await? == LinkPlaced::Placed {
+                placed = Some(candidate);
+                break;
+            }
+        }
+        placed.ok_or_else(|| {
+            AppError::Repository(format!(
+                "failed to find a non-colliding restore destination for {}",
+                original_path.display()
+            ))
+        })?
+    };
+    if destination != original_path {
+        warn!(
+            original = %original_path.display(),
+            restored_to = %destination.display(),
+            "original path is occupied; restoring the link to a -restored sibling"
+        );
+    }
+    crate::fs_safety::remove_file_safely(recycled_path)
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!(
+                "failed to remove recycled link {} after restore: {}",
+                recycled_path.display(),
+                error
+            ))
+        })?;
+    info!(restored = %destination.display(), "link restored from recycle bin");
+    Ok(destination)
 }
 
 pub async fn commit_recycle_entry(
@@ -3359,6 +3819,7 @@ mod tests {
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         }
     }
 
@@ -3385,6 +3846,7 @@ mod tests {
             replacement_path: None,
             episode_ids: None,
             media_row: None,
+            link_target: None,
         }
     }
 
@@ -3979,6 +4441,239 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn media_issue_recycle_refuses_a_replaced_source_and_preserves_both_files() {
+        let temp = TempDir::new().unwrap();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        let source = root.join("reported.mkv");
+        let original = root.join("original.mkv");
+        std::fs::write(&source, b"first file").unwrap();
+        let config = test_config(&root.join("bin"));
+        let mut manifest = test_manifest();
+        manifest.original_path = crate::stored_paths::path_to_stored_string(&source);
+        manifest.source_operation_id = Some("synthetic-media-issue".to_owned());
+        let version = crate::location::resolution::file_version(&source)
+            .await
+            .unwrap();
+        let receipt = prepare_conflict_recycle(&config, &source, manifest)
+            .await
+            .unwrap();
+        std::fs::rename(&source, &original).unwrap();
+        std::fs::write(&source, b"first file").unwrap();
+        let refusal = execute_new_conflict_recycle(&config, &source, &receipt, &version, None)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refusal.validation_reason(),
+            Some(crate::delete_refusal::PREVIEW_STALE)
+        );
+        assert_eq!(std::fs::read(source).unwrap(), b"first file");
+        assert_eq!(std::fs::read(original).unwrap(), b"first file");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn media_issue_recycle_accepts_a_legacy_version_and_preserves_unrelated_files() {
+        let temp = TempDir::new().unwrap();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        let source = root.join("reported.mkv");
+        let unrelated = root.join("unrelated.mkv");
+        std::fs::write(&source, b"reviewed bytes").unwrap();
+        std::fs::write(&unrelated, b"unrelated bytes").unwrap();
+        std::fs::File::open(&source)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH - std::time::Duration::from_millis(1500))
+            .unwrap();
+        let config = test_config(&root.join("bin"));
+        let mut manifest = test_manifest();
+        manifest.original_path = crate::stored_paths::path_to_stored_string(&source);
+        manifest.source_operation_id = Some("synthetic-media-issue".to_owned());
+        let version = crate::location::resolution::file_version(&source)
+            .await
+            .unwrap();
+        let receipt = prepare_conflict_recycle(&config, &source, manifest)
+            .await
+            .unwrap();
+
+        execute_new_conflict_recycle(&config, &source, &receipt, &version, None)
+            .await
+            .unwrap();
+
+        assert!(!source.exists());
+        assert_eq!(
+            std::fs::read(crate::stored_paths::stored_path_to_path_buf(
+                &receipt.recycled_path
+            ))
+            .unwrap(),
+            b"reviewed bytes"
+        );
+        assert_eq!(std::fs::read(unrelated).unwrap(), b"unrelated bytes");
+    }
+
+    /// A recycle that stopped after its move, before the entry was committed,
+    /// finishes from the saved receipt. The reported path is already empty,
+    /// so revalidating it first would refuse a move that only needs finishing.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn media_issue_recycle_interrupted_after_the_move_finishes_from_its_receipt() {
+        let temp = TempDir::new().unwrap();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        let source = root.join("reported.mkv");
+        let unrelated = root.join("unrelated.mkv");
+        std::fs::write(&source, b"reviewed bytes").unwrap();
+        std::fs::write(&unrelated, b"unrelated bytes").unwrap();
+        let config = test_config(&root.join("bin"));
+        let mut manifest = test_manifest();
+        manifest.original_path = crate::stored_paths::path_to_stored_string(&source);
+        manifest.source_operation_id = Some("synthetic-media-issue".to_owned());
+        let version = crate::location::resolution::file_version(&source)
+            .await
+            .unwrap();
+        let proof = crate::fs_integrity::import_content_proof_async(&source)
+            .await
+            .unwrap();
+        let receipt = prepare_conflict_recycle(&config, &source, manifest)
+            .await
+            .unwrap();
+
+        // The move runs, then the recycle fails before committing the entry.
+        let payload = crate::stored_paths::stored_path_to_path_buf(&receipt.recycled_path);
+        std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+        std::fs::rename(&source, &payload).unwrap();
+
+        let issue = scryer_domain::MediaIssue {
+            id: "synthetic-media-issue".to_string(),
+            library_id: "library-fixture".to_string(),
+            title_id: "title-fixture".to_string(),
+            media_file_id: "media-file-fixture".to_string(),
+            file_path_snapshot: crate::stored_paths::path_to_stored_string(&source),
+            file_version: version,
+            content: scryer_domain::BlocklistContentIdentity {
+                scheme: crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME.to_string(),
+                size_bytes: proof.size_bytes,
+                sample_bytes: proof.sample_bytes,
+                sample_blake3: proof.sample_blake3.clone(),
+            },
+            reporter_user_id: "user-fixture".to_string(),
+            reason: scryer_domain::MediaIssueReason::Corrupted,
+            details: None,
+            remediation: scryer_domain::MediaIssueRemediation::RecycleAndSearch,
+            authorized_remediation: Some(scryer_domain::MediaIssueRemediation::RecycleAndSearch),
+            status: scryer_domain::MediaIssueStatus::Approved,
+            affected_episode_ids: Vec::new(),
+            affected_series_movie_link_ids: Vec::new(),
+            rule_decision_id: None,
+            blocklist_id: None,
+            reviewed_by_user_id: None,
+            reviewed_at: None,
+            execution_status: scryer_domain::MediaIssueExecutionStatus::Recycling,
+            execution_error_code: None,
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-01T00:00:00Z".to_string(),
+        };
+        recover_reviewed_recycle(&config, &issue, &receipt, None)
+            .await
+            .unwrap();
+
+        assert!(!source.exists());
+        assert_eq!(std::fs::read(&payload).unwrap(), b"reviewed bytes");
+        assert_eq!(std::fs::read(unrelated).unwrap(), b"unrelated bytes");
+
+        // A receipt that no longer matches the report is refused and moves
+        // nothing back or further.
+        let mut other = issue.clone();
+        other.id = "another-media-issue".to_string();
+        let refusal = recover_reviewed_recycle(&config, &other, &receipt, None)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refusal.validation_reason(),
+            Some(crate::delete_refusal::PREVIEW_STALE)
+        );
+        assert_eq!(std::fs::read(&payload).unwrap(), b"reviewed bytes");
+    }
+
+    /// A receipt saved before linked copies existed reads back unchanged, and
+    /// one without a linked copy is written exactly as before.
+    #[test]
+    fn a_media_issue_receipt_without_a_linked_copy_keeps_its_saved_form() {
+        let file = PreparedRecycleFile {
+            entry_id: "synthetic-entry".to_string(),
+            original_path: "/synthetic/reported.mkv".to_string(),
+            recycled_path: "/synthetic/bin/synthetic-entry/reported.mkv".to_string(),
+            source_operation_id: "synthetic-media-issue".to_string(),
+        };
+        let saved = serde_json::to_string(&file).unwrap();
+        let read: MediaIssueRecycleReceipt = serde_json::from_str(&saved).unwrap();
+        assert_eq!(read.file, file);
+        assert_eq!(read.linked_copy, None);
+        assert_eq!(serde_json::to_string(&read).unwrap(), saved);
+        let removal: MediaIssueRemovalReceipt = serde_json::from_str(&saved).unwrap();
+        assert_eq!(removal, MediaIssueRemovalReceipt::Recycle(read));
+        assert_eq!(serde_json::to_string(&removal).unwrap(), saved);
+    }
+
+    /// A permanent delete's receipt is never read as a recycle.
+    #[test]
+    fn a_permanent_delete_receipt_reads_back_as_itself() {
+        let receipt = MediaIssueRemovalReceipt::Permanent(MediaIssueDeleteReceipt {
+            deleted_path: "/synthetic/reported.mkv".to_string(),
+            source_operation_id: "synthetic-media-issue".to_string(),
+        });
+        let saved = serde_json::to_string(&receipt).unwrap();
+        assert_eq!(
+            serde_json::from_str::<MediaIssueRemovalReceipt>(&saved).unwrap(),
+            receipt
+        );
+    }
+
+    /// A reported file whose other name is a proven linked copy moves into
+    /// its entry and keeps that copy; with a third name it is moved back.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn media_issue_recycle_moves_one_name_of_a_proven_linked_pair_only() {
+        for third_name in [false, true] {
+            let temp = TempDir::new().unwrap();
+            let root = std::fs::canonicalize(temp.path()).unwrap();
+            let source = root.join("reported.mkv");
+            let copy = root.join("download-copy.mkv");
+            let unrelated = root.join("unrelated.mkv");
+            std::fs::write(&source, b"reviewed bytes").unwrap();
+            std::fs::hard_link(&source, &copy).unwrap();
+            if third_name {
+                std::fs::hard_link(&source, root.join("third-name.mkv")).unwrap();
+            }
+            std::fs::write(&unrelated, b"unrelated bytes").unwrap();
+            let config = test_config(&root.join("bin"));
+            let mut manifest = test_manifest();
+            manifest.original_path = crate::stored_paths::path_to_stored_string(&source);
+            manifest.source_operation_id = Some("synthetic-media-issue".to_owned());
+            let version = crate::location::resolution::file_version(&source)
+                .await
+                .unwrap();
+            let receipt = prepare_conflict_recycle(&config, &source, manifest)
+                .await
+                .unwrap();
+
+            let result =
+                execute_new_conflict_recycle(&config, &source, &receipt, &version, Some(&copy))
+                    .await;
+
+            let payload = crate::stored_paths::stored_path_to_path_buf(&receipt.recycled_path);
+            if third_name {
+                assert!(result.is_err());
+                assert_eq!(std::fs::read(&source).unwrap(), b"reviewed bytes");
+                assert!(!payload.exists());
+            } else {
+                result.unwrap();
+                assert!(!source.exists());
+                assert_eq!(std::fs::read(&payload).unwrap(), b"reviewed bytes");
+            }
+            assert_eq!(std::fs::read(&copy).unwrap(), b"reviewed bytes");
+            assert_eq!(std::fs::read(&unrelated).unwrap(), b"unrelated bytes");
+        }
+    }
+
+    #[tokio::test]
     async fn test_recycle_creates_dir_and_manifest() {
         let tmp = TempDir::new().unwrap();
         let recycle_dir = tmp.path().join("recycle");
@@ -4052,7 +4747,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn recycle_refuses_symlink_source_without_touching_link_or_target() {
+    async fn a_disabled_bin_refuses_a_symlink_source_without_touching_link_or_target() {
         let tmp = TempDir::new().unwrap();
         let recycle_dir = tmp.path().join("recycle");
         let target = tmp.path().join("target.mkv");
@@ -4060,12 +4755,310 @@ mod tests {
         tokio::fs::write(&target, b"video data").await.unwrap();
         std::os::unix::fs::symlink(&target, &link).unwrap();
 
-        let config = test_config(&recycle_dir);
-        let result = recycle_file(&config, &link, test_manifest(), VerificationDepth::Full).await;
+        let mut config = test_config(&recycle_dir);
+        config.enabled = false;
+        let error = recycle_file(
+            &config,
+            &link,
+            link_manifest(&link),
+            VerificationDepth::Full,
+        )
+        .await
+        .expect_err("a disabled bin never deletes a link itself");
 
-        assert!(result.is_err(), "symlink source must be refused");
-        assert!(link.exists(), "refused symlink should remain");
-        assert!(target.exists(), "symlink target should remain untouched");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::library::SYMLINK_REFUSED)
+        );
+        assert_eq!(std::fs::read_link(&link).unwrap(), target);
+        assert_target_untouched(&target, b"video data");
+    }
+
+    /// A manifest naming `source` as the recycled file, as every caller writes it.
+    #[cfg(unix)]
+    fn link_manifest(source: &Path) -> RecycleManifest {
+        let mut manifest = test_manifest();
+        manifest.original_path = crate::stored_paths::path_to_stored_string(source);
+        manifest
+    }
+
+    /// The file outside the library is still a regular file holding `bytes`.
+    #[cfg(unix)]
+    fn assert_target_untouched(target: &Path, bytes: &[u8]) {
+        let metadata = std::fs::symlink_metadata(target).expect("target is still there");
+        assert!(
+            metadata.file_type().is_file(),
+            "target is still a regular file"
+        );
+        assert_eq!(std::fs::read(target).unwrap(), bytes, "target is unchanged");
+    }
+
+    /// A library folder and a file outside it that a library link names.
+    #[cfg(unix)]
+    struct LinkedLibrary {
+        _tmp: TempDir,
+        library: PathBuf,
+        recycle_dir: PathBuf,
+        target: PathBuf,
+        link: PathBuf,
+    }
+
+    #[cfg(unix)]
+    impl LinkedLibrary {
+        const BYTES: &'static [u8] = b"synthetic feature bytes";
+
+        /// `link_text` is the target text the library link holds; the bin
+        /// lives under `bin_parent`, a folder of its own beside the library.
+        fn new(link_text: impl Fn(&Path) -> PathBuf, bin_parent: &str) -> Self {
+            let tmp = TempDir::new().unwrap();
+            let library = tmp.path().join("library");
+            let folder = library.join("Synthetic Feature (2001)");
+            let outside = tmp.path().join("mount");
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::create_dir_all(&outside).unwrap();
+            let target = outside.join("synthetic.feature.mkv");
+            std::fs::write(&target, Self::BYTES).unwrap();
+            let link = folder.join("Synthetic Feature (2001).mkv");
+            std::os::unix::fs::symlink(link_text(&target), &link).unwrap();
+            let recycle_dir = tmp.path().join(bin_parent).join("recycle");
+            Self {
+                _tmp: tmp,
+                library,
+                recycle_dir,
+                target,
+                link,
+            }
+        }
+
+        fn config(&self) -> RecycleBinConfig {
+            let mut config = test_config(&self.recycle_dir);
+            config.source_roots = vec![self.library.clone()];
+            config
+        }
+
+        async fn recycle(&self) -> RecycleResult {
+            recycle_file(
+                &self.config(),
+                &self.link,
+                link_manifest(&self.link),
+                VerificationDepth::Full,
+            )
+            .await
+            .expect("the link is recycled")
+            .expect("the link was there")
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_library_link_is_recycled_as_a_link_and_restored_as_the_identical_link() {
+        let fixture = LinkedLibrary::new(Path::to_path_buf, "library");
+
+        let result = fixture.recycle().await;
+
+        assert!(
+            std::fs::symlink_metadata(&fixture.link).is_err(),
+            "the library link left the library"
+        );
+        let payload = std::fs::symlink_metadata(&result.recycled_path).unwrap();
+        assert!(payload.file_type().is_symlink(), "the bin holds a link");
+        assert_eq!(
+            std::fs::read_link(&result.recycled_path).unwrap(),
+            fixture.target
+        );
+        assert_eq!(
+            result.link_target.as_deref(),
+            Some(fixture.target.as_path())
+        );
+        let manifest = read_test_manifest(&result.entry_dir).await;
+        assert_eq!(manifest.link_target_path(), Some(fixture.target.clone()));
+        assert_eq!(manifest.size_bytes, 0, "a link counts as no bytes");
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+
+        let listed = find_committed_entry(&fixture.config(), &result.entry_id)
+            .await
+            .unwrap()
+            .expect("the link entry is listed");
+        assert_eq!(
+            recycled_payload_path(&listed.entry_dir, &listed.manifest)
+                .await
+                .unwrap(),
+            result.recycled_path
+        );
+
+        let restored_to = restore_from_recycle(
+            &result.recycled_path,
+            &fixture.link,
+            false,
+            VerificationDepth::Full,
+        )
+        .await
+        .expect("the link is restored");
+
+        assert_eq!(restored_to, fixture.link);
+        assert_eq!(std::fs::read_link(&fixture.link).unwrap(), fixture.target);
+        assert!(
+            std::fs::symlink_metadata(&result.recycled_path).is_err(),
+            "the bin's link is gone once the library link is back"
+        );
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_relative_link_still_names_its_file_from_a_bin_elsewhere_and_restores_verbatim() {
+        let relative = PathBuf::from("../../mount/synthetic.feature.mkv");
+        let fixture = LinkedLibrary::new(|_: &Path| relative.clone(), "elsewhere/deeper");
+
+        let result = fixture.recycle().await;
+
+        let in_bin = std::fs::read_link(&result.recycled_path).unwrap();
+        assert_eq!(
+            in_bin,
+            fixture.link.parent().unwrap().join(&relative),
+            "the bin's link is the relative text joined to the library link's folder"
+        );
+        assert_eq!(
+            std::fs::read(&result.recycled_path).unwrap(),
+            LinkedLibrary::BYTES,
+            "the bin's link names the same file"
+        );
+        let manifest = read_test_manifest(&result.entry_dir).await;
+        assert_eq!(manifest.link_target_path(), Some(relative.clone()));
+
+        let restored_to = restore_from_recycle(
+            &result.recycled_path,
+            &fixture.link,
+            false,
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(restored_to, fixture.link);
+        assert_eq!(
+            std::fs::read_link(&fixture.link).unwrap(),
+            relative,
+            "the restored link holds the original text"
+        );
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_dead_library_link_is_recycled_and_restored_as_the_same_link() {
+        let fixture = LinkedLibrary::new(Path::to_path_buf, "library");
+        std::fs::remove_file(&fixture.target).unwrap();
+
+        let result = fixture.recycle().await;
+
+        assert!(std::fs::symlink_metadata(&fixture.link).is_err());
+        assert_eq!(
+            std::fs::read_link(&result.recycled_path).unwrap(),
+            fixture.target
+        );
+        assert!(
+            find_committed_entry(&fixture.config(), &result.entry_id)
+                .await
+                .unwrap()
+                .is_some(),
+            "a dead link's entry is listed"
+        );
+
+        restore_from_recycle(
+            &result.recycled_path,
+            &fixture.link,
+            false,
+            VerificationDepth::Full,
+        )
+        .await
+        .expect("a dead link is restored");
+
+        assert_eq!(std::fs::read_link(&fixture.link).unwrap(), fixture.target);
+        assert!(
+            std::fs::symlink_metadata(&fixture.target).is_err(),
+            "nothing was created where the link points"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn purging_a_link_entry_removes_only_the_bins_link() {
+        let fixture = LinkedLibrary::new(Path::to_path_buf, "library");
+        let result = fixture.recycle().await;
+
+        let purged = purge_all(&fixture.config()).await.unwrap();
+
+        assert_eq!(purged, 1);
+        assert!(!result.entry_dir.exists(), "the entry is gone");
+        assert!(std::fs::symlink_metadata(&fixture.link).is_err());
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    /// A link recycle interrupted after the bin's link was placed but before
+    /// the library link was removed leaves both and a pending entry. The
+    /// stale-entry pass commits it: the library link stays, the bin keeps its
+    /// own link, and a purge later removes only the bin's.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_interrupted_link_recycle_keeps_the_library_link_and_completes_the_entry() {
+        let fixture = LinkedLibrary::new(Path::to_path_buf, "library");
+        let config = fixture.config();
+        let pending = recycle_file_pending(
+            &config,
+            &fixture.link,
+            link_manifest(&fixture.link),
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap()
+        .expect("the link was there");
+        // The process stopped before the library link was removed.
+        std::os::unix::fs::symlink(&fixture.target, &fixture.link).unwrap();
+        let mut manifest = read_manifest(&pending.entry_dir).await.unwrap().unwrap();
+        assert_eq!(manifest.status.as_deref(), Some(RECYCLE_STATUS_PENDING));
+        manifest.recycled_at = (Utc::now()
+            - chrono::Duration::hours(STALE_PENDING_RECYCLE_ENTRY_GRACE_HOURS + 1))
+        .to_rfc3339();
+        write_manifest(&pending.entry_dir, &manifest).await.unwrap();
+
+        assert_eq!(reconcile_stale_pending_entries(&config).await.unwrap(), 1);
+
+        assert_eq!(std::fs::read_link(&fixture.link).unwrap(), fixture.target);
+        assert_eq!(
+            std::fs::read_link(&pending.recycled_path).unwrap(),
+            fixture.target
+        );
+        let listed = list_committed_entries(&config).await.unwrap();
+        assert_eq!(listed.len(), 1, "the entry completes and is listed");
+
+        assert_eq!(purge_all(&config).await.unwrap(), 1);
+        assert!(!pending.entry_dir.exists());
+        assert_eq!(std::fs::read_link(&fixture.link).unwrap(), fixture.target);
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[test]
+    fn a_manifest_written_before_links_were_recycled_reads_as_a_regular_file() {
+        let older = r#"{
+            "schema": "scryer.recycle-entry.v1",
+            "entry_id": "20260205_120000000_old111",
+            "recycled_at": "2026-02-05T12:00:00Z",
+            "original_path": "/data/movies/Synthetic/Synthetic.mkv",
+            "size_bytes": 100,
+            "reason": "file_deleted",
+            "status": "committed"
+        }"#;
+
+        let manifest: RecycleManifest = serde_json::from_str(older).unwrap();
+
+        assert_eq!(manifest.link_target, None);
+        assert_eq!(manifest.link_target_path(), None);
+        let written = serde_json::to_value(&manifest).unwrap();
+        assert!(
+            written.get("link_target").is_none(),
+            "a regular file's entry writes no link field"
+        );
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]

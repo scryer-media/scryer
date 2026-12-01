@@ -38,6 +38,10 @@ mod folder_match;
 mod indexer_configs;
 #[path = "integration_graphql/library_graph.rs"]
 mod library_graph;
+#[path = "integration_graphql/library_layout_detection.rs"]
+mod library_layout_detection;
+#[path = "integration_graphql/library_numbering_switch.rs"]
+mod library_numbering_switch;
 #[path = "integration_graphql/library_scan.rs"]
 mod library_scan;
 #[path = "integration_graphql/location_conflicts.rs"]
@@ -663,18 +667,20 @@ impl MediaFileRepository for FailingMediaFileRepo {
     async fn list_title_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>> {
         self.inner
-            .list_title_episode_progress_summaries(title_ids)
+            .list_title_episode_progress_summaries(title_ids, aired_through)
             .await
     }
 
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<CollectionEpisodeProgressSummary>> {
         self.inner
-            .list_collection_episode_progress_summaries(title_ids)
+            .list_collection_episode_progress_summaries(title_ids, aired_through)
             .await
     }
 
@@ -759,17 +765,6 @@ impl MediaFileRepository for FailingMediaFileRepo {
                 primary_file_id,
                 additional_file_ids,
             )
-            .await
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        self.inner
-            .promote_sole_additional_media_file_for_episodes(title_id, file_id, episode_ids)
             .await
     }
 
@@ -1009,18 +1004,20 @@ impl MediaFileRepository for CountingMediaFileRepo {
     async fn list_title_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<TitleEpisodeProgressSummary>> {
         self.inner
-            .list_title_episode_progress_summaries(title_ids)
+            .list_title_episode_progress_summaries(title_ids, aired_through)
             .await
     }
 
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
+        aired_through: chrono::NaiveDate,
     ) -> AppResult<Vec<CollectionEpisodeProgressSummary>> {
         self.inner
-            .list_collection_episode_progress_summaries(title_ids)
+            .list_collection_episode_progress_summaries(title_ids, aired_through)
             .await
     }
 
@@ -1099,17 +1096,6 @@ impl MediaFileRepository for CountingMediaFileRepo {
                 primary_file_id,
                 additional_file_ids,
             )
-            .await
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        self.inner
-            .promote_sole_additional_media_file_for_episodes(title_id, file_id, episode_ids)
             .await
     }
 
@@ -1420,6 +1406,15 @@ async fn seed_library_settings_definitions(ctx: &TestContext) {
                 is_sensitive: false,
                 validation_json: None,
             },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: "catalog.default_title_tags".into(),
+                data_type: "json".into(),
+                default_value_json: "[]".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
         ])
         .await
         .expect("seed library import settings definitions");
@@ -1641,6 +1636,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 key_name: "movie.availability_delay_days".into(),
                 data_type: "number".into(),
                 default_value_json: "0".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: "ui.disabled_facets".into(),
+                data_type: "json".into(),
+                default_value_json: "[]".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -2139,6 +2143,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 key_name: "catalog.default_monitor_type".into(),
                 data_type: "string".into(),
                 default_value_json: "null".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: "catalog.default_title_tags".into(),
+                data_type: "json".into(),
+                default_value_json: "[]".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -2699,6 +2712,7 @@ async fn create_series_scan_episode(
     label: &str,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),
@@ -2737,6 +2751,7 @@ async fn create_series_movie_special_episode(
     tvdb_id: &str,
 ) -> Episode {
     let episode = Episode {
+        layout: None,
         id: Id::new().0,
         title_id: title.id.clone(),
         collection_id: Some(collection.id.clone()),

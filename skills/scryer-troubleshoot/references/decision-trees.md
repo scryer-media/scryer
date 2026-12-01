@@ -64,10 +64,36 @@ not run them.
      profile refused the file. Rules: `scryer-write-rules`.
    - `passwordFailureCode` set: archive needs a password.
    - `ARCHIVE_EXTRACTION_PLUGIN_REQUIRED`: no extraction plugin installed.
-   - `ARCHIVE_EXTRACTION_WAITING`: an extraction failed; the next of its
-     three attempts is not due yet. `ARCHIVE_EXTRACTION_BLOCKED`: all three
-     failed. Operator retries the import from the queue item once the archive
-     is fixed.
+   - `ARCHIVE_EXTRACTION_WAITING`: an extraction failed and its next attempt
+     is not due yet. A failure in the archive itself uses one of three
+     attempts. A failure on Scryer's side (a full extraction disk,
+     permissions, a folder or file the extraction could not create, a run
+     cut short, `ARCHIVE_EXTRACTION_INTERRUPTED`) uses none; it is retried
+     after a delay that starts at 5 minutes and doubles up to 6 hours. A
+     write error on an extraction disk that still has room counts as a
+     failure in the archive when the extraction plugin is older than 1.3.0
+     or the archive is RAR.
+     `ARCHIVE_EXTRACTION_BLOCKED`: all three attempts failed on the
+     archive's content. Operator retries the import from the queue item once
+     the archive is fixed. A torrent Scryer grabbed does not wait here: it is
+     marked FAILED with `DOWNLOAD_FAILURE_IMPORT_REFUSED`, its release is
+     blocklisted and searched again, and it seeds to its goal before the
+     client removes it.
+   - `ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED`: the extraction folder holds
+     something Scryer did not create there. Operator clears that folder,
+     then retries the import. `ARCHIVE_EXTRACTION_HELD`: an extraction
+     blocked before Scryer recorded why it failed. Operator retries the
+     import. Neither fails the torrent or blocklists the release.
+   - Nothing imported because every file lost to the library (for example,
+     none was an upgrade): a torrent Scryer grabbed is handled the same way,
+     marked FAILED with `DOWNLOAD_FAILURE_IMPORT_REFUSED`, blocklisted and
+     searched again, and seeded to its goal before the client removes it.
+     Usenet downloads, downloads Scryer did not grab and other operator
+     grabs stay import-blocked for the operator. A release an operator chose
+     for a title (an interactive grab, a release added with its title, a
+     saved candidate queued by hand, a pending release the operator grabbed
+     now, or a replacement) never loses this
+     comparison: it replaces the library copy.
    - `attentionReasonCode` `IMPORT_RETRY_LIMIT_REACHED`: six passes in a row
      made no progress. Read the import's last `skipReason` and error (step 3)
      for the cause; operator retries from the queue item once it is fixed.
@@ -77,7 +103,19 @@ not run them.
    import actions in the web UI.
 4. Logs: `log-search.sh $B 'import' WARN`.
 5. Hardlinks: `same_filesystem_pairs` empty while operator expects hardlinks
-   = download and library roots on different filesystems.
+   = download and library roots on different filesystems. For files already
+   imported, `TitleHistory.graphql` with `eventTypes: ["IMPORTED"]` shows
+   `filePlacements` per file. `placement` `COPY` with `linkFallback.cause`
+   `FAILED` = the hard link call failed and the file was copied; `reason` and
+   `osErrorCode` carry the error, and the log has a WARN
+   `hard link failed; handing import to copy lane` for it. `NOT_POSSIBLE` =
+   the disk refused the link as not possible here: another volume, a
+   filesystem without hard links, or one that answers a link with an
+   invalid-argument error. `osErrorCode` carries the error when the disk gave
+   one, and the log has an INFO
+   `hard link is not possible here; handing import to copy lane` with the
+   error and both paths; search for it with
+   `log-search.sh $B 'hard link is not possible' INFO`. Imports recorded before placements were kept have no `filePlacements`.
 
 ## Wrong release chosen
 

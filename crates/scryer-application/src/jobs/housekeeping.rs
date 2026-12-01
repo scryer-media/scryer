@@ -96,7 +96,9 @@ fn restore_target_fingerprint(reading: PathReading) -> String {
     scryer_disk::restore_target_state(reading)
 }
 
-/// Whether the file `reading` shows at `path` may be replaced.
+/// Whether the file `reading` shows at `path` may be replaced. A link is
+/// replaced like a file: the recycle bin takes it as the same link, and never
+/// reads or touches what it names.
 fn validate_replace_existing_restore_target(
     path: &Path,
     reading: PathReading,
@@ -106,16 +108,7 @@ fn validate_replace_existing_restore_target(
         return Ok(());
     };
 
-    if kind == EntryKind::Symlink {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::SYMLINK_REFUSED,
-            format!(
-                "refusing to replace restore destination {} because it is a symlink",
-                path.display()
-            ),
-        ));
-    }
-    if kind != EntryKind::File {
+    if kind != EntryKind::File && kind != EntryKind::Symlink {
         return Err(AppError::validation_refused(
             crate::error_reasons::jobs::REGULAR_FILE_REQUIRED,
             format!(
@@ -153,9 +146,26 @@ struct RecycleRootLibrary {
 struct RestoreRecycledItemContext {
     entry_dir: PathBuf,
     manifest: crate::recycle_bin::RecycleManifest,
+    /// Where the file goes back to; see
+    /// [`AppUseCase::recycle_restore_destination`].
+    restore_destination: PathBuf,
+    /// The recycled payload's size from the regular-file check, when known.
+    payload_size: Option<u64>,
     library_id: String,
     library_roots: Vec<PathBuf>,
     recycle_config: crate::recycle_bin::RecycleBinConfig,
+}
+
+/// The bad-file content identities of each title a unit of restore work has
+/// read, keyed by title id.
+type RestoreBadFileIdentities =
+    HashMap<String, Vec<(String, scryer_domain::BlocklistContentIdentity)>>;
+
+/// Whether a restore still has to look for a bad-file match, or a start
+/// already did and settled which entry, if any, the restore clears.
+enum RestoreBadFileCheck {
+    Unchecked { clear: bool },
+    Checked { clear_entry: Option<String> },
 }
 
 #[derive(Clone, Debug)]
@@ -1133,7 +1143,7 @@ impl AppUseCase {
 
     pub(crate) async fn run_scheduled_housekeeping(&self) -> AppResult<HousekeepingReport> {
         info!("starting housekeeping");
-        let (orphaned_media_files, promotions) = {
+        let orphaned_media_files = {
             let _same_path_upgrade_guard = self
                 .runtime
                 .imports
@@ -1175,7 +1185,6 @@ impl AppUseCase {
                 .list_media_files_with_roots()
                 .await?;
             let mut orphaned_media_files = 0u32;
-            let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
             let mut unprobed = all_files
                 .into_iter()
                 .filter(|media_file| {
@@ -1207,12 +1216,6 @@ impl AppUseCase {
                     continue;
                 };
 
-                self.record_primary_promotion_candidate(
-                    &mut promotions,
-                    &media_file.title_id,
-                    &media_file.media_file_id,
-                )
-                .await;
                 if let Err(error) = self
                     .delete_media_file_record_with_dependents(&media_file.media_file_id)
                     .await
@@ -1226,10 +1229,8 @@ impl AppUseCase {
                 }
                 orphaned_media_files = orphaned_media_files.saturating_add(1);
             }
-            (orphaned_media_files, promotions)
+            orphaned_media_files
         };
-        self.finish_primary_promotion_batch(&DomainEventActor::system(), promotions)
-            .await;
 
         let general_settings = self.general_settings().await?;
         let history_retention_days = general_settings.history_retention_days as i64;
@@ -1818,6 +1819,7 @@ impl AppUseCase {
         &self,
         actor: &scryer_domain::User,
         entry_id: &str,
+        clear_bad_file: bool,
     ) -> AppResult<RestoreRecycledItemJobAccepted> {
         let guard_key = format!("recycle-entry:{entry_id}");
         let restore_guard = self
@@ -1832,7 +1834,16 @@ impl AppUseCase {
                     format!("a recycle restore is already running for {entry_id}"),
                 )
             })?;
-        let library_id = self.validate_restore_recycled_item(actor, entry_id).await?;
+        let context = self.resolve_restore_recycled_item(actor, entry_id).await?;
+        let library_id = context.library_id.clone();
+        let clear_entry = self
+            .require_restore_bad_file_confirmation(
+                actor,
+                &context,
+                clear_bad_file,
+                &mut RestoreBadFileIdentities::new(),
+            )
+            .await?;
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
@@ -1885,8 +1896,15 @@ impl AppUseCase {
         let actor = actor.clone();
         let entry_id = entry_id.to_string();
         self.restore_coordinator().spawn_task(async move {
-            app.run_restore_recycled_item_job(run, actor_event, actor, entry_id, restore_guard)
-                .await;
+            app.run_restore_recycled_item_job(
+                run,
+                actor_event,
+                actor,
+                entry_id,
+                clear_entry,
+                restore_guard,
+            )
+            .await;
         });
 
         Ok(RestoreRecycledItemJobAccepted { job_run })
@@ -1900,10 +1918,14 @@ impl AppUseCase {
         let entry_ids = normalize_recycle_batch_ids(entry_ids)?;
         let mut items = Vec::with_capacity(entry_ids.len());
         let mut fingerprint_parts = Vec::with_capacity(entry_ids.len());
+        let mut identities = RestoreBadFileIdentities::new();
         for entry_id in entry_ids {
             let context = self.resolve_restore_recycled_item(actor, &entry_id).await?;
-            let original_path = context.manifest.original_path_buf();
+            let original_path = context.restore_destination.clone();
             let target_state = restore_target_fingerprint(restore_target(&original_path).await?);
+            let bad_file_entry_id = self
+                .restore_bad_file_match(&context, &mut identities)
+                .await?;
             fingerprint_parts.push(format!(
                 "{}:{}:{}",
                 entry_id,
@@ -1913,7 +1935,9 @@ impl AppUseCase {
             items.push(crate::RecycleRestorePreviewItem {
                 id: entry_id,
                 original_path: context.manifest.original_path,
+                destination_path: crate::stored_paths::path_to_stored_string(&original_path),
                 destination_occupied: target_state != "missing",
+                bad_file_entry_id,
             });
         }
         Ok(crate::RecycleRestorePreview {
@@ -1928,6 +1952,7 @@ impl AppUseCase {
         entry_ids: Vec<String>,
         conflict_policy: crate::RecycleRestoreConflictPolicy,
         preview_fingerprint: &str,
+        clear_bad_files: bool,
     ) -> AppResult<crate::RecycleBinBatchJobAccepted> {
         let entry_ids = normalize_recycle_batch_ids(entry_ids)?;
         let mut guards = self.acquire_recycle_entry_guards(&entry_ids).await?;
@@ -1935,10 +1960,23 @@ impl AppUseCase {
         let mut fingerprint_parts = Vec::with_capacity(entry_ids.len());
         let mut destination_keys = HashSet::new();
         let mut expected_target_states = HashMap::with_capacity(entry_ids.len());
+        let mut clear_entries = HashMap::new();
         let mut library_ids = HashSet::new();
+        let mut identities = RestoreBadFileIdentities::new();
         for entry_id in &entry_ids {
             let context = self.resolve_restore_recycled_item(actor, entry_id).await?;
-            let original_path = context.manifest.original_path_buf();
+            if let Some(clear_entry) = self
+                .require_restore_bad_file_confirmation(
+                    actor,
+                    &context,
+                    clear_bad_files,
+                    &mut identities,
+                )
+                .await?
+            {
+                clear_entries.insert(entry_id.clone(), clear_entry);
+            }
+            let original_path = context.restore_destination.clone();
             let target = restore_target(&original_path).await?;
             let target_state = restore_target_fingerprint(target);
             if conflict_policy == crate::RecycleRestoreConflictPolicy::ReplaceExisting {
@@ -1990,7 +2028,7 @@ impl AppUseCase {
 
         for entry_id in &entry_ids {
             let context = self.resolve_restore_recycled_item(actor, entry_id).await?;
-            let current = restore_target(&context.manifest.original_path_buf()).await?;
+            let current = restore_target(&context.restore_destination).await?;
             let current_state = restore_target_fingerprint(current);
             if expected_target_states.get(entry_id) != Some(&current_state) {
                 return Err(AppError::validation_refused(
@@ -2025,6 +2063,7 @@ impl AppUseCase {
                 actor,
                 job_entry_ids,
                 conflict_policy,
+                clear_entries,
                 expected_target_states,
                 guards,
             )
@@ -2280,29 +2319,196 @@ impl AppUseCase {
         Ok((run, job_run, actor_event))
     }
 
-    /// Restore a single recycled item back to its original path.
+    /// Restore a single recycled item back to its original path. An item that
+    /// matches one of its title's bad files is refused.
     pub async fn restore_recycled_item(
         &self,
         actor: &scryer_domain::User,
         entry_id: &str,
+    ) -> AppResult<bool> {
+        self.restore_recycled_item_clearing_bad_file(actor, entry_id, false)
+            .await
+    }
+
+    /// [`Self::restore_recycled_item`], where `clear_bad_file` confirms
+    /// restoring an item that matches one of its title's bad files and clears
+    /// that entry.
+    pub async fn restore_recycled_item_clearing_bad_file(
+        &self,
+        actor: &scryer_domain::User,
+        entry_id: &str,
+        clear_bad_file: bool,
     ) -> AppResult<bool> {
         let context = self.resolve_restore_recycled_item(actor, entry_id).await?;
         self.restore_recycled_item_from_context(
             actor,
             context,
             crate::RecycleRestoreConflictPolicy::KeepBoth,
+            RestoreBadFileCheck::Unchecked {
+                clear: clear_bad_file,
+            },
         )
         .await
     }
 
-    async fn validate_restore_recycled_item(
+    /// The title bad-file entry a recycled item matches, if any.
+    ///
+    /// One indexed read of each title's bad-file identities per unit of work,
+    /// kept in `identities` across the items of a batch. The recycled copy is
+    /// sampled only when an identity has its size, so a restore on a title
+    /// with no bad file of that size reads nothing more from disk.
+    async fn restore_bad_file_match(
+        &self,
+        context: &RestoreRecycledItemContext,
+        identities: &mut RestoreBadFileIdentities,
+    ) -> AppResult<Option<String>> {
+        let Some(title_id) = context.manifest.title_id.as_deref() else {
+            return Ok(None);
+        };
+        // A recycled link holds no content of its own, and what it names is
+        // never read.
+        if context.manifest.link_target.is_some() {
+            return Ok(None);
+        }
+        if !identities.contains_key(title_id) {
+            let loaded = self
+                .services
+                .workflow
+                .blocklist_repo
+                .list_content_identities_for_title(title_id)
+                .await?;
+            identities.insert(title_id.to_string(), loaded);
+        }
+        let identities = &identities[title_id];
+        let size_can_match = |size: u64| {
+            identities
+                .iter()
+                .any(|(_, identity)| identity.size_bytes == size)
+        };
+        if identities.is_empty()
+            || context
+                .payload_size
+                .is_some_and(|size| !size_can_match(size))
+        {
+            return Ok(None);
+        }
+        let recycled_file =
+            crate::recycle_bin::recycled_payload_path(&context.entry_dir, &context.manifest)
+                .await?;
+        let proof = crate::fs_integrity::import_content_proof_async(&recycled_file).await?;
+        Ok(identities
+            .iter()
+            .find(|(_, identity)| crate::media_issues::content_matches_proof(identity, &proof))
+            .map(|(id, _)| id.clone()))
+    }
+
+    /// Refuse restoring an item that matches a bad file unless the operator
+    /// confirmed clearing it. Returns the entry to clear.
+    async fn require_restore_bad_file_confirmation(
         &self,
         actor: &scryer_domain::User,
-        entry_id: &str,
-    ) -> AppResult<String> {
-        self.resolve_restore_recycled_item(actor, entry_id)
+        context: &RestoreRecycledItemContext,
+        clear_bad_file: bool,
+        identities: &mut RestoreBadFileIdentities,
+    ) -> AppResult<Option<String>> {
+        let Some(entry_id) = self.restore_bad_file_match(context, identities).await? else {
+            return Ok(None);
+        };
+        if !clear_bad_file {
+            return Err(AppError::validation_refused_with_facts(
+                crate::error_reasons::media::RESTORE_MATCHES_BAD_FILE,
+                "this recycled file was marked bad for its title; confirm to restore it and clear the mark",
+                vec![crate::RefusalFact::new(
+                    crate::media_issues::BAD_FILE_ENTRY_ID_FACT,
+                    entry_id,
+                )],
+            ));
+        }
+        // Clearing the mark is a title change as well as a restore.
+        self.require_library_permission(
+            actor,
+            &context.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        Ok(Some(entry_id))
+    }
+
+    /// Where a recycled file goes back to.
+    ///
+    /// An episode file of a title laid out by community seasons returns to its
+    /// layout season's folder under the title folder, keeping its name, when
+    /// it was recycled from a season folder of that title folder: the folder
+    /// it left may no longer be where that season sits. Every other file, and
+    /// any entry whose title, episodes or settings cannot be read, returns to
+    /// its original path.
+    async fn recycle_restore_destination(
+        &self,
+        manifest: &crate::recycle_bin::RecycleManifest,
+    ) -> PathBuf {
+        let original_path = manifest.original_path_buf();
+        let (Some(title_id), Some(episode_ids)) = (
+            manifest.title_id.as_deref(),
+            manifest
+                .episode_ids
+                .as_deref()
+                .filter(|episode_ids| !episode_ids.is_empty()),
+        ) else {
+            return original_path;
+        };
+        let Some(file_name) = original_path.file_name().map(ToOwned::to_owned) else {
+            return original_path;
+        };
+        let Ok(Some(title)) = self.services.catalog.titles.get_by_id(title_id).await else {
+            return original_path;
+        };
+        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
+        if numbering != scryer_domain::LibraryNumbering::Community {
+            return original_path;
+        }
+        let Ok(episodes) = self
+            .services
+            .catalog
+            .shows
+            .get_episodes_by_ids(episode_ids)
             .await
-            .map(|context| context.library_id)
+        else {
+            return original_path;
+        };
+        if episodes.len() != episode_ids.len()
+            || episodes.iter().any(|episode| episode.title_id != title.id)
+        {
+            return original_path;
+        }
+        let episode_refs = episodes.iter().collect::<Vec<_>>();
+        let Some(placement) = scryer_domain::layout_placement(numbering, &episode_refs) else {
+            return original_path;
+        };
+        if !matches!(self.resolve_use_season_folders(&title).await, Ok(true)) {
+            return original_path;
+        }
+        let Ok(paths) = crate::import_workflow::resolve_import_paths(self, &title).await else {
+            return original_path;
+        };
+        let title_folder = crate::library::rename::effective_title_folder_path(
+            &paths.media_root,
+            &title,
+            &paths.folder_template,
+            None,
+        );
+        if original_path.parent().and_then(Path::parent) != Some(title_folder.as_path()) {
+            return original_path;
+        }
+        crate::import_workflow::episodic_import_parent_path(
+            &title,
+            true,
+            &title_folder,
+            &paths.season_folder_template,
+            &paths.specials_folder_template,
+            placement.season_number,
+            placement.season_name,
+        )
+        .join(file_name)
     }
 
     async fn resolve_restore_recycled_item(
@@ -2336,7 +2542,7 @@ impl AppUseCase {
                     scryer_domain::LibraryPermission::ManageTitles,
                 )
                 .await?;
-                let original_path = manifest.original_path_buf();
+                let original_path = self.recycle_restore_destination(&manifest).await;
                 let library_roots = recycle_library_root_paths(&library, &roots);
                 if !recycle_restore_destination_is_under_library_roots(
                     &original_path,
@@ -2359,12 +2565,14 @@ impl AppUseCase {
                 .await?;
                 let recycled_file =
                     crate::recycle_bin::recycled_payload_path(&entry_dir, &manifest).await?;
-                crate::recycle_bin::ensure_recycled_restore_source_is_regular(&recycled_file)
-                    .await?;
+                let payload_size =
+                    crate::recycle_bin::ensure_recycled_restore_source(&recycled_file).await?;
 
                 return Ok(RestoreRecycledItemContext {
                     entry_dir,
                     manifest,
+                    restore_destination: original_path,
+                    payload_size,
                     library_id: library.id,
                     library_roots,
                     recycle_config: config,
@@ -2383,6 +2591,7 @@ impl AppUseCase {
         actor: &scryer_domain::User,
         context: RestoreRecycledItemContext,
         conflict_policy: crate::RecycleRestoreConflictPolicy,
+        bad_file: RestoreBadFileCheck,
     ) -> AppResult<bool> {
         // Restoring writes a file back into the title's folder, which an
         // in-flight operation is copying out of (FR-084).
@@ -2393,7 +2602,22 @@ impl AppUseCase {
             )
             .await?;
         }
-        let original_path = context.manifest.original_path_buf();
+        // The confirmation is checked before anything moves. The mark itself
+        // is cleared only once the file is back, so a restore that fails
+        // leaves the file in the bin and still marked bad.
+        let clear_entry = match bad_file {
+            RestoreBadFileCheck::Unchecked { clear } => {
+                self.require_restore_bad_file_confirmation(
+                    actor,
+                    &context,
+                    clear,
+                    &mut RestoreBadFileIdentities::new(),
+                )
+                .await?
+            }
+            RestoreBadFileCheck::Checked { clear_entry } => clear_entry,
+        };
+        let original_path = context.restore_destination.clone();
         crate::folder_ownership::ensure_restore_ownership(
             self,
             context.manifest.title_id.as_deref(),
@@ -2435,6 +2659,10 @@ impl AppUseCase {
                 "failed to remove recycle entry directory after restore"
             );
         }
+        // Cleared before the title is rescanned, so the restored file is not
+        // stamped bad again. A failed clear keeps the mark and is returned
+        // once the file is tracked.
+        let cleared = self.clear_restored_bad_file(actor, clear_entry).await;
         if let Some(title_id) = context.manifest.title_id.as_deref() {
             self.track_restored_recycled_file(
                 actor,
@@ -2446,7 +2674,34 @@ impl AppUseCase {
             )
             .await;
         }
-        Ok(true)
+        cleared.map(|()| true)
+    }
+
+    /// Clear the bad-file entry a confirmed restore matched, recording
+    /// `MediaIssueUnmarked` through the blocklist clear's own path.
+    async fn clear_restored_bad_file(
+        &self,
+        actor: &scryer_domain::User,
+        clear_entry: Option<String>,
+    ) -> AppResult<()> {
+        let Some(blocklist_id) = clear_entry else {
+            return Ok(());
+        };
+        let Some(entry) = self
+            .services
+            .workflow
+            .blocklist_repo
+            .get(&blocklist_id)
+            .await?
+        else {
+            return Ok(());
+        };
+        self.remove_blocklist_entry_and_unmark(
+            actor,
+            &entry,
+            scryer_domain::MediaIssueUnmarkRoute::RecycleRestore,
+        )
+        .await
     }
 
     /// Rescans a restored file's title so the file is tracked again, puts back
@@ -2471,6 +2726,8 @@ impl AppUseCase {
                 .map(|value| value.to_string_lossy().into_owned())
                 .unwrap_or_default(),
             nfo_path: None,
+            // The row carries the size of the file a restored link names, as
+            // an imported link's row does; a dead link has none.
             size_bytes: (Disk::process().follow(restored_to).await.size())
                 .and_then(|len| i64::try_from(len).ok()),
             source_signature_scheme: None,
@@ -2497,7 +2754,7 @@ impl AppUseCase {
             }
         };
         if let Err(error) = self
-            .scan_title_library_with_discovered_files(
+            .scan_title_library_with_restored_files(
                 actor,
                 title.clone(),
                 vec![restored_library_file],
@@ -2534,7 +2791,7 @@ impl AppUseCase {
                 .await;
         }
         let episode_ids = match restored_row.as_ref() {
-            Some(row) => self.restored_file_episode_ids(&title.id, &row.id).await,
+            Some(row) => self.restored_file_episode_ids(&title.id, row).await,
             None => Vec::new(),
         };
 
@@ -2620,32 +2877,30 @@ impl AppUseCase {
         }
     }
 
-    async fn restored_file_episode_ids(&self, title_id: &str, file_id: &str) -> Vec<String> {
+    /// The episodes a restored file of the title holds, read from its own
+    /// episode links. A row that belongs to another title holds none of this
+    /// title's episodes.
+    async fn restored_file_episode_ids(
+        &self,
+        title_id: &str,
+        row: &crate::TitleMediaFile,
+    ) -> Vec<String> {
+        if row.title_id != title_id {
+            return Vec::new();
+        }
         match self
             .services
             .library
             .media_files
-            .list_media_files_for_title(title_id)
+            .score_evaluation_episode_ids(row)
             .await
         {
-            Ok(files) => {
-                let mut episode_ids = Vec::new();
-                for episode_id in files
-                    .into_iter()
-                    .filter(|file| file.id == file_id)
-                    .filter_map(|file| file.episode_id)
-                {
-                    if !episode_ids.contains(&episode_id) {
-                        episode_ids.push(episode_id);
-                    }
-                }
-                episode_ids
-            }
+            Ok(episode_ids) => episode_ids,
             Err(error) => {
                 tracing::warn!(
                     error = %error,
                     title_id,
-                    file_id,
+                    file_id = %row.id,
                     "failed to load episode links of a restored file"
                 );
                 Vec::new()
@@ -2705,6 +2960,7 @@ impl AppUseCase {
             media_row: incumbent
                 .as_ref()
                 .map(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file),
+            link_target: None,
         };
         let displaced = crate::recycle_bin::recycle_file_pending(
             &context.recycle_config,
@@ -2809,6 +3065,7 @@ impl AppUseCase {
         actor: scryer_domain::User,
         entry_ids: Vec<String>,
         conflict_policy: crate::RecycleRestoreConflictPolicy,
+        clear_entries: HashMap<String, String>,
         expected_target_states: HashMap<String, String>,
         _guards: Vec<tokio::sync::OwnedMutexGuard<()>>,
     ) {
@@ -2818,14 +3075,21 @@ impl AppUseCase {
         for (index, entry_id) in entry_ids.iter().enumerate() {
             let result = async {
                 let context = self.resolve_restore_recycled_item(&actor, entry_id).await?;
-                let current = restore_target(&context.manifest.original_path_buf()).await?;
+                let current = restore_target(&context.restore_destination).await?;
                 let current_state = restore_target_fingerprint(current);
                 if expected_target_states.get(entry_id) != Some(&current_state) {
                     return Err(AppError::validation_refused(crate::error_reasons::jobs::RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION, "restore destination changed after confirmation; preview and retry this item"
                             .to_string()));
                 }
-                self.restore_recycled_item_from_context(&actor, context, conflict_policy)
-                    .await
+                self.restore_recycled_item_from_context(
+                    &actor,
+                    context,
+                    conflict_policy,
+                    RestoreBadFileCheck::Checked {
+                        clear_entry: clear_entries.get(entry_id).cloned(),
+                    },
+                )
+                .await
             }
             .await;
             match result {
@@ -3019,9 +3283,22 @@ impl AppUseCase {
         actor_event: DomainEventActor,
         actor: scryer_domain::User,
         entry_id: String,
+        clear_entry: Option<String>,
         _restore_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
-        let result = self.restore_recycled_item(&actor, &entry_id).await;
+        let result = async {
+            let context = self
+                .resolve_restore_recycled_item(&actor, &entry_id)
+                .await?;
+            self.restore_recycled_item_from_context(
+                &actor,
+                context,
+                crate::RecycleRestoreConflictPolicy::KeepBoth,
+                RestoreBadFileCheck::Checked { clear_entry },
+            )
+            .await
+        }
+        .await;
         let (status, summary_text, error_text) = match result {
             Ok(_) => (
                 JobRunStatus::Completed,
