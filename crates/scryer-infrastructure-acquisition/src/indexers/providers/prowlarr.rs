@@ -2246,7 +2246,7 @@ mod tests {
                 ..
             } => {
                 assert_eq!(message, "Prowlarr rate limited the request");
-                assert_eq!(retry_after, Some(Duration::from_secs(120)));
+                assert_eq!(retry_after, Some(Duration::from_mins(2)));
             }
             other => panic!("expected temporary unavailable error, got {other:?}"),
         }
@@ -3871,7 +3871,7 @@ mod tests {
         }
 
         let plan = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             client.enrichment_sync_plan(
                 "parent",
                 &HashSet::from(["7".to_string(), "10".to_string()]),

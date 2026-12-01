@@ -31,7 +31,7 @@ use super::*;
 const BODY: &[u8] = b"synthetic-media-payload-0123456789";
 const ETAG: &str = "\"synthetic-v1\"";
 /// A failure bound only; every wait below ends on a state change.
-const WAIT_BOUND: Duration = Duration::from_secs(60);
+const WAIT_BOUND: Duration = Duration::from_mins(1);
 
 // ---------------------------------------------------------------------------
 // fixtures
@@ -968,7 +968,7 @@ async fn a_paused_download_holds_until_resumed() {
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_bytes(BODY)
-                .set_delay(Duration::from_secs(3600)),
+                .set_delay(Duration::from_hours(1)),
         )
         .up_to_n_times(1)
         .mount(&server)
@@ -1825,7 +1825,7 @@ async fn byte_checkpoints_write_progress_and_structural_checkpoints_write_docume
     // A checkpoint after every byte: each piece of the body is one.
     client
         .engine()
-        .set_checkpoint_cadence(1, Duration::from_secs(3600));
+        .set_checkpoint_cadence(1, Duration::from_hours(1));
     let grab = client
         .submit_download(&request(source(vec![muxed(
             &format!("{base}/media/clip.mp4"),
@@ -1956,7 +1956,7 @@ async fn removing_a_finished_job_removes_only_its_own_progress_file() {
     let client = client(&config);
     client
         .engine()
-        .set_checkpoint_cadence(1, Duration::from_secs(3600));
+        .set_checkpoint_cadence(1, Duration::from_hours(1));
     let grab = client
         .submit_download(&request(source(vec![muxed(
             &format!("{base}/media/clip.mp4"),
@@ -1990,7 +1990,7 @@ async fn removing_a_running_job_removes_its_progress_file_once_its_worker_stops(
     let client = client(&config);
     client
         .engine()
-        .set_checkpoint_cadence(1, Duration::from_secs(3600));
+        .set_checkpoint_cadence(1, Duration::from_hours(1));
     let grab = client
         .submit_download(&request(source(vec![muxed(
             &format!("{base}/media/clip.mp4"),
@@ -2197,7 +2197,7 @@ async fn buffered_bytes_show_live_but_are_recorded_only_after_a_sync() {
     let client = client(&config);
     client
         .engine()
-        .set_checkpoint_cadence(u64::MAX, Duration::from_secs(3600));
+        .set_checkpoint_cadence(u64::MAX, Duration::from_hours(1));
     let grab = client
         .submit_download(&request(source(vec![muxed(
             &format!("{base}/media/clip.mp4"),
@@ -2841,7 +2841,7 @@ async fn transfer_once(
         backoff_unit: Duration::from_millis(1),
         cadence: super::transfer::CheckpointCadence {
             bytes: u64::MAX,
-            interval: Duration::from_secs(3600),
+            interval: Duration::from_hours(1),
         },
         clock: super::transfer::system_clock(),
         media_check: None,

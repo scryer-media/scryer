@@ -14,7 +14,7 @@ use scryer_application::{AppError, torbox_refusal};
 /// Creates TorBox allows per lane in one window.
 pub const TORBOX_HOURLY_CREATE_LIMIT: usize = 60;
 /// The window TorBox counts creates over.
-pub const TORBOX_CREATE_WINDOW: Duration = Duration::from_secs(60 * 60);
+pub const TORBOX_CREATE_WINDOW: Duration = Duration::from_hours(1);
 
 /// Which hourly allowance a create draws on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -217,7 +217,7 @@ mod tests {
         // the window in 3000s.
         assert_eq!(
             budget.wait_before_send(TorboxBudgetLane::UsenetCreate),
-            Some(Duration::from_secs(3000))
+            Some(Duration::from_mins(50))
         );
         clock.advance(Duration::from_secs(2999));
         assert_eq!(
@@ -294,14 +294,14 @@ mod tests {
         let clock = ManualClock::new();
         let budget = TorboxHourlyBudget::with_limit(clock.clone(), 1, TORBOX_CREATE_WINDOW);
         let _counted = budget.reserve(TorboxBudgetLane::UsenetCreate).unwrap();
-        clock.advance(Duration::from_secs(600));
+        clock.advance(Duration::from_mins(10));
         let error = budget
             .reserve(TorboxBudgetLane::UsenetCreate)
             .expect_err("lane is full");
         assert_eq!(error.reason(), Some(torbox_refusal::HOURLY_LIMIT));
         match error {
             AppError::TemporaryUnavailable { retry_after, .. } => {
-                assert_eq!(retry_after, Some(Duration::from_secs(3000)));
+                assert_eq!(retry_after, Some(Duration::from_mins(50)));
             }
             other => panic!("unexpected error: {other:?}"),
         }

@@ -52,7 +52,7 @@ pub(crate) const MAX_LINK_REFRESHES: u32 = 2;
 /// Waits a link source may ask for in a row before the file is given up on.
 pub(crate) const MAX_LINK_WAITS: u32 = 12;
 /// The longest one such wait lasts, whatever the source asked for.
-pub(crate) const MAX_LINK_WAIT: Duration = Duration::from_secs(600);
+pub(crate) const MAX_LINK_WAIT: Duration = Duration::from_mins(10);
 
 /// Operator-tunable limits, adjustable without restarting transfers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -3244,7 +3244,7 @@ mod tests {
             Arc::new(Semaphore::new(1)),
         );
         let result = tokio::time::timeout(
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             client.submit_download(&test_add_request(
                 "scryer-download:00000000-0000-4000-8000-000000000031",
             )),

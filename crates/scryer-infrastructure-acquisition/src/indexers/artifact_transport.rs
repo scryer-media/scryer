@@ -52,7 +52,7 @@ pub struct IndexerArtifactTransport {
 }
 
 const MAX_ARTIFACT_PROXY_CLIENTS: usize = 32;
-const ARTIFACT_PROXY_CLIENT_TTL: Duration = Duration::from_secs(300);
+const ARTIFACT_PROXY_CLIENT_TTL: Duration = Duration::from_mins(5);
 
 struct ArtifactProxyClient {
     revision: String,

@@ -41,11 +41,11 @@ pub(crate) use scryer_application::rss_poll_is_due;
 /// The scheduler honours that one value rather than parsing the env a second
 /// time and risking two answers in one process.
 pub(crate) use scryer_application::rss_target_interval;
-const LOW_QUOTA_RSS_TARGET_INTERVAL: Duration = Duration::from_secs(60 * 60);
-const QUOTA_OBSERVATION_STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
-const EXHAUSTED_QUOTA_PROBE_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
-const SCHEDULER_STATE_RETENTION: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-const SCHEDULER_PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+const LOW_QUOTA_RSS_TARGET_INTERVAL: Duration = Duration::from_hours(1);
+const QUOTA_OBSERVATION_STALE_AFTER: Duration = Duration::from_hours(24);
+const EXHAUSTED_QUOTA_PROBE_AFTER: Duration = Duration::from_hours(6);
+const SCHEDULER_STATE_RETENTION: Duration = Duration::from_hours(24 * 30);
+const SCHEDULER_PRUNE_INTERVAL: Duration = Duration::from_hours(24);
 
 #[derive(Clone, Default)]
 pub struct InMemoryUpstreamScheduler {
@@ -1443,7 +1443,7 @@ fn retry_after_for_deferral(candidate: &SchedulerCandidate) -> Option<Duration> 
     {
         return Some(delay);
     }
-    Some(Duration::from_secs(60))
+    Some(Duration::from_mins(1))
 }
 
 fn candidate_score(candidate: &SchedulerCandidate, now: DateTime<Utc>) -> f64 {
@@ -1576,7 +1576,7 @@ mod tests {
         );
         assert_eq!(
             parse_rss_target_interval(Some("7200")),
-            Duration::from_secs(7200)
+            Duration::from_hours(2)
         );
     }
 
@@ -1599,7 +1599,7 @@ mod tests {
             EXHAUSTED_QUOTA_PROBE_AFTER
         );
 
-        let very_long = Duration::from_secs(12 * 60 * 60);
+        let very_long = Duration::from_hours(12);
         assert_eq!(
             rss_target_interval_for_quota_with_default(very_long, Some(0.9), false),
             very_long
@@ -1663,7 +1663,7 @@ mod tests {
         // shared across tests.
         let dest = DestinationKey::from("interactive-cooldown-bypass.test");
         RateLimitRegistry::indexers()
-            .record_destination_cooldown(&dest, Duration::from_secs(300), RetryAfterSource::Seconds)
+            .record_destination_cooldown(&dest, Duration::from_mins(5), RetryAfterSource::Seconds)
             .await;
 
         let mut interactive = candidate(SchedulerIntent::InteractiveSearch, 10.0);
@@ -2057,7 +2057,7 @@ mod tests {
         candidate.freshness = Some(RssFreshnessContext {
             last_successful_poll_at: Some(now - chrono::Duration::minutes(20)),
             last_attempt_at: Some(now - chrono::Duration::minutes(10)),
-            target_interval: Duration::from_secs(900),
+            target_interval: Duration::from_mins(15),
             latest_safe_poll_at: now + chrono::Duration::minutes(30),
             estimated_feed_depth: Some(100),
             freshness_risk: 0.2,
@@ -2093,7 +2093,7 @@ mod tests {
 
         assert_eq!(entry.deferred_count, 1);
         assert_eq!(entry.rss_last_attempt_at, None);
-        assert_eq!(entry.rss_target_interval, Some(Duration::from_secs(900)));
+        assert_eq!(entry.rss_target_interval, Some(Duration::from_mins(15)));
         assert_eq!(
             entry.rss_latest_safe_poll_at,
             Some(now + chrono::Duration::minutes(30))
@@ -2179,7 +2179,7 @@ mod tests {
                 observed_api_max: None,
                 observed_grab_current: None,
                 observed_grab_max: None,
-                retry_after: Some(Duration::from_secs(60)),
+                retry_after: Some(Duration::from_mins(1)),
                 cooldown_action: RateLimitCooldownAction::RecordFallback,
                 rss_last_seen_release_identity: None,
                 rss_last_seen_release_published_at: None,
@@ -2234,7 +2234,7 @@ mod tests {
                 observed_api_max: None,
                 observed_grab_current: None,
                 observed_grab_max: None,
-                retry_after: Some(Duration::from_secs(60)),
+                retry_after: Some(Duration::from_mins(1)),
                 cooldown_action: RateLimitCooldownAction::AlreadyRecorded,
                 rss_last_seen_release_identity: None,
                 rss_last_seen_release_published_at: None,
@@ -2639,7 +2639,7 @@ mod tests {
         rss.freshness = Some(RssFreshnessContext {
             last_successful_poll_at: None,
             last_attempt_at: None,
-            target_interval: Duration::from_secs(900),
+            target_interval: Duration::from_mins(15),
             latest_safe_poll_at: now,
             estimated_feed_depth: None,
             freshness_risk: 1.0,
@@ -3468,7 +3468,7 @@ mod tests {
         state.rss_cadence.insert(
             rss_key.clone(),
             RssCadenceEntry {
-                target_interval: Some(Duration::from_secs(900)),
+                target_interval: Some(Duration::from_mins(15)),
                 ..RssCadenceEntry::default()
             },
         );
@@ -3481,7 +3481,7 @@ mod tests {
         PersistedDestinationCooldown {
             destination_key: "ashgrove.test".into(),
             cooldown_until: now + chrono::Duration::minutes(10),
-            retry_after: Some(Duration::from_secs(600)),
+            retry_after: Some(Duration::from_mins(10)),
             source: RetryAfterSource::Seconds,
             status_code: Some(429),
             message: None,
