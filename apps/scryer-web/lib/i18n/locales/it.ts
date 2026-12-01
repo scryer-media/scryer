@@ -14570,6 +14570,117 @@ const it: LocaleDictionary = {
     "Poster salvato; arriverà in Plex alla prossima sincronizzazione delle collezioni.",
   "settings.collectionPosters.saveFailed": "Impossibile salvare il poster.",
   "settings.collectionPosters.previewAlt": "Anteprima del poster per {{name}}",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Questo titolo non ha quel profilo qualità, oppure è disattivato per questo titolo.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Questa ricerca non può scegliere un profilo qualità. Usa invece la ricerca interattiva.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Il template di rinomina mette {quality_profile}, o il gruppo facoltativo che lo contiene, subito dopo un punto. Metti invece uno spazio o un trattino prima.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Questa libreria aggiunge profili qualità, quindi il suo template di rinomina deve includere {quality_profile}. Aggiungi il token al template, poi salva di nuovo.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Questi file appartengono a profili qualità diversi del titolo, quindi non si può scegliere un file principale tra loro.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "L'unione porterebbe file di un profilo qualità che la libreria del titolo di destinazione non aggiunge. Aggiungi prima quel profilo qualità alla libreria di destinazione.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Un altro file sul disco ha già il nome che questo file prenderebbe con quel profilo qualità.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Il file è cambiato durante lo spostamento, quindi non è stato spostato nulla. Riprova.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Questo titolo non ha quel profilo qualità, oppure è disattivato per questo titolo.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Rinomina del file non riuscita. Il file è rimasto com'era.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Non è stato possibile pianificare un nome per il file con quel profilo qualità. Controlla il template di rinomina della libreria.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Il file appartiene già a quel profilo qualità.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Quel profilo qualità tiene i suoi file in un'altra cartella radice, e spostarvi i file non è ancora supportato.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Questo file è condiviso con un film collegato di un altro titolo, quindi non può passare a un altro profilo qualità.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Questa libreria aggiunge già quel profilo qualità.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Impossibile trovare quel profilo qualità. Ricarica la pagina e riprova.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "Impossibile trovare la libreria.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Il profilo qualità principale non si può cambiare qui.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Il file sostitutivo appartiene a un profilo qualità diverso da quello del file che sostituirebbe.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "Questo è già il profilo qualità principale della libreria. Scegline un altro.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "I file di ogni profilo qualità stanno nella cartella del titolo, quindi il template di rinomina deve includere {quality_profile} per dar loro nomi propri. Aggiungi il token al template, poi riprova.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Tenere i file di un profilo qualità in un'altra cartella radice non è ancora disponibile.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
+    "Impossibile trovare il titolo.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Quel profilo qualità non è aggiunto alla libreria di questo titolo. Ricarica la pagina e riprova.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Quel profilo qualità non esiste più.",
+  "qualityProfiles.addedFallback": "Profilo qualità aggiuntivo",
+  "qualityProfiles.mainFallback": "Profilo qualità principale",
+  "qualityProfiles.wanted": "Ricercato",
+  "qualityProfiles.noFileYet": "Nessun file per ora.",
+  "qualityProfiles.moveAction": "Sposta in un altro profilo qualità",
+  "qualityProfiles.import.asDownloaded": "Come scaricato",
+  "qualityProfiles.import.fileLabel": "Profilo qualità per {{file}}",
+  "qualityProfiles.library.addLabel": "Aggiungi un profilo qualità",
+  "qualityProfiles.library.empty":
+    "Nessun profilo qualità aggiuntivo. I titoli tengono file solo per il profilo qualità principale.",
+  "qualityProfiles.library.heading": "Profili qualità aggiuntivi",
+  "qualityProfiles.library.help":
+    "I titoli di questa libreria tengono anche un file per ogni profilo qualità aggiunto qui, accanto a quello principale nella cartella del titolo. Il template di rinomina deve includere {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Impossibile caricare i profili qualità aggiuntivi.",
+  "qualityProfiles.library.profileLabel": "Profilo qualità",
+  "qualityProfiles.library.remove": "Rimuovi {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "I titoli smettono di cercare {{name}}. I file già tenuti per esso restano sul disco; non viene eliminato nulla.",
+  "qualityProfiles.library.removeTitle": "Rimuovere questo profilo qualità?",
+  "qualityProfiles.library.saveFailed":
+    "Impossibile salvare i profili qualità aggiuntivi.",
+  "qualityProfiles.merge.blockedHeading":
+    "Questi file appartengono a un profilo qualità che la libreria del titolo di destinazione non aggiunge:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Appartiene a un profilo qualità che la libreria del titolo di destinazione non aggiunge.",
+  "qualityProfiles.merge.unnamedFile": "File senza nome",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Quel profilo qualità aveva già un file principale, quindi questo viene tenuto come aggiuntivo.",
+  "qualityProfiles.move.confirm": "Sposta",
+  "qualityProfiles.move.description":
+    "Scegli a quale profilo qualità appartiene {{file}}. Il file viene rinominato di conseguenza.",
+  "qualityProfiles.move.destination": "Profilo qualità",
+  "qualityProfiles.move.done": "{{file}} ora appartiene a {{name}}.",
+  "qualityProfiles.move.failed": "Impossibile spostare il file.",
+  "qualityProfiles.move.leftPrimary": "{{name}} ora non ha un file principale.",
+  "qualityProfiles.move.nothingDeleted":
+    "Non viene eliminato nulla. Cambiano solo il profilo qualità e il nome di questo file.",
+  "qualityProfiles.move.title": "Sposta in un altro profilo qualità",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Questo titolo non ha il profilo qualità {{name}}, oppure è disattivato per questo titolo.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Questo titolo non ha il profilo qualità {{name}}, oppure è disattivato per questo titolo.",
+  "qualityProfiles.search.label": "Profilo qualità da cercare",
+  "qualityProfiles.title.heading": "Profili qualità",
+  "qualityProfiles.title.help":
+    "Scegli per quali profili qualità aggiunti questo titolo tiene i file. Il profilo qualità principale vale sempre.",
+  "qualityProfiles.title.keepFiles": "Tieni i file per {{name}}",
+  "qualityProfiles.title.ownChoice": "Impostato per questo titolo",
+  "qualityProfiles.title.saveFailed":
+    "Impossibile salvare la scelta del profilo qualità.",
+  "qualityProfiles.title.useLibrary": "Usa l'impostazione della libreria",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Non è stato possibile leggere i nomi dei profili qualità di questo titolo, quindi i suoi file mantengono i nomi attuali.",
+  "settings.renameFunctionQualityProfileTitle": "Profilo qualità",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} è il nome del profilo qualità aggiunto a cui appartiene un file, ed è vuoto per quello principale, quindi il gruppo sparisce dai nomi dei file principali. Le librerie con profili qualità aggiuntivi hanno bisogno di questo token.",
+  "settings.renameTokenQualityProfile":
+    "Profilo qualità (solo profili aggiuntivi)",
+  "wanted.decision.heldForOtherProfile":
+    "Trattenuto per un altro profilo qualità",
 };
 
 export default it;

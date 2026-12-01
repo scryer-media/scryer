@@ -23,6 +23,7 @@ import {
   movieAvailabilityHold,
 } from "@/lib/utils/movie-availability-hold";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
+import { qualityProfileRowLabel } from "@/lib/types/title-quality-profiles";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -162,6 +163,7 @@ function formatWantedDecisionCode(code: string, t: Translate) {
     pending_delay: "wanted.decision.pendingDelay",
     already_active: "wanted.decision.alreadyActive",
     queued_item_blocks_upgrade: "wanted.decision.queuedItemBlocksUpgrade",
+    held_for_other_profile: "wanted.decision.heldForOtherProfile",
     accept_initial: "wanted.decision.acceptInitial",
     accept_upgrade: "wanted.decision.acceptUpgrade",
     reject_insufficient_delta: "wanted.decision.rejectInsufficientDelta",
@@ -231,7 +233,10 @@ function formatWantedEpisodeCode(item: WantedItem): string | null {
 }
 
 function wantedItemSubtitle(item: WantedItem, t: Translate): string {
-  return formatWantedEpisodeCode(item) ?? wantedItemContext(item, t);
+  const subtitle = formatWantedEpisodeCode(item) ?? wantedItemContext(item, t);
+  // A title that keeps files under one quality profile reads as before.
+  const profile = qualityProfileRowLabel(item.qualityProfile, t);
+  return profile ? `${subtitle} · ${profile}` : subtitle;
 }
 
 function statusBadge(status: WantedStatus, t: Translate) {
@@ -275,6 +280,7 @@ function decisionBadge(code: string, t: Translate) {
     pending_delay:
       "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
     already_active: "bg-muted text-muted-foreground",
+    held_for_other_profile: "bg-muted text-muted-foreground",
     download_client_unavailable:
       "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
     repack_group_mismatch:

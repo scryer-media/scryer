@@ -12920,6 +12920,109 @@ const zh_CN: LocaleDictionary = {
     "海报已保存；会在下次合集同步时到达 Plex。",
   "settings.collectionPosters.saveFailed": "无法保存海报。",
   "settings.collectionPosters.previewAlt": "{{name}} 的海报预览",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "此搜索无法选择质量配置文件。请改用手动搜索。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "重命名模板把 {quality_profile} 或包含它的选用分组紧接在点号之后。请改为在它前面加空格或短横线。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "此媒体库添加了质量配置文件，因此其重命名模板必须包含 {quality_profile}。请将该标记加入模板，然后再次保存。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "这些文件属于此作品的不同质量配置文件，因此无法在其中选出一个主要文件。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "此合并会带入目标作品的媒体库未添加的质量配置文件的文件。请先将该质量配置文件添加到目标媒体库。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "磁盘上已有另一个文件使用了此文件在该质量配置文件下会得到的名称。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移动过程中文件发生了变化，因此没有移动任何内容。请重试。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "重命名文件失败。文件保持原样。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "无法为该质量配置文件下的此文件规划名称。请检查媒体库的重命名模板。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "此文件已属于该质量配置文件。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "该质量配置文件将文件存放在另一个根文件夹中，目前尚不支持将文件移动到那里。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "此文件与另一部作品的关联电影共用，因此无法移动到另一个质量配置文件。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "此媒体库已添加该质量配置文件。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "找不到该质量配置文件。请刷新页面后重试。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "找不到媒体库。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "无法在此更改主质量配置文件。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "替换文件所属的质量配置文件与它要替换的文件不同。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "这已经是媒体库的主质量配置文件。请选择其他配置文件。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "每个质量配置文件的文件都位于作品的文件夹中，因此重命名模板必须包含 {quality_profile} 才能让它们各有名称。请将该标记加入模板，然后重试。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "将质量配置文件的文件存放在另一个根文件夹中的功能尚不可用。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "该质量配置文件未添加到此作品的媒体库。请刷新页面后重试。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE": "该质量配置文件已不存在。",
+  "qualityProfiles.addedFallback": "附加质量配置文件",
+  "qualityProfiles.mainFallback": "主质量配置文件",
+  "qualityProfiles.wanted": "想要",
+  "qualityProfiles.noFileYet": "尚无文件。",
+  "qualityProfiles.moveAction": "移动到另一个质量配置文件",
+  "qualityProfiles.import.asDownloaded": "按下载内容",
+  "qualityProfiles.import.fileLabel": "{{file}} 的质量配置文件",
+  "qualityProfiles.library.addLabel": "添加质量配置文件",
+  "qualityProfiles.library.empty":
+    "没有附加质量配置文件。作品只保留主质量配置文件的文件。",
+  "qualityProfiles.library.heading": "附加质量配置文件",
+  "qualityProfiles.library.help":
+    "此媒体库中的作品还会为这里添加的每个质量配置文件各保留一个文件，与主文件一起放在作品的文件夹中。重命名模板必须包含 {quality_profile}。",
+  "qualityProfiles.library.loadFailed": "无法加载附加质量配置文件。",
+  "qualityProfiles.library.profileLabel": "质量配置文件",
+  "qualityProfiles.library.remove": "移除 {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "作品将停止搜索 {{name}}。已为它保留的文件仍留在磁盘上；不会删除任何内容。",
+  "qualityProfiles.library.removeTitle": "要移除此质量配置文件吗？",
+  "qualityProfiles.library.saveFailed": "无法保存附加质量配置文件。",
+  "qualityProfiles.merge.blockedHeading":
+    "这些文件属于目标作品的媒体库未添加的质量配置文件：",
+  "qualityProfiles.merge.planItemBlocked":
+    "属于目标作品的媒体库未添加的质量配置文件。",
+  "qualityProfiles.merge.unnamedFile": "未命名文件",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "该质量配置文件已有主要文件，因此此文件作为附加文件保留。",
+  "qualityProfiles.move.confirm": "移动",
+  "qualityProfiles.move.description":
+    "选择 {{file}} 所属的质量配置文件。文件会相应重命名。",
+  "qualityProfiles.move.destination": "质量配置文件",
+  "qualityProfiles.move.done": "{{file}} 现在属于 {{name}}。",
+  "qualityProfiles.move.failed": "无法移动文件。",
+  "qualityProfiles.move.leftPrimary": "{{name}} 现在没有主要文件。",
+  "qualityProfiles.move.nothingDeleted":
+    "不会删除任何内容。只会更改此文件的质量配置文件和名称。",
+  "qualityProfiles.move.title": "移动到另一个质量配置文件",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
+  "qualityProfiles.search.label": "要搜索的质量配置文件",
+  "qualityProfiles.title.heading": "质量配置文件",
+  "qualityProfiles.title.help":
+    "选择此作品为哪些已添加的质量配置文件保留文件。主质量配置文件始终适用。",
+  "qualityProfiles.title.keepFiles": "为 {{name}} 保留文件",
+  "qualityProfiles.title.ownChoice": "已为此作品设置",
+  "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
+  "qualityProfiles.title.useLibrary": "使用媒体库设置",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "无法读取此作品的质量配置文件名称，因此其文件保留当前名称。",
+  "settings.renameFunctionQualityProfileTitle": "质量配置文件",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} 是文件所属的已添加质量配置文件的名称，主配置文件为空，因此该分组不会出现在主文件名中。带有附加质量配置文件的媒体库需要此标记。",
+  "settings.renameTokenQualityProfile": "质量配置文件（仅限附加配置文件）",
+  "wanted.decision.heldForOtherProfile": "为另一个质量配置文件保留",
 };
 
 export default zh_CN;

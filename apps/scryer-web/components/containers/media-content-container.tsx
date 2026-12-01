@@ -3265,7 +3265,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     }));
     if (
       selectedOverviewTitleRecord &&
-      !visibleTitles.some((title) => title.id === selectedOverviewTitleRecord.id)
+      !visibleTitles.some(
+        (title) => title.id === selectedOverviewTitleRecord.id,
+      )
     ) {
       subjects.push({
         subject: "title",
@@ -3735,6 +3737,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     async (
       title: TitleRecord,
       onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+      qualityProfileKey?: string,
     ) => {
       interactiveSearchAbortRef.current?.abort();
       const abortController = new AbortController();
@@ -3743,7 +3746,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       try {
         const results = await runIterativeReleaseSearch(
           client,
-          { titleId: title.id },
+          {
+            titleId: title.id,
+            ...(qualityProfileKey ? { qualityProfileKey } : {}),
+          },
           {
             signal: abortController.signal,
             onUpdate,

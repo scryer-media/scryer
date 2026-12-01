@@ -14495,6 +14495,117 @@ const nl: LocaleDictionary = {
   "settings.collectionPosters.saveFailed":
     "De poster kon niet worden opgeslagen.",
   "settings.collectionPosters.previewAlt": "Postervoorbeeld voor {{name}}",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Deze zoekopdracht kan geen kwaliteitsprofiel kiezen. Gebruik in plaats daarvan interactief zoeken.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "De template voor hernoemen zet {quality_profile}, of de optionele groep die het bevat, direct na een punt. Zet er in plaats daarvan een spatie of streepje voor.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Deze bibliotheek voegt kwaliteitsprofielen toe, dus de template voor hernoemen moet {quality_profile} bevatten. Voeg het token toe aan de template en sla opnieuw op.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Deze bestanden horen bij verschillende kwaliteitsprofielen van de titel, dus er kan geen primair bestand uit worden gekozen.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Het samenvoegen zou bestanden meebrengen van een kwaliteitsprofiel dat de bibliotheek van de doeltitel niet toevoegt. Voeg dat kwaliteitsprofiel eerst toe aan de doelbibliotheek.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Een ander bestand op de schijf heeft al de naam die dit bestand onder dat kwaliteitsprofiel zou krijgen.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Het bestand veranderde tijdens het verplaatsen, dus er is niets verplaatst. Probeer het opnieuw.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Het hernoemen van het bestand is mislukt. Het bestand is gebleven zoals het was.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Er kon geen naam voor het bestand onder dat kwaliteitsprofiel worden gepland. Controleer de template voor hernoemen van de bibliotheek.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Het bestand hoort al bij dat kwaliteitsprofiel.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Dat kwaliteitsprofiel bewaart zijn bestanden in een andere rootmap, en bestanden daarheen verplaatsen wordt nog niet ondersteund.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Dit bestand wordt gedeeld met een gekoppelde film van een andere titel, dus het kan niet naar een ander kwaliteitsprofiel.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Deze bibliotheek voegt dat kwaliteitsprofiel al toe.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Dat kwaliteitsprofiel is niet gevonden. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "De bibliotheek kon niet worden gevonden.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Het hoofdkwaliteitsprofiel kan hier niet worden gewijzigd.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Het vervangende bestand hoort bij een ander kwaliteitsprofiel dan het bestand dat het zou vervangen.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "Dat is al het hoofdkwaliteitsprofiel van de bibliotheek. Kies een ander.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "De bestanden van elk kwaliteitsprofiel staan in de map van de titel, dus de template voor hernoemen moet {quality_profile} bevatten om ze eigen namen te geven. Voeg het token toe aan de template en probeer het opnieuw.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Bestanden van een kwaliteitsprofiel in een andere rootmap bewaren is nog niet beschikbaar.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
+    "De titel kon niet worden gevonden.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Dat kwaliteitsprofiel is niet toegevoegd aan de bibliotheek van deze titel. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Dat kwaliteitsprofiel bestaat niet meer.",
+  "qualityProfiles.addedFallback": "Extra kwaliteitsprofiel",
+  "qualityProfiles.mainFallback": "Hoofdkwaliteitsprofiel",
+  "qualityProfiles.wanted": "Gezocht",
+  "qualityProfiles.noFileYet": "Nog geen bestand.",
+  "qualityProfiles.moveAction": "Naar ander kwaliteitsprofiel verplaatsen",
+  "qualityProfiles.import.asDownloaded": "Zoals gedownload",
+  "qualityProfiles.import.fileLabel": "Kwaliteitsprofiel voor {{file}}",
+  "qualityProfiles.library.addLabel": "Kwaliteitsprofiel toevoegen",
+  "qualityProfiles.library.empty":
+    "Geen extra kwaliteitsprofielen. Titels bewaren alleen bestanden voor het hoofdkwaliteitsprofiel.",
+  "qualityProfiles.library.heading": "Extra kwaliteitsprofielen",
+  "qualityProfiles.library.help":
+    "Titels in deze bibliotheek bewaren ook een bestand voor elk hier toegevoegd kwaliteitsprofiel, naast het hoofdbestand in de map van de titel. De template voor hernoemen moet {quality_profile} bevatten.",
+  "qualityProfiles.library.loadFailed":
+    "Kan de extra kwaliteitsprofielen niet laden.",
+  "qualityProfiles.library.profileLabel": "Kwaliteitsprofiel",
+  "qualityProfiles.library.remove": "{{name}} verwijderen",
+  "qualityProfiles.library.removeDescription":
+    "Titels zoeken niet meer naar {{name}}. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd.",
+  "qualityProfiles.library.removeTitle": "Dit kwaliteitsprofiel verwijderen?",
+  "qualityProfiles.library.saveFailed":
+    "Kan de extra kwaliteitsprofielen niet opslaan.",
+  "qualityProfiles.merge.blockedHeading":
+    "Deze bestanden horen bij een kwaliteitsprofiel dat de bibliotheek van de doeltitel niet toevoegt:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Hoort bij een kwaliteitsprofiel dat de bibliotheek van de doeltitel niet toevoegt.",
+  "qualityProfiles.merge.unnamedFile": "Naamloos bestand",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Dat kwaliteitsprofiel had al een primair bestand, dus dit bestand wordt als extra bewaard.",
+  "qualityProfiles.move.confirm": "Verplaatsen",
+  "qualityProfiles.move.description":
+    "Kies bij welk kwaliteitsprofiel {{file}} hoort. Het bestand wordt daarop hernoemd.",
+  "qualityProfiles.move.destination": "Kwaliteitsprofiel",
+  "qualityProfiles.move.done": "{{file}} hoort nu bij {{name}}.",
+  "qualityProfiles.move.failed": "Kan het bestand niet verplaatsen.",
+  "qualityProfiles.move.leftPrimary": "{{name}} heeft nu geen primair bestand.",
+  "qualityProfiles.move.nothingDeleted":
+    "Er wordt niets verwijderd. Alleen het kwaliteitsprofiel en de naam van dit bestand veranderen.",
+  "qualityProfiles.move.title": "Naar ander kwaliteitsprofiel verplaatsen",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
+  "qualityProfiles.search.label": "Te zoeken kwaliteitsprofiel",
+  "qualityProfiles.title.heading": "Kwaliteitsprofielen",
+  "qualityProfiles.title.help":
+    "Kies voor welke toegevoegde kwaliteitsprofielen deze titel bestanden bewaart. Het hoofdkwaliteitsprofiel geldt altijd.",
+  "qualityProfiles.title.keepFiles": "Bestanden bewaren voor {{name}}",
+  "qualityProfiles.title.ownChoice": "Ingesteld voor deze titel",
+  "qualityProfiles.title.saveFailed":
+    "Kan de keuze van het kwaliteitsprofiel niet opslaan.",
+  "qualityProfiles.title.useLibrary": "Instelling van de bibliotheek gebruiken",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "De namen van de kwaliteitsprofielen van deze titel konden niet worden gelezen, dus de bestanden houden hun huidige namen.",
+  "settings.renameFunctionQualityProfileTitle": "Kwaliteitsprofiel",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} is de naam van het toegevoegde kwaliteitsprofiel waar een bestand bij hoort, en leeg voor het hoofdprofiel, zodat de groep uit de namen van hoofdbestanden wegvalt. Bibliotheken met extra kwaliteitsprofielen hebben dit token nodig.",
+  "settings.renameTokenQualityProfile":
+    "Kwaliteitsprofiel (alleen extra profielen)",
+  "wanted.decision.heldForOtherProfile":
+    "Vastgehouden voor een ander kwaliteitsprofiel",
 };
 
 export default nl;

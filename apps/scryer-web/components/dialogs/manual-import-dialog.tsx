@@ -1,5 +1,3 @@
-import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
-
 import * as React from "react";
 import { ManualDiscSelectionControl } from "./manual-disc-selection";
 import type { ManualDiscSelection } from "@/lib/utils/manual-import-video-facts";
@@ -34,6 +32,15 @@ import {
   queueManualImportMutation,
 } from "@/lib/graphql/mutations";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  hasAddedQualityProfiles,
+  qualityProfileDisplayName,
+  qualityProfileKeyFromSelectValue,
+  qualityProfileSelectValue,
+  selectableQualityProfiles,
+  type TitleQualityProfile,
+} from "@/lib/types/title-quality-profiles";
+import { qualityProfileRefusalMessage } from "@/lib/utils/quality-profile-refusal";
 import { type ManualImportVideoFacts } from "@/lib/utils/manual-import-video-facts";
 import {
   EpisodeTargetSelect,
@@ -155,6 +162,7 @@ type AvailableSeriesMovie = {
 
 type ManualImportFileMapping = {
   candidateId: string;
+  qualityProfileKey?: string;
   episodeIds?: string[];
   seriesMovieLinkId?: string;
   discSelection?: import("@/lib/utils/manual-import-video-facts").ManualDiscSelection;
@@ -230,6 +238,8 @@ type Props = {
   clientId: string;
   clientType: string;
   downloadClientItemId: string;
+  /** The title's quality profiles; a choice per file appears when it has added ones. */
+  qualityProfiles?: readonly TitleQualityProfile[] | null;
   onImportQueued?: () => void;
 };
 
@@ -242,6 +252,7 @@ export function ManualImportDialog({
   clientId,
   clientType,
   downloadClientItemId,
+  qualityProfiles,
   onImportQueued,
 }: Props) {
   const client = useClient();
@@ -261,6 +272,13 @@ export function ManualImportDialog({
     AvailableSeriesMovie[]
   >([]);
   const [mappings, setMappings] = React.useState<Record<string, string>>({});
+  // A file's quality profile, as a select value; absent keeps the download's.
+  const [profileChoices, setProfileChoices] = React.useState<
+    Record<string, string>
+  >({});
+  const profileOptions = hasAddedQualityProfiles(qualityProfiles)
+    ? selectableQualityProfiles(qualityProfiles)
+    : [];
   const [discSelections, setDiscSelections] = React.useState<
     Record<string, ManualDiscSelection>
   >({});
@@ -353,9 +371,9 @@ export function ManualImportDialog({
       }
 
       setArchivePluginRequired(false);
-      setError(userFacingGraphQlErrorMessage(err, fallback, t));
+      setError(qualityProfileRefusalMessage(err, qualityProfiles, fallback, t));
     },
-    [t],
+    [qualityProfiles, t],
   );
 
   const openArchivePluginSettings = React.useCallback(() => {
@@ -423,6 +441,7 @@ export function ManualImportDialog({
       setEpisodes([]);
       setSeriesMovies([]);
       setMappings({});
+      setProfileChoices({});
       setDiscSelections({});
       setSelectedRows(new Set());
       setRowFilterText("");
@@ -524,13 +543,26 @@ export function ManualImportDialog({
     const fileMappings = Object.entries(mappings)
       .filter(([, target]) => target !== UNASSIGNED)
       .flatMap<ManualImportFileMapping>(([candidateId, target]) => {
+        const choice = profileChoices[candidateId];
+        // No choice keeps the profile the download was grabbed for.
+        const profile = choice
+          ? { qualityProfileKey: qualityProfileKeyFromSelectValue(choice) }
+          : {};
         if (target === "__disc__" && discSelections[candidateId]) {
-          return [{ candidateId, discSelection: discSelections[candidateId] }];
+          return [
+            {
+              candidateId,
+              discSelection: discSelections[candidateId],
+              ...profile,
+            },
+          ];
         }
-        if (target === "__movie__") return [{ candidateId }];
+        if (target === "__movie__") return [{ candidateId, ...profile }];
         if (target.startsWith(EPISODE_TARGET_PREFIX)) {
           const episodeIds = episodeTargetIds(target);
-          return episodeIds.length > 0 ? [{ candidateId, episodeIds }] : [];
+          return episodeIds.length > 0
+            ? [{ candidateId, episodeIds, ...profile }]
+            : [];
         }
         if (target.startsWith(SERIES_MOVIE_TARGET_PREFIX)) {
           return [
@@ -539,6 +571,7 @@ export function ManualImportDialog({
               seriesMovieLinkId: target.slice(
                 SERIES_MOVIE_TARGET_PREFIX.length,
               ),
+              ...profile,
             },
           ];
         }
@@ -570,6 +603,7 @@ export function ManualImportDialog({
   }, [
     client,
     mappings,
+    profileChoices,
     discSelections,
     onImportQueued,
     onOpenChange,
@@ -919,6 +953,41 @@ export function ManualImportDialog({
                               onChange={handleMappingChange}
                             />
                           )}
+                          {profileOptions.length > 0 ? (
+                            <select
+                              id={selectorId(
+                                "activity-manual-import-quality-profile",
+                                file.candidateId,
+                              )}
+                              aria-label={t(
+                                "qualityProfiles.import.fileLabel",
+                                { file: file.fileName },
+                              )}
+                              className="mt-1 w-full rounded border bg-background p-2 text-sm"
+                              value={profileChoices[file.candidateId] ?? ""}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setProfileChoices((previous) => {
+                                  const next = { ...previous };
+                                  if (value) next[file.candidateId] = value;
+                                  else delete next[file.candidateId];
+                                  return next;
+                                });
+                              }}
+                            >
+                              <option value="">
+                                {t("qualityProfiles.import.asDownloaded")}
+                              </option>
+                              {profileOptions.map((profile) => (
+                                <option
+                                  key={profile.key}
+                                  value={qualityProfileSelectValue(profile.key)}
+                                >
+                                  {qualityProfileDisplayName(profile, t)}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
                           {(() => {
                             const estimate = currentManualImportVerdict(
                               verdicts[file.candidateId],

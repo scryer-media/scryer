@@ -1,5 +1,6 @@
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
+import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
 
 /** Coarse error families from current producer and inventory metadata. */
@@ -35,6 +36,10 @@ const GROUPS: readonly {
   },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(MEDIA_REFUSAL_KEYS) },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(FILM_LINK_REFUSAL_KEYS) },
+  {
+    codes: ["VALIDATION_ERROR"],
+    reasons: Object.keys(QUALITY_PROFILE_REFUSAL_KEYS),
+  },
   ...Object.entries(TORBOX_REFUSAL_CODES).map(([reason, code]) => ({
     codes: [code],
     reasons: [reason],

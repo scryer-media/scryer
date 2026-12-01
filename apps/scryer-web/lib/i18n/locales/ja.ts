@@ -14374,6 +14374,118 @@ const ja: LocaleDictionary = {
     "ポスターを保存しました。次のコレクション同期で Plex に反映されます。",
   "settings.collectionPosters.saveFailed": "ポスターを保存できませんでした。",
   "settings.collectionPosters.previewAlt": "{{name}} のポスターのプレビュー",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "この検索では品質プロファイルを選べません。代わりにインタラクティブ検索を使ってください。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "リネームテンプレートで {quality_profile}、またはそれを含む省略可能なグループがドットの直後に置かれています。代わりに前にスペースかダッシュを入れてください。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "このライブラリは品質プロファイルを追加しているため、リネームテンプレートに {quality_profile} が必要です。テンプレートにトークンを追加してから、もう一度保存してください。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "これらのファイルはタイトルの異なる品質プロファイルに属しているため、その中からプライマリファイルを1つ選ぶことはできません。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "この統合では、移動先タイトルのライブラリが追加していない品質プロファイルのファイルが持ち込まれます。先にその品質プロファイルを移動先のライブラリに追加してください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "その品質プロファイルでこのファイルが付くはずの名前は、ディスク上の別のファイルがすでに使っています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移動中にファイルが変更されたため、何も移動されませんでした。もう一度お試しください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "ファイルの名前変更に失敗しました。ファイルは元のままです。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "その品質プロファイルでのファイル名を決められませんでした。ライブラリのリネームテンプレートを確認してください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "このファイルはすでにその品質プロファイルに属しています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "その品質プロファイルは別のルートフォルダにファイルを置くため、そこへのファイル移動はまだサポートされていません。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "このファイルは別のタイトルのリンクされた映画と共有されているため、別の品質プロファイルに移動できません。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "このライブラリはすでにその品質プロファイルを追加しています。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "その品質プロファイルが見つかりませんでした。ページを再読み込みしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "ライブラリが見つかりませんでした。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "メインの品質プロファイルはここでは変更できません。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "置き換え用のファイルは、置き換え対象のファイルとは別の品質プロファイルに属しています。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "それはすでにライブラリのメインの品質プロファイルです。別のものを選んでください。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "各品質プロファイルのファイルはタイトルのフォルダに置かれるため、それぞれに固有の名前を付けるにはリネームテンプレートに {quality_profile} が必要です。テンプレートにトークンを追加してから、もう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "品質プロファイルのファイルを別のルートフォルダに置く機能はまだ利用できません。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
+    "タイトルが見つかりませんでした。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "その品質プロファイルはこのタイトルのライブラリに追加されていません。ページを再読み込みしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "その品質プロファイルはもう存在しません。",
+  "qualityProfiles.addedFallback": "追加の品質プロファイル",
+  "qualityProfiles.mainFallback": "メインの品質プロファイル",
+  "qualityProfiles.wanted": "未取得",
+  "qualityProfiles.noFileYet": "まだファイルはありません。",
+  "qualityProfiles.moveAction": "別の品質プロファイルに移動",
+  "qualityProfiles.import.asDownloaded": "ダウンロード時のまま",
+  "qualityProfiles.import.fileLabel": "{{file}} の品質プロファイル",
+  "qualityProfiles.library.addLabel": "品質プロファイルを追加",
+  "qualityProfiles.library.empty":
+    "追加の品質プロファイルはありません。タイトルはメインの品質プロファイルのファイルだけを保持します。",
+  "qualityProfiles.library.heading": "追加の品質プロファイル",
+  "qualityProfiles.library.help":
+    "このライブラリのタイトルは、ここで追加した品質プロファイルごとにもファイルを1つ保持し、タイトルのフォルダでメインのファイルの隣に置きます。リネームテンプレートに {quality_profile} が必要です。",
+  "qualityProfiles.library.loadFailed":
+    "追加の品質プロファイルを読み込めませんでした。",
+  "qualityProfiles.library.profileLabel": "品質プロファイル",
+  "qualityProfiles.library.remove": "{{name}} を削除",
+  "qualityProfiles.library.removeDescription":
+    "タイトルは {{name}} の検索をやめます。すでに保持しているファイルはディスクに残り、何も削除されません。",
+  "qualityProfiles.library.removeTitle": "この品質プロファイルを外しますか？",
+  "qualityProfiles.library.saveFailed":
+    "追加の品質プロファイルを保存できませんでした。",
+  "qualityProfiles.merge.blockedHeading":
+    "これらのファイルは、移動先タイトルのライブラリが追加していない品質プロファイルに属しています:",
+  "qualityProfiles.merge.planItemBlocked":
+    "移動先タイトルのライブラリが追加していない品質プロファイルに属しています。",
+  "qualityProfiles.merge.unnamedFile": "名前のないファイル",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "その品質プロファイルにはすでにプライマリファイルがあったため、このファイルは追加として保持されます。",
+  "qualityProfiles.move.confirm": "移動",
+  "qualityProfiles.move.description":
+    "{{file}} が属する品質プロファイルを選んでください。ファイル名はそれに合わせて変更されます。",
+  "qualityProfiles.move.destination": "品質プロファイル",
+  "qualityProfiles.move.done":
+    "{{file}} は {{name}} に属するようになりました。",
+  "qualityProfiles.move.failed": "ファイルを移動できませんでした。",
+  "qualityProfiles.move.leftPrimary":
+    "{{name}} には現在プライマリファイルがありません。",
+  "qualityProfiles.move.nothingDeleted":
+    "何も削除されません。変わるのはこのファイルの品質プロファイルと名前だけです。",
+  "qualityProfiles.move.title": "別の品質プロファイルに移動",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
+  "qualityProfiles.search.label": "検索する品質プロファイル",
+  "qualityProfiles.title.heading": "品質プロファイル",
+  "qualityProfiles.title.help":
+    "このタイトルがファイルを保持する追加の品質プロファイルを選んでください。メインの品質プロファイルは常に適用されます。",
+  "qualityProfiles.title.keepFiles": "{{name}} のファイルを保持",
+  "qualityProfiles.title.ownChoice": "このタイトルで設定済み",
+  "qualityProfiles.title.saveFailed":
+    "品質プロファイルの選択を保存できませんでした。",
+  "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "このタイトルの品質プロファイル名を読み取れなかったため、ファイルは現在の名前のままです。",
+  "settings.renameFunctionQualityProfileTitle": "品質プロファイル",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} はファイルが属する追加の品質プロファイルの名前で、メインでは空になるため、メインのファイル名からはグループが消えます。追加の品質プロファイルがあるライブラリにはこのトークンが必要です。",
+  "settings.renameTokenQualityProfile":
+    "品質プロファイル（追加プロファイルのみ）",
+  "wanted.decision.heldForOtherProfile": "別の品質プロファイルのために保留中",
 };
 
 export default ja;

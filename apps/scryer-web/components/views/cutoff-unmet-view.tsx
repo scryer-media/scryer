@@ -37,6 +37,10 @@ import type {
 import type { ViewId } from "@/components/root/types";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { FacetGate } from "@/lib/facets/use-facets";
+import {
+  qualityProfileRowLabel,
+  type QualityProfileAssignment,
+} from "@/lib/types/title-quality-profiles";
 
 export type CutoffUnmetItem = {
   titleId: string;
@@ -54,6 +58,8 @@ export type CutoffUnmetItem = {
   convergenceState: ConvergenceState;
   indexersCovered: number;
   indexersRouted: number;
+  /** The quality profile the row upgrades. */
+  qualityProfile?: QualityProfileAssignment | null;
 };
 
 type CutoffUnmetViewState = {
@@ -83,7 +89,10 @@ type CutoffUnmetViewState = {
 };
 
 function cutoffItemKey(item: CutoffUnmetItem) {
-  return item.episodeId?.trim() || item.titleId;
+  // A title with more than one quality profile has a row for each.
+  const profileKey = item.qualityProfile?.key;
+  const scopeKey = item.episodeId?.trim() || item.titleId;
+  return profileKey ? `${scopeKey}:${profileKey}` : scopeKey;
 }
 
 function cutoffEpisodeCode(item: CutoffUnmetItem): string | null {
@@ -150,6 +159,8 @@ function qualityBadge(tier: string, variant: "current" | "target") {
 }
 
 function TitleCell({ item }: { item: CutoffUnmetItem }) {
+  const t = useTranslate();
+  const profileLabel = qualityProfileRowLabel(item.qualityProfile, t);
   const titleHref = cutoffOverviewHref(item, false);
   const episodeHref = cutoffOverviewHref(item, true);
   const episodeCode = cutoffEpisodeCode(item);
@@ -179,6 +190,11 @@ function TitleCell({ item }: { item: CutoffUnmetItem }) {
             {episodeCode}
           </span>
         )
+      ) : null}
+      {profileLabel ? (
+        <span className="block text-xs text-muted-foreground">
+          {profileLabel}
+        </span>
       ) : null}
     </div>
   );

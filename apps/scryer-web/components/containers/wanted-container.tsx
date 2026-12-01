@@ -99,7 +99,18 @@ function storeAcquisitionSearchJobId(id: string | null) {
 }
 
 function cutoffItemKey(item: CutoffUnmetItem) {
-  return item.episodeId?.trim() || item.titleId;
+  // A title with more than one quality profile has a row for each.
+  const profileKey = item.qualityProfile?.key;
+  const scopeKey = item.episodeId?.trim() || item.titleId;
+  return profileKey ? `${scopeKey}:${profileKey}` : scopeKey;
+}
+
+/** The search input naming a row's added quality profile; empty for the main one. */
+function cutoffQualityProfileInput(item: CutoffUnmetItem): {
+  qualityProfileKey?: string;
+} {
+  const key = item.qualityProfile?.key;
+  return key ? { qualityProfileKey: key } : {};
 }
 
 function cutoffConflictMessage(item: CutoffUnmetItem) {
@@ -645,6 +656,7 @@ export const WantedContainer = memo(function WantedContainer({
       facet?: string | null;
       libraryIds?: string[] | null;
       wantedItemId?: string;
+      qualityProfileKey?: string;
     }) => {
       setSearchJobStarting(true);
       try {
@@ -835,6 +847,7 @@ export const WantedContainer = memo(function WantedContainer({
           wantedItemId: episodeId
             ? `episode:${episodeId}`
             : `title:${item.titleId}`,
+          ...cutoffQualityProfileInput(item),
         });
       } finally {
         // Only this row's flag: a search started since keeps its own.
@@ -881,6 +894,7 @@ export const WantedContainer = memo(function WantedContainer({
               titleId: item.titleId,
               season,
               episode,
+              ...cutoffQualityProfileInput(item),
             },
             { onUpdate, onError },
           );
@@ -895,7 +909,7 @@ export const WantedContainer = memo(function WantedContainer({
         } else {
           const results = await runIterativeReleaseSearch(
             client,
-            { titleId: item.titleId },
+            { titleId: item.titleId, ...cutoffQualityProfileInput(item) },
             { onUpdate, onError },
           );
           setCutoffSearchResultsByItemId((current) => ({

@@ -419,6 +419,7 @@ export const TITLE_MEDIA_FILE_FIELDS = `
       sizeBytes
       qualityLabel
       scanStatus
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       createdAt
       videoCodec
       videoWidth
@@ -493,6 +494,7 @@ export const TITLE_MEDIA_FILE_SCORE_FIELDS = `
 
 const WANTED_ITEM_FIELDS = `
       id
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       titleId
       titleName
       libraryId
@@ -726,6 +728,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
       minimumAvailability
     }
     qualityProfileId
+    qualityProfiles { key isMain qualityProfileId qualityProfileName origin enabled hasTitleChoice }
     requiredAudioLanguagesOverride
     effectiveRequiredAudioLanguages
     inheritsRequiredAudioLanguages
@@ -794,6 +797,7 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     network
     metadataFetchedAt
     qualityProfileId
+    qualityProfiles { key isMain qualityProfileId qualityProfileName origin enabled hasTitleChoice }
     qualityTier
     effectiveRequiredAudioLanguages
     inheritsRequiredAudioLanguages
@@ -1949,6 +1953,14 @@ export const mediaRequestRequesterLibrariesQuery = `query MediaRequestRequesterL
       path
       isDefault
     }
+  }
+}`;
+
+export const libraryAddedQualityProfilesQuery = `query LibraryAddedQualityProfiles($libraryId: ID!) {
+  libraryAddedQualityProfiles(libraryId: $libraryId) {
+    key
+    qualityProfileId
+    qualityProfileName
   }
 }`;
 
@@ -3234,6 +3246,7 @@ export const cutoffUnmetTitlesPageQuery = `query CutoffUnmetTitlesPage($facet: M
       convergenceState
       indexersCovered
       indexersRouted
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
     }
     totalCount
     hasMore
@@ -4173,6 +4186,7 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
         decisionCode
         createdAt
       }
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       mismatchRecoveryEligible
       convergenceState
       indexersCovered
@@ -5855,6 +5869,11 @@ export const locationOperationPreviewQuery = `query LocationOperationPreview($in
       }
       historyRowsCarried
       sourceRecordsDropped
+      qualityProfileBlocks {
+        fileId
+        fileName
+        reasonCode
+      }
     }
   }
 }`;

@@ -12913,6 +12913,108 @@ const zh_HK: LocaleDictionary = {
     "海報已儲存；會在下次合集同步時送達 Plex。",
   "settings.collectionPosters.saveFailed": "無法儲存海報。",
   "settings.collectionPosters.previewAlt": "{{name}} 的海報預覽",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "此作品沒有該質素設定檔，或該質素設定檔已對此作品關閉。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "此搜尋無法選擇質素設定檔。請改用手動搜尋。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "重命名模板把 {quality_profile} 或包含它的可選分組緊接在點號之後。請改為在它前面加空格或短橫線。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "此媒體庫加入了質素設定檔，因此其重命名模板必須包含 {quality_profile}。請將該標記加入模板，然後再次儲存。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "這些檔案屬於此作品的不同質素設定檔，因此無法在其中選出一個主要檔案。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "此合併會帶入目標作品的媒體庫未加入的質素設定檔的檔案。請先將該質素設定檔加入目標媒體庫。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "磁碟上已有另一個檔案使用了此檔案在該質素設定檔下會得到的名稱。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移動期間檔案有所變更，因此沒有移動任何內容。請重試。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "此作品沒有該質素設定檔，或該質素設定檔已對此作品關閉。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "重命名檔案失敗。檔案保持原狀。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "無法為該質素設定檔下的此檔案規劃名稱。請檢查媒體庫的重命名模板。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "此檔案已屬於該質素設定檔。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "該質素設定檔將檔案存放在另一個根資料夾中，目前尚未支援將檔案移動到那裡。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "此檔案與另一部作品的連結電影共用，因此無法移動到另一個質素設定檔。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "此媒體庫已加入該質素設定檔。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "找不到該質素設定檔。請重新載入頁面後重試。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED": "無法在此更改主質素設定檔。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "替換檔案所屬的質素設定檔與它要替換的檔案不同。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "這已經是媒體庫的主質素設定檔。請選擇其他設定檔。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "每個質素設定檔的檔案都位於作品的資料夾中，因此重命名模板必須包含 {quality_profile} 才能讓它們各有名稱。請將該標記加入模板，然後重試。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "將質素設定檔的檔案存放在另一個根資料夾中的功能尚未提供。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "該質素設定檔未加入此作品的媒體庫。請重新載入頁面後重試。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE": "該質素設定檔已不存在。",
+  "qualityProfiles.addedFallback": "附加質素設定檔",
+  "qualityProfiles.mainFallback": "主質素設定檔",
+  "qualityProfiles.wanted": "想要",
+  "qualityProfiles.noFileYet": "尚未有檔案。",
+  "qualityProfiles.moveAction": "移動到另一個質素設定檔",
+  "qualityProfiles.import.asDownloaded": "按下載內容",
+  "qualityProfiles.import.fileLabel": "{{file}} 的質素設定檔",
+  "qualityProfiles.library.addLabel": "加入質素設定檔",
+  "qualityProfiles.library.empty":
+    "沒有附加質素設定檔。作品只保留主質素設定檔的檔案。",
+  "qualityProfiles.library.heading": "附加質素設定檔",
+  "qualityProfiles.library.help":
+    "此媒體庫中的作品亦會為這裡加入的每個質素設定檔各保留一個檔案，與主檔案一起放在作品的資料夾中。重命名模板必須包含 {quality_profile}。",
+  "qualityProfiles.library.loadFailed": "無法載入附加質素設定檔。",
+  "qualityProfiles.library.profileLabel": "質素設定檔",
+  "qualityProfiles.library.remove": "移除 {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "作品將停止搜尋 {{name}}。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
+  "qualityProfiles.library.removeTitle": "要移除此質素設定檔嗎？",
+  "qualityProfiles.library.saveFailed": "無法儲存附加質素設定檔。",
+  "qualityProfiles.merge.blockedHeading":
+    "這些檔案屬於目標作品的媒體庫未加入的質素設定檔：",
+  "qualityProfiles.merge.planItemBlocked":
+    "屬於目標作品的媒體庫未加入的質素設定檔。",
+  "qualityProfiles.merge.unnamedFile": "未命名檔案",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "該質素設定檔已有主要檔案，因此此檔案作為附加檔案保留。",
+  "qualityProfiles.move.confirm": "移動",
+  "qualityProfiles.move.description":
+    "選擇 {{file}} 所屬的質素設定檔。檔案會相應重命名。",
+  "qualityProfiles.move.destination": "質素設定檔",
+  "qualityProfiles.move.done": "{{file}} 現在屬於 {{name}}。",
+  "qualityProfiles.move.failed": "無法移動檔案。",
+  "qualityProfiles.move.leftPrimary": "{{name}} 現在沒有主要檔案。",
+  "qualityProfiles.move.nothingDeleted":
+    "不會刪除任何內容。只會更改此檔案的質素設定檔和名稱。",
+  "qualityProfiles.move.title": "移動到另一個質素設定檔",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "此作品沒有質素設定檔 {{name}}，或該質素設定檔已對此作品關閉。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "此作品沒有質素設定檔 {{name}}，或該質素設定檔已對此作品關閉。",
+  "qualityProfiles.search.label": "要搜尋的質素設定檔",
+  "qualityProfiles.title.heading": "質素設定檔",
+  "qualityProfiles.title.help":
+    "選擇此作品為哪些已加入的質素設定檔保留檔案。主質素設定檔一律適用。",
+  "qualityProfiles.title.keepFiles": "為 {{name}} 保留檔案",
+  "qualityProfiles.title.ownChoice": "已為此作品設定",
+  "qualityProfiles.title.saveFailed": "無法儲存質素設定檔選擇。",
+  "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "無法讀取此作品的質素設定檔名稱，因此其檔案保留目前名稱。",
+  "settings.renameFunctionQualityProfileTitle": "質素設定檔",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} 是檔案所屬的已加入質素設定檔的名稱，主設定檔則為空，因此該分組不會出現在主檔案名稱中。設有附加質素設定檔的媒體庫需要此標記。",
+  "settings.renameTokenQualityProfile": "質素設定檔（只限附加設定檔）",
+  "wanted.decision.heldForOtherProfile": "為另一個質素設定檔保留",
 };
 
 export default zh_HK;
