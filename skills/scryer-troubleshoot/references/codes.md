@@ -59,6 +59,8 @@ Format: code: meaning → usual next look.
 - `queued_better_or_equal`: better or equal release downloading → queue
 - `queued_item_blocks_upgrade`: a better release waits until the worse one
   still in the client queue finishes or is removed → queue; expected
+- `held_for_other_profile`: the same release is already held for another
+  quality profile of the title, so it is not fetched twice → expected
 - `db_blocklisted`: blocklisted after an earlier failure → title history
   `BLOCKLISTED`
 - `pending_delay`: eligible but held by a delay profile → pending releases,
