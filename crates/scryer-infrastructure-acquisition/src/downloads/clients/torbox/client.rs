@@ -2820,15 +2820,36 @@ impl DownloadClient for TorboxDownloadClient {
             .collect())
     }
 
+    /// Pauses the local fetch while it runs, or a usenet download TorBox
+    /// still works on. Nothing else can be paused: TorBox offers no pause
+    /// for torrents, so a finished torrent it seeds cannot be stopped here.
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         let record = self.known_record(id).await?;
+        let unsupported = || {
+            AppError::validation_refused(
+                torbox_refusal::ACTION_UNSUPPORTED,
+                "TorBox cannot pause this download at this stage",
+            )
+        };
         match (
             record.phase,
             record.engine_job_id.as_deref(),
             record.torbox_id,
         ) {
+            (TorboxJobPhase::Fetching, _, _) if record.fetch_completed => Err(unsupported()),
+            // A fetch that has ended, or that the engine has forgotten,
+            // has nothing left to pause.
             (TorboxJobPhase::Fetching, Some(engine_id), _) => {
-                self.runtime.engine.pause(engine_id).await
+                self.runtime.engine.pause(engine_id).await.map_err(|error| {
+                    if error.reason()
+                        == Some(crate::error_reasons::ACQUISITION_DOWNLOAD_NOT_PAUSABLE)
+                        || is_engine_not_found(&error)
+                    {
+                        unsupported()
+                    } else {
+                        error
+                    }
+                })
             }
             (TorboxJobPhase::Remote, _, Some(torbox_id))
                 if record.kind == TorboxItemKind::Usenet =>
@@ -2839,10 +2860,7 @@ impl DownloadClient for TorboxDownloadClient {
                     .await
                     .map_err(TorboxError::into_app_error)
             }
-            _ => Err(AppError::validation_refused(
-                torbox_refusal::ACTION_UNSUPPORTED,
-                "TorBox cannot pause this download at this stage",
-            )),
+            _ => Err(unsupported()),
         }
     }
 

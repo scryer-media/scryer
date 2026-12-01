@@ -1155,6 +1155,13 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     runtime.poll_once().await.unwrap();
     let done = wait_for_engine_job(&runtime, &finished.id, |job| job.state.is_terminal()).await;
     assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    assert!(!record_of(&runtime, &finished.id).await.fetch_completed);
+    let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(torbox_refusal::ACTION_UNSUPPORTED),
+        "the engine's refusal to pause a completed fetch is TorBox's"
+    );
     let queue = client.list_queue().await.unwrap();
     let history = client.list_history().await.unwrap();
     let capability = |id: &str| {
@@ -1177,6 +1184,13 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
         "a finished fetch has nothing left to pause or resume"
     );
     let refusal = client.pause_queue_item(&torrent.id).await.unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(torbox_refusal::ACTION_UNSUPPORTED)
+    );
+    // A finished torrent TorBox seeds cannot be stopped by pausing the
+    // finished fetch; the refusal says so instead of an engine error.
+    let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
     assert_eq!(
         refusal.validation_reason(),
         Some(torbox_refusal::ACTION_UNSUPPORTED)
