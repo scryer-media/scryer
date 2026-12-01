@@ -611,7 +611,7 @@ fn wait_for_local_backend(
     signal_forwarder: &SignalForwarder,
 ) -> Result<BackendStartupOutcome> {
     let address = format!("127.0.0.1:{port}");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_mins(3);
     while std::time::Instant::now() < deadline {
         if signal_forwarder.shutdown_requested() {
             return Ok(BackendStartupOutcome::Interrupted);
@@ -965,7 +965,7 @@ fn reset_serve_postgres(ctx: &TaskContext, config: &ServePostgresConfig) -> Resu
 }
 
 fn wait_for_serve_postgres(ctx: &TaskContext, config: &ServePostgresConfig) -> Result<()> {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_mins(1);
     while std::time::Instant::now() < deadline {
         if matches!(
             docker_inspect_state(&config.container_name)?.as_deref(),
