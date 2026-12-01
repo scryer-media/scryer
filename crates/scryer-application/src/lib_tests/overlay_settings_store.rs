@@ -1,5 +1,6 @@
-//! A poster overlay service whose store holds only the settings, for tests
-//! that read whether posters show lifecycle deletion dates.
+//! A poster overlay service whose store holds only the settings and the push
+//! switches, for tests that read whether posters show lifecycle deletion
+//! dates and whether anything is pushed to.
 
 use std::sync::Mutex;
 
@@ -12,6 +13,8 @@ use crate::overlays::*;
 pub(crate) struct SettingsOnlyOverlayStore {
     pub(crate) settings: Mutex<PosterOverlaySettings>,
     pub(crate) settings_reads: std::sync::atomic::AtomicUsize,
+    pub(crate) push_connections: Mutex<Vec<PosterPushConnection>>,
+    pub(crate) push_connection_reads: std::sync::atomic::AtomicUsize,
 }
 
 /// Overlay services over `store`, with an engine that is never called.
@@ -19,6 +22,155 @@ pub(crate) fn settings_only_overlays(
     store: std::sync::Arc<SettingsOnlyOverlayStore>,
 ) -> AppPosterOverlayServices {
     AppPosterOverlayServices::new(store, std::sync::Arc::new(UnusedOverlayEngine))
+}
+
+/// [`settings_only_overlays`] able to push to `connections` through a
+/// Jellyfin client that is never called.
+pub(crate) fn settings_only_overlays_pushing(
+    store: std::sync::Arc<SettingsOnlyOverlayStore>,
+    connections: Vec<scryer_domain::MediaServerConnection>,
+) -> AppPosterOverlayServices {
+    settings_only_overlays(store).with_jellyfin(
+        std::sync::Arc::new(ListedConnections(connections)),
+        std::sync::Arc::new(UnusedJellyfin),
+    )
+}
+
+/// An enabled Jellyfin connection with a key, which posters can be pushed to.
+pub(crate) fn pushable_jellyfin(id: &str) -> scryer_domain::MediaServerConnection {
+    let now = chrono::Utc::now();
+    scryer_domain::MediaServerConnection {
+        id: id.to_string(),
+        provider: scryer_domain::MediaServerProvider::Jellyfin,
+        display_name: "Fixture Jellyfin".into(),
+        base_url: "http://jellyfin.fixture:8096".into(),
+        external_url: None,
+        enabled: true,
+        login_enabled: false,
+        linking_enabled: false,
+        auto_add_enabled: false,
+        default_app_permissions: Default::default(),
+        default_library_grants: Vec::new(),
+        machine_id: None,
+        api_key: Some("fixture-key".into()),
+        emby_server_id: None,
+        emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
+        path_mappings: Vec::new(),
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+struct ListedConnections(Vec<scryer_domain::MediaServerConnection>);
+
+#[async_trait]
+impl crate::MediaServerConnectionRepository for ListedConnections {
+    async fn list(
+        &self,
+        _: Option<scryer_domain::MediaServerProvider>,
+    ) -> AppResult<Vec<scryer_domain::MediaServerConnection>> {
+        Ok(self.0.clone())
+    }
+
+    async fn get_by_id(&self, id: &str) -> AppResult<Option<scryer_domain::MediaServerConnection>> {
+        Ok(self
+            .0
+            .iter()
+            .find(|connection| connection.id == id)
+            .cloned())
+    }
+
+    async fn create(
+        &self,
+        _: scryer_domain::MediaServerConnection,
+    ) -> AppResult<scryer_domain::MediaServerConnection> {
+        unimplemented!("connections are fixed")
+    }
+
+    async fn update(
+        &self,
+        _: scryer_domain::MediaServerConnection,
+    ) -> AppResult<scryer_domain::MediaServerConnection> {
+        unimplemented!("connections are fixed")
+    }
+
+    async fn list_playback_items_for_entity(
+        &self,
+        _: scryer_domain::MediaServerPlaybackEntityKind,
+        _: &str,
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
+        Ok(Vec::new())
+    }
+
+    async fn replace_playback_items_for_connection(
+        &self,
+        _: &str,
+        _: Vec<scryer_domain::MediaServerPlaybackItem>,
+    ) -> AppResult<()> {
+        unimplemented!("connections are fixed")
+    }
+
+    async fn delete(&self, _: &str) -> AppResult<()> {
+        unimplemented!("connections are fixed")
+    }
+
+    async fn has_external_accounts(&self, _: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn has_notification_channels(&self, _: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+}
+
+struct UnusedJellyfin;
+
+#[async_trait]
+#[allow(unused_variables)]
+impl PosterOverlayJellyfinClient for UnusedJellyfin {
+    async fn primary_tags(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
+        item_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Option<String>>> {
+        unimplemented!("nothing is pushed")
+    }
+
+    async fn upload_primary(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
+        item_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<()> {
+        unimplemented!("nothing is pushed")
+    }
+
+    async fn silo_existing(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
+        content_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        unimplemented!("nothing is pushed")
+    }
+
+    async fn silo_poster_thumbhash(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
+        content_id: &str,
+    ) -> AppResult<Option<Option<String>>> {
+        unimplemented!("nothing is pushed")
+    }
+
+    async fn silo_upload_poster(
+        &self,
+        connection: &scryer_domain::MediaServerConnection,
+        content_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<Option<String>> {
+        unimplemented!("nothing is pushed")
+    }
 }
 
 #[async_trait]
@@ -123,7 +275,13 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {
-        unimplemented!("only settings are stored")
+        self.push_connection_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .push_connections
+            .lock()
+            .expect("push connections")
+            .clone())
     }
 
     async fn set_push_connection(&self, connection_id: &str, enabled: bool) -> AppResult<()> {

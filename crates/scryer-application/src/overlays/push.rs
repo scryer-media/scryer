@@ -311,9 +311,31 @@ impl Writes {
         }
     }
 
-    fn fail(&mut self, mut state: PosterPushState, error: &AppError) {
+    /// A record failed as it is stored. It is written only when it does not
+    /// already record this failure, so a title failing the same way each
+    /// pass writes once.
+    fn fail(&mut self, state: PosterPushState, error: &AppError) {
+        let message = error.to_string();
+        if state.last_error.as_deref() != Some(message.as_str()) {
+            self.saved.push(PosterPushState {
+                last_error: Some(message),
+                ..state
+            });
+        }
+    }
+
+    /// A record failed after work on it began: written unless it ends up
+    /// exactly as `stored`.
+    fn fail_after(
+        &mut self,
+        mut state: PosterPushState,
+        stored: Option<&PosterPushState>,
+        error: &AppError,
+    ) {
         state.last_error = Some(error.to_string());
-        self.saved.push(state);
+        if stored != Some(&state) {
+            self.saved.push(state);
+        }
     }
 }
 
@@ -383,6 +405,12 @@ impl AppPosterOverlayServices {
             *cache = Some((Instant::now(), targets.clone()));
         }
         Ok(targets)
+    }
+
+    /// Whether any connection is pushed to: the targets of title posters and
+    /// of season and episode badges alike.
+    pub(crate) async fn has_push_targets(&self) -> AppResult<bool> {
+        Ok(!self.push_targets().await?.is_empty())
     }
 
     async fn read_push_targets(&self) -> AppResult<Vec<PushConnection>> {
@@ -1146,7 +1174,7 @@ impl AppPosterOverlayServices {
                         %error,
                         "poster overlay push to Plex failed"
                     );
-                    writes.fail(state, &error);
+                    writes.fail_after(state, target.state.as_ref(), &error);
                     counts.failed += 1;
                 }
             }
@@ -1432,7 +1460,11 @@ impl AppPosterOverlayServices {
             Err(error) => {
                 tracing::warn!(connection_id = %connection.id, %error, "could not read posters to push to");
                 for target in &pending {
-                    writes.fail(Self::base_state(connection, target), &error);
+                    writes.fail_after(
+                        Self::base_state(connection, target),
+                        target.state.as_ref(),
+                        &error,
+                    );
                 }
                 counts.failed += pending.len();
                 return counts;
@@ -1477,7 +1509,7 @@ impl AppPosterOverlayServices {
                         %error,
                         "poster overlay push failed"
                     );
-                    writes.fail(state, &error);
+                    writes.fail_after(state, target.state.as_ref(), &error);
                     counts.failed += 1;
                 }
             }
@@ -1689,7 +1721,7 @@ impl AppPosterOverlayServices {
                         %error,
                         "poster overlay push to Silo failed"
                     );
-                    writes.fail(state, &error);
+                    writes.fail_after(state, target.state.as_ref(), &error);
                     counts.failed += 1;
                 }
             }

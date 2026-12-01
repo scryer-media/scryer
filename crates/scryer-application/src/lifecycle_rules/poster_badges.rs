@@ -399,7 +399,8 @@ pub(crate) fn item_badge_dates_in<Tz: TimeZone>(
 impl AppUseCase {
     /// At local midnight every countdown moves on a day. Announce it for
     /// each library that has a dated subject, and say nothing when no rule
-    /// shows dates, lifecycle is off, or nothing is dated.
+    /// shows dates, lifecycle is off, nothing is pushed to, or nothing is
+    /// dated.
     pub(crate) async fn announce_lifecycle_badge_rollover(&self) {
         match self.poster_settings_show_deletion_dates().await {
             Ok(true) => {}
@@ -415,6 +416,20 @@ impl AppUseCase {
             Err(error) => {
                 warn!(error = %error, "could not read the lifecycle gates");
                 return;
+            }
+        }
+        // Scryer's own posters carry no countdown: the day moves only the
+        // copies pushed to a server and its season and episode badges, both
+        // drawn for the connections posters are pushed to. The answer is
+        // cached and serves the walk the announcement starts.
+        let Some(overlays) = self.poster_overlays() else {
+            return;
+        };
+        match overlays.has_push_targets().await {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(error) => {
+                warn!(error = %error, "could not read the connections posters are pushed to");
             }
         }
         let libraries = match self

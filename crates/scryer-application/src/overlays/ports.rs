@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::fields::{OverlayCountdown, OverlayFields, OverlayMediaFacts};
@@ -361,9 +361,19 @@ pub trait PosterOverlayDeletionDates: Send + Sync {
         })
     }
 
+    /// Of `title_ids`, those with any dated subject (the title, a season or
+    /// an episode).
+    async fn dated_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>> {
+        let read = self.page_deletion_dates(title_ids).await?;
+        Ok(match read.rows {
+            Some(rows) => rows.iter().map(|row| row.title_id.clone()).collect(),
+            None => read.titles.into_keys().collect(),
+        })
+    }
+
     /// The titles with any dated subject (the title, a season or an
     /// episode), as `(rule set id, title id)` keyset-paged in that order. A
-    /// title dated by two rules comes once for each. Only titles of
+    /// title dated by several rules comes once, under the first. Only titles of
     /// `library_id` when given, and never titles of `skip_libraries`.
     async fn dated_title_ids(
         &self,

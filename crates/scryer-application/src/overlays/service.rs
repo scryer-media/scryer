@@ -358,8 +358,8 @@ impl AppPosterOverlayServices {
     }
 
     /// The titles `pass` dates, of `library_id` alone when given and never
-    /// of `skip`, page by page. A title dated by several rules is visited
-    /// once per page it is listed on.
+    /// of `skip`, page by page, each once: the walk lists a title under the
+    /// first rule that dates it.
     async fn process_dated_titles(
         &self,
         library_id: Option<&str>,
@@ -385,9 +385,12 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().cloned() else {
                 break;
             };
-            let mut title_ids = page.into_iter().map(|(_, id)| id).collect::<Vec<_>>();
-            title_ids.sort_unstable();
-            title_ids.dedup();
+            let mut listed = HashSet::with_capacity(page.len());
+            let title_ids = page
+                .into_iter()
+                .map(|(_, id)| id)
+                .filter(|id| listed.insert(id.clone()))
+                .collect::<Vec<_>>();
             summary.merge(self.process_page(&title_ids, pass, false).await.0);
             after = Some(last);
         }
@@ -404,13 +407,7 @@ impl AppPosterOverlayServices {
     ) -> AppResult<PosterOverlayPassSummary> {
         // Any dated subject puts a title on the dated walk.
         let due = match &pass.deletion_dates {
-            Some(dates) => {
-                let read = dates.page_deletion_dates(&page).await?;
-                match read.rows {
-                    Some(rows) => rows.iter().map(|row| row.title_id.clone()).collect(),
-                    None => read.titles.into_keys().collect(),
-                }
-            }
+            Some(dates) => dates.dated_titles(&page).await?,
             None => HashSet::new(),
         };
         let undated = page
@@ -700,13 +697,21 @@ impl AppPosterOverlayServices {
             Err(error) => {
                 let message = error.to_string();
                 tracing::warn!(title_id, error = %message, "poster overlay render failed");
-                let mut state = prior.unwrap_or_else(|| PosterOverlayState {
-                    title_id: title_id.to_string(),
-                    ..PosterOverlayState::default()
-                });
-                state.last_error = Some(message.clone());
+                // A row that already records this failure is not written
+                // again, so a title failing the same way each pass writes once.
+                let save = match prior {
+                    Some(state) if state.last_error.as_deref() == Some(message.as_str()) => None,
+                    prior => {
+                        let mut state = prior.unwrap_or_else(|| PosterOverlayState {
+                            title_id: title_id.to_string(),
+                            ..PosterOverlayState::default()
+                        });
+                        state.last_error = Some(message.clone());
+                        Some(state)
+                    }
+                };
                 TitleWork {
-                    save: Some(state),
+                    save,
                     ..TitleWork::new(title_id, PosterOverlayOutcome::Failed(message))
                 }
             }
@@ -1877,6 +1882,10 @@ impl PosterOverlayDeletionDates for LifecycleTitleDeletionDates {
             ),
             rows: Some(Arc::new(rows)),
         })
+    }
+
+    async fn dated_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>> {
+        self.candidates.list_poster_dated_titles(title_ids).await
     }
 
     async fn dated_title_ids(

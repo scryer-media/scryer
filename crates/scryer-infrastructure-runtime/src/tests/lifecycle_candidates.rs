@@ -4060,7 +4060,25 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
         title_dates
     );
 
-    // Without statistics, as on a database never analyzed, both reads still
+    // The dated titles are every title of the full read, the ones dated
+    // only through a season or an episode included.
+    let dated: std::collections::HashSet<String> = found.iter().map(|row| row.0.clone()).collect();
+    assert!(
+        dated
+            .iter()
+            .any(|title_id| !title_dates.contains_key(title_id)),
+        "a title dated only through a season or an episode"
+    );
+    assert!(!dated.contains("plan-unknown"));
+    assert_eq!(
+        store
+            .list_poster_dated_titles(&title_ids)
+            .await
+            .expect("read dated titles"),
+        dated
+    );
+
+    // Without statistics, as on a database never analyzed, the reads still
     // return the same answers.
     sqlx::query("DELETE FROM sqlite_stat1")
         .execute(&services.pool)
@@ -4094,6 +4112,13 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
             .await
             .expect("read title dates"),
         title_dates
+    );
+    assert_eq!(
+        store
+            .list_poster_dated_titles(&title_ids)
+            .await
+            .expect("read dated titles"),
+        dated
     );
 
     let _ = std::fs::remove_file(db);
@@ -4199,6 +4224,7 @@ async fn poster_dated_titles_page_by_rule_and_title() {
         in_library("c-3", "rule-1", "title-a", "season", "library-a"),
         in_library("c-4", "rule-1", "title-c", "title", "library-b"),
         in_library("c-5", "rule-2", "title-a", "title", "library-a"),
+        in_library("c-7", "rule-2", "title-e", "season", "library-a"),
         // Its rule's deletion is not confirmed.
         in_library("c-6", "rule-hidden", "title-d", "title", "library-a"),
     ] {
@@ -4225,14 +4251,15 @@ async fn poster_dated_titles_page_by_rule_and_title() {
             .collect::<Vec<_>>()
     };
 
-    // A title once per rule, whatever subjects are dated.
+    // A title once, under the first rule that dates it, whatever subjects
+    // are dated.
     assert_eq!(
         page(None, Vec::new(), None, 10).await,
         pairs(&[
             ("rule-1", "title-a"),
             ("rule-1", "title-b"),
             ("rule-1", "title-c"),
-            ("rule-2", "title-a"),
+            ("rule-2", "title-e"),
         ])
     );
     // Keyset pages.
@@ -4242,7 +4269,7 @@ async fn poster_dated_titles_page_by_rule_and_title() {
     );
     assert_eq!(
         page(None, Vec::new(), Some(("rule-1", "title-b")), 2).await,
-        pairs(&[("rule-1", "title-c"), ("rule-2", "title-a")])
+        pairs(&[("rule-1", "title-c"), ("rule-2", "title-e")])
     );
     // One library, or all but some.
     assert_eq!(
@@ -4258,7 +4285,7 @@ async fn poster_dated_titles_page_by_rule_and_title() {
 }
 
 #[tokio::test]
-async fn poster_dated_title_pages_walk_every_counted_pair_once_in_order() {
+async fn poster_dated_title_pages_walk_every_dated_title_once_in_order() {
     let (services, db) = temp_services("scryer_lifecycle_poster_dated_walk").await;
     let store = evaluation_store(&services);
     let rules = ["rule-1", "rule-2", "rule-3"];
@@ -4344,6 +4371,9 @@ async fn poster_dated_title_pages_walk_every_counted_pair_once_in_order() {
             out
         }
     };
+    // Every counted (rule, title) pair in walk order, as the walk listed
+    // them before, keeping each title's first: the order titles are worked
+    // in is unchanged, and a title dated by several rules is worked once.
     let want = |keep: &dyn Fn(&str) -> bool| {
         let mut pairs: Vec<(String, String)> = expected
             .iter()
@@ -4352,11 +4382,17 @@ async fn poster_dated_title_pages_walk_every_counted_pair_once_in_order() {
             .collect();
         pairs.sort();
         pairs.dedup();
+        let mut seen = std::collections::HashSet::new();
+        pairs.retain(|(_, title)| seen.insert(title.clone()));
         pairs
     };
 
     let all = walk(None, Vec::new()).await;
-    assert!(all.len() > 20, "the seed dates enough pairs to page");
+    assert!(all.len() > 20, "the seed dates enough titles to page");
+    assert!(
+        expected.len() > all.len(),
+        "some titles are dated by several rules"
+    );
     assert_eq!(all, want(&|_| true));
     assert_eq!(
         walk(Some("library-b"), Vec::new()).await,
