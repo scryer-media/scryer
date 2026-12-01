@@ -348,6 +348,30 @@ impl PosterOverlayEngine for OverlayEngine {
         read_optional(&self.collection_logos_dir().join(name)).await
     }
 
+    async fn collection_logo_ids(&self) -> AppResult<std::collections::HashSet<String>> {
+        let dir = self.collection_logos_dir();
+        let mut ids = std::collections::HashSet::new();
+        let mut entries = match tokio::fs::read_dir(&dir).await {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(ids),
+            Err(error) => return Err(io_error("list", &dir, error)),
+        };
+        while let Some(entry) = entries
+            .next_entry()
+            .await
+            .map_err(|error| io_error("list", &dir, error))?
+        {
+            let name = entry.file_name();
+            let Some(id) = name.to_str().and_then(|name| name.strip_suffix(".png")) else {
+                continue;
+            };
+            if checked_collection_id(id).is_ok() {
+                ids.insert(id.to_string());
+            }
+        }
+        Ok(ids)
+    }
+
     async fn render_collection_poster(
         &self,
         request: CollectionPosterRequest,

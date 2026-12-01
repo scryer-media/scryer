@@ -45,13 +45,13 @@ pub use plex::maintenance_remaining;
 pub use ports::{
     CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, ItemBadgeRenderRequest,
     MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PlexCollectionList, PlexCollectionMember,
-    PlexCollectionRef, PlexCollectionTitle, PlexMaintenanceWindow, PlexMovieVersion,
-    PlexPosterItem, PosterOverlayDeletionDates, PosterOverlayEngine, PosterOverlayInputs,
-    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayPlexClient,
-    PosterOverlayPreviewPoster, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
-    PosterOverlayRendered, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState,
+    PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PosterOverlayDeletionDates, PosterOverlayEngine,
+    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
+    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
+    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{
