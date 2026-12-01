@@ -1729,9 +1729,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // PosterItemBadgeCounts: public types 1116->1118.
     assert!(public_type_names.contains(&"PosterItemKind"));
     assert!(public_type_names.contains(&"PosterItemBadgeCounts"));
+    // The countdown the web draws over a poster adds
+    // TitlePosterCountdownPayload: public types 1118->1119.
+    assert!(public_type_names.contains(&"TitlePosterCountdownPayload"));
     assert_eq!(
         public_types.len(),
-        1118,
+        1119,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1752,8 +1755,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593. Season and episode countdown badges add
-    // PosterItemBadgeCounts: 606->607.
-    assert_eq!(kind_count("OBJECT"), 607);
+    // PosterItemBadgeCounts: 606->607. The web-drawn poster countdown adds
+    // TitlePosterCountdownPayload: 607->608.
+    assert_eq!(kind_count("OBJECT"), 608);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
