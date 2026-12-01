@@ -3136,10 +3136,45 @@ struct LaidOutRecycleEntry {
     entry_dir: std::path::PathBuf,
     original_path: std::path::PathBuf,
     destination: std::path::PathBuf,
+    /// The episodes the recycle entry recorded.
+    episode_ids: Vec<String>,
     manager: User,
 }
 
+/// A recycled `S01E13` file whose episode the layout places at `S02E01`.
 async fn laid_out_recycle_entry(name: &str) -> LaidOutRecycleEntry {
+    laid_out_recycle_entry_with(
+        name,
+        &[("13", 2, 1)],
+        "Lantern.Harbor.S01E13.1080p.WEB-DL.mkv",
+        &format!("{name} Title - S02E01 (1) - Fixture Episode 13 - 1080p.mkv"),
+    )
+    .await
+}
+
+/// A recycled season 1 file of the episodes `layouts` names, each as
+/// (official episode, layout season, layout episode), all in one layout
+/// season. `destination_name` is the name the restore is expected to give it.
+async fn laid_out_recycle_entry_with(
+    name: &str,
+    layouts: &[(&str, i32, i32)],
+    file_name: &str,
+    destination_name: &str,
+) -> LaidOutRecycleEntry {
+    laid_out_recycle_entry_recording(name, layouts, layouts.len(), file_name, destination_name)
+        .await
+}
+
+/// As [`laid_out_recycle_entry_with`], with only the first `recorded`
+/// episodes recorded by the entry; the rest exist in the catalog only. Layout
+/// seasons follow the first episode's.
+async fn laid_out_recycle_entry_recording(
+    name: &str,
+    layouts: &[(&str, i32, i32)],
+    recorded: usize,
+    file_name: &str,
+    destination_name: &str,
+) -> LaidOutRecycleEntry {
     let ctx = TestContext::new().await;
     seed_recycle_bin_setting_definition(&ctx).await;
     let root = tempfile::tempdir().expect("library root");
@@ -3167,36 +3202,52 @@ async fn laid_out_recycle_entry(name: &str) -> LaidOutRecycleEntry {
     .await
     .expect("set community numbering");
 
-    let episode = layout_fixture_episode(&format!("{name}-s01e13"), &title_id, "1", "13");
-    ShowRepository::create_episode(&ctx.shows, episode.clone())
-        .await
-        .expect("create episode");
-    let frozen = scryer_domain::LayoutSeasonAssignment {
-        entry_key: "anidb:73002".to_string(),
-        season_number: 2,
-        anidb_id: Some(73_002),
-        ..Default::default()
-    };
+    let layout_season = layouts[0].1;
+    let mut frozen = Vec::<scryer_domain::LayoutSeasonAssignment>::new();
+    for (_, season, _) in layouts {
+        if frozen
+            .iter()
+            .all(|assignment| assignment.season_number != *season)
+        {
+            frozen.push(scryer_domain::LayoutSeasonAssignment {
+                entry_key: format!("anidb:7300{season}"),
+                season_number: *season,
+                anidb_id: Some(73_000 + i64::from(*season)),
+                ..Default::default()
+            });
+        }
+    }
+    let mut episode_ids = Vec::new();
+    let mut writes = Vec::new();
+    for (official, season, number) in layouts {
+        let episode =
+            layout_fixture_episode(&format!("{name}-s01e{official}"), &title_id, "1", official);
+        ShowRepository::create_episode(&ctx.shows, episode.clone())
+            .await
+            .expect("create episode");
+        writes.push(scryer_application::EpisodeLayoutWrite {
+            episode_id: episode.id.clone(),
+            layout: Some(scryer_domain::EpisodeLayout {
+                season_number: *season,
+                episode_number: *number,
+                season_name: None,
+            }),
+            entry_key: Some(format!("anidb:7300{season}")),
+        });
+        episode_ids.push(episode.id);
+    }
     ShowRepository::apply_episode_layouts(
         &ctx.shows,
         &title_id,
         "community",
         &[],
-        std::slice::from_ref(&frozen),
-        &[scryer_application::EpisodeLayoutWrite {
-            episode_id: episode.id.clone(),
-            layout: Some(scryer_domain::EpisodeLayout {
-                season_number: 2,
-                episode_number: 1,
-                season_name: None,
-            }),
-            entry_key: Some(frozen.entry_key.clone()),
-        }],
+        &frozen,
+        &writes,
     )
     .await
-    .expect("lay the episode out");
+    .expect("lay the episodes out");
+    episode_ids.truncate(recorded);
 
-    let file_name = "Lantern.Harbor.S01E13.1080p.WEB-DL.mkv";
     let original_path = official_season.join(file_name);
     std::fs::write(&original_path, b"laid out episode").expect("write episode file");
     let recycle_result = recycle_file(
@@ -3223,7 +3274,7 @@ async fn laid_out_recycle_entry(name: &str) -> LaidOutRecycleEntry {
             status: None,
             replacement_file_id: None,
             replacement_path: None,
-            episode_ids: Some(vec![episode.id.clone()]),
+            episode_ids: Some(episode_ids.clone()),
             media_row: None,
             link_target: None,
         },
@@ -3249,7 +3300,10 @@ async fn laid_out_recycle_entry(name: &str) -> LaidOutRecycleEntry {
         entry_id: recycle_result.entry_id,
         entry_dir,
         original_path,
-        destination: title_dir.join("Season 2").join(file_name),
+        destination: title_dir
+            .join(format!("Season {layout_season}"))
+            .join(destination_name),
+        episode_ids,
         manager,
         _root: root,
     }
@@ -3304,6 +3358,55 @@ impl LaidOutRecycleEntry {
         .status)
     }
 
+    async fn keep_both(&self, fingerprint: &str) -> JobRunStatus {
+        let accepted = self
+            .ctx
+            .app
+            .start_restore_recycled_items_job(
+                &self.manager,
+                vec![self.entry_id.clone()],
+                scryer_application::RecycleRestoreConflictPolicy::KeepBoth,
+                fingerprint,
+                false,
+            )
+            .await
+            .expect("keep-both restore is accepted");
+        wait_for_terminal_job(
+            &self.ctx,
+            &self.manager,
+            JobKey::RecycleBinRestore,
+            &accepted.job_run.id,
+        )
+        .await
+        .status
+    }
+
+    /// The episodes the file tracked at `path` is linked to, sorted.
+    async fn linked_episodes(&self, path: &Path) -> Vec<String> {
+        let row = self
+            .ctx
+            .media_files
+            .get_media_file_by_path(&path.to_string_lossy())
+            .await
+            .expect("load restored row")
+            .expect("the restored file is tracked");
+        assert_eq!(row.title_id, self.title_id);
+        let mut linked = self
+            .ctx
+            .media_files
+            .score_evaluation_episode_ids(&row)
+            .await
+            .expect("load episode links");
+        linked.sort();
+        linked
+    }
+
+    fn recorded_episodes(&self) -> Vec<String> {
+        let mut recorded = self.episode_ids.clone();
+        recorded.sort();
+        recorded
+    }
+
     async fn displaced_entries(&self) -> Vec<scryer_application::RecycledItem> {
         self.ctx
             .app
@@ -3347,6 +3450,101 @@ async fn a_laid_out_episode_restores_into_its_layout_season_folder() {
         fixture.displaced_entries().await.is_empty(),
         "nothing was at the destination, so nothing is recycled"
     );
+    assert_eq!(
+        fixture.linked_episodes(&fixture.destination).await,
+        fixture.recorded_episodes(),
+        "the renamed file is linked to the episode its entry recorded"
+    );
+}
+
+#[tokio::test]
+async fn a_restore_whose_layout_keeps_the_official_numbers_keeps_its_name() {
+    let file_name = "Lantern.Harbor.S01E13.1080p.WEB-DL.mkv";
+    let fixture = laid_out_recycle_entry_with(
+        "layout-same-numbers",
+        &[("13", 1, 13)],
+        file_name,
+        file_name,
+    )
+    .await;
+    let preview = fixture.preview().await;
+    assert_eq!(
+        preview.items[0].destination_path,
+        fixture.destination.to_string_lossy()
+    );
+    assert_eq!(
+        fixture.keep_both(&preview.fingerprint).await,
+        JobRunStatus::Completed
+    );
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("restored under its own name"),
+        b"laid out episode"
+    );
+    assert_eq!(
+        fixture.linked_episodes(&fixture.destination).await,
+        fixture.recorded_episodes()
+    );
+    assert!(!fixture.entry_dir.exists());
+}
+
+#[tokio::test]
+async fn a_multi_episode_file_is_renamed_for_and_linked_to_every_recorded_episode() {
+    let fixture = laid_out_recycle_entry_with(
+        "layout-multi",
+        &[("13", 2, 1), ("14", 2, 2)],
+        "Lantern.Harbor.S01E13E14.1080p.WEB-DL.mkv",
+        "layout-multi Title - S02E01-02 (01-02) - Fixture Episode 13 + Fixture Episode 14 - 1080p.mkv",
+    )
+    .await;
+    let preview = fixture.preview().await;
+    assert_eq!(
+        preview.items[0].destination_path,
+        fixture.destination.to_string_lossy()
+    );
+    assert_eq!(
+        fixture.keep_both(&preview.fingerprint).await,
+        JobRunStatus::Completed
+    );
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("restored under the layout name"),
+        b"laid out episode"
+    );
+    assert_eq!(fixture.episode_ids.len(), 2);
+    assert_eq!(
+        fixture.linked_episodes(&fixture.destination).await,
+        fixture.recorded_episodes(),
+        "both recorded episodes stay linked"
+    );
+}
+
+#[tokio::test]
+async fn keep_both_at_an_occupied_layout_name_keeps_the_incumbent_and_restores_beside_it() {
+    let fixture = laid_out_recycle_entry("layout-keep-both").await;
+    fixture.seed_incumbent().await;
+    let preview = fixture.preview().await;
+    assert!(preview.items[0].destination_occupied);
+
+    assert_eq!(
+        fixture.keep_both(&preview.fingerprint).await,
+        JobRunStatus::Completed
+    );
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("read incumbent"),
+        b"incumbent at layout path",
+        "the file at the layout name is never overwritten"
+    );
+    let season = fixture.destination.parent().expect("season folder");
+    let restored = std::fs::read_dir(season)
+        .expect("list season folder")
+        .map(|entry| entry.expect("season entry").path())
+        .filter(|path| path != &fixture.destination)
+        .collect::<Vec<_>>();
+    assert_eq!(restored.len(), 1, "{restored:?}");
+    assert_eq!(
+        std::fs::read(&restored[0]).expect("read restored file"),
+        b"laid out episode"
+    );
+    assert!(fixture.displaced_entries().await.is_empty());
 }
 
 #[tokio::test]
@@ -3486,4 +3684,53 @@ async fn replace_at_a_layout_destination_that_fails_after_recycling_puts_the_inc
         "the failed restore keeps its own recycle entry"
     );
     assert!(!fixture.original_path.exists());
+}
+
+#[tokio::test]
+async fn a_restore_that_cannot_be_renamed_keeps_its_name_and_its_recorded_episode() {
+    // The old name's numbers are another episode's layout numbers, and the
+    // template renders no name, so the file keeps its name in the layout
+    // season and its link comes from the entry.
+    let file_name = "Lantern.Harbor.S01E13.1080p.WEB-DL.mkv";
+    let fixture = laid_out_recycle_entry_recording(
+        "layout-no-name",
+        &[("13", 2, 1), ("01", 1, 13)],
+        1,
+        file_name,
+        file_name,
+    )
+    .await;
+    fixture
+        .ctx
+        .settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "media".into(),
+            scope: "system".into(),
+            key_name: "rename.template.anime.global".into(),
+            data_type: "string".into(),
+            default_value_json: "\"{edition}\"".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed a template that renders no name");
+
+    let preview = fixture.preview().await;
+    assert_eq!(
+        preview.items[0].destination_path,
+        fixture.destination.to_string_lossy()
+    );
+    assert_eq!(
+        fixture.keep_both(&preview.fingerprint).await,
+        JobRunStatus::Completed
+    );
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("restored under its own name"),
+        b"laid out episode"
+    );
+    assert_eq!(
+        fixture.linked_episodes(&fixture.destination).await,
+        fixture.recorded_episodes(),
+        "the entry's episode, not the one its old numbers name under the layout"
+    );
 }

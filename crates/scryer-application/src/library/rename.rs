@@ -6907,40 +6907,15 @@ fn build_series_media_file_rename_plan_item(
         Err(item) => return *item,
     };
 
-    let current_stem = source_file
-        .current_file
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or_default();
-    let parsed = parse_release_metadata(current_stem);
-    let rename_metadata = resolve_series_rename_metadata(
+    let (rename_metadata, item_ids, rendered) = match render_series_media_file_name(
+        title,
         collections,
         collections_by_id,
         episodes_by_id,
         &source,
-        &parsed,
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
-    );
-    let tokens = series_media_file_rename_tokens(
-        title,
-        &source.file,
-        &parsed,
-        &source_file.extension,
-        &rename_metadata,
-    );
-    let title_token = tokens.get("title").cloned().unwrap_or_default();
-
-    let item_ids = RenamePlanItemIds {
-        collection_id: rename_metadata.collection_id.clone(),
-        media_file_id: source_item_ids.media_file_id,
-        series_movie_link_ids: source_item_ids.series_movie_link_ids,
-    };
-    let rendered = match resolve_rendered_rename_filename(
         &source_file,
-        item_ids.clone(),
+        source_item_ids,
         template,
-        &tokens,
-        &title_token,
         missing_metadata_policy,
     ) {
         Ok(rendered) => rendered,
@@ -6959,6 +6934,109 @@ fn build_series_media_file_rename_plan_item(
     );
 
     finalize_rename_plan_item(&source_file, item_ids, target_parent, rendered, planning)
+}
+
+/// The file name rename renders for `source`: the numbers of its episodes
+/// (their layout's under Community numbering), the file's media facts, and
+/// the template. Returns the numbering it used and the plan item ids beside
+/// the name, or the skipped item when the template renders nothing.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "naming one file combines its episodes, collections, media facts and template in one step"
+)]
+fn render_series_media_file_name(
+    title: &Title,
+    collections: &[Collection],
+    collections_by_id: &HashMap<String, Collection>,
+    episodes_by_id: &HashMap<String, Episode>,
+    source: &GroupedTitleMediaFile,
+    source_file: &RenamePlanSource,
+    source_item_ids: RenamePlanItemIds,
+    template: &str,
+    missing_metadata_policy: &RenameMissingMetadataPolicy,
+) -> Result<(ResolvedSeriesRenameMetadata, RenamePlanItemIds, String), Box<RenamePlanItem>> {
+    let current_stem = source_file
+        .current_file
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default();
+    let parsed = parse_release_metadata(current_stem);
+    let rename_metadata = resolve_series_rename_metadata(
+        collections,
+        collections_by_id,
+        episodes_by_id,
+        source,
+        &parsed,
+        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+    );
+    let tokens = series_media_file_rename_tokens(
+        title,
+        &source.file,
+        &parsed,
+        &source_file.extension,
+        &rename_metadata,
+    );
+    let title_token = tokens.get("title").cloned().unwrap_or_default();
+
+    let item_ids = RenamePlanItemIds {
+        collection_id: rename_metadata.collection_id.clone(),
+        media_file_id: source_item_ids.media_file_id,
+        series_movie_link_ids: source_item_ids.series_movie_link_ids,
+    };
+    let rendered = resolve_rendered_rename_filename(
+        source_file,
+        item_ids.clone(),
+        template,
+        &tokens,
+        &title_token,
+        missing_metadata_policy,
+    )?;
+    Ok((rename_metadata, item_ids, rendered))
+}
+
+/// The name a rename gives `media_file` once it is linked to exactly
+/// `episodes`, rendered by the same steps as a rename plan, so a rename right
+/// after changes nothing. `None` when the file has no path or the template
+/// renders no name.
+pub(crate) fn series_file_name_for_episodes(
+    title: &Title,
+    media_file: &TitleMediaFile,
+    episodes: &[Episode],
+    collections_by_id: &HashMap<String, Collection>,
+    template: &str,
+) -> Option<String> {
+    let source = GroupedTitleMediaFile {
+        file: media_file.clone(),
+        episode_ids: episodes.iter().map(|episode| episode.id.clone()).collect(),
+    };
+    let episodes_by_id = episodes
+        .iter()
+        .map(|episode| (episode.id.clone(), episode.clone()))
+        .collect::<HashMap<_, _>>();
+    let item_ids = RenamePlanItemIds {
+        collection_id: None,
+        media_file_id: Some(media_file.id.clone()),
+        series_movie_link_ids: Vec::new(),
+    };
+    let source_file = prepare_rename_plan_source(
+        item_ids.clone(),
+        Some(media_file.file_path.clone()),
+        u64::try_from(media_file.size_bytes).ok(),
+    )
+    .ok()?;
+    render_series_media_file_name(
+        title,
+        &[],
+        collections_by_id,
+        &episodes_by_id,
+        &source,
+        &source_file,
+        item_ids,
+        template,
+        &RenameMissingMetadataPolicy::Skip,
+    )
+    .ok()
+    .map(|(_, _, name)| name)
 }
 
 fn series_media_file_rename_tokens(
