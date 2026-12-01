@@ -162,7 +162,7 @@ mod history {
     };
 
     use super::*;
-    use crate::media::arr_compat_history::{page_statement, total_statement};
+    use crate::media::arr_compat_history::history_statements;
 
     fn query(events: &[ArrHistoryEvent], filter: ArrHistoryFilter) -> ArrHistoryQuery {
         ArrHistoryQuery {
@@ -192,12 +192,14 @@ mod history {
         .collect()
     }
 
-    /// Both statements of one shape, each line of their plans.
+    /// Every statement of one shape, each line of their plans.
     async fn plans(pool: &sqlx::SqlitePool, query: &ArrHistoryQuery) -> Vec<String> {
-        let (page, page_args) = page_statement(query);
-        let (total, total_args) = total_statement(query);
+        let statements = history_statements(query);
+        let (page, page_args) = statements.page;
         let mut lines = plan(pool, &page, page_args).await;
-        lines.extend(plan(pool, &total, total_args).await);
+        if let Some((total, total_args)) = statements.total {
+            lines.extend(plan(pool, &total, total_args).await);
+        }
         lines
     }
 
@@ -237,6 +239,10 @@ mod history {
             download_id: Some("job-1".into()),
             ..Default::default()
         };
+        // A filtered read keeps its exact count.
+        let filtered = history_statements(&query(&all, by_download.clone()));
+        assert!(filtered.total.is_some());
+        assert_eq!(filtered.fetch, 10);
         let lines = plans(&pool, &query(&all, by_download)).await;
         println!("downloadId: {lines:#?}");
         assert_uses(
@@ -254,16 +260,28 @@ mod history {
             }),
             ..Default::default()
         };
-        let lines = plans(&pool, &query(&all, by_episode)).await;
+        let lines = plans(&pool, &query(&all, by_episode.clone())).await;
         println!("episode: {lines:#?}");
         assert_uses(
             &lines,
             &[
-                "idx_download_submissions_title_request_signature",
+                "idx_download_submissions_episode_submitted_at",
                 "idx_download_submission_episode_links_episode_download",
                 "idx_download_import_artifacts_episode",
             ],
         );
+        // One episode's own grabs and failures are sought by the episode,
+        // not through every grab of its series.
+        for event in [ArrHistoryEvent::Grabbed, ArrHistoryEvent::DownloadFailed] {
+            let lines = plans(&pool, &query(&[event], by_episode.clone())).await;
+            assert_uses(&lines, &["idx_download_submissions_episode_submitted_at"]);
+            assert!(
+                !lines
+                    .iter()
+                    .any(|line| line.contains("idx_download_submissions_title_request_signature")),
+                "{event:?} by episode must not seek the series: {lines:#?}"
+            );
+        }
 
         let by_movie = ArrHistoryFilter {
             title_ids: Some(ids(&["movie-1", "movie-2"])),
@@ -293,11 +311,16 @@ mod history {
                 "idx_download_import_artifacts_retention",
             ),
         ] {
-            let lines = plans(&pool, &query(&[event], ArrHistoryFilter::default())).await;
+            let unfiltered = query(&[event], ArrHistoryFilter::default());
+            let lines = plans(&pool, &unfiltered).await;
             println!("unfiltered {event:?}: {lines:#?}");
-            // The page walks the date index newest first and stops at the
-            // page; the total is one COUNT over the event's rows.
-            let (page, args) = page_statement(&query(&[event], ArrHistoryFilter::default()));
+            // The page walks the date index newest first and stops one row
+            // past the page; nothing counts the event's rows.
+            let statements = history_statements(&unfiltered);
+            assert!(statements.total.is_none(), "{event:?} must not be counted");
+            assert_eq!(statements.fetch, unfiltered.limit + 1);
+            let (page, args) = statements.page;
+            assert!(!page.contains("COUNT("), "{page}");
             let page_lines = plan(&pool, &page, args).await;
             assert_uses(&page_lines, &[index]);
             // Walked in date order: no sort of the whole branch, only of

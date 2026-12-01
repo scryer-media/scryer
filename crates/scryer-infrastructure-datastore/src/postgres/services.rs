@@ -1324,6 +1324,7 @@ mod tests {
         // 0377 serves the compatibility API's history reads.
         for added in [
             "idx_download_submission_episode_links_episode_download",
+            "idx_download_submissions_episode_submitted_at",
             "idx_download_submissions_submitted_at",
         ] {
             assert!(indexes.insert(added.to_string()), "{added} is new in 0377");

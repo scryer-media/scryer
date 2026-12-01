@@ -54,6 +54,11 @@ fn record_json(record: &ArrHistoryView, flavor: Flavor) -> Value {
 /// types read as nothing), `episodeId` on Sonarr and `movieIds` on Radarr;
 /// paged by `page` and `pageSize` (default 10, at most 1000), newest first.
 /// Other parameters are ignored.
+///
+/// `totalRecords` is exact when a download, episode or movie filter is given.
+/// Without one the rows are not counted: it is the records before and on this
+/// page, plus one when more follow, so it is exact on the last page; a page
+/// past the end reports 0.
 pub(super) async fn list(
     State(state): State<CompatState>,
     path: LibraryPath,

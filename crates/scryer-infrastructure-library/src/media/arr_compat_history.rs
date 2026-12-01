@@ -2,17 +2,24 @@
 //!
 //! A page is one statement: one branch per event type and shape, each read
 //! newest first and cut to the rows the page can reach, merged and paged in
-//! SQL. Its total is one statement of per-branch counts; with no filter that
-//! count reads every row of the event type. Every branch seeks or walks an
-//! index:
+//! SQL. A read filtered by download, episode or movie also runs one statement
+//! of per-branch counts for its exact total; those rows are few. An
+//! unfiltered read is never counted: its page statement fetches one row more
+//! than the page, and its total is the offset plus the rows returned, plus
+//! one when that extra row exists. The total is exact on the last page and
+//! otherwise one past what has been reached, so a client that pages until a
+//! short page and one that pages until it has read `totalRecords` rows both
+//! stop at the end. An unfiltered page past the end reports a total of 0:
+//! without a count nothing truthful is known about the rows before it.
+//!
+//! Every branch seeks or walks an index:
 //!
 //! - by `downloadId`: grabs and failures through
 //!   `idx_download_submissions_client_item_id`; imports through that index to
 //!   the submission, then `idx_download_import_artifacts_canonical_download`;
 //! - by episode: grabs and failures of one episode through
-//!   `idx_download_submissions_title_request_signature` on the series (a
-//!   single-episode grab records its episode on the submission), and of
-//!   several episodes through
+//!   `idx_download_submissions_episode_submitted_at` (a single-episode grab
+//!   records its episode on the submission), and of several episodes through
 //!   `idx_download_submission_episode_links_episode_download`; imports
 //!   through `idx_download_import_artifacts_episode`;
 //! - by movie: grabs and failures through
@@ -110,16 +117,20 @@ fn submission_branch(
     if let (Some(episode), Some(shape)) = (&query.filter.episode, episode_shape) {
         match shape {
             EpisodeShape::Single => {
-                clauses.push("s.title_id = {} AND s.episode_id = {}".to_owned());
-                args.push(SqlArg::Text(episode.title_id.clone()));
+                clauses.push("s.episode_id = {}".to_owned());
                 args.push(SqlArg::Text(episode.episode_id.clone()));
             }
             EpisodeShape::Several => {
+                // A submission the single branch already found is left out,
+                // so one that has the episode both on itself and in a link
+                // is read once.
                 clauses.push(
                     "s.id IN (SELECT l.download_id FROM download_submission_episode_links l
-                               WHERE l.episode_id = {})"
+                               WHERE l.episode_id = {})
+                     AND (s.episode_id IS NULL OR s.episode_id <> {})"
                         .to_owned(),
                 );
+                args.push(SqlArg::Text(episode.episode_id.clone()));
                 args.push(SqlArg::Text(episode.episode_id.clone()));
             }
         }
@@ -219,9 +230,37 @@ fn branches(query: &ArrHistoryQuery) -> Vec<Branch> {
     branches
 }
 
-/// The page statement and its binds.
-pub(crate) fn page_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
-    let reach = query.offset.saturating_add(query.limit);
+/// The statements one history read runs, with their binds.
+pub(crate) struct HistoryStatements {
+    /// The exact count; `None` for an unfiltered read, which is not counted.
+    pub(crate) total: Option<(String, Vec<SqlArg>)>,
+    pub(crate) page: (String, Vec<SqlArg>),
+    /// The rows the page statement may return: the page, plus one for an
+    /// unfiltered read to tell whether more follow.
+    pub(crate) fetch: i64,
+}
+
+pub(crate) fn history_statements(query: &ArrHistoryQuery) -> HistoryStatements {
+    if query.filter.is_unfiltered() {
+        let fetch = query.limit.saturating_add(1);
+        HistoryStatements {
+            total: None,
+            page: page_statement(query, fetch),
+            fetch,
+        }
+    } else {
+        HistoryStatements {
+            total: Some(total_statement(query)),
+            page: page_statement(query, query.limit),
+            fetch: query.limit,
+        }
+    }
+}
+
+/// The page statement and its binds, returning at most `fetch` rows from the
+/// query's offset.
+fn page_statement(query: &ArrHistoryQuery, fetch: i64) -> (String, Vec<SqlArg>) {
+    let reach = query.offset.saturating_add(fetch);
     let mut args = Vec::new();
     let mut parts = Vec::new();
     for (index, branch) in branches(query).into_iter().enumerate() {
@@ -232,7 +271,7 @@ pub(crate) fn page_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
         args.extend(branch.args);
         args.push(SqlArg::I64(reach));
     }
-    args.push(SqlArg::I64(query.limit));
+    args.push(SqlArg::I64(fetch));
     args.push(SqlArg::I64(query.offset));
     (
         format!(
@@ -246,7 +285,7 @@ pub(crate) fn page_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
 }
 
 /// The total statement and its binds.
-pub(crate) fn total_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
+fn total_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
     let mut args = Vec::new();
     let counts: Vec<String> = branches(query)
         .into_iter()
@@ -291,23 +330,51 @@ pub(crate) async fn history_page(
     if query.events.is_empty() || query.library_ids.is_empty() || query.facets.is_empty() {
         return Ok(ArrHistoryRows::default());
     }
-    let (total_sql, total_args) = total_statement(query);
-    let total = SqlRuntime::fetch_optional(datastore.read_exec(), &total_sql, &total_args)
-        .await?
-        .map(|row| row.i64("total"))
-        .transpose()?
-        .unwrap_or_default();
-    if total == 0 || query.offset >= total {
-        return Ok(ArrHistoryRows {
-            total,
-            rows: Vec::new(),
-        });
-    }
-    let (page_sql, page_args) = page_statement(query);
-    let rows = SqlRuntime::fetch_all(datastore.read_exec(), &page_sql, &page_args)
+    let statements = history_statements(query);
+    let counted = match &statements.total {
+        Some((total_sql, total_args)) => {
+            let total = SqlRuntime::fetch_optional(datastore.read_exec(), total_sql, total_args)
+                .await?
+                .map(|row| row.i64("total"))
+                .transpose()?
+                .unwrap_or_default();
+            if total == 0 || query.offset >= total {
+                return Ok(ArrHistoryRows {
+                    total,
+                    rows: Vec::new(),
+                });
+            }
+            Some(total)
+        }
+        None => None,
+    };
+    let (page_sql, page_args) = &statements.page;
+    let mut rows = SqlRuntime::fetch_all(datastore.read_exec(), page_sql, page_args)
         .await?
         .iter()
         .map(history_row)
         .collect::<AppResult<Vec<_>>>()?;
+    let total = match counted {
+        Some(total) => total,
+        None => uncounted_total(query, &mut rows),
+    };
     Ok(ArrHistoryRows { total, rows })
+}
+
+/// The total of an unfiltered read from its page fetched one row long: the
+/// extra row, if any, is dropped and counted as one more. A page past the end
+/// reports 0.
+fn uncounted_total(query: &ArrHistoryQuery, rows: &mut Vec<ArrHistoryRow>) -> i64 {
+    if rows.is_empty() {
+        return 0;
+    }
+    let more = usize::try_from(query.limit).is_ok_and(|limit| rows.len() > limit);
+    if more {
+        rows.truncate(usize::try_from(query.limit).unwrap_or(rows.len()));
+    }
+    let returned = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    query
+        .offset
+        .saturating_add(returned)
+        .saturating_add(i64::from(more))
 }

@@ -85,6 +85,13 @@ pub struct ArrHistoryFilter {
     pub title_ids: Option<Vec<String>>,
 }
 
+impl ArrHistoryFilter {
+    /// No download, episode or movie narrows the read.
+    pub fn is_unfiltered(&self) -> bool {
+        self.download_id.is_none() && self.episode.is_none() && self.title_ids.is_none()
+    }
+}
+
 /// One page of history for the store to read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArrHistoryQuery {
@@ -117,6 +124,10 @@ pub struct ArrHistoryRow {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ArrHistoryRows {
+    /// A filtered read counts its rows exactly. An unfiltered read is not
+    /// counted: its total is the offset plus the rows returned, plus one when
+    /// a further row exists, so it is exact on the last page and otherwise one
+    /// past what has been reached. An unfiltered page past the end reports 0.
     pub total: i64,
     pub rows: Vec<ArrHistoryRow>,
 }

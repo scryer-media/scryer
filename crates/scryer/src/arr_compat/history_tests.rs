@@ -4,7 +4,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use scryer_application::MediaFileRole;
 use scryer_domain::{Library, MediaFacet, Title};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::arr_compat::repair::tests::{
     api_key, episode, file, get, id, library, test_router, title,
@@ -558,10 +558,16 @@ async fn history_pages_in_bounds_and_ignores_unknown_parameters() {
             second["records"].as_array().unwrap().as_slice(),
             &all["records"].as_array().unwrap()[4..]
         );
+        // Unfiltered reads are not counted: one past what has been reached
+        // while more follow, exact on the last page, 0 past the end.
+        let first = fixture
+            .history("/compat/sonarr/api/v3/history?page=1&pageSize=4")
+            .await;
+        assert_eq!(first["totalRecords"], 5);
         let past_the_end = fixture
             .history("/compat/sonarr/api/v3/history?page=3&pageSize=4")
             .await;
-        assert_eq!(past_the_end["totalRecords"], 6);
+        assert_eq!(past_the_end["totalRecords"], 0);
         assert_eq!(past_the_end["records"], serde_json::json!([]));
         let capped = fixture
             .history("/compat/sonarr/api/v3/history?pageSize=5000")
@@ -645,6 +651,133 @@ async fn history_stays_inside_the_endpoint_library_and_flavor() {
         .await;
         assert!(status.is_client_error(), "{status}");
         drop(fixture.context);
+    })
+    .await
+    .expect("bounded");
+}
+
+/// How a client decides it has read every page.
+#[derive(Clone, Copy, Debug)]
+enum Stop {
+    /// Until a page shorter than the page size.
+    ShortPage,
+    /// Until it has read `totalRecords` records.
+    ReachedTotal,
+}
+
+/// Every record a client reads from `base` page by page.
+async fn walk(fixture: &Fixture, base: &str, page_size: usize, stop: Stop) -> Vec<Value> {
+    let separator = if base.contains('?') { '&' } else { '?' };
+    let mut records = Vec::new();
+    for page in 1..=20 {
+        let body = fixture
+            .history(&format!(
+                "{base}{separator}page={page}&pageSize={page_size}"
+            ))
+            .await;
+        let rows = body["records"].as_array().unwrap();
+        records.extend(rows.iter().cloned());
+        let done = match stop {
+            Stop::ShortPage => rows.len() < page_size,
+            Stop::ReachedTotal => records.len() as i64 >= body["totalRecords"].as_i64().unwrap(),
+        };
+        if done {
+            return records;
+        }
+    }
+    panic!("{base} with {page_size} per page did not end");
+}
+
+#[tokio::test]
+async fn unfiltered_history_pages_through_every_record_once() {
+    tokio::time::timeout(BOUND, async {
+        let fixture = fixture().await;
+        let library = format!("/compat/sonarr/library/{}/api/v3/history", fixture.shows.id);
+        for base in [
+            "/compat/sonarr/api/v3/history",
+            "/compat/sonarr/api/v3/history?eventType=1,4",
+            "/compat/radarr/api/v3/history",
+            library.as_str(),
+        ] {
+            let all = fixture
+                .history(&format!(
+                    "{base}{}",
+                    if base.contains('?') {
+                        "&pageSize=1000"
+                    } else {
+                        "?pageSize=1000"
+                    }
+                ))
+                .await;
+            let all = all["records"].as_array().unwrap().clone();
+            assert!(!all.is_empty(), "{base}");
+            // A page size that divides the records and ones that do not.
+            let mut sizes = vec![1, all.len(), all.len() + 1];
+            if all.len() > 2 {
+                sizes.push(all.len() / 2);
+                sizes.push(all.len() - 1);
+            }
+            for size in sizes {
+                for stop in [Stop::ShortPage, Stop::ReachedTotal] {
+                    let read = walk(&fixture, base, size, stop).await;
+                    assert_eq!(read, all, "{base} by {size} until {stop:?}");
+                }
+            }
+        }
+
+        // The library endpoint and the flavor still bound what is walked.
+        let scoped = walk(&fixture, &library, 2, Stop::ReachedTotal).await;
+        assert_eq!(
+            events(&json!({ "records": scoped })),
+            pairs(&SERIES_HISTORY[1..])
+        );
+        let movies = walk(
+            &fixture,
+            "/compat/radarr/api/v3/history",
+            1,
+            Stop::ShortPage,
+        )
+        .await;
+        assert_eq!(
+            events(&json!({ "records": movies })),
+            pairs(&[
+                ("downloadFolderImported", "sab-movie"),
+                ("grabbed", "sab-movie")
+            ])
+        );
+
+        // A filtered read keeps its exact count on every page.
+        for page in 1..=3 {
+            let body = fixture
+                .history(&format!(
+                    "/compat/sonarr/api/v3/history?downloadId=sab-ep1&page={page}&pageSize=1"
+                ))
+                .await;
+            assert_eq!(body["totalRecords"], 2, "page {page}");
+        }
+    })
+    .await
+    .expect("bounded");
+}
+
+#[tokio::test]
+async fn a_grab_with_its_episode_on_it_and_in_a_link_is_read_once() {
+    tokio::time::timeout(BOUND, async {
+        let fixture = fixture().await;
+        let uri = format!(
+            "/compat/sonarr/api/v3/history?episodeId={}",
+            fixture.episodes[0]
+        );
+        let before = fixture.history(&uri).await;
+        exec(
+            &fixture.context,
+            "INSERT INTO download_submission_episode_links (download_id, episode_id)
+             SELECT id, episode_id FROM download_submissions WHERE id = 'dl-ep1'",
+        )
+        .await;
+        let after = fixture.history(&uri).await;
+        assert_eq!(after["totalRecords"], 4);
+        assert_eq!(after["records"], before["records"]);
     })
     .await
     .expect("bounded");
