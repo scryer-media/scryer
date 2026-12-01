@@ -317,7 +317,7 @@ impl RequestPolicy {
 /// asked for. A `Retry-After` is an instruction, not a suggestion — a daily
 /// quota legitimately resets a day out — so the ceiling only guards against a
 /// nonsense header parking a destination forever.
-pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_secs(24 * 60 * 60);
+pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_hours(24);
 
 /// What a destination waits out after a 429 that named no `Retry-After`, per
 /// consecutive rate limit.
@@ -328,11 +328,11 @@ pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_secs(24 * 60 * 60)
 /// wait ends and then refuses again, so the rung only clears once the
 /// destination has answered normally for as long as the wait it just served.
 const RATE_LIMIT_FALLBACK_COOLDOWN_LADDER: [Duration; 5] = [
-    Duration::from_secs(60),
-    Duration::from_secs(2 * 60),
-    Duration::from_secs(5 * 60),
-    Duration::from_secs(10 * 60),
-    Duration::from_secs(20 * 60),
+    Duration::from_mins(1),
+    Duration::from_mins(2),
+    Duration::from_mins(5),
+    Duration::from_mins(10),
+    Duration::from_mins(20),
 ];
 
 /// The one-based ladder rung a persisted fallback cooldown was cut from, so an
@@ -1145,15 +1145,15 @@ pub const DEFAULT_USER_AGENT: &str = concat!("Scryer/", env!("CARGO_PKG_VERSION"
 pub const PROXY_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) \
 AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 /// Transport timeouts are per attempt; workflow-level guards own aggregate deadlines.
-pub const STANDARD_HTTP_TIMEOUT: Duration = Duration::from_secs(60);
+pub const STANDARD_HTTP_TIMEOUT: Duration = Duration::from_mins(1);
 /// Per-attempt budget for native SABnzbd and NZBGet requests.
 pub const DOWNLOAD_CLIENT_HTTP_TIMEOUT: Duration = Duration::from_secs(90);
 /// Base wall-clock budget for indexer HTTP and plugin search operations.
-pub const INDEXER_HTTP_TIMEOUT: Duration = Duration::from_secs(120);
+pub const INDEXER_HTTP_TIMEOUT: Duration = Duration::from_mins(2);
 /// Total invocation budget for download-client plugin operations.
-pub const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: Duration = Duration::from_secs(240);
+pub const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: Duration = Duration::from_mins(4);
 /// Default workflow deadline for reading download-client feedback.
-pub const DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT: Duration = Duration::from_secs(300);
+pub const DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT: Duration = Duration::from_mins(5);
 /// Maximum operator-configurable request budget for a proxy.
 pub const MAX_PROXY_TIMEOUT_SECONDS: u32 = 120;
 /// Scheduling/response grace added when an indexer may invoke a configured proxy.
@@ -2301,7 +2301,7 @@ pub fn transport_proxy_reqwest_client_with_options(
         .redirect(redirect_policy)
         .user_agent(PROXY_USER_AGENT)
         .pool_max_idle_per_host(4)
-        .pool_idle_timeout(Duration::from_secs(60))
+        .pool_idle_timeout(Duration::from_mins(1))
         .no_proxy()
         .proxy(proxy);
     with_body_decoding(builder, decompress)
@@ -2342,7 +2342,7 @@ pub fn blocking_transport_proxy_reqwest_client_with_redirect_policy(
         .redirect(redirect_policy)
         .user_agent(PROXY_USER_AGENT)
         .pool_max_idle_per_host(4)
-        .pool_idle_timeout(Duration::from_secs(60))
+        .pool_idle_timeout(Duration::from_mins(1))
         .no_proxy()
         .proxy(proxy);
     builder
@@ -3921,7 +3921,7 @@ mod tests {
 
     #[test]
     fn indexer_timeout_policy_is_fixed_for_direct_and_proxied_requests() {
-        assert_eq!(effective_indexer_timeout(None), Duration::from_secs(120));
+        assert_eq!(effective_indexer_timeout(None), Duration::from_mins(2));
         assert_eq!(effective_indexer_timeout(Some(60)), INDEXER_HTTP_TIMEOUT);
         assert_eq!(
             effective_indexer_timeout(Some(u32::MAX)),
@@ -3947,7 +3947,7 @@ mod tests {
             parse_retry_after_at(&header, now).expect("expected parsed Retry-After");
 
         assert_eq!(source, RetryAfterSource::HttpDate);
-        assert_eq!(delay, Duration::from_secs(60));
+        assert_eq!(delay, Duration::from_mins(1));
     }
 
     #[test]
@@ -3955,7 +3955,7 @@ mod tests {
         let (delay, source) = parse_retry_after("120").expect("expected parsed Retry-After");
 
         assert_eq!(source, RetryAfterSource::Seconds);
-        assert_eq!(delay, Duration::from_secs(120));
+        assert_eq!(delay, Duration::from_mins(2));
     }
 
     #[test]
@@ -4623,16 +4623,16 @@ mod tests {
         let (recorded, _) = registry
             .record_destination_cooldown(
                 &two_hours,
-                Duration::from_secs(2 * 60 * 60),
+                Duration::from_hours(2),
                 RetryAfterSource::Seconds,
             )
             .await;
-        assert_eq!(recorded, Duration::from_secs(2 * 60 * 60));
+        assert_eq!(recorded, Duration::from_hours(2));
 
         let (capped, _) = registry
             .record_destination_cooldown(
                 &forever,
-                Duration::from_secs(7 * 24 * 60 * 60),
+                Duration::from_hours(24 * 7),
                 RetryAfterSource::HttpDate,
             )
             .await;
@@ -4648,7 +4648,7 @@ mod tests {
         let _ = registry
             .record_destination_cooldown(
                 &destination,
-                Duration::from_secs(2 * 60 * 60),
+                Duration::from_hours(2),
                 RetryAfterSource::Seconds,
             )
             .await;
@@ -4672,7 +4672,7 @@ mod tests {
                 assert!(
                     rate_limited
                         .retry_after
-                        .is_some_and(|remaining| remaining > Duration::from_secs(60 * 60)),
+                        .is_some_and(|remaining| remaining > Duration::from_hours(1)),
                     "the caller is told how long is actually left: {rate_limited:?}"
                 );
             }
@@ -4706,12 +4706,12 @@ mod tests {
         assert_eq!(
             rungs,
             vec![
-                Duration::from_secs(60),
-                Duration::from_secs(120),
-                Duration::from_secs(300),
-                Duration::from_secs(600),
-                Duration::from_secs(1200),
-                Duration::from_secs(1200),
+                Duration::from_mins(1),
+                Duration::from_mins(2),
+                Duration::from_mins(5),
+                Duration::from_mins(10),
+                Duration::from_mins(20),
+                Duration::from_mins(20),
             ]
         );
 
@@ -4721,7 +4721,7 @@ mod tests {
         let (after_early_success, _) = registry
             .record_destination_fallback_cooldown(&destination)
             .await;
-        assert_eq!(after_early_success, Duration::from_secs(1200));
+        assert_eq!(after_early_success, Duration::from_mins(20));
         registry
             .state
             .destination_deadlines
@@ -4730,12 +4730,12 @@ mod tests {
             .remove(&destination);
 
         // Answering normally for as long as the wait it served is.
-        tokio::time::advance(Duration::from_secs(2 * 1200)).await;
+        tokio::time::advance(Duration::from_mins(40)).await;
         registry.note_destination_success(&destination);
         let (after_recovery, _) = registry
             .record_destination_fallback_cooldown(&destination)
             .await;
-        assert_eq!(after_recovery, Duration::from_secs(60));
+        assert_eq!(after_recovery, Duration::from_mins(1));
     }
 
     #[tokio::test(start_paused = true)]
@@ -4747,7 +4747,7 @@ mod tests {
         let (cooldown, _) = registry
             .record_destination_fallback_cooldown(&destination)
             .await;
-        assert_eq!(cooldown, Duration::from_secs(60));
+        assert_eq!(cooldown, Duration::from_mins(1));
         assert!(
             !registry.destination_recovering(&destination),
             "nothing goes out while the cooldown itself is running"
@@ -4790,7 +4790,7 @@ mod tests {
                 RetryAfterSource::FallbackBackoff,
             )
             .await;
-        assert_eq!(indexer_delay, Duration::from_secs(60));
+        assert_eq!(indexer_delay, Duration::from_mins(1));
 
         let registry = RateLimitRegistry::isolated();
         let destination: DestinationKey = "download-client.example".into();
@@ -4919,7 +4919,7 @@ mod tests {
             .await;
         assert_eq!(
             fallback,
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             "the ladder counts rate limits that said nothing, not every 429"
         );
     }
@@ -4932,7 +4932,7 @@ mod tests {
         registry.hydrate_destination_cooldowns(vec![PersistedDestinationCooldown {
             destination_key: destination.clone(),
             cooldown_until: Utc::now() + chrono::Duration::seconds(30),
-            retry_after: Some(Duration::from_secs(300)),
+            retry_after: Some(Duration::from_mins(5)),
             source: RetryAfterSource::FallbackBackoff,
             status_code: Some(429),
             message: None,
@@ -4950,7 +4950,7 @@ mod tests {
             .await;
         assert_eq!(
             next,
-            Duration::from_secs(600),
+            Duration::from_mins(10),
             "a restart resumes the ladder above the rung it had already reached"
         );
     }
@@ -5065,7 +5065,7 @@ mod tests {
         let recorded = recorded_cooldown_gauges(|| {
             registry.record_destination_cooldown_blocking(
                 &destination,
-                Duration::from_secs(120),
+                Duration::from_mins(2),
                 RetryAfterSource::Seconds,
             );
         });
@@ -5304,7 +5304,7 @@ mod tests {
         let _ = registry
             .record_destination_cooldown(
                 &destination,
-                Duration::from_secs(120),
+                Duration::from_mins(2),
                 RetryAfterSource::Seconds,
             )
             .await;
@@ -5375,7 +5375,7 @@ mod tests {
         let registry = RateLimitRegistry::new();
         let _ = registry.record_destination_cooldown_blocking(
             &destination,
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             RetryAfterSource::Seconds,
         );
 
@@ -5403,7 +5403,7 @@ mod tests {
         let registry = RateLimitRegistry::new();
         let _ = registry.record_destination_cooldown_blocking(
             &destination,
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             RetryAfterSource::Seconds,
         );
         let dispatches = Arc::new(AtomicUsize::new(0));
@@ -5441,20 +5441,20 @@ mod tests {
         let dispatches = Arc::new(AtomicUsize::new(0));
         let observer_dispatches = Arc::clone(&dispatches);
         let error = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             tokio::task::spawn_blocking(move || {
                 let registry = RateLimitRegistry::isolated_indexers();
                 let destination = DestinationKey::from("redirect-deadline-fixture");
                 registry.record_destination_cooldown_blocking(
                     &destination,
-                    Duration::from_secs(120),
+                    Duration::from_mins(2),
                     RetryAfterSource::Seconds,
                 );
                 let client = blocking_reqwest_client_builder().build().unwrap();
                 send_blocking_reqwest_request_with_cooldown_policy_until_and_dispatch_observer(
                     &registry,
                     client.get(url),
-                    Some(Duration::from_secs(120)),
+                    Some(Duration::from_mins(2)),
                     Some(destination),
                     std::time::Instant::now() + Duration::from_secs(30),
                     move || {
@@ -5671,7 +5671,7 @@ mod tests {
         // The next token is ~17 minutes out, past the caller's deadline, so the
         // call must refuse instead of sleeping. A pacer that slept would blow
         // straight through the deadline.
-        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        let deadline = std::time::Instant::now() + Duration::from_mins(1);
         assert!(
             registry
                 .acquire_host_rps_blocking_until(&host, deadline)
@@ -5746,7 +5746,7 @@ mod tests {
         let _ = registry
             .record_destination_cooldown(
                 &destination,
-                Duration::from_secs(120),
+                Duration::from_mins(2),
                 RetryAfterSource::Seconds,
             )
             .await;
