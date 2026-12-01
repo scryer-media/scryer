@@ -6,7 +6,10 @@
 //! action will eventually fire on, so a test that only checks the happy
 //! transition would not notice the clock being silently restarted.
 
-use super::overlay_settings_store::{SettingsOnlyOverlayStore, settings_only_overlays};
+use super::overlay_settings_store::{
+    SettingsOnlyOverlayStore, pushable_jellyfin, settings_only_overlays,
+    settings_only_overlays_pushing,
+};
 use super::*;
 use std::sync::atomic::AtomicBool;
 
@@ -3222,6 +3225,25 @@ impl EvaluationFixture {
         store
     }
 
+    /// [`Self::show_poster_dates`] with one server posters can be pushed
+    /// to, its push switch on when `pushed`.
+    fn show_poster_dates_pushing(&mut self, pushed: bool) -> Arc<SettingsOnlyOverlayStore> {
+        let store = Arc::new(SettingsOnlyOverlayStore::default());
+        store.settings.lock().expect("settings").show_deletion_dates = true;
+        *store.push_connections.lock().expect("push connections") =
+            vec![crate::overlays::PosterPushConnection {
+                connection_id: "server-push".to_string(),
+                enabled: pushed,
+                format: None,
+            }];
+        let overlays =
+            settings_only_overlays_pushing(store.clone(), vec![pushable_jellyfin("server-push")]);
+        self.app = self
+            .app
+            .with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+        store
+    }
+
     /// Turn deletion dates on posters on or off through the settings.
     async fn set_poster_dates(&self, show: bool) {
         let interval = crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS;
@@ -3715,7 +3737,7 @@ async fn badge_targets_are_empty_while_lifecycle_is_off() {
 #[tokio::test]
 async fn the_rollover_announces_only_libraries_with_dates() {
     let mut fixture = evaluation_app();
-    let store = fixture.show_poster_dates();
+    let store = fixture.show_poster_dates_pushing(true);
     store.settings.lock().expect("settings").show_deletion_dates = false;
     open_lifecycle(&fixture.app).await;
     *fixture
@@ -3766,6 +3788,53 @@ async fn the_rollover_announces_only_libraries_with_dates() {
     fixture.app.announce_lifecycle_badge_rollover().await;
     assert_eq!(reads(), reads_before);
     assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+}
+
+#[tokio::test]
+async fn the_rollover_does_no_work_while_nothing_is_pushed_to() {
+    use std::sync::atomic::Ordering;
+
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates_pushing(false);
+    open_lifecycle(&fixture.app).await;
+    fixture.deleting_rule().await;
+    *fixture
+        .evaluation
+        .poster_date_libraries
+        .lock()
+        .expect("libraries") = vec!["library-a".to_string()];
+    let library_reads = || {
+        fixture
+            .evaluation
+            .poster_date_library_reads
+            .load(Ordering::SeqCst)
+    };
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    // Dated, but no connection is pushed to: the gate is read and nothing
+    // else, and nothing is announced for the walk to visit.
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    assert_eq!(library_reads(), 0);
+    assert_eq!(store.push_connection_reads.load(Ordering::SeqCst), 1);
+    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+
+    // One connection switched on: the rollover runs in full again.
+    store.push_connections.lock().expect("push connections")[0].enabled = true;
+    fixture
+        .app
+        .poster_overlays()
+        .expect("overlays")
+        .forget_push_targets();
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    assert_eq!(library_reads(), 1);
+    assert_eq!(
+        deletion_date_announcements(&fixture).await[before..],
+        [scryer_domain::LifecycleDeletionDatesChangedEventData {
+            library_id: Some("library-a".to_string()),
+            title_ids: Vec::new(),
+        }]
+    );
 }
 
 #[tokio::test]
