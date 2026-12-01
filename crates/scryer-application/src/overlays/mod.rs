@@ -36,7 +36,7 @@ pub use fields::{
 };
 pub use item_artwork::{
     ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload,
-    ItemBadgeCounts, PlexPosterUpload,
+    ItemBadgeCounts, PlexPosterUpload, SeenImage,
 };
 pub use item_badges::{
     ItemBadgeDate, ItemBadgePassCounts, ItemBadgePlan, ItemBadgeSource, ItemBadgeTarget, ItemBadges,

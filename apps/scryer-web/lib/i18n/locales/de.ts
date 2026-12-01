@@ -4100,6 +4100,11 @@ const de: LocaleDictionary = {
     "Die gemeinsame Filmdatei konnte wegen eines unerwarteten Fehlers nicht verarbeitet werden.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Dadurch würde eine für den Titel als fehlerhaft markierte Datei ersetzt, daher wartet dies auf Prüfung.",
+  "settings.posterOverlays.pushItemSeasons": "Staffelposter:",
+  "settings.posterOverlays.pushItemEpisodes": "Episodenbilder:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} mit Countdown",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} vom Server nicht unterstützt",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} übersprungen",
 };
 
 export default de;

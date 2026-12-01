@@ -3712,6 +3712,11 @@ const zh_CN: LocaleDictionary = {
     "由于意外错误，无法处理共享的电影文件。",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "这会替换该标题中已标记为损坏的文件，因此需等待审核。",
+  "settings.posterOverlays.pushItemSeasons": "季海报：",
+  "settings.posterOverlays.pushItemEpisodes": "剧集标题卡：",
+  "settings.posterOverlays.pushItemBadged": "带倒计时：{{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "服务器不支持：{{count}}",
+  "settings.posterOverlays.pushItemSkipped": "已跳过：{{count}}",
 };
 
 export default zh_CN;

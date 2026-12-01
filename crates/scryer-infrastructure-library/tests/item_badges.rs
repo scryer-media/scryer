@@ -626,6 +626,16 @@ impl PosterOverlayRepository for CountingStore {
     ) -> AppResult<Vec<PosterPushState>> {
         self.inner.list_inactive_push_states(after, limit).await
     }
+    async fn list_push_states_for_connection(
+        &self,
+        connection_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterPushState>> {
+        self.inner
+            .list_push_states_for_connection(connection_id, after, limit)
+            .await
+    }
     async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>> {
         self.inner.active_output_hash(title_id).await
     }

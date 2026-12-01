@@ -4140,6 +4140,11 @@ const es: LocaleDictionary = {
     "No se pudo gestionar el archivo de película compartido por un error inesperado.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Esto reemplazaría un archivo marcado como defectuoso para el título, así que queda pendiente de revisión.",
+  "settings.posterOverlays.pushItemSeasons": "Pósteres de temporada:",
+  "settings.posterOverlays.pushItemEpisodes": "Imágenes de episodio:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} con cuenta atrás",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} no admitidos por el servidor",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} omitidos",
 };
 
 export default es;

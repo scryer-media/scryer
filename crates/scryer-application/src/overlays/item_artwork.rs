@@ -109,6 +109,33 @@ pub enum PlexPosterUpload {
     TooLarge,
 }
 
+/// What an image read from a server is, as one record knows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeenImage {
+    /// Scryer's: it carries the overlay marker, or it is the bytes last
+    /// sent, whether or not that upload's answer arrived.
+    Ours,
+    /// The original captured before the first upload.
+    Original,
+    /// Anything else: an image Scryer did not put there.
+    Other,
+}
+
+impl SeenImage {
+    /// `marked` is whether the bytes carry the marker; `sent` the digest of
+    /// the bytes last sent ([`super::fields::pushed_bytes_digest`]), and
+    /// `original` the captured original's ([`super::fields::source_digest`]).
+    pub fn of(bytes: &[u8], marked: bool, sent: Option<&str>, original: Option<&str>) -> Self {
+        if marked || sent.is_some_and(|sent| sent == super::fields::pushed_bytes_digest(bytes)) {
+            Self::Ours
+        } else if original.is_some_and(|original| original == super::fields::source_digest(bytes)) {
+            Self::Original
+        } else {
+            Self::Other
+        }
+    }
+}
+
 /// What Scryer did to one season or episode image on one connection.
 ///
 /// A row with `original_digest` set has a captured original on disk, which
@@ -136,6 +163,8 @@ pub struct ItemArtworkState {
     /// badge. A target with the same key needs no work.
     pub state_key: Option<String>,
     pub pushed_format: Option<PushImageFormat>,
+    /// Digest of the bytes last sent, recorded before the upload so an
+    /// upload whose answer was lost is still recognised as Scryer's.
     pub pushed_bytes_digest: Option<String>,
     /// The server's tag right after the upload. A different tag later means
     /// the image was changed on the server.
@@ -149,6 +178,7 @@ pub struct ItemArtworkState {
     pub changed_on_server: bool,
     pub last_error: Option<String>,
     pub captured_at: Option<DateTime<Utc>>,
+    /// When the server confirmed the last upload.
     pub pushed_at: Option<DateTime<Utc>>,
 }
 
@@ -158,9 +188,26 @@ impl ItemArtworkState {
         self.original_digest.is_some()
     }
 
-    /// The server shows a badge Scryer uploaded, as far as the row knows.
+    /// The server confirmed showing a badge Scryer uploaded, as far as the
+    /// row knows.
     pub fn is_badged(&self) -> bool {
-        self.pushed_bytes_digest.is_some()
+        self.pushed_at.is_some()
+    }
+
+    /// Bytes were sent whose upload was never confirmed: the server may show
+    /// them or not.
+    pub fn sent_unconfirmed(&self) -> bool {
+        self.pushed_bytes_digest.is_some() && self.pushed_at.is_none()
+    }
+
+    /// What `bytes`, read from the server for this item, are.
+    pub fn see(&self, bytes: &[u8], marked: bool) -> SeenImage {
+        SeenImage::of(
+            bytes,
+            marked,
+            self.pushed_bytes_digest.as_deref(),
+            self.original_digest.as_deref(),
+        )
     }
 
     /// `(connection id, kind, entity id)`, the row's key.

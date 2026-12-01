@@ -159,7 +159,9 @@ pub struct PosterPushState {
     pub pushed_input_hash: Option<String>,
     /// The format the uploaded copy was in.
     pub pushed_format: Option<PushImageFormat>,
-    /// Digest of the uploaded bytes, to recognise them if read back.
+    /// Digest of the bytes last sent, to recognise them if read back.
+    /// Recorded before the upload, so an upload whose answer was lost is
+    /// still recognised as Scryer's.
     pub pushed_bytes_hash: Option<String>,
     /// The server's image tag right after the upload: Plex's `thumb`, the
     /// Jellyfin or Emby primary image tag, or Silo's thumbhash. A different
@@ -169,9 +171,38 @@ pub struct PosterPushState {
     /// The poster was changed on the server after the push and is left alone.
     pub changed_on_server: bool,
     pub last_error: Option<String>,
+    /// The server's tag for the poster captured before the first upload.
+    pub original_tag: Option<String>,
+    /// Digest of the captured poster ([`super::fields::source_digest`]).
+    /// Set when the server's own poster is kept on disk, to be uploaded
+    /// back on restore. A record pushed before captures existed has none,
+    /// and is restored with Scryer's source poster.
+    pub original_digest: Option<String>,
+    pub captured_at: Option<DateTime<Utc>>,
 }
 
 impl PosterPushState {
+    /// The server's own poster is kept on disk for this record.
+    pub fn has_original(&self) -> bool {
+        self.original_digest.is_some()
+    }
+
+    /// Scryer may have changed the server's poster: an upload was confirmed,
+    /// or bytes were sent whose answer never arrived.
+    pub fn may_show_ours(&self) -> bool {
+        self.pushed_input_hash.is_some() || self.pushed_bytes_hash.is_some()
+    }
+
+    /// What `bytes`, read from the server for this item, are.
+    pub fn see(&self, bytes: &[u8], marked: bool) -> super::item_artwork::SeenImage {
+        super::item_artwork::SeenImage::of(
+            bytes,
+            marked,
+            self.pushed_bytes_hash.as_deref(),
+            self.original_digest.as_deref(),
+        )
+    }
+
     /// Nothing is pending: the upload is current and nothing failed.
     pub fn is_current(&self, change_key: &str) -> bool {
         self.pushed_input_hash.as_deref() == Some(change_key)
@@ -385,6 +416,16 @@ pub trait PosterOverlayRepository: Send + Sync {
         after: Option<(&str, &str, &str)>,
         limit: usize,
     ) -> AppResult<Vec<PosterPushState>>;
+    /// Push records on one connection, keyset-paged by
+    /// `(title_id, provider_item_id)`.
+    async fn list_push_states_for_connection(
+        &self,
+        _connection_id: &str,
+        _after: Option<(&str, &str)>,
+        _limit: usize,
+    ) -> AppResult<Vec<PosterPushState>> {
+        Ok(Vec::new())
+    }
 
     /// The output hash to serve for a title, only when its library has
     /// overlays enabled and a render exists.
@@ -685,6 +726,15 @@ pub trait PosterOverlayJellyfinClient: Send + Sync {
     ) -> AppResult<ItemArtworkUpload> {
         Ok(ItemArtworkUpload::Unsupported)
     }
+    /// The poster Silo shows for a title or season content id, with its
+    /// thumbhash as the tag.
+    async fn silo_read_poster_artwork(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        _content_id: &str,
+    ) -> AppResult<ItemArtworkRead> {
+        Ok(ItemArtworkRead::Unsupported)
+    }
     /// The poster Silo shows for a season content id; an episode is
     /// `Unsupported`.
     async fn silo_read_item_artwork(
@@ -892,8 +942,41 @@ pub trait PosterOverlayEngine: Send + Sync {
     ) -> AppResult<Option<Vec<u8>>> {
         Ok(None)
     }
+    /// The poster a server showed for a title's item before Scryer's first
+    /// upload there, if kept.
+    async fn read_server_poster(
+        &self,
+        _connection_id: &str,
+        _title_id: &str,
+        _item_id: &str,
+    ) -> AppResult<Option<Vec<u8>>> {
+        Ok(None)
+    }
+    /// Atomically write the poster a server shows for a title's item before
+    /// Scryer's first upload there, replacing any earlier one. Bytes that
+    /// carry Scryer's marker are refused.
+    async fn store_server_poster(
+        &self,
+        _connection_id: &str,
+        _title_id: &str,
+        _item_id: &str,
+        _bytes: Vec<u8>,
+    ) -> AppResult<()> {
+        Err(item_badges_unsupported())
+    }
+    /// Remove a poster [`Self::store_server_poster`] wrote. Nothing else is
+    /// touched.
+    async fn remove_server_poster(
+        &self,
+        _connection_id: &str,
+        _title_id: &str,
+        _item_id: &str,
+    ) -> AppResult<()> {
+        Err(item_badges_unsupported())
+    }
     /// Atomically write the captured original of a season or episode image,
-    /// replacing any earlier one.
+    /// replacing any earlier one. Bytes that carry Scryer's marker are
+    /// refused.
     async fn store_item_original(
         &self,
         _connection_id: &str,

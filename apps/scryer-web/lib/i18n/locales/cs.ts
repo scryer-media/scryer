@@ -8336,6 +8336,11 @@ const cs: LocaleDictionary = {
     "Sdílený soubor filmu nelze zpracovat kvůli neočekávané chybě.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Tím by se nahradil soubor označený u titulu jako vadný, proto čeká na kontrolu.",
+  "settings.posterOverlays.pushItemSeasons": "Plakáty řad:",
+  "settings.posterOverlays.pushItemEpisodes": "Titulní karty epizod:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} s odpočtem",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} server nepodporuje",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} přeskočeno",
 };
 
 export default cs;

@@ -163,13 +163,16 @@ fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
         pushed_at: row.opt_timestamp("pushed_at")?,
         changed_on_server: row.bool("changed_on_server")?,
         last_error: row.opt_text("last_error")?,
+        original_tag: row.opt_text("original_tag")?,
+        original_digest: row.opt_text("original_digest")?,
+        captured_at: row.opt_timestamp("captured_at")?,
     })
 }
 
 const PUSH_STATE_COLUMNS: &str = "p.connection_id, p.title_id, p.provider_item_id,
                     p.pushed_input_hash, p.pushed_format, p.pushed_bytes_hash, p.pushed_thumb,
                     p.pushed_at, p.changed_on_server,
-                    p.last_error";
+                    p.last_error, p.original_tag, p.original_digest, p.captured_at";
 
 fn item_state_from_row(row: &SqlRow) -> AppResult<ItemArtworkState> {
     let kind = row.text("entity_kind")?;
@@ -903,14 +906,15 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect::<Vec<_>>();
         statements.extend(saved.iter().map(|state| {
             (
-                // A title or connection deleted in the meantime is skipped.
+                // A connection deleted in the meantime is skipped. A title
+                // deleted in the meantime keeps its record, so the poster
+                // Scryer uploaded for it is still put back.
                 "INSERT INTO poster_overlay_push_state
                     (connection_id, title_id, provider_item_id, pushed_input_hash, pushed_format,
                      pushed_bytes_hash, pushed_thumb, pushed_at, changed_on_server, last_error,
-                     updated_at)
-                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
-                  WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
-                    AND EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
+                     original_tag, original_digest, captured_at, updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                  WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
                  ON CONFLICT (connection_id, title_id, provider_item_id) DO UPDATE SET
                     pushed_input_hash = excluded.pushed_input_hash,
                     pushed_format = excluded.pushed_format,
@@ -919,6 +923,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     pushed_at = excluded.pushed_at,
                     changed_on_server = excluded.changed_on_server,
                     last_error = excluded.last_error,
+                    original_tag = excluded.original_tag,
+                    original_digest = excluded.original_digest,
+                    captured_at = excluded.captured_at,
                     updated_at = excluded.updated_at"
                     .to_string(),
                 vec![
@@ -936,13 +943,45 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     SqlArg::OptTimestamp(state.pushed_at),
                     SqlArg::Bool(state.changed_on_server),
                     SqlArg::OptText(state.last_error.clone()),
+                    SqlArg::OptText(state.original_tag.clone()),
+                    SqlArg::OptText(state.original_digest.clone()),
+                    SqlArg::OptTimestamp(state.captured_at),
                     SqlArg::Timestamp(now),
-                    SqlArg::Text(state.title_id.clone()),
                     SqlArg::Text(state.connection_id.clone()),
                 ],
             )
         }));
         self.write_all("write_poster_push_states", statements).await
+    }
+
+    async fn list_push_states_for_connection(
+        &self,
+        connection_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterPushState>> {
+        let (after_title, after_item) = after.unwrap_or(("", ""));
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT {PUSH_STATE_COLUMNS} FROM poster_overlay_push_state p
+                  WHERE p.connection_id = {{}}
+                    AND (p.title_id > {{}} OR (p.title_id = {{}} AND p.provider_item_id > {{}}))
+                  ORDER BY p.title_id, p.provider_item_id
+                  LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_item.to_string()),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(push_state_from_row)
+        .collect()
     }
 
     async fn list_inactive_push_states(
@@ -956,7 +995,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &format!(
                 "SELECT {PUSH_STATE_COLUMNS}
                    FROM poster_overlay_push_state p
-                   JOIN titles t ON t.id = p.title_id
+                   LEFT JOIN titles t ON t.id = p.title_id
                    LEFT JOIN poster_overlay_push_connections pc
                           ON pc.connection_id = p.connection_id
                    LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
@@ -965,7 +1004,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                          OR (p.connection_id = {{}} AND p.title_id > {{}})
                          OR (p.connection_id = {{}} AND p.title_id = {{}}
                              AND p.provider_item_id > {{}}))
-                    AND (pc.enabled IS NULL OR pc.enabled = {{}}
+                    AND (t.id IS NULL
+                         OR pc.enabled IS NULL OR pc.enabled = {{}}
                          OR pol.enabled IS NULL OR pol.enabled = {{}}
                          OR s.output_hash IS NULL)
                   ORDER BY p.connection_id, p.title_id, p.provider_item_id
@@ -1144,7 +1184,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         SqlRuntime::fetch_all(
             self.read(),
             "SELECT connection_id, entity_kind,
-                    COALESCE(SUM(CASE WHEN pushed_bytes_digest IS NOT NULL AND last_error IS NULL
+                    COALESCE(SUM(CASE WHEN pushed_at IS NOT NULL AND last_error IS NULL
                                        AND changed_on_server = {}
                                       THEN 1 ELSE 0 END), 0) AS badged,
                     COALESCE(SUM(CASE WHEN skip_reason = {} AND last_error IS NULL

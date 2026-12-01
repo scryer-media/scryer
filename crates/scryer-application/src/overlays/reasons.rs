@@ -51,6 +51,16 @@ pub const ITEM_ARTWORK_TOO_LARGE: &str = "OVERLAY_ITEM_ARTWORK_TOO_LARGE";
 /// A season or episode shows a badge Scryer drew, and no captured original
 /// is kept to put back.
 pub const ITEM_ORIGINAL_UNAVAILABLE: &str = "OVERLAY_ITEM_ORIGINAL_UNAVAILABLE";
+/// After an upload whose outcome is unknown, the server shows an image that
+/// is neither Scryer's nor the captured original. The original is kept and
+/// nothing is uploaded or put back.
+pub const ORIGINAL_UNCERTAIN: &str = "OVERLAY_ORIGINAL_UNCERTAIN";
+/// The poster a media server shows for a title cannot be read whole, so it
+/// is not kept and Scryer's poster is not uploaded over it.
+pub const SERVER_POSTER_UNREADABLE: &str = "OVERLAY_SERVER_POSTER_UNREADABLE";
+/// A title's item shows Scryer's poster, and the poster kept from the server
+/// before Scryer's first upload is missing, so it cannot be put back.
+pub const SERVER_POSTER_UNAVAILABLE: &str = "OVERLAY_SERVER_POSTER_UNAVAILABLE";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -76,6 +86,9 @@ pub const ALL: &[&str] = &[
     ITEM_ARTWORK_UNSUPPORTED,
     ITEM_ARTWORK_TOO_LARGE,
     ITEM_ORIGINAL_UNAVAILABLE,
+    ORIGINAL_UNCERTAIN,
+    SERVER_POSTER_UNREADABLE,
+    SERVER_POSTER_UNAVAILABLE,
 ];
 
 #[cfg(test)]

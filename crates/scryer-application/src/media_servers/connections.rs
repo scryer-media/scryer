@@ -507,9 +507,9 @@ impl AppUseCase {
                 "media server connection is referenced by notification channels; disable it instead",
             ));
         }
-        // Season and episode images badged on the server get their originals
-        // back while it can still be reached; the records go with the
-        // connection.
+        // Posters pushed to the server, and season and episode images badged
+        // there, get their originals back while it can still be reached; the
+        // records go with the connection.
         if let Some(overlays) = self.poster_overlays()
             && let Some(connection) = self
                 .services
@@ -518,6 +518,7 @@ impl AppUseCase {
                 .get_by_id(id)
                 .await?
         {
+            overlays.restore_posters_before_delete(&connection).await;
             overlays.restore_items_before_delete(&connection).await;
         }
         self.services

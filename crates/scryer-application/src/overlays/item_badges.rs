@@ -46,7 +46,9 @@ use chrono::{DateTime, Utc};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 
 use super::fields::{OverlayCountdown, pushed_bytes_digest, source_digest};
-use super::item_artwork::{ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload};
+use super::item_artwork::{
+    ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, SeenImage,
+};
 use super::plex::PlexPush;
 use super::ports::{ItemBadgeRenderRequest, PlexPosterItem, PosterOverlayInputs};
 use super::push::{JellyfinPush, is_format_refusal};
@@ -393,7 +395,18 @@ fn skip(state: &mut ItemArtworkState, target: &ItemBadgeTarget, reason: &str) {
     state.pushed_format = None;
     state.pushed_bytes_digest = None;
     state.pushed_tag = None;
+    state.pushed_at = None;
     state.last_error = None;
+}
+
+/// The server shows an image that is neither Scryer's nor the captured
+/// original after an upload whose outcome is unknown: the copy is kept and
+/// the image is left as it is.
+pub(super) fn original_uncertain() -> AppError {
+    AppError::validation_refused(
+        reasons::ORIGINAL_UNCERTAIN,
+        "the server shows an image Scryer cannot tell from its own unconfirmed upload; the captured original is kept",
+    )
 }
 
 /// Split the wanted items and the stored records of one connection into the
@@ -835,30 +848,43 @@ impl AppPosterOverlayServices {
                 .await?
             {
                 ItemArtworkRead::Found(artwork) => {
-                    let ours = engine.has_marker(&artwork.bytes)
-                        || state.pushed_bytes_digest.as_deref()
-                            == Some(pushed_bytes_digest(&artwork.bytes).as_str());
-                    if ours {
-                        None
-                    } else if state.is_badged() {
-                        return Ok(Badged::Changed);
-                    } else {
-                        // Captured before anything is uploaded; a failed
-                        // write means no upload.
-                        engine
-                            .store_item_original(
-                                &connection.id,
-                                target.kind,
-                                &target.entity_id,
-                                artwork.bytes.clone(),
-                            )
-                            .await?;
-                        state.original_tag = artwork.tag;
-                        state.original_digest = Some(source_digest(&artwork.bytes));
-                        state.original_format =
-                            image_content_type(&artwork.bytes).map(str::to_string);
-                        state.captured_at = Some(Utc::now());
-                        Some(artwork.bytes)
+                    match state.see(&artwork.bytes, engine.has_marker(&artwork.bytes)) {
+                        SeenImage::Ours => None,
+                        // After a confirmed upload, anything but Scryer's
+                        // image was put there by someone else.
+                        SeenImage::Original | SeenImage::Other if state.is_badged() => {
+                            return Ok(Badged::Changed);
+                        }
+                        // The upload never landed: the server still shows
+                        // the copy kept.
+                        SeenImage::Original => {
+                            state.original_tag = artwork.tag;
+                            Some(artwork.bytes)
+                        }
+                        // Bytes went out with no answer: what the server
+                        // shows may be them, so the copy kept is not
+                        // replaced.
+                        SeenImage::Other if state.sent_unconfirmed() && state.has_original() => {
+                            return Err(original_uncertain());
+                        }
+                        SeenImage::Other => {
+                            // Captured before anything is uploaded; a failed
+                            // write means no upload.
+                            engine
+                                .store_item_original(
+                                    &connection.id,
+                                    target.kind,
+                                    &target.entity_id,
+                                    artwork.bytes.clone(),
+                                )
+                                .await?;
+                            state.original_tag = artwork.tag;
+                            state.original_digest = Some(source_digest(&artwork.bytes));
+                            state.original_format =
+                                image_content_type(&artwork.bytes).map(str::to_string);
+                            state.captured_at = Some(Utc::now());
+                            Some(artwork.bytes)
+                        }
                     }
                 }
                 ItemArtworkRead::Missing => {
@@ -903,7 +929,11 @@ impl AppPosterOverlayServices {
                     format,
                 )
                 .await?;
-            let digest = pushed_bytes_digest(&image);
+            // Recorded before the upload: if its answer is lost, the next
+            // read still knows these bytes as Scryer's.
+            let previous = state
+                .pushed_bytes_digest
+                .replace(pushed_bytes_digest(&image));
             match server
                 .upload(connection, target.kind, item_id, &located, image)
                 .await
@@ -911,29 +941,38 @@ impl AppPosterOverlayServices {
                 Ok(ItemArtworkUpload::Stored { tag }) => {
                     self.remember_push_format(&connection.id, remembered, format)
                         .await;
-                    server.set_locked(connection, &located, true).await?;
+                    // Recorded before the lock, so a failed lock still
+                    // leaves a record of what the server shows.
                     state.state_key = Some(target.state_key.clone());
                     state.pushed_format = Some(format);
-                    state.pushed_bytes_digest = Some(digest);
                     state.pushed_tag = tag;
                     state.pushed_at = Some(Utc::now());
                     state.skip_reason = None;
                     state.changed_on_server = false;
                     state.last_error = None;
+                    server.set_locked(connection, &located, true).await?;
                     return Ok(Badged::Uploaded);
                 }
-                Ok(ItemArtworkUpload::NotFound) => return Ok(Badged::Gone),
+                // The server answered that it kept nothing.
+                Ok(ItemArtworkUpload::NotFound) => {
+                    state.pushed_bytes_digest = previous;
+                    return Ok(Badged::Gone);
+                }
                 Ok(ItemArtworkUpload::Unsupported) => {
                     skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
                     return Ok(Badged::Unsupported);
                 }
                 Ok(ItemArtworkUpload::TooLarge) => {
+                    state.pushed_bytes_digest = previous;
                     return Err(AppError::validation_refused(
                         reasons::PUSH_IMAGE_TOO_LARGE,
                         "the server refused the badged image as too large",
                     ));
                 }
-                Err(error) if is_format_refusal(&error) => refusal = Some(error),
+                Err(error) if is_format_refusal(&error) => {
+                    state.pushed_bytes_digest = previous;
+                    refusal = Some(error);
+                }
                 Err(error) => return Err(error),
             }
         }
@@ -965,26 +1004,35 @@ impl AppPosterOverlayServices {
             && located.tag_known
             && state.pushed_tag.is_some()
             && located.tag == state.pushed_tag;
-        let ours = shows_our_tag
-            || match server
+        let seen = if shows_our_tag {
+            SeenImage::Ours
+        } else {
+            match server
                 .read(connection, state.entity_kind, &item_id, &located)
                 .await?
             {
                 ItemArtworkRead::Found(artwork) => {
-                    engine.has_marker(&artwork.bytes)
-                        || state.pushed_bytes_digest.as_deref()
-                            == Some(pushed_bytes_digest(&artwork.bytes).as_str())
+                    state.see(&artwork.bytes, engine.has_marker(&artwork.bytes))
                 }
-                _ => false,
-            };
-        if !ours {
+                _ => SeenImage::Other,
+            }
+        };
+        match seen {
+            SeenImage::Ours => {}
+            // The upload never landed, or the original is already back.
+            SeenImage::Original if !state.is_badged() => return Ok(Restored::Released),
+            // Bytes went out with no answer and the server shows something
+            // else: it may be them, so the row and the copy stay.
+            SeenImage::Other if state.sent_unconfirmed() => return Err(original_uncertain()),
             // The server shows an image Scryer did not put there: a badge
             // replaced by someone, or a capture never followed by an upload.
-            return Ok(if state.is_badged() {
-                Restored::Changed
-            } else {
-                Restored::Released
-            });
+            _ => {
+                return Ok(if state.is_badged() {
+                    Restored::Changed
+                } else {
+                    Restored::Released
+                });
+            }
         }
         let original = engine
             .read_item_original(&connection.id, state.entity_kind, &state.entity_id)

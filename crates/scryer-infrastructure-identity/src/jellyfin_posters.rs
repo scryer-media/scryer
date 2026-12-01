@@ -577,6 +577,18 @@ impl HttpJellyfinPosterClient {
         if kind == ItemArtworkKind::Episode {
             return Ok(ItemArtworkRead::Unsupported);
         }
+        self.silo_read_poster_artwork(connection, content_id).await
+    }
+
+    /// The poster Silo shows for a title or season content id, at its
+    /// original size, with its thumbhash. A poster larger than Silo takes in
+    /// an upload could not be put back, so it is `TooLarge` and its bytes
+    /// past that limit are not read.
+    pub async fn silo_read_poster_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        content_id: &str,
+    ) -> AppResult<ItemArtworkRead> {
         let (address, key) = silo(connection)?;
         let response = self
             .silo_item_detail(address, key, content_id, Some("original"))
@@ -585,7 +597,7 @@ impl HttpJellyfinPosterClient {
             StatusCode::NOT_FOUND => return Ok(ItemArtworkRead::Missing),
             status if !status.is_success() => {
                 return Err(silo_status_error(
-                    "read a season",
+                    "read an item",
                     status,
                     problem_detail(response).await,
                 ));
@@ -618,7 +630,7 @@ impl HttpJellyfinPosterClient {
         match image.status() {
             StatusCode::NOT_FOUND => return Ok(ItemArtworkRead::Missing),
             status if !status.is_success() => {
-                return Err(silo_status_error("read a season poster", status, None));
+                return Err(silo_status_error("read a poster", status, None));
             }
             _ => {}
         }
@@ -851,6 +863,14 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
         image: Vec<u8>,
     ) -> AppResult<ItemArtworkUpload> {
         Self::upload_primary_artwork(self, connection, item_id, image).await
+    }
+
+    async fn silo_read_poster_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        content_id: &str,
+    ) -> AppResult<ItemArtworkRead> {
+        Self::silo_read_poster_artwork(self, connection, content_id).await
     }
 
     async fn silo_read_item_artwork(
