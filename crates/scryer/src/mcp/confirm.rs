@@ -32,7 +32,7 @@ use serde_json::{Map, Value};
 use super::catalog::{Operation, OperationKind};
 
 /// How long an issued token stays good.
-pub(crate) const CONFIRM_TTL: Duration = Duration::from_secs(5 * 60);
+pub(crate) const CONFIRM_TTL: Duration = Duration::from_mins(5);
 
 /// Tokens one API key may hold at once.
 const PER_KEY_MAX: usize = 16;

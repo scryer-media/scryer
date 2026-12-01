@@ -23,7 +23,7 @@ fn parse_script_type(value: &str) -> GqlResult<ScriptType> {
 }
 
 fn parse_execution_mode(value: Option<ExecutionModeValue>) -> ExecutionMode {
-    value.map(ExecutionMode::from).unwrap_or_default()
+    value.map_or_default(ExecutionMode::from)
 }
 
 fn parse_schedule(input: ScriptScheduleInput) -> GqlResult<ScriptSchedule> {
@@ -99,8 +99,8 @@ impl PostProcessingMutations {
             priority: input.priority.unwrap_or(0),
             enabled: input.enabled.unwrap_or(true),
             debug: input.debug.unwrap_or(false),
-            language: input.language.map(ScriptLanguage::from).unwrap_or_default(),
-            trigger: input.trigger.map(ScriptTrigger::from).unwrap_or_default(),
+            language: input.language.map_or_default(ScriptLanguage::from),
+            trigger: input.trigger.map_or_default(ScriptTrigger::from),
             schedule: input.schedule.map(parse_schedule).transpose()?,
             run_on_startup: input.run_on_startup.unwrap_or(false),
             created_at: now,

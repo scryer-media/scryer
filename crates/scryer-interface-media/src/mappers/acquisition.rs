@@ -104,6 +104,7 @@ pub fn from_delete_titles_preview(
                 file_count: other.file_count,
                 size_bytes: other.size_bytes,
                 preview_fingerprint: other.preview_fingerprint,
+                file_id: other.file_id.map(Into::into),
             })
             .collect(),
         both_names_requires_typed_confirmation: preview.both_names_requires_typed_confirmation,
@@ -554,7 +555,21 @@ pub fn from_wanted_item_selecting(
             .map_err(scryer_application::AppError::Repository)?,
         updated_at: parse_datetime(&item.updated_at, "wanted item updated_at")
             .map_err(scryer_application::AppError::Repository)?,
+        movie_availability: None,
     })
+}
+
+pub fn from_movie_availability_projection(
+    projection: scryer_application::MovieAvailabilityProjection,
+) -> MovieAvailabilityPayload {
+    MovieAvailabilityPayload {
+        status: projection.status,
+        effective_date: projection.effective_date,
+        estimated: projection.estimated,
+        reason: projection.reason,
+        market: projection.release_market,
+        minimum_availability: projection.minimum_availability,
+    }
 }
 
 /// Map a derived Missing/Upgrades view row onto the shared `WantedItemPayload`
@@ -643,6 +658,9 @@ pub fn from_wanted_scope_view_selecting(
             .as_ref()
             .and_then(|state| parse_datetime(&state.updated_at, "wanted view updated_at").ok())
             .unwrap_or_else(chrono::Utc::now),
+        movie_availability: view
+            .availability_hold
+            .map(from_movie_availability_projection),
     })
 }
 

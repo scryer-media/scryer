@@ -13,6 +13,7 @@
 //!   does not, because the executor and the scheduler have no actor to ask.
 
 use super::*;
+use std::assert_matches;
 
 use crate::lib_tests::lifecycle_evaluation::InMemoryLifecycleEvaluationRepo;
 use crate::lib_tests::lifecycle_rules::InMemoryLifecycleRuleRepo;
@@ -693,11 +694,9 @@ async fn authoring_a_watch_rule_needs_permission_management() {
         .await
         .expect_err("a rule about people needs permission-management authority");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
     let message = error.to_string();
@@ -727,11 +726,9 @@ async fn every_person_targeted_fact_trips_the_bar_and_is_named() {
             .err()
             .unwrap_or_else(|| panic!("{fact} must be gated"));
 
-        assert!(
-            matches!(
-                error,
-                AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
             "{fact}: {error:?}"
         );
         assert!(error.to_string().contains(fact), "{fact}: {error}");
@@ -805,11 +802,9 @@ async fn the_bar_applies_to_replacing_a_source_too() {
         .await
         .expect_err("a revision is authoring, and the bar is on authoring");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
     assert!(
@@ -838,11 +833,9 @@ async fn previewing_a_person_fact_draft_needs_permission_management() {
         .await
         .expect_err("previewing a rule about people needs the same authority as saving one");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
     let message = error.to_string();
@@ -913,11 +906,9 @@ async fn previewing_a_stored_person_fact_rule_is_gated_too() {
         .await
         .expect_err("a stored rule is no less of an oracle than a draft");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
     assert!(

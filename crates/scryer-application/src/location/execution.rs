@@ -460,7 +460,7 @@ impl TitleFileMover for RootMoveFileMover {
         let destination = &request.file.destination_path;
 
         if let Some(parent) = destination.parent()
-            && !parent.as_os_str().is_empty()
+            && !parent.is_empty()
         {
             Disk::process()
                 .create_dir(parent, Parents::Create)

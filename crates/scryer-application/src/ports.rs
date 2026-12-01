@@ -2098,6 +2098,16 @@ pub trait TitleRepository: Send + Sync {
         Ok(false)
     }
 
+    /// [`Self::set_library_layout_applied`] for many titles in one write.
+    /// The default fans out per title; SQL stores write every title in one
+    /// transaction.
+    async fn set_library_layout_applied_for_titles(&self, title_ids: &[String]) -> AppResult<()> {
+        for title_id in title_ids {
+            self.set_library_layout_applied(title_id).await?;
+        }
+        Ok(())
+    }
+
     async fn list_without_external_ids(
         &self,
         facet: Option<MediaFacet>,
@@ -5296,6 +5306,19 @@ pub trait MediaServerConnectionRepository: Send + Sync {
         }
         Ok(items)
     }
+    /// [`Self::list_playback_items_for_entities`], narrowed to one connection
+    /// when `connection_id` is given.
+    async fn list_playback_items_for_entities_on_connection(
+        &self,
+        connection_id: Option<&str>,
+        entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
+        let mut items = self.list_playback_items_for_entities(entities).await?;
+        if let Some(connection_id) = connection_id {
+            items.retain(|item| item.connection_id == connection_id);
+        }
+        Ok(items)
+    }
     async fn upsert_playback_items_for_connection(
         &self,
         _connection_id: &str,
@@ -5549,6 +5572,9 @@ pub struct MediaServerCatalogItem {
     pub provider_item_id: String,
     pub external_ids: Vec<scryer_domain::ExternalId>,
     pub series_provider_item_id: Option<String>,
+    /// The provider's season item that holds an episode, when the payload
+    /// names one.
+    pub season_provider_item_id: Option<String>,
     pub season_number: Option<i32>,
     pub episode_number: Option<i32>,
     pub episode_number_end: Option<i32>,
@@ -5616,6 +5642,12 @@ pub trait ExternalIdentityVerifier: Send + Sync {
     ) -> AppResult<VerifiedExternalIdentity>;
 
     async fn test_jellyfin_connection(&self, base_url: &str) -> AppResult<()>;
+    /// The server identity a Silo server reports at its native API address
+    /// (`GET /api/v2/system/info`, then `/api/v2/system/identity`), or `None`
+    /// when the address does not answer as Silo's v2 API.
+    async fn detect_silo_server(&self, _silo_api_url: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
     async fn test_jellyfin_api_key(&self, base_url: &str, api_key: &str) -> AppResult<()>;
     async fn exchange_jellyfin_admin_api_key(
         &self,
@@ -6187,6 +6219,13 @@ pub trait DomainEventRepository: Send + Sync {
     /// subscriptions start here so a new client never replays history.
     async fn latest_sequence(&self) -> AppResult<i64> {
         Ok(0)
+    }
+    /// Whether events become visible in sequence order: once an event is
+    /// committed, every event with a lower sequence is committed or gone.
+    /// True only where writes are serialized. Where concurrent transactions
+    /// draw sequences, a lower one may still be in flight.
+    fn sequences_commit_in_order(&self) -> bool {
+        false
     }
 }
 
@@ -10804,6 +10843,11 @@ pub trait MediaFileRepository: Send + Sync {
         title_id: &str,
     ) -> AppResult<Vec<String>>;
 
+    /// The episodes of `title_id` that a live media file is linked to, each
+    /// once, in no particular order.
+    async fn list_episode_ids_with_files_for_title(&self, title_id: &str)
+    -> AppResult<Vec<String>>;
+
     /// The files of `title_id` that may hold a film: with
     /// `Some(series_movie_link_id)`, the files mapped to that series movie;
     /// with `None`, the files mapped to no series movie. Callers still check
@@ -12829,6 +12873,90 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         stale_before: DateTime<Utc>,
         updated_at: DateTime<Utc>,
     ) -> AppResult<bool>;
+
+    /// For each subject of `title_ids`, the earliest `due_at` of the
+    /// candidates that will delete it. One row per subject, in no particular
+    /// order; any number of ids is accepted.
+    ///
+    /// A candidate counts only while it is observing, pending action, due or
+    /// executing, is neither held nor in conflict, belongs to the revision in
+    /// force of an enabled rule set whose deletion was confirmed for that
+    /// revision, decided to delete files or the title, and no exclusion
+    /// covers its subject.
+    async fn list_poster_deletion_dates(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
+
+    /// The earliest whole-title date [`Self::list_poster_deletion_dates`]
+    /// gives each of `title_ids`, for the titles that have one. Season and
+    /// episode dates are not read.
+    async fn list_poster_title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
+        Ok(crate::overlays::earliest_title_dates(
+            self.list_poster_deletion_dates(title_ids).await?,
+        ))
+    }
+
+    /// Of `title_ids`, those with any subject (the title, a season or an
+    /// episode) [`Self::list_poster_deletion_dates`] gives a date.
+    async fn list_poster_dated_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Ok(self
+            .list_poster_deletion_dates(title_ids)
+            .await?
+            .into_iter()
+            .map(|row| row.title_id)
+            .collect())
+    }
+
+    /// The libraries with at least one candidate that
+    /// [`Self::list_poster_deletion_dates`] would count, by id.
+    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
+
+    /// The titles with a subject [`Self::list_poster_deletion_dates`] would
+    /// date, as `(rule set id, title id)` keyset-paged in that order: pass
+    /// the last pair back as `after`. A title dated by several rule sets
+    /// comes once, under the first of them. Only titles of `library_id` when
+    /// given, and never titles of `skip_libraries`.
+    async fn list_poster_dated_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _skip_libraries: &[String],
+        _after: Option<(&str, &str)>,
+        _limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
+}
+
+/// One subject's earliest deletion date, as
+/// [`LifecycleCandidateRepository::list_poster_deletion_dates`] returns it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LifecyclePosterDeletionDateRow {
+    pub title_id: String,
+    /// `title`, `season` or `episode`.
+    pub subject_kind: String,
+    /// The title, collection or episode id, according to `subject_kind`.
+    pub subject_id: String,
+    /// The season's stored collection index; `None` for other subjects or
+    /// a season no longer in the catalog.
+    pub season_index: Option<String>,
+    pub due_at: DateTime<Utc>,
 }
 
 /// Append-only record of action-handler attempts.
@@ -14395,6 +14523,14 @@ pub struct NotificationTitlePayload {
     pub aliases: Vec<String>,
     pub original_language: Option<String>,
     pub original_country: Option<String>,
+    /// Fields below carry the title metadata media-server plugins (Jellyfin in
+    /// particular) need to enrich an item without a second datastore lookup.
+    /// They are absent on event contexts that only carry a title snapshot.
+    pub release_date: Option<String>,
+    pub runtime_minutes: Option<i32>,
+    pub studio: Option<String>,
+    pub network: Option<String>,
+    pub content_status: Option<String>,
     pub external_ids: NotificationExternalIdsPayload,
 }
 

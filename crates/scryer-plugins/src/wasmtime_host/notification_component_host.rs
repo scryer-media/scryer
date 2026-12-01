@@ -515,6 +515,7 @@ fn finish_error(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::assert_matches;
     use std::collections::BTreeMap;
     use std::io::{Read, Write};
     use std::net::TcpListener;
@@ -1020,10 +1021,10 @@ pub(crate) mod tests {
             .expect("the fixture must self-describe through the world's describe export");
 
         assert_eq!(descriptor.id, "fixture-notification");
-        assert!(matches!(
+        assert_matches!(
             descriptor.provider,
             scryer_plugin_sdk::ProviderDescriptor::Notification(_)
-        ));
+        );
     }
 
     /// The end-to-end host path, and the point of this family's world: the
@@ -1077,8 +1078,9 @@ pub(crate) mod tests {
             .expect("a denied socket must not fail the invocation itself");
         drop(listener);
 
-        assert!(
-            matches!(send_result(response), PluginResult::Err(_)),
+        assert_matches!(
+            send_result(response),
+            PluginResult::Err(_),
             "a denied socket must not look like a completed round trip",
         );
     }
@@ -1136,8 +1138,9 @@ pub(crate) mod tests {
             .expect("a disabled host must not fail the invocation itself");
         drop(listener);
 
-        assert!(
-            matches!(send_result(response), PluginResult::Err(_)),
+        assert_matches!(
+            send_result(response),
+            PluginResult::Err(_),
             "an unconfigured service must not look like a completed round trip",
         );
     }
@@ -1166,8 +1169,9 @@ pub(crate) mod tests {
             .expect("an absent socket service must not fail the invocation itself");
         drop(listener);
 
-        assert!(
-            matches!(send_result(response), PluginResult::Err(_)),
+        assert_matches!(
+            send_result(response),
+            PluginResult::Err(_),
             "a host with no socket service must not complete a socket round trip",
         );
     }

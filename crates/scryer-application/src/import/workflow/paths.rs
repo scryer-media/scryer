@@ -829,8 +829,7 @@ pub(crate) fn pick_largest_file(files: &[PathBuf]) -> AppResult<PathBuf> {
 fn parsed_release_from_file_stem(path: &Path) -> ParsedReleaseMetadata {
     let fallback = path
         .file_name()
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|value| value.to_string_lossy().into_owned());
     let stem = path
         .file_stem()
         .map(|value| value.to_string_lossy().into_owned())
@@ -856,8 +855,7 @@ fn parsed_usable_release_from_parent_folder(path: &Path) -> Option<ParsedRelease
 fn parsed_usable_release_from_file_stem(path: &Path) -> Option<ParsedReleaseMetadata> {
     let fallback = path
         .file_name()
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|value| value.to_string_lossy().into_owned());
     let stem = path
         .file_stem()
         .map(|value| value.to_string_lossy().into_owned())
@@ -913,8 +911,7 @@ fn probe_video_content(
                 use crate::media::analysis_summary as summary;
                 let video = details.selected_video();
                 let (video_width, video_height) = video
-                    .map(scryer_media_types::StreamDetail::picture_size)
-                    .unwrap_or_default();
+                    .map_or_default(scryer_media_types::StreamDetail::picture_size);
                 Ok(Some(ManualImportVideoFacts {
                     video_codec: video
                         .and_then(|video| video.codec.as_ref())

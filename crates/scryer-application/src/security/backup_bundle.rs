@@ -1234,8 +1234,70 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "plugin_catalog_status",
         classification: BackupTableClassification::Export,
     },
+    // Plex collections from lists: which lists are mirrored is operator
+    // configuration; which items were added is reset, so the first pass after
+    // a restore adds them again.
+    BackupTableCatalogEntry {
+        table: "plex_collection_lists",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "plex_collection_members",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    // Each provider's block of collection sort numbers is configuration;
+    // which sort title was pushed to which collection is reset.
+    BackupTableCatalogEntry {
+        table: "plex_collection_providers",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "plex_collection_titles",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     BackupTableCatalogEntry {
         table: "plugin_installations",
+        classification: BackupTableClassification::Export,
+    },
+    // Poster overlays: operator configuration is exported; render state is
+    // reset because the originals and outputs it points at live on disk
+    // outside the bundle and are rebuilt by the next reconcile.
+    // Season and episode badges pushed to a media server: exported, because
+    // Scryer has no source image of its own for these items. The row holds
+    // the uploaded digest that recognises Scryer's image without its marker
+    // and points at the server's own image kept before the first push; when
+    // the data directory comes back with the restore, the badge can still be
+    // taken off. Reset would leave every badged item stuck.
+    BackupTableCatalogEntry {
+        table: "poster_overlay_item_state",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "poster_overlay_libraries",
+        classification: BackupTableClassification::Export,
+    },
+    // Which media-server connections receive rendered posters is operator
+    // configuration, with the image format each server last took.
+    BackupTableCatalogEntry {
+        table: "poster_overlay_push_connections",
+        classification: BackupTableClassification::Export,
+    },
+    // Which overlay was pushed to which media-server item: reset, so the
+    // first pass after a restore uploads each poster again.
+    BackupTableCatalogEntry {
+        table: "poster_overlay_push_state",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "poster_overlay_settings",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "poster_overlay_state",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "poster_overlay_templates",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -1565,6 +1627,18 @@ pub fn validate_restore_manifest_table_set(
                     | "list_exclusion_external_ids"
                     | "user_list_policies"
                     | "list_sync_runs" => number < 259,
+                    // Poster overlays and Plex collections arrive with 0378.
+                    "poster_overlay_libraries"
+                    | "poster_overlay_settings"
+                    | "poster_overlay_state"
+                    | "poster_overlay_templates"
+                    | "poster_overlay_push_connections"
+                    | "poster_overlay_push_state"
+                    | "plex_collection_lists"
+                    | "plex_collection_members"
+                    | "plex_collection_providers"
+                    | "plex_collection_titles" => number < 378,
+                    "poster_overlay_item_state" => number < 380,
                     _ => false,
                 })
             })
@@ -2652,6 +2726,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::collections::BTreeMap;
     use std::io::{Cursor, Seek, SeekFrom, Write};
 
@@ -2979,8 +3054,8 @@ mod tests {
         )
         .expect_err("absolute path should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("must be relative"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("must be relative")
         );
     }
 
@@ -2997,8 +3072,8 @@ mod tests {
         )
         .expect_err("traversal path should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("escapes the bundle root"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("escapes the bundle root")
         );
     }
 
@@ -3011,8 +3086,8 @@ mod tests {
             validate_extracted_bundle(temp.path(), &manifest_with_part("nested", "ignored"))
                 .expect_err("directories should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("regular file"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("regular file")
         );
     }
 
@@ -3033,8 +3108,8 @@ mod tests {
         let error = validate_extracted_bundle(temp.path(), &manifest)
             .expect_err("missing secrets checksum should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(INSTANCE_SECRETS_FILENAME))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(INSTANCE_SECRETS_FILENAME)
         );
     }
 
@@ -3053,8 +3128,8 @@ mod tests {
         let error = validate_extracted_bundle(temp.path(), &manifest)
             .expect_err("missing table checksum should fail");
 
-        assert!(
-            matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("tables/titles.ndjson"))
+        assert_matches!(
+            error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("tables/titles.ndjson")
         );
     }
 
@@ -3398,7 +3473,7 @@ mod tests {
 
         let untyped = io::Error::other("validation: untyped provider diagnostic");
         let recovered = map_streaming_bundle_error(untyped, "outer diagnostic");
-        assert!(matches!(recovered, AppError::Validation(_)));
+        assert_matches!(recovered, AppError::Validation(_));
         assert_eq!(recovered.reason(), None);
     }
 

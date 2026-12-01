@@ -4,6 +4,7 @@ use scryer_application::location::conflicts::{
     refusal,
 };
 use scryer_application::{LibraryScanUnmatchedItemRepository, UpdateRecycleBinSettings};
+use std::assert_matches;
 
 struct ConflictFixture {
     ctx: TestContext,
@@ -144,7 +145,7 @@ impl ConflictFixture {
         use scryer_infrastructure_workflow::workflow::stores::workflow_operation_store::WorkflowOperationStore;
         let store = WorkflowOperationStore::new(self.ctx.db.datastore());
         let mut changes = self.ctx.app.subscribe_location_transfers();
-        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             loop {
                 let persisted = store.get_job_run(id).await.unwrap().unwrap();
                 if persisted.status != JobRunStatus::Running {
@@ -1595,11 +1596,9 @@ async fn conflict_keep_one_identical_collision_always_retains_the_resolved_prima
 async fn retry_cleanup(fixture: &ConflictFixture, operation_id: &str) {
     use scryer_application::location::model::LocationOperationState;
     let state = retry_cleanup_state(fixture, operation_id).await;
-    assert!(
-        matches!(
-            state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{state:?}"
     );
 }
@@ -1656,7 +1655,7 @@ async fn retry_cleanup_state(
         panic!("cleanup must remain resumable: {decision:?}");
     };
     let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         fixture.ctx.app.run_root_move(operation_id, &plan),
     )
     .await
@@ -2298,7 +2297,7 @@ async fn conflict_private_journal_never_enters_generic_job_history_or_live_proje
             .progress_json
             .is_none()
     );
-    let live = tokio::time::timeout(std::time::Duration::from_secs(60), events.recv())
+    let live = tokio::time::timeout(std::time::Duration::from_mins(1), events.recv())
         .await
         .unwrap()
         .unwrap();
@@ -2307,7 +2306,7 @@ async fn conflict_private_journal_never_enters_generic_job_history_or_live_proje
     tracker
         .upsert_active_run(JobRun::from_record(&record, None))
         .await;
-    let completed = tokio::time::timeout(std::time::Duration::from_secs(60), events.recv())
+    let completed = tokio::time::timeout(std::time::Duration::from_mins(1), events.recv())
         .await
         .unwrap()
         .unwrap();
@@ -2456,17 +2455,15 @@ async fn conflict_retry_resumes_a_keep_one_that_failed_part_way() {
         panic!("a failed conflict resolution must stay resumable: {decision:?}");
     };
     let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         fixture.ctx.app.run_root_move(&operation_id, &plan),
     )
     .await
     .unwrap()
     .unwrap();
-    assert!(
-        matches!(
-            outcome.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{outcome:?}"
     );
     let files = fixture
@@ -2673,11 +2670,9 @@ async fn a_completed_operation_keeps_its_plan_and_its_per_title_file_page() {
         .await
         .unwrap()
         .expect("the operation row stays");
-    assert!(
-        matches!(
-            operation.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        operation.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{operation:?}"
     );
     assert!(operation.source_library_id.is_some());
@@ -2693,8 +2688,9 @@ async fn a_completed_operation_keeps_its_plan_and_its_per_title_file_page() {
         .await
         .expect("a completed operation authorizes");
     let decision = app.resume_location_operation(&operation_id).await.unwrap();
-    assert!(
-        matches!(decision, LocationResumeDecision::NotResumable(_)),
+    assert_matches!(
+        decision,
+        LocationResumeDecision::NotResumable(_),
         "{decision:?}"
     );
 

@@ -1782,12 +1782,12 @@ async fn scope_coordinates_by_status_match_the_full_state_read() {
         // a title has one of those.
         .bind(if n % 3 == 2 {
             format!("title-whole-{n}")
-        } else if n % 5 == 0 {
+        } else if n.is_multiple_of(5) {
             "title-not-in-catalog".to_string()
         } else {
             "title-emberfall".to_string()
         })
-        .bind((n % 3 == 0).then(|| format!("episode-{n}")))
+        .bind(n.is_multiple_of(3).then(|| format!("episode-{n}")))
         .bind((n % 3 == 1).then(|| format!("collection-{n}")))
         .bind((n % 7 == 2).then(|| format!("link-{n}")))
         .bind(statuses[n % statuses.len()])

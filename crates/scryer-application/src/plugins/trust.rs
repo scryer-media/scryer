@@ -63,6 +63,7 @@ pub async fn prime_sigstore_trust_roots() -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn embedded_trust_snapshot_matches_its_receipt() {
@@ -86,12 +87,12 @@ mod tests {
             .unwrap();
         let mut altered = raw.to_vec();
         altered[0] ^= 1;
-        assert!(matches!(
+        assert_matches!(
             verify_signed_blob(altered, bundle.to_vec(), signer).await,
             Err(AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -109,11 +110,11 @@ mod tests {
             .unwrap();
         let mut altered = raw.to_vec();
         altered[0] ^= 1;
-        assert!(matches!(
+        assert_matches!(
             verify_signed_blob(altered, bundle.to_vec(), signer).await,
             Err(AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. })
-        ));
+        );
     }
 }

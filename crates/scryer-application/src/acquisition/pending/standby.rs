@@ -234,8 +234,7 @@ impl AppUseCase {
         guards.store_client_snapshot(generation, snapshot.clone());
         let mut accepted = guards
             .cached_title_state(&title.id)
-            .map(|state| state.accepted_download_ids)
-            .unwrap_or_default();
+            .map_or_default(|state| state.accepted_download_ids);
         for submission in &submissions {
             let on_live_client = submission
                 .download_client_id

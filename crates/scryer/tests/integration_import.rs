@@ -810,7 +810,7 @@ fn completed_download_series_import_stack_subprocess_probe_child() {
 
     runtime.block_on(async {
         tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             run_completed_download_series_import_stack_probe(),
         )
         .await
@@ -985,7 +985,7 @@ async fn import_movie_ogm_from_direct_file_persists_native_analysis() {
     );
 
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -1046,7 +1046,7 @@ async fn import_series_ogm_from_directory_links_episode_with_native_analysis() {
     );
 
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -1115,7 +1115,7 @@ async fn assert_nonvideo_ogm_preserves_sources(fixture_name: Option<&str>) {
     );
 
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -1427,7 +1427,7 @@ async fn import_movie_decypharr_symlink_release_folder_uses_remote_path_mapping(
             config_json: format!(
                 r#"{{"remote_path_mappings":"{} => {}"}}"#,
                 remote_category_root,
-                local_category_root.to_string_lossy()
+                local_category_root.display()
             ),
             is_enabled: true,
             status: DownloadClientStatus::Healthy,
@@ -4016,7 +4016,7 @@ fn wal_commits(path: &Path) -> u64 {
     if bytes.len() < 32 {
         return 0;
     }
-    let page_size = u32::from_be_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let page_size = u32::from_be_bytes(*bytes[8..12].as_array().unwrap()) as usize;
     let salt = &bytes[16..24];
     let mut commits = 0;
     let mut offset = 32;
@@ -4120,9 +4120,9 @@ async fn scanned_episode_completion_in_one_write_matches_one_write_per_episode()
         tx.commit().await.expect("commit seed");
 
         // The scan found every episode but the last ten covered.
-        let covered = (0..EPISODES - 10)
-            .map(|index| format!("cmp-scan-series-e{index:04}"))
-            .collect::<Vec<_>>();
+        let covered = Vec::from_fn(EPISODES - 10, |index| {
+            format!("cmp-scan-series-e{index:04}")
+        });
         let (busy, _, _): (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)")
             .fetch_one(&ctx.db.pool)
             .await

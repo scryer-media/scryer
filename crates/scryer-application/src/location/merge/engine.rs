@@ -288,18 +288,15 @@ pub fn plan_merge(snapshot: &MergeCatalogSnapshot) -> MergePlan {
         MergeIdentityOutcome::Blocked(records) => (None, records),
     };
 
-    let mut role_plan = identity_map
-        .as_ref()
-        .map(|map| {
-            resolve_media_roles(
-                map,
-                &snapshot.source_file_episode_rows,
-                &snapshot.destination_file_episode_rows,
-                &snapshot.source_title_slot_files,
-                &snapshot.destination_title_slot_primaries,
-            )
-        })
-        .unwrap_or_default();
+    let mut role_plan = identity_map.as_ref().map_or_default(|map| {
+        resolve_media_roles(
+            map,
+            &snapshot.source_file_episode_rows,
+            &snapshot.destination_file_episode_rows,
+            &snapshot.source_title_slot_files,
+            &snapshot.destination_title_slot_primaries,
+        )
+    });
     // FR-070 wants every role change readable. The resolver works in ids; the
     // snapshot knows the names, so the preview states each change about a file
     // and an episode a person can recognise.
@@ -534,7 +531,8 @@ mod tests {
             reason.contains("\"Sample.Show.S01E01.2160p.mkv\""),
             "{reason}"
         );
-        assert!(reason.contains("file file-added-title"), "{reason}");
+        assert!(reason.contains("A file is kept"), "{reason}");
+        assert!(!reason.contains("file-added-title"), "{reason}");
         assert!(plan.require_identity_map().is_ok());
         assert_eq!(
             plan.summary

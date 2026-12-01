@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 struct SelectionAnalyzer {
     seen: Arc<Mutex<Vec<scryer_media_types::DiscSelection>>>,
@@ -717,10 +718,10 @@ async fn catalogued_analysis_rejects_moved_or_deleted_records_before_probing() {
         .await
         .err()
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         missing,
         AppError::NotFound(_) | AppError::NotFoundReason { .. }
-    ));
+    );
     assert!(seen.lock().await.is_empty());
     assert!(
         app.analyze_catalogued_media_file(None, other).await.is_ok(),
@@ -831,12 +832,12 @@ async fn disc_title_selection_rejects_concurrent_selection_and_source_changes() 
                 .revision = 7;
         }
         resume.notify_one();
-        assert!(matches!(
+        assert_matches!(
             task.await.unwrap(),
             Err(AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. })
-        ));
+        );
         assert!(
             files
                 .get_media_file_by_id(&id)
@@ -969,7 +970,7 @@ async fn a_disc_probe_publishes_only_onto_the_selection_it_was_made_for() {
     )
     .await
     .expect_err("a changed disc selection stops the import");
-    assert!(matches!(error, AppError::ManualReconciliationRequired(_)));
+    assert_matches!(error, AppError::ManualReconciliationRequired(_));
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
     assert_eq!(stored.scan_status, "failed");
     assert_eq!(

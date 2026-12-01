@@ -253,8 +253,7 @@ pub fn derive_download_queue_import_actions(item: &DownloadQueueItem) -> Downloa
     let facet = item
         .facet
         .as_deref()
-        .map(str::trim)
-        .unwrap_or_default()
+        .map_or_default(str::trim)
         .to_ascii_lowercase();
     let manual_import = item.title_id.is_some() && download_queue_item_allows_manual_import(item);
 

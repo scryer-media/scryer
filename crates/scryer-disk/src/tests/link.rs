@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::place::{Doubt, LinkAfter, LinkProof, LinkProven};
+use std::assert_matches;
 
 const SOURCE: &str = "/srv/fixture-media/incoming/sample.mkv";
 const DEST: &str = "/srv/fixture-media/Fixture Show/sample.mkv";
@@ -115,7 +116,7 @@ fn a_link_whose_new_name_is_the_file_seen_is_proven() {
             Refused::CannotLink(CannotLink::Unverifiable)
         );
         let doubt = &refusal.unproven.as_ref().expect("says why").doubt;
-        assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
+        assert_matches!(doubt, Doubt::OtherFile { .. }, "{doubt:?}");
         assert_eq!(backend.calls_of("open"), 0, "no content is read");
         assert_eq!(backend.paths_of("remove_file"), [p(DEST)]);
     }
@@ -149,7 +150,7 @@ fn a_stored_or_volume_only_mark_never_proves_a_link() {
                 "{seen:?}"
             );
             let doubt = &refusal.unproven.as_ref().expect("says why").doubt;
-            assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
+            assert_matches!(doubt, Doubt::OtherFile { .. }, "{doubt:?}");
             assert_eq!(backend.calls_of("open"), 0, "no content is read");
             assert_eq!(backend.paths_of("remove_file"), [p(DEST)]);
         }
@@ -170,7 +171,7 @@ fn a_link_proven_by_content_keeps_a_name_with_other_content() {
             .expect_err("other content");
         assert_eq!(refusal.refused, Refused::DestinationExists);
         let unproven = refusal.unproven.as_ref().expect("says why");
-        assert!(matches!(unproven.doubt, Doubt::OtherContent { .. }));
+        assert_matches!(unproven.doubt, Doubt::OtherContent { .. });
         assert_eq!(unproven.after, LinkAfter::LeftAlone);
     }
     assert_eq!(backend.calls_of("remove_file"), 0);
@@ -186,11 +187,7 @@ fn a_link_proven_by_content_keeps_a_name_with_other_content() {
         Refused::CannotLink(CannotLink::Unverifiable)
     );
     let unproven = refusal.unproven.as_ref().expect("says why");
-    assert!(
-        matches!(unproven.doubt, Doubt::Unread(_)),
-        "{:?}",
-        unproven.doubt
-    );
+    assert_matches!(unproven.doubt, Doubt::Unread(_), "{:?}", unproven.doubt);
     assert_eq!(unproven.after, LinkAfter::Removed);
     assert_eq!(backend.paths_of("remove_file"), [p(DEST)]);
 
@@ -344,7 +341,7 @@ fn a_removal_that_fails_is_the_refusal_and_still_says_what_did_not_prove() {
     let unproven = refusal.unproven.as_ref().expect("says why");
     assert_eq!(unproven.after, LinkAfter::NotRemoved);
     let doubt = &unproven.doubt;
-    assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
+    assert_matches!(doubt, Doubt::OtherFile { .. }, "{doubt:?}");
     assert_eq!(backend.calls_of("open"), 0, "no copy over the link");
 
     // A name already gone was changed by something else: that is a failure.
@@ -376,10 +373,10 @@ fn a_new_name_that_is_no_regular_file_is_left_alone() {
         assert_eq!(refusal.refused, Refused::DestinationExists);
         let unproven = refusal.unproven.as_ref().expect("says why");
         assert_eq!(unproven.after, LinkAfter::LeftAlone);
-        assert!(matches!(
+        assert_matches!(
             &unproven.doubt,
             Doubt::OtherFile { linked } if linked.kind() == Some(EntryKind::Directory)
-        ));
+        );
         let removals = ["remove_file", "remove_dir", "remove_tree"];
         assert_eq!(removals.map(|verb| backend.calls_of(verb)), [0, 0, 0]);
         assert_eq!(backend.calls_of("open"), 0, "no copy over it");
@@ -416,8 +413,9 @@ fn a_regular_file_that_is_not_the_link_goes_only_with_the_sources_facts() {
             let unproven = refusal.unproven.as_ref().expect("says why");
             // A name that reads with no number against a numbered source is
             // not the link either: no content is asked.
-            assert!(
-                matches!(unproven.doubt, Doubt::OtherFile { .. }),
+            assert_matches!(
+                unproven.doubt,
+                Doubt::OtherFile { .. },
                 "case {index}: {:?}",
                 unproven.doubt
             );
@@ -454,7 +452,7 @@ fn a_fallback_copy_that_fails_still_says_the_link_was_removed() {
     assert_eq!(refusal.refused, Refused::Denied(Side::Source));
     let unproven = refusal.unproven.as_ref().expect("says why");
     assert_eq!(unproven.after, LinkAfter::Removed);
-    assert!(matches!(unproven.doubt, Doubt::OtherFile { .. }));
+    assert_matches!(unproven.doubt, Doubt::OtherFile { .. });
     assert_eq!(backend.paths_of("remove_file").first(), Some(&p(DEST)));
 }
 
@@ -509,6 +507,7 @@ async fn the_async_form_proves_like_the_blocking_one() {
 
 mod on_real_files {
     use super::*;
+    use std::assert_matches;
 
     fn disk() -> Disk {
         Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)))
@@ -628,7 +627,7 @@ mod on_real_files {
             Refused::CannotLink(CannotLink::Unverifiable)
         );
         let doubt = refusal.unproven.expect("says why").doubt;
-        assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
+        assert_matches!(doubt, Doubt::OtherFile { .. }, "{doubt:?}");
         assert_eq!(
             names(at.dir.path()),
             ["invented-neighbour.mkv", "invented-source.mkv"]
@@ -657,7 +656,7 @@ mod on_real_files {
             Refused::CannotLink(CannotLink::Unverifiable)
         );
         let doubt = refusal.unproven.expect("says why").doubt;
-        assert!(matches!(doubt, Doubt::OtherLength(_)), "{doubt:?}");
+        assert_matches!(doubt, Doubt::OtherLength(_), "{doubt:?}");
         assert_eq!(
             names(at.dir.path()),
             ["invented-neighbour.mkv", "invented-source.mkv"]

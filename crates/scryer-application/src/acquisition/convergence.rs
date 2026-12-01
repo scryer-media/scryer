@@ -404,7 +404,7 @@ impl AppUseCase {
         read: Option<&str>,
         position: Option<&str>,
     ) {
-        let value = position.map(str::trim).unwrap_or_default();
+        let value = position.map_or_default(str::trim);
         if read.unwrap_or_default() == value {
             return;
         }
@@ -526,9 +526,7 @@ fn provider_capabilities(
     provider: Option<&std::sync::Arc<dyn crate::IndexerPluginProvider>>,
     provider_type: &str,
 ) -> scryer_domain::IndexerProviderCapabilities {
-    provider
-        .map(|provider| provider.capabilities_for_provider(provider_type))
-        .unwrap_or_default()
+    provider.map_or_default(|provider| provider.capabilities_for_provider(provider_type))
 }
 
 /// Canonical identity of a scope's SMG match — its resolved external ids. A rematch
@@ -541,10 +539,7 @@ fn provider_capabilities(
 /// release settles. Released identities carry no suffix.
 pub(crate) fn scope_match_identity(subject: &ResolvedReleaseSearchSubject) -> String {
     fn part(label: &str, value: &Option<String>) -> String {
-        format!(
-            "{label}={}",
-            value.as_deref().map(str::trim).unwrap_or_default()
-        )
+        format!("{label}={}", value.as_deref().map_or_default(str::trim))
     }
     let identity = [
         part("imdb", &subject.imdb_id),
@@ -753,11 +748,9 @@ impl AppUseCase {
                     row.indexer_id == **id
                         && (row.fingerprint == expected || row.fingerprint == expected_unsupported)
                         && stale_before.is_none_or(|cutoff| {
-                            chrono::DateTime::parse_from_rfc3339(&row.searched_at)
-                                .map(|searched_at| {
-                                    searched_at.with_timezone(&chrono::Utc) >= cutoff
-                                })
-                                .unwrap_or(false)
+                            chrono::DateTime::parse_from_rfc3339(&row.searched_at).map_or_default(
+                                |searched_at| searched_at.with_timezone(&chrono::Utc) >= cutoff,
+                            )
                         })
                 })
             })

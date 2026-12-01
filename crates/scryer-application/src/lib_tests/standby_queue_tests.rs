@@ -1,5 +1,6 @@
 use super::*;
 use crate::error_reasons::standby as reason;
+use std::assert_matches;
 
 #[track_caller]
 fn assert_refused<T: std::fmt::Debug>(result: AppResult<T>, expected: &str) {
@@ -332,10 +333,10 @@ async fn standby_queue_submission_failure_is_retryable() {
     f.client
         .set_submit_error(Some(StubSubmitError::Rejected("synthetic refusal".into())))
         .await;
-    assert!(matches!(
+    assert_matches!(
         f.queue(StandbyQueueChoice::Check, &[]).await,
         Err(AppError::DownloadSubmitRejected(_))
-    ));
+    );
     assert_eq!(f.status().await, PendingReleaseStatus::Standby);
     f.client.set_submit_error(None).await;
     assert!(
@@ -834,7 +835,7 @@ async fn standby_queue_preserves_episode_and_pack_coverage() {
                 SubmissionScope::Episode { .. } | SubmissionScope::Title
             ));
         } else {
-            assert!(matches!(submitted.scope, SubmissionScope::Episode { .. }));
+            assert_matches!(submitted.scope, SubmissionScope::Episode { .. });
         }
         assert_eq!(
             pending_status(&app, &id).await,

@@ -131,6 +131,7 @@ mod metrics_support;
 mod notifications;
 mod null_repositories;
 mod oauth;
+pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
@@ -483,7 +484,7 @@ pub use contracts::{
     UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
     indexer_search_eligibility,
 };
-pub use disk::capacity::start_storage_capacity_sampler;
+pub use disk::capacity::{sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,
@@ -634,9 +635,10 @@ pub use acquisition::release_search::release_strategy_kind_for_label;
 pub use helpers::{
     HashDomain, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN, RESERVED_TITLE_TAG_PREFIX,
     accepted_inputs_for_client, background_worker_priority, blake3_identity_bytes,
-    blake3_identity_hex, http_capabilities_for_client, indexer_listing_page_fingerprint,
-    is_password_protection_marker, is_reserved_title_tag, nice_thread, normalize_release_name,
-    normalize_release_password, normalize_user_title_tag, normalize_user_title_tags,
+    blake3_identity_hex, blake3_identity_hex_of_bytes, http_capabilities_for_client,
+    indexer_listing_page_fingerprint, is_password_protection_marker, is_reserved_title_tag,
+    nice_thread, normalize_release_name, normalize_release_password, normalize_user_title_tag,
+    normalize_user_title_tags,
 };
 pub(crate) use helpers::{
     INHERIT_QUALITY_PROFILE_VALUE, NATIVE_DOWNLOAD_CLIENT_TYPES, await_cancellable,
@@ -774,8 +776,8 @@ pub use ports::{
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
     LifecycleCandidateMatch, LifecycleCandidateQuery, LifecycleCandidateRepository,
     LifecycleClaimRepository, LifecycleDueCursor, LifecycleEvaluationRepository,
-    LifecycleEvaluationRunRepository, LifecycleExclusionRepository, LifecycleRuleScheduleAnchor,
-    LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
+    LifecycleEvaluationRunRepository, LifecycleExclusionRepository, LifecyclePosterDeletionDateRow,
+    LifecycleRuleScheduleAnchor, LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
     LifecycleSequenceCompletionRepository, LifecycleStepAct, LocationOperationProgress,
     LocationOperationRepository, LocationOwnershipClaim, LocationOwnershipOutcome,
     LogicalBackupExporter, MEDIA_REQUEST_TITLE_IDENTITY_MAX_IDS, MediaAnalyzer,
@@ -955,14 +957,15 @@ pub use types::{
     TitleTagDefinitionUpdate, TitleTagMembershipCounts, TitleTagRewriteCounts,
     TotpCredentialRecord, TotpEnrollmentChallengeRecord, TotpEnrollmentComplete,
     TotpEnrollmentStart, TotpFailedAttemptRecord, TotpRecoveryCodeRecord, TotpStatus,
-    UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate, UiDashboardBreakpoint,
-    UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat, UiDefaultLandingView, UiDensity,
-    UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet, UiSettingsUpdate, UiSidebarMode,
-    UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome, UiTourProgress,
-    UpdateRecycleBinSettings, UpdateVerificationSettings, UpdatedLibrary, UserAccountTimestamps,
-    UserAuthFactorStatus, UserLoginSnapshot, VerificationSettings, VerifiedLocalCredentials,
-    WantedKind, WantedStatusCount, WebauthnChallengePurpose, WebauthnChallengeRecord,
-    WebauthnChallengeStart, WebauthnChallengeType, WebauthnCredentialRecord,
+    UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
+    UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
+    UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
+    UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome,
+    UiTourProgress, UpdateRecycleBinSettings, UpdateVerificationSettings, UpdatedLibrary,
+    UserAccountTimestamps, UserAuthFactorStatus, UserLoginSnapshot, VerificationSettings,
+    VerifiedLocalCredentials, WantedKind, WantedStatusCount, WebauthnChallengePurpose,
+    WebauthnChallengeRecord, WebauthnChallengeStart, WebauthnChallengeType,
+    WebauthnCredentialRecord,
 };
 pub use types::{
     CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, INDEXER_PAGE_CURSOR_MAX_BYTES,
@@ -1036,6 +1039,7 @@ impl RefusalFact {
 }
 
 pub use scryer_rules::ReleaseProtocol;
+pub use scryer_rules::reads_configured_tags;
 /// Rule source facts retained by both validation and save refusals.
 pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnostic;
 

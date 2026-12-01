@@ -257,7 +257,7 @@ async fn download_enrichment_concurrent_fills_share_loaded_projection() {
 async fn download_enrichment_synthetic_workloads() {
     for count in [100, 1_000, 10_000] {
         let (app, repo) = fixture();
-        let rows: Vec<_> = (0..count).map(submission).collect();
+        let rows: Vec<_> = Vec::from_fn(count, submission);
         let keys: Vec<_> = rows.iter().map(ClientJobLocator::from_submission).collect();
         *repo.store.lock().await = rows
             .iter()

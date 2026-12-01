@@ -73,22 +73,20 @@ fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
 /// floors, so they top the library up past the full-ladder tier and give each
 /// label enough pool items to clear the minimum rail size.
 fn rail_floor_padding_titles(library_id: &str, count: usize) -> Vec<Title> {
-    (0..count)
-        .map(|index| {
-            let mut title = test_title(
-                &format!("pad-title-{index}"),
-                &format!("Pad Title {index}"),
-                MediaFacet::Movie,
-                Vec::new(),
-            );
-            title.library_id = library_id.to_string();
-            title.canonical_tags = canonical_genre_tags(&["Drama", "Science Fiction"]);
-            title
-                .canonical_tags
-                .extend(canonical_theme_tags(&["Isekai"]));
-            title
-        })
-        .collect()
+    Vec::from_fn(count, |index| {
+        let mut title = test_title(
+            &format!("pad-title-{index}"),
+            &format!("Pad Title {index}"),
+            MediaFacet::Movie,
+            Vec::new(),
+        );
+        title.library_id = library_id.to_string();
+        title.canonical_tags = canonical_genre_tags(&["Drama", "Science Fiction"]);
+        title
+            .canonical_tags
+            .extend(canonical_theme_tags(&["Isekai"]));
+        title
+    })
 }
 
 fn rail_floor_padding_subjects(
@@ -96,20 +94,18 @@ fn rail_floor_padding_subjects(
     library_id: &str,
     count: usize,
 ) -> Vec<DiscoverySubmittedSubjectRecord> {
-    (0..count)
-        .map(|index| DiscoverySubmittedSubjectRecord {
-            run_id: run_id.to_string(),
-            subject_key: format!("tmdb:movie:7{index:04}"),
-            title_id: Some(format!("pad-title-{index}")),
-            library_id: Some(library_id.to_string()),
-            library_facet: Some("movie".to_string()),
-            title_kind: Some("movie".to_string()),
-            display_title: Some(format!("Pad Title {index}")),
-            external_ids_json: serde_json::json!([{"source": "tmdb", "value": format!("7{index:04}")}])
-                .to_string(),
-            raw_subject_json: serde_json::json!({"tmdbId": format!("7{index:04}")}).to_string(),
-        })
-        .collect()
+    Vec::from_fn(count, |index| DiscoverySubmittedSubjectRecord {
+        run_id: run_id.to_string(),
+        subject_key: format!("tmdb:movie:7{index:04}"),
+        title_id: Some(format!("pad-title-{index}")),
+        library_id: Some(library_id.to_string()),
+        library_facet: Some("movie".to_string()),
+        title_kind: Some("movie".to_string()),
+        display_title: Some(format!("Pad Title {index}")),
+        external_ids_json: serde_json::json!([{"source": "tmdb", "value": format!("7{index:04}")}])
+            .to_string(),
+        raw_subject_json: serde_json::json!({"tmdbId": format!("7{index:04}")}).to_string(),
+    })
 }
 
 fn rail_floor_padding_items(
@@ -119,44 +115,42 @@ fn rail_floor_padding_items(
     themes: &[&str],
     count: usize,
 ) -> Vec<DiscoveryItemRecord> {
-    (0..count)
-        .map(|index| {
-            let mut item = discovery_item_record(
-                run_id,
-                run_id,
-                None,
-                &format!("tmdb:movie:8{prefix}{index}"),
-                &format!("Pad {prefix} {index}"),
-                "movie",
-                // Above the evidence-less band so the padding is admitted on
-                // edge evidence, which is what a real rail item has.
-                20.0,
-                genres,
-                &[],
-                false,
-                true,
-            );
-            item.facet_terms.extend(
-                themes
-                    .iter()
-                    .map(|theme| format!("canonical:theme:{}", theme.to_ascii_lowercase())),
-            );
-            item.matched_subject_keys = vec!["tmdb:movie:603".to_string()];
-            item.affinity_signals = themes
+    Vec::from_fn(count, |index| {
+        let mut item = discovery_item_record(
+            run_id,
+            run_id,
+            None,
+            &format!("tmdb:movie:8{prefix}{index}"),
+            &format!("Pad {prefix} {index}"),
+            "movie",
+            // Above the evidence-less band so the padding is admitted on
+            // edge evidence, which is what a real rail item has.
+            20.0,
+            genres,
+            &[],
+            false,
+            true,
+        );
+        item.facet_terms.extend(
+            themes
                 .iter()
-                .map(|theme| crate::DiscoveryAffinitySignalRecord {
-                    affinity_key: format!("affinity:theme:{}", theme.to_ascii_lowercase()),
-                    category: "theme".to_string(),
-                    tier: "strong".to_string(),
-                    confidence: 0.95,
-                    sources: vec!["mal".to_string()],
-                    rail_eligible: true,
-                    ..Default::default()
-                })
-                .collect();
-            item
-        })
-        .collect()
+                .map(|theme| format!("canonical:theme:{}", theme.to_ascii_lowercase())),
+        );
+        item.matched_subject_keys = vec!["tmdb:movie:603".to_string()];
+        item.affinity_signals = themes
+            .iter()
+            .map(|theme| crate::DiscoveryAffinitySignalRecord {
+                affinity_key: format!("affinity:theme:{}", theme.to_ascii_lowercase()),
+                category: "theme".to_string(),
+                tier: "strong".to_string(),
+                confidence: 0.95,
+                sources: vec!["mal".to_string()],
+                rail_eligible: true,
+                ..Default::default()
+            })
+            .collect();
+        item
+    })
 }
 
 fn canonical_theme_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
@@ -1391,9 +1385,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
             title_id: Some("selected-hydration-library-title".to_string()),
             library_id: Some(movie_library_id.clone()),
         }];
-        item.context_terms = (0..64)
-            .map(|term_index| format!("term-{index}-{term_index}"))
-            .collect();
+        item.context_terms = Vec::from_fn(64, |term_index| format!("term-{index}-{term_index}"));
         candidates.push(item);
     }
     discovery.items.lock().await.extend(candidates);

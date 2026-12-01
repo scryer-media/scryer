@@ -17,6 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TitleTagsPicker } from "@/components/common/title-tags-picker";
+import { useTitleTagDefinitions } from "@/lib/hooks/use-title-tag-definitions";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -30,6 +32,8 @@ export type TrackedRulePackMember = {
   name: string | null;
   description: string | null;
   appliedFacets: string[];
+  managedTagFilter: string[] | null;
+  tagFilterSupported: boolean;
 };
 
 export type TrackedRulePackRecord = {
@@ -78,6 +82,11 @@ type TrackedRulePacksSectionProps = {
     member: TrackedRulePackMember,
   ) => Promise<boolean>;
   onCopyMember: (member: TrackedRulePackMember) => void;
+  onSetMemberTagFilter: (
+    pack: TrackedRulePackRecord,
+    member: TrackedRulePackMember,
+    tags: string[],
+  ) => Promise<boolean>;
   defaultExpandedPackIds?: string[];
 };
 
@@ -135,10 +144,20 @@ export function TrackedRulePacksSection({
   onUninstall,
   onToggleMember,
   onCopyMember,
+  onSetMemberTagFilter,
   defaultExpandedPackIds,
 }: TrackedRulePacksSectionProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
+  const tagFilterPickable =
+    canManage &&
+    packs.some((pack) =>
+      pack.members.some(
+        (member) => !member.removed && member.tagFilterSupported,
+      ),
+    );
+  const { definitions: tagDefinitions, loading: tagDefinitionsLoading } =
+    useTitleTagDefinitions({ enabled: tagFilterPickable });
   const [preview, setPreview] = React.useState<{
     pack: TrackedRulePackRecord;
     changes: TrackedRulePackPreview;
@@ -357,6 +376,9 @@ export function TrackedRulePacksSection({
                               <TableHead className="w-32">
                                 {t("system.facetLabel")}
                               </TableHead>
+                              <TableHead className="w-44">
+                                {t("settings.rulePackTagFilter")}
+                              </TableHead>
                               <TableHead className="w-20 text-center">
                                 {t("label.enabled")}
                               </TableHead>
@@ -394,6 +416,37 @@ export function TrackedRulePacksSection({
                                       <FacetBadges
                                         facets={member.appliedFacets}
                                       />
+                                    </TableCell>
+                                    <TableCell>
+                                      {member.tagFilterSupported &&
+                                      !member.removed &&
+                                      !missingRule ? (
+                                        <TitleTagsPicker
+                                          idPrefix={selectorId(
+                                            "settings-tracked-rule-pack-tag-filter",
+                                            member.templateId,
+                                          )}
+                                          layout="compact"
+                                          value={member.managedTagFilter}
+                                          definitions={tagDefinitions}
+                                          loading={tagDefinitionsLoading}
+                                          disabled={!canManage || memberBusy}
+                                          emptyValueText={t(
+                                            "settings.rulePackTagFilterAll",
+                                          )}
+                                          onChange={(tags) =>
+                                            void onSetMemberTagFilter(
+                                              pack,
+                                              member,
+                                              tags,
+                                            )
+                                          }
+                                        />
+                                      ) : (
+                                        <span className="text-muted-foreground">
+                                          —
+                                        </span>
+                                      )}
                                     </TableCell>
                                     <TableCell className="text-center">
                                       <Checkbox
@@ -461,7 +514,7 @@ export function TrackedRulePacksSection({
                                   {testing ? (
                                     <TableRow data-ui="settings-table-row">
                                       <TableCell
-                                        colSpan={5}
+                                        colSpan={6}
                                         className="bg-muted/20 p-3"
                                       >
                                         <RuleSetTestPanel

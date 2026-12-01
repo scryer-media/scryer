@@ -169,6 +169,40 @@ impl ListMembershipRepository for ListStore {
         Ok(identities)
     }
 
+    /// Served by the primary key's `subscription_id` prefix; one grouped
+    /// count per chunk, no rows decoded.
+    async fn count_active_titles_by_subscriptions(
+        &self,
+        subscription_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, usize>> {
+        let mut unique_ids = subscription_ids.to_vec();
+        unique_ids.sort();
+        unique_ids.dedup();
+        let mut counts = std::collections::HashMap::new();
+        for chunk in unique_ids.chunks(MEMBERSHIP_SUBSCRIPTION_ID_CHUNK) {
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT subscription_id, COUNT(DISTINCT title_id) AS titles
+                       FROM list_memberships
+                      WHERE subscription_id IN ({})
+                        AND left_at IS NULL
+                        AND title_id IS NOT NULL
+                      GROUP BY subscription_id",
+                    placeholders(chunk.len())
+                ),
+                &args,
+            )
+            .await?;
+            for row in &rows {
+                let titles = usize::try_from(row.i64("titles")?).unwrap_or_default();
+                counts.insert(row.text("subscription_id")?, titles);
+            }
+        }
+        Ok(counts)
+    }
+
     async fn list_by_title(&self, title_id: &str) -> AppResult<Vec<ListMembership>> {
         self.fetch_memberships("title_id = {}", vec![SqlArg::Text(title_id.to_string())])
             .await

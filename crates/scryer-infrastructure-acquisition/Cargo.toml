@@ -30,7 +30,6 @@ sqlx = { workspace = true }
 tokio = { workspace = true }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }
-toml = { workspace = true }
 tracing = { workspace = true }
 url = "2"
 uuid = { workspace = true }

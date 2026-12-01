@@ -1050,8 +1050,8 @@ fn evaluate_any_member(
                 "{} monitored episode(s) in this season have not aired yet, so no pack can be complete",
                 subject.unaired_members
             ),
-            incumbent_file_id: blocker.map(|i| i.file_id.clone()).unwrap_or_default(),
-            incumbent_file_path: blocker.map(|i| i.file_path.clone()).unwrap_or_default(),
+            incumbent_file_id: blocker.map_or_default(|i| i.file_id.clone()),
+            incumbent_file_path: blocker.map_or_default(|i| i.file_path.clone()),
         });
     }
 

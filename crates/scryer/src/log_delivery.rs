@@ -127,6 +127,7 @@ impl Drop for EventWriter<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use tracing_subscriber::fmt::MakeWriter;
 
     #[test]
@@ -170,10 +171,10 @@ mod tests {
         for _ in 0..=QUEUED_EVENTS {
             written.recv_timeout(Duration::from_secs(30)).unwrap();
         }
-        assert!(matches!(
+        assert_matches!(
             written.recv_timeout(Duration::from_secs(30)),
             Err(mpsc::RecvTimeoutError::Disconnected)
-        ));
+        );
     }
 
     #[test]
@@ -197,10 +198,10 @@ mod tests {
         drop(guard);
         assert_eq!(rx.recv_timeout(Duration::from_secs(30)).unwrap(), b"one\n");
         assert_eq!(rx.recv_timeout(Duration::from_secs(30)).unwrap(), b"two\n");
-        assert!(matches!(
+        assert_matches!(
             rx.recv_timeout(Duration::from_secs(30)),
             Err(mpsc::RecvTimeoutError::Disconnected)
-        ));
+        );
     }
 
     #[test]

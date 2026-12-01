@@ -1082,7 +1082,7 @@ async fn a_recorded_copys_staged_name_is_read_within_the_bound_before_its_turn()
 
 /// How long a test waits for something that must happen. Only a regression
 /// reaches it.
-const BOUND: std::time::Duration = std::time::Duration::from_secs(120);
+const BOUND: std::time::Duration = std::time::Duration::from_mins(2);
 
 /// `placing`, failing the test when it has not ended within [`BOUND`].
 pub(super) async fn bounded<T>(placing: impl Future<Output = T>) -> T {
@@ -1950,10 +1950,10 @@ mod real {
         let (source, dest) = (dir.path().join("source.mkv"), dir.path().join("dest.mkv"));
         std::fs::write(&source, b"payload").unwrap();
 
-        assert!(matches!(
+        std::assert_matches!(
             disk().exclusive_rename_blocking(&source, &dest),
             Some(Ok(()))
-        ));
+        );
         assert!(!source.exists());
         assert_eq!(std::fs::read(&dest).expect("dest"), b"payload");
     }

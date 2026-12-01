@@ -1758,8 +1758,7 @@ pub(crate) fn dedupe_cross_indexer_release_results(
         let key = result
             .parsed_release_metadata
             .as_ref()
-            .map(crate::release_dedup::build_release_dedup_key)
-            .unwrap_or_default();
+            .map_or_default(crate::release_dedup::build_release_dedup_key);
         if key.is_empty() {
             continue;
         }
@@ -3432,13 +3431,13 @@ impl AppUseCase {
         info!(
             actor = actor.id.as_str(),
             title_id = title_id.as_str(),
-            query = subject.queries.first().map(String::as_str).unwrap_or(""),
+            query = subject.queries.first().map_or_default(String::as_str),
             category = subject.category.as_str(),
             "searching indexers for title"
         );
         debug!(
             title_id = title_id.as_str(),
-            search_text = subject.queries.first().map(String::as_str).unwrap_or(""),
+            search_text = subject.queries.first().map_or_default(String::as_str),
             "searching indexers for title"
         );
 
@@ -3510,13 +3509,13 @@ impl AppUseCase {
             actor = actor.id.as_str(),
             title_id = title_id.as_str(),
             series_movie_link_id = series_movie_link_id.as_str(),
-            query = subject.queries.first().map(String::as_str).unwrap_or(""),
+            query = subject.queries.first().map_or_default(String::as_str),
             category = subject.category.as_str(),
             "searching indexers for series movie"
         );
         debug!(
             title_id = title_id.as_str(),
-            search_text = subject.queries.first().map(String::as_str).unwrap_or(""),
+            search_text = subject.queries.first().map_or_default(String::as_str),
             "searching indexers for series movie"
         );
 
@@ -3572,13 +3571,13 @@ impl AppUseCase {
         info!(
             actor = actor.id.as_str(),
             title_id = title_id.as_str(),
-            query = subject.queries.first().map(String::as_str).unwrap_or(""),
+            query = subject.queries.first().map_or_default(String::as_str),
             category = subject.category.as_str(),
             "searching indexers for episode"
         );
         debug!(
             title_id = title_id.as_str(),
-            search_text = subject.queries.first().map(String::as_str).unwrap_or(""),
+            search_text = subject.queries.first().map_or_default(String::as_str),
             "searching indexers for episode"
         );
 

@@ -2101,7 +2101,10 @@ async fn serve_gated_connection(
 
     let mut head = Vec::new();
     let mut chunk = [0_u8; 4096];
-    while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+    while !head
+        .array_windows::<4>()
+        .any(|window| window == b"\r\n\r\n")
+    {
         match stream.read(&mut chunk).await {
             Ok(0) | Err(_) => return,
             Ok(read) => head.extend_from_slice(&chunk[..read]),

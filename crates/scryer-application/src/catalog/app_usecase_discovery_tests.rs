@@ -1,5 +1,6 @@
 use super::*;
 use crate::DownloadSourceKind;
+use std::assert_matches;
 
 // ── extract_http_status_from_message ─────────────────────────────────────────
 
@@ -1030,7 +1031,7 @@ fn a_rate_limited_indexer_reads_as_a_cooldown_with_its_retry_time() {
     let reason = incomplete_indexer_reason(IndexerSearchOutcome::Partial {
         empty: true,
         reason: Some(IndexerSearchIncompleteReason::RateLimited),
-        retry_after: Some(std::time::Duration::from_secs(120)),
+        retry_after: Some(std::time::Duration::from_mins(2)),
     })
     .expect("a rate limit is an incomplete outcome");
 
@@ -1039,10 +1040,10 @@ fn a_rate_limited_indexer_reads_as_a_cooldown_with_its_retry_time() {
         "indexer is cooling down after a rate limit; retry after 120s"
     );
     assert!(reason_is_rate_limit(&reason));
-    assert!(matches!(
+    assert_matches!(
         reason.kind,
         IncompleteIndexerKind::RateLimited | IncompleteIndexerKind::QueryBudget
-    ));
+    );
 
     // Everything else that leaves a search incomplete is still a failure, and
     // the snapshot must not dress it up as a cooldown.
@@ -1063,7 +1064,7 @@ fn a_contained_indexer_reads_as_contained_with_its_retry_time() {
     let reason = incomplete_indexer_reason(IndexerSearchOutcome::Partial {
         empty: false,
         reason: Some(IndexerSearchIncompleteReason::PageCeilingReached),
-        retry_after: Some(std::time::Duration::from_secs(3_600)),
+        retry_after: Some(std::time::Duration::from_hours(1)),
     })
     .expect("a contained indexer is an incomplete outcome");
 
@@ -1089,10 +1090,10 @@ fn an_indexer_over_its_query_budget_reads_as_a_wait_with_its_next_slot() {
         "indexer is over its query budget; retry after 45s"
     );
     assert!(reason_is_rate_limit(&reason));
-    assert!(matches!(
+    assert_matches!(
         reason.kind,
         IncompleteIndexerKind::RateLimited | IncompleteIndexerKind::QueryBudget
-    ));
+    );
     assert_eq!(
         reason.code,
         Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED)

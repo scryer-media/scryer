@@ -512,6 +512,41 @@ pub(crate) enum ReassignedFileRename {
     },
 }
 
+/// Where an apply left `file_id`, which was at `previous_path` before it.
+fn reassigned_file_outcome(
+    result: &RenameApplyResult,
+    file_id: &str,
+    previous_path: String,
+) -> ReassignedFileRename {
+    let Some(applied) = result
+        .items
+        .iter()
+        .find(|applied| applied.media_file_id.as_deref() == Some(file_id))
+    else {
+        return ReassignedFileRename::Failed {
+            reason_code: "missing_result".into(),
+            message: "the renamer reported nothing for the file".into(),
+        };
+    };
+    match (&applied.status, applied.final_path.as_deref()) {
+        (RenameApplyStatus::Applied, Some(final_path)) => ReassignedFileRename::Placed {
+            previous_path,
+            file_path: final_path.to_string(),
+        },
+        _ if applied.reason_code == "target_exists" => ReassignedFileRename::Refused {
+            reason_code: applied.reason_code.clone(),
+            occupied: true,
+        },
+        _ => ReassignedFileRename::Failed {
+            reason_code: applied.reason_code.clone(),
+            message: applied
+                .error_message
+                .clone()
+                .unwrap_or_else(|| format!("rename {}", applied.status.as_str())),
+        },
+    }
+}
+
 /// Move a planned target from the folder a full rename would use into the
 /// folder the title records, keeping everything below the title folder.
 fn rebase_rename_item_into_folder(item: &mut RenamePlanItem, planned: &Path, recorded: &Path) {
@@ -1244,47 +1279,70 @@ impl AppUseCase {
     /// place, and no episode's layout changed since the plan was built. The
     /// layout check and the tag write hold the layout write lock, so a layout
     /// written meanwhile either shows up in the check or clears the tag after
-    /// it. Reads the episodes once per such title; touches no file.
+    /// it. Reads the episodes of every such title in one read and tags them
+    /// in one write, replayed title by title only when that write fails;
+    /// touches no file.
     async fn record_layouts_applied(
         &self,
         checks: &[RenameLayoutCheck],
         results: &[RenameApplyItemResult],
     ) {
-        if checks.is_empty() {
+        let placement = rename_results_in_place(results);
+        let candidates = checks
+            .iter()
+            .filter(|check| check.files_follow_layout(&placement))
+            .collect::<Vec<_>>();
+        if candidates.is_empty() {
             return;
         }
-        let placement = rename_results_in_place(results);
-        for check in checks {
-            if !check.files_follow_layout(&placement) {
-                continue;
+        let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
+            .lock()
+            .await;
+        let title_ids = candidates
+            .iter()
+            .map(|check| check.title_id.clone())
+            .collect::<Vec<_>>();
+        let episodes = match self
+            .services
+            .catalog
+            .shows
+            .list_episodes_for_titles(&title_ids)
+            .await
+        {
+            Ok(episodes) => episodes,
+            Err(error) => {
+                warn!(titles = title_ids.len(), %error, "could not re-read the layouts after a rename");
+                return;
             }
-            let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
-                .lock()
-                .await;
-            let episodes = match self
-                .services
-                .catalog
-                .shows
-                .list_episodes_for_title(&check.title_id)
-                .await
-            {
-                Ok(episodes) => episodes,
-                Err(error) => {
-                    warn!(title_id = %check.title_id, %error, "could not re-read the layout after a rename");
-                    continue;
+        };
+        let mut episodes_by_title = HashMap::<String, Vec<Episode>>::new();
+        for episode in episodes {
+            episodes_by_title
+                .entry(episode.title_id.clone())
+                .or_default()
+                .push(episode);
+        }
+        let applied = candidates
+            .iter()
+            .filter(|check| {
+                let episodes = episodes_by_title
+                    .get(check.title_id.as_str())
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
+                check.layouts_unchanged(episodes)
+            })
+            .map(|check| check.title_id.clone())
+            .collect::<Vec<_>>();
+        if applied.is_empty() {
+            return;
+        }
+        let titles = &self.services.catalog.titles;
+        if let Err(error) = titles.set_library_layout_applied_for_titles(&applied).await {
+            warn!(titles = applied.len(), %error, "could not record the applied layouts together; recording them one by one");
+            for title_id in &applied {
+                if let Err(error) = titles.set_library_layout_applied(title_id).await {
+                    warn!(title_id = %title_id, %error, "could not record that the files follow the layout");
                 }
-            };
-            if !check.layouts_unchanged(&episodes) {
-                continue;
-            }
-            if let Err(error) = self
-                .services
-                .catalog
-                .titles
-                .set_library_layout_applied(&check.title_id)
-                .await
-            {
-                warn!(title_id = %check.title_id, %error, "could not record that the files follow the layout");
             }
         }
     }
@@ -1343,6 +1401,22 @@ impl AppUseCase {
         file_id: &str,
         follow_film_links: bool,
     ) -> AppResult<ReassignedFileRename> {
+        let mut outcomes = self
+            .rename_files_with(actor, title, &[file_id], follow_film_links)
+            .await?;
+        Ok(outcomes.remove(0))
+    }
+
+    /// [`Self::rename_one_file_with`] for several files of one title: the
+    /// title's rename is planned once and every file that moves is moved in
+    /// one apply. Returns one outcome per entry of `file_ids`, in order.
+    pub(crate) async fn rename_files_with(
+        &self,
+        actor: &User,
+        title: &Title,
+        file_ids: &[&str],
+        follow_film_links: bool,
+    ) -> AppResult<Vec<ReassignedFileRename>> {
         let settings = self.read_rename_plan_settings(&title.facet).await?;
         let effective_languages = self
             .resolve_metadata_languages_for_titles(std::slice::from_ref(title))
@@ -1357,41 +1431,6 @@ impl AppUseCase {
                 None,
             )
             .await?;
-        let Some(mut item) = plan
-            .items
-            .iter()
-            .find(|item| {
-                item.companion_of.is_none() && item.media_file_id.as_deref() == Some(file_id)
-            })
-            .cloned()
-        else {
-            return Ok(ReassignedFileRename::Refused {
-                reason_code: RENAME_NOT_PLANNED.into(),
-                occupied: false,
-            });
-        };
-        match item.write_action {
-            RenameWriteAction::Noop => {
-                return Ok(ReassignedFileRename::Placed {
-                    previous_path: item.current_path.clone(),
-                    file_path: item.current_path,
-                });
-            }
-            RenameWriteAction::Move => {}
-            RenameWriteAction::Replace | RenameWriteAction::Skip | RenameWriteAction::Error => {
-                return Ok(ReassignedFileRename::Refused {
-                    occupied: item.collision
-                        || matches!(item.write_action, RenameWriteAction::Replace),
-                    reason_code: item.reason_code,
-                });
-            }
-        }
-        let mut companions = plan
-            .items
-            .iter()
-            .filter(|companion| companion.companion_of.as_deref() == Some(&item.current_path))
-            .cloned()
-            .collect::<Vec<_>>();
 
         let recorded_folder = title
             .folder_path
@@ -1405,73 +1444,124 @@ impl AppUseCase {
             .find(|planned| planned.title_id == title.id)
             .map(|planned| stored_path_to_path_buf(&planned.folder_path));
         let mut title_folders = plan.title_folders.clone();
-        if let Some(recorded) = recorded_folder {
-            if let Some(planned) = planned_folder.filter(|planned| *planned != recorded) {
-                for planned_item in std::iter::once(&mut item).chain(companions.iter_mut()) {
-                    rebase_rename_item_into_folder(planned_item, &planned, &recorded);
+        let rebase = match recorded_folder {
+            Some(recorded) => {
+                // The title keeps the folder it records; only a full rename
+                // moves it.
+                title_folders.clear();
+                planned_folder
+                    .filter(|planned| *planned != recorded)
+                    .map(|planned| (planned, recorded))
+            }
+            None => None,
+        };
+
+        let mut outcomes = Vec::<Option<ReassignedFileRename>>::with_capacity(file_ids.len());
+        // Each moving file's index in `file_ids` and its path before the move.
+        let mut moving = Vec::<(usize, String)>::new();
+        let mut items = Vec::new();
+        // A file named twice is planned once and shares its first outcome.
+        let mut seen = HashMap::<&str, usize>::new();
+        let mut repeats = Vec::<(usize, usize)>::new();
+        for (index, file_id) in file_ids.iter().enumerate() {
+            if let Some(first) = seen.get(file_id) {
+                repeats.push((index, *first));
+                outcomes.push(None);
+                continue;
+            }
+            seen.insert(file_id, index);
+            let Some(mut item) = plan
+                .items
+                .iter()
+                .find(|item| {
+                    item.companion_of.is_none() && item.media_file_id.as_deref() == Some(*file_id)
+                })
+                .cloned()
+            else {
+                outcomes.push(Some(ReassignedFileRename::Refused {
+                    reason_code: RENAME_NOT_PLANNED.into(),
+                    occupied: false,
+                }));
+                continue;
+            };
+            match item.write_action {
+                RenameWriteAction::Noop => {
+                    outcomes.push(Some(ReassignedFileRename::Placed {
+                        previous_path: item.current_path.clone(),
+                        file_path: item.current_path,
+                    }));
+                    continue;
+                }
+                RenameWriteAction::Move => {}
+                RenameWriteAction::Replace | RenameWriteAction::Skip | RenameWriteAction::Error => {
+                    outcomes.push(Some(ReassignedFileRename::Refused {
+                        occupied: item.collision
+                            || matches!(item.write_action, RenameWriteAction::Replace),
+                        reason_code: item.reason_code,
+                    }));
+                    continue;
                 }
             }
-            // The title keeps the folder it records; only a full rename moves it.
-            title_folders.clear();
-        }
-        if item.write_action == RenameWriteAction::Noop {
-            return Ok(ReassignedFileRename::Placed {
-                previous_path: item.current_path.clone(),
-                file_path: item.current_path,
-            });
+            let mut companions = plan
+                .items
+                .iter()
+                .filter(|companion| companion.companion_of.as_deref() == Some(&item.current_path))
+                .cloned()
+                .collect::<Vec<_>>();
+            if let Some((planned, recorded)) = &rebase {
+                for planned_item in std::iter::once(&mut item).chain(companions.iter_mut()) {
+                    rebase_rename_item_into_folder(planned_item, planned, recorded);
+                }
+            }
+            if item.write_action == RenameWriteAction::Noop {
+                outcomes.push(Some(ReassignedFileRename::Placed {
+                    previous_path: item.current_path.clone(),
+                    file_path: item.current_path,
+                }));
+                continue;
+            }
+            outcomes.push(None);
+            moving.push((index, item.current_path.clone()));
+            items.push(item);
+            items.extend(companions);
         }
 
-        let previous_path = item.current_path.clone();
-        let mut items = vec![item];
-        items.extend(companions);
-        let mut reduced = build_rename_plan_from_items(
-            plan.facet.clone(),
-            plan.title_id.clone(),
-            plan.template.clone(),
-            plan.collision_policy.clone(),
-            plan.missing_metadata_policy.clone(),
-            items,
-        );
-        reduced.title_folders = title_folders;
-        let result = match self
-            .apply_rename_plan_with(actor, reduced, follow_film_links)
-            .await
-        {
-            Ok(result) => result,
-            Err(error) => {
-                return Ok(ReassignedFileRename::Failed {
-                    reason_code: "rename_refused".into(),
-                    message: error.to_string(),
+        if !items.is_empty() {
+            let mut reduced = build_rename_plan_from_items(
+                plan.facet.clone(),
+                plan.title_id.clone(),
+                plan.template.clone(),
+                plan.collision_policy.clone(),
+                plan.missing_metadata_policy.clone(),
+                items,
+            );
+            reduced.title_folders = title_folders;
+            let applied = self
+                .apply_rename_plan_with(actor, reduced, follow_film_links)
+                .await;
+            for (index, previous_path) in moving {
+                let file_id = file_ids[index];
+                outcomes[index] = Some(match &applied {
+                    Ok(result) => reassigned_file_outcome(result, file_id, previous_path),
+                    Err(error) => ReassignedFileRename::Failed {
+                        reason_code: "rename_refused".into(),
+                        message: error.to_string(),
+                    },
                 });
             }
-        };
-        let Some(applied) = result
-            .items
-            .iter()
-            .find(|applied| applied.media_file_id.as_deref() == Some(file_id))
-        else {
-            return Ok(ReassignedFileRename::Failed {
-                reason_code: "missing_result".into(),
-                message: "the renamer reported nothing for the file".into(),
-            });
-        };
-        match (&applied.status, applied.final_path.as_deref()) {
-            (RenameApplyStatus::Applied, Some(final_path)) => Ok(ReassignedFileRename::Placed {
-                previous_path,
-                file_path: final_path.to_string(),
-            }),
-            _ if applied.reason_code == "target_exists" => Ok(ReassignedFileRename::Refused {
-                reason_code: applied.reason_code.clone(),
-                occupied: true,
-            }),
-            _ => Ok(ReassignedFileRename::Failed {
-                reason_code: applied.reason_code.clone(),
-                message: applied
-                    .error_message
-                    .clone()
-                    .unwrap_or_else(|| format!("rename {}", applied.status.as_str())),
-            }),
         }
+        for (index, first) in repeats {
+            outcomes[index] = outcomes[first].clone();
+        }
+        Ok(outcomes
+            .into_iter()
+            .map(|outcome| {
+                outcome.unwrap_or_else(|| ReassignedFileRename::Failed {
+                    reason_code: "missing_result".into(),
+                    message: "the renamer reported nothing for the file".into(),
+                })
+            })
+            .collect())
     }
 
     pub(crate) async fn apply_rename_plan(
@@ -1833,60 +1923,125 @@ impl AppUseCase {
                 return;
             }
         };
-        for record in &records {
-            let renamed_film = renamed.iter().find_map(|(file_id, title_id, _)| {
-                let side = if *title_id == record.series_title_id {
-                    FilmSide::Series
-                } else if *title_id == record.movie_title_id {
-                    FilmSide::Movie
-                } else {
-                    return None;
-                };
-                let file = files.get(*file_id)?;
-                crate::import_workflow::film_link::is_film_file(
-                    side,
-                    &record.series_movie_link_id,
-                    file,
-                )
-                .then_some((side, *file_id))
-            });
-            let Some((side, file_id)) = renamed_film else {
-                continue;
-            };
-            if let Err(error) = self
-                .follow_rename_into_paired_title(actor, record, side)
+        // Each title's renamed files, in the order they were renamed.
+        let mut renamed_by_title = HashMap::<&str, Vec<(usize, &str)>>::new();
+        for (index, (file_id, title_id, _)) in renamed.iter().enumerate() {
+            renamed_by_title
+                .entry(*title_id)
+                .or_default()
+                .push((index, *file_id));
+        }
+        // Each record's first renamed film file, on either side.
+        let followed = records
+            .iter()
+            .filter_map(|record| {
+                [
+                    (record.series_title_id.as_str(), FilmSide::Series),
+                    (record.movie_title_id.as_str(), FilmSide::Movie),
+                ]
+                .into_iter()
+                .flat_map(|(title_id, side)| {
+                    renamed_by_title
+                        .get(title_id)
+                        .into_iter()
+                        .flatten()
+                        .map(move |(index, file_id)| (*index, side, *file_id))
+                })
+                .filter(|(_, side, file_id)| {
+                    files.get(*file_id).is_some_and(|file| {
+                        crate::import_workflow::film_link::is_film_file(
+                            *side,
+                            &record.series_movie_link_id,
+                            file,
+                        )
+                    })
+                })
+                .min_by_key(|(index, _, _)| *index)
+                .map(|(_, side, file_id)| (record, side, file_id))
+            })
+            .collect::<Vec<_>>();
+        if followed.is_empty() {
+            return;
+        }
+        let pairs = crate::import_workflow::film_link::load_film_pairs(
+            self,
+            &followed
+                .iter()
+                .map(|(record, _, _)| *record)
+                .collect::<Vec<_>>(),
+        )
+        .await;
+        // Whether each facet's library renames, read once per facet.
+        let mut rename_enabled = HashMap::<MediaFacet, bool>::new();
+        // The paired film files to rename, grouped by the title holding them
+        // so each title's rename is planned once.
+        let mut destinations = Vec::<(Title, Vec<String>)>::new();
+        let mut destination_index = HashMap::<String, usize>::new();
+        for ((_, side, file_id), pair) in followed.into_iter().zip(pairs) {
+            match self
+                .paired_film_file_to_rename(pair, side, &mut rename_enabled)
                 .await
             {
-                tracing::warn!(error = %error, file_id = %file_id, "could not rename the paired film file");
+                Ok(Some((other, paired_id))) => match destination_index.get(&other.id) {
+                    Some(index) => destinations[*index].1.push(paired_id),
+                    None => {
+                        destination_index.insert(other.id.clone(), destinations.len());
+                        destinations.push((other, vec![paired_id]));
+                    }
+                },
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::warn!(error = %error, file_id = %file_id, "could not rename the paired film file");
+                }
+            }
+        }
+        for (other, paired_ids) in destinations {
+            let ids = paired_ids.iter().map(String::as_str).collect::<Vec<_>>();
+            match self.rename_files_with(actor, &other, &ids, false).await {
+                Ok(outcomes) => {
+                    for (paired_id, outcome) in paired_ids.iter().zip(outcomes) {
+                        if !matches!(outcome, ReassignedFileRename::Placed { .. }) {
+                            tracing::warn!(file_id = %paired_id, outcome = ?outcome, "the paired film file kept its name");
+                        }
+                    }
+                }
+                Err(error) => {
+                    for paired_id in &paired_ids {
+                        tracing::warn!(error = %error, file_id = %paired_id, "could not rename the paired film file");
+                    }
+                }
             }
         }
     }
 
-    async fn follow_rename_into_paired_title(
+    /// The paired title and its film file a rename on `side` of `pair` is
+    /// carried to, when that title's library renames and it holds exactly
+    /// one film file.
+    async fn paired_film_file_to_rename(
         &self,
-        actor: &User,
-        record: &crate::FilmFileLink,
+        pair: AppResult<crate::import_workflow::film_link::FilmPair>,
         side: crate::import_workflow::film_link::FilmSide,
-    ) -> AppResult<()> {
+        rename_enabled: &mut HashMap<MediaFacet, bool>,
+    ) -> AppResult<Option<(Title, String)>> {
         use crate::import_workflow::film_link::{self, SideFile};
-        let pair =
-            film_link::load_film_pair(self, &record.series_movie_link_id, &record.movie_title_id)
-                .await?;
+        let pair = pair?;
         let other = pair.title(side.other());
-        if !self.resolve_rename_enabled(&other.facet).await? {
-            return Ok(());
+        let enabled = match rename_enabled.get(&other.facet) {
+            Some(enabled) => *enabled,
+            None => {
+                let enabled = self.resolve_rename_enabled(&other.facet).await?;
+                rename_enabled.insert(other.facet.clone(), enabled);
+                enabled
+            }
+        };
+        if !enabled {
+            return Ok(None);
         }
         let SideFile::One(paired) = film_link::side_film_file(self, &pair, side.other()).await?
         else {
-            return Ok(());
+            return Ok(None);
         };
-        let outcome = self
-            .rename_reassigned_episode_file_without_follow(actor, other, &paired.id)
-            .await?;
-        if !matches!(outcome, ReassignedFileRename::Placed { .. }) {
-            tracing::warn!(file_id = %paired.id, outcome = ?outcome, "the paired film file kept its name");
-        }
-        Ok(())
+        Ok(Some((other.clone(), paired.id)))
     }
 
     /// Report every applied item of a title whose folder could not be
@@ -3499,7 +3654,7 @@ impl AppUseCase {
     /// batch, for the `quality_profile` token. One read of the titles'
     /// quality profiles for the whole batch, and none while no library adds
     /// a quality profile.
-    async fn rename_quality_profile_names(
+    pub(crate) async fn rename_quality_profile_names(
         &self,
         titles: &[Title],
     ) -> AppResult<HashMap<String, RenameQualityProfileNames>> {
@@ -5431,6 +5586,8 @@ struct RenameCommonTokens {
     video_codec: String,
     audio_codec: String,
     audio_channels: String,
+    audio_languages: String,
+    video_bit_depth: String,
     group: String,
     extension: String,
 }
@@ -5961,6 +6118,8 @@ fn insert_common_rename_tokens(tokens: &mut BTreeMap<String, String>, common: Re
     tokens.insert("video_codec".to_string(), common.video_codec);
     tokens.insert("audio_codec".to_string(), common.audio_codec);
     tokens.insert("audio_channels".to_string(), common.audio_channels);
+    tokens.insert("audio_languages".to_string(), common.audio_languages);
+    tokens.insert("video_bit_depth".to_string(), common.video_bit_depth);
     tokens.insert("group".to_string(), common.group);
     tokens.insert("ext".to_string(), common.extension);
 }
@@ -5993,6 +6152,8 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
             | "season"
@@ -6022,6 +6183,8 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "video_codec"
             | "audio_codec"
             | "audio_channels"
+            | "audio_languages"
+            | "video_bit_depth"
             | "group"
             | "ext"
             | "quality_profile"
@@ -6116,6 +6279,8 @@ pub(crate) struct RenameMediaEvidence {
     video_codec_parsed: Option<crate::release_parser::VideoCodec>,
     audio_codec_parsed: Option<String>,
     audio_channels_parsed: Option<String>,
+    audio_languages: Vec<String>,
+    video_bit_depth: Option<i32>,
     release_group: Option<String>,
     edition: Option<String>,
 }
@@ -6142,6 +6307,8 @@ impl RenameMediaEvidence {
             video_codec_parsed: media_file.video_codec_parsed,
             audio_codec_parsed: non_empty_owned(media_file.audio_codec_parsed.clone()),
             audio_channels_parsed: non_empty_owned(media_file.audio_channels_parsed.clone()),
+            audio_languages: media_file.audio_languages.clone(),
+            video_bit_depth: media_file.video_bit_depth,
             release_group: non_empty_owned(media_file.release_group.clone()),
             edition: non_empty_owned(media_file.edition.clone()),
         }
@@ -6166,6 +6333,8 @@ impl RenameMediaEvidence {
             video_hdr_format: non_empty_owned(analysis.video_hdr_format.clone()),
             dovi_profile: analysis.dovi_profile,
             dovi_bl_compat_id: analysis.dovi_bl_compat_id,
+            audio_languages: analysis.audio_languages.clone(),
+            video_bit_depth: analysis.video_bit_depth,
             ..Self::default()
         }
     }
@@ -6209,6 +6378,8 @@ fn resolve_rename_common_metadata_from_evidence(
         video_codec_parsed,
         audio_codec_parsed,
         audio_channels_parsed,
+        audio_languages,
+        video_bit_depth,
         release_group,
         edition,
     } = evidence;
@@ -6261,6 +6432,17 @@ fn resolve_rename_common_metadata_from_evidence(
                 .flatten()
         })
         .unwrap_or_default();
+    let audio_languages = crate::media::language::normalize_detected_audio_languages(
+        audio_languages.iter().map(String::as_str),
+    )
+    .iter()
+    .map(|code| code.to_ascii_uppercase())
+    .collect::<Vec<_>>()
+    .join("+");
+    let video_bit_depth = video_bit_depth
+        .filter(|depth| *depth > 0)
+        .map(|depth| depth.to_string())
+        .unwrap_or_default();
     let group = release_group
         .or_else(|| parsed_current.release_group.clone())
         .unwrap_or_default();
@@ -6281,6 +6463,8 @@ fn resolve_rename_common_metadata_from_evidence(
             video_codec,
             audio_codec,
             audio_channels,
+            audio_languages,
+            video_bit_depth,
             group,
             extension: extension.to_string(),
         },
@@ -6946,6 +7130,56 @@ fn build_series_media_file_rename_plan_item(
         Err(item) => return *item,
     };
 
+    let (rename_metadata, item_ids, rendered) = match render_series_media_file_name(
+        title,
+        collections,
+        collections_by_id,
+        episodes_by_id,
+        &source,
+        &source_file,
+        source_item_ids,
+        template,
+        missing_metadata_policy,
+        quality_profile_names,
+    ) {
+        Ok(rendered) => rendered,
+        Err(item) => return *item,
+    };
+    let target_parent = episode_parent_path_for_renamed_file(
+        title,
+        use_season_folders,
+        &source_file.current_file,
+        media_root,
+        folder_template,
+        rename_metadata.season.parse::<u32>().ok(),
+        Some(rename_metadata.season_name.as_str()).filter(|name| !name.is_empty()),
+        season_folder_template,
+        specials_folder_template,
+    );
+
+    finalize_rename_plan_item(&source_file, item_ids, target_parent, rendered, planning)
+}
+
+/// The file name rename renders for `source`: the numbers of its episodes
+/// (their layout's under Community numbering), the file's media facts, and
+/// the template. Returns the numbering it used and the plan item ids beside
+/// the name, or the skipped item when the template renders nothing.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "naming one file combines its episodes, collections, media facts and template in one step"
+)]
+fn render_series_media_file_name(
+    title: &Title,
+    collections: &[Collection],
+    collections_by_id: &HashMap<String, Collection>,
+    episodes_by_id: &HashMap<String, Episode>,
+    source: &GroupedTitleMediaFile,
+    source_file: &RenamePlanSource,
+    source_item_ids: RenamePlanItemIds,
+    template: &str,
+    missing_metadata_policy: &RenameMissingMetadataPolicy,
+    quality_profile_names: &RenameQualityProfileNames,
+) -> Result<(ResolvedSeriesRenameMetadata, RenamePlanItemIds, String), Box<RenamePlanItem>> {
     let current_stem = source_file
         .current_file
         .file_stem()
@@ -6956,7 +7190,7 @@ fn build_series_media_file_rename_plan_item(
         collections,
         collections_by_id,
         episodes_by_id,
-        &source,
+        source,
         &parsed,
         scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
     );
@@ -6978,30 +7212,63 @@ fn build_series_media_file_rename_plan_item(
         media_file_id: source_item_ids.media_file_id,
         series_movie_link_ids: source_item_ids.series_movie_link_ids,
     };
-    let rendered = match resolve_rendered_rename_filename(
-        &source_file,
+    let rendered = resolve_rendered_rename_filename(
+        source_file,
         item_ids.clone(),
         template,
         &tokens,
         &title_token,
         missing_metadata_policy,
-    ) {
-        Ok(rendered) => rendered,
-        Err(item) => return *item,
-    };
-    let target_parent = episode_parent_path_for_renamed_file(
-        title,
-        use_season_folders,
-        &source_file.current_file,
-        media_root,
-        folder_template,
-        rename_metadata.season.parse::<u32>().ok(),
-        Some(rename_metadata.season_name.as_str()).filter(|name| !name.is_empty()),
-        season_folder_template,
-        specials_folder_template,
-    );
+    )?;
+    Ok((rename_metadata, item_ids, rendered))
+}
 
-    finalize_rename_plan_item(&source_file, item_ids, target_parent, rendered, planning)
+/// The name a rename gives `media_file` once it is linked to exactly
+/// `episodes`, rendered by the same steps as a rename plan, so a rename right
+/// after changes nothing. `quality_profile_names` names the title's added
+/// quality profiles. `None` when the file has no path or the template renders
+/// no name.
+pub(crate) fn series_file_name_for_episodes(
+    title: &Title,
+    media_file: &TitleMediaFile,
+    episodes: &[Episode],
+    collections_by_id: &HashMap<String, Collection>,
+    template: &str,
+    quality_profile_names: &RenameQualityProfileNames,
+) -> Option<String> {
+    let source = GroupedTitleMediaFile {
+        file: media_file.clone(),
+        episode_ids: episodes.iter().map(|episode| episode.id.clone()).collect(),
+    };
+    let episodes_by_id = episodes
+        .iter()
+        .map(|episode| (episode.id.clone(), episode.clone()))
+        .collect::<HashMap<_, _>>();
+    let item_ids = RenamePlanItemIds {
+        collection_id: None,
+        media_file_id: Some(media_file.id.clone()),
+        series_movie_link_ids: Vec::new(),
+    };
+    let source_file = prepare_rename_plan_source(
+        item_ids.clone(),
+        Some(media_file.file_path.clone()),
+        u64::try_from(media_file.size_bytes).ok(),
+    )
+    .ok()?;
+    render_series_media_file_name(
+        title,
+        &[],
+        collections_by_id,
+        &episodes_by_id,
+        &source,
+        &source_file,
+        item_ids,
+        template,
+        &RenameMissingMetadataPolicy::Skip,
+        quality_profile_names,
+    )
+    .ok()
+    .map(|(_, _, name)| name)
 }
 
 fn series_media_file_rename_tokens(

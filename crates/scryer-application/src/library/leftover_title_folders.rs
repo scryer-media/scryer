@@ -351,6 +351,13 @@ fn is_or_is_inside(path: &str, folder: &str) -> bool {
 /// Whether `metadata` describes an ordinary directory: not a symlink, and on
 /// Windows not a reparse point of any kind (junction, mount point, cloud
 /// placeholder).
+#[cfg_attr(
+    not(windows),
+    expect(
+        clippy::needless_bool,
+        reason = "the Windows reparse-point check sits between the two returns and is compiled out here"
+    )
+)]
 fn is_plain_directory(metadata: &std::fs::Metadata) -> bool {
     if !metadata.file_type().is_dir() {
         return false;
@@ -554,12 +561,7 @@ impl NameRule {
     /// `None` for a title with no name or no year, which matches nothing.
     fn for_title(title: &Title) -> Option<Self> {
         let tokens = build_title_folder_tokens(title, title.year);
-        let token = |name: &str| {
-            tokens
-                .get(name)
-                .map(|value| value.trim())
-                .unwrap_or_default()
-        };
+        let token = |name: &str| tokens.get(name).map_or_default(|value| value.trim());
         let ids = title
             .external_ids
             .iter()

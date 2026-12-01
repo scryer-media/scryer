@@ -550,9 +550,7 @@ fn is_obvious_effect_only_line(line: &str) -> bool {
     contains_music_symbol(line)
         || is_bracketed_hi_cue(line, false)
         || is_short_keyword_effect_line(line)
-        || strip_uppercase_speaker_label(line)
-            .map(is_short_keyword_effect_line)
-            .unwrap_or(false)
+        || strip_uppercase_speaker_label(line).map_or_default(is_short_keyword_effect_line)
 }
 
 fn looks_like_hearing_impaired_srt(text: &str, language: Option<&str>) -> bool {

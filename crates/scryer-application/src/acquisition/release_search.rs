@@ -1849,14 +1849,13 @@ fn explanation_value(
 ) -> serde_json::Value {
     let quality = candidate.quality_profile_decision.as_ref();
     let scoring_log = quality
-        .map(|decision| {
+        .map_or_default(|decision| {
             decision
                 .scoring_log
                 .iter()
                 .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     let parsed = candidate.parsed_release_metadata.as_ref().map(|parsed| {
         serde_json::json!({
             "raw_title": parsed.raw_title.as_str(),
@@ -1948,7 +1947,7 @@ fn candidate_revision(candidate: &IndexerSearchResult) -> i32 {
     candidate
         .parsed_release_metadata
         .as_ref()
-        .map_or(0, crate::acquisition::scoring::revision_rank)
+        .map_or_default(crate::acquisition::scoring::revision_rank)
 }
 
 /// Honor-mode exception for a later revision of a matching known group in the
@@ -2150,8 +2149,7 @@ pub(crate) fn automatic_candidate_delay_decision(
     let candidate_score = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.preference_score)
-        .unwrap_or(0);
+        .map_or_default(|decision| decision.preference_score);
     let candidate_facts = crate::admission::CandidateFacts::new(
         crate::quality_profile::quality_tier_index(
             &profile.criteria,
@@ -2378,7 +2376,7 @@ fn candidate_language(candidate: &IndexerSearchResult) -> crate::AudioLanguageRa
     candidate
         .quality_profile_decision
         .as_ref()
-        .map_or_else(Default::default, |decision| decision.language)
+        .map_or_default(|decision| decision.language)
 }
 
 #[cfg(test)]
@@ -2573,8 +2571,7 @@ fn evaluate_auto_candidate_recording(
     let is_allowed = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.allowed)
-        .unwrap_or(false);
+        .map_or_default(|decision| decision.allowed);
     if !is_allowed {
         return ReleaseAutoDecisionCode::QualityBlocked;
     }
@@ -2582,8 +2579,7 @@ fn evaluate_auto_candidate_recording(
     let candidate_score = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.preference_score)
-        .unwrap_or(0);
+        .map_or_default(|decision| decision.preference_score);
     // Built before the cutoff gate because that gate needs the candidate's tier
     // and revision, not just the scope's state.
     let candidate_facts = crate::admission::CandidateFacts::new(
@@ -3366,7 +3362,7 @@ impl AppUseCase {
                 let parsed = candidate.parsed_release_metadata.as_ref();
                 let facts = crate::admission::CandidateFacts::new(
                     decision.tier_index,
-                    parsed.map_or(0, crate::acquisition::scoring::revision_rank),
+                    parsed.map_or_default(crate::acquisition::scoring::revision_rank),
                     decision.preference_score,
                 )
                 .with_profile_policy(
@@ -4257,6 +4253,7 @@ impl PendingReleaseSearchSubject {
 mod tests {
     use super::*;
     use scryer_domain::{MediaFacet, TaggedAlias, Title};
+    use std::assert_matches;
 
     #[test]
     fn cyrillic_bare_season_pack_preserves_neutral_title_identity() {
@@ -4350,13 +4347,11 @@ mod tests {
         assert_eq!(whole_season_number("2").ok(), Some(2));
         assert_eq!(whole_season_number(" 02 ").ok(), Some(2));
         for rejected in ["-1", "2x5", "", "  ", "S02", "1.5"] {
-            assert!(
-                matches!(
-                    whole_season_number(rejected),
-                    Err(AppError::Validation(_)
-                        | AppError::ValidationRefused { .. }
-                        | AppError::ValidationRefusedWithCount { .. })
-                ),
+            assert_matches!(
+                whole_season_number(rejected),
+                Err(AppError::Validation(_)
+                    | AppError::ValidationRefused { .. }
+                    | AppError::ValidationRefusedWithCount { .. }),
                 "{rejected:?} must be refused"
             );
         }
@@ -5155,7 +5150,7 @@ mod tests {
             let mut candidate = make_candidate(title, None);
             candidate.guid = Some(format!("synthetic-guid-{index}\u{1}\t\n"));
             candidate.download_url = Some(" ".to_string());
-            candidate.auto_eligible = Some(index % 2 == 0);
+            candidate.auto_eligible = Some(index.is_multiple_of(2));
             candidate.auto_decision_code = Some("quality_blocked".to_string());
             candidate.extra.insert(
                 EXTERNAL_ID_CONFLICTS_EXTRA_KEY.to_string(),
@@ -5163,14 +5158,12 @@ mod tests {
             );
             candidate.quality_profile_decision = Some(crate::QualityProfileDecision {
                 release_score: -40 + index as i32,
-                scoring_log: (0..index * 3)
-                    .map(|step| crate::ScoringEntry {
-                        code: format!("synthetic_rule_{step}"),
-                        delta: step as i32 * 7 - 10,
-                        source: crate::ScoringSource::Builtin,
-                        kind: crate::ScoringEntryKind::ScoreContribution,
-                    })
-                    .collect(),
+                scoring_log: Vec::from_fn(index * 3, |step| crate::ScoringEntry {
+                    code: format!("synthetic_rule_{step}"),
+                    delta: step as i32 * 7 - 10,
+                    source: crate::ScoringSource::Builtin,
+                    kind: crate::ScoringEntryKind::ScoreContribution,
+                }),
                 allowed: index % 2 == 1,
                 block_codes: vec!["synthetic_block".to_string()],
                 preference_score: 12,
@@ -5220,7 +5213,7 @@ mod tests {
             let mut varied = make_candidate(title, None);
             varied.guid = Some(format!("synthetic-guid-{index}"));
             // Stale annotations the code must replace.
-            varied.auto_eligible = Some(index % 2 == 0);
+            varied.auto_eligible = Some(index.is_multiple_of(2));
             varied.auto_decision_code = Some("synthetic_stale_code".to_string());
             varied.auto_decision_summary = Some("synthetic stale summary".to_string());
             varied.extra.insert(
@@ -5229,14 +5222,12 @@ mod tests {
             );
             varied.quality_profile_decision = Some(crate::QualityProfileDecision {
                 release_score: -40 + index as i32,
-                scoring_log: (0..index * 2)
-                    .map(|step| crate::ScoringEntry {
-                        code: format!("synthetic_rule_{step}"),
-                        delta: step as i32 * 7 - 10,
-                        source: crate::ScoringSource::Builtin,
-                        kind: crate::ScoringEntryKind::ScoreContribution,
-                    })
-                    .collect(),
+                scoring_log: Vec::from_fn(index * 2, |step| crate::ScoringEntry {
+                    code: format!("synthetic_rule_{step}"),
+                    delta: step as i32 * 7 - 10,
+                    source: crate::ScoringSource::Builtin,
+                    kind: crate::ScoringEntryKind::ScoreContribution,
+                }),
                 allowed: index % 2 == 1,
                 block_codes: vec!["synthetic_block".to_string()],
                 preference_score: 12,
@@ -7884,6 +7875,7 @@ mod tests {
     mod cutoff {
         use super::*;
         use crate::admission::{AdmissionScope, AdmissionSubject, CandidateFacts, Incumbent};
+        use std::assert_matches;
 
         fn now() -> DateTime<Utc> {
             DateTime::parse_from_rfc3339("2026-08-21T12:00:00Z")
@@ -8164,10 +8156,10 @@ mod tests {
                     applies_to_queue: false,
                 },
             );
-            assert!(matches!(
+            assert_matches!(
                 verdict.rejection().map(|rejection| &rejection.reason),
                 Some(crate::admission::AdmissionRejectionReason::LowerLanguagePreference { .. })
-            ));
+            );
         }
 
         /// More optional languages escape the cutoff only while the

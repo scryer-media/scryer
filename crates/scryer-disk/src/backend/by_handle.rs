@@ -281,6 +281,7 @@ fn system_time(at: FILETIME) -> Option<SystemTime> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn a_handle_reads_the_times_std_reads() {
@@ -326,10 +327,10 @@ mod tests {
         let after = stat(&linked, false).unwrap();
         assert_eq!(after.identity, read.identity);
         assert_eq!(after.links, Some(2));
-        assert!(matches!(
+        assert_matches!(
             stat(&folder.path().join("missing"), false),
             Err(error) if error.kind() == io::ErrorKind::NotFound
-        ));
+        );
     }
 
     /// A stat that follows a link reads its target, and one that does not

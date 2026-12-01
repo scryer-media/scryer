@@ -14,7 +14,7 @@ const MAX_SUBTITLE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_SUBTITLE_FILES: usize = 512;
 const MAX_TOTAL_SUBTITLE_BYTES: u64 = 128 * 1024 * 1024;
 const SUBTITLE_DISK_RESERVE_BYTES: u64 = 10 * 1024 * 1024;
-const SUBTITLE_IO_TIMEOUT: Duration = Duration::from_secs(300);
+const SUBTITLE_IO_TIMEOUT: Duration = Duration::from_mins(5);
 
 #[derive(Clone)]
 struct IoControl {
@@ -1025,6 +1025,7 @@ fn existing_subtitle_matches(
 #[cfg(all(test, feature = "runtime-archives"))]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn write(root: &Path, relative: &str, bytes: &[u8]) -> PathBuf {
         let path = root.join(relative);
@@ -1294,10 +1295,10 @@ mod tests {
         let origin = SubtitleOrigin::ArchiveWorkspace(workspace.clone());
         let cancelled = IoControl::default();
         cancelled.cancellation.cancel();
-        assert!(matches!(
+        assert_matches!(
             copy_subtitle_with_control(&source, &destination, &origin, &cancelled),
             Err(AppError::Canceled(_))
-        ));
+        );
         let expired = IoControl {
             deadline: Instant::now(),
             ..Default::default()

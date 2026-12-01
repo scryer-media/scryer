@@ -2056,8 +2056,7 @@ impl DownloadClientAddRequest {
         let mut candidates = self
             .staged_nzb
             .as_ref()
-            .map(|staged| staged.password_candidates.clone())
-            .unwrap_or_default();
+            .map_or_default(|staged| staged.password_candidates.clone());
         if let Some(ResolvedDownloadArtifact::Nzb {
             password_candidates,
             ..

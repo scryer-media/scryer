@@ -9,6 +9,7 @@ import type { UiDateTimeFormat } from "@/lib/types/settings";
 // Relative import (not the `@/` alias) so this module stays loadable by plain
 // `node --test`, which cannot resolve bundler path aliases. The type-only alias
 // imports above are erased by type stripping and are fine.
+import { formatByteCount } from "../../../lib/utils/byte-size.ts";
 import { formatUiDate } from "../../../lib/utils/date-format.ts";
 import { episodeTitleOrTba } from "../../../lib/utils/episode-title.ts";
 
@@ -58,10 +59,7 @@ export function dedupeInsensitive(values: string[]) {
 
 export function formatFileSize(bytes: number) {
   if (bytes <= 0) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  const val = bytes / Math.pow(1024, i);
-  return `${val.toFixed(i > 0 ? 1 : 0)} ${units[i]}`;
+  return formatByteCount(bytes, { fractionDigits: 1 });
 }
 
 export function deriveMediaFileQualityLabel(

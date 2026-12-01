@@ -176,13 +176,15 @@ impl WantedMutations {
                 .map(|kind| match kind {
                     WantedKindValue::Missing => scryer_application::WantedKind::Missing,
                     WantedKindValue::CutoffUpgrade => scryer_application::WantedKind::CutoffUpgrade,
+                    WantedKindValue::AwaitingAvailability => {
+                        scryer_application::WantedKind::AwaitingAvailability
+                    }
                 })
                 .unwrap_or(scryer_application::WantedKind::Missing),
             facet: input.facet.map(MediaFacetValue::into_domain),
             library_ids: input
                 .library_ids
-                .map(|ids| ids.into_iter().map(String::from).collect())
-                .unwrap_or_default(),
+                .map_or_default(|ids| ids.into_iter().map(String::from).collect()),
             title_id: input.title_id.map(String::from),
             season_number: input.season_number,
             wanted_item_id: input.wanted_item_id.map(String::from),

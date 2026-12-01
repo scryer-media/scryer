@@ -188,12 +188,9 @@ fn run_corpus(category: &str, source: &str) {
         *shapes.entry(&case.shape).or_default() += 1;
 
         let analysis = analyze_release_for_target(&case.release, &case.context);
-        let actual = analysis
-            .best_candidate()
-            .map(|candidate| {
-                serde_json::to_value(&candidate.projected).expect("serializable parse")
-            })
-            .unwrap_or(Value::Null);
+        let actual = analysis.best_candidate().map_or_default(|candidate| {
+            serde_json::to_value(&candidate.projected).expect("serializable parse")
+        });
         let mut mismatches = Vec::new();
         compare_fields(&case.expected, &actual, "", &mut mismatches);
         if !mismatches.is_empty() {

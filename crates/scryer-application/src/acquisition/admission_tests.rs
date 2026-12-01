@@ -7,6 +7,7 @@
 use super::admission::*;
 use crate::AudioLanguageRank;
 use crate::decision_pipeline::{DecisionGate, DecisionPipeline};
+use std::assert_matches;
 
 /// The order that compares the preferred language ahead of the quality tier.
 fn language_ahead_of_tier() -> DecisionPipeline {
@@ -100,10 +101,10 @@ fn equal_score_is_not_an_upgrade() {
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 3_270), &auto(1));
 
     let rejection = verdict.rejection().expect("equal score must not land");
-    assert!(matches!(
+    assert_matches!(
         rejection.reason,
         AdmissionRejectionReason::NotAnUpgrade { .. }
-    ));
+    );
 }
 
 #[test]
@@ -113,10 +114,10 @@ fn improvement_below_the_required_delta_is_rejected() {
 
     // +90 against a 200-point requirement — the shape of the AMZN WEB-DL row.
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 3_090), &auto(200));
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-    ));
+    );
 
     // Clearing the bar lands.
     assert!(
@@ -137,10 +138,10 @@ fn profile_that_disallows_upgrades_blocks_an_occupied_scope() {
     };
 
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 10_000), &policy);
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::UpgradesDisabled)
-    ));
+    );
 }
 
 #[test]
@@ -174,10 +175,10 @@ fn manual_replacement_still_cannot_drop_episode_coverage() {
         CandidateFacts::new(Some(0), 0, 10_000),
         &AdmissionPolicy::manual(),
     );
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::BroaderIncumbentSpan)
-    ));
+    );
 }
 
 #[test]
@@ -439,14 +440,12 @@ fn an_incumbent_past_the_format_cutoff_resists_same_tier_nudges() {
             CandidateFacts::new(Some(0), 0, candidate_score),
             &policy,
         );
-        assert!(
-            matches!(
-                verdict.rejection().map(|rejection| &rejection.reason),
-                Some(AdmissionRejectionReason::FormatCutoffReached {
-                    incumbent_score: 3_000,
-                    cutoff_score: 2_500,
-                })
-            ),
+        assert_matches!(
+            verdict.rejection().map(|rejection| &rejection.reason),
+            Some(AdmissionRejectionReason::FormatCutoffReached {
+                incumbent_score: 3_000,
+                cutoff_score: 2_500,
+            }),
             "score {candidate_score} against a satisfied incumbent: {verdict:?}"
         );
     }
@@ -494,11 +493,9 @@ fn a_lower_tier_candidate_is_refused_at_any_score() {
             CandidateFacts::new(Some(1), 0, candidate_score),
             &auto(1),
         );
-        assert!(
-            matches!(
-                verdict.rejection().map(|r| &r.reason),
-                Some(AdmissionRejectionReason::LowerQualityTier)
-            ),
+        assert_matches!(
+            verdict.rejection().map(|r| &r.reason),
+            Some(AdmissionRejectionReason::LowerQualityTier),
             "score {candidate_score} bought its way down a tier: {verdict:?}"
         );
     }
@@ -653,11 +650,9 @@ fn a_pack_is_refused_while_a_monitored_member_has_not_aired() {
     .with_unaired_members(1);
 
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 5_000), &auto(1));
-    assert!(
-        matches!(
-            verdict.rejection().map(|r| &r.reason),
-            Some(AdmissionRejectionReason::SeasonIncomplete)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|r| &r.reason),
+        Some(AdmissionRejectionReason::SeasonIncomplete),
         "a season still airing cannot be packed: {verdict:?}"
     );
 
@@ -683,10 +678,10 @@ fn an_unaired_season_with_no_files_yet_is_still_a_refusal_not_a_panic() {
         .with_unaired_members(2);
 
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 900), &auto(1));
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::SeasonIncomplete)
-    ));
+    );
 }
 
 /// A collection whose members are all unmonitored resolves to an empty pack
@@ -706,10 +701,7 @@ fn a_pack_scope_with_no_monitored_members_is_refused_rather_than_admitted() {
     let AdmissionVerdict::Reject(rejection) = &verdict else {
         panic!("expected a rejection, got {verdict:?}");
     };
-    assert!(matches!(
-        rejection.reason,
-        AdmissionRejectionReason::SeasonIncomplete
-    ));
+    assert_matches!(rejection.reason, AdmissionRejectionReason::SeasonIncomplete);
     assert!(
         rejection.message.contains("no monitored episodes"),
         "the message must distinguish this from an airing season: {}",
@@ -825,14 +817,12 @@ fn the_original_is_refused_against_a_proper_on_disk() {
         CandidateFacts::new(Some(0), 0, 9_000).with_revision_policy(Some("group"), false),
         &auto(1),
     );
-    assert!(
-        matches!(
-            verdict.rejection().map(|r| &r.reason),
-            Some(AdmissionRejectionReason::LowerRevision {
-                incumbent_revision: 1,
-                candidate_revision: 0,
-            })
-        ),
+    assert_matches!(
+        verdict.rejection().map(|r| &r.reason),
+        Some(AdmissionRejectionReason::LowerRevision {
+            incumbent_revision: 1,
+            candidate_revision: 0,
+        }),
         "score bought its way past a revision: {verdict:?}"
     );
 }
@@ -852,10 +842,10 @@ fn a_proper_of_a_lower_tier_is_still_a_downgrade() {
         CandidateFacts::new(Some(1), 2, 9_000).with_revision_policy(Some("group"), false),
         &auto(1),
     );
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::LowerQualityTier)
-    ));
+    );
 }
 
 /// Equal revision falls through to the score, unchanged. Two PROPERs of the
@@ -877,10 +867,10 @@ fn an_equal_revision_leaves_the_score_in_charge() {
         CandidateFacts::new(Some(0), 1, 1_000).with_revision_policy(Some("group"), false),
         &auto(200),
     );
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-    ));
+    );
 }
 
 /// A revision upgrade admits **regardless of `allow_upgrades`** — Sonarr returns
@@ -912,10 +902,10 @@ fn a_revision_upgrade_is_not_blocked_by_a_no_upgrade_profile() {
         CandidateFacts::new(Some(0), 0, 9_000).with_revision_policy(Some("group"), false),
         &no_upgrades,
     );
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::UpgradesDisabled)
-    ));
+    );
 }
 
 /// The pack gate runs the same ladder per member: a PROPER improves the member
@@ -1016,10 +1006,10 @@ fn a_manual_pack_grab_still_cannot_fetch_an_unaired_season() {
         CandidateFacts::new(Some(0), 0, 900).with_revision_policy(Some("group"), false),
         &AdmissionPolicy::manual(),
     );
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::SeasonIncomplete)
-    ));
+    );
 }
 
 // ── D18: what is already downloading is an incumbent too ──────────────────
@@ -1176,14 +1166,12 @@ fn an_equal_queued_release_refuses_the_candidate() {
         CandidateFacts::new(Some(1), 0, 900),
         &grab_policy_with_queue(200),
     );
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(AdmissionRejectionReason::QueuedEqualOrBetter {
-                queued_score: 900,
-                ..
-            })
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(AdmissionRejectionReason::QueuedEqualOrBetter {
+            queued_score: 900,
+            ..
+        }),
         "an unoccupied scope with an equal release in flight must not fetch a second: {verdict:?}"
     );
 }
@@ -1209,11 +1197,9 @@ fn the_release_already_grabbed_is_never_fetched_again() {
             CandidateFacts::new(Some(1), 0, score).with_release_title(release),
             &policy,
         );
-        assert!(
-            matches!(
-                verdict.rejection().map(|rejection| &rejection.reason),
-                Some(AdmissionRejectionReason::QueuedSameRelease { queued_title }) if queued_title == release
-            ),
+        assert_matches!(
+            verdict.rejection().map(|rejection| &rejection.reason),
+            Some(AdmissionRejectionReason::QueuedSameRelease { queued_title }) if queued_title == release,
             "score {score}: the grabbed release must be refused by name: {verdict:?}"
         );
     }
@@ -1262,11 +1248,9 @@ fn an_equal_score_never_wins_over_a_queued_release_even_with_no_churn_threshold(
         CandidateFacts::new(Some(1), 0, 900).with_release_title("Movie.2025.1080p.BluRay-B"),
         &policy,
     );
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. })
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. }),
         "an equal release must not be fetched beside the queued one: {verdict:?}"
     );
 
@@ -1344,11 +1328,9 @@ fn a_no_upgrade_profile_does_not_fetch_an_upgrade_beside_the_queue() {
             CandidateFacts::new(tier, revision, score),
             &policy,
         );
-        assert!(
-            matches!(
-                verdict.rejection().map(|rejection| &rejection.reason),
-                Some(AdmissionRejectionReason::UpgradesDisabled)
-            ),
+        assert_matches!(
+            verdict.rejection().map(|rejection| &rejection.reason),
+            Some(AdmissionRejectionReason::UpgradesDisabled),
             "tier {tier:?} score {score} is an upgrade the profile forbids: {verdict:?}"
         );
     }
@@ -1416,12 +1398,10 @@ fn a_better_candidate_waits_while_the_queued_release_blocks_submission() {
         let rejection = verdict
             .rejection()
             .unwrap_or_else(|| panic!("an upgrade beside a live download must wait: {verdict:?}"));
-        assert!(
-            matches!(
-                &rejection.reason,
-                AdmissionRejectionReason::QueuedItemBlocksUpgrade { queued_title }
-                    if queued_title == "Show.S01E01.1080p.WEB-DL-GRP"
-            ),
+        assert_matches!(
+            &rejection.reason,
+            AdmissionRejectionReason::QueuedItemBlocksUpgrade { queued_title }
+                if queued_title == "Show.S01E01.1080p.WEB-DL-GRP",
             "{verdict:?}"
         );
         assert_eq!(
@@ -1433,11 +1413,9 @@ fn a_better_candidate_waits_while_the_queued_release_blocks_submission() {
 
     // A worse or equal candidate keeps its own, more specific reason.
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(1), 0, 900), &policy);
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. })
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. }),
         "{verdict:?}"
     );
 
@@ -1524,10 +1502,10 @@ fn a_pack_fully_covered_by_queued_equal_or_better_releases_is_refused() {
         CandidateFacts::new(Some(1), 0, 900),
         &grab_policy_with_queue(200),
     );
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|rejection| &rejection.reason),
         Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. })
-    ));
+    );
 }
 
 /// A pack's recorded claim remains a duplicate guard even if score
@@ -1549,11 +1527,9 @@ fn a_per_member_pack_does_not_regrab_its_own_higher_rescored_release() {
         &grab_policy_with_queue(200),
     );
 
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(AdmissionRejectionReason::QueuedSameRelease { queued_title }) if queued_title == release
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(AdmissionRejectionReason::QueuedSameRelease { queued_title }) if queued_title == release,
         "a rescored copy of a grabbed pack must still be rejected: {verdict:?}"
     );
 }
@@ -1600,12 +1576,10 @@ fn a_pack_overlapping_a_live_queued_episode_waits_for_it() {
         let rejection = verdict
             .rejection()
             .unwrap_or_else(|| panic!("a pack beside a live download must wait: {verdict:?}"));
-        assert!(
-            matches!(
-                &rejection.reason,
-                AdmissionRejectionReason::QueuedItemBlocksUpgrade { queued_title }
-                    if queued_title == "Show.S01E01.720p.WEB-DL-GRP"
-            ),
+        assert_matches!(
+            &rejection.reason,
+            AdmissionRejectionReason::QueuedItemBlocksUpgrade { queued_title }
+                if queued_title == "Show.S01E01.720p.WEB-DL-GRP",
             "{verdict:?}"
         );
         assert_eq!(
@@ -1621,7 +1595,7 @@ fn a_pack_overlapping_a_live_queued_episode_waits_for_it() {
     let covered = AdmissionSubject::new(episodes(&["ep-01", "ep-02"]), [])
         .per_member()
         .with_queued(vec![live_pack]);
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(
             &covered,
             CandidateFacts::new(Some(1), 0, 900),
@@ -1630,7 +1604,7 @@ fn a_pack_overlapping_a_live_queued_episode_waits_for_it() {
         .rejection()
         .map(|rejection| &rejection.reason),
         Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. })
-    ));
+    );
 
     // An operator's pack grab and an import still ignore the queue.
     let manual = AdmissionPolicy {
@@ -1668,11 +1642,9 @@ fn a_pack_below_every_members_tier_is_refused_on_the_tier() {
     .per_member();
 
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(2), 0, 9_000), &auto(200));
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(AdmissionRejectionReason::LowerQualityTier)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(AdmissionRejectionReason::LowerQualityTier),
         "score bought its way down a tier in the pack gate: {verdict:?}"
     );
 
@@ -1687,10 +1659,10 @@ fn a_pack_below_every_members_tier_is_refused_on_the_tier() {
     )
     .per_member();
     let verdict = evaluate_admission(&same_tier, CandidateFacts::new(Some(0), 0, 950), &auto(200));
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|rejection| &rejection.reason),
         Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-    ));
+    );
 
     // …and the format cutoff still reports itself when it is what fired.
     let policy = AdmissionPolicy {
@@ -1698,10 +1670,10 @@ fn a_pack_below_every_members_tier_is_refused_on_the_tier() {
         ..auto(200)
     };
     let verdict = evaluate_admission(&same_tier, CandidateFacts::new(Some(0), 0, 9_000), &policy);
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|rejection| &rejection.reason),
         Some(AdmissionRejectionReason::FormatCutoffReached { .. })
-    ));
+    );
 }
 
 // ── Audio language preferences: preferred rank and optional hits ───────────
@@ -1749,13 +1721,13 @@ fn a_language_ahead_of_the_tier_keeps_it_against_a_better_tier() {
         .with_language(AudioLanguageRank::for_test(1, 1))
         .with_pipeline(language_ahead_of_tier());
     let verdict = evaluate_admission(&subject, candidate, &grab_policy());
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::LowerLanguagePreference {
             incumbent_preferred_rank: 0,
             candidate_preferred_rank: 1,
         })
-    ));
+    );
 }
 
 #[test]
@@ -1769,10 +1741,10 @@ fn the_default_order_keeps_the_tier_ahead_of_the_preferred_language() {
     let candidate =
         CandidateFacts::new(Some(1), 0, 100).with_language(AudioLanguageRank::for_test(0, 0));
     let verdict = evaluate_admission(&subject, candidate, &grab_policy());
-    assert!(matches!(
+    assert_matches!(
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::LowerQualityTier)
-    ));
+    );
 }
 
 #[test]
@@ -1824,12 +1796,12 @@ fn more_optional_languages_upgrade_after_tier_and_revision() {
     let worse_tier_dual = CandidateFacts::new(Some(1), 0, 100)
         .with_language(AudioLanguageRank::for_test(0, 1))
         .with_pipeline(language_ahead_of_tier());
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(&subject, worse_tier_dual, &grab_policy())
             .rejection()
             .map(|r| &r.reason),
         Some(AdmissionRejectionReason::LowerQualityTier)
-    ));
+    );
 }
 
 #[test]
@@ -1843,7 +1815,7 @@ fn fewer_optional_languages_are_refused_before_the_score() {
     let single = CandidateFacts::new(Some(0), 0, 9_000)
         .with_language(AudioLanguageRank::for_test(0, 0))
         .with_pipeline(language_ahead_of_tier());
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(&subject, single, &grab_policy())
             .rejection()
             .map(|r| &r.reason),
@@ -1851,7 +1823,7 @@ fn fewer_optional_languages_are_refused_before_the_score() {
             incumbent_optional_hits: 1,
             candidate_optional_hits: 0,
         })
-    ));
+    );
 }
 
 #[test]
@@ -1877,12 +1849,12 @@ fn an_unrelated_proper_does_not_beat_more_optional_languages() {
         .with_revision_policy(Some("other"), false)
         .with_language(AudioLanguageRank::for_test(0, 0))
         .with_pipeline(language_ahead_of_tier());
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(&subject, proper, &grab_policy())
             .rejection()
             .map(|r| &r.reason),
         Some(AdmissionRejectionReason::FewerOptionalLanguages { .. })
-    ));
+    );
 }
 
 #[test]
@@ -1900,12 +1872,12 @@ fn a_language_upgrade_respects_a_profile_that_forbids_upgrades() {
     let candidate = CandidateFacts::new(Some(0), 0, 100)
         .with_language(AudioLanguageRank::for_test(0, 0))
         .with_pipeline(language_ahead_of_tier());
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(&subject, candidate, &policy)
             .rejection()
             .map(|r| &r.reason),
         Some(AdmissionRejectionReason::UpgradesDisabled)
-    ));
+    );
 }
 
 #[test]
@@ -1931,12 +1903,12 @@ fn neutral_language_facts_leave_the_ladder_unchanged() {
         crate::AudioLanguageRank::default(),
     ));
     let lower_tier = CandidateFacts::new(Some(1), 0, 9_000);
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(&subject, lower_tier, &grab_policy())
             .rejection()
             .map(|r| &r.reason),
         Some(AdmissionRejectionReason::LowerQualityTier)
-    ));
+    );
 }
 
 #[test]
@@ -1958,12 +1930,12 @@ fn a_pack_is_refused_when_every_member_has_a_more_preferred_language() {
     let english_pack = CandidateFacts::new(Some(0), 0, 9_000)
         .with_language(AudioLanguageRank::for_test(1, 0))
         .with_pipeline(language_ahead_of_tier());
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(&subject, english_pack, &grab_policy())
             .rejection()
             .map(|r| &r.reason),
         Some(AdmissionRejectionReason::LowerLanguagePreference { .. })
-    ));
+    );
 }
 
 #[test]
@@ -1975,12 +1947,12 @@ fn a_queued_release_in_the_preferred_language_blocks_a_better_tier_without_it() 
         .with_language(AudioLanguageRank::for_test(1, 0))
         .with_pipeline(language_ahead_of_tier())
         .with_release_title("Movie.2024.2160p");
-    assert!(matches!(
+    assert_matches!(
         evaluate_admission(&subject, english, &grab_policy_with_queue(0))
             .rejection()
             .map(|r| &r.reason),
         Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. })
-    ));
+    );
 
     let mut english_queued = queued("Movie.2024.2160p", Some(0), 0, 9_000);
     english_queued.language = AudioLanguageRank::for_test(1, 0);
@@ -2014,14 +1986,14 @@ fn score_first_admits_a_lower_tier_that_scores_higher() {
     let candidate = score_first(CandidateFacts::new(Some(2), 0, 1_500));
     assert!(evaluate_admission(&subject, candidate, &grab_policy()).is_admitted());
     // The same facts under the default order are refused on the tier.
-    assert!(matches!(
+    assert_matches!(
         rejection_reason(&evaluate_admission(
             &subject,
             CandidateFacts::new(Some(2), 0, 1_500),
             &grab_policy()
         )),
         Some(AdmissionRejectionReason::LowerQualityTier)
-    ));
+    );
 }
 
 #[test]
@@ -2033,11 +2005,9 @@ fn score_first_refuses_a_higher_tier_that_scores_lower_as_not_an_upgrade() {
             score_first(CandidateFacts::new(Some(0), 0, 1_000)),
             &policy,
         );
-        assert!(
-            matches!(
-                rejection_reason(&verdict),
-                Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-            ),
+        assert_matches!(
+            rejection_reason(&verdict),
+            Some(AdmissionRejectionReason::NotAnUpgrade { .. }),
             "{verdict:?}"
         );
     }
@@ -2053,11 +2023,9 @@ fn score_first_respects_the_churn_threshold_whatever_the_tier() {
             score_first(CandidateFacts::new(tier, 0, 1_199)),
             &grab_policy(),
         );
-        assert!(
-            matches!(
-                rejection_reason(&verdict),
-                Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-            ),
+        assert_matches!(
+            rejection_reason(&verdict),
+            Some(AdmissionRejectionReason::NotAnUpgrade { .. }),
             "tier {tier:?}: {verdict:?}"
         );
         // +200 clears it from any tier.
@@ -2090,14 +2058,14 @@ fn score_first_import_ignores_the_tier_at_an_equal_score() {
             "tier {tier:?}"
         );
     }
-    assert!(matches!(
+    assert_matches!(
         rejection_reason(&evaluate_admission(
             &subject,
             score_first(CandidateFacts::new(Some(0), 0, 999)),
             &import
         )),
         Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-    ));
+    );
 }
 
 #[test]
@@ -2120,10 +2088,10 @@ fn score_first_keeps_the_revision_rung_ahead_of_the_score() {
     let original = score_first(
         CandidateFacts::new(Some(0), 0, 9_000).with_revision_policy(Some("group"), false),
     );
-    assert!(matches!(
+    assert_matches!(
         rejection_reason(&evaluate_admission(&subject, original, &grab_policy())),
         Some(AdmissionRejectionReason::LowerRevision { .. })
-    ));
+    );
 }
 
 /// The preferred language, then the revision, then the score.
@@ -2154,10 +2122,10 @@ fn score_first_keeps_a_language_step_ahead_of_the_score() {
     let english = CandidateFacts::new(Some(0), 0, 9_000)
         .with_language(AudioLanguageRank::for_test(1, 0))
         .with_pipeline(language_then_score());
-    assert!(matches!(
+    assert_matches!(
         rejection_reason(&evaluate_admission(&german_file, english, &grab_policy())),
         Some(AdmissionRejectionReason::LowerLanguagePreference { .. })
-    ));
+    );
 }
 
 #[test]
@@ -2174,15 +2142,15 @@ fn score_first_without_a_language_step_ignores_the_language() {
         )
     };
     // A lower score in the preferred language is refused on the score.
-    assert!(matches!(
+    assert_matches!(
         rejection_reason(&evaluate_admission(&english, german(900), &grab_policy())),
         Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-    ));
+    );
     // Inside the churn band the language does not buy a download.
-    assert!(matches!(
+    assert_matches!(
         rejection_reason(&evaluate_admission(&english, german(1_100), &grab_policy())),
         Some(AdmissionRejectionReason::NotAnUpgrade { .. })
-    ));
+    );
     // A real score win lands, and a worse language does not stop it.
     assert!(evaluate_admission(&english, german(1_200), &grab_policy()).is_admitted());
     let german_file = title_scope(spoken(
@@ -2213,14 +2181,14 @@ fn score_first_refuses_a_score_win_when_upgrades_are_disabled() {
         ..grab_policy()
     };
     for tier in [Some(0), Some(2)] {
-        assert!(matches!(
+        assert_matches!(
             rejection_reason(&evaluate_admission(
                 &subject,
                 score_first(CandidateFacts::new(tier, 0, 9_000)),
                 &policy
             )),
             Some(AdmissionRejectionReason::UpgradesDisabled)
-        ));
+        );
     }
 }
 
@@ -2232,14 +2200,14 @@ fn score_first_stops_at_the_format_cutoff_score() {
     };
     let at_cutoff = title_scope(tiered("file", Some(2), 1_000, &[]));
     for tier in [Some(0), Some(2)] {
-        assert!(matches!(
+        assert_matches!(
             rejection_reason(&evaluate_admission(
                 &at_cutoff,
                 score_first(CandidateFacts::new(tier, 0, 9_000)),
                 &policy
             )),
             Some(AdmissionRejectionReason::FormatCutoffReached { .. })
-        ));
+        );
     }
     let below_cutoff = title_scope(tiered("file", Some(2), 700, &[]));
     assert!(
@@ -2264,14 +2232,14 @@ fn score_first_queue_compares_score_before_tier() {
     let higher_tier_lower = score_first(
         CandidateFacts::new(Some(0), 0, 900).with_release_title("Movie.2024.2160p.Other"),
     );
-    assert!(matches!(
+    assert_matches!(
         rejection_reason(&evaluate_admission(
             &subject,
             higher_tier_lower,
             &grab_policy_with_queue(200)
         )),
         Some(AdmissionRejectionReason::QueuedEqualOrBetter { .. })
-    ));
+    );
 }
 
 #[test]

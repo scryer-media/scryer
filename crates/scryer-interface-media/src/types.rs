@@ -261,6 +261,22 @@ pub struct TitleAliasPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// When a lifecycle rule will delete a title, season or episode, for the
+/// countdown drawn over its poster or title card. Days count by the server's
+/// local calendar, as on the posters pushed to media servers.
+pub struct TitlePosterCountdownPayload {
+    /// The deletion date in the server's local calendar, `YYYY-MM-DD`.
+    pub due_date: String,
+    /// Whole days from the server's local today to the deletion date when
+    /// the response was made: 0 is today, 1 is tomorrow.
+    pub days_left: i32,
+    /// The server's next local midnight, RFC 3339, when `daysLeft` drops by
+    /// one, down to 0. Local days are not all 24 hours long, so ask again
+    /// after it for the following one.
+    pub rollover_at: String,
+}
+
+#[derive(SimpleObject, Clone)]
 /// Effective movie release-date availability under this instance's policy.
 pub struct MovieAvailabilityPayload {
     /// `available`, `waiting`, or `unknown`.
@@ -1461,6 +1477,11 @@ pub struct WantedItemPayload {
     pub created_at: DateTime<Utc>,
     /// Update time in UTC, using a fallback timestamp for synthesized scopes.
     pub updated_at: DateTime<Utc>,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability state, effective date and reason. Null for an episode, a
+    /// series movie, a movie that is available, and a relation-field row.
+    /// Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
+    pub movie_availability: Option<MovieAvailabilityPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

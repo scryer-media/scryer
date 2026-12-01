@@ -176,6 +176,7 @@ import type {
   ScoringPersonaId,
 } from "@/lib/types/quality-profiles";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import {
   selectedOverviewEscapeClosesOverview,
   selectedSeriesSidePanelTitleId,
@@ -195,6 +196,7 @@ import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-sc
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import type { ContentViewMode } from "./media-content/content-view-mode";
 import { catalogViewModeOptions } from "@/lib/utils/catalog-view-preferences";
+import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import {
   INITIAL_GRAPH_PAGING_STATE,
   graphPagingStep,
@@ -331,11 +333,12 @@ function mediaTitleLabel(view: ViewId, t: Translate): string {
 }
 
 function managedStorageSummary(rawBytes: number): string {
-  const gigabytes = rawBytes / (1024 * 1024 * 1024);
-  if (gigabytes >= 2000) {
-    return `${(gigabytes / 1024).toFixed(2)} TB`;
-  }
-  return `${gigabytes.toFixed(2)} GB`;
+  const unit = rawBytes >= 2000 * 1024 ** 3 ? "TiB" : "GiB";
+  return formatByteCount(rawBytes, {
+    fractionDigits: 2,
+    minUnit: unit,
+    maxUnit: unit,
+  });
 }
 
 function useMinViewportWidth(query: string) {
@@ -1430,6 +1433,8 @@ function TitleContextPanel({
             >
               <TitlePosterSlot
                 src={posterUrl}
+                countdown={title.posterCountdown}
+                countdownKey={posterCountdownKey("title", title.id)}
                 metadataFetchedAt={title.metadataFetchedAt}
                 createdAt={title.createdAt}
                 alt={t("media.posterAlt", { name: title.name })}
@@ -2829,7 +2834,9 @@ export function MediaContentView({
   const showTitleBulkSelectionBar =
     multiSelectActive &&
     !contextPanelAvailable &&
-    (collectionViewMode === "compact" || collectionViewMode === "poster-table");
+    (collectionViewMode === "compact" ||
+      collectionViewMode === "poster-table" ||
+      collectionViewMode === "poster");
 
   // The graph draws the whole filtered catalog, so it keeps paging until every
   // title of the listing in view is loaded and builds once paging is over.
@@ -4134,6 +4141,10 @@ export function MediaContentView({
                       scanLibraryNotice={libraryScanNotice}
                       scrollContainer={!selectedTitleLayoutActive}
                       activeDownloadTitleIds={activeDownloadTitleIds}
+                      selectedTitleIds={selectedTitleIds}
+                      onToggleSelected={toggleTitleSelection}
+                      selectionMode={multiSelectActive}
+                      bulkActionBusy={bulkActionBusy}
                     />
                   );
                 } else if (collectionViewMode === "graph") {

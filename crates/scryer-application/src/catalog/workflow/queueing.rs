@@ -187,8 +187,7 @@ async fn episode_ids_for_queue_scope(app: &AppUseCase, scope: &SubmissionScope) 
             .shows
             .list_episodes_for_collection(collection_id)
             .await
-            .map(|episodes| episodes.into_iter().map(|episode| episode.id).collect())
-            .unwrap_or_default(),
+            .map_or_default(|episodes| episodes.into_iter().map(|episode| episode.id).collect()),
         SubmissionScope::Title | SubmissionScope::SeriesMovie { .. } | SubmissionScope::Orphan => {
             Vec::new()
         }
@@ -1487,8 +1486,7 @@ impl AppUseCase {
             let candidate_score = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|decision| decision.preference_score)
-                .unwrap_or_default();
+                .map_or_default(|decision| decision.preference_score);
             // The background lane records this verdict for every candidate it
             // walks; this lane does not, so record the one it parks so the
             // title's acquisition diagnostics explain the review row.
@@ -1617,13 +1615,12 @@ fn summarize_auto_eligibility_reasons(
             candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|decision| {
+                .map_or_default(|decision| {
                     let mut codes = decision.block_codes.clone();
                     codes.sort();
                     codes.dedup();
                     codes
                 })
-                .unwrap_or_default()
         } else {
             Vec::new()
         };

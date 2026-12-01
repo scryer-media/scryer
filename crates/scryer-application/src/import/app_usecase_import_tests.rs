@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use crate::import_title_resolution::find_monitored_movie_title_from_release;
 use crate::missing_required_audio_languages;
 use crate::null_repositories::NullSettingsRepository;
@@ -1435,12 +1436,10 @@ async fn post_download_score_uses_rescored_quality_and_records_downgrade_audit()
     );
     // The resolution the file actually has contradicts the one it advertised.
     // The score reflects the truth; the verdict names the disagreement.
-    assert!(
-        matches!(
-            &result.truth_verdict,
-            crate::canonical_scoring::TruthVerdict::Contradicted { codes }
-                if codes.iter().any(|code| code == "quality_contradicted:1080P->720P")
-        ),
+    assert_matches!(
+        &result.truth_verdict,
+        crate::canonical_scoring::TruthVerdict::Contradicted { codes }
+            if codes.iter().any(|code| code == "quality_contradicted:1080P->720P"),
         "a 720p file sold as 1080p must be recorded as contradicted, got {:?}",
         result.truth_verdict
     );
@@ -2023,10 +2022,10 @@ fn find_video_files_keeps_small_strm_when_filtering_samples() {
 #[test]
 fn find_video_files_returns_error_for_missing_dir() {
     let result = find_video_files(std::path::Path::new("/nonexistent/dir/abc"), false);
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::ImportSourceInspection { .. })
-    ));
+    );
 }
 
 #[cfg(unix)]
@@ -2043,10 +2042,10 @@ fn find_video_files_reports_an_unreadable_root_as_source_inspection() {
     let result = find_video_files(dir.path(), false);
     std::fs::set_permissions(dir.path(), original_permissions).expect("restore permissions");
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::ImportSourceInspection { .. })
-    ));
+    );
 }
 
 #[cfg(unix)]
@@ -2056,10 +2055,10 @@ fn find_video_files_rejects_special_filesystem_objects() {
     let socket_path = dir.path().join("download.sock");
     let _listener = std::os::unix::net::UnixListener::bind(&socket_path).expect("bind socket");
 
-    assert!(matches!(
+    assert_matches!(
         find_video_files(&socket_path, false),
         Err(AppError::UnsupportedImportSource { .. })
-    ));
+    );
 }
 
 #[test]
@@ -3525,9 +3524,7 @@ const LONG_TITLE_WORDS: &[&str] = &[
 
 /// An essay-length title of `word_count` plain words.
 fn long_title(word_count: usize) -> String {
-    (0..word_count)
-        .map(|index| LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()])
-        .collect::<Vec<_>>()
+    Vec::from_fn(word_count, |index| LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()])
         .join(" ")
 }
 

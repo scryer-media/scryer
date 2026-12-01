@@ -2,6 +2,7 @@
 //! resumes.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::backfill::FullHashBackfillOptions;
 use crate::location::ownership_guard::OwnedEntity;
@@ -25,7 +26,7 @@ pub(super) fn seed_row(id: &str, path: &Path, title_id: &str) -> TitleMediaFile 
         role: crate::MediaFileRole::Primary,
         profile_slot: crate::ProfileSlot::main(),
         file_path: crate::stored_paths::path_to_stored_string(path),
-        size_bytes: std::fs::metadata(path).map(|m| m.len() as i64).unwrap_or(0),
+        size_bytes: std::fs::metadata(path).map_or_default(|m| m.len() as i64),
         announced_size_bytes: None,
         source_signature_scheme: None,
         source_signature_value: None,
@@ -617,7 +618,7 @@ async fn backfill_time_limit_preserves_progress_between_files() {
     })
     .await;
     tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(30 * 60)).await;
+    tokio::time::advance(Duration::from_mins(30)).await;
     tokio::time::resume();
     checkpoint.add_permits(3);
     let summary = within_deadline("time-limited backfill", task)
@@ -1317,9 +1318,6 @@ async fn a_missing_hash_is_read_on_demand_and_stored_on_its_row() {
     let again = disk
         .full_hash(HashAsk::new(&path).of_row(HashRow::Id("file-000".into())))
         .await;
-    assert!(matches!(
-        again,
-        FullHashAnswer::Stored(_) | FullHashAnswer::Cached(_)
-    ));
+    assert_matches!(again, FullHashAnswer::Stored(_) | FullHashAnswer::Cached(_));
     assert_eq!(disk.whole_reads_of(&path), 1);
 }

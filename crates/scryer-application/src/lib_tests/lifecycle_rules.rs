@@ -10,6 +10,7 @@ use scryer_domain::{
     LifecycleRuleRevision, LifecycleRuleSet, LifecycleRuleState, LifecycleRuleSubjectKind,
 };
 use scryer_rules::lifecycle::LifecycleOutcome;
+use std::assert_matches;
 
 /// Matches every monitored title. The package line is deliberately wrong so
 /// every test also proves the service rewrites it to the assigned rule ID.
@@ -60,9 +61,16 @@ pub(super) struct InMemoryLifecycleRuleRepo {
     revisions: Mutex<Vec<LifecycleRuleRevision>>,
     read_fault: Mutex<Option<LifecycleRuleReadFault>>,
     single_read_state: Mutex<Option<(LifecycleRuleState, Option<i64>)>>,
+    list_unreachable: std::sync::atomic::AtomicBool,
 }
 
 impl InMemoryLifecycleRuleRepo {
+    /// Make every subsequent listing of the rules fail, or stop doing so.
+    pub(super) fn fail_listing(&self, fail: bool) {
+        self.list_unreachable
+            .store(fail, std::sync::atomic::Ordering::SeqCst);
+    }
+
     /// Make every subsequent single-rule read fail this way.
     pub(super) async fn fail_rule_set_reads(&self, fault: LifecycleRuleReadFault) {
         *self.read_fault.lock().await = Some(fault);
@@ -136,6 +144,14 @@ impl InMemoryLifecycleRuleRepo {
 #[async_trait]
 impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
     async fn list_rule_sets(&self) -> AppResult<Vec<LifecycleRuleSet>> {
+        if self
+            .list_unreachable
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "lifecycle rule store is unreachable".to_string(),
+            ));
+        }
         Ok(self.rule_sets.lock().await.clone())
     }
 
@@ -1003,13 +1019,11 @@ async fn deleting_a_rule_that_has_executed_is_refused() {
         .await
         .expect_err("a rule with an execution history must not be deletable");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(
@@ -1054,13 +1068,11 @@ async fn a_disabled_rule_with_a_history_is_still_refused() {
         .delete_lifecycle_rule_set(&user, &created.rule_set.id)
         .await
         .expect_err("disabling a rule does not make its history disposable");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 }
@@ -1090,13 +1102,11 @@ async fn deleting_a_rule_with_live_candidates_is_refused() {
         .await
         .expect_err("a rule still tracking subjects must not be deletable");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(error.to_string().contains("tracking 1"), "{error}");
@@ -1140,13 +1150,11 @@ async fn a_source_that_does_not_compile_is_rejected() {
         .await
         .expect_err("invalid rego must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(rules.list_rule_sets().await.unwrap().is_empty());
@@ -1166,13 +1174,11 @@ async fn a_source_reading_an_undocumented_fact_is_rejected() {
         .await
         .expect_err("unknown input paths must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(rules.list_rule_sets().await.unwrap().is_empty());
@@ -1226,13 +1232,11 @@ async fn a_negative_grace_period_is_rejected() {
         .await
         .expect_err("negative grace must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 }
@@ -1268,13 +1272,11 @@ async fn the_grace_period_is_bounded_at_ten_years() {
         )
         .await
         .expect_err("one day past the bound must be rejected");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(
@@ -1298,13 +1300,11 @@ async fn the_grace_period_is_bounded_at_ten_years() {
         )
         .await
         .expect_err("the bound applies to matcher replacements too");
-    assert!(
-        matches!(
-            refused,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        refused,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{refused:?}"
     );
 }
@@ -1323,11 +1323,9 @@ async fn a_non_privileged_actor_cannot_author_or_preview() {
         .create_lifecycle_rule_set(&outsider, draft(MONITORED_SOURCE))
         .await
         .expect_err("create must require ManageSystemSettings");
-    assert!(
-        matches!(
-            create_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        create_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{create_error:?}"
     );
 
@@ -1335,11 +1333,9 @@ async fn a_non_privileged_actor_cannot_author_or_preview() {
         .list_lifecycle_rule_sets(&outsider)
         .await
         .expect_err("list must require ManageSystemSettings");
-    assert!(
-        matches!(
-            list_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        list_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{list_error:?}"
     );
 
@@ -1360,11 +1356,9 @@ async fn a_non_privileged_actor_cannot_author_or_preview() {
         )
         .await
         .expect_err("preview must require ManageSystemSettings");
-    assert!(
-        matches!(
-            preview_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        preview_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{preview_error:?}"
     );
 }
@@ -1384,12 +1378,10 @@ async fn catalog_settings_alone_cannot_read_edit_or_fire_a_lifecycle_rule() {
         ..Default::default()
     };
     let denied = |error: AppError| {
-        assert!(
-            matches!(
-                &error,
-                AppError::UnauthorizedReason { reason, .. }
-                    if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED
-            ),
+        assert_matches!(
+            &error,
+            AppError::UnauthorizedReason { reason, .. }
+                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
             "{error:?}"
         );
     };
@@ -1636,13 +1628,11 @@ async fn preview_refuses_a_selection_above_the_cap() {
         .await
         .expect_err("over-cap selections must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 }

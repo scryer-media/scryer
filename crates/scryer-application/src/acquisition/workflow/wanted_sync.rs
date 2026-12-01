@@ -4,8 +4,7 @@ pub(crate) async fn has_enabled_download_clients(app: &AppUseCase) -> bool {
         .download_client_configs
         .list(None)
         .await
-        .map(|configs| configs.into_iter().any(|config| config.is_enabled))
-        .unwrap_or(false)
+        .map_or_default(|configs| configs.into_iter().any(|config| config.is_enabled))
 }
 
 /// Whether any indexer is configured and enabled.

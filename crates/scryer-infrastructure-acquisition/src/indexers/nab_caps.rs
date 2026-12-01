@@ -127,8 +127,7 @@ pub fn write_xml_caps(output: impl Write, caps: &IndexerCapsSnapshot) -> io::Res
         let available = node.is_some_and(|node| node.available);
         let params = node
             .filter(|_| available)
-            .map(|node| node.supported_params.join(","))
-            .unwrap_or_default();
+            .map_or_default(|node| node.supported_params.join(","));
         writer
             .create_element(name)
             .with_attributes([
@@ -166,7 +165,7 @@ pub fn write_json_caps(mut output: impl Write, caps: &IndexerCapsSnapshot) -> io
     let searching = modes(caps).map(|(name, node)| {
         let available = node.is_some_and(|node| node.available);
         (name, serde_json::json!({"@attributes": {"available": if available { "yes" } else { "no" },
-            "supportedParams": node.filter(|_| available).map(|node| node.supported_params.join(",")).unwrap_or_default()}}))
+            "supportedParams": node.filter(|_| available).map_or_default(|node| node.supported_params.join(","))}}))
     }).into_iter().collect::<BTreeMap<_, _>>();
     // Stream the category tree from borrowed labels rather than cloning all
     // source metadata into an intermediate JSON value.

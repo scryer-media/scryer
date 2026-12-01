@@ -1074,7 +1074,7 @@ mod restore_tests {
     #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL fixture"]
     async fn background_restore_postgres_import_rollback_progress_and_timeouts() -> AppResult<()> {
         let raw_url = std::env::var("SCRYER_TEST_POSTGRES_URL").expect("isolated fixture URL");
-        tokio::time::timeout(std::time::Duration::from_secs(180), async {
+        tokio::time::timeout(std::time::Duration::from_mins(3), async {
             let admin = PgPool::connect(&raw_url).await.map_err(repo_err)?;
             let schema = format!(
                 "restore_test_{}",

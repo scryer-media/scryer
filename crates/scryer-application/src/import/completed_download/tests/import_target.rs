@@ -10,6 +10,7 @@
 use super::*;
 use crate::ImportRepository;
 use scryer_domain::{ImportDecision, ImportSkipReason};
+use std::assert_matches;
 
 fn import_actor() -> User {
     let mut actor = User::new_admin("admin");
@@ -518,7 +519,7 @@ async fn password_retry_requires_and_persists_replacement_before_execution() {
         )
         .await
         .unwrap_err();
-        assert!(matches!(error, AppError::ArchivePasswordRequired { .. }));
+        assert_matches!(error, AppError::ArchivePasswordRequired { .. });
         assert!(imports.retry_claims.lock().await.is_empty());
         assert!(imports.status_updates.lock().await.is_empty());
         assert_eq!(imports.records.lock().await[0].result_json, original);
@@ -534,12 +535,12 @@ async fn password_retry_requires_and_persists_replacement_before_execution() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Repository(_)
             | AppError::RepositoryFailure { .. }
             | AppError::RepositoryFailed { .. }
-    ));
+    );
     assert!(imports.retry_claims.lock().await.is_empty());
     assert!(imports.status_updates.lock().await.is_empty());
     submissions
@@ -893,11 +894,9 @@ async fn titleless_retry_is_refused_when_the_resolved_title_is_in_another_librar
         .await
         .expect_err("the resolved movie title is outside the actor's library");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
     let recorded = import_repo

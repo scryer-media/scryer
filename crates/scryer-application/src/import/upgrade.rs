@@ -369,7 +369,7 @@ pub(crate) async fn execute_upgrade(
     )
     .await?;
 
-    let recycle_entry_committed = finalize_prepared_upgrade(
+    let finalized = finalize_prepared_upgrade(
         app,
         title,
         existing_file,
@@ -380,6 +380,7 @@ pub(crate) async fn execute_upgrade(
         old_file_media_root,
     )
     .await?;
+    let recycle_entry_committed = finalized.recycled;
 
     append_upgrade_event(
         app,
@@ -410,12 +411,12 @@ pub(crate) async fn execute_upgrade(
         .await;
     }
 
-    crate::import_workflow::film_link::follow_film_file_into_paired_title(
+    crate::import_workflow::film_link::follow_placed_film_file_into_paired_title(
         app,
         actor,
         import_id,
         title,
-        &replacement.new_file_id,
+        &finalized.replacement,
     )
     .await;
 
@@ -530,7 +531,8 @@ pub(crate) async fn replace_paired_film_file(
         Some(&recycle.media_root),
         Some(&recycle.media_root),
     )
-    .await?;
+    .await?
+    .recycled;
 
     let audit_actor = DomainEventActor::from(actor);
     if let Err(error) = append_upgrade_event(
@@ -596,8 +598,8 @@ pub async fn finalize_upgrade_source_cleanup(
         return Ok(());
     }
     let execution_context = crate::ImportFileExecutionContext::new(
-        completed.map_or("", |item| item.client_id.as_str()),
-        completed.map_or("", |item| item.client_type.as_str()),
+        completed.map_or_default(|item| item.client_id.as_str()),
+        completed.map_or_default(|item| item.client_type.as_str()),
     );
     app.services
         .workflow
@@ -608,6 +610,13 @@ pub async fn finalize_upgrade_source_cleanup(
             &execution_context,
         )
         .await
+}
+
+/// A finalized upgrade: whether the old file's recycle entry was committed,
+/// and the replacement row as validated after the swap.
+struct FinalizedUpgrade {
+    recycled: bool,
+    replacement: TitleMediaFile,
 }
 
 struct PreparedUpgradeReplacement {
@@ -934,8 +943,9 @@ async fn reconcile_same_path_upgrade_guards_under_root(
 fn is_same_path_upgrade_guard_file(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .map(|name| is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX))
-        .unwrap_or(false)
+        .map_or_default(|name| {
+            is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX)
+        })
 }
 
 fn validate_same_path_upgrade_guard(
@@ -1554,7 +1564,7 @@ async fn finalize_prepared_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
-) -> AppResult<bool> {
+) -> AppResult<FinalizedUpgrade> {
     if replacement.same_final_path {
         finalize_same_path_upgrade(
             app,
@@ -1595,7 +1605,7 @@ async fn finalize_distinct_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
-) -> AppResult<bool> {
+) -> AppResult<FinalizedUpgrade> {
     // The user's depth, read once for this upgrade's recycle and rollback.
     let depth = app.resolve_verification_depth().await;
     let old_disposition = match prepare_old_file_disposition_for_upgrade(
@@ -1655,7 +1665,7 @@ async fn finalize_distinct_path_upgrade(
             ))),
         };
     }
-    validate_replacement_media_file(
+    let validated = validate_replacement_media_file(
         app,
         &replacement.new_file_id,
         &replacement.final_path_string,
@@ -1682,12 +1692,16 @@ async fn finalize_distinct_path_upgrade(
     })?;
 
     let replacement_physical_path = stored_path_to_path_buf(&replacement.final_path_string);
-    commit_old_file_disposition_after_db_success(
+    let recycled = commit_old_file_disposition_after_db_success(
         old_disposition,
         &replacement.new_file_id,
         &replacement_physical_path,
     )
-    .await
+    .await?;
+    Ok(FinalizedUpgrade {
+        recycled,
+        replacement: validated,
+    })
 }
 
 #[expect(
@@ -1989,7 +2003,7 @@ async fn finalize_same_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
-) -> AppResult<bool> {
+) -> AppResult<FinalizedUpgrade> {
     let _guard = app
         .runtime
         .imports
@@ -2123,7 +2137,7 @@ async fn finalize_same_path_upgrade(
     }
     update_same_path_upgrade_guard_phase(&guard_path, UPGRADE_GUARD_PHASE_DB_SWAPPED).await?;
 
-    if let Err(reason) = validate_replacement_media_file(
+    let validated = match validate_replacement_media_file(
         app,
         &replacement.new_file_id,
         &replacement.final_path_string,
@@ -2132,11 +2146,14 @@ async fn finalize_same_path_upgrade(
     )
     .await
     {
-        return Err(AppError::Repository(format!(
-            "replacement validation failed after same-path swap; old file kept at {}: {reason}",
-            backup_path.display()
-        )));
-    }
+        Ok(validated) => validated,
+        Err(reason) => {
+            return Err(AppError::Repository(format!(
+                "replacement validation failed after same-path swap; old file kept at {}: {reason}",
+                backup_path.display()
+            )));
+        }
+    };
     validate_original_inactive_for_delete(
         app,
         &existing_file.id,
@@ -2167,7 +2184,10 @@ async fn finalize_same_path_upgrade(
     .await?;
     update_same_path_upgrade_guard_phase(&guard_path, UPGRADE_GUARD_PHASE_DISPOSED).await?;
     remove_same_path_upgrade_guard_file(&guard_path).await;
-    Ok(recycled)
+    Ok(FinalizedUpgrade {
+        recycled,
+        replacement: validated,
+    })
 }
 
 #[expect(
@@ -2237,7 +2257,7 @@ async fn validate_replacement_media_file(
     replacement_path: &str,
     title_id: &str,
     media_root: Option<&str>,
-) -> Result<(), String> {
+) -> Result<TitleMediaFile, String> {
     let replacement = app
         .services
         .library
@@ -2278,7 +2298,7 @@ async fn validate_replacement_media_file(
         ));
     }
 
-    Ok(())
+    Ok(replacement)
 }
 
 async fn validate_original_inactive_for_delete(

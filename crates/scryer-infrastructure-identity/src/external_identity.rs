@@ -23,7 +23,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
 
-const PLEX_BASE_URL: &str = "https://plex.tv";
+pub(crate) const PLEX_BASE_URL: &str = "https://plex.tv";
 const SCRYER_PRODUCT: &str = "Scryer";
 
 pub struct HttpExternalIdentityVerifier {
@@ -374,6 +374,43 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             avatar_url,
             remote_password_configured,
         })
+    }
+
+    async fn detect_silo_server(&self, silo_api_url: &str) -> AppResult<Option<String>> {
+        let base = silo_api_url.trim().trim_end_matches('/');
+        let get = |path: &'static str| {
+            let url = format!("{base}{path}");
+            let client = self.client.clone();
+            async move {
+                let response = client
+                    .get(url)
+                    .header("Accept", "application/json")
+                    .send()
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!("failed to reach the Silo API: {error}"))
+                    })?;
+                if !response.status().is_success() {
+                    return Ok::<_, AppError>(None);
+                }
+                Ok(response.json::<serde_json::Value>().await.ok())
+            }
+        };
+        let Some(info) = get("/api/v2/system/info").await? else {
+            return Ok(None);
+        };
+        if info.get("api_major").and_then(serde_json::Value::as_i64) != Some(2) {
+            return Ok(None);
+        }
+        let Some(identity) = get("/api/v2/system/identity").await? else {
+            return Ok(None);
+        };
+        Ok(identity
+            .get("server_id")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string))
     }
 
     async fn test_jellyfin_connection(&self, base_url: &str) -> AppResult<()> {
@@ -1850,6 +1887,9 @@ fn plex_catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
         series_provider_item_id: value
             .get("grandparentRatingKey")
             .and_then(|value| json_value_string(Some(value))),
+        season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
+            .then(|| json_value_string(value.get("parentRatingKey")))
+            .flatten(),
         season_number: value
             .get("parentIndex")
             .and_then(Value::as_i64)
@@ -1896,7 +1936,7 @@ pub(crate) fn plex_external_id(value: &str) -> Option<ExternalId> {
     Some(ExternalId::new(source, external_id))
 }
 
-fn media_server_url(value: &str) -> AppResult<Url> {
+pub(crate) fn media_server_url(value: &str) -> AppResult<Url> {
     let mut url = Url::parse(value.trim())
         .map_err(|error| AppError::Repository(format!("invalid media server URL: {error}")))?;
     if !url.path().ends_with('/') {
@@ -1905,7 +1945,7 @@ fn media_server_url(value: &str) -> AppResult<Url> {
     Ok(url)
 }
 
-fn plex_server_url(resources_xml: &str, machine_id: &str) -> AppResult<Option<String>> {
+pub(crate) fn plex_server_url(resources_xml: &str, machine_id: &str) -> AppResult<Option<String>> {
     let mut reader = Reader::from_str(resources_xml);
     let mut selected = false;
     let mut uris = Vec::new();
@@ -1965,6 +2005,7 @@ fn plex_server_url(resources_xml: &str, machine_id: &str) -> AppResult<Option<St
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -1986,14 +2027,29 @@ mod tests {
             "type": "episode",
             "ratingKey": "episode-12",
             "grandparentRatingKey": "series-7",
+            "parentRatingKey": "season-3",
             "parentIndex": 2,
             "index": 4
         }))
         .expect("episode should parse");
 
         assert_eq!(item.series_provider_item_id.as_deref(), Some("series-7"));
+        assert_eq!(item.season_provider_item_id.as_deref(), Some("season-3"));
         assert_eq!(item.season_number, Some(2));
         assert_eq!(item.episode_number, Some(4));
+    }
+
+    #[test]
+    fn plex_episode_without_a_parent_rating_key_carries_no_season_item() {
+        let item = plex_catalog_item(&json!({
+            "type": "episode",
+            "ratingKey": "episode-13",
+            "grandparentRatingKey": "series-7",
+            "parentIndex": 1,
+            "index": 1
+        }))
+        .expect("episode should parse");
+        assert!(item.season_provider_item_id.is_none());
     }
 
     #[test]
@@ -2077,9 +2133,7 @@ mod tests {
     #[tokio::test]
     async fn plex_catalog_pagination_reads_every_page() {
         let server = MockServer::start().await;
-        let first_page = (0..500)
-            .map(|index| json!({ "ratingKey": index.to_string() }))
-            .collect::<Vec<_>>();
+        let first_page = Vec::from_fn(500, |index| json!({ "ratingKey": index.to_string() }));
         Mock::given(method("GET"))
             .and(path("/library"))
             .and(query_param("X-Plex-Container-Start", "0"))
@@ -2202,7 +2256,7 @@ mod tests {
         )
         .await
         .expect_err("a repeated page is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2239,7 +2293,7 @@ mod tests {
         )
         .await
         .expect_err("a listing with no end is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2276,7 +2330,7 @@ mod tests {
         )
         .await
         .expect_err("an answer past the limit is refused");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2411,10 +2465,10 @@ mod tests {
 
         let result = verifier.test_jellyfin_connection(&server.uri()).await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Repository(_) | AppError::RepositoryFailure { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2431,10 +2485,10 @@ mod tests {
             .verify_jellyfin("jellyfin-main", &server.uri(), "jelly", "bad")
             .await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2683,10 +2737,10 @@ mod tests {
 
         let result = verifier.verify_plex("plex-main", None, "bad-token").await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2732,10 +2786,10 @@ mod tests {
 
         let result = verifier.list_plex_users("bad-token", None).await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2826,9 +2880,9 @@ mod tests {
             .verify_plex("plex-main", Some("machine-1"), "token")
             .await;
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 }

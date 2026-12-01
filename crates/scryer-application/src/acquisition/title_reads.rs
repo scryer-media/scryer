@@ -409,8 +409,7 @@ impl TitleCatalogReads {
             .await?
             .into_iter()
             .find(|(title_id, _)| *title_id == self.title_id)
-            .map(|(_, files)| files)
-            .unwrap_or_default();
+            .map_or_default(|(_, files)| files);
 
         let mut memo = lock(&self.scoped_media_files);
         for key in pending {

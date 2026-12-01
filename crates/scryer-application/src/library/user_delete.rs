@@ -141,6 +141,10 @@ pub struct LinkedFilmOtherTitlePreview {
     /// not visible, when it holds more than one film file, or when the
     /// preview failed.
     pub preview_fingerprint: Option<String>,
+    /// The film file a both-names delete removes from this title, named
+    /// with its fingerprint when confirming. Absent when not visible or when
+    /// it holds more than one film file.
+    pub file_id: Option<String>,
 }
 
 /// One media file targeted by a batch episode-file delete, with the requested
@@ -494,6 +498,10 @@ impl AppUseCase {
                 .map(|title| (title.id.clone(), title))
                 .collect::<HashMap<_, _>>();
             let authorization = self.authorization_for_actor(actor).await?;
+            // The grants just read answer every file preview below.
+            let mut checked_actor = actor.clone();
+            checked_actor.authorization = authorization.clone();
+            let mut roots = HashMap::new();
             for (title_id, series_movie_link_id) in &other_sides {
                 // A title already gone has nothing left to remove.
                 let Some(title) = titles.get(title_id) else {
@@ -511,6 +519,7 @@ impl AppUseCase {
                         file_count: None,
                         size_bytes: None,
                         preview_fingerprint: None,
+                        file_id: None,
                     });
                     continue;
                 }
@@ -520,12 +529,21 @@ impl AppUseCase {
                     series_movie_link_id.as_deref(),
                 )
                 .await?;
+                let file_id = match files.as_slice() {
+                    [file] => Some(file.id.clone()),
+                    _ => None,
+                };
                 let (file_count, size_bytes, preview_fingerprint) = match files.as_slice() {
                     // No film file on that side: nothing of it goes.
                     [] => continue,
                     [file] => {
                         let file_preview = self
-                            .preview_delete_media_file_unpaired(actor, &file.id)
+                            .preview_delete_other_film_file(
+                                &checked_actor,
+                                &file.id,
+                                title,
+                                &mut roots,
+                            )
                             .await
                             .ok();
                         if let Some(file_preview) = &file_preview {
@@ -553,6 +571,7 @@ impl AppUseCase {
                     file_count,
                     size_bytes,
                     preview_fingerprint,
+                    file_id,
                 });
             }
         }
@@ -699,6 +718,63 @@ impl AppUseCase {
         self.require_delete_context_permission(actor, &context)
             .await?;
         let manifest = self.build_delete_manifest(context.clone()).await?;
+        Ok(manifest.to_preview())
+    }
+
+    /// [`Self::preview_delete_media_file_unpaired`] for the film file of
+    /// `title`, the other title of a linked film, whose title the caller has
+    /// just read. The file, its ownership and its subtitles are read and
+    /// checked as there, and the actor must manage the file's title as there.
+    /// The title is not read again, and `roots` holds the library roots for
+    /// every film file of one request; a library whose roots cannot be read
+    /// is left to the file's own read, which reports the error. An `actor`
+    /// with its grants loaded is not read again either.
+    pub(crate) async fn preview_delete_other_film_file(
+        &self,
+        actor: &User,
+        file_id: &str,
+        title: &Title,
+        roots: &mut HashMap<(String, MediaFacet), Option<Vec<RootFolderEntry>>>,
+    ) -> AppResult<DeletePreview> {
+        let key = (title.library_id.clone(), title.facet.clone());
+        if !roots.contains_key(&key) {
+            let read = self
+                .root_folders_for_library(&title.library_id, &title.facet)
+                .await
+                .ok();
+            roots.insert(key.clone(), read);
+        }
+        let shared_title =
+            roots
+                .get(&key)
+                .cloned()
+                .flatten()
+                .map(|root_folders| MediaFileDeleteTitle {
+                    title: title.clone(),
+                    root_folders,
+                });
+        let context = self
+            .resolve_media_file_delete_context(
+                file_id,
+                MediaFileDeleteOrigin::User,
+                shared_title.as_ref(),
+            )
+            .await?;
+        match &context {
+            UserDeleteContext::MediaFile(file) if file.title_id == title.id => {
+                self.require_library_permission(
+                    actor,
+                    &title.library_id,
+                    scryer_domain::LibraryPermission::ManageTitles,
+                )
+                .await?;
+            }
+            _ => {
+                self.require_delete_context_permission(actor, &context)
+                    .await?
+            }
+        }
+        let manifest = self.build_delete_manifest(context).await?;
         Ok(manifest.to_preview())
     }
 

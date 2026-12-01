@@ -2423,7 +2423,7 @@ impl AppUseCase {
             .resolve_indexer_routing(Some(&library.id), Some(library.facet.as_str()))
             .await;
         let canonical_routing = |plan: Option<IndexerRoutingPlan>| {
-            plan.map(|plan| {
+            plan.map_or_default(|plan| {
                 plan.entries
                     .into_iter()
                     .map(|(indexer_id, entry)| {
@@ -2434,7 +2434,6 @@ impl AppUseCase {
                     })
                     .collect::<HashMap<_, _>>()
             })
-            .unwrap_or_default()
         };
         let previous_indexer_routing = canonical_routing(previous_indexer_routing);
         let updated_indexer_routing = canonical_routing(updated_indexer_routing);

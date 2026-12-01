@@ -152,8 +152,7 @@ impl AppUseCase {
             .media_files
             .list_media_files_for_title(&title.id)
             .await
-            .map(|files| files.iter().any(|file| file.role.is_primary()))
-            .unwrap_or(false);
+            .map_or_default(|files| files.iter().any(|file| file.role.is_primary()));
 
         if has_file {
             return Ok(WantedSearchOutcome::default());

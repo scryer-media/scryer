@@ -131,6 +131,11 @@ pub struct MediaServerConnectionPayload {
     pub emby_server_id_present: bool,
     /// Whether Emby Connect is enabled.
     pub emby_connect_enabled: bool,
+    /// Native API address of a Silo server behind a Jellyfin connection.
+    pub silo_api_url: Option<String>,
+    /// Whether the server answered as Silo at that address when the
+    /// connection was last saved or tested.
+    pub silo_detected: bool,
     /// Configured external-to-local path mappings.
     pub path_mappings: Vec<MediaServerPathMappingPayload>,
     /// Watch-history sweep state; null until the connection has been swept,
@@ -349,6 +354,8 @@ pub struct CreateMediaServerConnectionInput {
     pub emby_local_setup_method: Option<EmbyLocalSetupMethodValue>,
     /// Whether Emby Connect is enabled.
     pub emby_connect_enabled: Option<bool>,
+    /// Native API address of a Silo server behind a Jellyfin connection.
+    pub silo_api_url: Option<String>,
     /// Emby Connect account name used to authenticate the connection.
     pub emby_connect_username_or_email: Option<String>,
     /// Emby Connect password; stored as a secret and not returned.
@@ -406,6 +413,8 @@ pub struct UpdateMediaServerConnectionInput {
     pub emby_local_setup_method: Option<EmbyLocalSetupMethodValue>,
     /// Replacement Emby Connect enabled state; omission preserves it.
     pub emby_connect_enabled: Option<bool>,
+    /// Replacement Silo API address; omission preserves it and an empty value clears it.
+    pub silo_api_url: Option<String>,
     /// Replacement Emby Connect username or email; omission preserves it.
     pub emby_connect_username_or_email: Option<String>,
     /// Replacement Emby Connect password; omission preserves it and the value is never returned.

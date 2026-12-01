@@ -1,7 +1,7 @@
 use super::{
     ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue, ImportModeValue,
     Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue, RenameCollisionPolicyValue,
-    RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue,
+    RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
     VerificationDepthValue,
 };
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
@@ -638,6 +638,15 @@ pub struct UiDashboardLayout {
 }
 
 #[derive(SimpleObject, Clone)]
+/// The order a catalog is listed in.
+pub struct UiCatalogSortPayload {
+    /// Stable identifier of the title sort, as the web names it.
+    pub key: String,
+    /// Direction of the sort.
+    pub direction: SortDirectionValue,
+}
+
+#[derive(SimpleObject, Clone)]
 /// The catalog view mode saved for one device class and facet.
 pub struct UiCatalogViewSettingPayload {
     /// Device class the view mode was chosen on.
@@ -646,6 +655,8 @@ pub struct UiCatalogViewSettingPayload {
     pub facet: UiSettingsFacetValue,
     /// Saved view mode.
     pub view_mode: UiCatalogViewModeValue,
+    /// Saved sort; null when none was saved.
+    pub sort: Option<UiCatalogSortPayload>,
 }
 
 #[derive(InputObject, Clone)]
@@ -718,6 +729,15 @@ pub struct UiCatalogColumnInput {
 }
 
 #[derive(InputObject, Clone)]
+/// The order a catalog is listed in, saved with setMyCatalogView.
+pub struct UiCatalogSortInput {
+    /// Stable identifier of the title sort, as the web names it.
+    pub key: String,
+    /// Direction of the sort.
+    pub direction: SortDirectionValue,
+}
+
+#[derive(InputObject, Clone)]
 /// The caller's catalog layout for one device class and facet.
 pub struct SetMyCatalogViewInput {
     /// Device class the layout was chosen on.
@@ -728,6 +748,8 @@ pub struct SetMyCatalogViewInput {
     pub view_mode: Option<UiCatalogViewModeValue>,
     /// Optional complete column list for this device class and facet; null preserves the saved columns.
     pub columns: Option<Vec<UiCatalogColumnInput>>,
+    /// Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+    pub sort: Option<UiCatalogSortInput>,
 }
 
 #[derive(InputObject, Clone)]

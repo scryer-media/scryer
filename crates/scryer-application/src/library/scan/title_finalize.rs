@@ -934,8 +934,7 @@ async fn persist_ignored_movie_scan_file_metadata_error(
     let library_path = if title_scan_root.trim().is_empty() {
         fallback_library_path = file_path
             .parent()
-            .map(|path| path.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|path| path.to_string_lossy().into_owned());
         fallback_library_path.as_str()
     } else {
         title_scan_root

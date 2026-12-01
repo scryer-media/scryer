@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn related_revision_survives_the_search_result_cap() {
@@ -2036,11 +2037,9 @@ async fn a_pack_subject_covers_monitored_members_and_refuses_an_unaired_season()
         )
         .await;
     let verdict = evaluate_admission(&subject, candidate, &policy);
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete),
         "a season with an unaired monitored member cannot be packed: {verdict:?}"
     );
 
@@ -3036,11 +3035,9 @@ async fn a_batch_that_fills_missing_episodes_is_admitted_over_a_better_member() 
         candidate,
         &AdmissionPolicy::not_a_downgrade(),
     );
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(crate::admission::AdmissionRejectionReason::LowerQualityTier)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(crate::admission::AdmissionRejectionReason::LowerQualityTier),
         "one landed file spanning E01-E05 must not downgrade E05: {verdict:?}"
     );
 }
@@ -3127,11 +3124,9 @@ async fn a_batch_covering_an_unaired_episode_is_refused() {
         )
         .await;
     let verdict = evaluate_admission(&reaching, candidate, &policy);
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete),
         "a batch claiming an unaired episode is a guaranteed partial fetch: {verdict:?}"
     );
 

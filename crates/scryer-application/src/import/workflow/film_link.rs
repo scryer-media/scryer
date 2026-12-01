@@ -108,19 +108,42 @@ pub(crate) async fn following_series_movie_link_ids(
     app: &AppUseCase,
     series_title_id: &str,
 ) -> AppResult<HashSet<String>> {
+    Ok(
+        following_series_movie_link_ids_for_titles(app, &[series_title_id.to_string()])
+            .await?
+            .remove(series_title_id)
+            .unwrap_or_default(),
+    )
+}
+
+/// [`following_series_movie_link_ids`] for many series at once, keyed by
+/// series title id; a series with none is left out. One read of the pairs,
+/// and one of their movie titles only when any pair is linked.
+pub(crate) async fn following_series_movie_link_ids_for_titles(
+    app: &AppUseCase,
+    series_title_ids: &[String],
+) -> AppResult<HashMap<String, HashSet<String>>> {
+    if series_title_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let wanted = series_title_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
     let records = app
         .services
         .catalog
         .shows
-        .list_film_file_links_for_titles(&[series_title_id.to_string()])
+        .list_film_file_links_for_titles(series_title_ids)
         .await?
         .into_iter()
         .filter(|record| {
-            record.series_title_id == series_title_id && record.state == FilmFileLinkState::Linked
+            wanted.contains(record.series_title_id.as_str())
+                && record.state == FilmFileLinkState::Linked
         })
         .collect::<Vec<_>>();
     if records.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(HashMap::new());
     }
     let mut movie_ids = records
         .iter()
@@ -138,11 +161,16 @@ pub(crate) async fn following_series_movie_link_ids(
         .filter(|title| title.monitored)
         .map(|title| title.id)
         .collect::<HashSet<_>>();
-    Ok(records
-        .into_iter()
-        .filter(|record| monitored.contains(&record.movie_title_id))
-        .map(|record| record.series_movie_link_id)
-        .collect())
+    let mut following = HashMap::<String, HashSet<String>>::new();
+    for record in records {
+        if monitored.contains(&record.movie_title_id) {
+            following
+                .entry(record.series_title_id)
+                .or_default()
+                .insert(record.series_movie_link_id);
+        }
+    }
+    Ok(following)
 }
 
 /// Load the series movie and both titles of a pair, without a permission
@@ -193,6 +221,71 @@ pub(crate) async fn load_film_pair(
         series,
         movie,
     })
+}
+
+/// The pairs of `records`, in their order, as [`load_film_pair`] reads each:
+/// the series movies of the records' series and the titles of both sides are
+/// read once for all of them. A pair those reads do not answer, or every pair
+/// when one of them fails, is loaded on its own, so it fails exactly as
+/// [`load_film_pair`] does.
+pub(crate) async fn load_film_pairs(
+    app: &AppUseCase,
+    records: &[&FilmFileLink],
+) -> Vec<AppResult<FilmPair>> {
+    let series_ids = records
+        .iter()
+        .map(|record| record.series_title_id.clone())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let links = app
+        .services
+        .catalog
+        .shows
+        .list_series_movie_links_for_titles(&series_ids)
+        .await
+        .map(|links| {
+            links
+                .into_iter()
+                .map(|link| (link.id.clone(), link))
+                .collect::<HashMap<_, _>>()
+        })
+        .unwrap_or_default();
+    let title_ids = links
+        .values()
+        .map(|link| link.series_title_id.clone())
+        .chain(records.iter().map(|record| record.movie_title_id.clone()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let titles = app
+        .services
+        .catalog
+        .titles
+        .get_by_ids(&title_ids)
+        .await
+        .map(|titles| {
+            titles
+                .into_iter()
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>()
+        })
+        .unwrap_or_default();
+    let mut pairs = Vec::with_capacity(records.len());
+    for record in records {
+        let read = links.get(&record.series_movie_link_id).and_then(|link| {
+            Some(FilmPair {
+                series: titles.get(&link.series_title_id)?.clone(),
+                movie: titles.get(&record.movie_title_id)?.clone(),
+                link: link.clone(),
+            })
+        });
+        pairs.push(match read {
+            Some(pair) => Ok(pair),
+            None => load_film_pair(app, &record.series_movie_link_id, &record.movie_title_id).await,
+        });
+    }
+    pairs
 }
 
 /// Whether the movie title names the film the series movie names.
@@ -599,6 +692,14 @@ pub(crate) async fn try_follow_destination(
         })
 }
 
+/// Whether `file` could be the film's file on `title`'s side of a pair,
+/// judged from the title and the file alone: a movie title's primary file, or
+/// a primary file the title holds for one of its series movies.
+fn could_be_paired_film_file(title: &Title, file: &TitleMediaFile) -> bool {
+    file.role.is_primary()
+        && (title.facet == MediaFacet::Movie || !file.series_movie_link_ids.is_empty())
+}
+
 /// The recorded pair a file belongs to, when the file is the film's file on
 /// its title's side of a pair that still follows.
 pub(crate) async fn linked_pair_for_file(
@@ -606,7 +707,8 @@ pub(crate) async fn linked_pair_for_file(
     title: &Title,
     file: &TitleMediaFile,
 ) -> AppResult<Option<(FilmFileLink, FilmSide)>> {
-    if !file.role.is_primary() {
+    // Neither side below can match otherwise, so the links are not read.
+    if !could_be_paired_film_file(title, file) {
         return Ok(None);
     }
     let records = app
@@ -729,8 +831,34 @@ pub(crate) async fn follow_film_file_into_paired_title(
     title: &Title,
     file_id: &str,
 ) {
-    if let Err(error) = follow_inner(app, actor, import_id, title, file_id).await {
-        tracing::warn!(error = %error, title_id = %title.id, file_id = %file_id, "the paired title of the same film kept its file");
+    let file = match app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(file_id)
+        .await
+    {
+        Ok(Some(file)) => file,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(error = %error, title_id = %title.id, file_id = %file_id, "the paired title of the same film kept its file");
+            return;
+        }
+    };
+    follow_placed_film_file_into_paired_title(app, actor, import_id, title, &file).await;
+}
+
+/// [`follow_film_file_into_paired_title`] for a caller that already holds
+/// the placed file's row as it stands after the placement.
+pub(crate) async fn follow_placed_film_file_into_paired_title(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    title: &Title,
+    file: &TitleMediaFile,
+) {
+    if let Err(error) = follow_inner(app, actor, import_id, title, file).await {
+        tracing::warn!(error = %error, title_id = %title.id, file_id = %file.id, "the paired title of the same film kept its file");
     }
 }
 
@@ -739,22 +867,20 @@ async fn follow_inner(
     actor: &User,
     import_id: &str,
     title: &Title,
-    file_id: &str,
+    file: &TitleMediaFile,
 ) -> AppResult<()> {
-    let Some(file) = app
-        .services
-        .library
-        .media_files
-        .get_media_file_by_id(file_id)
-        .await?
-    else {
-        return Ok(());
-    };
-    let Some((record, side)) = linked_pair_for_file(app, title, &file).await? else {
+    let Some((record, side)) = linked_pair_for_file(app, title, file).await? else {
         return Ok(());
     };
     let pair = load_film_pair(app, &record.series_movie_link_id, &record.movie_title_id).await?;
     if !pair.link.metadata_active {
+        return Ok(());
+    }
+    // A title matched to another film since the pair was made no longer
+    // names the film the series movie names: the pair stops following, so
+    // the other film's file is never carried across.
+    if !is_same_film(&pair) {
+        mark_film_link_broken(app, &record, reason::NOT_SAME_FILM).await;
         return Ok(());
     }
     let other_side = side.other();
@@ -785,8 +911,8 @@ async fn follow_inner(
     }
     let outcome = match current {
         SideFile::None => {
-            if side_admits_file(app, &pair, other_side, &file).await? {
-                link_into_other_side(app, actor, &pair, &file, side)
+            if side_admits_file(app, &pair, other_side, file).await? {
+                link_into_other_side(app, actor, &pair, file, side)
                     .await
                     .map(Some)
             } else {
@@ -802,10 +928,10 @@ async fn follow_inner(
         )),
         SideFile::One(current) if current.id == file.id => Ok(None),
         SideFile::One(current) => {
-            if side_takes_file(app, &pair, other_side, &current, &file).await? {
+            if side_takes_file(app, &pair, other_side, &current, file).await? {
                 let other = app.title_for_naming(pair.title(other_side)).await;
                 crate::upgrade::replace_paired_film_file(
-                    app, actor, import_id, &other, &current, &file,
+                    app, actor, import_id, &other, &current, file,
                 )
                 .await
                 .map(Some)
@@ -830,6 +956,33 @@ async fn follow_inner(
             mark_film_link_broken(app, &record, film_link_failure_code(&error)).await;
             Err(error)
         }
+    }
+}
+
+/// Refuses placing `file`, held by `side`, into the other title when that
+/// title's bad files refuse it, the same check a follow makes. Nothing is
+/// retired, so only the file's content is judged.
+async fn refuse_bad_film_file_for_other_side(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    file: &TitleMediaFile,
+    side: FilmSide,
+) -> AppResult<()> {
+    let bad_files =
+        crate::post_download_gate::TitleBadFiles::for_title(&pair.title(side.other()).id);
+    match bad_files
+        .follow_refusal(
+            app,
+            None,
+            &crate::stored_paths::stored_path_to_path_buf(&file.file_path),
+        )
+        .await
+    {
+        Some(code) => Err(AppError::validation_refused(
+            code,
+            "the paired title's bad files keep the film file from being linked into it",
+        )),
+        None => Ok(()),
     }
 }
 
@@ -922,9 +1075,11 @@ impl AppUseCase {
                 }
             }
             (SideFile::One(file), SideFile::None) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Series).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Series).await?;
             }
             (SideFile::None, SideFile::One(file)) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Movie).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Movie).await?;
             }
             (SideFile::None, SideFile::None) => {}
@@ -1086,8 +1241,9 @@ impl AppUseCase {
     /// title, the other title holds one film file for the pair, and its
     /// current delete preview was confirmed: a stale fingerprint refuses the
     /// whole request with `TITLE_DELETE_PREVIEW_STALE` before anything is
-    /// removed. One read of the pairs and one of the other titles, then per
-    /// pair one narrow read of the other film file and its preview.
+    /// removed. One read of the pairs, one of the other titles and one of the
+    /// actor's grants, the roots once per library, then per pair one narrow
+    /// read of the other film file and its preview.
     pub(crate) async fn linked_film_titles_to_delete(
         &self,
         actor: &User,
@@ -1142,6 +1298,14 @@ impl AppUseCase {
                 )
             })?;
         }
+        // The grants read once answer every file preview below.
+        let mut checked_actor = actor.clone();
+        if !checked_actor.authorization.loaded
+            && let Ok(authorization) = self.load_user_authorization(actor).await
+        {
+            checked_actor.authorization = authorization;
+        }
+        let mut roots = HashMap::new();
         let mut items = Vec::with_capacity(sides.len());
         let mut previews = Vec::with_capacity(sides.len());
         for (id, series_movie_link_id) in sides {
@@ -1175,7 +1339,7 @@ impl AppUseCase {
                     )
                 })?;
             let current = self
-                .preview_delete_media_file_unpaired(actor, &file.id)
+                .preview_delete_other_film_file(&checked_actor, &file.id, title, &mut roots)
                 .await
                 .ok();
             if current.as_ref().map(|preview| preview.fingerprint.as_str())

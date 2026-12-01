@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn queued_delete_stale_recovery_only_recovers_stale_rows() {
@@ -311,7 +312,7 @@ async fn conditional_own_password_updates_allow_one_initial_claim_and_reject_sta
     );
     for result in [&first_claim, &second_claim] {
         if let Err(error) = result {
-            assert!(matches!(error, AppError::ReauthenticationRequired(_)));
+            assert_matches!(error, AppError::ReauthenticationRequired(_));
         }
     }
 
@@ -334,7 +335,7 @@ async fn conditional_own_password_updates_allow_one_initial_claim_and_reject_sta
         Some("superseded-hash"),
     )
     .await;
-    assert!(matches!(stale, Err(AppError::ReauthenticationRequired(_))));
+    assert_matches!(stale, Err(AppError::ReauthenticationRequired(_)));
     let after_stale = UserRepository::get_by_id(&users, &created.id)
         .await
         .expect("load user after stale write")
@@ -741,10 +742,10 @@ async fn sqlite_show_queries_roundtrip() {
         ShowRepository::update_episode(&shows, &episode.id, EpisodeUpdate::default())
             .await
             .expect_err("an update without fields is rejected");
-    assert!(matches!(
+    assert_matches!(
         empty_update,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 
     ShowRepository::delete_episode(&shows, &episode.id)
         .await

@@ -2190,8 +2190,7 @@ pub fn download_submission_from_row(row: &SqlRow) -> AppResult<DownloadSubmissio
         purpose: row
             .opt_text("purpose")?
             .as_deref()
-            .map(scryer_application::DownloadSubmissionPurpose::from_label)
-            .unwrap_or_default(),
+            .map_or_default(scryer_application::DownloadSubmissionPurpose::from_label),
         // Rows read through a column list without the key are main's.
         profile_slot: opt_text_lenient(row, "profile_slot")?
             .map(scryer_domain::ProfileSlot::from_stored)

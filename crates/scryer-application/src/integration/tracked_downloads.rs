@@ -3519,6 +3519,7 @@ mod tests {
         CompletedDownload, DomainEvent, DomainEventFilter, DownloadQueueState, Id, ImportRecord,
         ImportStatus, ImportType, MediaFacet, NewDomainEvent, Title, TitleHistoryEventType,
     };
+    use std::assert_matches;
     use std::sync::Arc;
     use tokio::sync::Mutex;
 
@@ -3650,8 +3651,7 @@ mod tests {
             source_identity
                 .client_id
                 .as_deref()
-                .map(str::trim)
-                .unwrap_or_default(),
+                .map_or_default(str::trim),
             client_type.to_ascii_lowercase(),
             download_id
         ))
@@ -6492,10 +6492,10 @@ mod tests {
         tracker.track(&app, item.clone()).await;
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert!(tracked.title_id.is_none());
-        assert!(matches!(
+        assert_matches!(
             tracked.match_type,
             TitleMatchType::Unmatched | TitleMatchType::IdOnly | TitleMatchType::TitleParse
-        ));
+        );
 
         let tracked = tracker.find_mut(&tracked_id).expect("tracked download mut");
         tracked.state = TrackedDownloadState::ImportBlocked;

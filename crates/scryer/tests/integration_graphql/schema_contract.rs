@@ -831,8 +831,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Switching a title's library numbering previews its moves through
     // `libraryNumberingSwitchPreview`: 210->211.
     assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
+    // Poster overlays add the settings overview, template validation, the
+    // editor's live template preview and `posterOverlayPass`, Plex collections
+    // from lists add `plexCollectionLists`, and their posters
+    // `previewPlexCollectionPoster`: 211->217.
+    assert!(query_field_names.contains(&"previewPosterOverlayTemplate"));
+    assert!(query_field_names.contains(&"posterOverlayPass"));
+    assert!(query_field_names.contains(&"plexCollectionLists"));
+    assert!(query_field_names.contains(&"previewPlexCollectionPoster"));
+    // Each media-server connection has its own push switch, listed through
+    // `posterPushTargets`: 217->218.
+    assert!(query_field_names.contains(&"posterPushTargets"));
+    // The template list carries names only; one template is read whole
+    // through `posterOverlayTemplate`: 218->219.
+    assert!(query_field_names.contains(&"posterOverlayTemplate"));
     assert_eq!(
-        query_field_count, 211,
+        query_field_count, 219,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -995,8 +1009,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Poster overlays add six mutations: per-library enablement, render
+    // settings, template save and delete, rebuild, and revert all. Plex
+    // collections from lists add `setPlexCollectionList` and
+    // `syncPlexCollections`, ordering them `movePlexCollectionList` and
+    // `movePlexCollectionProvider`, their posters `setPlexCollectionPoster`,
+    // and custom logos `uploadPlexCollectionLogo`: 310->322. Each
+    // media-server connection's push switch adds `setPosterPushConnection`:
+    // 322->323. Lifecycle deletion dates on posters are a poster overlay
+    // setting, not a mutation of their own.
+    assert!(mutation_field_names.contains(&"setPosterPushConnection"));
+    assert!(!mutation_field_names.contains(&"setLifecycleRuleShowDeletionDateOnPosters"));
     assert_eq!(
-        mutation_field_count, 310,
+        mutation_field_count, 323,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1688,9 +1713,40 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Poster overlays add ten payloads (overview, settings,
+    // library, template, counts, validation, preview, the two sample-option
+    // types, and the rebuild pass) and four inputs (library, settings,
+    // template save, preview); Plex collections from lists add their list
+    // payload; their posters add the design input and the preview payload:
+    // public types 1098->1115, OBJECT 593->605, INPUT_OBJECT 263->268.
+    assert!(public_type_names.contains(&"PosterOverlayTemplatePreview"));
+    assert!(public_type_names.contains(&"PreviewPosterOverlayTemplateInput"));
+    assert!(public_type_names.contains(&"PosterOverlayPass"));
+    assert!(public_type_names.contains(&"PlexCollectionList"));
+    assert!(public_type_names.contains(&"PlexCollectionPosterInput"));
+    assert!(public_type_names.contains(&"PlexCollectionPosterPreview"));
+    // Per-connection poster push adds PosterPushTarget: public types
+    // 1115->1116, OBJECT 605->606.
+    assert!(public_type_names.contains(&"PosterPushTarget"));
+    // Poster countdowns add PosterItemBadgeCounts, TitlePosterCountdownPayload
+    // and PosterItemKind: public types 1116->1119, OBJECT 606->608, ENUM
+    // 230->231. Tracked rule pack tag filters add
+    // TrackedRulePackTagFilterInput, and a remembered catalog sort adds
+    // UiCatalogSortInput and UiCatalogSortPayload: public types 1119->1122,
+    // OBJECT 608->609, INPUT_OBJECT 268->270.
+    for name in [
+        "PosterItemBadgeCounts",
+        "TitlePosterCountdownPayload",
+        "PosterItemKind",
+        "TrackedRulePackTagFilterInput",
+        "UiCatalogSortInput",
+        "UiCatalogSortPayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1098,
+        1122,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1711,22 +1767,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593.
-    assert_eq!(kind_count("OBJECT"), 593);
+    assert_eq!(kind_count("OBJECT"), 609);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
     // Library numbering adds its switch, preview and pending-choice inputs:
-    // INPUT_OBJECT 260->263.
-    assert_eq!(kind_count("INPUT_OBJECT"), 263);
+    // INPUT_OBJECT 260->263, and poster overlays add five: 263->268.
+    assert_eq!(kind_count("INPUT_OBJECT"), 270);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
     // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
     // ENUM 223->229.
     // Library numbering adds LibraryNumberingValue: ENUM 229->230.
-    assert_eq!(kind_count("ENUM"), 230);
+    assert_eq!(kind_count("ENUM"), 231);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

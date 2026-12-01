@@ -202,8 +202,7 @@ fn a_span_guard_held_across_an_await_poisons_the_thread_that_entered_it() {
         instrumented
             .as_ref()
             .err()
-            .map(|payload| panic_message(payload.as_ref()))
-            .unwrap_or_default(),
+            .map_or_default(|payload| panic_message(payload.as_ref())),
     );
 
     let guarded = open_a_span_after_a_thread_hop(guard_held_across_await);

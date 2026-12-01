@@ -1255,7 +1255,10 @@ async fn carry_blocklist_and_media_issues(
         &[source()],
     )
     .await?;
-    let remap = |json: &str, ids: &std::collections::BTreeMap<String, String>| {
+    // A report's episode ids are kept sorted and distinct, which is how its
+    // file's episodes are compared with them later; the destination ids are
+    // put back in that order.
+    let remap = |json: &str, ids: &std::collections::BTreeMap<String, String>, sorted: bool| {
         let Ok(mut values) = serde_json::from_str::<Vec<String>>(json) else {
             return None;
         };
@@ -1266,14 +1269,18 @@ async fn carry_blocklist_and_media_issues(
                 changed = true;
             }
         }
+        if changed && sorted {
+            values.sort_unstable();
+            values.dedup();
+        }
         changed.then(|| serde_json::to_string(&values).unwrap_or_else(|_| json.to_string()))
     };
     let mut rewritten = 0u64;
     for issue in &issues {
         let episodes = issue.text("affected_episode_ids_json")?;
         let links = issue.text("affected_series_movie_link_ids_json")?;
-        let new_episodes = remap(&episodes, &map.episodes);
-        let new_links = remap(&links, &map.series_movie_links);
+        let new_episodes = remap(&episodes, &map.episodes, true);
+        let new_links = remap(&links, &map.series_movie_links, false);
         if new_episodes.is_none() && new_links.is_none() {
             continue;
         }

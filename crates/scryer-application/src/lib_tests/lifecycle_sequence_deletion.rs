@@ -1927,7 +1927,7 @@ async fn manual_run(fixture: &TitleFixture, rule_set_id: &str) {
         .await
         .expect("manual run");
     assert!(trigger.started, "{trigger:?}");
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         while app.claim_lifecycle_rule_run(rule_set_id).is_none() {
             tokio::task::yield_now().await;
         }

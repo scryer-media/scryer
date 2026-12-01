@@ -105,7 +105,8 @@ pub struct RecycleRestorePreviewItemPayload {
     pub original_path: String,
     /// Path the file is restored to. It differs from `originalPath` only for
     /// an episode file of a title laid out by community seasons, which returns
-    /// to its layout season's folder.
+    /// to its layout season's folder, named for its layout numbers when they
+    /// differ from its episodes' official ones.
     pub destination_path: String,
     /// Whether the destination is currently occupied.
     pub destination_occupied: bool,

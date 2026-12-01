@@ -543,6 +543,20 @@ fn from_ui_catalog_view_mode(
     }
 }
 
+fn from_sort_direction(direction: scryer_application::SortDirection) -> SortDirectionValue {
+    match direction {
+        scryer_application::SortDirection::Asc => SortDirectionValue::Asc,
+        scryer_application::SortDirection::Desc => SortDirectionValue::Desc,
+    }
+}
+
+fn to_app_sort_direction(direction: SortDirectionValue) -> scryer_application::SortDirection {
+    match direction {
+        SortDirectionValue::Asc => scryer_application::SortDirection::Asc,
+        SortDirectionValue::Desc => scryer_application::SortDirection::Desc,
+    }
+}
+
 fn to_app_ui_catalog_view_mode(
     mode: UiCatalogViewModeValue,
 ) -> scryer_application::UiCatalogViewMode {
@@ -622,6 +636,10 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
                 device_class: from_ui_device_class(view.device_class),
                 facet: from_ui_settings_facet(view.facet),
                 view_mode: from_ui_catalog_view_mode(view.view_mode),
+                sort: view.sort.map(|sort| UiCatalogSortPayload {
+                    key: sort.key,
+                    direction: from_sort_direction(sort.direction),
+                }),
             })
             .collect(),
         dashboard_layouts: settings
@@ -753,10 +771,7 @@ pub(crate) fn ui_settings_update_from_input(
             columns
                 .into_iter()
                 .map(|column| scryer_application::UiTableColumnSetting {
-                    device_class: column
-                        .device_class
-                        .map(to_app_ui_device_class)
-                        .unwrap_or_default(),
+                    device_class: column.device_class.map_or_default(to_app_ui_device_class),
                     facet: to_app_ui_settings_facet(column.facet),
                     table_view_mode: to_app_ui_table_view_mode(column.table_view_mode),
                     column_id: column.column_id,
@@ -777,6 +792,10 @@ pub(crate) fn catalog_view_update_from_input(
         device_class,
         facet,
         view_mode: input.view_mode.map(to_app_ui_catalog_view_mode),
+        sort: input.sort.map(|sort| scryer_application::UiCatalogSort {
+            key: sort.key,
+            direction: to_app_sort_direction(sort.direction),
+        }),
         columns: input.columns.map(|columns| {
             columns
                 .into_iter()
@@ -1646,8 +1665,7 @@ impl SettingsQueries {
             .map(|config| {
                 let fields = field_map
                     .get(config.client_type.as_str())
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
+                    .map_or_default(Vec::as_slice);
                 let status = statuses.get(config.id.as_str());
                 from_download_client_config_with_fields(config, fields, status)
             })

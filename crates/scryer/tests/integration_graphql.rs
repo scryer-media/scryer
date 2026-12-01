@@ -638,6 +638,15 @@ impl MediaFileRepository for FailingMediaFileRepo {
             .await
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
+            .await
+    }
+
     async fn list_title_media_size_summaries(
         &self,
         title_ids: &[String],
@@ -984,6 +993,15 @@ impl MediaFileRepository for CountingMediaFileRepo {
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
         self.inner
             .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
             .await
     }
 

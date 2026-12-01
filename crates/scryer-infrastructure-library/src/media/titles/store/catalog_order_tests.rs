@@ -1257,7 +1257,7 @@ fn expected_aggregate_order(
                     None => -1.0,
                 };
                 let expected =
-                    |f: &AggregateFixture| f.episodes.map_or(0, |(_, expected)| expected);
+                    |f: &AggregateFixture| f.episodes.map_or_default(|(_, expected)| expected);
                 directed(ratio(a).partial_cmp(&ratio(b)).unwrap())
                     .then_with(|| directed(expected(a).cmp(&expected(b))))
             }

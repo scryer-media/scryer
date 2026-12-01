@@ -2647,7 +2647,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
         tracked_download_rx,
         snapshot_rx,
         DownloadQueuePollerOptions {
-            interval: std::time::Duration::from_secs(60),
+            interval: std::time::Duration::from_mins(1),
             excluded_client_types: vec!["weaver".to_string()],
             ..Default::default()
         },
@@ -3316,7 +3316,10 @@ async fn graphql_introspection_exposes_wanted_enums() {
         .iter()
         .filter_map(|value| value["name"].as_str())
         .collect();
-    assert_eq!(wanted_kind_names, vec!["MISSING", "CUTOFF_UPGRADE"]);
+    assert_eq!(
+        wanted_kind_names,
+        vec!["MISSING", "CUTOFF_UPGRADE", "AWAITING_AVAILABILITY"]
+    );
 }
 
 #[tokio::test]

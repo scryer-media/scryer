@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn test_job_run_record(
     id: &str,
@@ -196,10 +197,10 @@ async fn create_user_with_app_permission_grants_requires_manage_permissions() {
         )
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -221,10 +222,10 @@ async fn create_user_with_library_permission_grants_requires_manage_permissions(
         )
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -289,12 +290,12 @@ async fn create_user_rejects_recovery_admin_username() {
         )
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -523,10 +524,10 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
     );
 
     let denied = app.list_job_runs(&manager, JobKey::Housekeeping, 10).await;
-    assert!(matches!(
+    assert_matches!(
         denied,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 
     let admin_runs = app
         .list_job_runs(&admin, JobKey::TitleDeletion, 10)
@@ -2839,11 +2840,9 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                 )
                 .await
                 .unwrap_err();
-            assert!(
-                matches!(
-                    error,
-                    AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-                ),
+            assert_matches!(
+                error,
+                AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
                 "unexpected error: {error:?}"
             );
             assert_eq!(registry.download_id_for(&locator).await, Some(id));
@@ -3080,13 +3079,13 @@ async fn password_retry_cache_tracks_claim_and_refusal_without_native_revision()
             Some(id.to_wire().as_str())
         );
         release_tx.send(()).unwrap();
-        assert!(matches!(
+        assert_matches!(
             within_deadline("retry refusal completed", retry)
                 .await
                 .unwrap()
                 .unwrap(),
             crate::DownloadClientRetryOutcome::Refused
-        ));
+        );
         assert!(
             app.list_download_import_page(&user, 50, 0, DownloadImportFilter::All)
                 .await

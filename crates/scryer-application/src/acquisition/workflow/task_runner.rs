@@ -33,17 +33,17 @@ pub(crate) const BACKGROUND_TITLE_WALK_QUERY_BUDGET: usize = 120;
 /// smaller than the eight-hour cadence on purpose: the jitter is there to keep
 /// a fleet from sweeping in lockstep, not to postpone the first pass.
 const LIFECYCLE_EVALUATION_JITTER_WINDOW: std::time::Duration =
-    std::time::Duration::from_secs(30 * 60);
+    std::time::Duration::from_mins(30);
 
 /// Same rationale again for the media-server signal sweep. The
 /// jitter matters more here than for the local passes: every instance in a
 /// fleet would otherwise hit the same Jellyfin server at the same moment.
 const MEDIA_SERVER_SIGNAL_SYNC_JITTER_WINDOW: std::time::Duration =
-    std::time::Duration::from_secs(30 * 60);
+    std::time::Duration::from_mins(30);
 
 /// The list sweep's first run lands in this window after its startup delay,
 /// so a fleet restarted together does not fetch the same provider at once.
-const LIST_SYNC_JITTER_WINDOW: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+const LIST_SYNC_JITTER_WINDOW: std::time::Duration = std::time::Duration::from_mins(5);
 
 #[derive(Debug, Clone, Copy)]
 struct BackgroundAcquisitionSettings {
@@ -2941,10 +2941,9 @@ async fn commit_season_pack_proposal(
                             .shows
                             .list_episodes_for_collection(collection_id)
                             .await
-                            .map(|episodes| {
+                            .map_or_default(|episodes| {
                                 episodes.into_iter().map(|episode| episode.id).collect()
-                            })
-                            .unwrap_or_default(),
+                            }),
                         SubmissionScope::Title
                         | SubmissionScope::SeriesMovie { .. }
                         | SubmissionScope::Orphan => Vec::new(),
@@ -2969,8 +2968,7 @@ async fn commit_season_pack_proposal(
                         "score": best_pack
                             .quality_profile_decision
                             .as_ref()
-                            .map(|decision| decision.preference_score)
-                            .unwrap_or(0),
+                            .map_or_default(|decision| decision.preference_score),
                         "grabbed_at": now.to_rfc3339(),
                     "download_id": grab.download_id,
                         "season_pack": true,
@@ -3013,8 +3011,7 @@ async fn commit_season_pack_proposal(
                     let pack_score = best_pack
                         .quality_profile_decision
                         .as_ref()
-                        .map(|d| d.preference_score)
-                        .unwrap_or(0);
+                        .map_or_default(|d| d.preference_score);
                     let mut grab_meta = HashMap::new();
                     grab_meta.insert("title_name".to_string(), serde_json::json!(title.name));
                     grab_meta.insert(
@@ -4905,8 +4902,7 @@ async fn process_single_target(
     // query it never ran.
     let season_extras = search_season
         .filter(|_| main_profile)
-        .map(|season| cycle.season_candidates(&(title.id.clone(), season)))
-        .unwrap_or_default()
+        .map_or_default(|season| cycle.season_candidates(&(title.id.clone(), season)))
         .into_iter()
         .filter(|candidate| {
             candidate
@@ -5310,8 +5306,7 @@ async fn process_single_target(
         let candidate_score = candidate
             .quality_profile_decision
             .as_ref()
-            .map(|decision| decision.preference_score)
-            .unwrap_or_default();
+            .map_or_default(|decision| decision.preference_score);
         let shared = candidate_carries_auto_decision(
             candidate,
             ReleaseAutoDecisionCode::AmbiguousIdentity,
@@ -5414,8 +5409,7 @@ async fn process_single_target(
         let candidate_score = candidate
             .quality_profile_decision
             .as_ref()
-            .map(|d| d.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|d| d.preference_score);
 
         if !matches!(
             decision_code,
@@ -5975,8 +5969,7 @@ async fn commit_scope_grab(
         let candidate_score = candidate
             .quality_profile_decision
             .as_ref()
-            .map(|decision| decision.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|decision| decision.preference_score);
 
         // An indexer whose monthly limit already refused a grab this cycle
         // is passed over without spending one of the attempts. So is one
@@ -6724,12 +6717,12 @@ const RSS_SYNC_TASK: &str = "rss_sync";
 
 /// How often the scheduler loop checks its in-flight jobs against their
 /// overdue budgets.
-const SCHEDULED_TASK_WATCHDOG_PERIOD: std::time::Duration = std::time::Duration::from_secs(60);
+const SCHEDULED_TASK_WATCHDOG_PERIOD: std::time::Duration = std::time::Duration::from_mins(1);
 
 /// The shortest overdue budget any scheduled job gets, so a job on a
 /// one-minute cadence is not reported for an ordinary slow run.
 const SCHEDULED_TASK_MIN_OVERDUE_BUDGET: std::time::Duration =
-    std::time::Duration::from_secs(10 * 60);
+    std::time::Duration::from_mins(10);
 
 /// A job is overdue once it is still running when its next run is due: its
 /// cadence, floored at [`SCHEDULED_TASK_MIN_OVERDUE_BUDGET`].
@@ -7334,7 +7327,7 @@ pub async fn start_background_acquisition_poller(
         // Recreated each iteration from an absolute deadline, so re-entering
         // the select never pushes the re-arm further out.
         let deferred_retry_deadline = deferred_retry_at
-            .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_secs(3600));
+            .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_hours(1));
         tokio::select! {
             _ = token.cancelled() => {
                 info!("background acquisition poller shutting down");
@@ -7671,21 +7664,22 @@ async fn run_discovery_sync_once(
         .next_run_at(JobKey::DiscoverySync)
         .await
         .map(discovery_sync_delay_until)
-        .unwrap_or_else(|| std::time::Duration::from_secs(24 * 60 * 60))
+        .unwrap_or_else(|| std::time::Duration::from_hours(24))
 }
 
 fn discovery_sync_delay_until(next_run_at: DateTime<Utc>) -> std::time::Duration {
     (next_run_at - Utc::now())
         .to_std()
         .ok()
-        .filter(|delay| *delay >= std::time::Duration::from_secs(60))
-        .unwrap_or_else(|| std::time::Duration::from_secs(60))
+        .filter(|delay| *delay >= std::time::Duration::from_mins(1))
+        .unwrap_or_else(|| std::time::Duration::from_mins(1))
 }
 
 #[cfg(test)]
 mod task_runner_tests {
     use super::*;
     use crate::acquisition::targets::AcquisitionTarget;
+    use std::assert_matches;
 
     #[tokio::test]
     async fn scheduled_evaluation_dispatch_is_nonblocking_and_single_flight() {
@@ -7722,7 +7716,7 @@ mod task_runner_tests {
     /// paused it only fires if that condition never comes, failing the test
     /// instead of hanging it.
     const SUPERVISOR_TEST_BOUND: std::time::Duration =
-        std::time::Duration::from_secs(7 * 24 * 3600);
+        std::time::Duration::from_hours(24 * 7);
 
     /// The value of a `task`-labelled counter in a debugging snapshot.
     fn task_counter(
@@ -8407,7 +8401,7 @@ mod task_runner_tests {
         let stale = Utc::now() - chrono::Duration::minutes(5);
         assert_eq!(
             discovery_sync_delay_until(stale),
-            std::time::Duration::from_secs(60)
+            std::time::Duration::from_mins(1)
         );
     }
 
@@ -8890,14 +8884,14 @@ mod task_runner_tests {
                 .collect::<Vec<_>>(),
             vec![0, 2, 0, 1, 2, 3]
         );
-        assert!(matches!(
+        assert_matches!(
             title_work.ready[0].kind,
             BackgroundAcquisitionWorkKind::TitlePack
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             title_work.ready[1].kind,
             BackgroundAcquisitionWorkKind::SeasonPack { season: 2 }
-        ));
+        );
         assert!(
             title_work
                 .ready
@@ -9000,10 +8994,10 @@ mod task_runner_tests {
                 .any(|(kind, _)| matches!(kind, BackgroundAcquisitionWorkKind::TitlePack)),
             "a season-scoped walk must not grab a whole-series pack: {kinds:?}"
         );
-        assert!(matches!(
+        assert_matches!(
             kinds[0],
             (BackgroundAcquisitionWorkKind::SeasonPack { season: 2 }, 2)
-        ));
+        );
         assert_eq!(
             kinds
                 .iter()
@@ -9044,7 +9038,7 @@ mod task_runner_tests {
 
     #[tokio::test(start_paused = true)]
     async fn deferred_retry_arms_only_a_timed_cooldown_and_coalesces_onto_one_deadline() {
-        const POLL: std::time::Duration = std::time::Duration::from_secs(60);
+        const POLL: std::time::Duration = std::time::Duration::from_mins(1);
 
         assert!(
             arm_deferred_acquisition_retry(
@@ -9098,7 +9092,7 @@ mod task_runner_tests {
             arm_deferred_acquisition_retry(
                 BackgroundAcquisitionCycleOutcome {
                     deferred_scopes: 1,
-                    retry_after: Some(std::time::Duration::from_secs(600)),
+                    retry_after: Some(std::time::Duration::from_mins(10)),
                     ..BackgroundAcquisitionCycleOutcome::default()
                 },
                 None,
@@ -9185,7 +9179,7 @@ mod task_runner_tests {
                 deferred,
                 None,
                 POLL,
-                std::time::Duration::from_secs(240),
+                std::time::Duration::from_mins(4),
             ),
             None,
             "a gap longer than the tick leaves the deferral to the cadence"

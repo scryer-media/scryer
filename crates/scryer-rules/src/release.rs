@@ -611,6 +611,13 @@ impl PolicyFamily for ReleaseFamily {
 /// async tasks.
 pub type UserRulesEngine = PolicyEngine<ReleaseFamily>;
 
+/// Whether a policy reads the tag filter a managed or tracked rule may carry.
+/// The engine hands the filter to a policy as `configured_tags`; a policy that
+/// never reads it applies wherever its facts match, filter or not.
+pub fn reads_configured_tags(rego_source: &str) -> bool {
+    rego_source.contains("configured_tags")
+}
+
 impl UserRulesEngine {
     /// Build one combined policy set, retaining package identities and marking
     /// the rules that establish the subtotal seen by subsequent policies.
@@ -2102,7 +2109,7 @@ score_entry["internal"] := 300 if {
             .result
             .first()
             .and_then(|result| result.expressions.first())
-            .map_or_else(Vec::new, |expression| {
+            .map_or_default(|expression| {
                 UserRulesEvaluator::extract_entries(
                     &expression.value,
                     &policy.id,
@@ -2128,20 +2135,18 @@ score_entry["internal"] := 300 if {
     }
 
     fn benchmark_policies(rule_count: usize) -> Vec<UserPolicy> {
-        (0..rule_count)
-            .map(|index| UserPolicy {
-                id: format!("benchmark_{index}"),
-                name: format!("Benchmark {index}"),
-                rego_source: rewrite_package_declaration(
-                    &format!(
-                        "score_entry[\"benchmark_{index}\"] := 1 if {{\n    input.release.year == 2024\n}}\n"
-                    ),
-                    &format!("benchmark_{index}"),
+        Vec::from_fn(rule_count, |index| UserPolicy {
+            id: format!("benchmark_{index}"),
+            name: format!("Benchmark {index}"),
+            rego_source: rewrite_package_declaration(
+                &format!(
+                    "score_entry[\"benchmark_{index}\"] := 1 if {{\n    input.release.year == 2024\n}}\n"
                 ),
-                origin: PolicyOrigin::User,
-                applied_facets: vec![],
-            })
-            .collect()
+                &format!("benchmark_{index}"),
+            ),
+            origin: PolicyOrigin::User,
+            applied_facets: vec![],
+        })
     }
 
     fn evaluate_legacy_query_loop(

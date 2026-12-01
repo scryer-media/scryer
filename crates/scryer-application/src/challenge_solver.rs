@@ -23,7 +23,7 @@ pub const SOLVER_SOLVE_PATH: &str = "/v1";
 pub const CHALLENGE_BODY_PREVIEW_BYTES: usize = 256 * 1024;
 
 /// How long a solved clearance session (cookies + user agent) stays reusable.
-const SOLVED_SESSION_TTL: Duration = Duration::from_secs(30 * 60);
+const SOLVED_SESSION_TTL: Duration = Duration::from_mins(30);
 
 /// Canonical solver-side failure messages. Classification, operational-backoff
 /// exemption, and proxy-health recording all key off these exact strings, so
@@ -1122,14 +1122,14 @@ mod tests {
         let headers = serde_json::json!({"Retry-After": "300"});
         assert_eq!(
             retry_after_from_solution_headers(Some(&headers)),
-            Some(Duration::from_secs(300))
+            Some(Duration::from_mins(5))
         );
         assert_eq!(retry_after_from_solution_headers(None), None);
     }
 
     #[test]
     fn solved_session_cache_stores_reuses_and_invalidates() {
-        let cache = SolvedSessionCache::with_ttl(Duration::from_secs(60));
+        let cache = SolvedSessionCache::with_ttl(Duration::from_mins(1));
         let solution = solution_from_json(serde_json::json!({
             "cookies": [{"name": "cf_clearance", "value": "abc"}],
             "userAgent": "Mozilla/5.0",
@@ -1176,7 +1176,7 @@ mod tests {
 
     #[test]
     fn solved_session_cache_skips_empty_solutions() {
-        let cache = SolvedSessionCache::with_ttl(Duration::from_secs(60));
+        let cache = SolvedSessionCache::with_ttl(Duration::from_mins(1));
         let solution = solution_from_json(serde_json::json!({"status": 200}));
 
         cache.store_solution("proxy-1", "https://indexer.example/api", &solution);
@@ -1190,7 +1190,7 @@ mod tests {
 
     #[test]
     fn solved_session_cache_skips_user_agent_only_solutions() {
-        let cache = SolvedSessionCache::with_ttl(Duration::from_secs(60));
+        let cache = SolvedSessionCache::with_ttl(Duration::from_mins(1));
         let solution = solution_from_json(serde_json::json!({
             "status": 200,
             "userAgent": "Mozilla/5.0",

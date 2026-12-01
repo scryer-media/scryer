@@ -389,8 +389,7 @@ impl RootMoveExecutionPlan {
         let mut owned_titles = self
             .root_change
             .as_ref()
-            .map(|tail| tail.assigned_title_ids.clone())
-            .unwrap_or_default();
+            .map_or_default(|tail| tail.assigned_title_ids.clone());
         owned_titles.extend(
             self.titles
                 .iter()
@@ -928,7 +927,7 @@ pub(super) fn plan_title(
         } else {
             match file.relative_path.as_ref() {
                 Some(relative) => match relative.parent() {
-                    Some(parent) if !parent.as_os_str().is_empty() => {
+                    Some(parent) if !parent.is_empty() => {
                         destination_folder.join(parent).join(&final_name)
                     }
                     _ => destination_folder.join(&final_name),
@@ -1008,8 +1007,7 @@ pub(super) fn plan_title(
 
         for warning in decision
             .as_ref()
-            .map(|decision| decision.warnings.clone())
-            .unwrap_or_default()
+            .map_or_default(|decision| decision.warnings.clone())
         {
             warnings.push(warning.message());
         }
@@ -1399,8 +1397,7 @@ fn dropped_tag_prefixes(draft: &RootMoveTitleDraft) -> Vec<String> {
     draft
         .facet_conversion
         .as_ref()
-        .map(|conversion| conversion.dropped_tag_prefixes.clone())
-        .unwrap_or_default()
+        .map_or_default(|conversion| conversion.dropped_tag_prefixes.clone())
 }
 
 /// FR-055's same-name-without-identity statement, phrased once for every
@@ -2050,7 +2047,7 @@ mod tests {
         planned
             .plan
             .section(PlanItemKind::CatalogChange)
-            .map(|section| {
+            .map_or_default(|section| {
                 section
                     .items
                     .items
@@ -2059,7 +2056,6 @@ mod tests {
                     .filter_map(|item| item.detail.as_deref())
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     /// FR-057: the conversion is stated once, and every affected setting gets
@@ -2260,19 +2256,15 @@ mod tests {
         kind: PlanItemKind,
         reason_code: &str,
     ) -> Vec<&'a str> {
-        planned
-            .plan
-            .section(kind)
-            .map(|section| {
-                section
-                    .items
-                    .items
-                    .iter()
-                    .filter(|item| item.reason_code.as_deref() == Some(reason_code))
-                    .filter_map(|item| item.detail.as_deref())
-                    .collect()
-            })
-            .unwrap_or_default()
+        planned.plan.section(kind).map_or_default(|section| {
+            section
+                .items
+                .items
+                .iter()
+                .filter(|item| item.reason_code.as_deref() == Some(reason_code))
+                .filter_map(|item| item.detail.as_deref())
+                .collect()
+        })
     }
 
     /// US7: a merge is a startable transfer whose catalog outcome is the merge

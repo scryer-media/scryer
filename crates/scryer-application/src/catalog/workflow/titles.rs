@@ -272,15 +272,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -320,15 +319,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -352,15 +350,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -384,15 +381,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -462,15 +458,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -901,14 +896,13 @@ impl AppUseCase {
             .collect::<HashSet<_>>();
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id.as_str()));
         }
