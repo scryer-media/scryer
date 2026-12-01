@@ -2021,7 +2021,7 @@ mod tests {
     fn temporary_unavailable_graphql_error_preserves_retry_after() {
         let error = to_gql_error(AppError::temporary_unavailable(
             "subtitle provider is temporarily deferred",
-            Some(std::time::Duration::from_secs(120)),
+            Some(std::time::Duration::from_mins(2)),
         ));
 
         assert_eq!(error.message, "subtitle provider is temporarily deferred");
